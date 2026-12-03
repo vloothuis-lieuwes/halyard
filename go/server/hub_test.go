@@ -72,7 +72,9 @@ func submit(t *testing.T, h *Hub, topics []string, body string) string {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, httptest.NewRequest("POST", "/submit", strings.NewReader(body)))
+	req := httptest.NewRequest("POST", "/submit", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	srv.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("submit: %d %s", w.Code, w.Body)
 	}
