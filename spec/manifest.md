@@ -125,6 +125,12 @@ Rules:
   A struct-typed optional member MUST NOT have one: its default is absent.
 - A `default` MUST decode against the member's type without problems
   (section 4). An enum default MUST be one of `values`.
+- A `default` MUST NOT expand to more than 10000 JSON values, and all
+  defaults of a manifest together MUST NOT expand to more than 100000. A
+  value counts 1, a list adds its items, and an object adds, for each
+  member of its struct, the larger of the given value and the member's
+  default, expanded in the same way. A few nested list defaults can
+  otherwise expand to millions of values.
 - `values` MUST appear on `enum` and `list<enum>` members, and on no others.
 
 ### 2.5 Member types
@@ -142,7 +148,8 @@ Rules:
 
 `T` in `list<T>` is any type except a list: `list<list<...>>` is not
 allowed. A struct MUST NOT contain itself, directly or through other
-structs or lists.
+structs or lists. In the baseline vocabulary, `halyard.<struct>` names a
+struct of the same manifest, so it counts.
 
 ### 2.6 Validity
 

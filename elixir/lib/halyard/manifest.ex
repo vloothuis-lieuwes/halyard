@@ -165,12 +165,15 @@ defmodule Halyard.Manifest do
   @spec parse(binary() | map()) :: {:ok, t()} | {:error, String.t()}
   def parse(data) when is_binary(data) do
     case JSON.decode(data) do
-      {:ok, map} -> parse(map)
+      {:ok, v} -> parse_value(v)
       {:error, _} -> {:error, "manifest: bad JSON"}
     end
   end
 
-  def parse(map) do
+  def parse(map), do: parse_value(map)
+
+  # A decoded JSON string is not decoded again.
+  defp parse_value(map) do
     case from_map(map) do
       {:ok, m} ->
         case validate(m) do
@@ -191,6 +194,10 @@ defmodule Halyard.Manifest do
       {:error, msg} -> raise ArgumentError, msg
     end
   end
+
+  @doc false
+  # The validation problems with hints, for Halyard.Vocabulary.
+  def problems(%__MODULE__{} = m), do: Validator.problems(m)
 
   @doc "Checks the rules of manifest.md section 2."
   @spec validate(t()) :: :ok | {:error, String.t()}
