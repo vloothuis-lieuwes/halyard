@@ -95,7 +95,8 @@ func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcom
 }
 
 // Stream calls fn for each frame of path until ctx ends, the stream closes
-// or fn returns an error.
+// or fn returns an error. fn must not keep or change the frame after it
+// returns. It returns nil after a gone frame.
 func (c *Client) Stream(ctx context.Context, path, position string, fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+q.Encode(), nil)

@@ -399,8 +399,8 @@ gone, is skipped for display.
   list and applies the outcome's `frame` to the confirmed page.
 - On `refused` it also shows the problems.
 - When a `stored` outcome has no `frame`, the client fetches the page again.
-- After applying the frame, the client selects the outcome's `focus`, if it
-  is on the page.
+- After applying the frame, or after the fetch when there is no frame, the
+  client selects the outcome's `focus`, if it is on the page.
 
 ## 8. Problems
 
@@ -473,7 +473,9 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
-reconnect the client sends the position it holds.
+reconnect the client sends the position it holds. A 403, 404 or 410
+answer to the stream request means the same as a `gone` frame: the client
+does not reconnect.
 
 A client parses the stream as follows, so that every client agrees:
 
