@@ -6,29 +6,31 @@
       "name": "id",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -64,7 +66,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -85,29 +87,31 @@
       "name": "missing id hides",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -143,7 +147,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -164,29 +168,31 @@
       "name": "subject is escaped",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -222,7 +228,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -243,29 +249,31 @@
       "name": "target",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -301,7 +309,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -322,29 +330,31 @@
       "name": "missing target hides",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -380,7 +390,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -401,29 +411,31 @@
       "name": "subject prop",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -459,7 +471,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -480,29 +492,31 @@
       "name": "markup prop",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -538,7 +552,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -559,29 +573,31 @@
       "name": "unknown placeholder hides",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -617,7 +633,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -638,29 +654,31 @@
       "name": "dot segment hides",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -696,7 +714,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",
@@ -717,29 +735,31 @@
       "name": "dots inside a value are kept",
       "op": "fill",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/item/TKT 1",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha beta"
+              "code": "Alpha beta"
             }
           }
         ],
         "markup": [
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "A",
-            "end": "A"
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
           }
         ],
         "subject": "TKT 1/ü",
@@ -775,7 +795,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/by/{props.title}"
+            "to": "/by/{props.code}"
           },
           {
             "id": "unknown",

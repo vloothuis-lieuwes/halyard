@@ -1,49 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sourcehaven.nl/halyard/1.0/halyard.schema.json",
-  "title": "Halyard core 1.0",
-  "description": "Structural schema for Halyard documents. The rules in spec/core.md that span several members (the tree, class gating, placeholders) are checked by the libraries and the test vectors, not here. Objects allow unknown members (spec 14).",
+  "$id": "https://sourcehaven.nl/halyard/2.0/halyard.schema.json",
+  "title": "Halyard core 2.0",
+  "description": "Structural schema for Halyard documents. The rules in spec/core.md that span several members (the tree, class gating, placeholders) and the props of each type (spec/manifest.md) are checked by the libraries and the test vectors, not here. Objects allow unknown members (spec 14).",
   "$defs": {
     "id": {
       "type": "string",
       "minLength": 1
     },
     "props": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "fields": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/field"
-          }
-        }
-      }
-    },
-    "field": {
-      "type": "object",
-      "required": [
-        "label",
-        "value"
-      ],
-      "properties": {
-        "field": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      }
-    },
-    "facets": {
+      "description": "Data for a type, as its manifest declares. The core reads no key inside it.",
       "type": "object"
     },
     "block": {
@@ -57,14 +23,13 @@
           "$ref": "#/$defs/id"
         },
         "type": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
         },
         "props": {
           "$ref": "#/$defs/props"
-        },
-        "facets": {
-          "$ref": "#/$defs/facets"
         },
         "class": {
           "type": "string"
@@ -88,8 +53,10 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
         },
         "parent": {
           "type": "string"
@@ -132,7 +99,10 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
         },
         "from": {
           "type": "string"
@@ -266,8 +236,9 @@
         "submit": {
           "type": "boolean"
         },
-        "facets": {
-          "$ref": "#/$defs/facets"
+        "props": {
+          "description": "Free-form vocabulary data.",
+          "type": "object"
         }
       }
     },
@@ -340,29 +311,11 @@
         "position": {
           "type": "string"
         },
-        "uses": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "name",
-              "version"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              }
-            }
-          }
-        },
         "lens": {
-          "type": "string"
+          "$ref": "#/$defs/typeName"
         },
-        "facets": {
-          "$ref": "#/$defs/facets"
+        "props": {
+          "$ref": "#/$defs/props"
         },
         "blocks": {
           "type": "array",
@@ -654,6 +607,60 @@
                 "type": "string"
               }
             }
+          }
+        }
+      }
+    },
+    "typeName": {
+      "description": "A type name: name or name@major (spec 2.1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(@[1-9][0-9]{0,8})?$"
+    },
+    "label": {
+      "description": "Plain text. The accessible name.",
+      "type": "string"
+    },
+    "catalog": {
+      "type": "object",
+      "required": [
+        "types"
+      ],
+      "properties": {
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "block",
+                  "markup",
+                  "link",
+                  "lens"
+                ]
+              },
+              "name": {
+                "$ref": "#/$defs/typeName"
+              }
+            }
+          }
+        }
+      }
+    },
+    "manifests": {
+      "type": "object",
+      "required": [
+        "manifests"
+      ],
+      "properties": {
+        "manifests": {
+          "type": "array",
+          "items": {
+            "$ref": "manifest.schema.json"
           }
         }
       }

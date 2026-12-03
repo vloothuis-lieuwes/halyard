@@ -6,16 +6,16 @@
       "name": "valid board",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -32,17 +32,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -51,31 +49,25 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
@@ -85,24 +77,20 @@
       "name": "duplicate block",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ]
       },
@@ -112,27 +100,23 @@
       "name": "markup reuses block id",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "A",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "x",
             "axis": "column",
-            "props": {
-              "title": "x"
-            },
             "start": "A",
             "end": "A"
           }
@@ -144,17 +128,15 @@
       "name": "duplicate action",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "actions": [
@@ -180,27 +162,23 @@
       "name": "unknown start",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "L",
             "axis": "column",
-            "props": {
-              "title": "L"
-            },
             "start": "Z",
             "end": "Z"
           }
@@ -212,27 +190,23 @@
       "name": "unknown at",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "L",
             "axis": "column",
-            "props": {
-              "title": "L"
-            },
             "at": "Z"
           }
         ]
@@ -243,27 +217,23 @@
       "name": "unknown parent",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "L",
             "axis": "column",
-            "props": {
-              "title": "L"
-            },
             "parent": "nope",
             "start": "A",
             "end": "A"
@@ -276,36 +246,30 @@
       "name": "parent cycle",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "x",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "X",
             "axis": "column",
-            "props": {
-              "title": "X"
-            },
             "parent": "y"
           },
           {
             "id": "y",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Y",
             "axis": "column",
-            "props": {
-              "title": "Y"
-            },
             "parent": "x"
           }
         ]
@@ -316,23 +280,21 @@
       "name": "half range",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
             "start": "A"
           }
         ]
@@ -343,34 +305,28 @@
       "name": "reversed range",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "L",
             "axis": "column",
-            "props": {
-              "title": "L"
-            },
             "start": "B",
             "end": "A"
           }
@@ -382,44 +338,36 @@
       "name": "child outside parent",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           }
         ],
         "markup": [
           {
             "id": "p",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "P",
             "axis": "column",
-            "props": {
-              "title": "P"
-            },
             "start": "A",
             "end": "A"
           },
           {
             "id": "c",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "C",
             "axis": "column",
-            "props": {
-              "title": "C"
-            },
             "parent": "p",
             "start": "B",
             "end": "B"
@@ -432,44 +380,36 @@
       "name": "at outside parent",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           }
         ],
         "markup": [
           {
             "id": "p",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "P",
             "axis": "column",
-            "props": {
-              "title": "P"
-            },
             "start": "A",
             "end": "A"
           },
           {
             "id": "c",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "C",
             "axis": "column",
-            "props": {
-              "title": "C"
-            },
             "parent": "p",
             "at": "B"
           }
@@ -481,51 +421,41 @@
       "name": "overlapping siblings",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "C"
-            }
+            "type": "entry@1",
+            "label": "C"
           }
         ],
         "markup": [
           {
             "id": "x",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "X",
             "axis": "column",
-            "props": {
-              "title": "X"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "y",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Y",
             "axis": "column",
-            "props": {
-              "title": "Y"
-            },
             "start": "B",
             "end": "C"
           }
@@ -537,34 +467,28 @@
       "name": "at on range",
       "op": "validate",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/bad",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "L",
             "axis": "column",
-            "props": {
-              "title": "L"
-            },
             "start": "A",
             "end": "A",
             "at": "B"

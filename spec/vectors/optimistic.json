@@ -6,16 +6,16 @@
       "name": "move to an empty lane",
       "op": "move",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -32,17 +32,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -51,47 +49,41 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
       "id": "B",
       "target": "lane:done",
       "expect": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -108,50 +100,42 @@
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           }
         ],
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "B",
             "end": "B"
           }
@@ -162,16 +146,16 @@
       "name": "emptied lane gets at",
       "op": "move",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -188,17 +172,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -207,47 +189,41 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
       "id": "C",
       "target": "lane:done",
       "expect": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -264,17 +240,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -283,30 +257,24 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "at": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "start": "C",
             "end": "C"
           }
@@ -317,121 +285,97 @@
       "name": "move across groups",
       "op": "move",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low"
           }
         ]
@@ -439,120 +383,96 @@
       "id": "A",
       "target": "lane:low:done",
       "expect": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           },
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "B",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "A"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low",
             "start": "A",
             "end": "A"
@@ -564,16 +484,16 @@
       "name": "set a field",
       "op": "set",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -590,17 +510,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -609,31 +527,25 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
@@ -641,16 +553,16 @@
       "field": "priority",
       "value": "low",
       "expect": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -667,17 +579,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -686,31 +596,25 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       }
@@ -719,241 +623,193 @@
       "name": "flatten round trip",
       "op": "flatten",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low"
           }
         ]
       },
       "expect": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low"
           }
         ]

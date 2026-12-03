@@ -1,16 +1,21 @@
 # Halyard core specification
 
-Version: 1.0-draft. Status: draft.
+Version: 2.0-draft. Status: draft.
 
 Halyard is a protocol for server-driven user interfaces. A server sends
 **pages**. A generic client draws them, lets the user act on them, and keeps
 them fresh. The client knows nothing about the server's domain.
 
 This document defines the core: the page structure, actions, submits,
-frames, the shell, the HTTP binding and the rules for evolution. It defines
-no block types, lenses or facets. Those come from a **vocabulary**, such as
-`halyard-components`. The core defines how any client renders any page
-without a vocabulary: the **outline**.
+frames, the shell, the HTTP binding, type names, capabilities and the rules
+for evolution. It defines one small **baseline vocabulary** that every
+client renders (section 17). Other block types, markup kinds, link kinds and
+lenses come from other vocabularies, such as `halyard-components`. Each
+vocabulary is described by a **manifest** (`manifest.md`). The core defines
+how any client renders any page with the baseline alone: the **outline**.
+
+The core reads no key inside `props`. Props belong to the vocabulary that
+defines the type.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -27,10 +32,16 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Class**: a named set of capabilities. A block points to one class. Many
   blocks share a class, so capabilities are sent once per page, not once per
   block.
-- **Vocabulary**: a named, versioned set of lenses, block types, facets and
-  markup kinds, with rules for drawing them.
+- **Vocabulary**: a named set of block types, markup kinds, link kinds and
+  lenses, with the props each one takes. A manifest describes it.
+- **Type name**: the name and major version of a block type, markup kind,
+  link kind or lens, such as `card@2` (section 2.1).
 - **Lens**: how a vocabulary draws a whole page, such as a board.
-- **Outline**: the rendering every client can produce from the core alone.
+- **Baseline**: the vocabulary `halyard` that every client renders
+  (section 17).
+- **Outline**: the rendering every client can produce from the core and the
+  baseline alone.
+- **Caps**: the type names a client renders (section 18).
 - **Frame**: a message that brings a page up to date.
 - **Position**: an opaque string that identifies a page state.
 
@@ -38,13 +49,13 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ```json
 {
-  "halyard": "1.0",
+  "halyard": "2.0",
   "path": "/board/tickets",
   "title": "Ticket board",
   "subject": "TKT-1",
   "position": "p42",
-  "uses": [{"name": "halyard-components", "version": "1.0"}],
-  "lens": "board",
+  "lens": "board@1",
+  "props": {"columns": ["status"]},
   "blocks": [],
   "markup": [],
   "links": [],
@@ -61,9 +72,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `title` | yes | Page title. |
 | `subject` | no | Id of the thing the page is about, for pages about one item. |
 | `position` | yes | Opaque. Changes when the page changes. Clients compare for equality only. |
-| `uses` | no | Vocabularies the page draws on. |
-| `lens` | no | A lens from one of `uses`. Absent or unknown: the client renders the outline. |
-| `facets` | no | Vocabulary data for the lens, such as table columns. The core does not interpret it. |
+| `lens` | no | The type name of a lens. Absent or not rendered by the client: the client renders the outline. |
+| `props` | no | Data for the lens, as its manifest declares. The core does not interpret it. |
 | `blocks` | yes | Blocks in document order. |
 | `markup` | no | Stand-off markup. |
 | `links` | no | Links between blocks. |
@@ -74,18 +84,36 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
 
+### 2.1 Type names
+
+Block `type`, markup `kind`, link `kind` and the page `lens` are **type
+names**. A type name is `name@major`:
+
+- `name` matches `[a-z][a-z0-9-]*`.
+- `major` is a positive integer without leading zeros, at most 9 digits.
+- `name` alone means `name@1`. The canonical form always has `@major`.
+
+Two type names are equal when their canonical forms are equal. So `card`
+and `card@1` name the same type.
+
+A new major version is a new type. A client that renders `card@1` does not
+render `card@2` unless it says so in its caps. Minor changes within a major
+version follow the compatibility rules in `manifest.md`.
+
+A value that does not match the grammar names no type. A client renders it
+as an unsupported type.
+
 ## 3. Block
 
 ```json
 {
   "id": "TKT-1",
-  "type": "card",
+  "type": "entry@1",
+  "label": "Fix login",
   "props": {
-    "title": "Fix login",
     "text": "Longer description",
     "fields": [{"field": "priority", "label": "Priority", "value": "high"}]
   },
-  "facets": {"category": {"axis": "status", "value": "ready"}},
   "class": "c1",
   "v": {"priority": "7f3a", "status": "19bc"}
 }
@@ -94,40 +122,33 @@ this specification.
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Unique among the page's blocks and markup. |
-| `type` | yes | A block type from a vocabulary. The core does not interpret it. |
-| `props` | no | Display properties. |
-| `facets` | no | Vocabulary data, such as a time span. The core does not interpret it. |
+| `type` | yes | A type name (2.1). |
+| `label` | no | Plain text. The block's accessible name. Default: the id. |
+| `props` | no | Data for the type, as its manifest declares. |
 | `class` | no | A key of `Page.classes`. |
 | `v` | no | Version token per field, for preconditions (section 7). |
 
-The core reads three props, so it can render any block:
-
-- `props.title`: string. The block's name.
-- `props.text`: string. Plain text.
-- `props.fields`: list of `{field, label, value}`. `field` is the field's key
-  for field actions; `label` and `value` are strings for display. `field`
-  MAY be absent for a field that cannot be edited.
-
-A vocabulary MAY define more props. It MUST NOT change the meaning of these
-three.
+`label` is a core member, not a prop, because every block needs an
+accessible name. Keyboard and screen-reader use, the drop twin (6.4),
+focus and problems all name a block by its label.
 
 ## 4. Markup
 
 ```json
-{"id": "lane:ready", "kind": "lane", "parent": "group:high", "axis": "column",
- "start": "TKT-1", "end": "TKT-9",
- "props": {"title": "Ready", "count": 12}}
+{"id": "lane:ready", "kind": "lane@1", "label": "Ready", "parent": "group:high",
+ "axis": "column", "start": "TKT-1", "end": "TKT-9", "props": {"count": 12}}
 ```
 
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Unique among the page's blocks and markup. |
-| `kind` | yes | A markup kind from a vocabulary. |
+| `kind` | yes | A type name (2.1). |
+| `label` | no | Plain text. The markup's accessible name. Default: the id. |
 | `parent` | no | The enclosing markup's id. Absent: the page root. |
 | `start`, `end` | no | First and last block covered, inclusive, in block order. Both or neither. |
 | `at` | no | For empty markup only: the block id it sits before. |
 | `axis` | no | `row` or `column`: the direction a vocabulary lays the children out. |
-| `props` | no | Display properties. The core reads `props.title`. |
+| `props` | no | Data for the kind, as its manifest declares. |
 
 ### 4.1 Range markup
 
@@ -171,10 +192,17 @@ the page title.
 ## 5. Link
 
 ```json
-{"id": "d1", "kind": "depends", "from": "TKT-1", "to": "TKT-2", "props": {"title": "blocks"}}
+{"id": "d1", "kind": "depends@1", "label": "blocks", "from": "TKT-1", "to": "TKT-2"}
 ```
 
-`from` and `to` are block ids on the page. `kind` comes from a vocabulary.
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique among the page's links. |
+| `kind` | yes | A type name (2.1). |
+| `label` | no | Plain text. Default: the name part of `kind`, such as `depends`. |
+| `from`, `to` | yes | Block ids on the page. |
+| `props` | no | Data for the kind, as its manifest declares. |
+
 A link whose end is not on the page is ignored.
 
 ## 6. Actions and classes
@@ -206,10 +234,10 @@ A link whose end is not on the page is ignored.
 | `key` | no | A keyboard hint. |
 | `form` | no | Inputs to ask before submitting (6.5). |
 | `touches` | no | Fields of the subject block this action changes. Drives preconditions. |
-| `optimistic` | no | `move`, `set` or absent (6.7). |
+| `optimistic` | no | `move`, `set`, a vocabulary kind, or absent (6.7). |
 | `to` | no | A path to open. With no `submit`, the action is navigation only. |
 | `submit` | no | `true` when the action is sent to the server. Default `false`. |
-| `facets` | no | Vocabulary data, such as how a drag maps to form values. The core does not interpret it. |
+| `props` | no | Vocabulary data, such as how a drag maps to form values. Free-form: no manifest declares it. The core does not interpret it. |
 
 An action with `submit: true` is sent as a submit (section 7). An action
 with `to` and no `submit` opens `to`. An action with both opens the `to` of
@@ -236,8 +264,8 @@ members all must match. Absent `target` matches everything at that level.
 
 | Selector member | Matches |
 |---|---|
-| `kind` | markup kind |
-| `type` | block type |
+| `kind` | markup kind, compared as type names (2.1) |
+| `type` | block type, compared as type names (2.1) |
 | `parent` | the parent markup id in the tree (`""` for the root); for a block, the markup that directly holds it |
 | `class` | block class |
 
@@ -280,13 +308,14 @@ The core defines two gestures:
   entries that are drop zones.
 - `drag`: drag a block along an axis a vocabulary defines, such as moving a
   bar in time. `target` matches the blocks. The vocabulary defines which
-  `form` values the gesture fills.
+  `form` values the gesture fills, for example through the action's
+  `props`.
 
 Every gesture action MUST have a non-gesture twin: the client MUST offer it
 as a block action as well. For `drop`, the twin asks for the target in a
-choice of the allowed drop zones (their `props.title`). For `drag`, the twin
-shows the action's `form`. A keyboard or terminal client therefore loses no
-capability.
+choice of the allowed drop zones, each shown by its `label` (default the
+id). For `drag`, the twin shows the action's `form`. A keyboard or terminal
+client therefore loses no capability.
 
 ### 6.5 Form
 
@@ -308,7 +337,7 @@ initial value. The client sends the values as `values` in the submit.
 | `{id}` | the subject block or markup id |
 | `{subject}` | `Page.subject` |
 | `{target}` | the drop target markup id |
-| `{props.<name>}` | a string prop of the subject |
+| `{props.<name>}` | a string prop of the subject, read as is from `props` |
 
 Values are percent-encoded: every byte of the UTF-8 value except the
 unreserved characters `A-Z a-z 0-9 - . _ ~` becomes `%XX` with upper-case
@@ -323,16 +352,21 @@ A client MAY show a submit's effect before the server answers, then keep it
 or roll it back on the outcome (section 7.3).
 
 - `move`: on a drop, remove the block from the tree, append it as the last
-  child of the target markup, and flatten (4.4).
-- `set`: on a field action, set the `value` of the action's field in the
-  subject's `props.fields` to the submitted `values.value`. On any other
-  action, set the `value` of every `props.fields` entry whose `field` is a
-  key of `values`. A value that is not a string becomes its JSON text
-  (`true`, `3`). Fields the block does not have are ignored.
+  child of the target markup, and flatten (4.4). `move` is a tree operation
+  and needs no manifest.
+- `set`: the client looks up the subject block's type in the manifests it
+  was built with. The props whose manifest type is `list<halyard.field>`
+  (the baseline struct, section 17) are its **field lists**. On a field
+  action, set the `value` of the entry whose `field` is the action's field,
+  in every field list, to the submitted `values.value`. On any other action,
+  set the `value` of every field-list entry whose `field` is a key of
+  `values`. A value that is not a string becomes its JSON text (`true`,
+  `3`). Fields the block does not have are ignored. A block whose type the
+  client does not know waits for the outcome.
 
-A vocabulary MAY define more kinds, such as a kind that changes a facet. A
+A vocabulary MAY define more kinds, such as a kind that changes a span. A
 client that does not know a kind, or does not support optimism, waits for
-the outcome.
+the outcome. Optimism is a hint and is not negotiated.
 
 ## 7. Submit
 
@@ -450,10 +484,12 @@ and new page with the **diff rule**:
 `patch` when block order, markup order and every markup's structural members
 are unchanged; else `page`.
 
+Frames on a stream follow the caps of the stream request (section 18).
+
 ## 10. Shell
 
 ```json
-{"halyard": "1.0", "title": "Tickets", "home": "/board/tickets",
+{"halyard": "2.0", "title": "Tickets", "home": "/board/tickets",
  "nav": [{"label": "Board", "path": "/board/tickets", "group": "Delivery"}]}
 ```
 
@@ -467,9 +503,15 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | Request | Answer |
 |---|---|
 | `GET {base}/shell` | Shell |
-| `GET {base}/page?path=<path>` | Page, or 404 with a Problem |
-| `POST {base}/submit` with a Submit | 200 with an Outcome, also when refused |
-| `GET {base}/stream?path=<path>&position=<p>` | `text/event-stream` |
+| `GET {base}/catalog` | Catalog (18.1) |
+| `GET {base}/manifests` | `{"manifests": [...]}`: every manifest the server uses, the baseline first |
+| `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
+| `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
+| `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream` |
+
+`caps` is optional on every request that takes it (section 18). A `caps`
+value that breaks the rules in 18.2 gives 400 with a Problem of code
+`invalid`. The answer MUST NOT echo the value.
 
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
@@ -511,39 +553,62 @@ A client or library MUST report these errors for an invalid page:
 | `overlap` | Two siblings overlap. |
 | `at_on_range` | `at` on markup that has a range. |
 
+Props are not part of page validity. A block whose props fail to decode is
+drawn as an unsupported block (section 19); the page stays valid.
+
 ## 13. Outline
 
-The outline is the rendering every client can produce. Its canonical text
-form makes it testable. Libraries MUST produce it byte for byte.
+The outline is the rendering every client can produce. It uses the core and
+the baseline vocabulary (section 17) only. Its canonical text form makes it
+testable. Libraries MUST produce it byte for byte.
 
 Walk the tree depth first. Indent two spaces per depth level (root children
 at depth 0). For each node:
 
-- markup: `# ` + `props.title` (or the id when there is no title)
-- block: `- ` + `props.title` (or the id), then each field with a `value` as
-  `  label: value` one level deeper, then `props.text` one level deeper as
-  `  > text` when present.
+- markup of kind `section@1`: `# ` + label.
+- other markup: `# ! ` + kind + `: ` + label.
+- block of type `entry@1` whose props decode (section 19): `- ` + label,
+  then each entry of `fields` with a non-empty `value` as `  label: value`
+  one level deeper, then `text` one level deeper as `  > text` when it is
+  not empty.
+- any other block, or an `entry@1` whose props do not decode: `- ! ` +
+  type + `: ` + label. This is the **unsupported** line.
+
+The label is the node's `label`, or its id when `label` is absent or empty.
+A type or kind is written in canonical form when it is a valid type name,
+and as sent otherwise.
 
 After the tree, for each link in order whose ends are both on the page:
-`link <kind>: <from title> -> <to title>`. Then, for each warning:
-`warning <code>: <detail>`. Lines end with `\n`.
+`link ` + label + `: ` + from label + ` -> ` + to label for a link of kind
+`related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
+for any other kind. The link label defaults to the name part of its kind.
+Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
 
 ## 14. Evolution
 
-- Within a major version, changes are additive. A field keeps its meaning;
-  a new meaning is a new field.
+- The core version is `major.minor`. Within a major version, core changes
+  are additive. A field keeps its meaning; a new meaning is a new field.
 - A client MUST ignore unknown members of any object.
 - An unknown enum value degrades: an unknown scope level, gesture or form
-  type is skipped (form type: treated as `text`); an unknown lens renders the
-  outline; an unknown block type or markup kind renders as in the outline.
+  type is skipped (form type: treated as `text`); a lens the client does not
+  render gives the outline; a block type, markup kind or link kind the
+  client does not render shows as unsupported (section 18.4).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
-- Vocabularies extend pages only through `facets` (page, block, action),
-  block and markup `props` beyond the core three, and their own `type`,
-  `kind`, `lens` and link `kind` values. Anything the user must see in the
-  outline must also be in the core props.
-- Vocabularies version separately from the core. A page's `uses` names the
-  versions it needs.
+- Vocabularies extend pages only through `props` (page, block, markup, link,
+  action) and their own type names. A vocabulary declares the props of each
+  type in its manifest; action props are free-form.
+- Types version by major version. A change that breaks a type's readers is
+  a new major version of the type, such as `card@2`. `manifest.md` lists
+  which changes break. There are no feature flags: versions are the only
+  axis for changes a reader must understand.
+- Anything the user must see when a page degrades to the baseline must be
+  in the baseline types the server sends instead (section 18.3).
+
+Core 2.0 differs from 1.0 as follows. Blocks, markup and links gained
+`label`. The props `title`, `text` and `fields` are no longer read by the
+core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
+merged into `props`. `uses` is gone; caps and the catalog replace it.
 
 ## 15. Security considerations
 
@@ -552,11 +617,132 @@ After the tree, for each link in order whose ends are both on the page:
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve
-  it to another user.
-- A server that computes counts or summaries (such as `props.count`) MUST
-  compute them over what the user may see. A count over hidden items reveals
-  that they exist.
+  it to another user. A per-user cache MUST include the caps in its key.
+- A server that computes counts or summaries (such as a lane's count prop)
+  MUST compute them over what the user may see. A count over hidden items
+  reveals that they exist.
 - Placeholder values are percent-encoded, so ids cannot change a path's
   shape.
-- `detail` and props are text. Clients MUST NOT interpret them as markup or
-  code.
+- `detail`, labels and props are text. Clients MUST NOT interpret them as
+  markup or code.
+- Caps only choose how a page is drawn. A server MUST authorize before it
+  maps data to types, and the same user MUST see the same blocks whatever
+  the caps.
+- The catalog and the manifests describe vocabularies only. They are the
+  same for every user and carry no user data.
+
+## 16. Vocabularies and manifests
+
+A vocabulary is described by one manifest: a JSON document that lists its
+structs, block types, markup kinds, link kinds and lenses, and the props of
+each. `manifest.md` defines the format, how a reader decodes props against
+it, and which manifest changes break readers.
+
+A manifest gives each prop a type and a role. A **core** prop is required
+and has no default. An **optional** prop has a default. A reader is
+tolerant (section 19): a missing or bad optional prop reads as its default.
+
+Type names are unique across all manifests a server uses, and across kinds:
+`card@1` cannot be both a block type and a lens.
+
+## 17. Baseline vocabulary
+
+The core defines one vocabulary, `halyard`. Every client MUST render it.
+A server can therefore always fall back to it. Its manifest is
+`manifests/halyard.json`.
+
+| Name | Kind | Props |
+|---|---|---|
+| `entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
+| `section@1` | markup | none |
+| `related@1` | link | none |
+
+The struct `field` has three members:
+
+| Member | Type | Role | Meaning |
+|---|---|---|---|
+| `field` | string | optional, default `""` | The field's key for field actions. Empty: the field cannot be edited. |
+| `label` | string | core | The field's name for display. |
+| `value` | string | optional, default `""` | The value for display. |
+
+Other vocabularies refer to the struct as `halyard.field`. It is fixed for
+core 2: a change to it needs a new struct name.
+
+The baseline has no lens. The outline (section 13) draws it.
+
+## 18. Catalog and capabilities
+
+### 18.1 Catalog
+
+`GET {base}/catalog` answers the catalog: every type the server may send.
+
+```json
+{"types": [{"kind": "block", "name": "entry@1"}, {"kind": "markup", "name": "section@1"},
+           {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
+```
+
+`kind` is `block`, `markup`, `link` or `lens`. Types are listed by
+manifest, the baseline first; within a manifest by kind in that order, then
+by name. The catalog is informative. A client does not need it to build its
+caps. It is the same for every user and carries no data.
+
+### 18.2 Caps
+
+A client sends the type names it renders as `caps`: a comma-separated list
+in the query of every `page`, `submit` and `stream` request.
+
+```text
+caps=board@1,card@1,entry@1
+```
+
+A server parses `caps` as follows:
+
+- The value is at most 4096 bytes.
+- It holds at most 256 names.
+- Every name matches the type-name grammar (2.1). There is no white space
+  and no empty name.
+- Names are compared in canonical form. Duplicates are allowed.
+- Names the server does not know are ignored.
+- The baseline types are always implied, whether listed or not.
+- An absent or empty `caps` means the baseline only. The outline client
+  sends no caps.
+
+A value that breaks a rule gives 400 (section 11).
+
+### 18.3 Server rules
+
+- A page MUST contain only types that are in the caps or in the baseline:
+  block types, markup kinds, link kinds and the lens.
+- When the server has several major versions of a type, it sends the
+  highest one in the caps.
+- Every lens draws the baseline types too. A server MAY mix baseline types
+  into a page with any lens.
+- A server that falls back to the baseline for a type MUST carry anything
+  the user must see into the baseline type, for example as `entry@1`
+  fields or text.
+- The server parses caps once per stream and uses them for every frame of
+  that stream.
+
+### 18.4 Client rules
+
+- A client sends the names of the types it renders, including any lens.
+- A block type, markup kind or link kind the client does not render is
+  drawn as an unsupported placeholder that shows its label. The client
+  reports it, for example in a console or log. With caps in use, this
+  points to a server bug.
+- A lens the client does not render gives the outline.
+
+## 19. Tolerant reading
+
+A client decodes the props of each type against the type's manifest
+(`manifest.md`, section 4):
+
+- Props the manifest does not declare are ignored.
+- An optional prop that is missing reads as its default. One that has the
+  wrong JSON type, or an enum value the manifest does not list, reads as
+  its default and is reported.
+- A list element with the wrong type is dropped and reported.
+- A core prop that is missing or has the wrong type makes the props fail to
+  decode. The client draws the item as unsupported and reports it.
+
+Reports are for developers. A client does not show them to the user.

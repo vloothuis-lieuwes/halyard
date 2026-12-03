@@ -24,5 +24,13 @@ list or map equals an empty one.
 | `optimistic` | `page`, `submit` | The page with the submit's optimistic change, or `null` when it has none. |
 | `display` | `page`, `pending` (submits) | The page shown with the pending changes applied in order. |
 | `sse` | `chunks` (strings) | The frames parsed from the stream text. |
+| `decode` | `kind`, `type`, `props` | `{"ok", "value", "problems"}` (manifest.md 4), or `null` when no manifest has a type of that kind and name. |
+| `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
+| `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
+
+Some cases also carry `manifests`: manifests to use besides the baseline.
+The client knows exactly the baseline and these manifests. Ops `set`,
+`optimistic`, `display` and `decode` use them; without `manifests` they use
+the baseline only.
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

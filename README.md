@@ -11,23 +11,28 @@ may do. Submits name an action; the server decides. **Frames** keep pages
 fresh. Every client can draw every page as an **outline**, so a client
 degrades instead of failing.
 
-The core defines no block types or lenses. Those come from a vocabulary,
-such as [halyard-components](../halyard-components).
+The core defines one small baseline vocabulary that every client renders.
+Other block types and lenses come from vocabularies, such as
+[halyard-components](../halyard-components). A JSON manifest describes each
+vocabulary. A client sends the types it renders as caps; the server sends
+only those and the baseline.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `spec/core.md` | The core specification. |
-| `spec/schema/` | JSON Schema for pages, frames, submits, outcomes and the shell. |
+| `spec/manifest.md` | Vocabulary manifests: format, decoding, compatibility. |
+| `spec/manifests/halyard.json` | The baseline vocabulary's manifest. |
+| `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell and manifests. |
 | `spec/vectors/` | Test vectors every implementation runs. |
-| `go/` | Go runtime: core functions, HTTP server helpers, client. |
+| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
 
 ## Versions
 
-The spec and each library are tagged separately: `spec/v1.0.0`,
+The spec and each library are tagged separately: `spec/v2.0.0`,
 `go/v0.1.0`, and npm versions for `ts/`. Within a major version the spec
 only grows (spec 14).
 

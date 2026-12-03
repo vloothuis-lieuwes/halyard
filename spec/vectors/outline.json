@@ -1,21 +1,21 @@
 {
   "name": "outline",
-  "description": "Canonical outline (spec 13) and tolerance (spec 14).",
+  "description": "Canonical outline over the baseline (spec 13) and tolerance (spec 14, 19).",
   "cases": [
     {
       "name": "board",
       "op": "outline",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -32,17 +32,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -51,31 +49,25 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
@@ -85,16 +77,16 @@
       "name": "links and warnings",
       "op": "outline",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -111,17 +103,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -130,43 +120,50 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ],
         "links": [
           {
             "id": "d1",
-            "kind": "depends",
+            "kind": "related@1",
             "from": "A",
             "to": "C"
           },
           {
             "id": "d2",
-            "kind": "depends",
+            "kind": "related",
+            "label": "blocks",
+            "from": "C",
+            "to": "A"
+          },
+          {
+            "id": "d3",
+            "kind": "depends@2",
+            "from": "B",
+            "to": "C"
+          },
+          {
+            "id": "d4",
+            "kind": "related@1",
             "from": "A",
             "to": "Z"
           }
@@ -178,127 +175,103 @@
           }
         ]
       },
-      "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\nlink depends: Alpha -> Gamma\nwarning invalid: Check this\n"
+      "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\nlink related: Alpha -> Gamma\nlink blocks: Gamma -> Alpha\nlink ! depends@2: Beta -> Gamma\nwarning invalid: Check this\n"
     },
     {
       "name": "swimlanes",
       "op": "outline",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low"
           }
         ]
@@ -306,26 +279,27 @@
       "expect": "# High\n  # Todo\n    - Alpha\n  # Doing\n  # Done\n    - Beta\n# Low\n  # Todo\n  # Doing\n    - Gamma\n    - Delta\n  # Done\n"
     },
     {
-      "name": "unknown members, kinds, lens and minor version",
+      "name": "unknown members, lens and minor version",
       "op": "outline",
       "page": {
-        "halyard": "1.7",
+        "halyard": "2.7",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
                   "label": "Priority",
                   "value": "high"
                 }
-              ]
+              ],
+              "glow": true
             },
             "class": "c1",
             "v": {
@@ -338,17 +312,15 @@
           },
           {
             "id": "B",
-            "type": "unknown-type",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -357,35 +329,29 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "unknown-kind",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
-            "end": "B",
-            "glow": true
+            "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "glow": true
           }
         ],
-        "lens": "hologram",
+        "lens": "hologram@1",
         "somethingNew": [
           1,
           2
@@ -394,17 +360,22 @@
       "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n"
     },
     {
-      "name": "no titles fall back to ids",
+      "name": "no labels fall back to ids",
       "op": "outline",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/u",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "X",
-            "type": "row"
+            "type": "entry"
+          },
+          {
+            "id": "Y",
+            "type": "entry@1",
+            "label": ""
           }
         ],
         "markup": [
@@ -412,11 +383,105 @@
             "id": "m",
             "kind": "section",
             "start": "X",
-            "end": "X"
+            "end": "Y"
           }
         ]
       },
-      "expect": "# m\n  - X\n"
+      "expect": "# m\n  - X\n  - Y\n"
+    },
+    {
+      "name": "tolerant decode of entry props",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/t",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T",
+            "type": "entry@1",
+            "label": "Tolerant",
+            "props": {
+              "text": 42,
+              "fields": [
+                {
+                  "label": "Good",
+                  "value": "yes"
+                },
+                {
+                  "value": "no label"
+                },
+                "junk",
+                {
+                  "label": "Bad value",
+                  "value": 7
+                },
+                {
+                  "label": "Empty",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "expect": "- Tolerant\n  Good: yes\n"
+    },
+    {
+      "name": "unsupported types",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "card@2",
+            "label": "Beta",
+            "props": {
+              "tone": "warning"
+            }
+          },
+          {
+            "id": "C",
+            "type": "card"
+          },
+          {
+            "id": "D",
+            "type": "Not A Type",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "entry@2",
+            "label": "Epsilon"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:a",
+            "kind": "lane@1",
+            "label": "Lane",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "sec",
+            "kind": "section@1",
+            "start": "C",
+            "end": "E"
+          }
+        ]
+      },
+      "expect": "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n# sec\n  - ! card@1: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n"
     }
   ]
 }

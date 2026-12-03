@@ -12,12 +12,15 @@ import os
 OUT = os.path.join(os.path.dirname(__file__), "..", "spec", "vectors")
 
 
-def card(id, title, cls=None, fields=None, text=None, v=None):
-    b = {"id": id, "type": "card", "props": {"title": title}}
+def card(id, label, cls=None, fields=None, text=None, v=None):
+    b = {"id": id, "type": "entry@1", "label": label}
+    props = {}
     if fields:
-        b["props"]["fields"] = [{"field": f, "label": l, "value": val} for f, l, val in fields]
+        props["fields"] = [{"field": f, "label": l, "value": val} for f, l, val in fields]
     if text:
-        b["props"]["text"] = text
+        props["text"] = text
+    if props:
+        b["props"] = props
     if cls:
         b["class"] = cls
     if v:
@@ -25,8 +28,8 @@ def card(id, title, cls=None, fields=None, text=None, v=None):
     return b
 
 
-def lane(id, title, start=None, end=None, at=None, parent=None):
-    m = {"id": id, "kind": "lane", "axis": "column", "props": {"title": title}}
+def lane(id, label, start=None, end=None, at=None, parent=None):
+    m = {"id": id, "kind": "section@1", "label": label, "axis": "column"}
     if parent:
         m["parent"] = parent
     if start:
@@ -37,7 +40,7 @@ def lane(id, title, start=None, end=None, at=None, parent=None):
 
 
 def page(path, blocks, markup, **kw):
-    p = {"halyard": "1.0", "path": path, "title": kw.pop("title", "Board"), "position": "p1",
+    p = {"halyard": "2.0", "path": path, "title": kw.pop("title", "Board"), "position": "p1",
          "blocks": blocks}
     if markup:
         p["markup"] = markup
@@ -53,12 +56,12 @@ ACTIONS = [
     {"id": "new", "label": "New", "scope": {"level": "page"}, "submit": True},
     {"id": "needs-subject", "label": "Mine", "scope": {"level": "page"}, "to": "/item/{subject}"},
     {"id": "open", "label": "Open", "scope": {"level": "block"}, "to": "/item/{id}"},
-    {"id": "start", "label": "Start", "scope": {"level": "block", "target": {"type": "card"}}, "submit": True, "touches": ["status"]},
+    {"id": "start", "label": "Start", "scope": {"level": "block", "target": {"type": "entry"}}, "submit": True, "touches": ["status"]},
     {"id": "archive", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-    {"id": "add-here", "label": "Add", "scope": {"level": "markup", "target": {"kind": "lane"}}, "submit": True},
+    {"id": "add-here", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section"}}, "submit": True},
     {"id": "clear", "label": "Clear", "scope": {"level": "markup", "target": "lane:done"}, "submit": True},
-    {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "card"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
-    {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "lane"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
+    {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
+    {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
     {"id": "odd", "label": "Odd", "scope": {"level": "block", "target": {"color": "red"}}},
     {"id": "doing-only", "label": "Doing only", "scope": {"level": "block", "target": {"parent": "lane:doing"}}, "to": "/x/{id}"},
 ]
@@ -81,7 +84,7 @@ def board():
 
 
 def swim():
-    g = lambda id, t, s, e: {"id": id, "kind": "group", "axis": "row", "props": {"title": t}, "start": s, "end": e}
+    g = lambda id, t, s, e: {"id": id, "kind": "section@1", "label": t, "axis": "row", "start": s, "end": e}
     return page("/board?swim=priority", [card("A", "Alpha"), card("B", "Beta"), card("C", "Gamma"), card("D", "Delta")], [
         g("group:high", "High", "A", "B"),
         lane("lane:high:todo", "Todo", "A", parent="group:high"),
@@ -103,7 +106,7 @@ def write(name, doc):
 
 def tree_vectors():
     mixed = page("/mixed", [card("A", "A"), card("B", "B"), card("C", "C"), card("D", "D")],
-                 [{"id": "s", "kind": "section", "start": "B", "end": "C"}])
+                 [{"id": "s", "kind": "section@1", "start": "B", "end": "C"}])
     ties = page("/ties", [card("A", "A")], [
         lane("e2", "E2", at="A"), lane("e1", "E1", at="A"), lane("e3", "E3")])
     write("tree", {"name": "tree", "description": "Resolving blocks and markup into a tree (spec 4.3).", "cases": [
@@ -139,7 +142,7 @@ def validate_vectors():
         invalid("unknown at", "unknown_block", [A], [lane("l", "L", at="Z")]),
         invalid("unknown parent", "unknown_parent", [A], [lane("l", "L", "A", parent="nope")]),
         invalid("parent cycle", "parent_cycle", [A], [lane("x", "X", parent="y"), lane("y", "Y", parent="x")]),
-        invalid("half range", "half_range", [A], [{"id": "l", "kind": "lane", "start": "A"}]),
+        invalid("half range", "half_range", [A], [{"id": "l", "kind": "section@1", "start": "A"}]),
         invalid("reversed range", "reversed_range", [A, B], [lane("l", "L", "B", "A")]),
         invalid("child outside parent", "outside_parent", [A, B], [lane("p", "P", "A"), lane("c", "C", "B", parent="p")]),
         invalid("at outside parent", "outside_parent", [A, B], [lane("p", "P", "A"), lane("c", "C", at="B", parent="p")]),
@@ -150,28 +153,50 @@ def validate_vectors():
 
 def outline_vectors():
     b = board()
-    b["links"] = [{"id": "d1", "kind": "depends", "from": "A", "to": "C"},
-                  {"id": "d2", "kind": "depends", "from": "A", "to": "Z"}]
+    b["links"] = [{"id": "d1", "kind": "related@1", "from": "A", "to": "C"},
+                  {"id": "d2", "kind": "related", "label": "blocks", "from": "C", "to": "A"},
+                  {"id": "d3", "kind": "depends@2", "from": "B", "to": "C"},
+                  {"id": "d4", "kind": "related@1", "from": "A", "to": "Z"}]
     b["warnings"] = [{"code": "invalid", "detail": "Check this"}]
     future = board()
-    future["halyard"] = "1.7"
-    future["lens"] = "hologram"
+    future["halyard"] = "2.7"
+    future["lens"] = "hologram@1"
     future["blocks"][0]["future"] = {"x": 1}
-    future["blocks"][1]["type"] = "unknown-type"
-    future["markup"][0]["kind"] = "unknown-kind"
-    future["markup"][0]["glow"] = True
+    future["blocks"][0]["props"]["glow"] = True
     future["somethingNew"] = [1, 2]
-    untitled = page("/u", [{"id": "X", "type": "row"}], [{"id": "m", "kind": "section", "start": "X", "end": "X"}])
+    future["markup"][2]["glow"] = True
+    untitled = page("/u", [{"id": "X", "type": "entry"}, {"id": "Y", "type": "entry@1", "label": ""}],
+                    [{"id": "m", "kind": "section", "start": "X", "end": "Y"}])
+    tolerant = page("/t", [{"id": "T", "type": "entry@1", "label": "Tolerant", "props": {
+        "text": 42,
+        "fields": [{"label": "Good", "value": "yes"}, {"value": "no label"}, "junk",
+                   {"label": "Bad value", "value": 7}, {"label": "Empty", "value": ""}]}}], [])
+    unsupported = page("/x", [
+        card("A", "Alpha"),
+        {"id": "B", "type": "card@2", "label": "Beta", "props": {"tone": "warning"}},
+        {"id": "C", "type": "card"},
+        {"id": "D", "type": "Not A Type", "label": "Delta"},
+        {"id": "E", "type": "entry@2", "label": "Epsilon"},
+    ], [
+        {"id": "lane:a", "kind": "lane@1", "label": "Lane", "start": "A", "end": "B"},
+        {"id": "sec", "kind": "section@1", "start": "C", "end": "E"},
+    ])
     board_outline = ("# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n")
-    write("outline", {"name": "outline", "description": "Canonical outline (spec 13) and tolerance (spec 14).", "cases": [
+    write("outline", {"name": "outline", "description": "Canonical outline over the baseline (spec 13) and tolerance (spec 14, 19).", "cases": [
         {"name": "board", "op": "outline", "page": board(), "expect": board_outline},
         {"name": "links and warnings", "op": "outline", "page": b,
-         "expect": board_outline + "link depends: Alpha -> Gamma\nwarning invalid: Check this\n"},
+         "expect": board_outline + "link related: Alpha -> Gamma\nlink blocks: Gamma -> Alpha\n"
+                   "link ! depends@2: Beta -> Gamma\nwarning invalid: Check this\n"},
         {"name": "swimlanes", "op": "outline", "page": swim(), "expect": (
             "# High\n  # Todo\n    - Alpha\n  # Doing\n  # Done\n    - Beta\n"
             "# Low\n  # Todo\n  # Doing\n    - Gamma\n    - Delta\n  # Done\n")},
-        {"name": "unknown members, kinds, lens and minor version", "op": "outline", "page": future, "expect": board_outline},
-        {"name": "no titles fall back to ids", "op": "outline", "page": untitled, "expect": "# m\n  - X\n"},
+        {"name": "unknown members, lens and minor version", "op": "outline", "page": future, "expect": board_outline},
+        {"name": "no labels fall back to ids", "op": "outline", "page": untitled, "expect": "# m\n  - X\n  - Y\n"},
+        {"name": "tolerant decode of entry props", "op": "outline", "page": tolerant,
+         "expect": "- Tolerant\n  Good: yes\n"},
+        {"name": "unsupported types", "op": "outline", "page": unsupported, "expect": (
+            "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n"
+            "# sec\n  - ! card@1: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
     ]})
 
 
@@ -203,12 +228,16 @@ def actions_vectors():
 
 
 def fill_vectors():
-    p = page("/item/TKT 1", [card("A", "Alpha beta")], [lane("lane:done", "Done", "A")], subject="TKT 1/ü")
+    a = card("A", "Alpha")
+    a["props"] = {"code": "Alpha beta"}
+    done = lane("lane:done", "Done", "A")
+    done["props"] = {"code": "Done"}
+    p = page("/item/TKT 1", [a], [done], subject="TKT 1/ü")
     p["actions"] = [
         {"id": "open", "label": "o", "scope": {"level": "block"}, "to": "/item/{id}"},
         {"id": "subj", "label": "s", "scope": {"level": "page"}, "to": "/item/{subject}"},
         {"id": "tgt", "label": "t", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/move/{id}/{target}"},
-        {"id": "prop", "label": "p", "scope": {"level": "block"}, "to": "/by/{props.title}"},
+        {"id": "prop", "label": "p", "scope": {"level": "block"}, "to": "/by/{props.code}"},
         {"id": "unknown", "label": "u", "scope": {"level": "block"}, "to": "/u/{nope}"},
     ]
     c = lambda name, action, expect, subject="", target="": {
@@ -238,9 +267,9 @@ def frame_vectors():
         return x
 
     alpha2 = copy.deepcopy(p["blocks"][0])
-    alpha2["props"]["title"] = "Alpha 2"
+    alpha2["label"] = "Alpha 2"
     todo2 = copy.deepcopy(p["markup"][0])
-    todo2["props"]["count"] = 7
+    todo2["props"] = {"count": 7}
     moved = copy.deepcopy(p["markup"][0])
     moved["end"] = "A"
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
@@ -322,7 +351,7 @@ def op_page():
         {"field": "flag", "label": "Flag", "value": "false"},
     ]
     p["actions"] = [
-        {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "lane"}}, "submit": True, "optimistic": "move"},
+        {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move"},
         {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
         {"id": "edit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
         {"id": "span", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
@@ -363,7 +392,152 @@ def pending_vectors():
         {"name": "a change that no longer applies is skipped", "op": "display", "page": p,
          "pending": [sub("edit", "Z", values={"priority": "x"}), move_b], "expect": after_b},
         {"name": "no pending changes", "op": "display", "page": p, "pending": [], "expect": p},
+    ] + set_vectors()})
+
+
+DEMO = {
+    "halyardManifest": 1,
+    "vocabulary": "demo",
+    "doc": "A vocabulary for the vectors.",
+    "structs": {
+        "span": {"doc": "A time span.", "members": {
+            "start": {"type": "string", "role": "core", "doc": "First day."},
+            "end": {"type": "string", "default": "", "doc": "Last day."},
+        }},
+    },
+    "blocks": {
+        "card@1": {"doc": "A card.", "props": {
+            "owner": {"type": "string", "role": "core", "doc": "Who owns it."},
+            "facts": {"type": "list<halyard.field>", "default": [], "doc": "Fields."},
+            "tone": {"type": "enum", "values": ["neutral", "warning"], "default": "neutral", "doc": "Tone."},
+            "count": {"type": "integer", "default": -1, "doc": "A count."},
+            "ratio": {"type": "number", "default": 0.5, "doc": "A ratio."},
+            "done": {"type": "boolean", "default": False, "doc": "Done."},
+            "span": {"type": "span", "doc": "When."},
+            "spans": {"type": "list<span>", "default": [], "doc": "More spans."},
+            "tags": {"type": "list<enum>", "values": ["a", "b"], "default": [], "doc": "Tags."},
+        }},
+    },
+    "markup": {"lane@1": {"doc": "A lane.", "props": {"count": {"type": "integer", "default": -1}}}},
+    "links": {"depends@1": {"doc": "Waits for."}},
+    "lenses": {"board@1": {"doc": "A board.", "props": {"columns": {"type": "list<string>", "default": []}},
+                           "blocks": ["card@1"], "markup": ["lane@1"]}},
+}
+
+CARD_DEFAULTS = {"facts": [], "tone": "neutral", "count": -1, "ratio": 0.5, "done": False, "spans": [], "tags": []}
+
+
+def decode_vectors():
+    def d(name, props, expect, type="card@1", kind="block", manifests=True):
+        c = {"name": name, "op": "decode", "kind": kind, "type": type, "props": props, "expect": expect}
+        if manifests:
+            c["manifests"] = [DEMO]
+        return c
+
+    def ok(value, problems=None, valid=True):
+        return {"ok": valid, "value": value, "problems": problems or []}
+
+    full = {"owner": "ann", "facts": [{"field": "p", "label": "P", "value": "1"}], "tone": "warning",
+            "count": 3, "ratio": 2, "done": True, "span": {"start": "2026-01-01", "end": "2026-01-02"},
+            "spans": [{"start": "2026-02-01", "end": ""}], "tags": ["b", "a"]}
+    write("decode", {"name": "decode", "description": "Tolerant decoding of props against a manifest (manifest.md 4).", "cases": [
+        d("every member good", full, ok(full)),
+        d("defaults fill missing optional members", {"owner": "ann"}, ok(dict(CARD_DEFAULTS, owner="ann"))),
+        d("missing core member", {}, ok(CARD_DEFAULTS, [{"path": "/owner", "code": "missing"}], False)),
+        d("absent props", None, ok(CARD_DEFAULTS, [{"path": "/owner", "code": "missing"}], False)),
+        d("ill-typed core member", {"owner": 7}, ok(CARD_DEFAULTS, [{"path": "/owner", "code": "type"}], False)),
+        d("ill-typed optional members read as defaults",
+          {"owner": "ann", "tone": "purple", "count": 1.5, "ratio": "x", "done": "yes", "span": "today", "facts": {}},
+          ok(dict(CARD_DEFAULTS, owner="ann"), [
+              {"path": "/count", "code": "type"}, {"path": "/done", "code": "type"}, {"path": "/facts", "code": "type"},
+              {"path": "/ratio", "code": "type"}, {"path": "/span", "code": "type"}, {"path": "/tone", "code": "value"}])),
+        d("integer range", {"owner": "ann", "count": 9007199254740992}, ok(dict(CARD_DEFAULTS, owner="ann", count=9007199254740992))),
+        d("integer out of range", {"owner": "ann", "count": 1e16},
+          ok(dict(CARD_DEFAULTS, owner="ann"), [{"path": "/count", "code": "type"}])),
+        d("integer written with a zero fraction", {"owner": "ann", "count": 4.0}, ok(dict(CARD_DEFAULTS, owner="ann", count=4))),
+        d("bad list elements are dropped",
+          {"owner": "ann", "facts": [{"label": "A"}, {"value": "x"}, 3, {"label": "B", "value": 1}], "tags": ["a", "z", 1]},
+          ok(dict(CARD_DEFAULTS, owner="ann", facts=[{"field": "", "label": "A", "value": ""},
+                                                     {"field": "", "label": "B", "value": ""}], tags=["a"]), [
+              {"path": "/facts/1/label", "code": "missing"}, {"path": "/facts/2", "code": "type"},
+              {"path": "/facts/3/value", "code": "type"},
+              {"path": "/tags/1", "code": "value"}, {"path": "/tags/2", "code": "type"}])),
+        d("struct with a missing core member is absent",
+          {"owner": "ann", "span": {"end": "x"}, "spans": [{"end": "y"}, {"start": "s"}]},
+          ok(dict(CARD_DEFAULTS, owner="ann", spans=[{"start": "s", "end": ""}]), [
+              {"path": "/span/start", "code": "missing"}, {"path": "/spans/0/start", "code": "missing"}])),
+        d("unknown props are ignored", {"owner": "ann", "title": "Old", "extra": [1]}, ok(dict(CARD_DEFAULTS, owner="ann"))),
+        d("type name without a version", {"owner": "ann"}, ok(dict(CARD_DEFAULTS, owner="ann")), type="card"),
+        d("unknown type", {}, None, type="card@2"),
+        d("wrong kind", {}, None, kind="markup"),
+        d("markup kind", {"count": "x"}, ok({"count": -1}, [{"path": "/count", "code": "type"}]), type="lane@1", kind="markup"),
+        d("lens props", {"columns": ["a", 2]}, ok({"columns": ["a"]}, [{"path": "/columns/1", "code": "type"}]),
+          type="board@1", kind="lens"),
+        d("baseline entry", {"text": "hi", "fields": [{"label": "L"}]},
+          ok({"text": "hi", "fields": [{"field": "", "label": "L", "value": ""}]}), type="entry@1", manifests=False),
+        d("baseline section", {"x": 1}, ok({}), type="section@1", kind="markup", manifests=False),
+        d("baseline link", None, ok({}), type="related", kind="link", manifests=False),
     ]})
+
+
+def caps_vectors():
+    c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect}
+    f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect}
+    many = ",".join("t%d@1" % i for i in range(257))
+    write("caps", {"name": "caps", "description": "Parsing and formatting caps (spec 18.2).", "cases": [
+        c("empty means baseline only", "", []),
+        c("a list of names", "entry@1,card@1,board@1", ["board@1", "card@1", "entry@1"]),
+        c("a name without a version is canonical", "card", ["card@1"]),
+        c("duplicates collapse", "card@1,card,card@2", ["card@1", "card@2"]),
+        c("upper case is refused", "Card@1", None),
+        c("version zero is refused", "card@0", None),
+        c("leading zero is refused", "card@01", None),
+        c("ten-digit version is refused", "card@1234567890", None),
+        c("empty name is refused", "card@1,,entry@1", None),
+        c("trailing comma is refused", "card@1,", None),
+        c("white space is refused", "card@1, entry@1", None),
+        c("bad characters are refused", "card@1;drop", None),
+        c("257 names are refused", many, None),
+        c("more than 4096 bytes is refused", "a" + "b" * 4096, None),
+        c("4096 bytes is accepted", "a" + "b" * 4093 + "@1", ["a" + "b" * 4093 + "@1"]),
+        f("format sorts and canonicalizes", ["entry@1", "card", "board@1", "card@1"], "board@1,card@1,entry@1"),
+        f("format of nothing", [], ""),
+    ]})
+
+
+def set_vectors():
+    demo_page = page("/demo", [
+        {"id": "K", "type": "card@1", "label": "Kay", "class": "c", "props": {
+            "owner": "ann",
+            "facts": [{"field": "priority", "label": "Priority", "value": "high"}],
+            "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
+        {"id": "M", "type": "mystery@1", "label": "Em", "class": "c", "props": {
+            "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
+        {"id": "E", "type": "entry", "label": "Ee", "class": "c", "props": {
+            "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
+    ], [])
+    demo_page["actions"] = [
+        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
+    ]
+    demo_page["classes"] = {"c": {"edit": ["priority"]}}
+
+    def after(id, prop):
+        x = copy.deepcopy(demo_page)
+        for b in x["blocks"]:
+            if b["id"] == id:
+                b["props"][prop][0]["value"] = "low"
+        return x
+
+    sub = lambda subject: {"path": "/demo", "position": "p1", "action": "prio", "subject": subject,
+                           "field": "priority", "values": {"value": "low"}}
+    o = lambda name, subject, expect, manifests: {"name": name, "op": "optimistic", "page": demo_page,
+                                                  "manifests": manifests, "submit": sub(subject), "expect": expect}
+    return [
+        o("set uses the manifest's field lists", "K", after("K", "facts"), [DEMO]),
+        o("set on a type the client does not know waits", "M", None, [DEMO]),
+        o("set on a vocabulary type without its manifest waits", "K", None, []),
+        o("set on a baseline type without a version", "E", after("E", "fields"), []),
+    ]
 
 
 def sse_vectors():
@@ -387,6 +561,8 @@ def sse_vectors():
 
 
 if __name__ == "__main__":
+    caps_vectors()
+    decode_vectors()
     pending_vectors()
     sse_vectors()
     tree_vectors()

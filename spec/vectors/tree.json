@@ -6,16 +6,16 @@
       "name": "board",
       "op": "tree",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Alpha",
             "props": {
-              "title": "Alpha",
               "fields": [
                 {
                   "field": "priority",
@@ -32,17 +32,15 @@
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            },
+            "type": "entry@1",
+            "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "card",
+            "type": "entry@1",
+            "label": "Gamma",
             "props": {
-              "title": "Gamma",
               "text": "Some text"
             },
             "class": "c1"
@@ -51,31 +49,25 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "Done"
-            }
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
           }
         ]
       },
@@ -103,121 +95,97 @@
       "name": "swimlanes with empty lanes",
       "op": "tree",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/board?swim=priority",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "Alpha"
-            }
+            "type": "entry@1",
+            "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "Beta"
-            }
+            "type": "entry@1",
+            "label": "Beta"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "Gamma"
-            }
+            "type": "entry@1",
+            "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "Delta"
-            }
+            "type": "entry@1",
+            "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "High",
             "axis": "row",
-            "props": {
-              "title": "High"
-            },
             "start": "A",
             "end": "B"
           },
           {
             "id": "lane:high:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:high",
             "start": "A",
             "end": "A"
           },
           {
             "id": "lane:high:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:high",
             "at": "B"
           },
           {
             "id": "lane:high:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:high",
             "start": "B",
             "end": "B"
           },
           {
             "id": "group:low",
-            "kind": "group",
+            "kind": "section@1",
+            "label": "Low",
             "axis": "row",
-            "props": {
-              "title": "Low"
-            },
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:todo",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Todo",
             "axis": "column",
-            "props": {
-              "title": "Todo"
-            },
             "parent": "group:low",
             "at": "C"
           },
           {
             "id": "lane:low:doing",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Doing",
             "axis": "column",
-            "props": {
-              "title": "Doing"
-            },
             "parent": "group:low",
             "start": "C",
             "end": "D"
           },
           {
             "id": "lane:low:done",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "Done",
             "axis": "column",
-            "props": {
-              "title": "Done"
-            },
             "parent": "group:low"
           }
         ]
@@ -270,44 +238,36 @@
       "name": "uncovered blocks around markup",
       "op": "tree",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/mixed",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           },
           {
             "id": "B",
-            "type": "card",
-            "props": {
-              "title": "B"
-            }
+            "type": "entry@1",
+            "label": "B"
           },
           {
             "id": "C",
-            "type": "card",
-            "props": {
-              "title": "C"
-            }
+            "type": "entry@1",
+            "label": "C"
           },
           {
             "id": "D",
-            "type": "card",
-            "props": {
-              "title": "D"
-            }
+            "type": "entry@1",
+            "label": "D"
           }
         ],
         "markup": [
           {
             "id": "s",
-            "kind": "section",
+            "kind": "section@1",
             "start": "B",
             "end": "C"
           }
@@ -329,45 +289,37 @@
       "name": "empty markup at the same block keeps markup order",
       "op": "tree",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/ties",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
             "id": "A",
-            "type": "card",
-            "props": {
-              "title": "A"
-            }
+            "type": "entry@1",
+            "label": "A"
           }
         ],
         "markup": [
           {
             "id": "e2",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "E2",
             "axis": "column",
-            "props": {
-              "title": "E2"
-            },
             "at": "A"
           },
           {
             "id": "e1",
-            "kind": "lane",
+            "kind": "section@1",
+            "label": "E1",
             "axis": "column",
-            "props": {
-              "title": "E1"
-            },
             "at": "A"
           },
           {
             "id": "e3",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "E3"
-            }
+            "kind": "section@1",
+            "label": "E3",
+            "axis": "column"
           }
         ]
       },
@@ -391,7 +343,7 @@
       "name": "no blocks",
       "op": "tree",
       "page": {
-        "halyard": "1.0",
+        "halyard": "2.0",
         "path": "/e",
         "title": "Board",
         "position": "p1",
@@ -399,11 +351,9 @@
         "markup": [
           {
             "id": "x",
-            "kind": "lane",
-            "axis": "column",
-            "props": {
-              "title": "X"
-            }
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column"
           }
         ]
       },
