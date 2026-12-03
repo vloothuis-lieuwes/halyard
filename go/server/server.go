@@ -341,6 +341,7 @@ type streamer struct {
 func (s *streamer) open() {
 	s.w.Header().Set("Content-Type", "text/event-stream")
 	s.w.WriteHeader(http.StatusOK)
+	s.fl.Flush()
 }
 
 func (s *streamer) send(f *halyard.Frame) bool {
