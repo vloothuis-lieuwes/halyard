@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -29,6 +30,8 @@ func TestClean(t *testing.T) {
 		"del\x7f":                  "del\uFFFD",
 		"ab\u202Ecd\u2066e\u2069f": "abcdef",
 		"\u200Fx":                  "x",
+		"a\u0085b":                 "a\uFFFDb",
+		"a\u2028b\u2029c":          "a b c",
 	} {
 		if got := Clean(in); got != want {
 			t.Errorf("Clean(%q) = %q, want %q", in, got, want)
@@ -39,7 +42,7 @@ func TestClean(t *testing.T) {
 	}
 }
 
-const evil = "\x1b]52;c;cHduZWQ=\x07\x1b[2J"
+const evil = "\x1b]52;c;cHduZWQ=\x07\x1b[2J\u009b31m\u202egnp.exe\u2028"
 
 func evilPage() *halyard.Page {
 	return &halyard.Page{
@@ -47,9 +50,10 @@ func evilPage() *halyard.Page {
 		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "L" + evil, Class: "c",
 			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}},
 			{ID: "i" + evil, Type: "entry@1"}},
-		Markup:   []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "section@1", Start: "i" + evil, End: "i" + evil}},
-		Links:    []halyard.Link{{ID: "l", Kind: "related@1", From: "b", To: "i" + evil}},
-		Actions:  []halyard.Action{{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
+		Markup: []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "section@1", Start: "i" + evil, End: "i" + evil}},
+		Links:  []halyard.Link{{ID: "l", Kind: "related@1", From: "b", To: "i" + evil}},
+		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Submit: true, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
+			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
 		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
 	}
@@ -66,6 +70,10 @@ func TestCleanPage(t *testing.T) {
 	}
 	for i := range p.Links {
 		p.Links[i].From, p.Links[i].To = "", ""
+	}
+	// Forms are cleaned where they are drawn; see TestAppHostileText.
+	for i := range p.Actions {
+		p.Actions[i].Form = nil
 	}
 	b, _ := json.Marshal(p)
 	if strings.Contains(string(b), `\u001b`) || strings.Contains(string(b), `\u0007`) {
@@ -193,6 +201,13 @@ func (h *harness) pagePaths() []string {
 
 func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome) *harness {
 	t.Helper()
+	return newHarnessStatus(t, page, onSubmit, 0, nil)
+}
+
+// newHarnessStatus is newHarness with a status for every page request, when
+// not 0, answered with problem.
+func newHarnessStatus(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome, status int, problem *halyard.Problem) *harness {
+	t.Helper()
 	var mu sync.Mutex
 	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -206,6 +221,11 @@ func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit)
 			h.mu.Lock()
 			h.paths = append(h.paths, r.URL.Query().Get("path"))
 			h.mu.Unlock()
+			if status != 0 {
+				w.WriteHeader(status)
+				json.NewEncoder(w).Encode(problem)
+				return
+			}
 			json.NewEncoder(w).Encode(page)
 		case "/stream":
 			w.WriteHeader(http.StatusNoContent)
@@ -240,7 +260,8 @@ func (h *harness) run(cmd tea.Cmd) {
 // until feeds messages to the model until the screen contains want.
 func (h *harness) until(want string) string {
 	h.t.Helper()
-	deadline := time.After(5 * time.Second)
+	// Generous: loading the largest pages under the race detector is slow.
+	deadline := time.After(60 * time.Second)
 	for {
 		screen := h.m.render()
 		if strings.Contains(screen, want) {
@@ -285,8 +306,13 @@ func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
 	screens = append(screens, h.until("N"))
 	h.key("enter")
 	screens = append(screens, h.until("✗"))
+	h.key("e")
+	screens = append(screens, h.until("Edit"))
+	h.key("enter")
+	screens = append(screens, h.until("ctrl+s"))
+	h.key("esc")
 	for _, s := range screens {
-		if strings.Contains(s, "\x1b]52") || strings.Contains(s, "\x1b[2J") || strings.Contains(s, "\a") {
+		if strings.Contains(s, "\x1b]52") || strings.Contains(s, "\x1b[2J") || strings.ContainsAny(s, "\a\u009b\u202e\u2028") {
 			t.Fatalf("escape sequence from server text reached the screen:\n%q", s)
 		}
 	}
@@ -365,6 +391,91 @@ func TestAppQueryForm(t *testing.T) {
 			_, cmd := h.m.Update(msg)
 			h.run(cmd)
 		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+func TestAppUnchangedFieldValueGoesBackAsSent(t *testing.T) {
+	var got halyard.Submit
+	h := newHarness(t, evilPage(), func(s *halyard.Submit) *halyard.Outcome {
+		got = *s
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
+	})
+	h.until("● static")
+	h.key("e")
+	h.until("Edit")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("enter")
+	h.until("done.")
+	if got.Action != "fa" || got.Values["value"] != "v"+evil {
+		t.Fatalf("submit %+v, want the value as sent", got)
+	}
+}
+
+func TestAppGone(t *testing.T) {
+	for _, status := range []int{403, 404, 410} {
+		h := newHarnessStatus(t, evilPage(), nil, status, &halyard.Problem{Code: "gone" + evil, Detail: "Away" + evil})
+		s := h.until("● gone")
+		if !strings.Contains(s, "Away") || strings.Contains(s, "\x1b]52") || strings.ContainsAny(s, "\a\u009b\u202e") {
+			t.Fatalf("%d: %q", status, s)
+		}
+	}
+}
+
+func TestDepthCap(t *testing.T) {
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/d", Title: "D", Position: "1",
+		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Deep"}}}
+	parent := ""
+	for i := range 100 {
+		id := fmt.Sprintf("m%d", i)
+		p.Markup = append(p.Markup, halyard.Markup{ID: id, Kind: "section@1", Parent: parent, Start: "b", End: "b"})
+		parent = id
+	}
+	h := newHarness(t, p, nil)
+	h.until("● static")
+	most := 0
+	for _, r := range h.m.top().rows {
+		most = max(most, r.depth)
+	}
+	if most != maxDepth {
+		t.Fatalf("deepest row %d, want %d", most, maxDepth)
+	}
+}
+
+// TestWorstCaseRender bounds the time and size of a frame for the largest
+// pages a server can send within the 8 MiB body limit: many blocks, and one
+// block with very long text.
+func TestWorstCaseRender(t *testing.T) {
+	many := &halyard.Page{Halyard: halyard.Version, Path: "/many", Title: "Many", Position: "1"}
+	for i := range 60000 {
+		many.Blocks = append(many.Blocks, halyard.Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1", Label: fmt.Sprintf("B%d", i)})
+	}
+	long := &halyard.Page{Halyard: halyard.Version, Path: "/long", Title: "Long", Position: "1",
+		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Long", Props: halyard.Props{
+			"text":   strings.Repeat("界\n", 1<<20),
+			"fields": []any{map[string]any{"label": "L", "value": strings.Repeat("x", 1<<20)}},
+		}}}}
+	for _, p := range []*halyard.Page{many, long} {
+		start := time.Now()
+		h := newHarness(t, p, nil)
+		h.until("● static")
+		t.Logf("%s: load %v", p.Path, time.Since(start))
+		for _, k := range []string{"G", "k", "g", "j"} {
+			start := time.Now()
+			h.key(k)
+			out := h.m.render()
+			d := time.Since(start)
+			t.Logf("%s %q: %v", p.Path, k, d)
+			if d > 500*time.Millisecond {
+				t.Errorf("%s: frame after %q took %v", p.Path, k, d)
+			}
+			if n := strings.Count(out, "\n") + 1; n > 30 {
+				t.Errorf("%s: frame has %d lines for 30 rows", p.Path, n)
+			}
+			if len(out) > 64<<10 {
+				t.Errorf("%s: frame is %d bytes", p.Path, len(out))
+			}
 		}
 	}
 }

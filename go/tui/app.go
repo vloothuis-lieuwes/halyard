@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -44,11 +45,15 @@ type pageView struct {
 	res  *halyard.Resolver
 	// raw resolves the page as the server sent it. Paths are built from it,
 	// so cleaning text for display never changes where the app goes.
-	raw    *halyard.Resolver
-	rows   []row
-	sel    int
-	top    int
-	cancel context.CancelFunc
+	raw  *halyard.Resolver
+	rows []row
+	sel  int
+	top  int // the first row on screen
+	// names maps block ids to cleaned names; problemIDs holds the subjects
+	// of the last refused submit. Both are built once per change.
+	names      map[string]string
+	problemIDs map[string]bool
+	cancel     context.CancelFunc
 	// pendingSel is a block or markup id to select once it is on the page.
 	pendingSel string
 }
@@ -124,7 +129,16 @@ func (m *model) open(path string, replace bool) {
 	}
 	m.navFocus = false
 	m.status = ""
-	go pv.sess.Watch(ctx)
+	go func() {
+		// A panic here would leave the terminal in raw mode: report it
+		// instead. Bubble Tea recovers panics in commands and Update.
+		defer func() {
+			if recover() != nil {
+				m.send(watchFailedMsg{pv})
+			}
+		}()
+		pv.sess.Watch(ctx)
+	}()
 }
 
 // openNav opens a navigation entry as a new history.
@@ -169,6 +183,14 @@ func (m *model) refresh(pv *pageView) {
 		return
 	}
 	pv.page, pv.res, pv.raw = p, res, raw
+	pv.names = make(map[string]string, len(p.Blocks))
+	for i := range p.Blocks {
+		pv.names[p.Blocks[i].ID] = p.Blocks[i].Name()
+	}
+	pv.problemIDs = map[string]bool{}
+	for _, pr := range pv.snap.Problems {
+		pv.problemIDs[pr.Subject] = true
+	}
 	var walk func(n *halyard.Node, depth int)
 	walk = func(n *halyard.Node, depth int) {
 		for _, c := range n.Children {
@@ -250,6 +272,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case submittedMsg:
 		return m, m.submitted(msg)
+	case watchFailedMsg:
+		if msg.pv == m.top() {
+			m.setError("This page stopped updating after an internal error. Press r to reload.")
+		}
+		return m, nil
 	case openMenuMsg:
 		m.menu = msg.menu
 		return m, nil
@@ -597,6 +624,7 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 }
 
 type openMenuMsg struct{ menu *menu }
+type watchFailedMsg struct{ pv *pageView }
 type openFormMsg struct{ form *form }
 
 // performField runs a field action. Without a form it asks for value,
@@ -611,7 +639,12 @@ func (m *model) performField(pv *pageView, a *halyard.Action, subject, field str
 	}
 	label, value := "", ""
 	if i := slices.IndexFunc(pv.page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
-		label, value = fieldEntry(&pv.page.Blocks[i], field)
+		label = fieldLabel(&pv.page.Blocks[i], field)
+	}
+	// The starting value comes from the page as sent, so an unchanged
+	// value goes back unchanged.
+	if i := slices.IndexFunc(pv.snap.Page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
+		_, value = fieldEntry(&pv.snap.Page.Blocks[i], field)
 	}
 	if label == "" {
 		label = a.Label
@@ -628,7 +661,7 @@ func (m *model) performField(pv *pageView, a *halyard.Action, subject, field str
 // then submits.
 func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
 	if len(a.Form) > 0 {
-		f := newForm(a.Label, a.Form, m.width, func(m *model, values map[string]any) tea.Cmd {
+		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
 			perf.Values = values
 			return m.submit(pv, a, perf)
 		})
@@ -649,7 +682,7 @@ func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) t
 func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string) tea.Cmd {
 	raw := rawAction(pv, a)
 	if halyard.IsQueryForm(raw) {
-		f := newForm(a.Label, a.Form, m.width, func(m *model, values map[string]any) tea.Cmd {
+		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
 			to, err := pv.raw.Query(raw, subject, target, values)
 			switch {
 			case errors.Is(err, halyard.ErrTooLong):
@@ -731,9 +764,9 @@ func errText(err error) string {
 	var pe *client.ProblemError
 	if errors.As(err, &pe) {
 		if pe.Problem.Detail != "" {
-			return Line(pe.Problem.Detail)
+			return Line(clip(pe.Problem.Detail, maxText))
 		}
-		return fmt.Sprintf("The server answered %d %s.", pe.Status, Line(pe.Problem.Code))
+		return fmt.Sprintf("The server answered %d %s.", pe.Status, Line(clip(pe.Problem.Code, 64)))
 	}
 	var ue *url.Error
 	if errors.As(err, &ue) {
@@ -745,7 +778,8 @@ func errText(err error) string {
 	case errors.Is(err, context.Canceled):
 		return ""
 	}
-	return Line(err.Error())
+	// Other errors are internal: show a fixed text, never err.Error().
+	return "The request failed."
 }
 
 // View draws the app.
@@ -870,15 +904,17 @@ func (m *model) renderNav() string {
 	return lipgloss.NewStyle().MaxWidth(28).Render(strings.Join(lines, "\n"))
 }
 
-// renderPage draws the page rows, scrolled so the selection shows.
+// renderPage draws the page rows, scrolled so the selection shows. Only the
+// rows on screen are drawn, so the work per frame does not grow with the
+// page.
 func (m *model) renderPage(pv *pageView, width, height int) string {
 	if pv.snap.Gone != nil {
 		g := pv.snap.Gone
 		msg := "This page is no longer available."
 		if g.Detail != "" {
-			msg = Clean(g.Detail)
+			msg = Clean(clip(g.Detail, maxText))
 		}
-		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(g.Code)+") · esc to go back")
+		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(clip(g.Code, 64))+") · esc to go back")
 	}
 	if pv.page == nil {
 		if pv.snap.Err != nil {
@@ -887,109 +923,149 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 		return Styles.Dim.Render("Loading…")
 	}
 	problems := m.renderProblems(pv, width)
-	listH := max(1, height-lipgloss.Height(problems)-1)
-	if problems == "" {
-		listH = height
-	}
-
-	names := map[string]string{}
-	for i := range pv.page.Blocks {
-		names[pv.page.Blocks[i].ID] = pv.page.Blocks[i].Name()
-	}
-	subjects := map[string]bool{}
-	for _, p := range pv.snap.Problems {
-		subjects[p.Subject] = true
-	}
-	var lines []string
-	start := make([]int, len(pv.rows))
-	end := make([]int, len(pv.rows))
-	for i, r := range pv.rows {
-		start[i] = len(lines)
-		ind := strings.Repeat("  ", r.depth)
-		w := max(10, width-len(ind)-2)
-		var s string
-		switch {
-		case r.block != nil:
-			s = m.r.block(r.block, w, i == pv.sel)
-			if subjects[r.block.ID] {
-				s += "\n" + Styles.Problem.Render("  ⚠ see below")
-			}
-		case r.markup != nil:
-			if i > 0 {
-				lines = append(lines, "")
-				start[i]++
-			}
-			s = m.r.markupHeader(r.markup, w, r.depth)
-		case r.link != nil:
-			from, ok1 := names[r.link.From]
-			to, ok2 := names[r.link.To]
-			if !ok1 || !ok2 {
-				continue
-			}
-			if i == 0 || pv.rows[i-1].link == nil {
-				lines = append(lines, "")
-				start[i]++
-			}
-			s = m.r.link(r.link, from, to, w)
-		}
-		s = lipgloss.Wrap(s, w, " ")
-		marker := "  "
-		if i == pv.sel {
-			marker = Styles.Marker.Render("▌ ")
-		}
-		for j, l := range strings.Split(s, "\n") {
-			if j > 0 && i == pv.sel {
-				marker = Styles.Marker.Render("▌ ")
-			} else if j > 0 {
-				marker = "  "
-			}
-			lines = append(lines, ind+marker+l)
-		}
-		end[i] = len(lines)
+	listH := height
+	if problems != "" {
+		listH = max(1, height-lipgloss.Height(problems)-1)
 	}
 	if len(pv.rows) == 0 {
-		lines = append(lines, Styles.Dim.Render("Nothing here yet. p for page actions."))
+		return Styles.Dim.Render("Nothing here yet. p for page actions.")
 	}
-	if pv.sel >= 0 && pv.sel < len(pv.rows) {
-		if start[pv.sel] < pv.top {
-			pv.top = start[pv.sel]
-		}
-		if end[pv.sel] > pv.top+listH {
-			pv.top = end[pv.sel] - listH
-		}
+	sel := min(max(pv.sel, 0), len(pv.rows)-1)
+	if sel < pv.top {
+		pv.top = sel
 	}
-	pv.top = max(0, min(pv.top, len(lines)-listH))
-	visible := lines[pv.top:min(len(lines), pv.top+listH)]
-	out := strings.Join(visible, "\n")
+	pv.top = min(pv.top, len(pv.rows)-1)
+	lines, selEnd := m.rowsFrom(pv, pv.top, width, listH)
+	if selEnd < 0 || selEnd > listH {
+		// The selection is below the screen: find the first row from which
+		// it fits, going up from the selection.
+		top, h := sel, 0
+		for j := sel; j >= 0; j-- {
+			n := len(m.rowLines(pv, j, width, listH))
+			if h+n > listH && j < sel {
+				break
+			}
+			h += n
+			top = j
+		}
+		pv.top = top
+		lines, _ = m.rowsFrom(pv, pv.top, width, listH)
+	}
+	out := strings.Join(lines, "\n")
 	if problems != "" {
 		out = lipgloss.NewStyle().Height(listH).Render(out) + "\n" + problems
 	}
 	return out
 }
 
+// rowsFrom draws rows from row top until height lines are full. selEnd is
+// the line after the selection, or -1 when the selection is not drawn.
+func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, selEnd int) {
+	selEnd = -1
+	for i := top; i < len(pv.rows) && len(lines) < height; i++ {
+		lines = append(lines, m.rowLines(pv, i, width, height)...)
+		if i == pv.sel {
+			selEnd = len(lines)
+		}
+	}
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	return lines, selEnd
+}
+
+// rowLines draws row i, at most height lines, with a blank line before a
+// markup header or the first link.
+func (m *model) rowLines(pv *pageView, i, width, height int) []string {
+	r := pv.rows[i]
+	ind := strings.Repeat("  ", r.depth)
+	w := max(10, width-len(ind)-2)
+	var s string
+	gap := false
+	switch {
+	case r.block != nil:
+		s = m.r.block(r.block, w, i == pv.sel)
+		if pv.problemIDs[r.block.ID] {
+			s += "\n" + Styles.Problem.Render("  ⚠ see below")
+		}
+	case r.markup != nil:
+		gap = i > 0
+		s = m.r.markupHeader(r.markup, w, r.depth)
+	case r.link != nil:
+		from, ok1 := pv.names[r.link.From]
+		to, ok2 := pv.names[r.link.To]
+		if !ok1 || !ok2 {
+			return nil
+		}
+		gap = i == 0 || pv.rows[i-1].link == nil
+		s = m.r.link(r.link, from, to, w)
+	}
+	// A renderer may return any amount of text: draw what fits.
+	s = clip(s, maxRowBytes)
+	parts := strings.SplitN(lipgloss.Wrap(s, w, " "), "\n", height+1)
+	if len(parts) > height {
+		parts = parts[:height]
+	}
+	var out []string
+	if gap {
+		out = append(out, "")
+	}
+	marker := "  "
+	if i == pv.sel {
+		marker = Styles.Marker.Render("▌ ")
+	}
+	for _, l := range parts {
+		out = append(out, ind+marker+l)
+	}
+	return out
+}
+
+// Limits on what one row or text may cost to draw.
+const (
+	maxRowBytes = 64 << 10
+	maxText     = 16 << 10
+)
+
+// clip cuts s to at most n bytes, on a rune boundary, marking the cut.
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	i := n
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return s[:i] + "…"
+}
+
 func (m *model) renderProblems(pv *pageView, width int) string {
 	var lines []string
 	name := func(id string) string {
-		for i := range pv.page.Blocks {
-			if pv.page.Blocks[i].ID == id {
-				return pv.page.Blocks[i].Name() + ": "
-			}
+		if n, ok := pv.names[id]; ok {
+			return n + ": "
 		}
 		return ""
 	}
-	for _, p := range cleanProblems(pv.snap.Problems) {
-		lines = append(lines, Styles.Problem.Render("✗ "+name(p.Subject)+problemText(p)))
-	}
-	for _, p := range cleanProblems(pv.snap.Warnings) {
-		lines = append(lines, Styles.Warning.Render("! "+name(p.Subject)+problemText(p)))
-	}
-	for _, p := range pv.page.Warnings {
-		lines = append(lines, Styles.Warning.Render("! "+problemText(p)))
+	const most = 5
+	ps := append(cleanProblems(pv.snap.Problems), cleanProblems(pv.snap.Warnings)...)
+	ps = append(ps, pv.page.Warnings...)
+	nProblems := len(pv.snap.Problems)
+	for i, p := range ps {
+		if i == most {
+			lines = append(lines, Styles.Dim.Render(fmt.Sprintf("and %d more", len(ps)-most)))
+			break
+		}
+		text := name(p.Subject) + clip(problemText(p), maxText)
+		if i < nProblems {
+			lines = append(lines, Styles.Problem.Render("✗ "+text))
+		} else {
+			lines = append(lines, Styles.Warning.Render("! "+text))
+		}
 	}
 	if len(lines) == 0 {
 		return ""
 	}
-	return lipgloss.NewStyle().Width(width).Render(strings.Join(lines, "\n"))
+	return lipgloss.NewStyle().Width(width).MaxHeight(most + 4).Render(strings.Join(lines, "\n"))
 }
 
 func problemText(p halyard.Problem) string {

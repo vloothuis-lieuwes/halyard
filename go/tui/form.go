@@ -25,9 +25,15 @@ type field struct {
 	cur    int          // multichoice: the option under the cursor
 	on     bool         // boolean
 	err    string
+	// raw is the initial text as the server sent it and shown its cleaned
+	// copy. A text left as shown is sent back as raw, so cleaning for the
+	// screen never changes a value.
+	raw, shown string
 }
 
 // form asks for an action's inputs, then calls submit with the values.
+// Its inputs are the action's inputs as the server sent them: labels and
+// values are cleaned only where they are drawn.
 type form struct {
 	title  string
 	fields []*field
@@ -70,18 +76,23 @@ func newForm(title string, inputs []halyard.Input, width int, submit func(*model
 		}
 		switch in.Type {
 		case "longtext":
+			fd.raw, fd.shown = initial, Clean(initial)
 			fd.area = textarea.New()
 			fd.area.ShowLineNumbers = false
 			fd.area.SetWidth(max(20, width-8))
 			fd.area.SetHeight(4)
-			fd.area.SetValue(initial)
+			fd.area.SetValue(fd.shown)
+			// The input may change text as it takes it; compare with what it holds.
+			fd.shown = fd.area.Value()
 		case "choice":
 			fd.choice = choiceIndex(in.Choices, initial)
 		case "multichoice", "boolean":
 		default:
+			fd.raw, fd.shown = initial, Line(initial)
 			fd.text = textinput.New()
 			fd.text.SetWidth(max(20, width-8))
-			fd.text.SetValue(initial)
+			fd.text.SetValue(fd.shown)
+			fd.shown = fd.text.Value()
 			if in.Type == "date" {
 				fd.text.Placeholder = "YYYY-MM-DD"
 			}
@@ -279,6 +290,9 @@ func (fd *field) value(query bool) (any, string) {
 	if in.Type == "longtext" {
 		s = fd.area.Value()
 	}
+	if s == fd.shown {
+		s = fd.raw
+	}
 	if strings.TrimSpace(s) == "" {
 		if in.Required {
 			return nil, "Required."
@@ -332,9 +346,9 @@ func (fd *field) value(query bool) (any, string) {
 
 func (f *form) view(width int) string {
 	var sb strings.Builder
-	sb.WriteString(Styles.Title.Render(f.title) + "\n")
+	sb.WriteString(Styles.Title.Render(Line(f.title)) + "\n")
 	for i, fd := range f.fields {
-		label := fd.in.Label
+		label := Line(fd.in.Label)
 		if fd.in.Required {
 			label += " *"
 		}
@@ -351,9 +365,9 @@ func (f *form) view(width int) string {
 			var parts []string
 			for j, c := range fd.in.Choices {
 				if j == fd.choice {
-					parts = append(parts, Styles.Selected.Bold(true).Render("["+c.Label+"]"))
+					parts = append(parts, Styles.Selected.Bold(true).Render("["+Line(c.Label)+"]"))
 				} else {
-					parts = append(parts, Styles.Dim.Render(c.Label))
+					parts = append(parts, Styles.Dim.Render(Line(c.Label)))
 				}
 			}
 			sb.WriteString("  " + strings.Join(parts, "  ") + "\n")
@@ -363,7 +377,7 @@ func (f *form) view(width int) string {
 				if fd.multi[j] {
 					box = "[x]"
 				}
-				line := box + " " + c.Label
+				line := box + " " + Line(c.Label)
 				if i == f.focus && j == fd.cur {
 					line = Styles.Selected.Render(line)
 				}

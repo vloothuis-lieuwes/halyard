@@ -115,7 +115,7 @@ func (r *Renderers) Remove(name string) {
 }
 
 // SetLogger sets where unsupported types are reported. The default
-// discards. Reports name types and problem codes only.
+// discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
 // Caps returns the registered types, plus [halyard.EditCap]: the session

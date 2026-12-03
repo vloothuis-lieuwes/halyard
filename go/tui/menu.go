@@ -43,9 +43,16 @@ func (mn *menu) update(m *model, k tea.KeyPressMsg) (done bool, cmd tea.Cmd) {
 
 func (mn *menu) view(width int) string {
 	var sb strings.Builder
-	sb.WriteString(Styles.Title.Render(mn.title) + "\n")
-	for i, it := range mn.items {
-		line := it.label
+	sb.WriteString(Styles.Title.Render(Line(clip(mn.title, 256))) + "\n")
+	// Draw a window of items around the cursor.
+	const window = 15
+	first := max(0, min(mn.cur-window/2, len(mn.items)-window))
+	if first > 0 {
+		sb.WriteString(Styles.Dim.Render("  ↑ more") + "\n")
+	}
+	for i := first; i < min(len(mn.items), first+window); i++ {
+		it := mn.items[i]
+		line := clip(it.label, 256)
 		if it.decline {
 			line = Styles.Problem.Render(line)
 		}
@@ -61,6 +68,9 @@ func (mn *menu) view(width int) string {
 			line = "  " + line
 		}
 		sb.WriteString(line + "\n")
+	}
+	if first+window < len(mn.items) {
+		sb.WriteString(Styles.Dim.Render("  ↓ more") + "\n")
 	}
 	sb.WriteString(Styles.Dim.Render("enter choose · esc cancel"))
 	return Styles.Box.Width(min(width, max(40, width/2))).Render(sb.String())

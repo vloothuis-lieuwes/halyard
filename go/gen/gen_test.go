@@ -144,3 +144,24 @@ func TestHumanize(t *testing.T) {
 		}
 	}
 }
+
+func TestOneLineSeparators(t *testing.T) {
+	in := "a\nb\u0085c\u2028d\u2029e */ f"
+	if got, want := oneLine(in), "a b c d e * / f"; got != want {
+		t.Fatalf("oneLine = %q, want %q", got, want)
+	}
+	m := manifest.MustParse([]byte(`{"halyardManifest":1,"vocabulary":"x","doc":"v\u2028alert(1)","blocks":{"card@1":{"doc":"d\u2028x = 1"}}}`))
+	for _, gen := range []func() ([]byte, error){
+		func() ([]byte, error) { return Go(m, "x") },
+		func() ([]byte, error) { return TS(m, "./index.js") },
+		func() ([]byte, error) { return TUI(m, "app", "example.com/x") },
+	} {
+		code, err := gen()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.ContainsRune(string(code), '\u2028') {
+			t.Fatalf("raw U+2028 in generated code:\n%s", code)
+		}
+	}
+}

@@ -218,13 +218,21 @@ func TestWatchReconnectsThenGoneOn404(t *testing.T) {
 }
 
 func TestLoadGone(t *testing.T) {
-	f := &fake{pageErr: &client.ProblemError{Status: 410, Problem: halyard.Problem{Code: "gone_away"}}}
-	s := New(f, "/x", Options{})
-	if err := s.Load(context.Background()); err == nil {
-		t.Fatal("want error")
+	for _, status := range []int{403, 404, 410} {
+		f := &fake{pageErr: &client.ProblemError{Status: status, Problem: halyard.Problem{Code: "gone_away"}}}
+		s := New(f, "/x", Options{})
+		if err := s.Load(context.Background()); err == nil {
+			t.Fatal("want error")
+		}
+		if g := s.Snapshot().Gone; g == nil || g.Code != "gone_away" {
+			t.Fatalf("%d: gone %+v", status, g)
+		}
 	}
-	if g := s.Snapshot().Gone; g == nil || g.Code != "gone_away" {
-		t.Fatalf("gone: %+v", g)
+	f := &fake{pageErr: &client.ProblemError{Status: 500}}
+	s := New(f, "/x", Options{})
+	_ = s.Load(context.Background())
+	if s.Snapshot().Gone != nil {
+		t.Fatal("500 made the page gone")
 	}
 }
 

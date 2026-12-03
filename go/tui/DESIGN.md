@@ -69,6 +69,8 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
 - A query form (spec 6.5.1) shows its form, then opens `to` with the
   values as the query, built by `Resolver.Query`. A path over 2048 bytes is
   not opened; the status line says the input is too long.
+- Errors show the server's problem `detail` or its status and code. Other
+  errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject
   block marked. Warnings show the same way, dimmed.
 - A status line shows the stream state: live, connecting, reconnecting,
@@ -86,18 +88,19 @@ where the token goes. The network is untrusted.
 
 | Threat | Mitigation |
 |---|---|
-| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is sanitised before it is drawn: C0 and C1 control characters, `ESC` and `DEL` are replaced, and tabs become spaces. Bidi override and isolate characters are removed, so text cannot appear reordered. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Generated and custom renderers get sanitised props. The documentation says custom renderers must not emit server text by another route. A test drives the app with hostile text and checks that no escape sequence reaches the screen. |
-| Cleaning text changes where the app goes or what it submits. | Paths and submits are built from the page as the server sent it; only the drawn copy is cleaned. |
+| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is cleaned before it is drawn: C0 and C1 control characters (including `ESC`, U+0085 and `DEL`) become U+FFFD, tabs and the separators U+2028 and U+2029 become spaces, and bidi overrides, embeddings and isolates are removed. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Forms clean their labels, choices and starting values where they draw them. Generated and custom renderers get cleaned props; the documentation says they must not print server text they get another way. A test drives the page, the page menu, a form, a refusal, the field editor and a gone page with text holding OSC 52, CSI, C1 CSI, BEL, a bidi override and U+2028, and checks that none reaches the screen. |
+| Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent (tested). Residual: a user who clears an input and types the shown text again also sends the value as sent. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Nothing is read as Markdown. |
-| A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. The app never opens a URL or runs a command. |
+| A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. The app never opens a URL. It runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
 | A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |
 | The token is sent to another host. | Redirects to another origin are refused. |
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
-| Pages or tokens stay on disk. | Nothing is written to disk. Debug logging is off by default; when on, it records types and problem codes, never pages, values or the token. |
-| Large data exhausts memory. | 8 MiB per response body and per stream event, in the core client. Both have tests. This bounds memory, not the time to draw a large page. |
-| Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn flat from that level. |
-| Malformed data crashes the app. | Data is checked with `halyard.Validate` before it is drawn. A renderer panic is recovered and the block shows as unsupported. Bubble Tea restores the terminal on any other panic. |
+| Pages or tokens stay on disk. | Nothing is written to disk. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
+| Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
+| A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test draws frames of a 60 000-block page and of a page with 5 MB of text: each frame takes under 60 ms and fits the screen. Residual: each change of a page costs time that grows with its size, under 1 s for a 6 MB page, and the screen does not respond during it. |
+| Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |
+| Malformed data crashes the app. | Data is checked with `halyard.Validate` before it is drawn. A renderer panic is recovered and the block shows as unsupported (tested). A panic in the stream goroutine is recovered and reported. Bubble Tea recovers panics in `Update`, `View` and commands, and restores the terminal. |
 | A pattern hangs the interface. | RE2 runs in linear time. |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 replaces the content with the problem. |

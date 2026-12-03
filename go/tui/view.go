@@ -31,6 +31,9 @@ var Styles = struct {
 	Box:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(0, 1),
 }
 
+// maxFields is the most fields a card draws.
+const maxFields = 50
+
 // Row is one line of a card: a labelled value, a list of fields or text.
 type Row struct {
 	label  string
@@ -45,11 +48,11 @@ func Prop(label string, v any) Row {
 	if fs, ok := v.([]baseline.Field); ok {
 		return Row{fields: fs}
 	}
-	return Row{label: label, value: Value(v)}
+	return Row{label: label, value: clip(Value(v), maxText)}
 }
 
-// Text is a paragraph, wrapped to the width.
-func Text(s string) Row { return Row{text: s} }
+// Text is a paragraph, wrapped to the width. Very long text is cut.
+func Text(s string) Row { return Row{text: clip(s, maxText)} }
 
 // Card draws a block: its name, then rows. It is the shape of the generic
 // view and of the generated scaffold.
@@ -64,9 +67,13 @@ func Card(b *halyard.Block, width int, selected bool, rows ...Row) string {
 	for _, r := range rows {
 		switch {
 		case r.fields != nil:
-			for _, f := range r.fields {
+			for i, f := range r.fields {
+				if i == maxFields {
+					lines = append(lines, "  "+Styles.Dim.Render(fmt.Sprintf("and %d more", len(r.fields)-i)))
+					break
+				}
 				if f.Value != "" {
-					lines = append(lines, "  "+Styles.Dim.Render(f.Label+": ")+f.Value)
+					lines = append(lines, "  "+Styles.Dim.Render(clip(f.Label, maxText)+": ")+clip(f.Value, maxText))
 				}
 			}
 		case r.text != "":

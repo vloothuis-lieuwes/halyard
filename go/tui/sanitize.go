@@ -8,9 +8,10 @@ import (
 
 // Clean makes server text safe to print in a terminal. Control characters
 // (C0, DEL, C1), which include ESC and so every escape sequence, become
-// U+FFFD, except that a tab becomes a space and a newline stays. Bidi
-// overrides, embeddings and isolates are removed, so text cannot appear
-// reordered.
+// U+FFFD, except that a tab becomes a space and a newline stays. U+0085 is
+// a C1 control. The line and paragraph separators U+2028 and U+2029 become
+// spaces. Bidi overrides, embeddings and isolates are removed, so text
+// cannot appear reordered.
 func Clean(s string) string {
 	if isClean(s) {
 		return s
@@ -21,10 +22,10 @@ func Clean(s string) string {
 		switch {
 		case r == '\n':
 			sb.WriteRune(r)
-		case r == '\t':
+		case r == '\t' || r == 0x2028 || r == 0x2029:
 			sb.WriteByte(' ')
-		case r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f:
-			sb.WriteRune('�')
+		case isControl(r):
+			sb.WriteRune(0xFFFD)
 		case isBidiControl(r):
 		default:
 			sb.WriteRune(r)
@@ -38,9 +39,13 @@ func Line(s string) string {
 	return strings.ReplaceAll(Clean(s), "\n", " ")
 }
 
+func isControl(r rune) bool {
+	return r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f
+}
+
 func isClean(s string) bool {
 	for _, r := range s {
-		if r < 0x20 && r != '\n' || r == 0x7f || r >= 0x80 && r <= 0x9f || isBidiControl(r) || r == '�' {
+		if r != '\n' && isControl(r) || r == 0x2028 || r == 0x2029 || r == 0xFFFD || isBidiControl(r) {
 			return false
 		}
 	}
@@ -112,16 +117,8 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 		if !isKeyName(a.Key) {
 			a.Key = ""
 		}
-		for j := range a.Form {
-			in := &a.Form[j]
-			in.Label = Line(in.Label)
-			if s, ok := in.Value.(string); ok {
-				in.Value = Clean(s)
-			}
-			for k := range in.Choices {
-				in.Choices[k].Label = Line(in.Choices[k].Label)
-			}
-		}
+		// Forms are built from the action as sent and clean their own
+		// text where they draw it (form.go).
 	}
 	out.Warnings = cleanProblems(out.Warnings)
 	return out

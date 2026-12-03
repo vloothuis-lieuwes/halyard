@@ -275,6 +275,9 @@ func lowerFirst(s string) string {
 	return strings.ToLower(s[:1]) + s[1:]
 }
 
+// oneLine makes s safe for a one-line comment in Go, TypeScript or Elixir.
+// strings.Fields splits on all Unicode white space, which includes U+0085
+// and the separators U+2028 and U+2029 that end a line in JavaScript.
 func oneLine(s string) string {
 	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "*/", "* /")
 }
