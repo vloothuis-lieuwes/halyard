@@ -11,22 +11,26 @@ defmodule Halyard.Frames do
   def apply_frame(%Page{}, %Frame{gone: %Halyard.Problem{}}), do: :gone
   def apply_frame(%Page{}, %Frame{page: %Page{} = p}), do: {:ok, p}
 
+  def apply_frame(%Page{} = p, %Frame{reload: false, edit: edit} = f) when edit != nil,
+    do: Halyard.Edits.apply_edit(p, edit, f.base, f.position)
+
   def apply_frame(%Page{} = p, %Frame{reload: false, patch: %Patch{} = patch, base: base} = f)
       when base == p.position do
-    with {:ok, blocks} <- replace(p.blocks, patch.blocks, fn _old, _new -> true end),
-         {:ok, markup} <- replace(p.markup, patch.markup, &same_structure?/2) do
-      {:ok,
-       %{
-         p
-         | blocks: blocks,
-           markup: markup,
-           classes: Map.merge(p.classes, patch.classes),
-           position: f.position
-       }}
-    end
+    with {:ok, out} <- replace(p, patch.blocks, patch.markup, patch.classes),
+         do: {:ok, %{out | position: f.position}}
   end
 
   def apply_frame(%Page{}, %Frame{}), do: :reload
+
+  @doc false
+  # Applies in-place replacements as a patch does (spec 9).
+  @spec replace(Page.t(), [Halyard.Block.t()], [Markup.t()], map()) :: {:ok, Page.t()} | :reload
+  def replace(%Page{} = p, blocks, markup, classes) do
+    with {:ok, bs} <- replace(p.blocks, blocks, fn _old, _new -> true end),
+         {:ok, ms} <- replace(p.markup, markup, &same_structure?/2) do
+      {:ok, %{p | blocks: bs, markup: ms, classes: Map.merge(p.classes, classes)}}
+    end
+  end
 
   defp replace(items, news, ok?) do
     Enum.reduce_while(news, {:ok, items}, fn n, {:ok, items} ->
@@ -72,6 +76,25 @@ defmodule Halyard.Frames do
     end
   end
 
+  @doc """
+  Returns the frame that turns `old` into `new` for a client whose caps hold
+  `edit@1` (spec 9.1): a patch when the structure is unchanged, an edit when
+  one is verified to give `new`, else the whole page.
+  """
+  @spec diff_edit(Page.t(), Page.t()) :: Frame.t()
+  def diff_edit(%Page{} = old, %Page{} = new) do
+    f = diff(old, new)
+
+    with %Frame{page: %Page{}} <- f,
+         true <- only_patchable?(old, new),
+         %Halyard.Edit{} = e <- Halyard.Edits.find_edit(old, new),
+         true <- length(e.ops) <= Halyard.Edits.max_ops(old) do
+      %Frame{position: new.position, base: old.position, edit: e}
+    else
+      _ -> f
+    end
+  end
+
   defp changed(olds, news) do
     olds
     |> Enum.zip(news)
@@ -94,7 +117,8 @@ defmodule Halyard.Frames do
 
   # Values are equal when they encode to the same JSON. Numbers compare by
   # value, so 1 and 1.0 are equal, as in Go.
-  defp json_equal?(a, b), do: json(a) == json(b)
+  @doc false
+  def json_equal?(a, b), do: json(a) == json(b)
 
   defp json(%mod{} = v), do: v |> mod.to_map() |> json()
   defp json(m) when is_map(m), do: Map.new(m, fn {k, v} -> {k, json(v)} end)

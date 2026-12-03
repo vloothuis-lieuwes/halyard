@@ -186,8 +186,10 @@ defmodule Halyard.PlugTest do
 
     body = post("/submit", ~s({"path":"/x","action":"refuse"}), o) |> assert_json(200)
 
-    assert %{"outcome" => "refused", "refused" => [%{"code" => "conflict"}], "frame" => %{}} =
-             JSON.decode!(body)
+    assert %{"outcome" => "refused", "refused" => [%{"code" => "conflict"}]} =
+             out = JSON.decode!(body)
+
+    refute Map.has_key?(out, "frame")
 
     refute_received {Halyard.Hub, ^hub}
 
@@ -221,9 +223,28 @@ defmodule Halyard.PlugTest do
     assert post("/submit", big, opts(max_body: 1000)) |> assert_json(200)
   end
 
+  test "submit needs application/json" do
+    body = ~s({"path":"/x","action":"store"})
+    bad = ~s({"code":"invalid","detail":"Submit needs application/json."}\n)
+
+    assert conn(:post, "/submit", body) |> Halyard.Plug.call(opts()) |> assert_json(415) == bad
+
+    for ct <- ["text/plain", "application/x-www-form-urlencoded", "application/jsonx"] do
+      conn = conn(:post, "/submit", body) |> put_req_header("content-type", ct)
+      assert Halyard.Plug.call(conn, opts()) |> assert_json(415) == bad
+    end
+
+    conn =
+      conn(:post, "/submit", body)
+      |> put_req_header("content-type", "application/json; charset=utf-8")
+
+    assert Halyard.Plug.call(conn, opts()).status == 200
+  end
+
   test "submit uses body params a parser has read" do
     conn =
       conn(:post, "/submit", %{"path" => "/x", "action" => "store"})
+      |> put_req_header("content-type", "application/json")
       |> Halyard.Plug.call(opts())
 
     assert conn.status == 200
@@ -348,6 +369,36 @@ defmodule Halyard.PlugTest do
              %Frame{position: "2", base: "1", patch: %{blocks: [%Block{label: "B"}]}},
              %Frame{gone: %Problem{code: "not_found"}}
            ] = frames
+  end
+
+  test "stream sends edits only when the caps hold edit@1" do
+    for {query, edits?} <- [{"", false}, {"&caps=edit@1", true}] do
+      hub = start_hub()
+      {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+      task = start_stream("/stream?path=/live&position=1" <> query, agent, opts(hub: hub))
+      assert_receive {:page, "/live", _}
+      wait_subscribed(hub)
+      assert_receive {:page, "/live", _}
+      Process.sleep(50)
+
+      Agent.update(agent, fn {:ok, p} ->
+        {:ok, %{p | position: "2", blocks: p.blocks ++ [%Block{id: "b", type: "entry@1"}]}}
+      end)
+
+      Halyard.Hub.notify(hub)
+      assert_receive {:page, "/live", _}
+      Process.sleep(50)
+      Agent.update(agent, fn _ -> {:error, :not_found} end)
+      Halyard.Hub.notify(hub)
+      conn = Task.await(task)
+
+      {:ok, [frame, _gone], _} = SSE.feed(SSE.new(), conn.resp_body)
+      assert frame.edit != nil == edits?
+      assert frame.page != nil == not edits?
+
+      assert {:ok, %Page{blocks: [_, %Block{id: "b"}]}} =
+               Halyard.Frames.apply_frame(Provider.page("1", "entry@1"), frame)
+    end
   end
 
   test "stream answers 204 for a static page" do

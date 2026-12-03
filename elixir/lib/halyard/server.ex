@@ -8,8 +8,9 @@ defmodule Halyard.Server do
 
   @doc """
   Re-resolves a submit against the page as the server now builds it. It
-  returns the action, or a refusal. It does not check preconditions;
-  those belong to the data source.
+  returns the action, or a refusal. It does not check preconditions: see
+  `check_preconditions/2` and `require_preconditions/3`, and compare them
+  again in the data source's write.
   """
   @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
   def check(%Page{} = p, %Submit{} = s) do
@@ -32,6 +33,78 @@ defmodule Halyard.Server do
         {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
     end
   end
+
+  @doc """
+  Compares the submit's preconditions with the version tokens (`v`) of the
+  subject block on the page as the server now builds it (spec 7.1, rule 3).
+  It returns `:ok` when they match. Otherwise it returns one `stale`
+  problem per mismatch, in field order; a field that no longer has a token
+  counts as changed. Preconditions on a subject that is not a block give
+  one `invalid` problem.
+
+  This is a first line of defence, not a lock. Another write can land
+  between this check and the data source's write, so the data source
+  should still compare the tokens and write in one atomic step.
+  """
+  @spec check_preconditions(Page.t(), Submit.t()) :: :ok | {:error, [Problem.t()]}
+  def check_preconditions(%Page{}, %Submit{preconditions: pre}) when map_size(pre) == 0, do: :ok
+
+  def check_preconditions(%Page{} = p, %Submit{subject: subject, preconditions: pre}) do
+    case Enum.find(p.blocks, &(&1.id == subject)) do
+      nil ->
+        {:error,
+         [
+           %Problem{
+             code: "invalid",
+             subject: subject,
+             detail: "Preconditions need a block subject."
+           }
+         ]}
+
+      %Block{v: v} ->
+        pre
+        |> Map.keys()
+        |> Enum.sort()
+        |> Enum.reject(&(Map.fetch(v, &1) == {:ok, pre[&1]}))
+        |> Enum.map(&field_problem("stale", subject, &1, "Changed by someone else."))
+        |> result()
+    end
+  end
+
+  @doc """
+  Refuses a submit that lacks a precondition the client should have sent:
+  a field in the action's `touches` for which the subject block has a
+  token. `action` is the one `check/2` returned. It returns `:ok`, or one
+  `invalid` problem per missing field, in field order. Core 2 lets a client
+  omit preconditions, so this is opt-in. It does not compare tokens; use
+  `check_preconditions/2` for that.
+  """
+  @spec require_preconditions(Page.t(), Action.t(), Submit.t()) :: :ok | {:error, [Problem.t()]}
+  def require_preconditions(%Page{} = p, %Action{} = a, %Submit{} = s) do
+    case Resolver.new(p) do
+      {:ok, r} ->
+        (Resolver.preconditions(r, a, s.subject) || %{})
+        |> Map.keys()
+        |> Enum.sort()
+        |> Enum.reject(&Map.has_key?(s.preconditions, &1))
+        |> Enum.map(&field_problem("invalid", s.subject, &1, "Missing version for this field."))
+        |> result()
+
+      {:error, _} ->
+        {:error, [%Problem{code: "invalid", detail: "The page is invalid."}]}
+    end
+  end
+
+  defp result([]), do: :ok
+  defp result(problems), do: {:error, problems}
+
+  defp field_problem(code, subject, field, detail),
+    do: %Problem{
+      code: code,
+      path: "/fields/" <> Halyard.Wire.escape(field),
+      subject: subject,
+      detail: detail
+    }
 
   defp candidates(r, p, %Submit{target: target} = s) when target != "" do
     if target in Resolver.drop_targets(r, s.action, s.subject),
@@ -126,6 +199,13 @@ defmodule Halyard.Server do
 
   def check_frame(cat, caps, %Frame{patch: %Halyard.Patch{} = patch}),
     do: blocks(cat, caps, patch.blocks) ++ markup(cat, caps, patch.markup)
+
+  def check_frame(cat, caps, %Frame{edit: %Halyard.Edit{} = e}) do
+    inserted = Enum.filter(e.ops, &(&1.op == "insert"))
+    bs = for %{block: %Block{} = b} <- inserted, do: b
+    ms = for %{markup: %Markup{} = m} <- inserted, do: m
+    blocks(cat, caps, e.blocks ++ bs) ++ markup(cat, caps, e.markup ++ ms)
+  end
 
   def check_frame(_cat, _caps, %Frame{}), do: []
 

@@ -1631,6 +1631,2604 @@
       "expect": {
         "kind": "page"
       }
+    },
+    {
+      "name": "edit moves a block",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "move",
+            "id": "B",
+            "into": "lane:done"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit moves the top block and replaces it",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "low"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "A",
+            "end": "A"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "move",
+            "id": "A",
+            "into": "lane:done"
+          }
+        ],
+        "blocks": [
+          "A"
+        ],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit inserts a block",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "D",
+            "type": "entry@1",
+            "label": "Delta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "D"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "insert",
+            "block": {
+              "id": "D",
+              "type": "entry@1",
+              "label": "Delta",
+              "class": "c2"
+            },
+            "into": "lane:todo",
+            "after": "B"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit removes a block",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "remove",
+            "id": "A"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit inserts markup",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:review",
+            "kind": "section@1",
+            "label": "Review",
+            "axis": "column"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "insert",
+            "markup": {
+              "id": "lane:review",
+              "kind": "section@1",
+              "label": "Review",
+              "axis": "column"
+            },
+            "after": "lane:doing"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit removes markup with its blocks",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "remove",
+            "id": "lane:todo"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit moves markup into another parent",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board?swim=priority",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma"
+          },
+          {
+            "id": "D",
+            "type": "entry@1",
+            "label": "Delta"
+          }
+        ],
+        "markup": [
+          {
+            "id": "group:high",
+            "kind": "section@1",
+            "label": "High",
+            "axis": "row",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:high:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:high:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:high",
+            "at": "B"
+          },
+          {
+            "id": "lane:high:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "group:low",
+            "kind": "section@1",
+            "label": "Low",
+            "axis": "row",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:low",
+            "at": "C"
+          },
+          {
+            "id": "lane:low:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:low",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:low"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board?swim=priority",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma"
+          },
+          {
+            "id": "D",
+            "type": "entry@1",
+            "label": "Delta"
+          }
+        ],
+        "markup": [
+          {
+            "id": "group:high",
+            "kind": "section@1",
+            "label": "High",
+            "axis": "row",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:high:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:high:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:high",
+            "at": "B"
+          },
+          {
+            "id": "lane:high:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "lane:low:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:high"
+          },
+          {
+            "id": "group:low",
+            "kind": "section@1",
+            "label": "Low",
+            "axis": "row",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:low",
+            "at": "C"
+          },
+          {
+            "id": "lane:low:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:low",
+            "start": "C",
+            "end": "D"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "move",
+            "id": "lane:low:done",
+            "into": "group:high",
+            "after": "lane:high:done"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "edit unwraps a group",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board?swim=priority",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma"
+          },
+          {
+            "id": "D",
+            "type": "entry@1",
+            "label": "Delta"
+          }
+        ],
+        "markup": [
+          {
+            "id": "group:high",
+            "kind": "section@1",
+            "label": "High",
+            "axis": "row",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:high:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:high:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:high",
+            "at": "B"
+          },
+          {
+            "id": "lane:high:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "group:low",
+            "kind": "section@1",
+            "label": "Low",
+            "axis": "row",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:low",
+            "at": "C"
+          },
+          {
+            "id": "lane:low:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:low",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:low"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board?swim=priority",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma"
+          },
+          {
+            "id": "D",
+            "type": "entry@1",
+            "label": "Delta"
+          }
+        ],
+        "markup": [
+          {
+            "id": "group:high",
+            "kind": "section@1",
+            "label": "High",
+            "axis": "row",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:high:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:high:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "parent": "group:high",
+            "at": "B"
+          },
+          {
+            "id": "lane:high:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "parent": "group:high",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "lane:low:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "at": "C"
+          },
+          {
+            "id": "lane:low:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "D"
+          },
+          {
+            "id": "lane:low:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "edit",
+        "ops": [
+          {
+            "op": "move",
+            "id": "lane:low:todo",
+            "after": "group:high"
+          },
+          {
+            "op": "move",
+            "id": "lane:low:doing",
+            "after": "lane:low:todo"
+          },
+          {
+            "op": "move",
+            "id": "lane:low:done",
+            "after": "lane:low:doing"
+          },
+          {
+            "op": "remove",
+            "id": "group:low"
+          }
+        ],
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "unchanged structure is still a patch",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "patch",
+        "blocks": [],
+        "markup": [],
+        "classes": []
+      },
+      "edit": true
+    },
+    {
+      "name": "move without edit@1 is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "move with a title change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Other",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "page"
+      },
+      "edit": true
+    },
+    {
+      "name": "page not in flattened form is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "B",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "A"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "page"
+      },
+      "edit": true
+    },
+    {
+      "name": "id that changes kind is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          },
+          {
+            "id": "C",
+            "kind": "section@1",
+            "label": "Gamma lane",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "page"
+      },
+      "edit": true
+    },
+    {
+      "name": "invalid new page is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "kind": "page"
+      },
+      "edit": true
     }
   ]
 }

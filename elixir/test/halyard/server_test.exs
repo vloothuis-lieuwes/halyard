@@ -13,6 +13,7 @@ defmodule Halyard.ServerTest do
     Markup,
     Page,
     Patch,
+    Problem,
     Scope,
     Server,
     Submit
@@ -196,5 +197,90 @@ defmodule Halyard.ServerTest do
 
     assert {:error, %{code: "invalid"}} =
              Server.check(bad, %Submit{action: "archive", subject: "t1"})
+  end
+
+  @tokens %Page{
+    halyard: "2.0",
+    path: "/b",
+    position: "1",
+    subject: "board",
+    blocks: [
+      %Block{
+        id: "t1",
+        type: "entry@1",
+        v: %{"status" => "s1", "priority" => "p1", "a/b" => "x1"}
+      },
+      %Block{id: "t2", type: "entry@1"}
+    ],
+    markup: [%Markup{id: "lane", kind: "section@1", start: "t1", end: "t2"}]
+  }
+
+  defp stale(subject, field),
+    do: %Problem{
+      code: "stale",
+      path: "/fields/" <> field,
+      subject: subject,
+      detail: "Changed by someone else."
+    }
+
+  defp missing(subject, field),
+    do: %Problem{
+      code: "invalid",
+      path: "/fields/" <> field,
+      subject: subject,
+      detail: "Missing version for this field."
+    }
+
+  defp not_block(subject),
+    do:
+      {:error,
+       [
+         %Problem{
+           code: "invalid",
+           subject: subject,
+           detail: "Preconditions need a block subject."
+         }
+       ]}
+
+  test "check_preconditions compares tokens" do
+    pre = fn subject, pre ->
+      Server.check_preconditions(@tokens, %Submit{subject: subject, preconditions: pre})
+    end
+
+    assert :ok = pre.("t1", %{})
+    assert :ok = pre.("lane", %{})
+    assert :ok = pre.("t1", %{"status" => "s1", "priority" => "p1"})
+    assert {:error, [stale("t1", "status")]} == pre.("t1", %{"status" => "s0"})
+
+    assert {:error, [stale("t1", "priority"), stale("t1", "status")]} ==
+             pre.("t1", %{"status" => "s0", "priority" => "p0"})
+
+    assert {:error, [stale("t1", "owner")]} == pre.("t1", %{"owner" => "o1"})
+    assert {:error, [stale("t2", "status")]} == pre.("t2", %{"status" => "s1"})
+    assert {:error, [stale("t1", "a~1b")]} == pre.("t1", %{"a/b" => "x0"})
+    assert not_block("lane") == pre.("lane", %{"status" => "s1"})
+    assert not_block("") == pre.("", %{"status" => "s1"})
+    assert not_block("t9") == pre.("t9", %{"status" => "s1"})
+  end
+
+  test "require_preconditions refuses missing tokens" do
+    a = %Action{id: "move", label: "Move", touches: ["status", "owner", "priority", "status"]}
+
+    req = fn subject, pre ->
+      Server.require_preconditions(@tokens, a, %Submit{subject: subject, preconditions: pre})
+    end
+
+    assert :ok = req.("t1", %{"status" => "s1", "priority" => "p1"})
+    assert :ok = req.("t1", %{"status" => "s0", "priority" => "p0"})
+    assert {:error, [missing("t1", "priority"), missing("t1", "status")]} == req.("t1", %{})
+    assert {:error, [missing("t1", "priority")]} == req.("t1", %{"status" => "s1"})
+    assert :ok = req.("t2", %{})
+    assert :ok = req.("lane", %{})
+    assert :ok = Server.require_preconditions(@tokens, %Action{id: "x"}, %Submit{subject: "t1"})
+
+    bad = %{@tokens | blocks: @tokens.blocks ++ @tokens.blocks}
+
+    assert {:error, [%Problem{code: "invalid"}]} =
+             Server.require_preconditions(bad, a, %Submit{subject: "t1"})
   end
 end

@@ -21,7 +21,12 @@ function isPage(v: unknown): boolean {
   return typeof v === "object" && v !== null && !Array.isArray(v) && "halyard" in v && "blocks" in v;
 }
 
-const knownRejected = new Set(["validate/half range", "outline/unsupported types"]);
+const knownRejected = new Set([
+  "validate/half range",
+  "outline/unsupported types",
+  "frame/edit that does not decode reloads",
+  "frame/edit inserting both a block and markup reloads",
+]);
 
 for (const file of loadVectors()) {
   describe(`schema ${file.name}`, () => {

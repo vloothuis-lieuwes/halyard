@@ -32,8 +32,10 @@ defmodule Halyard.Provider do
 
   @doc """
   Performs a submit. Re-check it with `Halyard.Server.check/2` against
-  the page as the server now builds it. An outcome without a frame gets a
-  page frame of the page after the submit.
+  the page as the server now builds it. A stored outcome without a frame gets
+  a page frame of the page after the submit. A refused outcome without a
+  frame is sent without one. A stored outcome notifies the hub with its
+  `topics`, or wakes every stream when they are empty.
   """
   @callback submit(conn(), Halyard.Submit.t(), caps :: Halyard.Caps.t()) ::
               {:ok, Halyard.Outcome.t()} | error()

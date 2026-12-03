@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"testing"
 
@@ -24,6 +26,7 @@ type vectorCase struct {
 	Page      *Page             `json:"page"`
 	New       *Page             `json:"new"`
 	Frame     *Frame            `json:"frame"`
+	Edit      bool              `json:"edit"`
 	ID        string            `json:"id"`
 	Field     string            `json:"field"`
 	Action    string            `json:"action"`
@@ -151,7 +154,17 @@ func runCase(t *testing.T, c *vectorCase) {
 			got = p
 		}
 	case "diff":
-		got = diffJSON(Diff(c.Page, c.New))
+		f := Diff(c.Page, c.New)
+		if c.Edit {
+			f = DiffEdit(c.Page, c.New)
+		}
+		if f.Page == nil {
+			p, err := ApplyFrame(c.Page, f)
+			if err != nil || !canonEqual(p, c.New) {
+				t.Errorf("applying the diff does not give the new page: %v", err)
+			}
+		}
+		got = diffJSON(f)
 	case "move":
 		p, err := OptimisticMove(c.Page, c.ID, c.Target)
 		if err != nil {
@@ -276,6 +289,20 @@ func treeJSON(n *Node) []any {
 func diffJSON(f *Frame) any {
 	if f.Page != nil {
 		return map[string]any{"kind": "page"}
+	}
+	if f.Edit != nil {
+		blocks, markup, classes := []string{}, []string{}, slices.Sorted(maps.Keys(f.Edit.Classes))
+		for _, b := range f.Edit.Blocks {
+			blocks = append(blocks, b.ID)
+		}
+		for _, m := range f.Edit.Markup {
+			markup = append(markup, m.ID)
+		}
+		ops := f.Edit.Ops
+		if ops == nil {
+			ops = []Op{}
+		}
+		return map[string]any{"kind": "edit", "ops": ops, "blocks": blocks, "markup": markup, "classes": append([]string{}, classes...)}
 	}
 	blocks, markup, classes := []string{}, []string{}, []string{}
 	for _, b := range f.Patch.Blocks {

@@ -82,6 +82,17 @@ func CheckFrame(cat *manifest.Catalog, caps manifest.Caps, f *halyard.Frame) []s
 		return CheckPage(cat, caps, f.Page)
 	case f.Patch != nil:
 		return slices.Concat(checkBlocks(cat, caps, f.Patch.Blocks), checkMarkup(cat, caps, f.Patch.Markup))
+	case f.Edit != nil:
+		blocks, markup := slices.Clone(f.Edit.Blocks), slices.Clone(f.Edit.Markup)
+		for _, op := range f.Edit.Ops {
+			if op.Block != nil {
+				blocks = append(blocks, *op.Block)
+			}
+			if op.Markup != nil {
+				markup = append(markup, *op.Markup)
+			}
+		}
+		return slices.Concat(checkBlocks(cat, caps, blocks), checkMarkup(cat, caps, markup))
 	}
 	return nil
 }

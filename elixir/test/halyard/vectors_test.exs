@@ -119,10 +119,23 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "diff"} = c) do
     {:ok, new} = Page.from_map(c["new"])
+    diff = if c["edit"], do: &Frames.diff_edit/2, else: &Frames.diff/2
 
-    case Frames.diff(page(c), new) do
+    case diff.(page(c), new) do
       %Frame{page: %Page{}} ->
         %{"kind" => "page"}
+
+      %Frame{edit: %Halyard.Edit{} = e} = f ->
+        {:ok, got} = Frames.apply_frame(page(c), f)
+        assert_json(got, c["new"])
+
+        %{
+          "kind" => "edit",
+          "ops" => e.ops,
+          "blocks" => Enum.map(e.blocks, & &1.id),
+          "markup" => Enum.map(e.markup, & &1.id),
+          "classes" => e.classes |> Map.keys() |> Enum.sort()
+        }
 
       %Frame{patch: patch} ->
         %{

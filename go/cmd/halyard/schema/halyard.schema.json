@@ -1,0 +1,885 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sourcehaven.nl/halyard/2.0/halyard.schema.json",
+  "title": "Halyard core 2.0",
+  "description": "Structural schema for Halyard documents. The rules in spec/core.md that span several members (the tree, class gating, placeholders) and the props of each type (spec/manifest.md) are checked by the libraries and the test vectors, not here. Objects allow unknown members (spec 14).",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "props": {
+      "description": "Data for a type, as its manifest declares. The core reads no key inside it.",
+      "type": "object"
+    },
+    "decoration": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/typeName"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        }
+      }
+    },
+    "decor": {
+      "description": "Decorations, outermost first (spec 20). A client may always ignore one.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decoration"
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        },
+        "class": {
+          "type": "string"
+        },
+        "v": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "decor": {
+          "$ref": "#/$defs/decor"
+        }
+      }
+    },
+    "markup": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "axis": {
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        },
+        "decor": {
+          "$ref": "#/$defs/decor"
+        }
+      },
+      "dependentRequired": {
+        "start": [
+          "end"
+        ],
+        "end": [
+          "start"
+        ]
+      }
+    },
+    "link": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "$ref": "#/$defs/typeName"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/selector"
+            }
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "gesture": {
+          "type": "string"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "name",
+        "label",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "value": {},
+        "min": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number"
+        },
+        "max": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number"
+        },
+        "step": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minLength": {
+          "description": "Hint for text inputs, in code points. The server still decides.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "description": "Hint for text inputs, in code points. The server still decides.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "description": "Hint for text inputs: an I-Regexp (RFC 9485) the whole value matches. Never a security check.",
+          "type": "string"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "label"
+            ],
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "scope"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "key": {
+          "type": "string"
+        },
+        "form": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "touches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "optimistic": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "submit": {
+          "type": "boolean"
+        },
+        "props": {
+          "description": "Free-form vocabulary data.",
+          "type": "object"
+        }
+      }
+    },
+    "class": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edit": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "drop": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "problem": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "path": {
+          "description": "JSON pointer into the subject, or /values/<name> for a form input of the submitted action.",
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "required": [
+        "halyard",
+        "path",
+        "title",
+        "position",
+        "blocks"
+      ],
+      "properties": {
+        "halyard": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "position": {
+          "type": "string"
+        },
+        "lens": {
+          "$ref": "#/$defs/typeName"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "markup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/markup"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/class"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/problem"
+          }
+        }
+      }
+    },
+    "patch": {
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "markup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/markup"
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/class"
+          }
+        }
+      }
+    },
+    "op": {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "block": {
+          "$ref": "#/$defs/block"
+        },
+        "markup": {
+          "$ref": "#/$defs/markup"
+        },
+        "into": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "insert"
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "required": [
+                  "block"
+                ],
+                "not": {
+                  "required": [
+                    "markup"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "markup"
+                ],
+                "not": {
+                  "required": [
+                    "block"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "remove",
+                  "move"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "id"
+            ]
+          }
+        }
+      ]
+    },
+    "edit": {
+      "type": "object",
+      "properties": {
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/op"
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "markup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/markup"
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/class"
+          }
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "page": {
+          "$ref": "#/$defs/page"
+        },
+        "patch": {
+          "$ref": "#/$defs/patch"
+        },
+        "reload": {
+          "type": "boolean"
+        },
+        "gone": {
+          "$ref": "#/$defs/problem"
+        },
+        "edit": {
+          "$ref": "#/$defs/edit"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "page"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "patch"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
+                  "reload"
+                ]
+              },
+              {
+                "required": [
+                  "gone"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "patch"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "page"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
+                  "reload"
+                ]
+              },
+              {
+                "required": [
+                  "gone"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "edit"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "page"
+                ]
+              },
+              {
+                "required": [
+                  "patch"
+                ]
+              },
+              {
+                "required": [
+                  "reload"
+                ]
+              },
+              {
+                "required": [
+                  "gone"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "reload"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "page"
+                ]
+              },
+              {
+                "required": [
+                  "patch"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
+                  "gone"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "gone"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "page"
+                ]
+              },
+              {
+                "required": [
+                  "patch"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
+                  "reload"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "submit": {
+      "type": "object",
+      "required": [
+        "path",
+        "position",
+        "action"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "position": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "preconditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "stored",
+            "refused"
+          ]
+        },
+        "refused": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/problem"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/problem"
+          }
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "to": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        }
+      }
+    },
+    "shell": {
+      "type": "object",
+      "required": [
+        "halyard",
+        "title",
+        "nav"
+      ],
+      "properties": {
+        "halyard": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "home": {
+          "type": "string"
+        },
+        "nav": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "path"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "typeName": {
+      "description": "A type name: name or name@major (spec 2.1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(@[1-9][0-9]{0,8})?$"
+    },
+    "label": {
+      "description": "Plain text. The accessible name.",
+      "type": "string"
+    },
+    "catalog": {
+      "type": "object",
+      "required": [
+        "types"
+      ],
+      "properties": {
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "block",
+                  "markup",
+                  "link",
+                  "lens",
+                  "decoration"
+                ]
+              },
+              "name": {
+                "$ref": "#/$defs/typeName"
+              }
+            }
+          }
+        }
+      }
+    },
+    "manifests": {
+      "type": "object",
+      "required": [
+        "manifests"
+      ],
+      "properties": {
+        "manifests": {
+          "type": "array",
+          "items": {
+            "$ref": "manifest.schema.json"
+          }
+        }
+      }
+    }
+  },
+  "$ref": "#/$defs/page"
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"slices"
 	"sync"
@@ -36,7 +37,8 @@ var ErrReload = errors.New("halyard: reload")
 // Topics is an optional Provider extension. A stream for path is woken only
 // by Hub.Notify calls naming one of its topics, or naming none. A provider
 // without it, or a path with no topics, is woken by every Notify. It may
-// return ErrStatic.
+// return ErrStatic. A stored submit notifies the topics in its
+// Outcome.Topics, or every stream when that is empty.
 type Topics interface {
 	Topics(ctx context.Context, path string) ([]string, error)
 }
@@ -44,7 +46,9 @@ type Topics interface {
 // Provider builds pages for the user of the request in ctx. caps are the
 // types the client renders (spec 18): a page may hold only those and the
 // baseline. Authorize before mapping to types; caps never change which data
-// the user sees.
+// the user sees. A stored outcome without a frame gets a page frame of the
+// page after the submit; a refused outcome without a frame is sent without
+// one.
 type Provider interface {
 	Shell(ctx context.Context) (*halyard.Shell, error)
 	Page(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error)
@@ -237,6 +241,10 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Submit needs application/json."})
+		return
+	}
 	var s halyard.Submit
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, h.o.MaxBody))
 	if err := dec.Decode(&s); err != nil || s.Path == "" || s.Action == "" || len(s.Path) > halyard.MaxPath {
@@ -248,11 +256,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if out.Frame == nil {
+	if out.Frame == nil && out.Outcome == halyard.Stored {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
 	if out.Outcome == halyard.Stored && h.o.Hub != nil {
-		h.o.Hub.Notify()
+		h.o.Hub.Notify(out.Topics...)
 	}
 	if h.checkFrame(out.Frame, caps) {
 		h.failInvalid(w)
@@ -398,7 +406,11 @@ func (s *streamer) wake() bool {
 	if next.Position == s.last.Position {
 		return true
 	}
-	if !s.send(halyard.Diff(s.last, next)) {
+	diff := halyard.Diff
+	if s.caps.Has(halyard.EditCap) {
+		diff = halyard.DiffEdit
+	}
+	if !s.send(diff(s.last, next)) {
 		return false
 	}
 	s.last = next
@@ -478,7 +490,8 @@ func goneProblem(err error) *halyard.Problem {
 
 // Check re-resolves a submit against the page as the server now builds it
 // (spec 7.1, rules 1 and 2). It returns the action, or a refusal. It does
-// not check preconditions; those belong to the data source.
+// not check preconditions: see CheckPreconditions and RequirePreconditions,
+// and compare them again in the data source's write.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
 	if err != nil {

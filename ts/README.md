@@ -85,6 +85,12 @@ applied in order (spec 7.3). Several submits may be pending at once. Each
 outcome removes its submit, applies its frame to the confirmed page, sets
 `problems` or `warnings`, and sets `focus` when it names an id on the page.
 
+A submit gives up after `submitTimeout` milliseconds (default 30 s, 0 for
+no limit) or when the signal passed as its third argument aborts. It then
+drops its change and throws. The server may have stored it anyway, so the
+session fetches the page again. `close()` also gives up on pending
+submits, without the fetch.
+
 `watch` applies stream frames, fetches the page again on a reload, and
 reconnects from the confirmed position with backoff when the stream ends
 or fails. `stream` reports `idle`, `connecting`, `live` or `reconnecting`.
