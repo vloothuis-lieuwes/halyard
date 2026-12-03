@@ -1,0 +1,23 @@
+{
+  "name": "@sourcehaven/halyard",
+  "version": "0.1.0",
+  "description": "TypeScript runtime for Halyard, a server-driven UI protocol.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:vloothuis-lieuwes/halyard",
+  "exports": {
+    ".": {
+      "types": "./ts/dist/index.d.ts",
+      "import": "./ts/dist/index.js"
+    }
+  },
+  "main": "./ts/dist/index.js",
+  "types": "./ts/dist/index.d.ts",
+  "files": [
+    "ts/dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "prepare": "npm --prefix ts ci --ignore-scripts && npm --prefix ts run build"
+  }
+}
