@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -255,6 +256,44 @@ func TestBadCaps(t *testing.T) {
 				t.Fatalf("%s%s: %d %s", path, q, rec.Code, body)
 			}
 		}
+	}
+}
+
+func TestLongPath(t *testing.T) {
+	h, err := server.Handler(&fake{}, server.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ep := range []string{"/page", "/stream"} {
+		for path, want := range map[string]bool{
+			"/b?q=" + strings.Repeat("x", halyard.MaxPath-5): false,
+			"/b?q=" + strings.Repeat("x", halyard.MaxPath-4): true,
+			"/b?q=" + strings.Repeat("é", 1022):              true,
+		} {
+			n := len(path)
+			req := httptest.NewRequest(http.MethodGet, ep+"?path="+url.QueryEscape(path), nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			body, _ := io.ReadAll(rec.Body)
+			if got := rec.Code == http.StatusBadRequest; got != want || strings.Contains(string(body), "xxx") || strings.Contains(string(body), "é") {
+				t.Fatalf("%s %d bytes: %d %s", ep, n, rec.Code, body)
+			}
+		}
+	}
+}
+
+func TestLongSubmitPath(t *testing.T) {
+	h, err := server.Handler(&fake{}, server.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"path":"/b?q=` + strings.Repeat("x", halyard.MaxPath) + `","action":"rename"}`
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/submit", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "xxx") {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
@@ -12,7 +13,9 @@ import (
 // (spec/manifest.md 4.4). It returns one line per problem, for logs only:
 // a type outside the caps and the baseline, a type not in the catalog, an
 // undeclared prop, and any decoding problem. Decorations are checked the
-// same way, and also fail when they do not apply to their item.
+// same way, and also fail when they do not apply to their item. A query
+// form on a gesture, or one whose input name is already a query key in its
+// `to`, is reported too (spec 6.5.1).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := halyard.Validate(p); err != nil {
@@ -28,6 +31,44 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	for i := range p.Links {
 		l := &p.Links[i]
 		out = append(out, checkItem(cat, caps, manifest.KindLink, "link "+l.ID, l.Kind, l.Props)...)
+	}
+	for i := range p.Actions {
+		out = append(out, checkQueryForm(&p.Actions[i])...)
+	}
+	return out
+}
+
+func checkQueryForm(a *halyard.Action) []string {
+	if !halyard.IsQueryForm(a) {
+		return nil
+	}
+	at := "action " + a.ID + ": "
+	if a.Scope.Level == halyard.LevelGesture {
+		return []string{at + "a query form on a gesture"}
+	}
+	var out []string
+	if strings.Contains(a.To, "#") {
+		out = append(out, at+"a query form with # in to")
+	}
+	seen := map[string]bool{}
+	for _, in := range a.Form {
+		switch {
+		case in.Name == "":
+			out = append(out, at+"an input without a name")
+		case seen[in.Name]:
+			out = append(out, fmt.Sprintf("%sinput %q is used twice", at, in.Name))
+		}
+		seen[in.Name] = true
+		if _, ok := halyard.QueryValues(in.Type, in.Value); !ok {
+			out = append(out, fmt.Sprintf("%sinput %q has a value of the wrong shape for %q", at, in.Name, in.Type))
+		}
+	}
+	for _, kv := range halyard.ParseQuery(a.To) {
+		for _, in := range a.Form {
+			if in.Name == kv[0] {
+				out = append(out, fmt.Sprintf("%sinput %q is already a query key in to", at, in.Name))
+			}
+		}
 	}
 	return out
 }

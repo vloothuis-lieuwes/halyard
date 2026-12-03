@@ -110,8 +110,8 @@ func (r *Resolver) usable(a *Action, subject, target string) bool {
 	if a.To == "" {
 		return true
 	}
-	_, ok := r.Fill(a, subject, target)
-	return ok
+	s, ok := r.Fill(a, subject, target)
+	return ok && (!IsQueryForm(a) || queryOK(a, s))
 }
 
 // PageActions returns the page-level actions.
@@ -171,7 +171,7 @@ func (r *Resolver) BlockActions(id string) []*Action {
 					out = append(out, a)
 				}
 			case GestureDrag:
-				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) {
+				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && !IsQueryForm(a) {
 					out = append(out, a)
 				}
 			}
@@ -217,10 +217,8 @@ func (r *Resolver) dropTargets(a *Action, b *Block) []string {
 		if !slices.Contains(cls.Drop, "*") && !slices.Contains(cls.Drop, m.ID) {
 			continue
 		}
-		if a.To != "" {
-			if _, ok := r.Fill(a, b.ID, m.ID); !ok {
-				continue
-			}
+		if !r.usable(a, b.ID, m.ID) {
+			continue
 		}
 		out = append(out, m.ID)
 	}
