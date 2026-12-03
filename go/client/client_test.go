@@ -249,6 +249,36 @@ func TestBadCaps(t *testing.T) {
 	}
 }
 
+func TestSubmitContentType(t *testing.T) {
+	h, err := server.Handler(&fake{}, server.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ct   string
+		want int
+	}{
+		{"", http.StatusUnsupportedMediaType},
+		{"text/plain", http.StatusUnsupportedMediaType},
+		{"application/x-www-form-urlencoded", http.StatusUnsupportedMediaType},
+		{"application/json; charset=utf-8", http.StatusOK},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/submit", strings.NewReader(`{"path":"/b","action":"rename","values":{"label":"x"}}`))
+		if c.ct != "" {
+			req.Header.Set("Content-Type", c.ct)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body, _ := io.ReadAll(rec.Body)
+		if rec.Code != c.want {
+			t.Fatalf("%q: %d %s", c.ct, rec.Code, body)
+		}
+		if c.want == http.StatusUnsupportedMediaType && !strings.Contains(string(body), `"code":"invalid"`) {
+			t.Fatalf("%q: %s", c.ct, body)
+		}
+	}
+}
+
 // topical adds Topics to fake.
 type topical struct {
 	*fake
