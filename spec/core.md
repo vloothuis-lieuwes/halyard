@@ -520,14 +520,16 @@ A frame has exactly one of:
   with the same id. Each markup entry in `patch.markup` replaces the entry with
   the same id. `patch.classes` adds or replaces classes. A patch MUST NOT add,
   remove or reorder blocks or markup, or change any markup's `parent`,
-  `start`, `end` or `at`. A server sends `page` for those.
+  `start`, `end` or `at`. A server sends `edit` (9.1) or `page` for those.
+- `edit`: structural changes, such as adding, removing or moving blocks and
+  markup (9.1).
 - `reload`: the client fetches the page again.
 - `gone`: a Problem. The page is no longer available to this user, for
   example `not_found` or `forbidden`. The client shows the problem and MUST
   NOT reconnect the stream. The server closes the stream after it.
 
-A patch frame carries `base`: the position of the page it was computed
-from. A client whose page has another position MUST reload instead of
+A patch or edit frame carries `base`: the position of the page it was
+computed from. A client whose page has another position MUST reload instead of
 applying the patch. A client that receives a patch naming an id it does not
 have, or a patch that would change structure, MUST reload.
 
@@ -535,9 +537,61 @@ Two values are equal when their JSON values are equal, with an absent
 member equal to an empty list or map. A server computes a frame from the old
 and new page with the **diff rule**:
 `patch` when block order, markup order and every markup's structural members
-are unchanged; else `page`.
+are unchanged; else `edit` when the caps allow it and 9.1 permits it; else
+`page`.
 
 Frames on a stream follow the caps of the stream request (section 18).
+
+### 9.1 Edit frames
+
+```json
+{"position": "p43", "base": "p42",
+ "edit": {"ops": [{"op": "move", "id": "TKT-1", "into": "lane:done", "after": "TKT-7"}],
+          "blocks": [], "markup": [], "classes": {}}}
+```
+
+An `edit` frame changes the structure of a page in place. A server sends one
+only when the caps of the request hold `edit@1` (18.2). `edit.ops` is a list
+of tree operations. `edit.blocks`, `edit.markup` and `edit.classes` work as
+in `patch`.
+
+| Op | Members | Effect |
+|---|---|---|
+| `insert` | `block` or `markup` (exactly one), `into`, `after` | Adds a new node. A markup node is added empty. |
+| `remove` | `id` | Removes the node with its whole subtree. |
+| `move` | `id`, `into`, `after` | Moves the node, with its subtree. |
+
+`into` is the id of the markup node that receives the node; absent or empty
+means the root. `after` is the id of a child of `into`, a block or markup;
+the node goes right after it. Absent or empty `after` makes the node the
+first child.
+
+A client applies an edit frame as follows:
+
+1. It reloads when `base` is absent or differs from its page's position.
+2. It builds the tree (4.3).
+3. It applies each op in order to the tree. "On the page" means after the
+   earlier ops. `move` first detaches the node with its subtree. The client
+   MUST reload when an op does not apply: the op is unknown or does not
+   decode; `insert` has neither or both of `block` and `markup`, or its id
+   is on the page; `remove` or `move` names an id that is not on the page;
+   `into` is not a markup node on the page; or `after` is not a child of
+   `into`. So a `move` into the node's own subtree, or after itself,
+   reloads.
+4. It flattens the tree (4.4). The `parent`, `start`, `end` and `at` of an
+   inserted markup entry are ignored; flattening sets them.
+5. It applies `edit.blocks`, `edit.markup` and `edit.classes` as a patch,
+   with the patch's reload rules.
+
+A frame whose `edit` does not decode means reload. The result of an edit is
+always a valid page.
+
+A server MUST NOT send an edit unless everything outside `blocks`, `markup`
+and `classes` is equal on both pages, no class was removed, and applying the
+edit to the old page gives the new page's `blocks`, `markup` and `classes`
+(equal as above). Pages not in flattened form (4.4) therefore get `page`
+frames. A server MAY send `page` instead of an edit. Edits are computed per
+user, like every frame (section 15).
 
 ## 10. Shell
 
@@ -676,7 +730,8 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   type is skipped (form type: treated as `text`); a lens the client does not
   render gives the outline; a block type, markup kind or link kind the
   client does not render shows as unsupported (section 18.4); a decoration
-  the client does not render is left out (section 20.3).
+  the client does not render is left out (section 20.3); an edit op the
+  client does not know makes it reload (9.1).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
 - Vocabularies extend pages only through `props` (page, block, markup, link,
@@ -720,6 +775,9 @@ Blocks and markup gained `decor` (section 20).
 - Caps only choose how a page is drawn. A server MUST authorize before it
   maps data to types, and the same user MUST see the same blocks whatever
   the caps.
+- A server computes each patch and edit from the old and new page of the
+  same user. It MUST NOT send one edit, computed from a change to shared
+  data, to several users: its ops could name items a user may not see.
 - The catalog and the manifests describe vocabularies only. They are the
   same for every user and carry no user data.
 - A server that authenticates with cookies is open to cross-site request
@@ -805,6 +863,10 @@ A server parses `caps` as follows:
   sends no caps.
 
 A value that breaks a rule gives 400 (section 11).
+
+The core reserves the name `edit@1`. A client that applies edit frames (9.1)
+lists it. It is not a vocabulary type: it is not in the catalog, and no
+manifest uses the name `edit`.
 
 ### 18.3 Server rules
 

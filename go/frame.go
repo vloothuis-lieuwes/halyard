@@ -28,36 +28,23 @@ func Clone(p *Page) *Page {
 	return &out
 }
 
-// ApplyFrame returns the page after frame f (spec 9). It returns ErrReload
-// for a reload frame and for a patch the page cannot take.
+// ApplyFrame returns the page after frame f (spec 9, 9.1). It returns
+// ErrReload for a reload frame and for a patch or edit the page cannot take.
 func ApplyFrame(p *Page, f *Frame) (*Page, error) {
 	switch {
 	case f.Gone != nil:
 		return nil, ErrGone
 	case f.Page != nil:
 		return Clone(f.Page), nil
+	case f.Edit != nil && !f.Reload:
+		return applyEdit(p, f)
 	case f.Reload || f.Patch == nil || f.Base != p.Position:
 		return nil, ErrReload
 	}
 	out := Clone(p)
-	for _, nb := range f.Patch.Blocks {
-		i := slices.IndexFunc(out.Blocks, func(b Block) bool { return b.ID == nb.ID })
-		if i < 0 {
-			return nil, ErrReload
-		}
-		out.Blocks[i] = nb
+	if err := replace(out, f.Patch.Blocks, f.Patch.Markup, f.Patch.Classes); err != nil {
+		return nil, err
 	}
-	for _, nm := range f.Patch.Markup {
-		i := slices.IndexFunc(out.Markup, func(m Markup) bool { return m.ID == nm.ID })
-		if i < 0 || !sameStructure(out.Markup[i], nm) {
-			return nil, ErrReload
-		}
-		out.Markup[i] = nm
-	}
-	if len(f.Patch.Classes) > 0 && out.Classes == nil {
-		out.Classes = map[string]Class{}
-	}
-	maps.Copy(out.Classes, f.Patch.Classes)
 	out.Position = f.Position
 	return Clone(out), nil
 }

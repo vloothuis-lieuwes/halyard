@@ -288,14 +288,59 @@ defmodule Halyard.Patch do
         }
 end
 
+defmodule Halyard.Op do
+  @moduledoc "One tree operation of an edit (spec 9.1). Empty `into` is the root; empty `after` the first place."
+  use Halyard.Wire,
+    fields: [
+      op: {"op", :string, :always},
+      id: {"id", :string, :omitempty},
+      block: {"block", {:struct, Halyard.Block}, :omitempty},
+      markup: {"markup", {:struct, Halyard.Markup}, :omitempty},
+      into: {"into", :string, :omitempty},
+      after: {"after", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          op: String.t(),
+          id: String.t(),
+          block: Halyard.Block.t() | nil,
+          markup: Halyard.Markup.t() | nil,
+          into: String.t(),
+          after: String.t()
+        }
+end
+
+defmodule Halyard.Edit do
+  @moduledoc "Structural changes of a frame (spec 9.1): ops on the tree, then replacements as in a patch."
+  use Halyard.Wire,
+    fields: [
+      ops: {"ops", {:list, {:value, Halyard.Op}}, :omitempty},
+      blocks: {"blocks", {:list, {:value, Halyard.Block}}, :omitempty},
+      markup: {"markup", {:list, {:value, Halyard.Markup}}, :omitempty},
+      classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          ops: [Halyard.Op.t()],
+          blocks: [Halyard.Block.t()],
+          markup: [Halyard.Markup.t()],
+          classes: %{optional(String.t()) => Halyard.Class.t()}
+        }
+end
+
 defmodule Halyard.Frame do
-  @moduledoc "Brings a page up to date (spec 9). Exactly one of page, patch, reload and gone is set."
+  @moduledoc """
+  Brings a page up to date (spec 9). Exactly one of page, patch, edit, reload
+  and gone is set. `edit` is a `Halyard.Edit`, or the JSON value as received:
+  it is decoded when applied, so a malformed edit reloads (spec 9.1).
+  """
   use Halyard.Wire,
     fields: [
       position: {"position", :string, :always},
       base: {"base", :string, :omitempty},
       page: {"page", {:struct, Halyard.Page}, :omitempty},
       patch: {"patch", {:struct, Halyard.Patch}, :omitempty},
+      edit: {"edit", :any, :omitempty},
       reload: {"reload", :bool, :omitempty},
       gone: {"gone", {:struct, Halyard.Problem}, :omitempty}
     ]
@@ -305,6 +350,7 @@ defmodule Halyard.Frame do
           base: String.t(),
           page: Halyard.Page.t() | nil,
           patch: Halyard.Patch.t() | nil,
+          edit: Halyard.Edit.t() | term() | nil,
           reload: boolean(),
           gone: Halyard.Problem.t() | nil
         }

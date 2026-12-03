@@ -198,6 +198,10 @@ defmodule Halyard.Wire do
   defp out({kind, mod}, %{__struct__: mod} = s) when kind in [:struct, :value], do: mod.to_map(s)
   defp out({:value, mod}, nil), do: mod.to_map(struct(mod))
   defp out({:nil_list, _}, nil), do: []
+
+  defp out(:any, %mod{} = s),
+    do: if(function_exported?(mod, :to_map, 1), do: mod.to_map(s), else: s)
+
   defp out(_type, x), do: x
 
   @doc false

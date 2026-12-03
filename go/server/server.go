@@ -387,7 +387,11 @@ func (s *streamer) wake() bool {
 	if next.Position == s.last.Position {
 		return true
 	}
-	if !s.send(halyard.Diff(s.last, next)) {
+	diff := halyard.Diff
+	if s.caps.Has(halyard.EditCap) {
+		diff = halyard.DiffEdit
+	}
+	if !s.send(diff(s.last, next)) {
 		return false
 	}
 	s.last = next

@@ -154,6 +154,13 @@ defmodule Halyard.Server do
   def check_frame(cat, caps, %Frame{patch: %Halyard.Patch{} = patch}),
     do: blocks(cat, caps, patch.blocks) ++ markup(cat, caps, patch.markup)
 
+  def check_frame(cat, caps, %Frame{edit: %Halyard.Edit{} = e}) do
+    inserted = Enum.filter(e.ops, &(&1.op == "insert"))
+    bs = for %{block: %Block{} = b} <- inserted, do: b
+    ms = for %{markup: %Markup{} = m} <- inserted, do: m
+    blocks(cat, caps, e.blocks ++ bs) ++ markup(cat, caps, e.markup ++ ms)
+  end
+
   def check_frame(_cat, _caps, %Frame{}), do: []
 
   defp blocks(cat, caps, blocks) do

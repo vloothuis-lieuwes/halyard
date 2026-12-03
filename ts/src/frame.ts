@@ -1,6 +1,9 @@
+import { applyEdit, findEdit, jsonEqual, replace, sameStructure } from "./edit.js";
 import { findNode, flatten, tree } from "./tree.js";
 import { baselineCatalog, FIELD_LIST, type PropTypes } from "./manifest.js";
-import { clone, type Action, type Block, type Frame, type Markup, type Page, type Patch, type Submit } from "./types.js";
+import { clone, type Action, type Block, type Frame, type Page, type Patch, type Submit } from "./types.js";
+
+export { EDIT_CAP } from "./edit.js";
 
 /** The result of {@link applyFrame} when the client must fetch the page again. */
 export const RELOAD = "reload";
@@ -9,51 +12,19 @@ export const RELOAD = "reload";
 export const GONE = "gone";
 
 /**
- * Returns the page after frame f (spec 9). It returns {@link RELOAD} for a
- * reload frame or a patch the page cannot take, and {@link GONE} for a gone
+ * Returns the page after frame f (spec 9, 9.1). It returns {@link RELOAD}
+ * for a reload frame or a patch or edit the page cannot take, and {@link GONE} for a gone
  * frame, whose problem is `f.gone`.
  */
 export function applyFrame(page: Page, f: Frame): Page | typeof RELOAD | typeof GONE {
   if (f.gone) return GONE;
   if (f.page) return clone(f.page);
+  if (f.edit !== undefined && !f.reload) return applyEdit(page, f.edit, f.base, f.position) ?? RELOAD;
   if (f.reload || !f.patch || (f.base ?? "") !== page.position) return RELOAD;
   const out = clone(page);
-  for (const nb of f.patch.blocks ?? []) {
-    const i = out.blocks.findIndex((b) => b.id === nb.id);
-    if (i < 0) return RELOAD;
-    out.blocks[i] = clone(nb);
-  }
-  const markup = out.markup ?? [];
-  for (const nm of f.patch.markup ?? []) {
-    const i = markup.findIndex((m) => m.id === nm.id);
-    if (i < 0 || !sameStructure(markup[i]!, nm)) return RELOAD;
-    markup[i] = clone(nm);
-  }
-  const classes = f.patch.classes ?? {};
-  if (Object.keys(classes).length > 0) out.classes = { ...out.classes, ...clone(classes) };
+  if (!replace(out, f.patch.blocks ?? [], f.patch.markup ?? [], f.patch.classes ?? {})) return RELOAD;
   out.position = f.position;
   return out;
-}
-
-function sameStructure(a: Markup, b: Markup): boolean {
-  return (["id", "parent", "start", "end", "at"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
-}
-
-function canonical(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canonical);
-  if (typeof v !== "object" || v === null) return v;
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(v).sort()) {
-    const x = (v as Record<string, unknown>)[k];
-    if (x === undefined || (Array.isArray(x) && x.length === 0)) continue;
-    if (typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).length === 0) continue;
-    out[k] = canonical(x);
-  }
-  return out;
-}
-
-function jsonEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
 /** Returns the frame that turns old into new by the diff rule (spec 9): a patch when the structure is unchanged, else the whole page. */
@@ -73,6 +44,18 @@ export function diff(old: Page, next: Page): Frame {
   if (markup.length) patch.markup = clone(markup);
   if (classes.length) patch.classes = clone(Object.fromEntries(classes));
   return { position: next.position, base: old.position, patch };
+}
+
+/**
+ * Returns the frame that turns old into new for a client whose caps hold
+ * `edit@1` (spec 9, 9.1): a patch when the structure is unchanged, an edit
+ * when one is verified to give new, else the whole page.
+ */
+export function diffEdit(old: Page, next: Page): Frame {
+  const f = diff(old, next);
+  if (!f.page || !onlyPatchable(old, next)) return f;
+  const edit = findEdit(old, next);
+  return edit ? { position: next.position, base: old.position, edit } : f;
 }
 
 function samePageStructure(a: Page, b: Page): boolean {

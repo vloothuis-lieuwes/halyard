@@ -346,6 +346,36 @@ defmodule Halyard.PlugTest do
            ] = frames
   end
 
+  test "stream sends edits only when the caps hold edit@1" do
+    for {query, edits?} <- [{"", false}, {"&caps=edit@1", true}] do
+      hub = start_hub()
+      {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+      task = start_stream("/stream?path=/live&position=1" <> query, agent, opts(hub: hub))
+      assert_receive {:page, "/live", _}
+      wait_subscribed(hub)
+      assert_receive {:page, "/live", _}
+      Process.sleep(50)
+
+      Agent.update(agent, fn {:ok, p} ->
+        {:ok, %{p | position: "2", blocks: p.blocks ++ [%Block{id: "b", type: "entry@1"}]}}
+      end)
+
+      Halyard.Hub.notify(hub)
+      assert_receive {:page, "/live", _}
+      Process.sleep(50)
+      Agent.update(agent, fn _ -> {:error, :not_found} end)
+      Halyard.Hub.notify(hub)
+      conn = Task.await(task)
+
+      {:ok, [frame, _gone], _} = SSE.feed(SSE.new(), conn.resp_body)
+      assert frame.edit != nil == edits?
+      assert frame.page != nil == not edits?
+
+      assert {:ok, %Page{blocks: [_, %Block{id: "b"}]}} =
+               Halyard.Frames.apply_frame(Provider.page("1", "entry@1"), frame)
+    end
+  end
+
   test "stream answers 204 for a static page" do
     hub = start_hub()
 

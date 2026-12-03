@@ -36,8 +36,9 @@ func New(base string, httpClient *http.Client, token string) (*Client, error) {
 }
 
 // SetCaps sets the types the client renders (spec 18). They are sent with
-// every page, submit and stream request. The baseline is implied. Call it
-// before the client is used.
+// every page, submit and stream request. The baseline is implied. Add
+// [halyard.EditCap] when frames go through [halyard.ApplyFrame], so the
+// server may send edit frames. Call it before the client is used.
 func (c *Client) SetCaps(caps manifest.Caps) { c.caps = caps }
 
 // query encodes q with the caps added.

@@ -261,7 +261,12 @@ if Code.ensure_loaded?(Plug) do
               loop(conn, o, path, caps, last, ref)
 
             true ->
-              case send_frame(conn, Frames.diff(last, next)) do
+              diff =
+                if Caps.has?(caps, Halyard.Edits.cap()),
+                  do: &Frames.diff_edit/2,
+                  else: &Frames.diff/2
+
+              case send_frame(conn, diff.(last, next)) do
                 {:ok, conn} -> loop(conn, o, path, caps, next, ref)
                 {:error, conn} -> conn
               end
