@@ -18,6 +18,9 @@ func (v *validator) fallbacks(k Kind, name, where string, t *Type) {
 	if len(t.Fallback) == 0 {
 		v.fail(where, "fallback is empty; leave it out")
 	}
+	if len(t.Fallback) > MaxFallbackEntries {
+		v.fail(where, "fallback has more than %d entries", MaxFallbackEntries)
+	}
 	seen := map[string]bool{}
 	for i, f := range t.Fallback {
 		at := fmt.Sprintf("%s: fallback %d", where, i)

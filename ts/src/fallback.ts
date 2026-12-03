@@ -194,17 +194,30 @@ function renderable(caps: Iterable<string>): (name: string) => boolean {
 export function fallbackCandidates(catalog: Catalog, name: string, caps: Iterable<string>): FallbackStep[][] {
   const renders = renderable(caps);
   const n = canonical(name);
-  return renders(n) ? [] : candidates(catalog, n, renders, MAX_ROUTE);
+  return renders(n) ? [] : candidates(catalog, n, renders, MAX_ROUTE, MAX_APPLICATIONS);
 }
 
-function candidates(catalog: Catalog, name: string, renders: (n: string) => boolean, budget: number): FallbackStep[][] {
-  if (budget === 0 || catalog.kind(name) === null) return [];
+/**
+ * Returns at most limit candidate routes of name within budget steps. A
+ * server never tries more than MAX_APPLICATIONS routes, since each has at
+ * least one step.
+ */
+function candidates(
+  catalog: Catalog,
+  name: string,
+  renders: (n: string) => boolean,
+  budget: number,
+  limit: number,
+): FallbackStep[][] {
+  if (budget === 0 || limit === 0 || catalog.kind(name) === null) return [];
   const entries = catalog.fallbackOf(name);
   const out: FallbackStep[][] = [];
-  for (const entry of entries) if (renders(entry.to)) out.push([{ from: name, to: entry.to, entry }]);
+  for (const entry of entries) if (renders(entry.to) && out.length < limit) out.push([{ from: name, to: entry.to, entry }]);
   for (const entry of entries) {
-    if (renders(entry.to)) continue;
-    for (const rest of candidates(catalog, entry.to, renders, budget - 1)) out.push([{ from: name, to: entry.to, entry }, ...rest]);
+    if (renders(entry.to) || out.length >= limit) continue;
+    for (const rest of candidates(catalog, entry.to, renders, budget - 1, limit - out.length)) {
+      out.push([{ from: name, to: entry.to, entry }, ...rest]);
+    }
   }
   return out;
 }
@@ -231,6 +244,9 @@ interface Item {
 }
 
 class Run {
+  /** Candidate routes per source type, computed once per page. */
+  readonly memo = new Map<string, FallbackStep[][]>();
+
   constructor(
     readonly catalog: Catalog,
     readonly renders: (name: string) => boolean,
@@ -250,7 +266,12 @@ class Run {
     const typ = canonical(it.typ);
     let budget = MAX_APPLICATIONS;
     let fail: { reason: FallbackReason; from: string; to: string } = { reason: "no_route", from: typ, to: "" };
-    candidates: for (const route of candidates(this.catalog, typ, this.renders, MAX_ROUTE)) {
+    let routes = this.memo.get(typ);
+    if (!routes) {
+      routes = candidates(this.catalog, typ, this.renders, MAX_ROUTE, MAX_APPLICATIONS);
+      this.memo.set(typ, routes);
+    }
+    candidates: for (const route of routes) {
       let label = effective;
       let props: unknown = it.props;
       for (const s of route) {

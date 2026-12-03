@@ -332,8 +332,8 @@ Clients ignore `fallback`. It never appears on the wire.
 Rules:
 
 - Only block types, markup kinds and link kinds have a `fallback`.
-- The list MUST NOT be empty and MUST NOT name a target twice. No entry
-  names the type itself.
+- The list MUST NOT be empty, MUST NOT have more than 8 entries, and MUST
+  NOT name a target twice. No entry names the type itself.
 - `to` MUST be a type of the same set (section 3) and of the same kind.
 - Every key of `props` MUST be a member of the target. Every core member
   of the target MUST be a key of `props`.
@@ -403,7 +403,9 @@ server tries candidate routes in this order, with a budget of 4 steps:
    step in front. A budget of 0 gives no candidates.
 
 It applies the candidates in order, and the first whose steps all succeed
-gives the item. It stops after 8 entry applications per item; a step that
+gives the item. Only the first 8 candidates can ever be tried, so a server
+builds no more than those. With at most 8 entries per type and 4 steps,
+finding them visits at most 4680 entries. It stops after 8 entry applications per item; a step that
 two candidates share counts each time. When no candidate succeeds, the
 item becomes the **last resort**: `entry@1`, `section@1` or `related@1`
 for its kind, with its effective label and no props.

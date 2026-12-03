@@ -122,7 +122,7 @@ type fbItem struct {
 }
 
 // rewrite applies the fallback to one item (spec/manifest.md 6.3, 6.4).
-func (f *Fallback) rewrite(ctx context.Context, caps manifest.Caps, it *fbItem) error {
+func (f *Fallback) rewrite(ctx context.Context, caps manifest.Caps, memo map[string][][]manifest.Step, it *fbItem) error {
 	if caps.Has(it.typ) {
 		return nil
 	}
@@ -131,7 +131,11 @@ func (f *Fallback) rewrite(ctx context.Context, caps manifest.Caps, it *fbItem) 
 	if effective == "" {
 		effective = defaultLabel(it.kind, it.id, it.typ)
 	}
-	cands := f.Catalog.Candidates(it.typ, caps)
+	cands, cached := memo[it.typ]
+	if !cached {
+		cands = f.Catalog.Candidates(it.typ, caps)
+		memo[it.typ] = cands
+	}
 	budget := manifest.MaxApplications
 	reason, from, to := ReasonNoRoute, manifest.Canonical(it.typ), ""
 candidates:
@@ -231,8 +235,9 @@ func (f *Fallback) Page(ctx context.Context, caps manifest.Caps, p *Page) (*Page
 		l := &p.Links[i]
 		links = append(links, &fbItem{kind: manifest.KindLink, id: l.ID, typ: l.Kind, label: l.Label, props: l.Props})
 	}
+	memo := map[string][][]manifest.Step{}
 	for _, it := range concatItems(blocks, markup, links) {
-		if err := f.rewrite(ctx, caps, it); err != nil {
+		if err := f.rewrite(ctx, caps, memo, it); err != nil {
 			return nil, err
 		}
 		rewrote = rewrote || it.rewritten

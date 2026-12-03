@@ -76,33 +76,41 @@ type Step struct {
 	Entry    *Fallback
 }
 
-// Candidates returns the candidate routes of the type named name for caps,
-// in the order a server tries them (spec/manifest.md 6.4). It is nil when
-// caps render the type or it has no fallback.
+// MaxFallbackEntries is the most entries a type's fallback list may have
+// (spec/manifest.md 6.1).
+const MaxFallbackEntries = 8
+
+// Candidates returns the first MaxApplications candidate routes of the type
+// named name for caps, in the order a server tries them (spec/manifest.md
+// 6.4). A server never tries more, since each route has at least one step.
+// It is nil when caps render the type or it has no fallback.
 func (c *Catalog) Candidates(name string, caps Caps) [][]Step {
 	name = Canonical(name)
 	if caps.Has(name) {
 		return nil
 	}
-	return c.candidates(name, caps, MaxRoute)
+	return c.candidates(name, caps, MaxRoute, MaxApplications)
 }
 
-func (c *Catalog) candidates(name string, caps Caps, budget int) [][]Step {
+// candidates returns at most limit candidate routes of name within budget
+// steps. With at most MaxFallbackEntries entries per type, it visits at
+// most 8+8^2+8^3+8^4 entries.
+func (c *Catalog) candidates(name string, caps Caps, budget, limit int) [][]Step {
 	o, ok := c.owner[name]
-	if budget == 0 || !ok {
+	if budget == 0 || !ok || limit == 0 {
 		return nil
 	}
 	var out [][]Step
 	for _, f := range o.t.Fallback {
-		if caps.Has(f.To) {
+		if caps.Has(f.To) && len(out) < limit {
 			out = append(out, []Step{{From: name, To: f.To, Entry: f}})
 		}
 	}
 	for _, f := range o.t.Fallback {
-		if caps.Has(f.To) {
+		if caps.Has(f.To) || len(out) >= limit {
 			continue
 		}
-		for _, rest := range c.candidates(f.To, caps, budget-1) {
+		for _, rest := range c.candidates(f.To, caps, budget-1, limit-len(out)) {
 			out = append(out, append([]Step{{From: name, To: f.To, Entry: f}}, rest...))
 		}
 	}

@@ -1,6 +1,7 @@
 package manifest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -136,5 +137,51 @@ func TestFallbackJSONRoundTrip(t *testing.T) {
 	b2, _ := again.JSON()
 	if string(b) != string(b2) || !strings.Contains(string(b), `"object":{}`) || !strings.Contains(string(b), `"value":null`) {
 		t.Fatalf("%s\n%s", b, b2)
+	}
+}
+
+func TestValidateFallbackEntryLimit(t *testing.T) {
+	var es []string
+	for i := 1; i <= MaxFallbackEntries+1; i++ {
+		es = append(es, fmt.Sprintf(`{"to": "t@%d"}`, i))
+	}
+	_, err := Parse([]byte(fbManifest(strings.Join(es, ","))))
+	if err == nil || !strings.Contains(err.Error(), "more than 8 entries") {
+		t.Fatal(err)
+	}
+}
+
+// TestCandidatesWorstCase builds the widest set the limits allow: 8 entries
+// per type, 4 levels deep, and caps that render only the deepest level.
+func TestCandidatesWorstCase(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString(`{"halyardManifest": 1, "vocabulary": "fb", "blocks": {`)
+	name := func(level, i int) string { return fmt.Sprintf("l%d-%d@1", level, i) }
+	entries := func(level int) string {
+		var es []string
+		for i := 0; i < MaxFallbackEntries; i++ {
+			es = append(es, fmt.Sprintf(`{"to": %q}`, name(level, i)))
+		}
+		return strings.Join(es, ",")
+	}
+	fmt.Fprintf(&sb, `"root@1": {"fallback": [%s]}`, entries(1))
+	for level := 1; level <= 3; level++ {
+		for i := 0; i < MaxFallbackEntries; i++ {
+			fmt.Fprintf(&sb, `, %q: {"fallback": [%s]}`, name(level, i), entries(level+1))
+		}
+	}
+	for i := 0; i < MaxFallbackEntries; i++ {
+		fmt.Fprintf(&sb, `, %q: {}`, name(4, i))
+	}
+	sb.WriteString(`}}`)
+	cat := MustCatalog(MustParse([]byte(sb.String())))
+	caps, _ := NewCaps(name(4, 7))
+	got := cat.Candidates("root@1", caps)
+	if len(got) == 0 || len(got) > MaxApplications || len(got[0]) != 4 {
+		t.Fatalf("%d candidates", len(got))
+	}
+	none, _ := NewCaps()
+	if got := cat.Candidates("root@1", none); len(got) != 0 {
+		t.Fatalf("%d candidates without caps", len(got))
 	}
 }

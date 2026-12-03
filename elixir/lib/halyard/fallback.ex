@@ -104,6 +104,17 @@ defmodule Halyard.Fallback do
   end
 
   defp run(o, p) do
+    # Candidate routes per source type, computed once per page.
+    types =
+      Enum.map(p.blocks, & &1.type) ++
+        Enum.map(p.markup, & &1.kind) ++ Enum.map(p.links, & &1.kind)
+
+    routes =
+      for t <- Enum.uniq(types), not Caps.has?(o.caps, t), into: %{} do
+        {t, Catalog.candidates(o.cat, t, o.caps)}
+      end
+
+    o = Map.put(o, :routes, routes)
     blocks = Enum.map(p.blocks, &rewrite(o, item(:block, &1.id, &1.type, &1.label, &1.props)))
     markup = Enum.map(p.markup, &rewrite(o, item(:markup, &1.id, &1.kind, &1.label, &1.props)))
     links = Enum.map(p.links, &rewrite(o, item(:link, &1.id, &1.kind, &1.label, &1.props)))
@@ -185,7 +196,7 @@ defmodule Halyard.Fallback do
       effective =
         if it.label in [nil, ""], do: default_label(it.kind, it.id, it.typ), else: it.label
 
-      routes = Catalog.candidates(o.cat, it.typ, o.caps)
+      routes = Map.get_lazy(o.routes, it.typ, fn -> Catalog.candidates(o.cat, it.typ, o.caps) end)
       last = {:no_route, TypeName.canonical(it.typ), ""}
       try_routes(o, it, effective, routes, Catalog.max_applications(), last)
     end

@@ -82,6 +82,7 @@
           "description": "How the type becomes an older type, most preferred first (manifest.md 6).",
           "type": "array",
           "minItems": 1,
+          "maxItems": 8,
           "items": {"$ref": "#/$defs/fallback"}
         }
       }

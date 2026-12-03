@@ -84,7 +84,8 @@ Rules:
 - `to` is a type of the same set (manifest 3) and of the same kind as the
   source: a block type maps to a block type, and so on. It differs from
   the source.
-- The list MUST NOT be empty and MUST NOT name a target twice.
+- The list MUST NOT be empty, MUST NOT have more than 8 entries, and MUST
+  NOT name a target twice.
 - Every key of `props` MUST be a member of the target. Every core member
   of the target MUST be a key of `props`.
 - A set MUST NOT contain a fallback cycle.
@@ -171,7 +172,10 @@ budget of 4 steps:
    each with this step in front. A budget of 0 gives no candidates.
 
 The runtime applies the candidates in order. The first one whose steps
-all succeed gives the item. It stops after 8 entry applications per item,
+all succeed gives the item. It builds only the first 8 candidates, since
+no more can be tried; with at most 8 entries per type, finding them visits
+at most 8 + 8^2 + 8^3 + 8^4 = 4680 entries. It computes them once per
+source type and page. It stops after 8 entry applications per item,
 counting steps of a candidate again when a later candidate shares them.
 When no candidate succeeds, the item becomes the **last resort**: the
 baseline type of its kind (`entry@1`, `section@1` or `related@1`) with its
@@ -336,8 +340,8 @@ user with access to some data.
 | T1 | A fallback copies data the old type did not show into a visible member. | The user sees data in an old client they would not see in a new one. | A fallback only reads the item's own props and label. The provider already authorized them for this user (core 15). | None beyond what the provider put in the item. |
 | T2 | A code fallback fetches extra data. | Data that the provider did not authorize reaches the page. | The function MUST authorize as a provider does. It gets the request context for that. | Server author error. |
 | T3 | A fallback drops data the user must see. | The old client hides a warning, such as a blocked status. | Core 18.3 already requires carrying it into the baseline. The last resort keeps the label. | Author error. |
-| T4 | A manifest with deep or wide expressions. | CPU or memory on the server per item. | No `each` inside `each`; output linear in the source. At most 4 steps per route and 8 entry applications per item. | A large source list costs linear time, as encoding it does. |
-| T5 | A fallback cycle. | Endless loop. | Cycles are invalid in a set. Code cannot add steps. Budgets bound the search. | None. |
+| T4 | A manifest with deep or wide expressions or fallback lists. | CPU or memory on the server per item. | No `each` inside `each`; output linear in the source. At most 8 entries per type, 4 steps per route, 8 candidates built and 8 entry applications per item. Candidates are computed once per type and page. A client chooses only caps, so it cannot raise these bounds. | A large source list costs linear time, as encoding it does. Finding candidates visits up to 4680 entries per type and page. |
+| T5 | A fallback cycle. | Endless loop. | Cycles are invalid in a set. Code cannot add steps. The step budget bounds the depth of the search. | None. |
 | T6 | Fallback widens or narrows a selector. | An action shows on items it was not meant for. | The match is compared before and after; a changed selector never matches. | Old clients lose that action until the author changes the selector or the mapping. Logged; strict checking finds it in tests. |
 | T7 | A `{props.<name>}` placeholder reads a changed prop. | An action opens another path than the server meant. | The placeholder becomes unknown, so the action is not offered. | Old clients lose that action. Logged. |
 | T8 | A fallback changes ids, classes, `v` or the tree. | Actions apply to the wrong items, or preconditions break. | The runtime keeps those members. A fallback returns label and props only. | None. |
@@ -392,7 +396,9 @@ One review. Changes made:
 - `to` must be in the set.
 - The expression input and the kept label are the effective label. A
   link label is written out when the default would change.
-- The route search is a depth-first search with the remaining budget.
+- The route search is a depth-first search with the remaining step
+  budget. A later PR check added a cap of 8 entries per type and stops the
+  search after 8 candidates, so the work per type is bounded (T4).
   Core 18.3 is amended, and the spec tells authors to list newer targets
   first. Not taken: a tool warning for entry lists that put an older
   version first; there is no check tool yet.

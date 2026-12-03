@@ -4,6 +4,8 @@ import {
   Catalog,
   fallbackCandidates,
   fallbackFrame,
+  MAX_APPLICATIONS,
+  MAX_FALLBACK_ENTRIES,
   FallbackError,
   fillTemplate,
   resolvePointer,
@@ -229,5 +231,32 @@ describe("fallbackFrame", () => {
     const fr: Frame = { position: "2", page: onePage("card@2") };
     expect(fallbackFrame(cat, caps, fr)!.page!.blocks[0]!.type).toBe("card@1");
     expect(fr.page!.blocks[0]!.type).toBe("card@2");
+  });
+});
+
+describe("fallback limits", () => {
+  const name = (level: number, i: number) => `l${level}-${i}@1`;
+  const entries = (level: number) => Array.from({ length: MAX_FALLBACK_ENTRIES }, (_, i) => ({ to: name(level, i) }));
+
+  it("refuses more than 8 entries", () => {
+    const blocks: Record<string, unknown> = {
+      "w@1": { fallback: Array.from({ length: MAX_FALLBACK_ENTRIES + 1 }, (_, i) => ({ to: `t@${i + 1}` })) },
+    };
+    for (let i = 1; i <= MAX_FALLBACK_ENTRIES + 1; i++) blocks[`t@${i}`] = {};
+    expect(() => new Catalog([{ halyardManifest: 1, vocabulary: "fb", blocks } as never])).toThrow(/more than 8 entries/);
+  });
+
+  it("builds at most 8 candidates in the widest set", () => {
+    const blocks: Record<string, unknown> = { "root@1": { fallback: entries(1) } };
+    for (let level = 1; level <= 3; level++) {
+      for (let i = 0; i < MAX_FALLBACK_ENTRIES; i++) blocks[name(level, i)] = { fallback: entries(level + 1) };
+    }
+    for (let i = 0; i < MAX_FALLBACK_ENTRIES; i++) blocks[name(4, i)] = {};
+    const cat = new Catalog([{ halyardManifest: 1, vocabulary: "fb", blocks } as never]);
+    const got = fallbackCandidates(cat, "root@1", [name(4, 7)]);
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.length).toBeLessThanOrEqual(MAX_APPLICATIONS);
+    expect(got[0]!.length).toBe(4);
+    expect(fallbackCandidates(cat, "root@1", [])).toEqual([]);
   });
 });

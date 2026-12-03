@@ -102,6 +102,9 @@ export type PropTypes = (blockType: string) => Record<string, string> | null;
 /** The manifest type of a field list (spec 6.7). */
 export const FIELD_LIST = "list<halyard.field>";
 
+/** The most entries a type's fallback list may have (spec/manifest.md 6.1). */
+export const MAX_FALLBACK_ENTRIES = 8;
+
 const KINDS: readonly Kind[] = ["block", "markup", "link", "lens", "decoration"];
 const FALLBACK_KINDS: readonly Kind[] = ["block", "markup", "link"];
 const KIND_MAP = { block: "blocks", markup: "markup", link: "links", lens: "lenses", decoration: "decorations" } as const;
@@ -291,7 +294,11 @@ export class Catalog {
       for (const k of FALLBACK_KINDS) {
         const types = typesOf(m, k);
         for (const name of Object.keys(types).sort()) {
-          for (const f of types[name]!.fallback ?? []) this.checkFallback(k, name, f);
+          const list = types[name]!.fallback ?? [];
+          if (list.length > MAX_FALLBACK_ENTRIES) {
+            throw new Error(`halyard: ${k} ${name}: fallback has more than ${MAX_FALLBACK_ENTRIES} entries`);
+          }
+          for (const f of list) this.checkFallback(k, name, f);
         }
       }
     }

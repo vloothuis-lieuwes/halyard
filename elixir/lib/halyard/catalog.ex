@@ -196,26 +196,37 @@ defmodule Halyard.Catalog do
   @spec candidates(t(), String.t(), Halyard.Caps.t()) :: [[step()]]
   def candidates(%__MODULE__{} = c, name, caps) do
     name = TypeName.canonical(name)
-    if Halyard.Caps.has?(caps, name), do: [], else: candidates(c, name, caps, @max_route)
+
+    if Halyard.Caps.has?(caps, name),
+      do: [],
+      else: candidates(c, name, caps, @max_route, @max_applications)
   end
 
-  defp candidates(_c, _name, _caps, 0), do: []
+  # Returns at most `limit` candidate routes of `name` within `budget`
+  # steps. A server never tries more than max_applications routes, since
+  # each has at least one step.
+  defp candidates(_c, _name, _caps, 0, _limit), do: []
+  defp candidates(_c, _name, _caps, _budget, 0), do: []
 
-  defp candidates(c, name, caps, budget) do
+  defp candidates(c, name, caps, budget, limit) do
     case Map.fetch(c.owner, name) do
       {:ok, {_, _, t}} ->
         entries = for f <- t.fallback || [], f != nil, do: f
         step = fn f -> %{from: name, to: f.to, entry: f} end
 
-        direct = for f <- entries, Halyard.Caps.has?(caps, f.to), do: [step.(f)]
+        direct =
+          for(f <- entries, Halyard.Caps.has?(caps, f.to), do: [step.(f)])
+          |> Enum.take(limit)
 
-        deep =
-          for f <- entries,
-              not Halyard.Caps.has?(caps, f.to),
-              rest <- candidates(c, f.to, caps, budget - 1),
-              do: [step.(f) | rest]
+        entries
+        |> Enum.reject(&Halyard.Caps.has?(caps, &1.to))
+        |> Enum.reduce(direct, fn f, out ->
+          left = limit - length(out)
 
-        direct ++ deep
+          if left <= 0,
+            do: out,
+            else: out ++ Enum.map(candidates(c, f.to, caps, budget - 1, left), &[step.(f) | &1])
+        end)
 
       :error ->
         []

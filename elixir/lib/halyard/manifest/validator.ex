@@ -138,6 +138,11 @@ defmodule Halyard.Manifest.Validator do
     errs =
       if entries == [], do: fail(errs, m, where, "fallback is empty; leave it out"), else: errs
 
+    errs =
+      if length(entries) > 8,
+        do: fail(errs, m, where, "fallback has more than 8 entries"),
+        else: errs
+
     {errs, _} =
       entries
       |> Enum.with_index()

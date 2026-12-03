@@ -133,6 +133,40 @@ defmodule Halyard.FallbackTest do
       refute Catalog.declares?(cat, :block, "c@6", "c@4")
       refute Catalog.declares?(cat, :markup, "c@6", "c@5")
     end
+
+    test "a type has at most 8 entries" do
+      entries = Enum.map_join(1..9, ",", &~s({"to": "t@#{&1}"}))
+      types = Enum.map_join(1..9, ",", &~s("t@#{&1}": {}))
+
+      assert {:error, msg} =
+               Manifest.parse(
+                 ~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {"w@1": {"fallback": [#{entries}]}, #{types}}})
+               )
+
+      assert inspect(msg) =~ "more than 8 entries"
+    end
+
+    test "the widest set gives at most 8 candidates" do
+      name = fn level, i -> "l#{level}-#{i}@1" end
+      entries = fn level -> Enum.map(0..7, &%{"to" => name.(level, &1)}) end
+
+      blocks =
+        for(
+          level <- 1..3,
+          i <- 0..7,
+          into: %{"root@1" => %{"fallback" => entries.(1)}},
+          do: {name.(level, i), %{"fallback" => entries.(level + 1)}}
+        )
+        |> Map.merge(Map.new(0..7, &{name.(4, &1), %{}}))
+
+      m = Manifest.parse!(%{"halyardManifest" => 1, "vocabulary" => "fb", "blocks" => blocks})
+      cat = Catalog.new!([m])
+      {:ok, caps} = Caps.new([name.(4, 7)])
+      got = Catalog.candidates(cat, "root@1", caps)
+      assert length(got) in 1..8
+      assert length(hd(got)) == 4
+      assert Catalog.candidates(cat, "root@1", %Caps{}) == []
+    end
   end
 
   describe "expressions" do
