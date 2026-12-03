@@ -54,7 +54,7 @@ an optional dependency; the rest of the package works without it.
 defmodule MyApp.Pages do
   @behaviour Halyard.Provider
 
-  def shell(_conn), do: {:ok, %Halyard.Shell{halyard: "2.0", title: "My app"}}
+  def shell(_conn), do: {:ok, %Halyard.Shell{halyard: "2.1", title: "My app"}}
 
   def page(conn, path, caps) do
     # Authorize with the user's token first. Then build the page from the

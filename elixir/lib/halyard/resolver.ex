@@ -223,38 +223,47 @@ defmodule Halyard.Resolver do
     with true <- Query.query_form?(a),
          {:ok, filled} <- fill(r, a, subject, target),
          true <- Query.ok?(a, filled),
-         {:ok, pairs, missing} <- pairs(a.form, values) do
-      path =
-        cond do
-          pairs == [] -> filled
-          String.contains?(filled, "?") -> filled <> "&" <> Enum.join(pairs, "&")
-          true -> filled <> "?" <> Enum.join(pairs, "&")
-        end
-
+         {:ok, pairs, missing, n} <- pairs(a.form, values, byte_size(filled)) do
       cond do
         missing -> {:error, :required}
-        byte_size(path) > Query.max_path() -> {:error, :too_long}
-        true -> {:ok, path}
+        n > Query.max_path() -> {:error, :too_long}
+        pairs == [] -> {:ok, filled}
+        String.contains?(filled, "?") -> {:ok, filled <> "&" <> Enum.join(pairs, "&")}
+        true -> {:ok, filled <> "?" <> Enum.join(pairs, "&")}
       end
     else
       _ -> :error
     end
   end
 
-  defp pairs(form, values) do
+  # n is the length of the path so far. Pairs stop being encoded once it
+  # passes the limit, so the work is bounded whatever the input size; an
+  # escaped value is never shorter than the raw one.
+  defp pairs(form, values, n) do
+    max = Query.max_path()
+
     form
-    |> Enum.reduce_while({:ok, [], false}, fn input, {:ok, acc, missing} ->
+    |> Enum.reduce_while({:ok, [], false, n}, fn input, {:ok, acc, missing, n} ->
       case Query.values(input.type, Map.get(values, input.name, input.value)) do
         {:ok, vs} ->
-          acc = Enum.reduce(vs, acc, &[escape(input.name) <> "=" <> escape(&1) | &2])
-          {:cont, {:ok, acc, missing or (input.required and vs == [])}}
+          {acc, n} =
+            Enum.reduce(vs, {acc, n}, fn v, {acc, n} ->
+              if n > max or n + 2 + byte_size(input.name) + byte_size(v) > max do
+                {acc, max + 1}
+              else
+                p = escape(input.name) <> "=" <> escape(v)
+                {[p | acc], n + 1 + byte_size(p)}
+              end
+            end)
+
+          {:cont, {:ok, acc, missing or (input.required and vs == []), n}}
 
         :error ->
           {:halt, :error}
       end
     end)
     |> case do
-      {:ok, acc, missing} -> {:ok, Enum.reverse(acc), missing}
+      {:ok, acc, missing, n} -> {:ok, Enum.reverse(acc), missing, n}
       :error -> :error
     end
   end

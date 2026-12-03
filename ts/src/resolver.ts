@@ -177,18 +177,33 @@ export class Resolver {
     if (!isQueryForm(a)) return { ok: false, reason: "not_offered" };
     const filled = this.fill(a, subject, target);
     if (filled === null || !queryOK(a, filled)) return { ok: false, reason: "not_offered" };
+    // n is the byte length of the path so far. Pairs stop being encoded once
+    // it passes MAX_PATH, so the work is bounded whatever the input size; an
+    // escaped value is never shorter than the raw one.
+    const bytes = (s: string): number => encoder.encode(s).length;
     const pairs: string[] = [];
+    let n = bytes(filled);
     let missing = false;
+    let tooLong = n > MAX_PATH;
     for (const input of a.form ?? []) {
       const v = Object.hasOwn(values, input.name) ? values[input.name] : input.value;
       const vs = queryValues(input.type, v);
       if (vs === null) return { ok: false, reason: "not_offered" };
       if (input.required && vs.length === 0) missing = true;
-      for (const s of vs) pairs.push(escape(input.name) + "=" + escape(s));
+      for (const s of vs) {
+        if (tooLong || n + 2 + input.name.length + s.length > MAX_PATH) {
+          tooLong = true;
+          continue;
+        }
+        const p = escape(input.name) + "=" + escape(s);
+        n += 1 + p.length;
+        tooLong = n > MAX_PATH;
+        pairs.push(p);
+      }
     }
     if (missing) return { ok: false, reason: "required" };
+    if (tooLong) return { ok: false, reason: "too_long" };
     const path = pairs.length ? filled + (filled.includes("?") ? "&" : "?") + pairs.join("&") : filled;
-    if (new TextEncoder().encode(path).length > MAX_PATH) return { ok: false, reason: "too_long" };
     return { ok: true, path };
   }
 

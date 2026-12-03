@@ -662,6 +662,8 @@ def query_vectors():
         nav("uni", "/é", [t("q")]),
         {"id": "fieldq", "label": "fieldq", "scope": {"level": "field", "field": "priority"}, "to": "/f/{id}", "form": [t("q")]},
         nav("markq", "/m/{id}", [t("q")], level="markup"),
+        nav("oddname", "/on", [t("a&b=c?d#e/f%g")]),
+        nav("lsep", "/ls", [t("x\u2028y")]),
     ]
     c = lambda name, action, values, expect, subject="", target="": {
         "name": name, "op": "query", "page": p, "action": action, "subject": subject, "target": target,
@@ -670,7 +672,7 @@ def query_vectors():
     write("query", {"name": "query", "description": "Query forms (spec 6.5.1).", "cases": [
         {"name": "offered page actions", "op": "page_actions", "page": p,
          "expect": ["search", "filtered", "req", "reqbool", "unk", "prefilled", "odd", "long", "new", "plain",
-                    "reqmulti", "reqlong", "qmark", "uni"]},
+                    "reqmulti", "reqlong", "qmark", "uni", "oddname", "lsep"]},
         {"name": "a field query form is offered", "op": "field_actions", "page": p, "id": "A", "field": "priority", "expect": ["fieldq"]},
         {"name": "a markup query form is offered", "op": "markup_actions", "page": p, "id": "lane:x", "expect": ["markq"]},
         {"name": "drop and drag query forms are not offered", "op": "block_actions", "page": p, "id": "A", "expect": ["hist"]},
@@ -726,6 +728,12 @@ def query_vectors():
         c("an encoded ? in to does not start a query", "hist", {"since": "2026-01-01"},
           "/item/a%3Fb/history?since=2026-01-01", subject="a?b"),
         c("a field query form", "fieldq", {"q": "x"}, "/f/A?q=x", subject="A"),
+        c("names with delimiters are percent-encoded", "oddname", {"a&b=c?d#e/f%g": "1"},
+          "/on?a%26b%3Dc%3Fd%23e%2Ff%25g=1"),
+        c("line separators are percent-encoded", "lsep", {"x\u2028y": "a\u0085b\u2028c"},
+          "/ls?x%E2%80%A8y=a%C2%85b%E2%80%A8c"),
+        c("a huge value is too long", "long", {"q": "x" * 20000}, "too_long"),
+        c("a huge required value after a missing one", "reqlong", {"z": "x" * 20000}, "required"),
         c("a markup query form", "markq", {"q": "x"}, "/m/lane%3Ax?q=x", subject="lane:x"),
     ]})
     pq = lambda name, path, expect: {"name": name, "op": "parse_query", "path": path, "expect": expect}
@@ -748,6 +756,9 @@ def query_vectors():
         pq("a # is data", "/b?a=1#f", [["a", "1#f"]]),
         pq("non-ASCII", "/b?q=%C3%A9", [["q", "é"]]),
         pq("lower-case hex", "/b?q=%c3%a9", [["q", "é"]]),
+        pq("line separators", "/b?q=%E2%80%A8&r=%C2%85&s=a\u2028b", [["q", "\u2028"], ["r", "\u0085"], ["s", "a\u2028b"]]),
+        pq("the most pairs in 2048 bytes", "/b?" + "a&" * 1022, [["a", ""]] * 1022),
+        pq("the most escapes in 2048 bytes", "/b?q=" + "%C3%A9" * 340, [["q", "é" * 340]]),
     ]})
 
 

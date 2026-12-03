@@ -68,6 +68,7 @@ function unescapeQuery(s: string): string | null {
       i += 2;
     } else {
       const cp = s.codePointAt(i)!;
+      if (cp >= 0xd800 && cp <= 0xdfff) return null;
       const ch = String.fromCodePoint(cp);
       bytes.push(...enc.encode(ch));
       i += ch.length - 1;

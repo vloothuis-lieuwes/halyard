@@ -32,6 +32,7 @@ Core functions:
 | `formatCaps(names)`, `parseCaps(value)` | 18 | The caps value, or the names in it. |
 | `escape(value)` | 6.6 | The percent-encoded value. |
 | `parseQuery(path)` | 6.5.1 | The query of a path as ordered pairs, with repeated names kept. |
+| `isQueryForm(action)`, `queryValues(type, value)`, `queryOK(action, filledTo)`, `MAX_PATH` | 6.5.1 | The parts `Resolver.query` uses: whether an action is a query form, the values an input gives (`null` for a wrong shape), the checks that do not depend on user values, and the 2048-byte limit. |
 
 Manifests (spec 16 to 19, `spec/manifest.md`):
 

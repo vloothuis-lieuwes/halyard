@@ -32,6 +32,7 @@ if Code.ensure_loaded?(Plug) do
     alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit}
 
     @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
+    @max_path Halyard.Query.max_path()
     @long_path %Problem{code: "invalid", detail: "Path too long."}
     @bad_submit %Problem{code: "invalid", detail: "Malformed submit."}
     @not_found %Problem{code: "not_found", detail: "No such page."}
@@ -357,7 +358,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp path(q) do
       path = param(q, "path")
-      if byte_size(path) > Halyard.Query.max_path(), do: {:error, :long_path}, else: {:ok, path}
+      if byte_size(path) > @max_path, do: {:error, :long_path}, else: {:ok, path}
     end
 
     defp caps(q) do
@@ -380,7 +381,7 @@ if Code.ensure_loaded?(Plug) do
     defp decode_submit(data, conn) do
       case Halyard.decode(Submit, data) do
         {:ok, %Submit{path: path, action: action} = s}
-        when path != "" and action != "" and byte_size(path) <= 2048 ->
+        when path != "" and action != "" and byte_size(path) <= @max_path ->
           {:ok, s, conn}
 
         _ ->

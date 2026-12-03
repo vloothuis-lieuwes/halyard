@@ -112,8 +112,12 @@ func (r *Resolver) Query(a *Action, subject, target string, values map[string]an
 	if !ok || !queryOK(a, filled) {
 		return "", ErrNotOffered
 	}
+	// n is the length of the path so far. Pairs stop being encoded once it
+	// passes MaxPath, so the work is bounded whatever the input size; an
+	// escaped value is never shorter than the raw one.
 	var pairs []string
-	missing := false
+	n := len(filled)
+	missing, tooLong := false, n > MaxPath
 	for i := range a.Form {
 		in := &a.Form[i]
 		v, given := values[in.Name]
@@ -128,24 +132,27 @@ func (r *Resolver) Query(a *Action, subject, target string, values map[string]an
 			missing = true
 		}
 		for _, s := range vs {
-			pairs = append(pairs, Escape(in.Name)+"="+Escape(s))
+			if tooLong || n+2+len(in.Name)+len(s) > MaxPath {
+				tooLong = true
+				continue
+			}
+			p := Escape(in.Name) + "=" + Escape(s)
+			n += 1 + len(p)
+			tooLong = n > MaxPath
+			pairs = append(pairs, p)
 		}
 	}
-	if missing {
+	switch {
+	case missing:
 		return "", ErrRequired
-	}
-	out := filled
-	if len(pairs) > 0 {
-		sep := "?"
-		if strings.Contains(filled, "?") {
-			sep = "&"
-		}
-		out += sep + strings.Join(pairs, "&")
-	}
-	if len(out) > MaxPath {
+	case tooLong:
 		return "", ErrTooLong
+	case len(pairs) == 0:
+		return filled, nil
+	case strings.Contains(filled, "?"):
+		return filled + "&" + strings.Join(pairs, "&"), nil
 	}
-	return out, nil
+	return filled + "?" + strings.Join(pairs, "&"), nil
 }
 
 // ParseQuery returns the query of path as ordered name and value pairs,

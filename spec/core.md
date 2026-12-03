@@ -51,7 +51,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ```json
 {
-  "halyard": "2.0",
+  "halyard": "2.1",
   "path": "/board/tickets",
   "title": "Ticket board",
   "subject": "TKT-1",
@@ -583,7 +583,7 @@ Frames on a stream follow the caps of the stream request (section 18).
 ## 10. Shell
 
 ```json
-{"halyard": "2.0", "title": "Tickets", "home": "/board/tickets",
+{"halyard": "2.1", "title": "Tickets", "home": "/board/tickets",
  "nav": [{"label": "Board", "path": "/board/tickets", "group": "Delivery"}]}
 ```
 
