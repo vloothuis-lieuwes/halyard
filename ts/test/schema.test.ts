@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { describe, expect, it } from "vitest";
+import { loadVectors, vectorDir } from "./vectors.js";
+
+const schema = JSON.parse(readFileSync(join(vectorDir, "..", "schema", "halyard.schema.json"), "utf8")) as {
+  $id: string;
+};
+const ajv = new Ajv2020({ allErrors: true, strict: false });
+ajv.addSchema(schema);
+const page = ajv.getSchema(`${schema.$id}#/$defs/page`)!;
+const frame = ajv.getSchema(`${schema.$id}#/$defs/frame`)!;
+
+function isPage(v: unknown): boolean {
+  return typeof v === "object" && v !== null && !Array.isArray(v) && "halyard" in v && "blocks" in v;
+}
+
+const knownRejected = new Set(["validate/half range"]);
+
+for (const file of loadVectors()) {
+  describe(`schema ${file.name}`, () => {
+    for (const c of file.cases) {
+      const test = knownRejected.has(`${file.name}/${c.name}`) ? it.fails : it;
+      test(c.name, () => {
+        const docs: [string, unknown, typeof page][] = [["page", c.page, page]];
+        if (c.new) docs.push(["new", c.new, page]);
+        if (isPage(c.expect)) docs.push(["expect", c.expect, page]);
+        if (c.frame) docs.push(["frame", c.frame, frame]);
+        for (const [name, doc, validate] of docs) {
+          expect(validate(doc) ? null : { name, errors: validate.errors }).toBeNull();
+        }
+      });
+    }
+  });
+}

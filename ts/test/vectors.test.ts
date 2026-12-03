@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyFrame,
+  diff,
+  flatten,
+  optimisticMove,
+  optimisticSet,
+  outline,
+  Resolver,
+  tree,
+  validate,
+  type Action,
+  type Frame,
+  type Page,
+  type TreeNode,
+} from "../src/index.js";
+import { loadVectors, type VectorCase } from "./vectors.js";
+
+function treeJSON(n: TreeNode): unknown[] {
+  return n.children.map((c) => (c.block ? c.block.id : { m: c.markup!.id, c: treeJSON(c) }));
+}
+
+function findAction(p: Page, id: string | undefined): Action {
+  const a = p.actions?.find((x) => x.id === id);
+  if (!a) throw new Error(`no action ${id}`);
+  return a;
+}
+
+function run(c: VectorCase): unknown {
+  const r = (): Resolver => new Resolver(c.page);
+  switch (c.op) {
+    case "tree":
+      return treeJSON(tree(c.page));
+    case "validate":
+      return validate(c.page)?.code ?? null;
+    case "outline":
+      return outline(c.page);
+    case "page_actions":
+      return r().pageActions().map((a) => a.id);
+    case "markup_actions":
+      return r().markupActions(c.id!).map((a) => a.id);
+    case "block_actions":
+      return r().blockActions(c.id!).map((a) => a.id);
+    case "field_actions":
+      return r().fieldActions(c.id!, c.field!).map((a) => a.id);
+    case "drop_targets":
+      return r().dropTargets(c.action!, c.id!);
+    case "preconditions":
+      return r().preconditions(findAction(c.page, c.action), c.id!);
+    case "fill":
+      return r().fill(findAction(c.page, c.action), c.subject ?? "", c.target ?? "");
+    case "apply_frame":
+      return applyFrame(c.page, c.frame!);
+    case "diff": {
+      const f = diff(c.page, c.new!);
+      if (f.page) return { kind: "page" };
+      return {
+        kind: "patch",
+        blocks: (f.patch?.blocks ?? []).map((b) => b.id),
+        markup: (f.patch?.markup ?? []).map((m) => m.id),
+        classes: Object.keys(f.patch?.classes ?? {}).sort(),
+      };
+    }
+    case "move":
+      return optimisticMove(c.page, c.id!, c.target!);
+    case "set":
+      return optimisticSet(c.page, c.id!, c.field!, c.value!);
+    case "flatten": {
+      const { blocks, markup } = flatten(tree(c.page));
+      return { ...c.page, blocks, markup };
+    }
+    default:
+      throw new Error(`unknown op ${c.op}`);
+  }
+}
+
+for (const file of loadVectors()) {
+  describe(file.name, () => {
+    for (const c of file.cases) {
+      it(c.name, () => {
+        expect(JSON.parse(JSON.stringify(run(c)) ?? "null")).toStrictEqual(c.expect);
+      });
+    }
+  });
+}

@@ -1,0 +1,114 @@
+import { findNode, flatten, tree } from "./tree.js";
+import { clone, type Frame, type Markup, type Page, type Patch } from "./types.js";
+
+/** The result of {@link applyFrame} when the client must fetch the page again. */
+export const RELOAD = "reload";
+
+/** Returns the page after frame f (spec 9), or {@link RELOAD} for a reload frame or a patch the page cannot take. */
+export function applyFrame(page: Page, f: Frame): Page | typeof RELOAD {
+  if (f.page) return clone(f.page);
+  if (f.reload || !f.patch) return RELOAD;
+  const out = clone(page);
+  for (const nb of f.patch.blocks ?? []) {
+    const i = out.blocks.findIndex((b) => b.id === nb.id);
+    if (i < 0) return RELOAD;
+    out.blocks[i] = clone(nb);
+  }
+  const markup = out.markup ?? [];
+  for (const nm of f.patch.markup ?? []) {
+    const i = markup.findIndex((m) => m.id === nm.id);
+    if (i < 0 || !sameStructure(markup[i]!, nm)) return RELOAD;
+    markup[i] = clone(nm);
+  }
+  const classes = f.patch.classes ?? {};
+  if (Object.keys(classes).length > 0) out.classes = { ...out.classes, ...clone(classes) };
+  out.position = f.position;
+  return out;
+}
+
+function sameStructure(a: Markup, b: Markup): boolean {
+  return (["id", "parent", "start", "end", "at"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
+}
+
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (typeof v !== "object" || v === null) return v;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v).sort()) {
+    const x = (v as Record<string, unknown>)[k];
+    if (x === undefined || (Array.isArray(x) && x.length === 0)) continue;
+    if (typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).length === 0) continue;
+    out[k] = canonical(x);
+  }
+  return out;
+}
+
+function jsonEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+/** Returns the frame that turns old into new by the diff rule (spec 9): a patch when the structure is unchanged, else the whole page. */
+export function diff(old: Page, next: Page): Frame {
+  if (!samePageStructure(old, next) || !onlyPatchable(old, next)) {
+    return { position: next.position, page: clone(next) };
+  }
+  const patch: Patch = {};
+  const blocks = next.blocks.filter((b, i) => !jsonEqual(old.blocks[i], b));
+  const oldMarkup = old.markup ?? [];
+  const markup = (next.markup ?? []).filter((m, i) => !jsonEqual(oldMarkup[i], m));
+  const classes = Object.entries(next.classes ?? {}).filter(([k, c]) => {
+    const oc = old.classes?.[k];
+    return oc === undefined || !jsonEqual(oc, c);
+  });
+  if (blocks.length) patch.blocks = clone(blocks);
+  if (markup.length) patch.markup = clone(markup);
+  if (classes.length) patch.classes = clone(Object.fromEntries(classes));
+  return { position: next.position, patch };
+}
+
+function samePageStructure(a: Page, b: Page): boolean {
+  const am = a.markup ?? [];
+  const bm = b.markup ?? [];
+  return (
+    a.blocks.length === b.blocks.length &&
+    am.length === bm.length &&
+    a.blocks.every((x, i) => x.id === b.blocks[i]!.id) &&
+    am.every((x, i) => sameStructure(x, bm[i]!))
+  );
+}
+
+function onlyPatchable(a: Page, b: Page): boolean {
+  const rest = ({ blocks: _b, markup: _m, classes: _c, position: _p, ...r }: Page) => r;
+  if (!jsonEqual(rest(a), rest(b))) return false;
+  return Object.keys(a.classes ?? {}).every((k) => b.classes?.[k] !== undefined);
+}
+
+/** Moves block id to the end of markup target and flattens (spec 6.7). Throws when either is missing. */
+export function optimisticMove(page: Page, id: string, target: string): Page {
+  const out = clone(page);
+  const root = tree(out);
+  const found = findNode(root, id);
+  const dest = findNode(root, target);
+  if (!found?.node.block || !dest?.node.markup) throw new Error(`halyard: move ${id} to ${target}: not found`);
+  found.parent.children = found.parent.children.filter((n) => n !== found.node);
+  dest.node.children.push(found.node);
+  const flat = flatten(root);
+  out.blocks = flat.blocks;
+  if (flat.markup.length) out.markup = flat.markup;
+  else delete out.markup;
+  return clone(out);
+}
+
+/** Sets field of block id to value in `props.fields` (spec 6.7). Throws when the block or field is missing. */
+export function optimisticSet(page: Page, id: string, field: string, value: string): Page {
+  const out = clone(page);
+  const b = out.blocks.find((x) => x.id === id);
+  if (!b) throw new Error(`halyard: set ${id}: no block`);
+  const fields = b.props?.["fields"];
+  const entry = Array.isArray(fields)
+    ? fields.find((f: unknown) => typeof f === "object" && f !== null && (f as Record<string, unknown>)["field"] === field)
+    : undefined;
+  if (!entry) throw new Error(`halyard: set ${id}: no field ${field}`);
+  (entry as Record<string, unknown>)["value"] = value;
+  return out;
+}
