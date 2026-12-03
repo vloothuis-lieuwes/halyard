@@ -471,6 +471,15 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	case "enter":
+		if act, ok := pv.lens.(LensActivator); ok {
+			if _, sel := pv.selected(); !sel {
+				var done bool
+				var cmd tea.Cmd
+				if m.guard(pv, func() { done, cmd = act.Activate() }) && done {
+					return cmd
+				}
+			}
+		}
 		return m.activate(pv)
 	case "a":
 		m.actionMenu(pv)

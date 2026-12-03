@@ -1,0 +1,516 @@
+package tui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+)
+
+// server is a test server with several pages.
+type server struct {
+	mu      sync.Mutex
+	shell   halyard.Shell
+	pages   map[string]*halyard.Page // by path without query
+	submits []halyard.Submit
+	queries []string
+	uploads []string
+	files   map[string]string
+	outcome func(*halyard.Submit) *halyard.Outcome
+	caps    string
+}
+
+func (s *server) handler(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch r.URL.Path {
+	case "/shell":
+		s.caps = r.URL.Query().Get("caps")
+		json.NewEncoder(w).Encode(s.shell)
+	case "/page":
+		full := r.URL.Query().Get("path")
+		s.queries = append(s.queries, full)
+		p, _, _ := strings.Cut(full, "?")
+		pg, ok := s.pages[p]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(halyard.Problem{Code: "not_found"})
+			return
+		}
+		c := halyard.Clone(pg)
+		c.Path = full
+		json.NewEncoder(w).Encode(c)
+	case "/stream":
+		w.WriteHeader(http.StatusNoContent)
+	case "/submit":
+		var sub halyard.Submit
+		json.NewDecoder(r.Body).Decode(&sub)
+		s.submits = append(s.submits, sub)
+		out := &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
+		if s.outcome != nil {
+			out = s.outcome(&sub)
+		}
+		json.NewEncoder(w).Encode(out)
+	case "/upload":
+		if r.Header.Get("Halyard-Upload") != "1" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		f, _, err := r.FormFile("file")
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		b, _ := io.ReadAll(f)
+		s.uploads = append(s.uploads, string(b))
+		json.NewEncoder(w).Encode(map[string]string{"id": "up1"})
+	default:
+		if body, ok := s.files[r.URL.Path]; ok {
+			io.WriteString(w, body)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func (s *server) lastSubmit() halyard.Submit {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.submits) == 0 {
+		return halyard.Submit{}
+	}
+	return s.submits[len(s.submits)-1]
+}
+
+func newMulti(t *testing.T, s *server, r *Renderers) *harness {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(s.handler))
+	t.Cleanup(srv.Close)
+	if r == nil {
+		r = NewRenderers()
+	}
+	c, _ := client.New(srv.URL, nil, "")
+	c.SetCaps(r.Caps())
+	base, _ := url.Parse(srv.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
+	h.m = &model{ctx: ctx, c: c, r: r, send: func(m tea.Msg) { h.msgs <- m },
+		xfer: &transfer{base: base, hc: srv.Client()}}
+	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	h.run(h.m.Init())
+	return h
+}
+
+func page(path, title string, blocks ...halyard.Block) *halyard.Page {
+	return &halyard.Page{Halyard: halyard.Version, Path: path, Title: title, Position: "1", Blocks: blocks}
+}
+
+func entry(id, label string) halyard.Block {
+	return halyard.Block{ID: id, Type: baseline.TypeEntryV1, Label: label}
+}
+
+func nav(id, to string) halyard.Action {
+	return halyard.Action{ID: id, Label: "Open", To: to, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}
+}
+
+// testLens draws blocks as "[label]" in a row; left and right move.
+type testLens struct {
+	env  LensEnv
+	p    *LensPage
+	sel  int
+	sets int
+}
+
+func (l *testLens) SetPage(p *LensPage) {
+	prev := l.Selected()
+	l.p, l.sets = p, l.sets+1
+	l.Select(prev)
+}
+
+func (l *testLens) View(width, height int, st LensState) string {
+	var parts []string
+	for i, b := range l.p.Page.Blocks {
+		s := "[" + b.Name() + "]"
+		if i == l.sel {
+			s = "{" + b.Name() + "}"
+		}
+		if st.Marked[b.ID] {
+			s = "*" + s
+		}
+		parts = append(parts, s)
+	}
+	return "LENS " + strings.Join(parts, " ")
+}
+
+func (l *testLens) Key(k string) (bool, tea.Cmd) {
+	switch k {
+	case "left":
+		l.sel = max(0, l.sel-1)
+	case "right":
+		l.sel = min(len(l.p.Page.Blocks)-1, l.sel+1)
+	case "o":
+		return true, l.env.Open("/other")
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+func (l *testLens) Selected() string {
+	if l.p == nil || l.sel >= len(l.p.Page.Blocks) {
+		return ""
+	}
+	return l.p.Page.Blocks[l.sel].ID
+}
+
+func (l *testLens) Select(id string) bool {
+	for i, b := range l.p.Page.Blocks {
+		if b.ID == id {
+			l.sel = i
+			return true
+		}
+	}
+	return false
+}
+
+var testManifest = func() *manifest.Manifest {
+	m, err := manifest.Parse([]byte(`{"halyardManifest":1,"vocabulary":"t",
+		"lenses":{"strip@1":{"doc":"A strip."}}}`))
+	if err != nil {
+		panic(err)
+	}
+	return m
+}()
+
+func lensRenderers(views *[]*testLens, fits func(*halyard.Page) bool) *Renderers {
+	r := NewRenderers()
+	r.Vocabulary(testManifest)
+	Lens(r, "strip@1", fits, func(env LensEnv) LensView {
+		l := &testLens{env: env}
+		*views = append(*views, l)
+		return l
+	})
+	return r
+}
+
+func TestLensHook(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+	p.Lens = "strip@1"
+	p.Actions = []halyard.Action{nav("open", "/other?id={id}")}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/other": page("/other", "Other", entry("x", "X"))}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	var views []*testLens
+	r := lensRenderers(&views, func(*halyard.Page) bool { return true })
+	if !r.Caps().Has("strip@1") || !r.Caps().Has(halyard.SideCap) || !r.Caps().Has(halyard.ManyCap) || !r.Caps().Has(halyard.UploadCap) {
+		t.Fatalf("caps %v", r.Caps().Names())
+	}
+	h := newMulti(t, s, r)
+	h.until("LENS {Alpha} [Beta]")
+	h.key("right")
+	h.until("{Beta}")
+	// enter runs the first navigation action of the lens selection.
+	h.key("enter")
+	h.until("Other")
+	if q := s.queries[len(s.queries)-1]; q != "/other?id=b" {
+		t.Fatalf("opened %q", q)
+	}
+	h.key("esc")
+	h.until("{Beta}")
+	if len(views) != 1 {
+		t.Fatalf("%d lens views, want 1 kept across the stack", len(views))
+	}
+	// The lens opens paths through its env.
+	h.key("o")
+	h.until("Other")
+}
+
+func TestLensShapeFallback(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Lens = "strip@1"
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	var views []*testLens
+	h := newMulti(t, s, lensRenderers(&views, func(*halyard.Page) bool { return false }))
+	screen := h.until("Alpha")
+	if strings.Contains(screen, "LENS") {
+		t.Fatal("lens drawn for a page that fails its shape check")
+	}
+	// An unknown lens draws the list too.
+	p2 := page("/q", "Q", entry("a", "Alpha"))
+	p2.Lens = "nope@1"
+	s.pages["/q"] = p2
+	h.m.open("/q", false)
+	h.until("Q")
+}
+
+func TestLensPanicFallsBackToList(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Lens = "strip@1"
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	r := NewRenderers()
+	r.Vocabulary(testManifest)
+	Lens(r, "strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return panicLens{} })
+	h := newMulti(t, s, r)
+	h.until("Alpha")
+}
+
+type panicLens struct{}
+
+func (panicLens) SetPage(*LensPage)               { panic("boom") }
+func (panicLens) View(int, int, LensState) string { panic("boom") }
+func (panicLens) Key(string) (bool, tea.Cmd)      { panic("boom") }
+func (panicLens) Selected() string                { return "" }
+func (panicLens) Select(string) bool              { return false }
+
+func sidePage() *halyard.Page {
+	sp := page("/_side", "Side", entry("s1", "Bugs"+evil), entry("s2", "Board"))
+	sp.Actions = []halyard.Action{nav("go", "/{id}")}
+	return sp
+}
+
+func TestSidePane(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{nav("open", "/deep")}
+	s := &server{pages: map[string]*halyard.Page{
+		"/p": p, "/_side": sidePage(), "/deep": page("/deep", "Deep", entry("d", "D")),
+		"/s1": page("/s1", "Bugs page", entry("x", "X")), "/s2": page("/s2", "Board page", entry("y", "Y")),
+	}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Side: "/_side"}
+	h := newMulti(t, s, nil)
+	h.until("Board")
+	if !strings.Contains(s.caps, "side@1") {
+		t.Fatalf("shell caps %q", s.caps)
+	}
+	h.key("enter")
+	h.until("Deep")
+	if len(h.m.stack) != 2 {
+		t.Fatalf("stack %d", len(h.m.stack))
+	}
+	// Navigation from the side page replaces the whole stack.
+	h.key("tab")
+	h.key("enter")
+	h.until("Bugs page")
+	if len(h.m.stack) != 1 || h.m.side == nil {
+		t.Fatalf("stack %d, side %v", len(h.m.stack), h.m.side)
+	}
+	screen := h.m.render()
+	if strings.Contains(screen, "\x1b]52") || strings.ContainsAny(screen, "\a\u009b‮") {
+		t.Fatal("hostile side text reached the screen")
+	}
+	// A page naming another side path swaps the side page.
+	other := page("/_side2", "Side 2", entry("z", "Zeta space"))
+	s.mu.Lock()
+	s.pages["/_side2"] = other
+	sp := page("/s3", "Space page", entry("q", "Q"))
+	sp.Side = "/_side2"
+	s.pages["/s3"] = sp
+	s.mu.Unlock()
+	h.m.open("/s3", false)
+	h.until("Zeta space")
+	// A side path breaking the path rules shows no side page.
+	bad := page("/s4", "Bad side", entry("q", "Q"))
+	bad.Side = "//evil.example/x"
+	s.mu.Lock()
+	s.pages["/s4"] = bad
+	s.mu.Unlock()
+	h.m.open("/s4", false)
+	h.until("Bad side")
+	if h.m.side != nil {
+		t.Fatal("side page kept for an invalid side path")
+	}
+}
+
+func TestSideNavigationAsksBeforeDiscardingEdits(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		Form: []halyard.Input{{Name: "t", Label: "Text", Type: "text"}}}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": page("/s1", "Bugs page")}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Side: "/_side"}
+	h := newMulti(t, s, nil)
+	h.until("Board")
+	h.key("p")
+	h.until("Note")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("x")
+	// ctrl+b moves to the side pane with the form open.
+	_, cmd := h.m.Update(tea.KeyPressMsg{Code: 'b', Mod: tea.ModCtrl})
+	h.run(cmd)
+	h.key("enter")
+	h.until("Discard unsaved edits?")
+	h.key("enter") // Keep editing
+	if h.m.form == nil {
+		t.Fatal("form dropped after keep editing")
+	}
+	_, cmd = h.m.Update(tea.KeyPressMsg{Code: 'b', Mod: tea.ModCtrl})
+	h.run(cmd)
+	h.key("enter")
+	h.until("Discard unsaved edits?")
+	h.key("j")
+	h.key("enter")
+	h.until("Bugs page")
+	if h.m.form != nil {
+		t.Fatal("form kept after discard")
+	}
+}
+
+func TestBulkSelection(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
+	p.Actions = []halyard.Action{{ID: "close", Label: "Close", Submit: true, Many: true,
+		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Gamma")
+	h.until("space select")
+	h.key("space") // marks Alpha, moves to Beta
+	h.key("j")     // Gamma
+	h.key("space")
+	h.until("2 selected")
+	h.key("a")
+	h.until("Close (2)")
+	h.key("enter")
+	h.until("Close: done.")
+	got := s.lastSubmit()
+	if got.Subject != "" || strings.Join(got.Subjects, ",") != "a,c" || got.Action != "close" {
+		t.Fatalf("submit %+v", got)
+	}
+	if len(h.m.top().marked) != 0 {
+		t.Fatal("selection kept after a stored bulk submit")
+	}
+}
+
+func TestRelationInput(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		Form: []halyard.Input{{Name: "to", Label: "Project", Type: "relation", Source: "/_choices/project"}}}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p,
+		"/_choices/project": page("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.key("p")
+	h.until("Link")
+	h.key("enter")
+	h.until("type to search")
+	h.key("g")
+	h.until("Gemini")
+	h.key("down")
+	h.key("enter") // choose Gemini
+	h.until("ctrl+s")
+	h.key("enter") // submit
+	h.until("Link: done.")
+	if got := s.lastSubmit(); got.Values["to"] != "PRJ-2" {
+		t.Fatalf("values %v", got.Values)
+	}
+	found := false
+	for _, q := range s.queries {
+		found = found || q == "/_choices/project?q=g"
+	}
+	if !found {
+		t.Fatalf("queries %v", s.queries)
+	}
+}
+
+func TestFileInputUploads(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.txt")
+	os.WriteFile(path, []byte("hello"), 0o600)
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		Form: []halyard.Input{{Name: "f", Label: "File", Type: "file", Required: true}}}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.key("p")
+	h.until("Attach")
+	h.key("enter")
+	h.until("File *")
+	for _, r := range path {
+		h.key(string(r))
+	}
+	h.key("enter")
+	h.until("Attach: done.")
+	if got := s.lastSubmit(); got.Values["f"] != "up1" || len(s.uploads) != 1 || s.uploads[0] != "hello" {
+		t.Fatalf("values %v uploads %v", got.Values, s.uploads)
+	}
+}
+
+func TestSaveDownload(t *testing.T) {
+	dir := t.TempDir()
+	s := &server{pages: map[string]*halyard.Page{"/p": page("/p", "P", entry("a", "Alpha"))},
+		files: map[string]string{"/files/x": "data"}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	dst := filepath.Join(dir, "x.bin")
+	n, err := h.m.xfer.download(context.Background(), "/files/x", dst)
+	if err != nil || n != 4 {
+		t.Fatalf("download %d %v", n, err)
+	}
+	if _, err := h.m.xfer.download(context.Background(), "/files/x", dst); err != errExists {
+		t.Fatalf("overwrote: %v", err)
+	}
+	for _, bad := range []string{"//evil.example/x", "x", "/a#b"} {
+		if _, err := h.m.xfer.download(context.Background(), bad, filepath.Join(dir, "y")); err != errBadPath {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if got := safeName("../../etc/passwd" + evil); strings.ContainsAny(got, "/\x1b") || strings.HasPrefix(got, ".") {
+		t.Fatalf("safeName %q", got)
+	}
+}
+
+// TestLensWorstCaseFrame checks that the app adds no per-frame cost that
+// grows with the page around a lens.
+func TestLensWorstCaseFrame(t *testing.T) {
+	p := page("/p", "P")
+	p.Lens = "strip@1"
+	for i := range 60000 {
+		p.Blocks = append(p.Blocks, entry(fmt.Sprintf("b%d", i), "B"))
+	}
+	for i := range 2000 {
+		p.Actions = append(p.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "A", Key: "x", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}})
+	}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	r := NewRenderers()
+	r.Vocabulary(testManifest)
+	Lens(r, "strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return &cheapLens{} })
+	h := newMulti(t, s, r)
+	h.until("CHEAP")
+	for _, k := range []string{"right", "left", "?", "x"} {
+		start := time.Now()
+		h.key(k)
+		h.m.render()
+		if d := time.Since(start); d > 200*time.Millisecond {
+			t.Errorf("frame after %q took %v", k, d)
+		}
+	}
+}
+
+type cheapLens struct{ p *LensPage }
+
+func (l *cheapLens) SetPage(p *LensPage)             { l.p = p }
+func (l *cheapLens) View(int, int, LensState) string { return "CHEAP" }
+func (l *cheapLens) Key(string) (bool, tea.Cmd)      { return false, nil }
+func (l *cheapLens) Selected() string                { return l.p.Page.Blocks[0].ID }
+func (l *cheapLens) Select(string) bool              { return false }

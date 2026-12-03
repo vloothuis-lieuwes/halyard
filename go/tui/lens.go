@@ -122,3 +122,10 @@ func (r *Renderers) DrawMarkup(m *halyard.Markup, width, depth int) string {
 
 // Clip cuts s to at most n bytes on a rune boundary, marking the cut.
 func Clip(s string, n int) string { return clip(s, n) }
+
+// LensActivator is a lens that handles enter itself when its selection is
+// not a block or markup, such as a download link. Activate reports whether
+// it used the key.
+type LensActivator interface {
+	Activate() (handled bool, cmd tea.Cmd)
+}
