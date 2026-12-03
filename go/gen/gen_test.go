@@ -111,3 +111,36 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+const tuiDemoCmd = "go run ./cmd/halyard gen -tui gen/testdata/demo_tui.go.txt -tui-package app -tui-types example.com/app/demo gen/testdata/demo.json (delete the file first)"
+
+func TestTUIGolden(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	code, err := TUI(m, "app", "example.com/app/demo")
+	compare(t, "testdata/demo_tui.go.txt", code, err, tuiDemoCmd)
+	for _, want := range []string{"func RegisterDemo(", "tui.Block(r, demo.TypeCardV1, demo.DecodeCardV1, viewDemoCardV1)", "tui.Markup(r, demo.TypeLaneV1", "tui.Link(r, demo.TypeDependsV1", "// Not drawn by the terminal client: lens board@1"} {
+		if !strings.Contains(string(code), want) {
+			t.Errorf("scaffold lacks %q", want)
+		}
+	}
+}
+
+func TestTUIBadArgs(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	if _, err := TUI(m, "bad-name", "x/y"); err == nil {
+		t.Error("bad package accepted")
+	}
+	for _, imp := range []string{"", "x\"y", "x`y", "x\ny"} {
+		if _, err := TUI(m, "app", imp); err == nil {
+			t.Errorf("bad import %q accepted", imp)
+		}
+	}
+}
+
+func TestHumanize(t *testing.T) {
+	for in, want := range map[string]string{"due": "Due", "dueDate": "Due date", "due_date": "Due date", "URL": "Url"} {
+		if got := humanize(in); got != want {
+			t.Errorf("humanize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

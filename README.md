@@ -30,7 +30,8 @@ never carry information.
 | `spec/manifests/halyard.json` | The baseline vocabulary's manifest. |
 | `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell and manifests. |
 | `spec/vectors/` | Test vectors every implementation runs. |
-| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
+| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool. |
+| `go/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
@@ -40,6 +41,23 @@ never carry information.
 The spec and each library are tagged separately: `spec/v2.0.0`,
 `go/v0.1.0`, npm versions for `ts/`, and Hex versions for `elixir/`. Within a major version the spec
 only grows (spec 14).
+
+## Terminal client
+
+`go/tui` draws Halyard pages in a terminal. It is its own Go module, so the
+core module keeps no dependencies. `go/tui/DESIGN.md` describes it.
+
+Generate the typed props and a renderer scaffold for each vocabulary, edit
+the scaffold, and compile your app:
+
+```sh
+halyard gen -go tasks/tasks_gen.go -package tasks tasks.json
+halyard gen -tui renderers.go -tui-types example.com/app/tasks tasks.json
+```
+
+The scaffold registers every type of the vocabulary. Delete a registration
+to stop claiming that type; the server then sends its baseline fallback.
+`go/tui/example` is a client for the shared demo server.
 
 ## Elixir
 

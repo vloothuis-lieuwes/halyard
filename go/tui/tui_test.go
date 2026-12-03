@@ -1,0 +1,300 @@
+package tui
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+)
+
+func TestClean(t *testing.T) {
+	for in, want := range map[string]string{
+		"plain":                    "plain",
+		"a\tb\nc":                  "a b\nc",
+		"\x1b]52;c;aGk=\x07x":      "\uFFFD]52;c;aGk=\uFFFDx",
+		"\x1b[2J":                  "\uFFFD[2J",
+		"c1\u009b31m":              "c1\uFFFD31m",
+		"del\x7f":                  "del\uFFFD",
+		"ab\u202Ecd\u2066e\u2069f": "abcdef",
+		"\u200Fx":                  "x",
+	} {
+		if got := Clean(in); got != want {
+			t.Errorf("Clean(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := Line("a\nb"); got != "a b" {
+		t.Errorf("Line = %q", got)
+	}
+}
+
+const evil = "\x1b]52;c;cHduZWQ=\x07\x1b[2J"
+
+func evilPage() *halyard.Page {
+	return &halyard.Page{
+		Halyard: halyard.Version, Path: "/p", Title: "T" + evil, Position: "1",
+		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "L" + evil, Class: "c",
+			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}}},
+		Markup:   []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}},
+		Actions:  []halyard.Action{{ID: "a", Label: "A" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
+		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
+		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
+	}
+}
+
+func TestCleanPage(t *testing.T) {
+	b, _ := json.Marshal(cleanPage(evilPage()))
+	if strings.Contains(string(b), `\u001b`) || strings.Contains(string(b), `\u0007`) {
+		t.Fatalf("control characters left: %s", b)
+	}
+}
+
+func TestRenderersCaps(t *testing.T) {
+	r := NewRenderers()
+	m := manifest.MustParse([]byte(`{"halyardManifest":1,"vocabulary":"x","blocks":{"card@1":{"props":{"n":{"type":"integer","default":0}}}}}`))
+	r.Vocabulary(m)
+	Block(r, "card@1", func(p map[string]any) (int, []manifest.Problem, bool) { return 0, nil, true },
+		func(it Item[int]) string { panic("boom") })
+	c := r.Caps()
+	if !c.Has("card@1") || !c.Has(halyard.EditCap) {
+		t.Fatalf("caps %q", c.String())
+	}
+	out := r.block(&halyard.Block{ID: "b", Type: "card@1", Label: "B"}, 40, false)
+	if !strings.Contains(out, "! card@1") {
+		t.Fatalf("panic not shown as unsupported: %q", out)
+	}
+	r.Remove("card@1")
+	if r.Caps().Has("card@1") {
+		t.Fatal("removed type still claimed")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("registering an unknown type must panic")
+		}
+	}()
+	Markup(r, "x.nope@1", func(MarkupItem) string { return "" })
+}
+
+func TestFormHints(t *testing.T) {
+	one, ten, two := 1.0, 10.0, 2.0
+	cases := []struct {
+		in   halyard.Input
+		text string
+		bad  bool
+	}{
+		{halyard.Input{Name: "a", Type: "text", Required: true}, "", true},
+		{halyard.Input{Name: "a", Type: "text"}, "", false},
+		{halyard.Input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "3", false},
+		{halyard.Input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "4", true},
+		{halyard.Input{Name: "a", Type: "number", Max: &ten}, "11", true},
+		{halyard.Input{Name: "a", Type: "number"}, "x", true},
+		{halyard.Input{Name: "a", Type: "text", MinLength: 3}, "éé", true},
+		{halyard.Input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABC", false},
+		{halyard.Input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABCD", true},
+		{halyard.Input{Name: "a", Type: "text", Pattern: "(?<=x)"}, "anything", false},
+		{halyard.Input{Name: "a", Type: "weird"}, "ok", false},
+	}
+	for _, c := range cases {
+		f := newForm("t", []halyard.Input{c.in}, 80, nil)
+		f.fields[0].text.SetValue(c.text)
+		if _, err := f.fields[0].value(); (err != "") != c.bad {
+			t.Errorf("%+v %q: problem %q", c.in, c.text, err)
+		}
+	}
+	f := newForm("t", []halyard.Input{{Name: "c", Type: "choice", Value: "b", Choices: []halyard.Choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
+	if v, _ := f.fields[0].value(); v != "b" {
+		t.Errorf("choice initial value: %v", v)
+	}
+}
+
+func TestCheckServer(t *testing.T) {
+	for raw, ok := range map[string]bool{
+		"https://example.com/h":   true,
+		"http://127.0.0.1:7730/h": true,
+		"http://localhost/h":      true,
+		"http://[::1]/h":          true,
+		"http://example.com/h":    false,
+		"ftp://example.com":       false,
+		"https://u:p@example.com": false,
+		"example.com":             false,
+	} {
+		if _, err := checkServer(raw, false); (err == nil) != ok {
+			t.Errorf("checkServer(%q): %v", raw, err)
+		}
+	}
+	if _, err := checkServer("http://example.com", true); err != nil {
+		t.Errorf("insecure: %v", err)
+	}
+}
+
+func TestRedirectToOtherOriginRefused(t *testing.T) {
+	var gotAuth string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.Write([]byte(`{"halyard":"2.0","title":"x","nav":[]}`))
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/shell", http.StatusFound)
+	}))
+	defer srv.Close()
+	c, _ := client.New(srv.URL, HTTPClient(), "secret")
+	if _, err := c.Shell(context.Background()); err == nil || !strings.Contains(err.Error(), "another origin") {
+		t.Fatalf("redirect not refused: %v", err)
+	}
+	if gotAuth != "" {
+		t.Fatal("token sent to another origin")
+	}
+	u1, _ := url.Parse("https://a.example/x")
+	u2, _ := url.Parse("https://a.example:443/y")
+	if !sameOrigin(u1, u2) {
+		t.Fatal("default port not equal to explicit")
+	}
+}
+
+// harness drives the model without a terminal.
+type harness struct {
+	t    *testing.T
+	m    *model
+	msgs chan tea.Msg
+}
+
+func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome) *harness {
+	t.Helper()
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/shell":
+			json.NewEncoder(w).Encode(halyard.Shell{Halyard: halyard.Version, Title: "S" + evil, Home: page.Path,
+				Nav: []halyard.NavItem{{Label: "Home" + evil, Path: page.Path}}})
+		case "/page":
+			json.NewEncoder(w).Encode(page)
+		case "/stream":
+			w.WriteHeader(http.StatusNoContent)
+		case "/submit":
+			var s halyard.Submit
+			json.NewDecoder(r.Body).Decode(&s)
+			json.NewEncoder(w).Encode(onSubmit(&s))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c, _ := client.New(srv.URL, nil, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
+	h.m = &model{ctx: ctx, c: c, r: NewRenderers(), send: func(m tea.Msg) { h.msgs <- m }}
+	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	h.run(h.m.Init())
+	return h
+}
+
+// run executes cmd and feeds its message, and any sent ones, to the model.
+func (h *harness) run(cmd tea.Cmd) {
+	if cmd == nil {
+		return
+	}
+	go func() {
+		if msg := cmd(); msg != nil {
+			h.msgs <- msg
+		}
+	}()
+}
+
+// until feeds messages to the model until the screen contains want.
+func (h *harness) until(want string) string {
+	h.t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		screen := h.m.render()
+		if strings.Contains(screen, want) {
+			return screen
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-deadline:
+			h.t.Fatalf("screen never showed %q:\n%s", want, screen)
+		}
+	}
+}
+
+func (h *harness) key(k string) {
+	var msg tea.KeyPressMsg
+	switch k {
+	case "enter":
+		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "esc":
+		msg = tea.KeyPressMsg{Code: tea.KeyEscape}
+	default:
+		msg = tea.KeyPressMsg{Code: rune(k[0]), Text: k}
+	}
+	_, cmd := h.m.Update(msg)
+	h.run(cmd)
+}
+
+func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
+	h := newHarness(t, evilPage(), func(*halyard.Submit) *halyard.Outcome {
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: "invalid", Subject: "b", Detail: "P" + evil}}}
+	})
+	screens := []string{h.until("● static")}
+	h.key("p")
+	screens = append(screens, h.until("A"))
+	h.key("enter")
+	screens = append(screens, h.until("N"))
+	h.key("enter")
+	screens = append(screens, h.until("✗"))
+	for _, s := range screens {
+		if strings.Contains(s, "\x1b]52") || strings.Contains(s, "\x1b[2J") || strings.Contains(s, "\a") {
+			t.Fatalf("escape sequence from server text reached the screen:\n%q", s)
+		}
+	}
+	if v := h.m.View(); strings.ContainsAny(v.WindowTitle, "\x1b\a") {
+		t.Fatalf("window title not clean: %q", v.WindowTitle)
+	}
+}
+
+func TestAppSubmitAndFocus(t *testing.T) {
+	page := &halyard.Page{
+		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: "1",
+		Blocks: []halyard.Block{
+			{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha", Class: "c"},
+			{ID: "b", Type: baseline.TypeEntryV1, Label: "Beta", Class: "c"},
+		},
+		Markup: []halyard.Markup{{ID: "todo", Kind: "section@1", Label: "To do", Start: "a", End: "a"}, {ID: "done", Kind: "section@1", Label: "Done", Start: "b", End: "b"}},
+		Actions: []halyard.Action{
+			{ID: "move", Label: "Move to", Submit: true, Optimistic: "move", Key: "m",
+				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
+		},
+		Classes: map[string]halyard.Class{"c": {Drop: []string{"*"}}},
+	}
+	var got halyard.Submit
+	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {
+		got = *s
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}, Focus: "b"}
+	})
+	h.until("Alpha")
+	h.key("m") // the action's own key opens the drop twin
+	h.until("Move to")
+	h.key("j")
+	h.key("enter")
+	h.until("done.")
+	if got.Action != "move" || got.Subject != "a" || got.Target != "done" {
+		t.Fatalf("submit %+v", got)
+	}
+	if r, _ := h.m.top().selected(); r.id() != "b" {
+		t.Fatalf("focus not selected: %q", r.id())
+	}
+}
