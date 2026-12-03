@@ -1,11 +1,11 @@
 defmodule Halyard.Fallback do
   @moduledoc """
   What a server leaves out for the caps of a request: navigation without
-  `nav@1` (spec 10.1), `side` without `side@1` (10.2), bulk actions without
-  `many@1` (6.8) and actions with a file input without `upload@1` (6.5.2).
+  `nav@1` (spec 10.1), `side` without `side@1` (10.2), `many` without `many@1`
+  (6.8, the action stays a single-block action) and actions with a file input without `upload@1` (6.5.2).
   """
 
-  alias Halyard.{Action, Bulk, Caps, Frame, Nav, Page, Shell, Side, Upload}
+  alias Halyard.{Bulk, Caps, Frame, Nav, Page, Shell, Side, Upload}
 
   @doc "Returns the page as a server sends it for the caps."
   @spec page(Page.t(), Caps.t()) :: Page.t()
@@ -14,11 +14,14 @@ defmodule Halyard.Fallback do
     p = if Caps.has?(caps, Side.cap()), do: p, else: %{p | side: ""}
     many = Caps.has?(caps, Bulk.cap())
     upload = Caps.has?(caps, Upload.cap())
-    %{p | actions: Enum.reject(p.actions, &drop?(&1, many, upload))}
-  end
 
-  defp drop?(%Action{} = a, many, upload),
-    do: (not many and a.many) or (not upload and Enum.any?(a.form, &(&1.type == "file")))
+    actions =
+      for a <- p.actions,
+          upload or not Enum.any?(a.form, &(&1.type == "file")),
+          do: if(many, do: a, else: %{a | many: false})
+
+    %{p | actions: actions}
+  end
 
   @doc "Returns the shell as a server sends it for the caps."
   @spec shell(Shell.t(), Caps.t()) :: Shell.t()

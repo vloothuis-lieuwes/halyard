@@ -62,14 +62,15 @@ defmodule Halyard.Core21Test do
   test "pages leave out what the caps do not allow" do
     p = get("/page?path=/list") |> decode()
     refute Map.has_key?(p, "side")
-    refute Map.has_key?(p, "actions")
+    assert [%{"id" => "close"} = a] = p["actions"]
+    refute Map.has_key?(a, "many")
 
     p = get("/page?path=/list&caps=side@1,many@1,upload@1") |> decode()
     assert p["side"] == "/s/x/_side"
     assert Enum.map(p["actions"], & &1["id"]) == ["close", "attach"]
 
     p = get("/page?path=/list&caps=many@1") |> decode()
-    assert Enum.map(p["actions"], & &1["id"]) == ["close"]
+    assert [%{"id" => "close", "many" => true}] = p["actions"]
   end
 
   test "a stored bulk submit gets a frame for the caps" do

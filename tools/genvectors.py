@@ -1098,8 +1098,8 @@ def fallback_vectors():
             del q["side"]
         out = []
         for a in q["actions"]:
-            if not many and a.get("many"):
-                continue
+            if not many:
+                a.pop("many", None)
             if not upload and any(i["type"] == "file" for i in a.get("form", [])):
                 continue
             if not nav:
@@ -1111,10 +1111,10 @@ def fallback_vectors():
     shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "side": "/_side"}
     plain = {k: v for k, v in shell.items() if k != "side"}
     cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
-    write("fallback", {"name": "fallback", "description": "What a server leaves out for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
+    write("fallback", {"name": "fallback", "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
         c("baseline only", "", strip()),
         c("side@1 keeps side", "side@1", strip(side=True)),
-        c("many@1 keeps bulk actions", "many@1", strip(many=True)),
+        c("many@1 keeps many", "many@1", strip(many=True)),
         c("upload@1 keeps file inputs", "upload@1", strip(upload=True)),
         c("nav@1 keeps intents", "nav@1", strip(nav=True)),
         c("all caps keep everything", "many@1,nav@1,side@1,upload@1", p),

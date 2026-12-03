@@ -4,8 +4,8 @@ import "github.com/vloothuis-lieuwes/halyard/go/manifest"
 
 // CapsFallbackPage returns p as a server sends it for caps. Without
 // NavCap it applies NavFallbackPage (spec 10.1). Without SideCap it removes
-// side (spec 10.2). Without ManyCap it leaves out actions with many (spec
-// 6.8). Without UploadCap it leaves out actions with a file input (spec
+// side (spec 10.2). Without ManyCap it removes many from actions, which
+// stay single-block actions (spec 6.8). Without UploadCap it leaves out actions with a file input (spec
 // 6.5.2). It returns p itself when nothing changes; otherwise a shallow
 // copy. p is not changed.
 func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
@@ -16,10 +16,10 @@ func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
 		p = NavFallbackPage(p)
 	}
 	side, many, upload := caps.Has(SideCap), caps.Has(ManyCap), caps.Has(UploadCap)
-	drop := func(a *Action) bool { return !many && a.Many || !upload && hasFileInput(a) }
+	drop := func(a *Action) bool { return !upload && hasFileInput(a) }
 	changed := !side && p.Side != ""
 	for i := range p.Actions {
-		changed = changed || drop(&p.Actions[i])
+		changed = changed || drop(&p.Actions[i]) || !many && p.Actions[i].Many
 	}
 	if !changed {
 		return p
@@ -31,7 +31,11 @@ func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
 	c.Actions = nil
 	for i := range p.Actions {
 		if !drop(&p.Actions[i]) {
-			c.Actions = append(c.Actions, p.Actions[i])
+			a := p.Actions[i]
+			if !many {
+				a.Many = false
+			}
+			c.Actions = append(c.Actions, a)
 		}
 	}
 	return &c

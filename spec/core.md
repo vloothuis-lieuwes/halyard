@@ -563,8 +563,9 @@ A bulk submit has no preconditions, so rule 5 of 7.1 does not apply to it.
 The client applies no optimistic change for it and waits for the outcome.
 
 **Negotiation.** A client that offers bulk actions lists `many@1` in its
-caps (18.2). A server sends actions with `many: true` only when the caps
-hold `many@1`. Without it, the server leaves those actions out.
+caps (18.2). A server sends `many` only when the caps hold `many@1`.
+Without it, the server removes `many` from the action, so the client still
+offers it for one block.
 
 ## 7. Submit
 
@@ -1100,7 +1101,7 @@ which shows the unfiltered page. It also adds navigation (10.1):
 `intent`, `dismiss`, `until` and the submit `stack`. A server sends them
 only to clients whose caps hold `nav@1`. Core 2.1 also adds the side page
 (10.2), bulk actions (6.8), the `relation` and `file` inputs with uploads
-(6.5.2, 11.1) and the `format` hint. A server sends `side`, bulk actions
+(6.5.2, 11.1) and the `format` hint. A server sends `side`, `many`
 and `file` inputs only to clients whose caps hold `side@1`, `many@1` and
 `upload@1`. A 2.0 client sees a `relation` input as `text`.
 

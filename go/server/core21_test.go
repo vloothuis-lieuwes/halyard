@@ -90,11 +90,11 @@ func TestPageFallbackForCaps(t *testing.T) {
 		side    string
 		actions int
 	}{
-		"":                             {"", 0},
-		"?caps=side@1":                 {"/s/x/_side", 0},
+		"":                             {"", 1},
+		"?caps=side@1":                 {"/s/x/_side", 1},
 		"?caps=many@1":                 {"", 1},
 		"?caps=side@1,many@1,upload@1": {"/s/x/_side", 2},
-		"?caps=upload@1":               {"", 1},
+		"?caps=upload@1":               {"", 2},
 	}
 	for caps, want := range cases {
 		w := serve(t, p, Options{}, httptest.NewRequest("GET", "/page?path=/x"+strings.ReplaceAll(caps, "?", "&"), nil))
@@ -116,7 +116,7 @@ func TestSubmitFrameFallback(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if out.Frame == nil || out.Frame.Page == nil || out.Frame.Page.Side != "" || len(out.Frame.Page.Actions) != 0 {
+	if out.Frame == nil || out.Frame.Page == nil || out.Frame.Page.Side != "" || len(out.Frame.Page.Actions) != 1 || out.Frame.Page.Actions[0].Many {
 		t.Errorf("frame not reduced for the caps: %s", w.Body)
 	}
 }

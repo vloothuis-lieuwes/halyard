@@ -1,6 +1,6 @@
 {
   "name": "fallback",
-  "description": "What a server leaves out for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
+  "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
   "cases": [
     {
       "name": "baseline only",
@@ -103,6 +103,14 @@
           }
         ],
         "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
           {
             "id": "single",
             "label": "Single",
@@ -247,6 +255,14 @@
         "side": "/s/x/_side",
         "actions": [
           {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
             "id": "single",
             "label": "Single",
             "scope": {
@@ -288,7 +304,7 @@
       }
     },
     {
-      "name": "many@1 keeps bulk actions",
+      "name": "many@1 keeps many",
       "op": "caps_fallback",
       "page": {
         "halyard": "2.0",
@@ -540,6 +556,14 @@
         ],
         "actions": [
           {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
             "id": "single",
             "label": "Single",
             "scope": {
@@ -701,6 +725,14 @@
           }
         ],
         "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
           {
             "id": "single",
             "label": "Single",

@@ -48,5 +48,24 @@ defmodule Halyard.Provider do
   """
   @callback topics(conn(), path :: String.t()) :: {:ok, [String.t()]} | error()
 
-  @optional_callbacks topics: 2
+  @doc """
+  Stores one uploaded file for a `file` input (spec 11.1) and returns its
+  upload id. With this callback, `Halyard.Plug` serves `POST /upload`: it
+  checks the `Halyard-Upload: 1` header, the media type and `:max_upload`
+  first. `path` is a temporary file that is removed after the request.
+  The id must be random with at least 128 bits, bound to the user and
+  expire when no submit used it within an hour; `Halyard.UploadTokens`
+  does all three. `name` and `content_type` come from the client and are
+  not to be trusted. Return `{:error, :forbidden}` (403), `:too_large`
+  (413) or `:refused` (400) to refuse.
+  """
+  @callback upload(
+              conn(),
+              name :: String.t(),
+              content_type :: String.t(),
+              path :: Path.t(),
+              size :: non_neg_integer()
+            ) :: {:ok, String.t()} | error()
+
+  @optional_callbacks topics: 2, upload: 5
 end

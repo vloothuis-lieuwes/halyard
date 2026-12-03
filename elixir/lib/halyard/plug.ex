@@ -15,6 +15,8 @@ if Code.ensure_loaded?(Plug) do
     - `:heartbeat`: the interval of stream comments in milliseconds.
       Default: 15000.
     - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
+    - `:max_upload`: the most bytes of an uploaded file, for a provider
+      with `c:Halyard.Provider.upload/5`. Default: 10 MiB.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
       For development and tests.
@@ -46,7 +48,8 @@ if Code.ensure_loaded?(Plug) do
       ["manifests"] => {"GET", :manifests},
       ["page"] => {"GET", :page},
       ["submit"] => {"POST", :submit},
-      ["stream"] => {"GET", :stream}
+      ["stream"] => {"GET", :stream},
+      ["upload"] => {"POST", :upload}
     }
 
     @impl true
@@ -66,6 +69,8 @@ if Code.ensure_loaded?(Plug) do
         hub: Keyword.get(opts, :hub),
         heartbeat: Keyword.get(opts, :heartbeat, 15_000),
         max_body: Keyword.get(opts, :max_body, 1_048_576),
+        max_upload: Keyword.get(opts, :max_upload, 10_485_760),
+        uploads: function_exported?(provider, :upload, 5),
         validate: Keyword.get(opts, :validate, false),
         catalog_json: Catalog.catalog_json(catalog),
         manifests_json: Catalog.manifests_json(catalog)
@@ -98,6 +103,41 @@ if Code.ensure_loaded?(Plug) do
       case get_req_header(conn, "authorization") do
         [v | _] -> v
         [] -> ""
+      end
+    end
+
+    defp handle(:upload, conn, %{uploads: false}),
+      do: conn |> put_resp_content_type("text/plain") |> send_resp(404, "404 page not found\n")
+
+    defp handle(:upload, conn, o) do
+      with :ok <- upload_header(conn),
+           {:ok, conn, %Plug.Upload{} = f} <- upload_file(conn, o),
+           {:ok, %File.Stat{size: size}} <- File.stat(f.path),
+           :ok <- if(size > o.max_upload, do: {:error, :too_large}, else: :ok),
+           {:ok, id} when is_binary(id) and id != "" <-
+             call_provider(o, :upload, [
+               conn,
+               f.filename || "",
+               f.content_type || "",
+               f.path,
+               size
+             ]) do
+        json(conn, 200, %{"id" => id})
+      else
+        {:error, :bad_upload, detail} ->
+          json(conn, 400, %Problem{code: "invalid", detail: detail})
+
+        {:error, :too_large} ->
+          json(conn, 413, %Problem{code: "invalid", detail: "The file is too large."})
+
+        {:error, :refused} ->
+          json(conn, 400, %Problem{code: "invalid", detail: "The file was refused."})
+
+        {:error, :forbidden} ->
+          json(conn, 403, %Problem{code: "forbidden", detail: "You may not upload."})
+
+        err ->
+          fail(conn, err)
       end
     end
 
@@ -428,6 +468,43 @@ if Code.ensure_loaded?(Plug) do
 
         _ ->
           {:error, :bad_submit}
+      end
+    end
+
+    # A browser sends a custom header cross-origin only after a CORS
+    # preflight, so a plain form on another site cannot upload (spec 11.1).
+    defp upload_header(conn) do
+      if get_req_header(conn, Halyard.Upload.header()) == ["1"],
+        do: :ok,
+        else: {:error, :bad_upload, "Upload needs the Halyard-Upload header."}
+    end
+
+    defp upload_file(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
+      with [ct] <- get_req_header(conn, "content-type"),
+           {:ok, "multipart", "form-data", _} <- Plug.Conn.Utils.content_type(ct) do
+        opts = Plug.Parsers.init(parsers: [:multipart], length: o.max_upload + 1_048_576)
+
+        try do
+          conn = Plug.Parsers.call(conn, opts)
+          upload_part(conn)
+        rescue
+          Plug.Parsers.RequestTooLargeError ->
+            {:error, :too_large}
+
+          _ in [Plug.Parsers.ParseError, Plug.BadRequestError] ->
+            {:error, :bad_upload, "Malformed upload."}
+        end
+      else
+        _ -> {:error, :bad_upload, "Upload needs multipart/form-data."}
+      end
+    end
+
+    defp upload_file(conn, _o), do: upload_part(conn)
+
+    defp upload_part(conn) do
+      case conn.body_params do
+        %{"file" => %Plug.Upload{} = f} -> {:ok, conn, f}
+        _ -> {:error, :bad_upload, "Upload needs a file part."}
       end
     end
 
