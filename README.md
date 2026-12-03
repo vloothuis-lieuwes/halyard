@@ -17,6 +17,10 @@ Other block types and lenses come from vocabularies, such as
 vocabulary. A client sends the types it renders as caps; the server sends
 only those and the baseline.
 
+Blocks and markup may carry **decorations**: presentation effects such as
+a card surface. A client may always ignore a decoration, so decorations
+never carry information.
+
 ## Layout
 
 | Path | Contents |

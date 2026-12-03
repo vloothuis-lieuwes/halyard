@@ -165,6 +165,9 @@ def outline_vectors():
     future["blocks"][0]["props"]["glow"] = True
     future["somethingNew"] = [1, 2]
     future["markup"][2]["glow"] = True
+    decorated = board()
+    decorated["blocks"][0]["decor"] = [{"name": "glow@1", "props": {"tone": "warning"}}, {"name": "sparkle@9"}]
+    decorated["markup"][1]["decor"] = [{"name": "edge@1", "props": {"width": 2}}]
     untitled = page("/u", [{"id": "X", "type": "entry"}, {"id": "Y", "type": "entry@1", "label": ""}],
                     [{"id": "m", "kind": "section", "start": "X", "end": "Y"}])
     tolerant = page("/t", [{"id": "T", "type": "entry@1", "label": "Tolerant", "props": {
@@ -191,6 +194,7 @@ def outline_vectors():
             "# High\n  # Todo\n    - Alpha\n  # Doing\n  # Done\n    - Beta\n"
             "# Low\n  # Todo\n  # Doing\n    - Gamma\n    - Delta\n  # Done\n")},
         {"name": "unknown members, lens and minor version", "op": "outline", "page": future, "expect": board_outline},
+        {"name": "decorations are ignored", "op": "outline", "page": decorated, "expect": board_outline},
         {"name": "no labels fall back to ids", "op": "outline", "page": untitled, "expect": "# m\n  - X\n  - Y\n"},
         {"name": "tolerant decode of entry props", "op": "outline", "page": tolerant,
          "expect": "- Tolerant\n  Good: yes\n"},
@@ -272,6 +276,10 @@ def frame_vectors():
     todo2["props"] = {"count": 7}
     moved = copy.deepcopy(p["markup"][0])
     moved["end"] = "A"
+    todo_decor = copy.deepcopy(p["markup"][0])
+    todo_decor["decor"] = [{"name": "glow@1", "props": {"tone": "warning"}}]
+    alpha_decor = copy.deepcopy(p["blocks"][0])
+    alpha_decor["decor"] = [{"name": "glow@1"}]
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
     f = lambda name, frame, expect: {"name": name, "op": "apply_frame", "page": p, "frame": frame, "expect": expect}
     write("frame", {"name": "frame", "description": "Applying frames (spec 9).", "cases": [
@@ -279,6 +287,8 @@ def frame_vectors():
           after(lambda x: x["blocks"].__setitem__(0, alpha2))),
         f("patch markup props", {"position": "p2", "base": "p1", "patch": {"markup": [todo2]}},
           after(lambda x: x["markup"].__setitem__(0, todo2))),
+        f("patch markup decorations", {"position": "p2", "base": "p1", "patch": {"markup": [todo_decor]}},
+          after(lambda x: x["markup"].__setitem__(0, todo_decor))),
         f("patch adds a class", {"position": "p2", "base": "p1", "patch": {"classes": {"c3": {"edit": ["x"]}}}},
           after(lambda x: x["classes"].__setitem__("c3", {"edit": ["x"]}))),
         f("unknown block reloads", {"position": "p2", "base": "p1", "patch": {"blocks": [card("Z", "Zed")]}}, "reload"),
@@ -295,6 +305,10 @@ def frame_vectors():
           {"kind": "patch", "blocks": ["A"], "markup": [], "classes": []}),
         d("count change is a patch", after(lambda x: x["markup"].__setitem__(0, todo2)),
           {"kind": "patch", "blocks": [], "markup": ["lane:todo"], "classes": []}),
+        d("markup decoration change is a patch", after(lambda x: x["markup"].__setitem__(0, todo_decor)),
+          {"kind": "patch", "blocks": [], "markup": ["lane:todo"], "classes": []}),
+        d("block decoration change is a patch", after(lambda x: x["blocks"].__setitem__(0, alpha_decor)),
+          {"kind": "patch", "blocks": ["A"], "markup": [], "classes": []}),
         d("new class is a patch", after(lambda x: x["classes"].__setitem__("c3", {})),
           {"kind": "patch", "blocks": [], "markup": [], "classes": ["c3"]}),
         d("reorder is a page", after(lambda x: x["blocks"].reverse()), {"kind": "page"}),
@@ -422,6 +436,12 @@ DEMO = {
     "links": {"depends@1": {"doc": "Waits for."}},
     "lenses": {"board@1": {"doc": "A board.", "props": {"columns": {"type": "list<string>", "default": []}},
                            "blocks": ["card@1"], "markup": ["lane@1"]}},
+    "decorations": {
+        "glow@1": {"doc": "A glow around anything.", "props": {
+            "tone": {"type": "enum", "values": ["neutral", "warning"], "default": "neutral", "doc": "Tone."}}},
+        "edge@1": {"doc": "An edge on lanes and blocks.", "appliesTo": ["block", "lane@1"], "props": {
+            "width": {"type": "integer", "role": "core", "doc": "Width."}}},
+    },
 }
 
 CARD_DEFAULTS = {"facts": [], "tone": "neutral", "count": -1, "ratio": 0.5, "done": False, "spans": [], "tags": []}
@@ -477,6 +497,39 @@ def decode_vectors():
           ok({"text": "hi", "fields": [{"field": "", "label": "L", "value": ""}]}), type="entry@1", manifests=False),
         d("baseline section", {"x": 1}, ok({}), type="section@1", kind="markup", manifests=False),
         d("baseline link", None, ok({}), type="related", kind="link", manifests=False),
+        d("decoration", {"tone": "loud"}, ok({"tone": "neutral"}, [{"path": "/tone", "code": "value"}]),
+          type="glow@1", kind="decoration"),
+        d("decoration with the wrong kind", {}, None, type="glow@1", kind="block"),
+    ]})
+
+
+def decor_vectors():
+    def c(name, kind, type, decor, expect, caps="glow@1,edge@1", manifests=True):
+        out = {"name": name, "op": "decor", "kind": kind, "type": type, "caps": caps, "decor": decor, "expect": expect}
+        if manifests:
+            out["manifests"] = [DEMO]
+        return out
+
+    glow = lambda tone="neutral": {"name": "glow@1", "props": {"tone": tone}}
+    edge = lambda w: {"name": "edge@1", "props": {"width": w}}
+    write("decor", {"name": "decor", "description": "Which decorations a client draws on an item (spec 20.3).", "cases": [
+        c("defaults fill props", "block", "entry@1", [{"name": "glow@1"}], [glow()]),
+        c("order is kept, outermost first", "block", "card@1", [{"name": "edge@1", "props": {"width": 2}}, {"name": "glow"}],
+          [edge(2), glow()]),
+        c("absent decor", "block", "entry@1", None, []),
+        c("outside caps is dropped", "block", "entry@1", [{"name": "glow@1"}, {"name": "edge@1", "props": {"width": 1}}],
+          [edge(1)], caps="edge@1"),
+        c("baseline caps draw none", "block", "entry@1", [{"name": "glow@1"}], [], caps=""),
+        c("unknown is dropped", "block", "entry@1", [{"name": "sparkle@1"}, {"name": "glow@2"}, {"name": "Not A Name"}],
+          [], caps="glow@1,sparkle@1,glow@2"),
+        c("a type that is not a decoration is dropped", "block", "entry@1", [{"name": "card@1"}], [], caps="card@1"),
+        c("applies to a listed type", "markup", "lane", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
+        c("applies to a listed category", "block", "entry@1", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
+        c("outside appliesTo is dropped", "markup", "section@1", [{"name": "edge@1", "props": {"width": 3}}, {"name": "glow@1"}],
+          [glow()]),
+        c("bad core prop is dropped", "block", "entry@1", [{"name": "edge@1", "props": {"width": "wide"}}, {"name": "edge@1"}], []),
+        c("bad optional prop reads its default", "markup", "section@1", [{"name": "glow@1", "props": {"tone": 5, "x": 1}}], [glow()]),
+        c("without the manifest a client draws none", "block", "entry@1", [{"name": "glow@1"}], [], manifests=False),
     ]})
 
 
@@ -563,6 +616,7 @@ def sse_vectors():
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
+    decor_vectors()
     pending_vectors()
     sse_vectors()
     tree_vectors()

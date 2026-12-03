@@ -7,8 +7,8 @@ Halyard is a protocol for server-driven user interfaces. A server sends
 them fresh. The client knows nothing about the server's domain.
 
 This document defines the core: the page structure, actions, submits,
-frames, the shell, the HTTP binding, type names, capabilities and the rules
-for evolution. It defines one small **baseline vocabulary** that every
+frames, the shell, the HTTP binding, type names, capabilities, decorations
+and the rules for evolution. It defines one small **baseline vocabulary** that every
 client renders (section 17). Other block types, markup kinds, link kinds and
 lenses come from other vocabularies, such as `halyard-components`. Each
 vocabulary is described by a **manifest** (`manifest.md`). The core defines
@@ -35,8 +35,10 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Vocabulary**: a named set of block types, markup kinds, link kinds and
   lenses, with the props each one takes. A manifest describes it.
 - **Type name**: the name and major version of a block type, markup kind,
-  link kind or lens, such as `card@2` (section 2.1).
+  link kind, lens or decoration, such as `card@2` (section 2.1).
 - **Lens**: how a vocabulary draws a whole page, such as a board.
+- **Decoration**: a presentation effect on a block or markup, such as a
+  card surface (section 20). A client may always ignore one.
 - **Baseline**: the vocabulary `halyard` that every client renders
   (section 17).
 - **Outline**: the rendering every client can produce from the core and the
@@ -86,8 +88,8 @@ this specification.
 
 ### 2.1 Type names
 
-Block `type`, markup `kind`, link `kind` and the page `lens` are **type
-names**. A type name is `name@major`:
+Block `type`, markup `kind`, link `kind`, the page `lens` and a
+decoration's `name` are **type names**. A type name is `name@major`:
 
 - `name` matches `[a-z][a-z0-9-]*`.
 - `major` is a positive integer without leading zeros, at most 9 digits.
@@ -127,6 +129,7 @@ as an unsupported type.
 | `props` | no | Data for the type, as its manifest declares. |
 | `class` | no | A key of `Page.classes`. |
 | `v` | no | Version token per field, for preconditions (section 7). |
+| `decor` | no | Decorations, outermost first (section 20). |
 
 `label` is a core member, not a prop, because every block needs an
 accessible name. Keyboard and screen-reader use, the drop twin (6.4),
@@ -149,6 +152,7 @@ focus and problems all name a block by its label.
 | `at` | no | For empty markup only: the block id it sits before. |
 | `axis` | no | `row` or `column`: the direction a vocabulary lays the children out. |
 | `props` | no | Data for the kind, as its manifest declares. |
+| `decor` | no | Decorations, outermost first (section 20). |
 
 ### 4.1 Range markup
 
@@ -203,7 +207,7 @@ the page title.
 | `from`, `to` | yes | Block ids on the page. |
 | `props` | no | Data for the kind, as its manifest declares. |
 
-A link whose end is not on the page is ignored.
+A link whose end is not on the page is ignored. A link has no decorations.
 
 ## 6. Actions and classes
 
@@ -574,6 +578,8 @@ at depth 0). For each node:
 - any other block, or an `entry@1` whose props do not decode: `- ! ` +
   type + `: ` + label. This is the **unsupported** line.
 
+The outline ignores decorations (section 20).
+
 The label is the node's `label`, or its id when `label` is absent or empty.
 A type or kind is written in canonical form when it is a valid type name,
 and as sent otherwise.
@@ -592,11 +598,12 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
 - An unknown enum value degrades: an unknown scope level, gesture or form
   type is skipped (form type: treated as `text`); a lens the client does not
   render gives the outline; a block type, markup kind or link kind the
-  client does not render shows as unsupported (section 18.4).
+  client does not render shows as unsupported (section 18.4); a decoration
+  the client does not render is left out (section 20.3).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
 - Vocabularies extend pages only through `props` (page, block, markup, link,
-  action) and their own type names. A vocabulary declares the props of each
+  action, decoration) and their own type names. A vocabulary declares the props of each
   type in its manifest; action props are free-form.
 - Types version by major version. A change that breaks a type's readers is
   a new major version of the type, such as `card@2`. `manifest.md` lists
@@ -609,6 +616,7 @@ Core 2.0 differs from 1.0 as follows. Blocks, markup and links gained
 `label`. The props `title`, `text` and `fields` are no longer read by the
 core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
 merged into `props`. `uses` is gone; caps and the catalog replace it.
+Blocks and markup gained `decor` (section 20).
 
 ## 15. Security considerations
 
@@ -681,9 +689,9 @@ The baseline has no lens. The outline (section 13) draws it.
            {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
 ```
 
-`kind` is `block`, `markup`, `link` or `lens`. Types are listed by
-manifest, the baseline first; within a manifest by kind in that order, then
-by name. The catalog is informative. A client does not need it to build its
+`kind` is `block`, `markup`, `link`, `lens` or `decoration`. Types are
+listed by manifest, the baseline first; within a manifest by kind in that
+order, then by name. The catalog is informative. A client does not need it to build its
 caps. It is the same for every user and carries no data.
 
 ### 18.2 Caps
@@ -712,7 +720,7 @@ A value that breaks a rule gives 400 (section 11).
 ### 18.3 Server rules
 
 - A page MUST contain only types that are in the caps or in the baseline:
-  block types, markup kinds, link kinds and the lens.
+  block types, markup kinds, link kinds, the lens and decorations.
 - When the server has several major versions of a type, it sends the
   highest one in the caps.
 - Every lens draws the baseline types too. A server MAY mix baseline types
@@ -725,7 +733,8 @@ A value that breaks a rule gives 400 (section 11).
 
 ### 18.4 Client rules
 
-- A client sends the names of the types it renders, including any lens.
+- A client sends the names of the types it renders, including any lens and
+  any decoration.
 - A block type, markup kind or link kind the client does not render is
   drawn as an unsupported placeholder that shows its label. The client
   reports it, for example in a console or log. With caps in use, this
@@ -746,3 +755,75 @@ A client decodes the props of each type against the type's manifest
   decode. The client draws the item as unsupported and reports it.
 
 Reports are for developers. A client does not show them to the user.
+
+## 20. Decorations
+
+A decoration is a presentation effect on a block or markup, such as a card
+surface with a background, a border and an inset. Decorations compose: an
+item may carry several.
+
+**A client may always ignore a decoration.** That is what makes decorations
+a separate axis from types. Anything the user must see MUST NOT depend on a
+decoration. A decoration never changes the tree, the actions, the labels or
+the props of its item.
+
+### 20.1 Wire format
+
+Blocks and markup carry an optional `decor`: a list of decorations,
+outermost first.
+
+```json
+{"id": "blocked", "kind": "lane@1", "label": "Blocked",
+ "decor": [{"name": "surface@1", "props": {"variant": "well", "tone": "danger"}}]}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | A type name (2.1) of a decoration. |
+| `props` | no | Data for the decoration, as its manifest declares. |
+
+Links have no `decor`. Decorations do not nest.
+
+A vocabulary declares its decorations in its manifest (`manifest.md` 2.2).
+Each decoration says which items it applies to: blocks, markup, or
+specific types. The baseline has no decorations.
+
+### 20.2 Negotiation
+
+Decorations are types. They are listed in the catalog with kind
+`decoration` (18.1), and a client lists the decorations it renders in its
+caps (18.2). A server:
+
+- MUST send only decorations that are in the caps;
+- MUST send a decoration only on an item it applies to;
+- SHOULD leave out a decoration rather than fall back: a decoration has no
+  fallback.
+
+A patch frame MAY change an item's `decor`. It is not structure (section 9).
+
+### 20.3 Client rules
+
+A client draws, for each item, the decorations in `decor` in order. It
+leaves out, without a placeholder:
+
+- a decoration it does not render, or that is not in its caps;
+- a name that is not a decoration of its manifests, or not a type name;
+- a decoration that does not apply to the item;
+- a decoration whose props fail to decode (`manifest.md` 4.1).
+
+An optional prop that is missing or bad reads as its default, as for any
+type. A client MAY report a dropped decoration to developers.
+
+### 20.4 Scope
+
+A decoration covers what the lens draws for its item:
+
+- On a block: the block's box.
+- On container markup, such as a lane, a group or a section: the whole
+  region the lens draws for the markup, its heading included. On a board,
+  a decorated lane is the entire column.
+- On range markup that has no region of its own: the drawn extent of its
+  range.
+
+Every lens MUST either apply decorations to the markup it draws or ignore
+them. Decorations are listed outermost first: the first wraps the others.

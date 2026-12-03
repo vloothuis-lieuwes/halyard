@@ -360,6 +360,96 @@
       "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n"
     },
     {
+      "name": "decorations are ignored",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            },
+            "decor": [
+              {
+                "name": "glow@1",
+                "props": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "name": "sparkle@9"
+              }
+            ]
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C",
+            "decor": [
+              {
+                "name": "edge@1",
+                "props": {
+                  "width": 2
+                }
+              }
+            ]
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ]
+      },
+      "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n"
+    },
+    {
       "name": "no labels fall back to ids",
       "op": "outline",
       "page": {

@@ -12,6 +12,27 @@
       "description": "Data for a type, as its manifest declares. The core reads no key inside it.",
       "type": "object"
     },
+    "decoration": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/typeName"
+        },
+        "props": {
+          "$ref": "#/$defs/props"
+        }
+      }
+    },
+    "decor": {
+      "description": "Decorations, outermost first (spec 20). A client may always ignore one.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decoration"
+      }
+    },
     "block": {
       "type": "object",
       "required": [
@@ -39,6 +60,9 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "decor": {
+          "$ref": "#/$defs/decor"
         }
       }
     },
@@ -75,6 +99,9 @@
         },
         "props": {
           "$ref": "#/$defs/props"
+        },
+        "decor": {
+          "$ref": "#/$defs/decor"
         }
       },
       "dependentRequired": {
@@ -640,7 +667,8 @@
                   "block",
                   "markup",
                   "link",
-                  "lens"
+                  "lens",
+                  "decoration"
                 ]
               },
               "name": {

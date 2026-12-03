@@ -180,6 +180,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -318,6 +348,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -460,6 +520,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -600,6 +690,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -743,6 +863,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -914,6 +1064,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -1053,6 +1233,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -1199,6 +1409,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -1338,6 +1578,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -1530,6 +1800,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -1694,6 +1994,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -1837,6 +2167,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -1976,6 +2336,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -2100,6 +2490,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -2223,6 +2643,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -2360,6 +2810,36 @@
               "markup": [
                 "lane@1"
               ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
             }
           }
         }
@@ -2503,6 +2983,36 @@
                 "lane@1"
               ]
             }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
           }
         }
       ]
@@ -2560,6 +3070,327 @@
         "value": {},
         "problems": []
       }
+    },
+    {
+      "name": "decoration",
+      "op": "decode",
+      "kind": "decoration",
+      "type": "glow@1",
+      "props": {
+        "tone": "loud"
+      },
+      "expect": {
+        "ok": true,
+        "value": {
+          "tone": "neutral"
+        },
+        "problems": [
+          {
+            "path": "/tone",
+            "code": "value"
+          }
+        ]
+      },
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "demo",
+          "doc": "A vocabulary for the vectors.",
+          "structs": {
+            "span": {
+              "doc": "A time span.",
+              "members": {
+                "start": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "First day."
+                },
+                "end": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Last day."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "card@1": {
+              "doc": "A card.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Who owns it."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Fields."
+                },
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                },
+                "count": {
+                  "type": "integer",
+                  "default": -1,
+                  "doc": "A count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "A ratio."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "span": {
+                  "type": "span",
+                  "doc": "When."
+                },
+                "spans": {
+                  "type": "list<span>",
+                  "default": [],
+                  "doc": "More spans."
+                },
+                "tags": {
+                  "type": "list<enum>",
+                  "values": [
+                    "a",
+                    "b"
+                  ],
+                  "default": [],
+                  "doc": "Tags."
+                }
+              }
+            }
+          },
+          "markup": {
+            "lane@1": {
+              "doc": "A lane.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": -1
+                }
+              }
+            }
+          },
+          "links": {
+            "depends@1": {
+              "doc": "Waits for."
+            }
+          },
+          "lenses": {
+            "board@1": {
+              "doc": "A board.",
+              "props": {
+                "columns": {
+                  "type": "list<string>",
+                  "default": []
+                }
+              },
+              "blocks": [
+                "card@1"
+              ],
+              "markup": [
+                "lane@1"
+              ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "decoration with the wrong kind",
+      "op": "decode",
+      "kind": "block",
+      "type": "glow@1",
+      "props": {},
+      "expect": null,
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "demo",
+          "doc": "A vocabulary for the vectors.",
+          "structs": {
+            "span": {
+              "doc": "A time span.",
+              "members": {
+                "start": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "First day."
+                },
+                "end": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Last day."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "card@1": {
+              "doc": "A card.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Who owns it."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Fields."
+                },
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                },
+                "count": {
+                  "type": "integer",
+                  "default": -1,
+                  "doc": "A count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "A ratio."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "span": {
+                  "type": "span",
+                  "doc": "When."
+                },
+                "spans": {
+                  "type": "list<span>",
+                  "default": [],
+                  "doc": "More spans."
+                },
+                "tags": {
+                  "type": "list<enum>",
+                  "values": [
+                    "a",
+                    "b"
+                  ],
+                  "default": [],
+                  "doc": "Tags."
+                }
+              }
+            }
+          },
+          "markup": {
+            "lane@1": {
+              "doc": "A lane.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": -1
+                }
+              }
+            }
+          },
+          "links": {
+            "depends@1": {
+              "doc": "Waits for."
+            }
+          },
+          "lenses": {
+            "board@1": {
+              "doc": "A board.",
+              "props": {
+                "columns": {
+                  "type": "list<string>",
+                  "default": []
+                }
+              },
+              "blocks": [
+                "card@1"
+              ],
+              "markup": [
+                "lane@1"
+              ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

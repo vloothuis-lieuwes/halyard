@@ -3,10 +3,10 @@
 Version: 1 (`"halyardManifest": 1`). Status: draft. Used by core 2.0.
 
 A manifest describes one vocabulary: its structs, block types, markup
-kinds, link kinds and lenses, and the props each one takes. Tools read
-manifests to build the catalog, to check that a page is well formed, to
-generate code, and to check that a new version of a vocabulary does not
-break its readers.
+kinds, link kinds, lenses and decorations, and the props each one takes.
+Tools read manifests to build the catalog, to check that a page is well
+formed, to generate code, and to check that a new version of a vocabulary
+does not break its readers.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -35,7 +35,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   }}},
   "links": {"depends@1": {"doc": "The source waits for the target."}},
   "lenses": {"board@1": {"doc": "Columns of cards.", "props": {},
-    "blocks": ["card@1"], "markup": ["lane@1"], "links": ["depends@1"]}}
+    "blocks": ["card@1"], "markup": ["lane@1"], "links": ["depends@1"]}},
+  "decorations": {"surface@1": {"doc": "A background, border and inset.",
+    "appliesTo": ["block", "markup"], "props": {
+      "variant": {"type": "enum", "values": ["plain", "card", "well"], "default": "plain", "doc": "The kind of surface."}
+  }}}
 }
 ```
 
@@ -56,12 +60,13 @@ is the baseline vocabulary (core section 17).
 | `markup` | no | Type name to markup kind. |
 | `links` | no | Type name to link kind. |
 | `lenses` | no | Type name to lens. |
+| `decorations` | no | Type name to decoration (core section 20). |
 
 ### 2.2 Types
 
-The keys of `blocks`, `markup`, `links` and `lenses` are type names in
-canonical form, such as `card@1` (core 2.1). A name MUST appear once in a
-manifest, across all four maps.
+The keys of `blocks`, `markup`, `links`, `lenses` and `decorations` are
+type names in canonical form, such as `card@1` (core 2.1). A name MUST
+appear once in a manifest, across all five maps.
 
 | Member | Meaning |
 |---|---|
@@ -69,8 +74,23 @@ manifest, across all four maps.
 | `props` | Member name to member: the props the type takes. |
 | `reserved` | Member names that were removed. They MUST NOT be used again. |
 | `blocks`, `markup`, `links` | Lenses only. The type names the lens draws. Advisory: a client sets caps per type, and every lens draws the baseline too. |
+| `appliesTo` | Decorations only. The items the decoration applies to (2.2.1). |
 
-A lens's `props` are the page's `props` (core section 2).
+A lens's `props` are the page's `props` (core section 2). A decoration's
+`props` are the `props` of each entry in `decor` (core section 20.1).
+
+#### 2.2.1 appliesTo
+
+`appliesTo` is a list of targets. A target is `block` (every block), `markup`
+(every markup entry), or a type name in canonical form, such as `lane@1`.
+The decoration applies to an item when a target matches it. When
+`appliesTo` is absent, the decoration applies to every block and every
+markup entry. A decoration never applies to a link, a lens or another
+decoration.
+
+The list MUST NOT be empty and MUST NOT list a target twice. A type name in
+it MAY belong to another vocabulary. When it belongs to a manifest of the
+same set (section 3), it MUST be a block type or a markup kind.
 
 ### 2.3 Structs
 
@@ -138,6 +158,8 @@ A manifest is valid when it follows 2.1 to 2.5 and:
 A server uses a set of manifests: the baseline first, then the others. The
 set is valid when every manifest is valid and no type name appears twice in
 the set, in any kind. Two manifests MUST NOT have the same `vocabulary`.
+Every type name in an `appliesTo` that the set defines MUST be a block type
+or a markup kind.
 
 The catalog (core 18.1) lists every type of the set. `GET {base}/manifests`
 answers `{"manifests": [...]}` with every manifest of the set, the baseline
@@ -206,8 +228,10 @@ still read the raw props.
 A server MAY check every page it sends against its manifests and the
 request's caps, for development and tests. Then these are errors: a type
 outside the caps and the baseline, a type not in the catalog, a prop that
-is not declared, and any decoding problem. A server MUST NOT send the list
-of errors to the client. It logs them and answers a generic error.
+is not declared, and any decoding problem. The same holds for each
+decoration, and a decoration on an item it does not apply to is an error
+too. A server MUST NOT send the list of errors to the client. It logs them
+and answers a generic error.
 
 ## 5. Compatibility
 
@@ -228,6 +252,8 @@ Docs never break: changes to `doc` are not findings.
 | Remove an optional member and add its name to `reserved` | ok |
 | Core to optional (the member gains a default) | ok |
 | Change the types a lens lists | ok |
+| Add a decoration or a new major version of a decoration | ok |
+| Widen a decoration's `appliesTo`: add a target, or remove `appliesTo` | ok |
 | Remove an optional member without reserving its name | breaking |
 | Change an optional member's default | breaking |
 | Change an optional member's type, including a list's element type | breaking |
@@ -238,10 +264,16 @@ Docs never break: changes to `doc` are not findings.
 | Remove an enum value from a core member | breaking |
 | Optional to core | breaking |
 | Remove a type | breaking |
+| Remove a decoration version | breaking |
+| Narrow a decoration's `appliesTo`: remove a target, or add `appliesTo` where it was absent | breaking |
 | Remove a struct | breaking |
 | Use a reserved name as a member | breaking |
 | Remove a name from `reserved` | breaking |
 | Change the vocabulary name or the manifest format version | breaking |
+
+A decoration's props follow the same rules as any type's members. A
+target that is removed from `appliesTo` does not narrow it when a category
+that is still listed covers it, such as `lane@1` replaced by `markup`.
 
 Struct members follow the same rules as type members. A struct member
 going optional to core is breaking; core to optional is ok. A change to a
