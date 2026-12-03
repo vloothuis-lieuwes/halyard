@@ -138,7 +138,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     }
 }
 
-@Test(arguments: vectors())
+/// Ops that only a server runs. The Swift package is a client.
+let serverOnlyOps: Set<String> = ["fallback"]
+
+@Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) })
 func vector(_ c: VectorCase) throws {
     let got = try run(c)
     let want = c.input["expect"] ?? .null
