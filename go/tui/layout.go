@@ -1,0 +1,243 @@
+package tui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
+)
+
+// The layout follows the web shell: the side pane (or the shell nav) on
+// the left; on the right the page title with the toolbar's key hints, the
+// filter line, then the page; a status line at the bottom.
+
+func (m *model) render() string {
+	if m.width == 0 {
+		return ""
+	}
+	bodyH := max(4, m.height-1)
+	var left string
+	leftW := 0
+	switch {
+	case m.sideShown():
+		leftW = min(34, max(22, m.width/4))
+		title := "Halyard"
+		if m.shell != nil && m.shell.Title != "" {
+			title = m.shell.Title
+		}
+		head := lipgloss.NewStyle().MaxWidth(leftW).Render(Styles.Title.Render(title))
+		left = head + "\n" + m.renderPage(m.side, leftW, bodyH-1)
+	case m.shell != nil && len(m.shell.Nav) > 0:
+		left = m.renderNav()
+		leftW = lipgloss.Width(left)
+	}
+	mainW := max(20, m.width-leftW-2)
+	if leftW == 0 {
+		mainW = m.width
+	}
+
+	head := m.header(mainW)
+	if f := m.filterLine(mainW); f != "" {
+		head += "\n" + f
+	}
+	pageH := max(1, bodyH-lipgloss.Height(head)-1)
+	var body string
+	pv := m.top()
+	switch {
+	case m.help:
+		body = helpText
+	case pv == nil:
+		body = Styles.Dim.Render("Loading…")
+	default:
+		body = m.renderPage(pv, mainW, pageH)
+	}
+	if m.menu != nil {
+		body = m.menu.view(mainW)
+	} else if m.form != nil {
+		body = m.form.view(mainW)
+	}
+	rule := Styles.Dim.Render(strings.Repeat("─", mainW))
+	main := head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
+	main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
+	if left != "" {
+		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
+		sep := Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
+		if m.navFocus {
+			sep = Styles.Marker.Render(strings.Repeat("┃\n", bodyH-1) + "┃")
+		}
+		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep+" ", main)
+	}
+	return main + "\n" + m.footer()
+}
+
+// header is the title line: the screens of the stack, then the key hints
+// of the page actions that have a key (the toolbar).
+func (m *model) header(width int) string {
+	title := "Halyard"
+	if m.shell != nil && m.shell.Title != "" && !m.sideShown() {
+		title = m.shell.Title
+	}
+	h := Styles.Title.Render(title)
+	if m.sideShown() {
+		h = ""
+	}
+	if pv := m.top(); pv != nil {
+		var crumbs []string
+		for _, p := range m.stack {
+			if p.page != nil {
+				crumbs = append(crumbs, p.page.Title)
+			} else {
+				crumbs = append(crumbs, Line(p.sess.Path()))
+			}
+		}
+		if len(crumbs) > 3 {
+			crumbs = append([]string{"…"}, crumbs[len(crumbs)-3:]...)
+		}
+		last := len(crumbs) - 1
+		parts := Styles.Dim.Render(strings.Join(crumbs[:last], " › "))
+		if last > 0 {
+			parts += Styles.Dim.Render(" › ")
+		}
+		parts += Styles.Label.Render(crumbs[last])
+		if h != "" {
+			h += Styles.Dim.Render(" › ")
+		}
+		h += parts
+		if tb := pv.tools; pv.page != nil && tb != "" && lipgloss.Width(h)+lipgloss.Width(tb)+2 <= width {
+			h += strings.Repeat(" ", width-lipgloss.Width(h)-lipgloss.Width(tb)) + tb
+		} else if tb != "" {
+			h += "  " + tb
+		}
+	}
+	return lipgloss.NewStyle().MaxWidth(width).Render(h)
+}
+
+// toolbar lists the page actions that have a key, as key hints.
+func toolbar(pv *pageView) string {
+	var parts []string
+	for _, a := range pv.res.PageActions() {
+		if a.Key == "" || slices.Contains(reserved, a.Key) || halyard.IsQueryForm(a) {
+			continue
+		}
+		label := Line(clip(a.Label, 40))
+		if a.Weight == "decline" {
+			label = Styles.Problem.Render(label)
+		}
+		parts = append(parts, Styles.Key.Render(a.Key)+" "+label)
+		if len(parts) == 6 {
+			break
+		}
+	}
+	return strings.Join(parts, Styles.Dim.Render(" · "))
+}
+
+// findQuery returns the first page action that is a query form: the
+// filter. Cleaning text does not change whether an action is one.
+func findQuery(pv *pageView) *halyard.Action {
+	for _, a := range pv.res.PageActions() {
+		if halyard.IsQueryForm(a) {
+			return a
+		}
+	}
+	return nil
+}
+
+// queryAction is the page's filter action, or nil.
+func (pv *pageView) queryAction() *halyard.Action {
+	if pv.page == nil {
+		return nil
+	}
+	return pv.query
+}
+
+// filterLine shows the filter and the current query of the page.
+func (m *model) filterLine(width int) string {
+	pv := m.top()
+	if pv == nil {
+		return ""
+	}
+	a := pv.queryAction()
+	if a == nil {
+		return ""
+	}
+	var pairs []string
+	for _, kv := range halyard.ParseQuery(pv.sess.Path()) {
+		if kv[1] == "" {
+			continue
+		}
+		pairs = append(pairs, Styles.Dim.Render(Line(clip(kv[0], 64))+":")+Line(clip(kv[1], 128)))
+		if len(pairs) == 12 {
+			break
+		}
+	}
+	line := Styles.Key.Render("/") + " " + a.Label
+	if len(pairs) > 0 {
+		line += Styles.Dim.Render("  ") + strings.Join(pairs, "  ")
+	} else {
+		line += Styles.Dim.Render("  (none)")
+	}
+	return lipgloss.NewStyle().MaxWidth(width).Render(line)
+}
+
+// filter opens the page's filter.
+func (m *model) filter(pv *pageView) tea.Cmd {
+	a := pv.queryAction()
+	if a == nil {
+		return nil
+	}
+	return m.perform(pv, a, pv.page.Subject)
+}
+
+func (m *model) footer() string {
+	var state string
+	pv := m.top()
+	if pv != nil {
+		switch {
+		case pv.snap.Gone != nil:
+			state = Styles.Problem.Render("● gone")
+		case pv.snap.Stream == session.Live:
+			state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render("● live")
+		case pv.snap.Stream == session.Static:
+			state = Styles.Dim.Render("● static")
+		case pv.snap.Stream == session.Reconnecting:
+			state = Styles.Warning.Render("● reconnecting")
+		default:
+			state = Styles.Dim.Render("● connecting")
+		}
+		if pv.snap.Pending > 0 {
+			state += Styles.Dim.Render(fmt.Sprintf(" · %d pending", pv.snap.Pending))
+		}
+	}
+	status := m.status
+	if status != "" {
+		if m.isError {
+			status = Styles.Problem.Render(status)
+		}
+		status = " · " + status
+	}
+	focused := pv
+	if m.navFocus && m.sideShown() {
+		focused = m.side
+	}
+	var hints string
+	switch {
+	case focused != nil && len(focused.marked) > 0:
+		hints = fmt.Sprintf("%d selected · space mark · a bulk actions · esc clear", len(focused.marked))
+	case m.navFocus:
+		hints = "enter open · tab page · ? help · q quit"
+	default:
+		hints = "enter open · a actions · e edit · p page"
+		if focused != nil && focused.hasBulk() {
+			hints += " · space select"
+		}
+		if focused != nil && focused.queryAction() != nil {
+			hints += " · / filter"
+		}
+		hints += " · esc back · tab side · ? help · q quit"
+	}
+	return lipgloss.NewStyle().MaxWidth(m.width).Render(state + status + Styles.Dim.Render("  "+hints))
+}

@@ -1,0 +1,124 @@
+package tui
+
+import (
+	tea "charm.land/bubbletea/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+)
+
+// LensPage is what a lens gets each time its page changes.
+type LensPage struct {
+	// Page is the page with its text cleaned. A lens prints only text from
+	// Page, or text it passes through [Clean] or [Line].
+	Page *halyard.Page
+	// Res resolves Page: its tree and the actions of each item. Pass these
+	// actions to [LensEnv.Perform].
+	Res *halyard.Resolver
+	// Raw is the page as the server sent it. Build paths from it, never
+	// print from it.
+	Raw *halyard.Page
+	// Problems holds the subjects of the last refused submit.
+	Problems map[string]bool
+}
+
+// LensState is the state the app owns and the lens draws.
+type LensState struct {
+	// Focused is set when the pane has the keyboard.
+	Focused bool
+	// Marked holds the block ids selected for a bulk action (spec 6.8).
+	Marked map[string]bool
+	// Current is the path of the top screen without its query. A side page
+	// lens uses it to mark the current entry.
+	Current string
+}
+
+// LensEnv is how a lens acts. It holds no session, client or token.
+type LensEnv struct {
+	// Renderers draws blocks and markup headers with the registered views.
+	Renderers *Renderers
+	// Perform runs action a, taken from LensPage.Res, on subject: it opens
+	// a path, asks for a drop target or form values, or submits.
+	Perform func(a *halyard.Action, subject string) tea.Cmd
+	// Open opens a page path taken from LensPage.Raw. From the main page
+	// it pushes a screen; from the side page it replaces the stack.
+	Open func(path string) tea.Cmd
+	// Reset replaces the whole stack with path, as a shell nav entry
+	// does. It asks first when a form has unsaved edits.
+	Reset func(path string) tea.Cmd
+	// Save fetches path, a path under the server base taken from
+	// LensPage.Raw, with the user's credentials, and saves it to a file
+	// the user names. name is the suggested file name.
+	Save func(path, name string) tea.Cmd
+}
+
+// LensView draws one page with a lens. The app makes one per page view and
+// keeps it while the page has the same lens.
+//
+// A lens draws only what is on screen and caches what it draws per change,
+// so a frame costs the same whatever the size of the page.
+type LensView interface {
+	// SetPage gives the lens a changed page. The lens keeps its selection
+	// when the selected id is still on the page.
+	SetPage(p *LensPage)
+	// View draws the page in width by height cells.
+	View(width, height int, st LensState) string
+	// Key handles a key the app leaves to the lens, such as arrows. It
+	// reports whether it used the key.
+	Key(key string) (handled bool, cmd tea.Cmd)
+	// Selected returns the id of the selected block or markup, or "".
+	Selected() string
+	// Select selects the block or markup id, and reports whether it is
+	// on the page.
+	Select(id string) bool
+}
+
+type lensReg struct {
+	check func(*halyard.Page) bool
+	open  func(LensEnv) LensView
+}
+
+// Lens draws pages with lens name. check reports whether a page has the
+// shape the lens needs; a page that fails it, or an unknown lens, is drawn
+// as a list. open makes a view for one page.
+func Lens(r *Renderers, name string, check func(*halyard.Page) bool, open func(LensEnv) LensView) {
+	r.lenses[r.mustKnow(manifest.KindLens, name)] = lensReg{check: check, open: open}
+}
+
+// lensFor returns the lens for page p, raw as the server sent it.
+func (r *Renderers) lensFor(p *halyard.Page) (string, lensReg, bool) {
+	if p.Lens == "" {
+		return "", lensReg{}, false
+	}
+	name := manifest.Canonical(p.Lens)
+	l, ok := r.lenses[name]
+	if !ok {
+		return "", lensReg{}, false
+	}
+	ok = func() (ok bool) {
+		defer func() {
+			if recover() != nil {
+				ok = false
+				r.log.Error("lens check panicked", "lens", Line(name))
+			}
+		}()
+		return l.check(p)
+	}()
+	if !ok {
+		r.log.Warn("page does not fit its lens", "lens", Line(name))
+	}
+	return name, l, ok
+}
+
+// DrawBlock draws block b of a cleaned page with its registered view, or
+// as unsupported.
+func (r *Renderers) DrawBlock(b *halyard.Block, width int, selected bool) string {
+	return r.block(b, width, selected)
+}
+
+// DrawMarkup draws the header of markup m of a cleaned page.
+func (r *Renderers) DrawMarkup(m *halyard.Markup, width, depth int) string {
+	return r.markupHeader(m, width, depth)
+}
+
+// Clip cuts s to at most n bytes on a rune boundary, marking the cut.
+func Clip(s string, n int) string { return clip(s, n) }

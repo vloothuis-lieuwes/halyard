@@ -53,7 +53,7 @@ func Run(ctx context.Context, cfg Config) error {
 	c.SetCaps(cfg.Renderers.Caps())
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &model{ctx: ctx, c: c, r: cfg.Renderers}
+	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
 	_, err = p.Run()
