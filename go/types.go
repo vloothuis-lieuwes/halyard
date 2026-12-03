@@ -230,6 +230,13 @@ type Outcome struct {
 	Frame    *Frame    `json:"frame,omitempty"`
 	To       string    `json:"to,omitempty"`
 	Focus    string    `json:"focus,omitempty"`
+	// Topics is for the server only and is never encoded. After a stored
+	// outcome the server notifies server.Hub with these topics. Name every
+	// topic whose pages the submit may change, including list or
+	// collection topics: a stream reads its topics once, when it opens.
+	// A superset is safe; a missing topic leaves pages stale. Nil or
+	// empty wakes every stream.
+	Topics []string `json:"-"`
 }
 
 // Outcome values.

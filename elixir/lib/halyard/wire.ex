@@ -26,18 +26,22 @@ defmodule Halyard.Wire do
   #   {:map, t}             an object of t; null reads as %{}
   #   {:struct, mod}        an object or nil
   #   {:value, mod}         an object; null reads as the zero struct
+  #
+  # `local: [key: default]` adds struct keys that are never encoded or
+  # decoded, as a Go field tagged `json:"-"`.
 
   defmacro __using__(opts) do
     quote bind_quoted: [
             fields: Keyword.fetch!(opts, :fields),
-            strict: Keyword.get(opts, :strict, false)
+            strict: Keyword.get(opts, :strict, false),
+            local: Keyword.get(opts, :local, [])
           ] do
       @wire_fields fields
       @wire_strict strict
 
       defstruct Enum.map(fields, fn {key, {_name, type, _mode}} ->
                   {key, Halyard.Wire.zero(type)}
-                end)
+                end) ++ local
 
       @doc """
       Reads the struct from a decoded JSON object. Members it does not know

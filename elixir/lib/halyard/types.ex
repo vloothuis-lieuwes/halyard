@@ -324,8 +324,18 @@ defmodule Halyard.Submit do
 end
 
 defmodule Halyard.Outcome do
-  @moduledoc "The answer to a submit (spec 7.2). `outcome` is `\"stored\"` or `\"refused\"`."
+  @moduledoc """
+  The answer to a submit (spec 7.2). `outcome` is `"stored"` or `"refused"`.
+
+  `topics` is for the server only and is never encoded. After a stored
+  outcome `Halyard.Plug` notifies `Halyard.Hub` with these topics. Name
+  every topic whose pages the submit may change, including list or
+  collection topics: a stream reads its topics once, when it opens. A
+  superset is safe; a missing topic leaves pages stale. An empty list
+  wakes every stream.
+  """
   use Halyard.Wire,
+    local: [topics: []],
     fields: [
       outcome: {"outcome", :string, :always},
       refused: {"refused", {:list, {:value, Halyard.Problem}}, :omitempty},
@@ -341,7 +351,8 @@ defmodule Halyard.Outcome do
           warnings: [Halyard.Problem.t()],
           frame: Halyard.Frame.t() | nil,
           to: String.t(),
-          focus: String.t()
+          focus: String.t(),
+          topics: [String.t()]
         }
 end
 
