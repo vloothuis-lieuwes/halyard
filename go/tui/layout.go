@@ -67,7 +67,7 @@ func (m *model) render() string {
 		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
 		sep := Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
 		if m.navFocus {
-			sep = Styles.Marker.Render(strings.Repeat("┃\n", bodyH-1) + "┃")
+			sep = Styles.Marker.Render(strings.Repeat("│\n", bodyH-1) + "│")
 		}
 		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep+" ", main)
 	}
