@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 // Resolver answers which actions apply where on one page. Build it once per

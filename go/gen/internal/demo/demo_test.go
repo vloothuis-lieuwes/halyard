@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/sourcehaven-bv/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
 func TestDecodeEncode(t *testing.T) {

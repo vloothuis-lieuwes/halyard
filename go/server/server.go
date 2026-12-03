@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	halyard "github.com/sourcehaven-bv/halyard/go"
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 // ErrNotFound makes the page endpoint answer 404 and ends a stream with a

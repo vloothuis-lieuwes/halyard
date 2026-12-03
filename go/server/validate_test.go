@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	halyard "github.com/sourcehaven-bv/halyard/go"
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 func TestCheckPage(t *testing.T) {

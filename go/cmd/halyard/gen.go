@@ -8,8 +8,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/sourcehaven-bv/halyard/go/gen"
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/gen"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 type genFlags struct {

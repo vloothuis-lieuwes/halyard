@@ -4,8 +4,8 @@
 package demo
 
 import (
-	"github.com/sourcehaven-bv/halyard/go/baseline"
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 const manifestJSON = `{

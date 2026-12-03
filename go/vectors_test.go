@@ -10,7 +10,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/sourcehaven-bv/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 type vectorFile struct {
