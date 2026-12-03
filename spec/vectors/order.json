@@ -1,0 +1,933 @@
+{
+  "name": "order",
+  "description": "Updating a queued submit's preconditions from own answers (spec 7.3).",
+  "cases": [
+    {
+      "name": "no answers keeps the recorded tokens",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a page frame gives the token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "page": {
+                "halyard": "2.0",
+                "path": "/board",
+                "title": "Board",
+                "position": "p1",
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2",
+                      "status": "s2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a patch frame gives the token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "an edit frame's blocks give the token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "edit": {
+                "ops": [],
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "an inserted block gives the token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "edit": {
+                "ops": [
+                  {
+                    "op": "insert",
+                    "block": {
+                      "id": "A",
+                      "type": "entry@1",
+                      "v": {
+                        "priority": "t2"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "only touched fields change",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2",
+                      "status": "s2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "every touched field changes",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority",
+            "status"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2",
+                      "status": "s2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s2"
+      }
+    },
+    {
+      "name": "the last answer wins",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t3"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t3",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a last answer without a token keeps the recorded token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored"
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "an answer that touches another field does not hide an earlier one",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "status"
+          ],
+          "outcome": {
+            "outcome": "stored"
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a refused answer is skipped",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "refused",
+            "refused": [
+              {
+                "code": "stale"
+              }
+            ],
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t9"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t2",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "another subject is skipped",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "B"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "B",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "another path is skipped",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/item/A",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a frame without the subject keeps the recorded token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "B",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a block without the token keeps the recorded token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "status": "s2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a reload frame keeps the recorded token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "reload": true
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "a gone frame keeps the recorded token",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A",
+        "preconditions": {
+          "priority": "t1",
+          "status": "s1"
+        }
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "gone": {
+                "code": "not_found"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "priority": "t1",
+        "status": "s1"
+      }
+    },
+    {
+      "name": "no preconditions stay none",
+      "op": "refresh_preconditions",
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "prio",
+        "subject": "A"
+      },
+      "answers": [
+        {
+          "submit": {
+            "path": "/board",
+            "position": "p1",
+            "action": "prio",
+            "subject": "A"
+          },
+          "touches": [
+            "priority"
+          ],
+          "outcome": {
+            "outcome": "stored",
+            "frame": {
+              "position": "p2",
+              "base": "p1",
+              "patch": {
+                "blocks": [
+                  {
+                    "id": "A",
+                    "type": "entry@1",
+                    "v": {
+                      "priority": "t2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expect": {}
+    }
+  ]
+}
