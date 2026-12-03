@@ -12,7 +12,12 @@ import (
 // the path stays the same, and kept while the top page loads.
 func (m *model) syncSide() {
 	top := m.top()
-	if top == nil || top.snap.Page == nil {
+	if top == nil {
+		return
+	}
+	// While the top page loads, keep the side page. A page that failed
+	// to load has none of its own: use the shell's.
+	if top.snap.Page == nil && top.snap.Gone == nil && top.snap.Err == nil {
 		return
 	}
 	path := halyard.SidePath(top.snap.Page, m.shell)
