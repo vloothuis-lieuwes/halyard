@@ -325,6 +325,19 @@ defmodule Halyard.VocabularyTest do
       assert msg =~ ~r/struct \\u\{1B\}\[2J::error::x\\u\{A\}b+…: bad struct name/
       refute msg =~ String.duplicate("b", 80)
     end
+
+    test "line separators are escaped" do
+      assert Halyard.Vocabulary.esc("a\u2028b\u2029c\u0085d") == "a\\u{2028}b\\u{2029}c\\u{85}d"
+    end
+
+    test "is escaped in the path of a repeated key", %{tmp_dir: dir} do
+      key = "\e[2J\u2028" <> String.duplicate("b", 100)
+      json = ~s({"structs": {#{JSON.encode!(key)}: {"doc": "x", "doc": "y"}}})
+      msg = compile(dir, use_manifest("VocabT.DupEscape"), json)
+      refute msg =~ "\e"
+      refute msg =~ "\u2028"
+      refute msg =~ String.duplicate("b", 80)
+    end
   end
 
   describe "moduledoc" do

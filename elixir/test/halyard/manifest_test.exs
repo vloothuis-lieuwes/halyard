@@ -331,4 +331,17 @@ defmodule Halyard.ManifestTest do
     assert length(r.value["items"]) == 1000
     assert length(List.last(r.value["items"])["x"]) == 9000
   end
+
+  test "counting a wide default takes time per object, not per member" do
+    members = Enum.map_join(0..1999, ", ", &~s("m#{&1}": {"type": "integer", "default": 0}))
+    objects = Enum.map_join(1..20_000, ",", fn _ -> "{}" end)
+
+    json =
+      ~s({"halyardManifest": 1, "vocabulary": "d", "structs": {"w": {"members": {#{members}}}, "s": {"members": {"x": {"type": "list<w>", "default": [#{objects}]}}}}})
+
+    {time, result} = :timer.tc(fn -> Manifest.parse(json) end)
+    assert {:error, msg} = result
+    assert msg =~ "default expands to more than 10000 values"
+    assert time < 1_000_000
+  end
 end

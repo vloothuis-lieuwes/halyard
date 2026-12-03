@@ -342,9 +342,11 @@ func (v *validator) localStruct(base string) string {
 	return base
 }
 
-// size returns the number of JSON values that v expands to when it is
+// size returns the number of JSON values that x expands to when it is
 // decoded as mem, with nested defaults, capped at MaxDefaultValues+1. The
-// manifest must not contain a cycle.
+// manifest must not contain a cycle. The work is proportional to x: the
+// defaults of a struct's members are summed once per struct, and counting
+// stops at the cap.
 func (v *validator) size(mem *Member, x any) int {
 	t, err := ParseMemberType(mem.Type)
 	if err != nil {
@@ -356,7 +358,9 @@ func (v *validator) size(mem *Member, x any) int {
 	}
 	n := 1
 	for _, item := range items {
-		n = capped(n + v.single(t.Base, item))
+		if n = capped(n + v.single(t.Base, item)); n > MaxDefaultValues {
+			break
+		}
 	}
 	return n
 }
@@ -370,26 +374,44 @@ func (v *validator) single(base string, x any) int {
 	if !ok || s == nil {
 		return 1
 	}
-	n := 1
-	for _, name := range sortedKeys(s.Members) {
+	n := capped(1 + v.defaultsSize(qualified, s))
+	// A given value replaces the member's default, but a bad value falls
+	// back to it, so count the larger of the two.
+	for name, given := range obj {
 		mem := s.Members[name]
 		if mem == nil {
 			continue
 		}
-		// A bad value falls back to the default, so count the larger.
-		m := 0
-		if item, present := obj[name]; present {
-			m = v.size(mem, item)
+		d := v.memberDefaultSize(qualified, name, mem)
+		if n = capped(n + max(v.size(mem, given), d) - d); n > MaxDefaultValues {
+			break
 		}
-		if !mem.Core() && mem.Default != nil {
-			m = max(m, v.defaultSize(qualified+"/"+name, mem))
-		}
-		n = capped(n + m)
 	}
 	return n
 }
 
-func (v *validator) defaultSize(key string, mem *Member) int {
+// defaultsSize returns the sum of the defaults of a struct's members: what
+// an empty object adds.
+func (v *validator) defaultsSize(qualified string, s *Struct) int {
+	key := "struct " + qualified
+	if n, ok := v.sizes[key]; ok {
+		return n
+	}
+	n := 0
+	for name, mem := range s.Members {
+		if mem != nil {
+			n = capped(n + v.memberDefaultSize(qualified, name, mem))
+		}
+	}
+	v.sizes[key] = n
+	return n
+}
+
+func (v *validator) memberDefaultSize(qualified, name string, mem *Member) int {
+	if mem.Core() || mem.Default == nil {
+		return 0
+	}
+	key := "member " + qualified + "/" + name
 	if n, ok := v.sizes[key]; ok {
 		return n
 	}

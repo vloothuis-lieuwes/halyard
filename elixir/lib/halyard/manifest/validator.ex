@@ -374,10 +374,15 @@ defmodule Halyard.Manifest.Validator do
 
   # The number of JSON values that x expands to when decoded as mem, nested
   # defaults included, capped at the limit + 1. The manifest has no cycle.
+  # The work is proportional to x: the defaults of a struct's members are
+  # summed once per struct, and counting stops at the cap.
   defp size(m, mem, x) do
     case MemberType.parse(mem.type) do
       {:ok, {true, base}} when is_list(x) ->
-        Enum.reduce(x, 1, &capped(&2 + single(m, base, &1)))
+        Enum.reduce_while(x, 1, fn item, n ->
+          n = capped(n + single(m, base, item))
+          if n > @max_default_values, do: {:halt, n}, else: {:cont, n}
+        end)
 
       {:ok, {_, base}} ->
         single(m, base, x)
@@ -390,20 +395,20 @@ defmodule Halyard.Manifest.Validator do
   defp single(m, base, x) when is_map(x) do
     with true <- MemberType.struct?(base),
          {:ok, s, qualified} <- Manifest.struct_def(m, base) do
-      Enum.reduce(Enum.sort(s.members), 1, fn
-        {_, nil}, n ->
-          n
+      start = capped(1 + defaults_size(m, qualified, s))
 
-        {name, mem}, n ->
-          # A bad value falls back to the default, so count the larger.
-          given = if Map.has_key?(x, name), do: size(m, mem, x[name]), else: 0
+      # A given value replaces the member's default, but a bad value falls
+      # back to it, so count the larger of the two.
+      Enum.reduce_while(x, start, fn {name, given}, n ->
+        case Map.get(s.members, name) do
+          nil ->
+            {:cont, n}
 
-          default =
-            if not Member.core?(mem) and mem.default != :absent,
-              do: default_size(m, qualified <> "/" <> name, mem),
-              else: 0
-
-          capped(n + max(given, default))
+          mem ->
+            d = member_default_size(m, qualified, name, mem)
+            n = capped(n + max(size(m, mem, given), d) - d)
+            if n > @max_default_values, do: {:halt, n}, else: {:cont, n}
+        end
       end)
     else
       _ -> 1
@@ -412,15 +417,30 @@ defmodule Halyard.Manifest.Validator do
 
   defp single(_m, _base, _x), do: 1
 
-  defp default_size(m, key, mem) do
-    sizes = Process.get(:halyard_sizes)
+  # The sum of the defaults of a struct's members: what an empty object adds.
+  defp defaults_size(m, qualified, s) do
+    memo({:struct, qualified}, fn ->
+      Enum.reduce(s.members, 0, fn
+        {_, nil}, n -> n
+        {name, mem}, n -> capped(n + member_default_size(m, qualified, name, mem))
+      end)
+    end)
+  end
 
-    case Map.fetch(sizes, key) do
+  defp member_default_size(m, qualified, name, mem) do
+    if not Member.core?(mem) and mem.default != :absent,
+      do:
+        memo({:member, qualified, name}, fn -> size(m, mem, Decoder.normalize(mem.default)) end),
+      else: 0
+  end
+
+  defp memo(key, fun) do
+    case Map.fetch(Process.get(:halyard_sizes), key) do
       {:ok, n} ->
         n
 
       :error ->
-        n = size(m, mem, Decoder.normalize(mem.default))
+        n = fun.()
         Process.put(:halyard_sizes, Map.put(Process.get(:halyard_sizes), key, n))
         n
     end

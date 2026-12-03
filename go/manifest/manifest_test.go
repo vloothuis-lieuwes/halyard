@@ -157,6 +157,26 @@ func TestDecodeReusesDefaults(t *testing.T) {
 	}
 }
 
+// TestValidateWideDefault checks that counting a default does not take
+// time per member for each object of a wide struct.
+func TestValidateWideDefault(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"halyardManifest": 1, "vocabulary": "d", "structs": {"w": {"members": {`)
+	for i := range 2000 {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `"m%d": {"type": "integer", "default": 0}`, i)
+	}
+	b.WriteString(`}}, "s": {"members": {"x": {"type": "list<w>", "default": [` + strings.Repeat("{},", 19999) + `{}]}}}}}`)
+	start := time.Now()
+	_, err := Parse([]byte(b.String()))
+	checkErr(t, err, "default expands to more than 10000 values")
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("took %v", d)
+	}
+}
+
 func TestValidateDefaultSize(t *testing.T) {
 	_, err := Parse(chain(12, ""))
 	checkErr(t, err, "")

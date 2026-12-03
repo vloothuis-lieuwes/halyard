@@ -151,7 +151,7 @@ defmodule Halyard.Vocabulary do
 
           {path, key} ->
             fail!(caller, """
-            Halyard manifest #{shown} repeats the key #{esc(inspect(key))} in #{pointer(path)}.
+            Halyard manifest #{shown} repeats the key #{esc(inspect(key))} in #{esc(pointer(path))}.
 
               Keep one of them. Tools that read the file disagree on which one counts.\
             """)
@@ -328,7 +328,7 @@ defmodule Halyard.Vocabulary do
   def esc(s) do
     s
     |> String.replace_invalid()
-    |> String.replace(~r/[\x00-\x1f\x7f\x{80}-\x{9f}\x{202a}-\x{202e}\x{2066}-\x{2069}]/u, fn c ->
+    |> String.replace(~r/[\x00-\x1f\x7f\x{80}-\x{9f}\x{2028}-\x{202e}\x{2066}-\x{2069}]/u, fn c ->
       <<cp::utf8>> = c
       "\\u{" <> Integer.to_string(cp, 16) <> "}"
     end)

@@ -41,7 +41,8 @@ The calling module's own `@moduledoc` wins, whether it comes before or after
 2. Resolve the path, set `@external_resource`, and read the file.
 3. Decode the JSON once. The top level must be an object. A repeated key is an
    error.
-4. Validate with `Halyard.Manifest.parse/1` on the decoded map.
+4. Read the map with `Halyard.Manifest.from_map/1` and validate it with the
+   validator that `Halyard.Manifest.parse/1` also uses, which returns hints too.
 5. Check the module names (section 4).
 6. Return quoted `defmodule` forms. Manifest data enters them only through
    `Macro.escape/1` or `unquote` of strings and atoms.
@@ -61,9 +62,11 @@ Compilation fails when:
 
 - two structs or types map to the same module name, ignoring case (`a-b` gives
   `AB` and `ab` gives `Ab`, and their `.beam` files collide on macOS);
-- a target module already exists and was not defined by this caller. Elixir
-  only warns on redefinition, so `repo` under `MyApp` would otherwise replace
-  `MyApp.Repo`. Recompiling must not trip on the caller's own old modules;
+- a target module already exists and was compiled from another source file.
+  Elixir only warns on redefinition, so `repo` under `MyApp` would otherwise
+  replace `MyApp.Repo`. The check compares source files, so recompiling does
+  not trip on the caller's own old modules, but a module defined elsewhere in
+  the caller's own file is not detected;
 - a module atom is longer than 250 bytes (its `.beam` file name would exceed
   255), or a member name is longer than 255 characters. Module names stay
   strings until this check passes, because a longer atom cannot be created.
@@ -134,13 +137,13 @@ input.
 | Manifest text runs as code at compile time. | No source text is built and nothing is evaluated from the manifest. Values enter the syntax tree as literals. |
 | Manifest names create atoms without limit. | Atoms are created at compile time only, from names that passed the validator. Their number is bounded by the file. |
 | A manifest name replaces another module. | The existing-module check and the dedicated namespace (section 4). The risk of a later-compiled module remains, with a compiler warning. |
-| Manifest text writes terminal escapes or CI workflow commands into a log. | Escaping and cutting of all manifest text in messages (section 5). |
-| A small file stalls the compiler. Nested list defaults double the work per level: under 2 KB can take minutes. | A new manifest rule (`spec/manifest.md` 2.4): a default may expand to at most 10000 JSON values, and all defaults together to 100000. Go and Elixir count this without decoding the defaults. |
-| Props decoded at run time expand defaults. Each empty object in a list prop can expand to 10000 values, so 3 KB of props could build 10 million values. | Go and Elixir decode each default once per decode and share the result. The work is then the size of the props plus at most 100000 values for the defaults. In Go, `Result.Value` may share these values, so callers must not modify it. |
+| Manifest text writes terminal escapes or CI workflow commands into a log. | Every piece of manifest text in a message is escaped (control characters, U+0085, U+2028, U+2029 and bidirectional overrides) and each word is cut at 80 characters (section 5). Tested with ESC, newlines and line separators in names. |
+| A small file stalls the compiler. Nested list defaults double the work per level: under 2 KB can take minutes. | A new manifest rule (`spec/manifest.md` 2.4): a default may expand to at most 10000 JSON values, and all defaults together to 100000. Go and Elixir count this without decoding the defaults. The count takes time proportional to the file: an empty object adds its struct's summed defaults, computed once per struct, and counting stops at the limit. Tested with nested and wide defaults. |
+| Props decoded at run time expand defaults. Each empty object in a list prop can expand to 10000 values, so 3 KB of props could build 10 million values. | Go and Elixir decode each default once per decode and share the result. For `Halyard.Manifest.decode/4` and Go's `Decode`, the work is then the size of the props plus at most 100000 values for the defaults. In Go, `Result.Value` may share these values, so callers must not modify it. Residual risk: the typed `decode/1` and `encode/1` that the macro defines, and Go's generated code, copy every shared default, so 3 KB of props can still become millions of values there. A server that decodes untrusted props into typed structs should limit their size. |
 | A struct that contains itself through a list default makes validation loop forever (Elixir) or overflow the stack (Go). | Defaults are not decoded when the manifest has a cycle. The cycle is reported. |
 | A large file makes compilation slow. | Accepted. The application chooses the file. |
 | Invalid UTF-8 or a byte order mark crashes the macro without a position. | Error text is made valid UTF-8 before it is shown. A byte order mark has its own message. |
-| The `manifest` option reads an unintended file. | The path is a literal in the application's source, which can already read any file. A JSON error shows one escaped, cut line. |
+| The `manifest` option reads an unintended file. | The path is a literal in the application's source, which can already read any file. A JSON syntax error shows at most one escaped, cut line. Other errors show escaped names and values from the manifest. |
 | A stale build serves old types. | `@external_resource`. |
 | A manifest hides repeated keys in a JSON string, which `parse/1` decodes a second time. | The macro requires a top-level object. `parse/1` stops decoding twice. |
 | Go and the macro accept different files. | Known differences: Go matches member names without case, keeps the last repeated key and ignores trailing text. The macro refuses all three. Documented in `DESIGN.md` section 7. |
