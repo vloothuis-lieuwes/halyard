@@ -261,6 +261,8 @@ Capabilities **fail closed**:
 
 - A block-level action with `submit: true` applies to a block only when the
   block's class lists the action id in `actions`.
+- A `drag` gesture action applies to a block only when the block's class
+  lists the action id in `actions`.
 - A field action applies only when the class lists the field in `edit`.
 - A drop applies only when the class's `drop` lists the target markup id or
   `*`.
