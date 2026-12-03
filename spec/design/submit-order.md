@@ -89,7 +89,7 @@ a logout, the client drops the queue and reports the dropped submits.
    the user that the result is unknown. The server may still store the
    lost request later (threat T3).
 6. **Timeout.** The client waits for an answer at most a set time. The
-   default is 60 seconds; an application should set it above the server's
+   default is 30 seconds; an application should set it above the server's
    slowest submit. A shorter timeout turns slow successes into unknown
    results.
 7. **Cancel.** The caller may cancel a submit that is not sent yet. It is
@@ -222,7 +222,7 @@ sets `order`, a malicious client, and the network.
 |---|---|---|---|---|
 | T1 | The token in 3.3 includes a colleague's write made between the own write and the building of the outcome frame. | The next own submit overwrites the colleague's change without a `stale`. | The token comes only from the own stored outcome's frame, only for fields that outcome touched. | The window is the time the server takes to build the outcome frame. Closing it needs the outcome to carry the tokens it wrote; a possible later addition. |
 | T2 | The client takes a token from a stream frame, a fetch, or a page fetched after an unknown result. | Lost update, with a long window. | Not allowed by 3.3. | A false `stale` the user can see. |
-| T3 | After a timeout, the lost request still reaches the server and is stored after a newer submit. | Order is broken, and the user was told the result is unknown. | All unsent queued submits are dropped on an unknown result (3.2, rule 5), so nothing queued overtakes it. A default timeout of 60 seconds. | A submit the user makes after the notice may still be overtaken by the lost request. |
+| T3 | After a timeout, the lost request still reaches the server and is stored after a newer submit. | Order is broken, and the user was told the result is unknown. | All unsent queued submits are dropped on an unknown result (3.2, rule 5), so nothing queued overtakes it. A default timeout of 30 seconds. | A submit the user makes after the notice may still be overtaken by the lost request. |
 | T4 | The client resends a submit whose result is unknown. | The action runs twice, such as a double payment. | No resend. | The user may retry by hand. A timeout shorter than the server's slowest submit makes this more likely (3.2, rule 6). |
 | T5 | A dependent submit is sent after its prerequisite was refused. | Publish publishes the old title. | Rule 4 drops later queued submits on the same subject. | Dependencies between different subjects, or across pages, are not detected. Example: a refused edit of a ticket, followed by an action on its project. |
 | T6 | A malicious client ignores the queue or `order`. | None beyond today. | Servers keep 7.1. Spec 15 says a server MUST NOT depend on arrival order. | None new. |
@@ -235,8 +235,7 @@ sets `order`, a malicious client, and the network.
 
 No new data crosses the wire except `order`, which carries no user data.
 
-## 5. Open questions
+## 5. Related proposals
 
-1. Is 60 seconds the right default timeout?
-2. A sibling proposal adds navigation to the outcome (`to`, `close`). Rule
-   3.4.8 already keeps a late outcome from moving the user.
+A sibling proposal adds navigation to the outcome (`to`, `close`). Rule
+3.4.8 already keeps a late outcome from moving the user.
