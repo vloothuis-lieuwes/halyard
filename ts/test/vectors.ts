@@ -33,6 +33,7 @@ export interface VectorCase {
   nav?: Nav;
   home?: string;
   item?: unknown;
+  strict?: boolean;
   expect: unknown;
 }
 

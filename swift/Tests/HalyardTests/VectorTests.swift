@@ -131,7 +131,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
     case "refresh_preconditions":
-        return try refreshPreconditions(c.get("submit"), c.get("answers")).map { .of($0) } ?? .object([:])
+        return .of(refreshPreconditions(try c.get("submit"), try c.get("answers")) ?? [:])
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:
@@ -140,7 +140,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     }
 }
 
-@Test(arguments: vectors())
+/// Ops that only a server runs. The Swift package is a client.
+let serverOnlyOps: Set<String> = ["fallback"]
+
+@Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) })
 func vector(_ c: VectorCase) throws {
     let got = try run(c)
     let want = c.input["expect"] ?? .null

@@ -10,7 +10,8 @@ browsers and in Node.
 Types: `Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Target`,
 `Class`, `Input`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`,
 `NavItem`. Manifest types: `Manifest`, `TypeDef`, `Struct`, `Member`,
-`TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`.
+`TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`, `FallbackEntry`,
+`FallbackExpr`.
 
 Core functions:
 
@@ -48,6 +49,26 @@ the list is skipped, so the server's list can be passed as is. It has
 `caps()`. `decodeProps` and `encodeProps` work on one manifest.
 `baselineCatalog()` is the baseline only. The namespace `baseline` holds the
 generated baseline code, such as `baseline.decodeEntryV1`.
+
+The constructor throws on a type or vocabulary given twice and on a
+fallback that does not fit the set: a target outside it or of another
+kind, props that do not fit the target, or a cycle (`spec/manifest.md`
+6.1). It does not check each manifest on its own.
+
+Type fallback (`spec/manifest.md` 6), for tools and tests that act as a
+server:
+
+```ts
+const out = applyFallback(catalog, parseCaps(caps) ?? [], page, { strict, report });
+const frame = fallbackFrame(catalog, caps, outcome.frame); // null: send the page instead
+```
+
+`applyFallback` rewrites every item outside the caps and the baseline and
+adjusts selectors and placeholders. It returns `page` itself when nothing
+changes and never modifies it. `report` gets each problem without values.
+With `strict`, the first problem throws `FallbackError`. `evalExpr`,
+`resolvePointer`, `fillTemplate`, `templateText` and `fallbackCandidates`
+expose the parts.
 
 `halyard gen` (in `../go/cmd/halyard`) writes typed code for a vocabulary:
 an interface, `decodeX` and `encodeX` per type, the `manifest` and its

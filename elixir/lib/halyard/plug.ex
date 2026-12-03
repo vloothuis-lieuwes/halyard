@@ -17,7 +17,16 @@ if Code.ensure_loaded?(Plug) do
     - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
-      For development and tests.
+      For development and tests. It also makes every type fallback problem
+      an error (manifest.md 6.4).
+    - `:fallbacks`: code fallbacks, a list of `{from, to, fun}` that replace
+      the expressions of declared fallback steps (manifest.md 6.6). `fun`
+      gets the `Plug.Conn` and a `Halyard.Fallback.Item`. See
+      `Halyard.Fallback`. `init/1` raises when a step is not declared.
+
+    The plug applies the type fallback (manifest.md 6) to every page the
+    provider returns and to the frame of an outcome. It logs each problem
+    with the item id, the step and a reason, never values.
 
     The plug reads the submit body itself. Mount it before `Plug.Parsers`,
     or on a path the parsers skip. When a parser has read the body already,
@@ -59,6 +68,13 @@ if Code.ensure_loaded?(Plug) do
       end
 
       catalog = Keyword.get(opts, :catalog) || Catalog.baseline()
+      fallbacks = Keyword.get(opts, :fallbacks, [])
+      validate = Keyword.get(opts, :validate, false)
+
+      case Halyard.Fallback.check(catalog, fallbacks) do
+        :ok -> :ok
+        {:error, msg} -> raise ArgumentError, "Halyard.Plug: " <> msg
+      end
 
       %{
         provider: provider,
@@ -66,7 +82,8 @@ if Code.ensure_loaded?(Plug) do
         hub: Keyword.get(opts, :hub),
         heartbeat: Keyword.get(opts, :heartbeat, 15_000),
         max_body: Keyword.get(opts, :max_body, 1_048_576),
-        validate: Keyword.get(opts, :validate, false),
+        validate: validate,
+        fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
         catalog_json: Catalog.catalog_json(catalog),
         manifests_json: Catalog.manifests_json(catalog)
       }
@@ -128,8 +145,9 @@ if Code.ensure_loaded?(Plug) do
            {:ok, caps} <- caps(q),
            :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
-           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
-        out = nav_fallback(out, caps)
+           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
+           {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
+        out = nav_fallback(%{out | frame: frame}, caps)
 
         out =
           if out.frame == nil and out.outcome == "stored",
@@ -310,18 +328,25 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    # Gets a page from the provider. For a client without the nav@1 cap it
-    # applies the navigation fallback (spec 10.1).
+    # Gets a page from the provider and applies the type fallback
+    # (manifest.md 6). For a client without the nav@1 cap it applies the
+    # navigation fallback (spec 10.1).
     defp build(conn, o, path, caps) do
-      case call_provider(o, :page, [conn, path, caps]) do
-        {:ok, %Page{} = p} ->
-          if Caps.has?(caps, Halyard.Nav.cap()),
-            do: {:ok, p},
-            else: {:ok, Halyard.Nav.fallback_page(p)}
-
-        other ->
-          other
+      with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
+           {:ok, p} <- Halyard.Fallback.page(o.catalog, caps, p, fallback(conn, o)) do
+        if Caps.has?(caps, Halyard.Nav.cap()),
+          do: {:ok, p},
+          else: {:ok, Halyard.Nav.fallback_page(p)}
       end
+    end
+
+    defp fallback(conn, o), do: [{:context, conn} | o.fallback]
+
+    defp report_fallback(%Halyard.Fallback.Problem{} = p) do
+      Logger.warning(
+        "halyard server: fallback id=#{inspect(p.id)} from=#{inspect(p.from)} " <>
+          "to=#{inspect(p.to)} reason=#{p.reason}"
+      )
     end
 
     defp nav_fallback(out, caps) do
@@ -441,7 +466,7 @@ if Code.ensure_loaded?(Plug) do
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 
-    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page],
+    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page, :fallback],
       do: json(conn, 500, @failed)
 
     defp fail(conn, err) do

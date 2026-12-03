@@ -19,11 +19,12 @@ public struct OwnAnswer: Codable, Equatable, Sendable {
 /// when the frame is applied.
 public func frameBlock(_ frame: Frame?, _ id: ID) -> Block? {
     guard let frame else { return nil }
-    func last(_ blocks: [Block]?) -> Block? { blocks?.last { $0.id == id } }
+    func last(_ bs: [Block]?) -> Block? { bs?.last { $0.id == id } }
     if let page = frame.page { return last(page.blocks) }
     if let patch = frame.patch { return last(patch.blocks) }
-    if let raw = frame.edit, let edit = try? JSONDecoder().decode(Edit.self, from: JSONEncoder().encode(raw)) {
-        return last(edit.blocks) ?? last((edit.ops ?? []).filter { $0.op == "insert" }.compactMap(\.block))
+    if let raw = frame.edit, let e = try? JSONDecoder().decode(Edit.self, from: JSONEncoder().encode(raw)) {
+        let inserted = (e.ops ?? []).filter { $0.op == "insert" }.compactMap(\.block)
+        return last(e.blocks) ?? last(inserted)
     }
     return nil
 }
@@ -37,12 +38,14 @@ public func frameBlock(_ frame: Frame?, _ id: ID) -> Block? {
 public func refreshPreconditions(_ s: Submit, _ answers: [OwnAnswer]) -> [ID: String]? {
     guard var out = s.preconditions else { return nil }
     guard let subject = s.subject else { return out }
-    for field in Array(out.keys) {
+    for field in out.keys {
         let last = answers.last {
             $0.outcome.outcome == "stored" && $0.submit.path == s.path && $0.submit.subject == subject
                 && $0.touches.contains(field)
         }
-        if let token = frameBlock(last?.outcome.frame, subject)?.v?[field] { out[field] = token }
+        if let token = frameBlock(last?.outcome.frame, subject)?.v?[field] {
+            out[field] = token
+        }
     }
     return out
 }
