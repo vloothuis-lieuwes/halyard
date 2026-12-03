@@ -63,12 +63,17 @@ defmodule MyApp.Pages do
   end
 
   def submit(conn, submit, caps) do
-    # Re-check the submit against the page as it is now.
+    # Re-check the submit against the page as it is now. The precondition
+    # checks are a first line of defence: perform/2 still compares the
+    # tokens in the same step as its write.
     with {:ok, page} <- page(conn, submit.path, caps),
-         {:ok, action} <- Halyard.Server.check(page, submit) do
+         {:ok, action} <- Halyard.Server.check(page, submit),
+         :ok <- Halyard.Server.require_preconditions(page, action, submit),
+         :ok <- Halyard.Server.check_preconditions(page, submit) do
       MyApp.Board.perform(action, submit)
     else
       {:error, %Halyard.Problem{} = p} -> {:ok, %Halyard.Outcome{outcome: "refused", refused: [p]}}
+      {:error, [%Halyard.Problem{} | _] = ps} -> {:ok, %Halyard.Outcome{outcome: "refused", refused: ps}}
       err -> err
     end
   end
