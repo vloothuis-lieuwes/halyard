@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -344,4 +346,170 @@ func TestScenariosDir(t *testing.T) {
 	if _, err := newScenarioServer(fsys); err == nil {
 		t.Fatal("accepted a name that does not match the file")
 	}
+}
+
+func newTestScenarioServer(t *testing.T) (*scenarioServer, string) {
+	t.Helper()
+	sub, _ := fs.Sub(scenarioFS, "scenarios")
+	s, err := newScenarioServer(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s)
+	t.Cleanup(ts.Close)
+	return s, ts.URL
+}
+
+func status(t *testing.T, req *http.Request) (int, http.Header) {
+	t.Helper()
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	res.Body.Close()
+	return res.StatusCode, res.Header
+}
+
+func TestScenarioServerLimits(t *testing.T) {
+	s, u := newTestScenarioServer(t)
+	s.holdTimeout = 300 * time.Millisecond
+
+	req, _ := http.NewRequest(http.MethodGet, u+"/", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	if code, _ := status(t, req); code != http.StatusForbidden {
+		t.Fatalf("cross-site: %d", code)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, u+"/s/stream-static/l1/report", nil)
+	code, h := status(t, req)
+	if code != http.StatusOK || h.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(h.Get("Content-Type"), "application/json") {
+		t.Fatalf("report: %d %v", code, h)
+	}
+
+	long := strings.Repeat("a", 2049)
+	req, _ = http.NewRequest(http.MethodGet, u+"/s/stream-static/l1/page?path=/"+long, nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest || strings.Contains(string(body), long) {
+		t.Fatalf("long path: %d, echoed: %v", res.StatusCode, strings.Contains(string(body), long))
+	}
+
+	// An observation over 1 MiB does not decode.
+	big := `{"checkpoint": "c1", "outline": "` + strings.Repeat("x", maxBody) + `"}`
+	req, _ = http.NewRequest(http.MethodPost, u+"/s/stream-static/l1/observe", strings.NewReader(big))
+	req.Header.Set("Content-Type", "application/json")
+	start := time.Now()
+	if code, _ := status(t, req); code != http.StatusBadRequest {
+		t.Fatalf("big observation: %d", code)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("big observation took %v", d)
+	}
+
+	// A submit over 1 MiB is refused.
+	req, _ = http.NewRequest(http.MethodPost, u+"/s/stream-static/l1/submit", strings.NewReader(`{"action": "`+strings.Repeat("x", maxBody)+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	if code, _ := status(t, req); code != http.StatusBadRequest {
+		t.Fatalf("big submit: %d", code)
+	}
+
+	// Streams outside the script are held; at most maxPending per run.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var bodies []io.Closer
+	defer func() {
+		for _, b := range bodies {
+			b.Close()
+		}
+	}()
+	for i := range maxPending + 1 {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u+"/s/stream-close/l2/stream?path=/other", nil)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies = append(bodies, res.Body)
+		want := http.StatusOK
+		if i == maxPending {
+			want = http.StatusServiceUnavailable
+		}
+		if res.StatusCode != want {
+			t.Fatalf("held stream %d: %d", i, res.StatusCode)
+		}
+	}
+	// A held stream is closed after the hold timeout.
+	start = time.Now()
+	_, _ = io.Copy(io.Discard, bodies[0].(io.Reader))
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("held stream stayed open %v", d)
+	}
+}
+
+func TestScenarioRunLimits(t *testing.T) {
+	s, u := newTestScenarioServer(t)
+	for i := range maxRuns {
+		res, err := http.Get(fmt.Sprintf("%s/s/stream-static/m%d/report", u, i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("run %d: %d", i, res.StatusCode)
+		}
+	}
+	res, _ := http.Get(u + "/s/stream-static/over/report")
+	res.Body.Close()
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("run %d: %d", maxRuns, res.StatusCode)
+	}
+	// A run that ended over runLifetime ago is dropped for a new one.
+	s.mu.Lock()
+	old := s.runs["stream-static/m0"]
+	s.mu.Unlock()
+	old.mu.Lock()
+	old.done, old.ended = true, time.Now().Add(-runLifetime-time.Second)
+	old.mu.Unlock()
+	res, _ = http.Get(u + "/s/stream-static/over/report")
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("after expiry: %d", res.StatusCode)
+	}
+	s.mu.Lock()
+	_, kept := s.runs["stream-static/m0"]
+	s.mu.Unlock()
+	if kept {
+		t.Fatal("expired run kept")
+	}
+}
+
+func TestScenarioRunTimeLimit(t *testing.T) {
+	sub, _ := fs.Sub(scenarioFS, "scenarios")
+	s, err := newScenarioServer(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.minQuiet, s.stepTimeout, s.maxRunTime = time.Second, time.Second, 500*time.Millisecond
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	c := &scenarioClient{t: t, base: ts.URL + "/s/stream-static/t1/"}
+	p := c.page("/board")
+	c.stream("/board", p.Position).Body.Close()
+	c.observe("c1", map[string]any{"position": p.Position, "outline": outlineOf(t, p), "gone": nil})
+	stop := time.Now().Add(3 * time.Second)
+	for time.Now().Before(stop) {
+		r := c.report()
+		if r.State == "done" {
+			wantVerdict(t, r, "fail")
+			return
+		}
+		c.get("shell", nil).Body.Close()
+		c.page("/board")
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("a client that never went quiet kept the run open")
 }

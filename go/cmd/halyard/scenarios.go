@@ -35,6 +35,8 @@ const (
 	maxRuns     = 64
 	maxPending  = 16
 	maxBody     = 1 << 20
+	maxLog      = 10_000
+	maxPath     = 2048
 	runLifetime = 10 * time.Minute
 )
 
@@ -450,20 +452,21 @@ type playRun struct {
 	quiet   time.Duration
 	start   time.Time
 
-	mu     sync.Mutex
-	wake   chan struct{}
-	log    []reqInfo
-	queued []*pending
-	held   []*pending
-	latest map[string]*halyard.Page
-	checks []check
-	nevers []neverRule
-	open   map[string]any
-	obs    map[string]*observation
-	stepAt int
-	active time.Time
-	done   bool
-	ended  time.Time
+	mu      sync.Mutex
+	wake    chan struct{}
+	log     []reqInfo
+	dropped int
+	queued  []*pending
+	held    []*pending
+	latest  map[string]*halyard.Page
+	checks  []check
+	nevers  []neverRule
+	open    map[string]any
+	obs     map[string]*observation
+	stepAt  int
+	active  time.Time
+	done    bool
+	ended   time.Time
 }
 
 type scenarioServer struct {
@@ -472,6 +475,7 @@ type scenarioServer struct {
 	minQuiet    time.Duration
 	stepTimeout time.Duration
 	holdTimeout time.Duration
+	maxRunTime  time.Duration
 	loopback    bool
 	catalog     []byte
 	manifests   []byte
@@ -496,7 +500,7 @@ func newScenarioServer(fsys fs.FS) (*scenarioServer, error) {
 	}
 	return &scenarioServer{
 		scen: scen, order: order, catalog: c, manifests: m,
-		minQuiet: 3 * time.Second, stepTimeout: 10 * time.Second, holdTimeout: time.Minute,
+		minQuiet: 3 * time.Second, stepTimeout: 10 * time.Second, holdTimeout: time.Minute, maxRunTime: 10 * time.Minute,
 		loopback: true, runs: map[string]*playRun{},
 	}, nil
 }
@@ -505,6 +509,15 @@ func (s *scenarioServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if s.loopback && !loopbackHost(r.Host) {
 		problem(w, http.StatusForbidden, "forbidden", "Host must be 127.0.0.1, localhost or [::1].")
+		return
+	}
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		problem(w, http.StatusForbidden, "forbidden", "Cross-site requests are refused.")
+		return
+	}
+	q := r.URL.Query()
+	if len(q.Get("path")) > maxPath || len(q.Get("caps")) > maxPath || len(q.Get("position")) > maxPath {
+		problem(w, http.StatusBadRequest, "invalid", "A query value is longer than 2048 bytes.")
 		return
 	}
 	if r.URL.Path == "/" {
@@ -522,7 +535,7 @@ func (s *scenarioServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Unknown scenario or bad run name.")
 		return
 	}
-	rn, status, msg := s.runFor(sc, parts[1], r.URL.Query())
+	rn, status, msg := s.runFor(sc, parts[1], q)
 	if rn == nil {
 		problem(w, status, "invalid", msg)
 		return
@@ -538,10 +551,8 @@ func (s *scenarioServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rn.record(reqInfo{Kind: "manifests"}, false)
 		writeRawJSON(w, s.manifests)
 	case "page":
-		q := r.URL.Query()
 		rn.serve(w, r, reqInfo{Kind: "page", Target: q.Get("path"), Caps: q.Get("caps")})
 	case "stream":
-		q := r.URL.Query()
 		rn.serve(w, r, reqInfo{Kind: "stream", Target: q.Get("path"), Position: q.Get("position"), Caps: q.Get("caps")})
 	case "submit":
 		rn.serveSubmit(w, r)
@@ -668,11 +679,21 @@ func (rn *playRun) record(info reqInfo, active bool) int {
 
 func (rn *playRun) recordLocked(info reqInfo, active bool) int {
 	info.At = time.Since(rn.start).Milliseconds()
+	if len(rn.log) >= maxLog {
+		rn.dropped++
+		return len(rn.log)
+	}
 	rn.log = append(rn.log, info)
 	if active {
 		rn.active = time.Now()
 	}
 	return len(rn.log) - 1
+}
+
+// overTime reports whether the run has reached the server's run time
+// limit, so a client that never goes quiet cannot keep it open.
+func (rn *playRun) overTime() bool {
+	return time.Since(rn.start) >= rn.srv.maxRunTime
 }
 
 func (rn *playRun) serveSubmit(w http.ResponseWriter, r *http.Request) {
@@ -938,7 +959,11 @@ func (rn *playRun) play() {
 		if idle >= rn.quiet {
 			break
 		}
-		time.Sleep(rn.quiet - idle)
+		if rn.overTime() {
+			rn.add(check{Name: "run time", Verdict: "fail", Expected: "quiet for " + rn.quiet.String(), Got: "requests until the limit of " + rn.srv.maxRunTime.String()})
+			break
+		}
+		time.Sleep(min(rn.quiet-idle, time.Until(rn.start.Add(rn.srv.maxRunTime))+time.Millisecond))
 	}
 	rn.finish()
 }
@@ -1109,7 +1134,7 @@ func (rn *playRun) finish() {
 	defer rn.mu.Unlock()
 	for _, n := range rn.nevers {
 		var bad []string
-		for _, r := range rn.log[n.since:] {
+		for _, r := range rn.log[min(n.since, len(rn.log)):] {
 			if n.m.match(&r) {
 				bad = append(bad, fmt.Sprintf("%s at %d ms", r, r.At))
 			}
@@ -1179,6 +1204,7 @@ type runReport struct {
 	BackoffMS int64     `json:"backoff_ms"`
 	QuietMS   int64     `json:"quiet_ms"`
 	Open      any       `json:"open,omitempty"`
+	Dropped   int       `json:"dropped_requests,omitempty"`
 	Checks    []check   `json:"checks"`
 	Requests  []reqInfo `json:"requests"`
 }
@@ -1189,7 +1215,7 @@ func (rn *playRun) report() runReport {
 	r := runReport{
 		Scenario: rn.sc.Name, Title: rn.sc.Title, Covers: rn.sc.Covers, Variant: rn.variant, Run: rn.name,
 		State: "running", BackoffMS: rn.backoff.Milliseconds(), QuietMS: rn.quiet.Milliseconds(),
-		Checks: slices.Clone(rn.checks), Requests: slices.Clone(rn.log),
+		Checks: slices.Clone(rn.checks), Requests: slices.Clone(rn.log), Dropped: rn.dropped,
 	}
 	if r.Checks == nil {
 		r.Checks = []check{}
