@@ -451,23 +451,37 @@ func TestWorstCaseRender(t *testing.T) {
 	for i := range 60000 {
 		many.Blocks = append(many.Blocks, halyard.Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1", Label: fmt.Sprintf("B%d", i)})
 	}
+	for i := range 2000 {
+		many.Actions = append(many.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "Action", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}})
+		many.Warnings = append(many.Warnings, halyard.Problem{Code: "w", Detail: "Warning"})
+	}
+	fields := make([]any, 20000)
+	for i := range fields {
+		fields[i] = map[string]any{"label": "F", "value": "v"}
+	}
 	long := &halyard.Page{Halyard: halyard.Version, Path: "/long", Title: "Long", Position: "1",
 		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Long", Props: halyard.Props{
 			"text":   strings.Repeat("界\n", 1<<20),
-			"fields": []any{map[string]any{"label": "L", "value": strings.Repeat("x", 1<<20)}},
+			"fields": append([]any{map[string]any{"label": "L", "value": strings.Repeat("x", 1<<20)}}, fields...),
 		}}}}
 	for _, p := range []*halyard.Page{many, long} {
 		start := time.Now()
 		h := newHarness(t, p, nil)
 		h.until("● static")
-		t.Logf("%s: load %v", p.Path, time.Since(start))
-		for _, k := range []string{"G", "k", "g", "j"} {
+		// Loading is per change, not per frame; its bound is loose so that
+		// the race detector on a slow runner stays under it.
+		if d := time.Since(start); d > 20*time.Second {
+			t.Errorf("%s: load took %v", p.Path, d)
+		} else {
+			t.Logf("%s: load %v", p.Path, d)
+		}
+		for _, k := range []string{"G", "k", "g", "j", "p", "G", "esc"} {
 			start := time.Now()
 			h.key(k)
 			out := h.m.render()
 			d := time.Since(start)
 			t.Logf("%s %q: %v", p.Path, k, d)
-			if d > 500*time.Millisecond {
+			if d > 200*time.Millisecond {
 				t.Errorf("%s: frame after %q took %v", p.Path, k, d)
 			}
 			if n := strings.Count(out, "\n") + 1; n > 30 {
@@ -477,5 +491,32 @@ func TestWorstCaseRender(t *testing.T) {
 				t.Errorf("%s: frame is %d bytes", p.Path, len(out))
 			}
 		}
+	}
+}
+
+func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
+	page := &halyard.Page{
+		Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
+		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+			Form: []halyard.Input{
+				{Name: "t", Label: "Title", Type: "text", Value: "t" + evil},
+				{Name: "n", Label: "Note", Type: "longtext", Value: "n\tx" + evil},
+			}}},
+	}
+	var got halyard.Submit
+	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {
+		got = *s
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
+	})
+	h.until("Alpha")
+	h.key("p")
+	h.until("Rename")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("enter")
+	h.until("done.")
+	if got.Values["t"] != "t"+evil || got.Values["n"] != "n\tx"+evil {
+		t.Fatalf("values %q, want them as sent", got.Values)
 	}
 }

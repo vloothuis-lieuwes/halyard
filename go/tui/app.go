@@ -53,9 +53,17 @@ type pageView struct {
 	// of the last refused submit. Both are built once per change.
 	names      map[string]string
 	problemIDs map[string]bool
-	cancel     context.CancelFunc
+	// drawn caches drawn rows until the page changes, so a costly row is
+	// decoded and drawn once, not on every frame.
+	drawn  map[drawKey][]string
+	cancel context.CancelFunc
 	// pendingSel is a block or markup id to select once it is on the page.
 	pendingSel string
+}
+
+type drawKey struct {
+	row, width, height int
+	selected           bool
 }
 
 // row is one drawn item of a page.
@@ -187,6 +195,7 @@ func (m *model) refresh(pv *pageView) {
 	for i := range p.Blocks {
 		pv.names[p.Blocks[i].ID] = p.Blocks[i].Name()
 	}
+	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
 	for _, pr := range pv.snap.Problems {
 		pv.problemIDs[pr.Subject] = true
@@ -977,6 +986,16 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
+	key := drawKey{i, width, height, i == pv.sel}
+	if out, ok := pv.drawn[key]; ok {
+		return out
+	}
+	out := m.drawRow(pv, i, width, height)
+	pv.drawn[key] = out
+	return out
+}
+
+func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	r := pv.rows[i]
 	ind := strings.Repeat("  ", r.depth)
 	w := max(10, width-len(ind)-2)
