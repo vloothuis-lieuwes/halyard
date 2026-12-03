@@ -199,7 +199,8 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(request.hasPrefix("POST /upload "))
     #expect(request.contains("Halyard-Upload: 1"))
     #expect(request.contains("multipart/form-data; boundary="))
-    #expect(request.contains(#"filename="ab.txt""#))
+    #expect(multipartName("a\"b\r\n.txt") == "ab.txt")
+    #expect(multipartName("\u{0}") == "file")
 }
 
 @Test func refusesADownloadOffTheServer() async throws {

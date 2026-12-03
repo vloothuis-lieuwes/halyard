@@ -180,7 +180,7 @@ public final class HalyardClient: SessionClient, FileClient {
     public func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
         struct Answer: Decodable { let id: String }
         let boundary = "halyard-" + UUID().uuidString
-        let safeName = String(filename.unicodeScalars.filter { $0.value >= 0x20 && $0 != "\"" && $0 != "\\" && $0.value != 0x7f }.map(Character.init))
+        let safeName = multipartName(filename)
         let safeType = mimeType.contains(where: { $0.isNewline }) ? "application/octet-stream" : mimeType
         var body = Data()
         body.append(Data("--\(boundary)\r\n".utf8))
@@ -259,4 +259,11 @@ func filename(fromDisposition header: String?) -> String? {
         return name
     }
     return nil
+}
+
+/// name without control characters, quotes and backslashes, safe in a multipart header.
+func multipartName(_ name: String) -> String {
+    let kept = name.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f && $0 != "\"" && $0 != "\\" }
+    let out = String(String.UnicodeScalarView(kept))
+    return out.isEmpty ? "file" : out
 }
