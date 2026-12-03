@@ -310,7 +310,8 @@ initial value. The client sends the values as `values` in the submit.
 
 Values are percent-encoded: every byte of the UTF-8 value except the
 unreserved characters `A-Z a-z 0-9 - . _ ~` becomes `%XX` with upper-case
-hex digits. When a placeholder has no
+hex digits. A value that is exactly `.` or `..` has no value, so a
+placeholder never forms a dot segment. When a placeholder has no
 value, the client MUST NOT offer the action. Unknown placeholders count as
 having no value.
 

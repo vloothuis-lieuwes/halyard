@@ -222,6 +222,8 @@ def fill_vectors():
         c("subject prop", "prop", "/by/Alpha%20beta", "A"),
         c("markup prop", "prop", "/by/Done", "lane:done"),
         c("unknown placeholder hides", "unknown", None, "A"),
+        c("dot segment hides", "open", None, ".."),
+        c("dots inside a value are kept", "open", "/item/a..b", "a..b"),
     ]})
 
 

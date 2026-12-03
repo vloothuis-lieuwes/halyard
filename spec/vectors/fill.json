@@ -633,6 +633,164 @@
       "subject": "A",
       "target": "",
       "expect": null
+    },
+    {
+      "name": "dot segment hides",
+      "op": "fill",
+      "page": {
+        "halyard": "1.0",
+        "path": "/item/TKT 1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha beta"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            },
+            "start": "A",
+            "end": "A"
+          }
+        ],
+        "subject": "TKT 1/ü",
+        "actions": [
+          {
+            "id": "open",
+            "label": "o",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "subj",
+            "label": "s",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "tgt",
+            "label": "t",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/move/{id}/{target}"
+          },
+          {
+            "id": "prop",
+            "label": "p",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.title}"
+          },
+          {
+            "id": "unknown",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/u/{nope}"
+          }
+        ]
+      },
+      "action": "open",
+      "subject": "..",
+      "target": "",
+      "expect": null
+    },
+    {
+      "name": "dots inside a value are kept",
+      "op": "fill",
+      "page": {
+        "halyard": "1.0",
+        "path": "/item/TKT 1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha beta"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            },
+            "start": "A",
+            "end": "A"
+          }
+        ],
+        "subject": "TKT 1/ü",
+        "actions": [
+          {
+            "id": "open",
+            "label": "o",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "subj",
+            "label": "s",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "tgt",
+            "label": "t",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/move/{id}/{target}"
+          },
+          {
+            "id": "prop",
+            "label": "p",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.title}"
+          },
+          {
+            "id": "unknown",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/u/{nope}"
+          }
+        ]
+      },
+      "action": "open",
+      "subject": "a..b",
+      "target": "",
+      "expect": "/item/a..b"
     }
   ]
 }

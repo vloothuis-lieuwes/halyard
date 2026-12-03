@@ -276,7 +276,7 @@ func (r *Resolver) Fill(a *Action, subject, target string) (string, bool) {
 		case len(name) > 6 && name[:6] == "props.":
 			v = r.subjectProp(subject, name[6:])
 		}
-		if v == "" {
+		if v == "" || v == "." || v == ".." {
 			ok = false
 		}
 		return Escape(v)
