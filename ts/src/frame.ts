@@ -1,4 +1,4 @@
-import { applyEdit, findEdit, jsonEqual, replace, sameStructure } from "./edit.js";
+import { applyEdit, findEdit, jsonEqual, maxOps, replace, sameStructure } from "./edit.js";
 import { findNode, flatten, tree } from "./tree.js";
 import { baselineCatalog, FIELD_LIST, type PropTypes } from "./manifest.js";
 import { clone, type Action, type Block, type Frame, type Page, type Patch, type Submit } from "./types.js";
@@ -55,7 +55,7 @@ export function diffEdit(old: Page, next: Page): Frame {
   const f = diff(old, next);
   if (!f.page || !onlyPatchable(old, next)) return f;
   const edit = findEdit(old, next);
-  return edit ? { position: next.position, base: old.position, edit } : f;
+  return edit && (edit.ops?.length ?? 0) <= maxOps(old) ? { position: next.position, base: old.position, edit } : f;
 }
 
 function samePageStructure(a: Page, b: Page): boolean {

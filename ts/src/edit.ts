@@ -104,9 +104,18 @@ export function sameStructure(a: Markup, b: Markup): boolean {
   return (["id", "parent", "start", "end", "at"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
 }
 
+/**
+ * The most ops an edit on page may have (spec 9.1). Each op costs up to one
+ * walk of the tree, so this bounds the work of one edit.
+ */
+export function maxOps(page: Page): number {
+  return page.blocks.length + (page.markup?.length ?? 0) + 64;
+}
+
 /** Returns the page after edit e (spec 9.1), or null when the client must reload. */
 export function applyEdit(page: Page, e: unknown, base: string | undefined, position: string): Page | null {
   if (!base || base !== page.position || !wellFormed(e)) return null;
+  if ((e.ops?.length ?? 0) > maxOps(page)) return null;
   const out = clone(page);
   let root: TreeNode;
   try {

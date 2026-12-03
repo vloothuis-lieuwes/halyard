@@ -21,6 +21,7 @@ defmodule Halyard.Edits do
   def apply_edit(%Page{} = p, edit, base, position) do
     with true <- base != "" and base == p.position,
          {:ok, %Edit{} = e} <- decode(edit),
+         true <- length(e.ops) <= max_ops(p),
          {:ok, root} <- Tree.build(p),
          {:ok, root} <- apply_ops(root, e.ops) do
       {blocks, markup} = Tree.flatten(root)
@@ -34,6 +35,13 @@ defmodule Halyard.Edits do
       _ -> :reload
     end
   end
+
+  @doc """
+  The most ops an edit on `page` may have (spec 9.1). Each op costs up to
+  one walk of the tree, so this bounds the work of one edit.
+  """
+  @spec max_ops(Page.t()) :: non_neg_integer()
+  def max_ops(%Page{} = p), do: length(p.blocks) + length(p.markup) + 64
 
   defp decode(%Edit{} = e), do: {:ok, e}
   defp decode(m) when is_map(m) and not is_struct(m), do: Edit.from_map(m)

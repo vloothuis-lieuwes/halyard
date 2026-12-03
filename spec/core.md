@@ -569,6 +569,9 @@ first child.
 A client applies an edit frame as follows:
 
 1. It reloads when `base` is absent or differs from its page's position.
+   It also reloads when the edit has more ops than its page has blocks and
+   markup entries plus 64. This bounds the work of one edit. A server sends
+   a `page` frame instead of such an edit.
 2. It builds the tree (4.3).
 3. It applies each op in order to the tree. "On the page" means after the
    earlier ops. `move` first detaches the node with its subtree. The client

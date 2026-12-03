@@ -55,9 +55,16 @@ type Op struct {
 
 var errOp = errors.New("halyard: edit op does not apply")
 
+// maxOps bounds the work of one edit: each op costs up to one walk of the
+// tree, so an edit with more ops than the page has nodes, plus a small
+// allowance for inserts on a small page, reloads instead (spec 9.1).
+func maxOps(p *Page) int {
+	return len(p.Blocks) + len(p.Markup) + 64
+}
+
 func applyEdit(p *Page, f *Frame) (*Page, error) {
 	e := f.Edit
-	if e.invalid || f.Base == "" || f.Base != p.Position {
+	if e.invalid || f.Base == "" || f.Base != p.Position || len(e.Ops) > maxOps(p) {
 		return nil, ErrReload
 	}
 	out := Clone(p)
@@ -171,7 +178,7 @@ func DiffEdit(old, new *Page) *Frame {
 	if f.Page == nil || !onlyPatchable(old, new) {
 		return f
 	}
-	if e := findEdit(old, new); e != nil {
+	if e := findEdit(old, new); e != nil && len(e.Ops) <= maxOps(old) {
 		return &Frame{Position: new.Position, Base: old.Position, Edit: e}
 	}
 	return f

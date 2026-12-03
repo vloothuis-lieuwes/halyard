@@ -205,7 +205,7 @@ users whose changes cause frames; a broken or hostile peer.
 | **Leak through caps.** Edit frames carry other data than page frames. | An edit is verified to produce exactly the new page. Caps choose the encoding of a frame, not its content (section 15). |
 | **Divergence.** Client and server get different pages from one edit; the client shows wrong data. | One algorithm (tree, ops, 4.4), shared vectors, verification, and reload on any op that does not apply. |
 | **2.0 clients.** An old client applies part of an edit, or reloads on each one. | Negotiated: an old client never receives an edit. |
-| **Malformed or hostile frame.** Cycles, unknown or duplicate ids, wrong JSON types, huge op lists. | Every bad op, and an `edit` that does not decode, means reload: never a partial page and never a broken stream. The detach-first rule makes cycles impossible. Cost is at most ops times nodes; a client MAY reload instead of applying an edit with more ops than the page has nodes. TypeScript keeps ids in `Map`s or compares them as strings, never as object keys. |
+| **Malformed or hostile frame.** Cycles, unknown or duplicate ids, wrong JSON types, huge op lists. | Every bad op, and an `edit` that does not decode, means reload: never a partial page and never a broken stream. The detach-first rule makes cycles impossible. Cost is at most ops times nodes; a client reloads when an edit has more ops than the page has nodes plus 64, and a server sends `page` instead (spec 9.1). TypeScript keeps ids in `Map`s or compares them as strings, never as object keys. |
 | **Client-sent operations.** | Unchanged: the client sends only action ids. Edits flow from server to client only. |
 
 ## Spec changes

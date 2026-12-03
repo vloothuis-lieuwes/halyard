@@ -87,7 +87,8 @@ defmodule Halyard.Frames do
 
     with %Frame{page: %Page{}} <- f,
          true <- only_patchable?(old, new),
-         %Halyard.Edit{} = e <- Halyard.Edits.find_edit(old, new) do
+         %Halyard.Edit{} = e <- Halyard.Edits.find_edit(old, new),
+         true <- length(e.ops) <= Halyard.Edits.max_ops(old) do
       %Frame{position: new.position, base: old.position, edit: e}
     else
       _ -> f
