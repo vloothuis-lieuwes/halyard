@@ -222,6 +222,7 @@ const (
 // Frame brings a page up to date. Exactly one of Page, Patch and Reload is set.
 type Frame struct {
 	Position string `json:"position"`
+	Base     string `json:"base,omitempty"`
 	Page     *Page  `json:"page,omitempty"`
 	Patch    *Patch `json:"patch,omitempty"`
 	Reload   bool   `json:"reload,omitempty"`

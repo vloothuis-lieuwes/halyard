@@ -169,6 +169,7 @@
       "type": "object",
       "properties": {
         "position": {"type": "string"},
+        "base": {"type": "string"},
         "page": {"$ref": "#/$defs/page"},
         "patch": {"$ref": "#/$defs/patch"},
         "reload": {"type": "boolean"}

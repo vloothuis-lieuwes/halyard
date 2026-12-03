@@ -58,7 +58,7 @@ describe("PageSession", () => {
     const second = { ...board(), position: "p7" };
     c.pages = [board(), second];
     c.frames = [
-      { position: "p2", patch: { blocks: [{ id: "A", type: "card", props: { title: "Alpha 2" } }] } },
+      { position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "card", props: { title: "Alpha 2" } }] } },
       { position: "p3", reload: true },
     ];
     const s = new PageSession(c, "/board");
@@ -74,7 +74,7 @@ describe("PageSession", () => {
     const c = new FakeClient();
     c.pages = [board(), { ...board(), position: "p9" }];
     const s = await session(c);
-    await s.apply({ position: "p2", patch: { blocks: [{ id: "Z", type: "card" }] } });
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [{ id: "Z", type: "card" }] } });
     expect(s.page?.position).toBe("p9");
   });
 
@@ -111,7 +111,7 @@ describe("PageSession", () => {
     c.answer = async () => ({
       outcome: "refused",
       refused,
-      frame: { position: "p2", patch: { blocks: [{ id: "B", type: "card", props: { title: "Beta 2" } }] } },
+      frame: { position: "p2", base: "p1", patch: { blocks: [{ id: "B", type: "card", props: { title: "Beta 2" } }] } },
     });
     const s = await session(c);
     const out = await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
@@ -163,7 +163,7 @@ describe("PageSession", () => {
     c.answer = () => answer.promise;
     const s = await session(c);
     const done = s.submit(s.page!.actions![1]!, { subject: "A", field: "priority", values: { value: "low" } });
-    await s.apply({ position: "p2", patch: { blocks: [{ id: "C", type: "card", props: { title: "Gamma 2" } }] } });
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [{ id: "C", type: "card", props: { title: "Gamma 2" } }] } });
     expect(fieldValue(s.page)).toBe("low");
     expect(titleOf(s.page, "C")).toBe("Gamma 2");
     answer.resolve({ outcome: "refused", refused: [{ code: "stale" }] });

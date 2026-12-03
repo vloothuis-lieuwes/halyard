@@ -7,7 +7,7 @@ export const RELOAD = "reload";
 /** Returns the page after frame f (spec 9), or {@link RELOAD} for a reload frame or a patch the page cannot take. */
 export function applyFrame(page: Page, f: Frame): Page | typeof RELOAD {
   if (f.page) return clone(f.page);
-  if (f.reload || !f.patch) return RELOAD;
+  if (f.reload || !f.patch || (f.base ?? "") !== page.position) return RELOAD;
   const out = clone(page);
   for (const nb of f.patch.blocks ?? []) {
     const i = out.blocks.findIndex((b) => b.id === nb.id);
@@ -63,7 +63,7 @@ export function diff(old: Page, next: Page): Frame {
   if (blocks.length) patch.blocks = clone(blocks);
   if (markup.length) patch.markup = clone(markup);
   if (classes.length) patch.classes = clone(Object.fromEntries(classes));
-  return { position: next.position, patch };
+  return { position: next.position, base: old.position, patch };
 }
 
 function samePageStructure(a: Page, b: Page): boolean {

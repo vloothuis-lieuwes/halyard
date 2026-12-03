@@ -246,15 +246,16 @@ def frame_vectors():
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
     f = lambda name, frame, expect: {"name": name, "op": "apply_frame", "page": p, "frame": frame, "expect": expect}
     write("frame", {"name": "frame", "description": "Applying frames (spec 9).", "cases": [
-        f("patch a block", {"position": "p2", "patch": {"blocks": [alpha2]}},
+        f("patch a block", {"position": "p2", "base": "p1", "patch": {"blocks": [alpha2]}},
           after(lambda x: x["blocks"].__setitem__(0, alpha2))),
-        f("patch markup props", {"position": "p2", "patch": {"markup": [todo2]}},
+        f("patch markup props", {"position": "p2", "base": "p1", "patch": {"markup": [todo2]}},
           after(lambda x: x["markup"].__setitem__(0, todo2))),
-        f("patch adds a class", {"position": "p2", "patch": {"classes": {"c3": {"edit": ["x"]}}}},
+        f("patch adds a class", {"position": "p2", "base": "p1", "patch": {"classes": {"c3": {"edit": ["x"]}}}},
           after(lambda x: x["classes"].__setitem__("c3", {"edit": ["x"]}))),
-        f("unknown block reloads", {"position": "p2", "patch": {"blocks": [card("Z", "Zed")]}}, "reload"),
-        f("structural markup change reloads", {"position": "p2", "patch": {"markup": [moved]}}, "reload"),
+        f("unknown block reloads", {"position": "p2", "base": "p1", "patch": {"blocks": [card("Z", "Zed")]}}, "reload"),
+        f("structural markup change reloads", {"position": "p2", "base": "p1", "patch": {"markup": [moved]}}, "reload"),
         f("reload frame", {"position": "p2", "reload": True}, "reload"),
+        f("patch on another base reloads", {"position": "p2", "base": "p0", "patch": {"blocks": [alpha2]}}, "reload"),
         f("page frame replaces", {"position": "p9", "page": new_page}, new_page),
     ]})
 

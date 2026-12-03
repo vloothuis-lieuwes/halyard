@@ -255,10 +255,11 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		}
 	case s.Field != "":
 		candidates = r.FieldActions(s.Subject, s.Field)
-	case s.Subject != "" && s.Subject != p.Subject:
-		candidates = append(r.BlockActions(s.Subject), r.MarkupActions(s.Subject)...)
 	default:
-		candidates = r.PageActions()
+		candidates = append(r.BlockActions(s.Subject), r.MarkupActions(s.Subject)...)
+		if s.Subject == "" || s.Subject == p.Subject {
+			candidates = append(candidates, r.PageActions()...)
+		}
 	}
 	for _, a := range candidates {
 		if a.ID == s.Action && a.Submit {

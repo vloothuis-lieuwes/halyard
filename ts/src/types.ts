@@ -160,6 +160,7 @@ export interface Outcome {
 /** Brings a page up to date (spec 9). Exactly one of page, patch and reload is set. */
 export interface Frame {
   position: string;
+  base?: string;
   page?: Page;
   patch?: Patch;
   reload?: boolean;

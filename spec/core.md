@@ -408,7 +408,7 @@ treats an unknown code as `invalid`.
 
 ```json
 {"position": "p43", "page": {}}
-{"position": "p43", "patch": {"blocks": [], "markup": [], "classes": {}}}
+{"position": "p43", "base": "p42", "patch": {"blocks": [], "markup": [], "classes": {}}}
 {"position": "p43", "reload": true}
 ```
 
@@ -422,8 +422,10 @@ A frame has exactly one of:
   `start`, `end` or `at`. A server sends `page` for those.
 - `reload`: the client fetches the page again.
 
-A client that receives a patch naming an id it does not have, or a patch
-that would change structure, MUST reload.
+A patch frame carries `base`: the position of the page it was computed
+from. A client whose page has another position MUST reload instead of
+applying the patch. A client that receives a patch naming an id it does not
+have, or a patch that would change structure, MUST reload.
 
 Two values are equal when their JSON values are equal, with an absent
 member equal to an empty list or map. A server computes a frame from the old

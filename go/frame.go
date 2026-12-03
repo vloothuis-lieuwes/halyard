@@ -31,7 +31,7 @@ func ApplyFrame(p *Page, f *Frame) (*Page, error) {
 	switch {
 	case f.Page != nil:
 		return Clone(f.Page), nil
-	case f.Reload || f.Patch == nil:
+	case f.Reload || f.Patch == nil || f.Base != p.Position:
 		return nil, ErrReload
 	}
 	out := Clone(p)
@@ -86,7 +86,7 @@ func Diff(old, new *Page) *Frame {
 			patch.Classes[k] = c
 		}
 	}
-	return &Frame{Position: new.Position, Patch: patch}
+	return &Frame{Position: new.Position, Base: old.Position, Patch: patch}
 }
 
 func samePageStructure(a, b *Page) bool {
