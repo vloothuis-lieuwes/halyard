@@ -19,6 +19,8 @@ public struct HalyardApp: View {
     @State private var shell: Shell?
     @State private var failed = false
     @State private var column = NavigationSplitViewColumn.sidebar
+    /// The sidebar stays visible on wide screens, as in the web layout.
+    @State private var visibility = NavigationSplitViewVisibility.all
     @State private var epoch = 0
     @Environment(\.scenePhase) private var phase
 
@@ -43,7 +45,7 @@ public struct HalyardApp: View {
     public var body: some View {
         if let client {
             let host = Host(client: client, renderers: renderers, navigator: navigator, epoch: epoch)
-            NavigationSplitView(preferredCompactColumn: $column) {
+            NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
                     .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
@@ -69,6 +71,7 @@ public struct HalyardApp: View {
                     ProgressView()
                 }
             }
+            .navigationSplitViewStyle(.balanced)
             .task { await load(client) }
             .onChange(of: navigator.resets) { column = .detail }
             .onChange(of: phase) { _, now in
