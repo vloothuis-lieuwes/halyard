@@ -405,6 +405,113 @@
         }
       }
     },
+    "op": {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "block": {
+          "$ref": "#/$defs/block"
+        },
+        "markup": {
+          "$ref": "#/$defs/markup"
+        },
+        "into": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "insert"
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "required": [
+                  "block"
+                ],
+                "not": {
+                  "required": [
+                    "markup"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "markup"
+                ],
+                "not": {
+                  "required": [
+                    "block"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "remove",
+                  "move"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "id"
+            ]
+          }
+        }
+      ]
+    },
+    "edit": {
+      "type": "object",
+      "properties": {
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/op"
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "markup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/markup"
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/class"
+          }
+        }
+      }
+    },
     "frame": {
       "type": "object",
       "properties": {
@@ -425,6 +532,9 @@
         },
         "gone": {
           "$ref": "#/$defs/problem"
+        },
+        "edit": {
+          "$ref": "#/$defs/edit"
         }
       },
       "oneOf": [
@@ -437,6 +547,11 @@
               {
                 "required": [
                   "patch"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
                 ]
               },
               {
@@ -461,6 +576,40 @@
               {
                 "required": [
                   "page"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
+                  "reload"
+                ]
+              },
+              {
+                "required": [
+                  "gone"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "edit"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "page"
+                ]
+              },
+              {
+                "required": [
+                  "patch"
                 ]
               },
               {
@@ -494,6 +643,11 @@
               },
               {
                 "required": [
+                  "edit"
+                ]
+              },
+              {
+                "required": [
                   "gone"
                 ]
               }
@@ -514,6 +668,11 @@
               {
                 "required": [
                   "patch"
+                ]
+              },
+              {
+                "required": [
+                  "edit"
                 ]
               },
               {

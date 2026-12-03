@@ -17,7 +17,7 @@ list or map equals an empty one.
 | `preconditions` | `page`, `id`, `action` | Field to token. |
 | `fill` | `page`, `action`, `subject`, `target` | The filled `to`, or `null` when the action is hidden. |
 | `apply_frame` | `page`, `frame` | The new page, `"reload"` or `"gone"`. |
-| `diff` | `page`, `new` | `{"kind": "page"}`, or `{"kind": "patch", "blocks", "markup", "classes"}` with ids (classes sorted). |
+| `diff` | `page`, `new`, optional `edit` (`true`: the caps hold `edit@1`) | `{"kind": "page"}`, or `{"kind": "patch", "blocks", "markup", "classes"}` with ids (classes sorted), or `{"kind": "edit", "ops", "blocks", "markup", "classes"}` with the ops in full and ids otherwise. For `patch` and `edit`, applying the frame to `page` must also give `new`. |
 | `move` | `page`, `id`, `target` | The page after an optimistic move. |
 | `set` | `page`, `id`, `field`, `value` | The page after an optimistic set. |
 | `flatten` | `page` | The page after `tree` then flatten. |

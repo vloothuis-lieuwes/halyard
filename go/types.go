@@ -238,13 +238,14 @@ const (
 	Refused = "refused"
 )
 
-// Frame brings a page up to date. Exactly one of Page, Patch, Reload and
-// Gone is set.
+// Frame brings a page up to date. Exactly one of Page, Patch, Edit, Reload
+// and Gone is set.
 type Frame struct {
 	Position string   `json:"position"`
 	Base     string   `json:"base,omitempty"`
 	Page     *Page    `json:"page,omitempty"`
 	Patch    *Patch   `json:"patch,omitempty"`
+	Edit     *Edit    `json:"edit,omitempty"`
 	Reload   bool     `json:"reload,omitempty"`
 	Gone     *Problem `json:"gone,omitempty"`
 }

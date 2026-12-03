@@ -261,6 +261,7 @@ def fill_vectors():
 
 
 def frame_vectors():
+    edit_frames, edit_diffs = edit_vectors()
     p = board()
     p["classes"] = copy.deepcopy(CLASSES)
 
@@ -297,7 +298,7 @@ def frame_vectors():
         f("gone frame", {"position": "p2", "gone": {"code": "forbidden", "detail": "No access."}}, "gone"),
         f("patch on another base reloads", {"position": "p2", "base": "p0", "patch": {"blocks": [alpha2]}}, "reload"),
         f("page frame replaces", {"position": "p9", "page": new_page}, new_page),
-    ]})
+    ] + edit_frames})
 
     d = lambda name, new, expect: {"name": name, "op": "diff", "page": p, "new": new, "expect": expect}
     write("diff", {"name": "diff", "description": "The diff rule (spec 9).", "cases": [
@@ -315,7 +316,7 @@ def frame_vectors():
         d("range change is a page", after(lambda x: x["markup"].__setitem__(0, moved)), {"kind": "page"}),
         d("title change is a page", after(lambda x: x.__setitem__("title", "Other")), {"kind": "page"}),
         d("removed class is a page", after(lambda x: x["classes"].pop("c2")), {"kind": "page"}),
-    ]})
+    ] + edit_diffs})
 
 
 def moved(base, blocks, markup):
@@ -335,6 +336,152 @@ def moved(base, blocks, markup):
         out.append(m)
     x["markup"] = out
     return x
+
+
+def reshape(base, blocks, markup, position=None):
+    """Returns base with blocks (ids or new blocks) and markup given as
+    (id or new entry, parent, range) in order. A range is a (start, end)
+    tuple, an at id, or None."""
+    x = copy.deepcopy(base)
+    by = {bl["id"]: bl for bl in x["blocks"]}
+    x["blocks"] = [copy.deepcopy(b) if isinstance(b, dict) else by[b] for b in blocks]
+    mm = {m["id"]: m for m in x.get("markup", [])}
+    out = []
+    for ref, parent, rng in markup:
+        m = copy.deepcopy(ref) if isinstance(ref, dict) else mm[ref]
+        for k in ("parent", "start", "end", "at"):
+            m.pop(k, None)
+        if parent:
+            m["parent"] = parent
+        if isinstance(rng, tuple):
+            m["start"], m["end"] = rng
+        elif rng:
+            m["at"] = rng
+        out.append(m)
+    if out:
+        x["markup"] = out
+    else:
+        x.pop("markup", None)
+    if position:
+        x["position"] = position
+    return x
+
+
+def edit_vectors():
+    p = board()
+    p["classes"] = copy.deepcopy(CLASSES)
+    s = swim()
+    delta = card("D", "Delta", "c2")
+    review = {"id": "lane:review", "kind": "section@1", "label": "Review", "axis": "column"}
+    beta2 = copy.deepcopy(p["blocks"][1])
+    beta2["label"] = "Beta 2"
+    done1 = lane("lane:done", "Done", "B")
+    done1["props"] = {"count": 1}
+    ed = lambda *ops, **kw: dict({"ops": list(ops)}, **kw)
+    fr = lambda edit, base="p1": {"position": "p2", "base": base, "edit": edit}
+    f = lambda name, edit, expect, page=p, base="p1": {
+        "name": name, "op": "apply_frame", "page": page, "frame": fr(edit, base), "expect": expect}
+    ins = lambda into=None, after=None, **node: dict({"op": "insert", **node},
+                                                     **({"into": into} if into else {}), **({"after": after} if after else {}))
+    mv = lambda id, into=None, after=None: dict({"op": "move", "id": id},
+                                               **({"into": into} if into else {}), **({"after": after} if after else {}))
+    rm = lambda id: {"op": "remove", "id": id}
+    r = lambda *a, **kw: reshape(*a, position="p2", **kw)
+    review_with_start = dict(review, start="A", end="A", parent="lane:todo")
+    frames = [
+        f("edit inserts a block after another", ed(ins("lane:todo", "B", block=delta)),
+          r(p, ["A", "B", delta, "C"], [("lane:todo", None, ("A", "D")), ("lane:doing", None, ("C", "C")), ("lane:done", None, None)])),
+        f("edit inserts a block into empty markup", ed(ins("lane:done", block=delta)),
+          r(p, ["A", "B", "C", delta], [("lane:todo", None, ("A", "B")), ("lane:doing", None, ("C", "C")), ("lane:done", None, ("D", "D"))])),
+        f("edit inserts markup; its structure is ignored", ed(ins(after="lane:doing", markup=review_with_start)),
+          r(p, ["A", "B", "C"], [("lane:todo", None, ("A", "B")), ("lane:doing", None, ("C", "C")), (review, None, None), ("lane:done", None, None)])),
+        f("edit removes a block", ed(rm("C")),
+          r(p, ["A", "B"], [("lane:todo", None, ("A", "B")), ("lane:doing", None, None), ("lane:done", None, None)])),
+        f("edit removes markup with its subtree", ed(rm("lane:todo")),
+          r(p, ["C"], [("lane:doing", None, ("C", "C")), ("lane:done", None, None)])),
+        f("edit moves a block into markup", ed(mv("B", "lane:done")),
+          r(p, ["A", "C", "B"], [("lane:todo", None, ("A", "A")), ("lane:doing", None, ("C", "C")), ("lane:done", None, ("B", "B"))])),
+        f("edit moves empty markup first; it gets at", ed(mv("lane:done")),
+          r(p, ["A", "B", "C"], [("lane:done", None, "A"), ("lane:todo", None, ("A", "B")), ("lane:doing", None, ("C", "C"))])),
+        f("edit moves a block after a sibling", ed(mv("A", "lane:todo", "B")),
+          r(p, ["B", "A", "C"], [("lane:todo", None, ("B", "A")), ("lane:doing", None, ("C", "C")), ("lane:done", None, None)])),
+        f("edit ops apply in order", ed(ins(markup=review), mv("C", "lane:review")),
+          r(p, ["C", "A", "B"], [(review, None, ("C", "C")), ("lane:todo", None, ("A", "B")), ("lane:doing", None, None), ("lane:done", None, None)])),
+        f("edit replaces blocks after the ops", ed(mv("B", "lane:done"), blocks=[beta2]),
+          r(p, ["A", "C", beta2], [("lane:todo", None, ("A", "A")), ("lane:doing", None, ("C", "C")), ("lane:done", None, ("B", "B"))])),
+        f("edit replaces markup with the flattened structure", ed(mv("B", "lane:done"), markup=[done1], classes={"c3": {}}),
+          dict(r(p, ["A", "C", "B"], [("lane:todo", None, ("A", "A")), ("lane:doing", None, ("C", "C")), (done1, None, ("B", "B"))]),
+               classes=dict(CLASSES, c3={}))),
+        f("edit moves markup into another parent", ed(mv("lane:low:done", "group:high", "lane:high:done")),
+          r(s, ["A", "B", "C", "D"], [
+              ("group:high", None, ("A", "B")), ("lane:high:todo", "group:high", ("A", "A")), ("lane:high:doing", "group:high", "B"),
+              ("lane:high:done", "group:high", ("B", "B")), ("lane:low:done", "group:high", None),
+              ("group:low", None, ("C", "D")), ("lane:low:todo", "group:low", "C"), ("lane:low:doing", "group:low", ("C", "D"))]),
+          page=s),
+        f("edit markup with another structure reloads", ed(mv("B", "lane:done"), markup=[lane("lane:done", "Done")]), "reload"),
+        f("edit with an unknown op reloads", ed({"op": "split", "id": "A"}), "reload"),
+        f("edit inserting an id on the page reloads", ed(ins("lane:done", block=card("C", "Again"))), "reload"),
+        f("edit inserting both a block and markup reloads", ed(ins("lane:done", block=delta, markup=review)), "reload"),
+        f("edit inserting into unknown markup reloads", ed(ins("lane:nope", block=delta)), "reload"),
+        f("edit removing an unknown id reloads", ed(rm("Z")), "reload"),
+        f("edit moving into a block reloads", ed(mv("B", "A")), "reload"),
+        f("edit with after outside into reloads", ed(mv("B", "lane:done", "A")), "reload"),
+        f("edit moving after itself reloads", ed(mv("A", "lane:todo", "A")), "reload"),
+        f("edit moving markup into its own subtree reloads", ed(mv("group:high", "lane:high:todo")), "reload", page=s),
+        f("edit replacing a removed block reloads", ed(rm("B"), blocks=[beta2]), "reload"),
+        f("edit on another base reloads", ed(mv("B", "lane:done")), "reload", base="p0"),
+        f("edit that does not decode reloads", {"ops": "x"}, "reload"),
+    ]
+
+    d = lambda name, new, expect, edit=True: dict(
+        {"name": name, "op": "diff", "page": p if new.get("path") == p["path"] else s, "new": new, "expect": expect},
+        **({"edit": True} if edit else {}))
+    E = lambda *ops, blocks=(), markup=(): {"kind": "edit", "ops": list(ops), "blocks": list(blocks), "markup": list(markup), "classes": []}
+    n = lambda *a: reshape(*a, position="p2")
+    moved_b = n(p, ["A", "C", "B"], [("lane:todo", None, ("A", "A")), ("lane:doing", None, ("C", "C")), ("lane:done", None, ("B", "B"))])
+    alpha_low = copy.deepcopy(p["blocks"][0])
+    alpha_low["props"]["fields"][0]["value"] = "low"
+    titled = copy.deepcopy(moved_b)
+    titled["title"] = "Other"
+    unflat = copy.deepcopy(moved_b)
+    unflat["markup"].reverse()
+    kind_change = n(p, ["A", "B"], [("lane:todo", None, ("A", "B")), ("lane:doing", None, None), ("lane:done", None, None),
+                                     (lane("C", "Gamma lane"), None, None)])
+    diffs = [
+        d("edit moves a block", moved_b, E(mv("B", "lane:done"))),
+        d("edit moves the top block and replaces it",
+          n(p, ["B", "C", alpha_low], [("lane:todo", None, ("B", "B")), ("lane:doing", None, ("C", "C")), ("lane:done", None, ("A", "A"))]),
+          E(mv("A", "lane:done"), blocks=["A"])),
+        d("edit inserts a block", n(p, ["A", "B", delta, "C"], [("lane:todo", None, ("A", "D")), ("lane:doing", None, ("C", "C")), ("lane:done", None, None)]),
+          E(ins("lane:todo", "B", block=delta))),
+        d("edit removes a block", n(p, ["B", "C"], [("lane:todo", None, ("B", "B")), ("lane:doing", None, ("C", "C")), ("lane:done", None, None)]),
+          E(rm("A"))),
+        d("edit inserts markup", n(p, ["A", "B", "C"], [("lane:todo", None, ("A", "B")), ("lane:doing", None, ("C", "C")), (review, None, None), ("lane:done", None, None)]),
+          E(ins(after="lane:doing", markup=review))),
+        d("edit removes markup with its blocks", n(p, ["C"], [("lane:doing", None, ("C", "C")), ("lane:done", None, None)]),
+          E(rm("lane:todo"))),
+        d("edit moves markup into another parent",
+          n(s, ["A", "B", "C", "D"], [
+              ("group:high", None, ("A", "B")), ("lane:high:todo", "group:high", ("A", "A")), ("lane:high:doing", "group:high", "B"),
+              ("lane:high:done", "group:high", ("B", "B")), ("lane:low:done", "group:high", None),
+              ("group:low", None, ("C", "D")), ("lane:low:todo", "group:low", "C"), ("lane:low:doing", "group:low", ("C", "D"))]),
+          E(mv("lane:low:done", "group:high", "lane:high:done"))),
+        d("edit unwraps a group",
+          n(s, ["A", "B", "C", "D"], [
+              ("group:high", None, ("A", "B")), ("lane:high:todo", "group:high", ("A", "A")), ("lane:high:doing", "group:high", "B"),
+              ("lane:high:done", "group:high", ("B", "B")), ("lane:low:todo", None, "C"), ("lane:low:doing", None, ("C", "D")),
+              ("lane:low:done", None, None)]),
+          E(mv("lane:low:todo", after="group:high"), mv("lane:low:doing", after="lane:low:todo"),
+            mv("lane:low:done", after="lane:low:doing"), rm("group:low"))),
+        d("unchanged structure is still a patch", reshape(p, ["A", "B", "C"], [("lane:todo", None, ("A", "B")), ("lane:doing", None, ("C", "C")), ("lane:done", None, None)], position="p2"),
+          {"kind": "patch", "blocks": [], "markup": [], "classes": []}),
+        d("move without edit@1 is a page", moved_b, {"kind": "page"}, edit=False),
+        d("move with a title change is a page", titled, {"kind": "page"}),
+        d("page not in flattened form is a page", unflat, {"kind": "page"}),
+        d("id that changes kind is a page", kind_change, {"kind": "page"}),
+        d("invalid new page is a page", dict(copy.deepcopy(p), blocks=list(reversed(p["blocks"])), position="p2"), {"kind": "page"}),
+    ]
+    return frames, diffs
 
 
 def optimistic_vectors():
