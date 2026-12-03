@@ -15,12 +15,8 @@ func (m *model) syncSide() {
 	if top == nil || top.snap.Page == nil {
 		return
 	}
-	path := top.snap.Page.Side
-	if path == "" && m.shell != nil {
-		path = m.shell.Side
-	}
-	if path != "" && (!halyard.ValidPath(path) || strings.Contains(path, "#")) {
-		m.r.log.Warn("side path dropped")
+	path := halyard.SidePath(top.snap.Page, m.shell)
+	if strings.Contains(path, "#") {
 		path = ""
 	}
 	if path == m.sidePath {

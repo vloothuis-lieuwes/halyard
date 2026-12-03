@@ -3,20 +3,19 @@ package tui
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
-// maxSubjects is the most blocks a bulk submit names (spec 6.8).
-const maxSubjects = 500
-
 // findBulk reports whether the page has a bulk action (spec 6.8).
 func findBulk(pv *pageView) bool {
-	return slices.ContainsFunc(pv.page.Actions, func(a halyard.Action) bool {
-		return a.Many && a.Submit && a.Scope.Level == halyard.LevelBlock
-	})
+	for i := range pv.page.Actions {
+		if halyard.IsBulk(&pv.page.Actions[i]) {
+			return true
+		}
+	}
+	return false
 }
 
 // hasBulk reports whether the page has a bulk action.
@@ -37,8 +36,8 @@ func (m *model) toggleMark(pv *pageView) {
 	switch {
 	case pv.marked[r.block.ID]:
 		delete(pv.marked, r.block.ID)
-	case len(pv.marked) >= maxSubjects:
-		m.setError(fmt.Sprintf("At most %d can be selected.", maxSubjects))
+	case len(pv.marked) >= halyard.MaxSubjects:
+		m.setError(fmt.Sprintf("At most %d can be selected.", halyard.MaxSubjects))
 		return
 	default:
 		pv.marked[r.block.ID] = true
@@ -67,20 +66,7 @@ func (m *model) bulkMenu(pv *pageView) {
 		return
 	}
 	var items []menuItem
-	for _, a := range pv.res.BlockActions(ids[0]) {
-		if !a.Many || !a.Submit {
-			continue
-		}
-		all := true
-		for _, id := range ids[1:] {
-			if !slices.ContainsFunc(pv.res.BlockActions(id), func(x *halyard.Action) bool { return x.ID == a.ID }) {
-				all = false
-				break
-			}
-		}
-		if !all {
-			continue
-		}
+	for _, a := range pv.res.BulkActions(ids) {
 		it := m.itemFor(pv, a, "")
 		it.label = fmt.Sprintf("%s (%d)", a.Label, len(ids))
 		it.run = func(m *model) tea.Cmd { return m.askBulk(pv, a, ids) }

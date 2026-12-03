@@ -2,7 +2,6 @@ package tui
 
 import (
 	"slices"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -18,24 +17,9 @@ type relationMsg struct {
 	err     error
 }
 
-// relationPath builds the path that lists the choices of a relation input
-// for the text q: the source with q as query `q`, as for a query form with
-// one text input (spec 6.5.2). Empty text adds no query.
-func relationPath(source, q string) (string, bool) {
-	if q == "" {
-		return source, true
-	}
-	sep := "?"
-	if strings.Contains(source, "?") {
-		sep = "&"
-	}
-	p := source + sep + "q=" + halyard.Escape(q)
-	return p, len(p) <= halyard.MaxPath
-}
-
 // fetchRelation fetches the choices of relation input fd for the text q.
 func (m *model) fetchRelation(fd *field, q string, seq int) tea.Cmd {
-	path, ok := relationPath(fd.in.Source, q)
+	path, ok := halyard.RelationPath(fd.in.Source, q)
 	if !ok {
 		return nil
 	}
@@ -95,7 +79,7 @@ func (m *model) uploadAll(f *form, files map[string]string, values map[string]an
 			out[k] = v
 		}
 		for name, path := range files {
-			id, err := m.xfer.upload(m.ctx, path)
+			id, err := m.xfer.upload(m.ctx, m.c, path)
 			if err != nil {
 				return uploadedMsg{form: f, name: name, err: err}
 			}

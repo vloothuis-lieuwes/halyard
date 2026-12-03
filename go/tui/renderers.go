@@ -121,17 +121,11 @@ func (r *Renderers) Remove(name string) {
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Core features the app supports, claimed in its caps (spec 18.2).
-const (
-	SideCap   = "side@1"
-	ManyCap   = "many@1"
-	UploadCap = "upload@1"
-)
-
 // Caps returns the registered types and lenses, plus [halyard.EditCap]
-// (the session applies edit frames), [SideCap], [ManyCap] and [UploadCap].
+// (the session applies edit frames), and the core features the app
+// supports: side pages, bulk actions and uploads.
 func (r *Renderers) Caps() manifest.Caps {
-	names := []string{halyard.EditCap, SideCap, ManyCap, UploadCap}
+	names := []string{halyard.EditCap, halyard.SideCap, halyard.ManyCap, halyard.UploadCap}
 	for n := range r.lenses {
 		names = append(names, n)
 	}

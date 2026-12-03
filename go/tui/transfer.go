@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -84,8 +83,9 @@ func expand(p string) string {
 	return p
 }
 
-// upload sends the local file at path and returns the upload id.
-func (t *transfer) upload(ctx context.Context, path string) (string, error) {
+// upload sends the local file at path through c (spec 11.1) and returns
+// the upload id.
+func (t *transfer) upload(ctx context.Context, c *client.Client, path string) (string, error) {
 	f, err := os.Open(expand(path))
 	if err != nil {
 		return "", err
@@ -101,41 +101,7 @@ func (t *transfer) upload(ctx context.Context, path string) (string, error) {
 	if st.Size() > maxUpload {
 		return "", errTooLarge
 	}
-	pr, pw := io.Pipe()
-	mw := multipart.NewWriter(pw)
-	go func() {
-		part, err := mw.CreateFormFile("file", filepath.Base(f.Name()))
-		if err == nil {
-			_, err = io.Copy(part, io.LimitReader(f, maxUpload))
-		}
-		if err == nil {
-			err = mw.Close()
-		}
-		pw.CloseWithError(err)
-	}()
-	req, err := t.request(ctx, http.MethodPost, "/upload", pr)
-	if err != nil {
-		pr.Close()
-		return "", err
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Halyard-Upload", "1")
-	res, err := t.hc.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", problemOf(res)
-	}
-	var out struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&out); err != nil || out.ID == "" || len(out.ID) > 512 {
-		return "", errors.New("tui: bad upload answer")
-	}
-	return out.ID, nil
+	return c.Upload(ctx, filepath.Base(f.Name()), "", io.LimitReader(f, maxUpload))
 }
 
 // download saves the file at path, under the server base, to dst. It never

@@ -105,8 +105,11 @@ if Code.ensure_loaded?(Plug) do
     defp handle(:manifests, conn, o), do: raw(conn, o.manifests_json)
 
     defp handle(:shell, conn, o) do
-      case call_provider(o, :shell, [conn]) do
-        {:ok, shell} -> json(conn, 200, shell)
+      with {:ok, q} <- query(conn),
+           {:ok, caps} <- caps(q),
+           {:ok, shell} <- call_provider(o, :shell, [conn]) do
+        json(conn, 200, Halyard.Fallback.shell(shell, caps))
+      else
         err -> fail(conn, err)
       end
     end
@@ -310,24 +313,21 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    # Gets a page from the provider. For a client without the nav@1 cap it
-    # applies the navigation fallback (spec 10.1).
+    # Gets a page from the provider and leaves out what the caps do not
+    # allow: navigation (spec 10.1), side (10.2), bulk actions (6.8) and
+    # file inputs (6.5.2).
     defp build(conn, o, path, caps) do
       case call_provider(o, :page, [conn, path, caps]) do
-        {:ok, %Page{} = p} ->
-          if Caps.has?(caps, Halyard.Nav.cap()),
-            do: {:ok, p},
-            else: {:ok, Halyard.Nav.fallback_page(p)}
-
-        other ->
-          other
+        {:ok, %Page{} = p} -> {:ok, Halyard.Fallback.page(p, caps)}
+        other -> other
       end
     end
 
     defp nav_fallback(out, caps) do
-      if Caps.has?(caps, Halyard.Nav.cap()),
-        do: out,
-        else: %{Halyard.Nav.fallback_outcome(out) | frame: Halyard.Nav.fallback_frame(out.frame)}
+      out =
+        if Caps.has?(caps, Halyard.Nav.cap()), do: out, else: Halyard.Nav.fallback_outcome(out)
+
+      %{out | frame: Halyard.Fallback.frame(out.frame, caps)}
     end
 
     defp call_provider(o, fun, args) do
