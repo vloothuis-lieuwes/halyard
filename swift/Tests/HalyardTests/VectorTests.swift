@@ -123,6 +123,13 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         }
     case "parse_query":
         return .array(parseQuery(c.text("path")).map { .array([.string($0.name), .string($0.value)]) })
+    case "fill_until":
+        return try resolver().fillUntil(action(), subject: c.id("subject"), target: c.id("target")).map { .string($0) } ?? .null
+    case "navigate":
+        return .of(navigate(try c.get("stack"), try c.get("nav"), home: c.text("home")))
+    case "screens": return .of(screens(try c.get("submit")))
+    case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
+    case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:

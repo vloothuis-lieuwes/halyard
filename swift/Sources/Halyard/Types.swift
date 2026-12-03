@@ -130,6 +130,12 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var touches: [ID]?
     public var optimistic: String?
     public var to: String?
+    /// How to open `to` (spec 10.1). Absent or unknown: `drill`.
+    public var intent: String?
+    /// The action dismisses the current screen (spec 10.1).
+    public var dismiss: Bool?
+    /// With `dismiss`: the path to go back to. Takes placeholders.
+    public var until: String?
     public var submit: Bool?
     public var props: Props?
 
@@ -213,6 +219,8 @@ public struct Submit: Codable, Equatable, Sendable {
     public var field: ID?
     public var values: [String: JSONValue]?
     public var preconditions: [ID: String]?
+    /// The client's stack, oldest first (spec 10.1). Kept raw: see `screens`.
+    public var stack: JSONValue?
 
     public init(path: String, position: String, action: ID) {
         self.path = path
@@ -228,6 +236,12 @@ public struct Outcome: Codable, Equatable, Sendable {
     public var warnings: [Problem]?
     public var frame: Frame?
     public var to: String?
+    /// How to open `to` (spec 10.1).
+    public var intent: String?
+    /// Dismiss the screen the submit came from (spec 10.1).
+    public var dismiss: Bool?
+    /// With `dismiss`: the path to go back to.
+    public var until: String?
     /// A block or markup id to select after applying `frame`.
     public var focus: ID?
 

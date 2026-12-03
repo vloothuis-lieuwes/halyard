@@ -74,6 +74,7 @@ public struct Resolver: Sendable {
     }
 
     private func usable(_ a: Action, _ subject: ID, _ target: ID = "") -> Bool {
+        if !(a.until ?? "").isEmpty, fillUntil(a, subject: subject, target: target) == nil { return false }
         if (a.to ?? "").isEmpty { return true }
         guard let filled = fill(a, subject: subject, target: target) else { return false }
         return !isQueryForm(a) || queryOK(a, filled)
@@ -147,8 +148,17 @@ public struct Resolver: Sendable {
 
     /// Resolves the placeholders of `a.to` (spec 6.6). Nil when a placeholder has no value.
     public func fill(_ a: Action, subject: ID, target: ID = "") -> String? {
+        fillPath(a.to ?? "", subject, target)
+    }
+
+    /// Resolves the placeholders of `a.until` as `fill` does for `to` (spec 6.6, 10.1).
+    public func fillUntil(_ a: Action, subject: ID, target: ID = "") -> String? {
+        fillPath(a.until ?? "", subject, target)
+    }
+
+    private func fillPath(_ template: String, _ subject: ID, _ target: ID) -> String? {
         var out = ""
-        var rest = (a.to ?? "")[...]
+        var rest = template[...]
         while let open = rest.unicodeScalars.firstIndex(of: "{") {
             let after = rest.unicodeScalars.index(after: open)
             guard let close = rest.unicodeScalars[after...].firstIndex(where: { $0 == "{" || $0 == "}" }) else { break }
