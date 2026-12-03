@@ -271,6 +271,15 @@ defmodule Halyard.VectorsTest do
     Nav.fallback_action(a)
   end
 
+  defp run(%{"op" => "fallback"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+
+    case Halyard.Fallback.page(catalog(c), caps, page(c), strict: c["strict"] == true) do
+      {:ok, p} -> p
+      {:error, :fallback} -> "error"
+    end
+  end
+
   defp page(c) do
     {:ok, p} = Page.from_map(c["page"])
     p

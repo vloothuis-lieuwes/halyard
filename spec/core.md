@@ -1203,7 +1203,9 @@ and no manifest uses the names `edit` or `nav`.
 - A page MUST contain only types that are in the caps or in the baseline:
   block types, markup kinds, link kinds, the lens and decorations.
 - When the server has several major versions of a type, it sends the
-  highest one in the caps.
+  highest one in the caps. A server MAY build a page in newer types and
+  derive the types it sends from the manifests' `fallback` entries
+  (`manifest.md` section 6). The type a fallback route reaches conforms.
 - Every lens draws the baseline types too. A server MAY mix baseline types
   into a page with any lens.
 - A server that falls back to the baseline for a type MUST carry anything
