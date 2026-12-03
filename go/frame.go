@@ -7,6 +7,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/sourcehaven-bv/halyard/go/baseline"
+	"github.com/sourcehaven-bv/halyard/go/manifest"
 )
 
 // ErrReload means the client must fetch the page again.
@@ -149,72 +152,143 @@ func OptimisticMove(p *Page, id, target string) (*Page, error) {
 	return Clone(out), nil
 }
 
-// OptimisticSet sets field of block id to value (spec 6.7).
-func OptimisticSet(p *Page, id, field, value string) (*Page, error) {
+// FieldList is the manifest type of a field list (spec 6.7).
+const FieldList = "list<halyard.field>"
+
+// PropTypes returns the manifest types of a block type's props, with struct
+// names qualified by vocabulary. ok is false when the client does not know
+// the type. [manifest.Catalog.PropTypes] fits.
+type PropTypes func(blockType string) (types map[string]string, ok bool)
+
+func orBaseline(types PropTypes) PropTypes {
+	if types == nil {
+		return manifest.BaselineCatalog().PropTypes
+	}
+	return types
+}
+
+// OptimisticSet sets the value of field in every field list of block id
+// (spec 6.7). A nil types knows the baseline only.
+func OptimisticSet(p *Page, types PropTypes, id, field, value string) (*Page, error) {
 	out := Clone(p)
 	i := slices.IndexFunc(out.Blocks, func(b Block) bool { return b.ID == id })
 	if i < 0 {
 		return nil, fmt.Errorf("halyard: set %s: no block", id)
 	}
-	fields, _ := out.Blocks[i].Props["fields"].([]any)
-	for _, f := range fields {
-		if m, ok := f.(map[string]any); ok && m["field"] == field {
-			m["value"] = value
-			return out, nil
-		}
+	lists, ok := fieldLists(orBaseline(types), &out.Blocks[i])
+	if !ok || setFields(lists, map[string]any{field: value}) == 0 {
+		return nil, fmt.Errorf("halyard: set %s: no field %s", id, field)
 	}
-	return nil, fmt.Errorf("halyard: set %s: no field %s", id, field)
+	return out, nil
 }
 
-// Outline renders the page's canonical outline (spec 13).
+func fieldLists(types PropTypes, b *Block) ([][]any, bool) {
+	props, ok := types(b.Type)
+	if !ok {
+		return nil, false
+	}
+	var out [][]any
+	for _, name := range slices.Sorted(maps.Keys(props)) {
+		if props[name] != FieldList {
+			continue
+		}
+		if list, isList := b.Props[name].([]any); isList {
+			out = append(out, list)
+		}
+	}
+	return out, true
+}
+
+func setFields(lists [][]any, values map[string]any) int {
+	n := 0
+	for _, list := range lists {
+		for _, f := range list {
+			m, ok := f.(map[string]any)
+			key, _ := m["field"].(string)
+			if v, has := values[key]; ok && has && key != "" {
+				m["value"] = valueText(v)
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Outline renders the page's canonical outline over the baseline (spec 13).
 func Outline(p *Page) (string, error) {
 	root, err := Tree(p)
 	if err != nil {
 		return "", err
 	}
 	var sb strings.Builder
-	var walk func(n *Node, depth int)
-	walk = func(n *Node, depth int) {
-		ind := strings.Repeat("  ", depth)
-		for _, c := range n.Children {
-			if c.Markup != nil {
-				sb.WriteString(ind + "# " + orID(c.Markup.Props.Title(), c.Markup.ID) + "\n")
-				walk(c, depth+1)
-				continue
-			}
-			b := c.Block
-			sb.WriteString(ind + "- " + orID(b.Props.Title(), b.ID) + "\n")
-			for _, f := range b.Props.Fields() {
-				if f.Value != "" {
-					sb.WriteString(ind + "  " + f.Label + ": " + f.Value + "\n")
-				}
-			}
-			if t := b.Props.Text(); t != "" {
-				sb.WriteString(ind + "  > " + t + "\n")
-			}
-		}
-	}
-	walk(root, 0)
-	titles := map[string]string{}
-	for _, b := range p.Blocks {
-		titles[b.ID] = orID(b.Props.Title(), b.ID)
-	}
-	for _, l := range p.Links {
-		from, ok1 := titles[l.From]
-		to, ok2 := titles[l.To]
-		if ok1 && ok2 {
-			sb.WriteString("link " + l.Kind + ": " + from + " -> " + to + "\n")
-		}
-	}
+	writeNodes(&sb, root, 0)
+	writeLinks(&sb, p)
 	for _, w := range p.Warnings {
 		sb.WriteString("warning " + w.Code + ": " + w.Detail + "\n")
 	}
 	return sb.String(), nil
 }
 
-func orID(title, id string) string {
-	if title != "" {
-		return title
+func writeNodes(sb *strings.Builder, n *Node, depth int) {
+	ind := strings.Repeat("  ", depth)
+	for _, c := range n.Children {
+		if c.Markup == nil {
+			writeBlock(sb, c.Block, ind)
+			continue
+		}
+		if manifest.SameType(c.Markup.Kind, baseline.TypeSectionV1) {
+			sb.WriteString(ind + "# " + c.Markup.Name() + "\n")
+		} else {
+			sb.WriteString(ind + "# ! " + manifest.Canonical(c.Markup.Kind) + ": " + c.Markup.Name() + "\n")
+		}
+		writeNodes(sb, c, depth+1)
+	}
+}
+
+func writeBlock(sb *strings.Builder, b *Block, ind string) {
+	var e baseline.EntryV1
+	ok := manifest.SameType(b.Type, baseline.TypeEntryV1)
+	if ok {
+		e, _, ok = baseline.DecodeEntryV1(b.Props)
+	}
+	if !ok {
+		sb.WriteString(ind + "- ! " + manifest.Canonical(b.Type) + ": " + b.Name() + "\n")
+		return
+	}
+	sb.WriteString(ind + "- " + b.Name() + "\n")
+	for _, f := range e.Fields {
+		if f.Value != "" {
+			sb.WriteString(ind + "  " + f.Label + ": " + f.Value + "\n")
+		}
+	}
+	if e.Text != "" {
+		sb.WriteString(ind + "  > " + e.Text + "\n")
+	}
+}
+
+func writeLinks(sb *strings.Builder, p *Page) {
+	names := map[string]string{}
+	for i := range p.Blocks {
+		names[p.Blocks[i].ID] = p.Blocks[i].Name()
+	}
+	for i := range p.Links {
+		l := &p.Links[i]
+		from, ok1 := names[l.From]
+		to, ok2 := names[l.To]
+		if !ok1 || !ok2 {
+			continue
+		}
+		head := "link " + l.Name()
+		if !manifest.SameType(l.Kind, baseline.TypeRelatedV1) {
+			head = "link ! " + manifest.Canonical(l.Kind)
+		}
+		sb.WriteString(head + ": " + from + " -> " + to + "\n")
+	}
+}
+
+func orID(label, id string) string {
+	if label != "" {
+		return label
 	}
 	return id
 }
@@ -223,9 +297,10 @@ func orID(title, id string) string {
 var ErrGone = errors.New("halyard: page gone")
 
 // Optimistic returns the page with the optimistic change of submit s (spec
-// 6.7). ok is false when the action has no known optimistic kind or the
-// change does not apply to the page.
-func Optimistic(p *Page, s *Submit) (out *Page, ok bool) {
+// 6.7). ok is false when the action has no known optimistic kind, the subject
+// block's type is unknown to types, or the change does not apply to the page.
+// A nil types knows the baseline only.
+func Optimistic(p *Page, s *Submit, types PropTypes) (out *Page, ok bool) {
 	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action })
 	if i < 0 {
 		return nil, false
@@ -236,12 +311,12 @@ func Optimistic(p *Page, s *Submit) (out *Page, ok bool) {
 		np, err := OptimisticMove(p, s.Subject, s.Target)
 		return np, err == nil
 	case "set":
-		return optimisticSetValues(p, &a, s)
+		return optimisticSetValues(p, &a, s, orBaseline(types))
 	}
 	return nil, false
 }
 
-func optimisticSetValues(p *Page, a *Action, s *Submit) (*Page, bool) {
+func optimisticSetValues(p *Page, a *Action, s *Submit, types PropTypes) (*Page, bool) {
 	values := s.Values
 	if a.Scope.Level == LevelField {
 		field := s.Field
@@ -259,17 +334,11 @@ func optimisticSetValues(p *Page, a *Action, s *Submit) (*Page, bool) {
 	if i < 0 {
 		return nil, false
 	}
-	fields, _ := out.Blocks[i].Props["fields"].([]any)
-	for _, f := range fields {
-		m, ok := f.(map[string]any)
-		if !ok {
-			continue
-		}
-		key, _ := m["field"].(string)
-		if v, ok := values[key]; ok && key != "" {
-			m["value"] = valueText(v)
-		}
+	lists, ok := fieldLists(types, &out.Blocks[i])
+	if !ok {
+		return nil, false
 	}
+	setFields(lists, values)
 	return out, true
 }
 
@@ -287,10 +356,10 @@ func valueText(v any) string {
 // Display returns the page shown to the user: the confirmed page with each
 // pending submit's optimistic change applied in order (spec 7.3). Changes
 // that do not apply are skipped.
-func Display(confirmed *Page, pending []Submit) *Page {
+func Display(confirmed *Page, pending []Submit, types PropTypes) *Page {
 	cur := confirmed
 	for i := range pending {
-		if np, ok := Optimistic(cur, &pending[i]); ok {
+		if np, ok := Optimistic(cur, &pending[i], types); ok {
 			cur = np
 		}
 	}

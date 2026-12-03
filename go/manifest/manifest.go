@@ -1,0 +1,181 @@
+// Package manifest implements Halyard vocabulary manifests (spec/manifest.md):
+// parsing and validation, tolerant decoding of props, catalogs, caps and the
+// compatibility check.
+package manifest
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sync"
+)
+
+// FormatVersion is the manifest format this package reads.
+const FormatVersion = 1
+
+// BaselineVocabulary is the name of the baseline vocabulary.
+const BaselineVocabulary = "halyard"
+
+// Kind is the kind of a type: block, markup, link or lens.
+type Kind string
+
+// Kinds of types.
+const (
+	KindBlock  Kind = "block"
+	KindMarkup Kind = "markup"
+	KindLink   Kind = "link"
+	KindLens   Kind = "lens"
+)
+
+// Kinds lists every kind in catalog order.
+var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens}
+
+// Manifest describes one vocabulary.
+type Manifest struct {
+	HalyardManifest int                `json:"halyardManifest"`
+	Vocabulary      string             `json:"vocabulary"`
+	Doc             string             `json:"doc,omitempty"`
+	Structs         map[string]*Struct `json:"structs,omitempty"`
+	Blocks          map[string]*Type   `json:"blocks,omitempty"`
+	Markup          map[string]*Type   `json:"markup,omitempty"`
+	Links           map[string]*Type   `json:"links,omitempty"`
+	Lenses          map[string]*Type   `json:"lenses,omitempty"`
+}
+
+// Struct is a named record type.
+type Struct struct {
+	Doc      string             `json:"doc,omitempty"`
+	Members  map[string]*Member `json:"members,omitempty"`
+	Reserved []string           `json:"reserved,omitempty"`
+}
+
+// Type is a block type, markup kind, link kind or lens.
+type Type struct {
+	Doc      string             `json:"doc,omitempty"`
+	Props    map[string]*Member `json:"props,omitempty"`
+	Reserved []string           `json:"reserved,omitempty"`
+	Blocks   []string           `json:"blocks,omitempty"`
+	Markup   []string           `json:"markup,omitempty"`
+	Links    []string           `json:"links,omitempty"`
+}
+
+// Member is one prop of a type or one member of a struct.
+type Member struct {
+	Type    string          `json:"type"`
+	Role    string          `json:"role,omitempty"`
+	Default json.RawMessage `json:"default,omitempty"`
+	Values  []string        `json:"values,omitempty"`
+	Doc     string          `json:"doc,omitempty"`
+}
+
+// RoleCore marks a required member without a default.
+const RoleCore = "core"
+
+// Core reports whether the member is core.
+func (m *Member) Core() bool { return m.Role == RoleCore }
+
+// Parse reads and validates a manifest. Unknown members are errors.
+func Parse(data []byte) (*Manifest, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var m Manifest
+	if err := dec.Decode(&m); err != nil {
+		return nil, fmt.Errorf("manifest: %w", err)
+	}
+	if err := m.Validate(); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// MustParse is Parse that panics on error, for generated code.
+func MustParse(data []byte) *Manifest {
+	m, err := Parse(data)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// JSON returns the canonical JSON of the manifest: compact, keys sorted.
+func (m *Manifest) JSON() ([]byte, error) {
+	return json.Marshal(m)
+}
+
+// TypesOf returns the types of one kind.
+func (m *Manifest) TypesOf(k Kind) map[string]*Type {
+	switch k {
+	case KindBlock:
+		return m.Blocks
+	case KindMarkup:
+		return m.Markup
+	case KindLink:
+		return m.Links
+	case KindLens:
+		return m.Lenses
+	}
+	return nil
+}
+
+// Type returns the type of kind k named name, in any type-name form.
+func (m *Manifest) Type(k Kind, name string) (*Type, bool) {
+	t, ok := m.TypesOf(k)[Canonical(name)]
+	return t, ok
+}
+
+// Names returns every type name of the manifest in catalog order.
+func (m *Manifest) Names() []TypeRef {
+	var out []TypeRef
+	for _, k := range Kinds {
+		for _, n := range sortedKeys(m.TypesOf(k)) {
+			out = append(out, TypeRef{Kind: k, Name: n})
+		}
+	}
+	return out
+}
+
+// TypeRef names one type of a catalog.
+type TypeRef struct {
+	Kind Kind   `json:"kind"`
+	Name string `json:"name"`
+}
+
+//go:embed halyard.json
+var baselineJSON []byte
+
+var (
+	baselineOnce sync.Once
+	baselineM    *Manifest
+)
+
+// Baseline returns the baseline vocabulary (core spec 17). Callers must not
+// change it.
+func Baseline() *Manifest {
+	baselineOnce.Do(func() { baselineM = MustParse(baselineJSON) })
+	return baselineM
+}
+
+// BaselineJSON returns the baseline manifest file as shipped.
+func BaselineJSON() []byte { return slices.Clone(baselineJSON) }
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+var (
+	baselineCatOnce sync.Once
+	baselineCat     *Catalog
+)
+
+// BaselineCatalog returns the catalog of the baseline only.
+func BaselineCatalog() *Catalog {
+	baselineCatOnce.Do(func() { baselineCat = MustCatalog() })
+	return baselineCat
+}

@@ -1,0 +1,36 @@
+// Command halyard generates code from vocabulary manifests and checks that a
+// new manifest version keeps its readers working.
+//
+//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-check] MANIFEST
+//	halyard diff RELEASED CURRENT
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+const usage = `usage:
+  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-check] MANIFEST
+  halyard diff RELEASED CURRENT
+`
+
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "gen":
+		return runGen(args[1:], stderr)
+	case "diff":
+		return runDiff(args[1:], stdout, stderr)
+	}
+	fmt.Fprint(stderr, usage)
+	return 2
+}

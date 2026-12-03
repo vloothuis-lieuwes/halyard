@@ -5,10 +5,12 @@ package halyard
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/sourcehaven-bv/halyard/go/manifest"
 )
 
 // Version is the core version this package implements.
-const Version = "1.0"
+const Version = "2.0"
 
 // Page is one screen's content.
 type Page struct {
@@ -17,9 +19,8 @@ type Page struct {
 	Title    string           `json:"title"`
 	Subject  string           `json:"subject,omitempty"`
 	Position string           `json:"position"`
-	Uses     []Use            `json:"uses,omitempty"`
 	Lens     string           `json:"lens,omitempty"`
-	Facets   map[string]any   `json:"facets,omitempty"`
+	Props    Props            `json:"props,omitempty"`
 	Blocks   []Block          `json:"blocks"`
 	Markup   []Markup         `json:"markup,omitempty"`
 	Links    []Link           `json:"links,omitempty"`
@@ -28,36 +29,28 @@ type Page struct {
 	Warnings []Problem        `json:"warnings,omitempty"`
 }
 
-// Use names a vocabulary and its version.
-type Use struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-}
-
-// Props holds display properties. The core reads title, text and fields.
+// Props holds the data of a type, as its manifest declares. The core reads
+// no key inside it.
 type Props map[string]any
-
-// Field is one entry of props.fields.
-type Field struct {
-	Field string `json:"field,omitempty"`
-	Label string `json:"label"`
-	Value string `json:"value"`
-}
 
 // Block is one item on a page.
 type Block struct {
-	ID     string            `json:"id"`
-	Type   string            `json:"type"`
-	Props  Props             `json:"props,omitempty"`
-	Facets map[string]any    `json:"facets,omitempty"`
-	Class  string            `json:"class,omitempty"`
-	V      map[string]string `json:"v,omitempty"`
+	ID    string            `json:"id"`
+	Type  string            `json:"type"`
+	Label string            `json:"label,omitempty"`
+	Props Props             `json:"props,omitempty"`
+	Class string            `json:"class,omitempty"`
+	V     map[string]string `json:"v,omitempty"`
 }
+
+// Name returns the label, or the id when the label is empty.
+func (b *Block) Name() string { return orID(b.Label, b.ID) }
 
 // Markup is a stand-off annotation over a range of blocks.
 type Markup struct {
 	ID     string `json:"id"`
 	Kind   string `json:"kind"`
+	Label  string `json:"label,omitempty"`
 	Parent string `json:"parent,omitempty"`
 	Start  string `json:"start,omitempty"`
 	End    string `json:"end,omitempty"`
@@ -69,13 +62,29 @@ type Markup struct {
 // Empty reports whether the markup covers no block.
 func (m Markup) Empty() bool { return m.Start == "" && m.End == "" }
 
+// Name returns the label, or the id when the label is empty.
+func (m *Markup) Name() string { return orID(m.Label, m.ID) }
+
 // Link is a typed edge between two blocks.
 type Link struct {
 	ID    string `json:"id"`
 	Kind  string `json:"kind"`
+	Label string `json:"label,omitempty"`
 	From  string `json:"from"`
 	To    string `json:"to"`
 	Props Props  `json:"props,omitempty"`
+}
+
+// Name returns the label, or the name part of the kind when the label is
+// empty.
+func (l *Link) Name() string {
+	if l.Label != "" {
+		return l.Label
+	}
+	if t, err := manifest.ParseTypeName(l.Kind); err == nil {
+		return t.Name
+	}
+	return l.Kind
 }
 
 // Action is something the user may do.
@@ -91,7 +100,7 @@ type Action struct {
 	Optimistic string         `json:"optimistic,omitempty"`
 	To         string         `json:"to,omitempty"`
 	Submit     bool           `json:"submit,omitempty"`
-	Facets     map[string]any `json:"facets,omitempty"`
+	Props      map[string]any `json:"props,omitempty"`
 }
 
 // Scope levels and gestures.
@@ -251,31 +260,4 @@ type NavItem struct {
 	Label string `json:"label"`
 	Path  string `json:"path"`
 	Group string `json:"group,omitempty"`
-}
-
-// Title returns props.title.
-func (p Props) Title() string { s, _ := p["title"].(string); return s }
-
-// Text returns props.text.
-func (p Props) Text() string { s, _ := p["text"].(string); return s }
-
-// Fields returns props.fields, skipping malformed entries.
-func (p Props) Fields() []Field {
-	if fs, ok := p["fields"].([]Field); ok {
-		return fs
-	}
-	raw, _ := p["fields"].([]any)
-	out := make([]Field, 0, len(raw))
-	for _, r := range raw {
-		m, ok := r.(map[string]any)
-		if !ok {
-			continue
-		}
-		f := Field{}
-		f.Field, _ = m["field"].(string)
-		f.Label, _ = m["label"].(string)
-		f.Value, _ = m["value"].(string)
-		out = append(out, f)
-	}
-	return out
 }

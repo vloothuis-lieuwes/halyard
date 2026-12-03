@@ -13,6 +13,7 @@ import (
 	"time"
 
 	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/manifest"
 )
 
 // ErrNotFound makes the page endpoint answer 404 and ends a stream with a
@@ -30,11 +31,14 @@ type Topics interface {
 	Topics(ctx context.Context, path string) ([]string, error)
 }
 
-// Provider builds pages for the user of the request in ctx.
+// Provider builds pages for the user of the request in ctx. caps are the
+// types the client renders (spec 18): a page may hold only those and the
+// baseline. Authorize before mapping to types; caps never change which data
+// the user sees.
 type Provider interface {
 	Shell(ctx context.Context) (*halyard.Shell, error)
-	Page(ctx context.Context, path string) (*halyard.Page, error)
-	Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error)
+	Page(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error)
+	Submit(ctx context.Context, s *halyard.Submit, caps manifest.Caps) (*halyard.Outcome, error)
 }
 
 // Options configures Handler.
@@ -47,6 +51,13 @@ type Options struct {
 	// MaxBody caps the submit body. Zero: 1 MiB.
 	MaxBody int64
 	Logger  *slog.Logger
+	// Catalog is the set of manifests the server uses, served at /catalog
+	// and /manifests. Nil: the baseline only.
+	Catalog *manifest.Catalog
+	// Validate checks every page and frame against Catalog and the
+	// request's caps (spec/manifest.md 4.4). A failure is logged and
+	// answered with a generic 500. For development and tests.
+	Validate bool
 }
 
 type requestKey struct{}
@@ -76,9 +87,17 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
+	if o.Catalog == nil {
+		o.Catalog = manifest.BaselineCatalog()
+	}
 	h := &handler{p: p, o: o}
+	if err := h.docs(); err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /shell", h.shell)
+	mux.HandleFunc("GET /catalog", h.serveCatalog)
+	mux.HandleFunc("GET /manifests", h.serveManifests)
 	mux.HandleFunc("GET /page", h.page)
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
@@ -89,8 +108,64 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 }
 
 type handler struct {
-	p Provider
-	o Options
+	p         Provider
+	o         Options
+	catalog   []byte
+	manifests []byte
+}
+
+func (h *handler) docs() error {
+	var err error
+	if h.catalog, err = h.o.Catalog.CatalogJSON(); err != nil {
+		return err
+	}
+	h.manifests, err = h.o.Catalog.ManifestsJSON()
+	return err
+}
+
+func (h *handler) serveCatalog(w http.ResponseWriter, _ *http.Request) {
+	writeRaw(w, h.catalog)
+}
+
+func (h *handler) serveManifests(w http.ResponseWriter, _ *http.Request) {
+	writeRaw(w, h.manifests)
+}
+
+// caps parses the caps query parameter. On bad input it answers 400 without
+// echoing the value.
+func (h *handler) caps(w http.ResponseWriter, r *http.Request) (manifest.Caps, bool) {
+	values := r.URL.Query()["caps"]
+	var raw string
+	if len(values) > 0 {
+		raw = values[0]
+	}
+	c, err := manifest.ParseCaps(raw)
+	if err != nil || len(values) > 1 {
+		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed caps."})
+		return manifest.Caps{}, false
+	}
+	return c, true
+}
+
+// invalid logs problems and reports whether there are any.
+func (h *handler) invalid(problems []string) bool {
+	if len(problems) == 0 {
+		return false
+	}
+	h.o.Logger.Error("halyard server: invalid page", "problems", problems)
+	return true
+}
+
+func (h *handler) checkPage(p *halyard.Page, caps manifest.Caps) bool {
+	return h.o.Validate && h.invalid(CheckPage(h.o.Catalog, caps, p))
+}
+
+func (h *handler) checkFrame(f *halyard.Frame, caps manifest.Caps) bool {
+	return h.o.Validate && h.invalid(CheckFrame(h.o.Catalog, caps, f))
+}
+
+func (h *handler) failInvalid(w http.ResponseWriter) {
+	writeJSON(w, http.StatusInternalServerError, halyard.Problem{Code: halyard.CodeUnavailable, Detail: "The server failed."})
 }
 
 func (h *handler) fail(w http.ResponseWriter, err error) {
@@ -116,37 +191,57 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) page(w http.ResponseWriter, r *http.Request) {
-	p, err := h.p.Page(r.Context(), r.URL.Query().Get("path"))
+	caps, ok := h.caps(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.p.Page(r.Context(), r.URL.Query().Get("path"), caps)
 	if err != nil {
 		h.fail(w, err)
+		return
+	}
+	if h.checkPage(p, caps) {
+		h.failInvalid(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
 }
 
 func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
+	caps, ok := h.caps(w, r)
+	if !ok {
+		return
+	}
 	var s halyard.Submit
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, h.o.MaxBody))
 	if err := dec.Decode(&s); err != nil || s.Path == "" || s.Action == "" {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed submit."})
 		return
 	}
-	out, err := h.p.Submit(r.Context(), &s)
+	out, err := h.p.Submit(r.Context(), &s, caps)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 	if out.Frame == nil {
-		if p, err := h.p.Page(r.Context(), s.Path); err == nil {
-			out.Frame = &halyard.Frame{Position: p.Position, Page: p}
-		} else {
-			out.Frame = &halyard.Frame{Reload: true}
-		}
+		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
 	if out.Outcome == halyard.Stored && h.o.Hub != nil {
 		h.o.Hub.Notify()
 	}
+	if h.checkFrame(out.Frame, caps) {
+		h.failInvalid(w)
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handler) frameAfter(ctx context.Context, path string, caps manifest.Caps) *halyard.Frame {
+	p, err := h.p.Page(ctx, path, caps)
+	if err != nil {
+		return &halyard.Frame{Reload: true}
+	}
+	return &halyard.Frame{Position: p.Position, Page: p}
 }
 
 func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
@@ -155,11 +250,19 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
+	caps, ok := h.caps(w, r)
+	if !ok {
+		return
+	}
 	ctx := r.Context()
 	path, pos := r.URL.Query().Get("path"), r.URL.Query().Get("position")
-	last, err := h.p.Page(ctx, path)
+	last, err := h.p.Page(ctx, path, caps)
 	if err != nil {
 		h.fail(w, err)
+		return
+	}
+	if h.checkPage(last, caps) {
+		h.failInvalid(w)
 		return
 	}
 	var wake <-chan struct{}
@@ -203,13 +306,15 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 			}
 			fl.Flush()
 		case <-wake:
-			next, err := h.p.Page(ctx, path)
+			next, err := h.p.Page(ctx, path, caps)
 			if p := goneProblem(err); p != nil {
 				send(&halyard.Frame{Position: last.Position, Gone: p})
 				return
 			}
 			if err != nil {
 				h.o.Logger.Error("halyard stream", "err", err)
+			}
+			if err != nil || h.checkPage(next, caps) {
 				send(&halyard.Frame{Position: last.Position, Reload: true})
 				return
 			}
@@ -222,6 +327,12 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 			last = next
 		}
 	}
+}
+
+func writeRaw(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

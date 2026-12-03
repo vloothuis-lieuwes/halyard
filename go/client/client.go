@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	halyard "github.com/sourcehaven-bv/halyard/go"
+	"github.com/sourcehaven-bv/halyard/go/manifest"
 )
 
 // Client is a Halyard HTTP client.
@@ -20,6 +21,7 @@ type Client struct {
 	base  string
 	http  *http.Client
 	token string
+	caps  manifest.Caps
 }
 
 // New returns a client for base. token, when set, is sent as a bearer token.
@@ -31,6 +33,19 @@ func New(base string, httpClient *http.Client, token string) (*Client, error) {
 		httpClient = http.DefaultClient
 	}
 	return &Client{base: strings.TrimRight(base, "/"), http: httpClient, token: token}, nil
+}
+
+// SetCaps sets the types the client renders (spec 18). They are sent with
+// every page, submit and stream request. The baseline is implied. Call it
+// before the client is used.
+func (c *Client) SetCaps(caps manifest.Caps) { c.caps = caps }
+
+// query encodes q with the caps added.
+func (c *Client) query(q url.Values) string {
+	if s := c.caps.String(); s != "" {
+		q.Set("caps", s)
+	}
+	return q.Encode()
 }
 
 // ProblemError is a non-2xx answer.
@@ -82,16 +97,43 @@ func (c *Client) Shell(ctx context.Context) (*halyard.Shell, error) {
 	return &s, c.do(ctx, http.MethodGet, "/shell", nil, &s)
 }
 
+// Catalog fetches the catalog: every type the server knows.
+func (c *Client) Catalog(ctx context.Context) ([]manifest.TypeRef, error) {
+	var out struct {
+		Types []manifest.TypeRef `json:"types"`
+	}
+	return out.Types, c.do(ctx, http.MethodGet, "/catalog", nil, &out)
+}
+
+// Manifests fetches the manifests the server uses, the baseline first.
+func (c *Client) Manifests(ctx context.Context) ([]*manifest.Manifest, error) {
+	var out struct {
+		Manifests []json.RawMessage `json:"manifests"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/manifests", nil, &out); err != nil {
+		return nil, err
+	}
+	ms := make([]*manifest.Manifest, 0, len(out.Manifests))
+	for _, raw := range out.Manifests {
+		m, err := manifest.Parse(raw)
+		if err != nil {
+			return nil, err
+		}
+		ms = append(ms, m)
+	}
+	return ms, nil
+}
+
 // Page fetches a page.
 func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	var p halyard.Page
-	return &p, c.do(ctx, http.MethodGet, "/page?path="+url.QueryEscape(path), nil, &p)
+	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
 }
 
 // Submit sends a submit.
 func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
 	var o halyard.Outcome
-	return &o, c.do(ctx, http.MethodPost, "/submit", s, &o)
+	return &o, c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
 }
 
 // Stream calls fn for each frame of path until ctx ends, the stream closes
@@ -99,7 +141,7 @@ func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcom
 // returns. It returns nil after a gone frame.
 func (c *Client) Stream(ctx context.Context, path, position string, fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+c.query(q), nil)
 	if err != nil {
 		return err
 	}

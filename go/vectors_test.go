@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+
+	"github.com/sourcehaven-bv/halyard/go/manifest"
 )
 
 type vectorFile struct {
@@ -17,21 +19,44 @@ type vectorFile struct {
 }
 
 type vectorCase struct {
-	Name    string          `json:"name"`
-	Op      string          `json:"op"`
-	Page    *Page           `json:"page"`
-	New     *Page           `json:"new"`
-	Frame   *Frame          `json:"frame"`
-	ID      string          `json:"id"`
-	Field   string          `json:"field"`
-	Action  string          `json:"action"`
-	Subject string          `json:"subject"`
-	Target  string          `json:"target"`
-	Value   string          `json:"value"`
-	Submit  *Submit         `json:"submit"`
-	Pending []Submit        `json:"pending"`
-	Chunks  []string        `json:"chunks"`
-	Expect  json.RawMessage `json:"expect"`
+	Name      string            `json:"name"`
+	Op        string            `json:"op"`
+	Page      *Page             `json:"page"`
+	New       *Page             `json:"new"`
+	Frame     *Frame            `json:"frame"`
+	ID        string            `json:"id"`
+	Field     string            `json:"field"`
+	Action    string            `json:"action"`
+	Subject   string            `json:"subject"`
+	Target    string            `json:"target"`
+	Value     string            `json:"value"`
+	Submit    *Submit           `json:"submit"`
+	Pending   []Submit          `json:"pending"`
+	Chunks    []string          `json:"chunks"`
+	Manifests []json.RawMessage `json:"manifests"`
+	Kind      string            `json:"kind"`
+	Type      string            `json:"type"`
+	Props     any               `json:"props"`
+	Caps      string            `json:"caps"`
+	Names     []string          `json:"names"`
+	Expect    json.RawMessage   `json:"expect"`
+}
+
+func (c *vectorCase) catalog(t *testing.T) *manifest.Catalog {
+	t.Helper()
+	var ms []*manifest.Manifest
+	for _, raw := range c.Manifests {
+		m, err := manifest.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms = append(ms, m)
+	}
+	cat, err := manifest.NewCatalog(ms...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cat
 }
 
 func TestVectors(t *testing.T) {
@@ -114,7 +139,7 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 		got = p
 	case "set":
-		p, err := OptimisticSet(c.Page, c.ID, c.Field, c.Value)
+		p, err := OptimisticSet(c.Page, c.catalog(t).PropTypes, c.ID, c.Field, c.Value)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,11 +153,21 @@ func runCase(t *testing.T, c *vectorCase) {
 		p.Blocks, p.Markup = Flatten(root)
 		got = p
 	case "optimistic":
-		if p, ok := Optimistic(c.Page, c.Submit); ok {
+		if p, ok := Optimistic(c.Page, c.Submit, c.catalog(t).PropTypes); ok {
 			got = p
 		}
 	case "display":
-		got = Display(c.Page, c.Pending)
+		got = Display(c.Page, c.Pending, c.catalog(t).PropTypes)
+	case "decode":
+		if r, ok := c.catalog(t).Decode(manifest.Kind(c.Kind), c.Type, c.Props); ok {
+			got = r
+		}
+	case "caps":
+		if caps, err := manifest.ParseCaps(c.Caps); err == nil {
+			got = caps.Names()
+		}
+	case "format_caps":
+		got = manifest.FormatCaps(c.Names)
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
 	default:
