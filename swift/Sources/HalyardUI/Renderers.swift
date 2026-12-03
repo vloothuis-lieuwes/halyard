@@ -152,6 +152,12 @@ public struct BlockItem<P> {
 
     /// Marks the screen as holding unsaved edits, so navigation away asks first.
     public func setDirty(_ on: Bool) { context.hooks.dirty(on) }
+
+    /// Opens path as the new bottom of the stack, as a switch does.
+    public func reset(_ path: String) { context.reset(path) }
+
+    /// True when the block is on the side page.
+    public var isSide: Bool { context.isSide }
 }
 
 /// A link as a renderer sees it.
@@ -221,12 +227,22 @@ public struct LensItem<P> {
     public func view(for link: Halyard.Link) -> AnyView? {
         context.renderers.links[TypeName.canonical(link.kind)]?(link, context)
     }
+    /// A block as a block renderer sees it, or nil when its props do not decode as P.
+    public func blockItem<B: BlockProps>(_ block: Block, as type: B.Type) -> BlockItem<B>? {
+        B.decode(block.props).map { BlockItem(block: block, props: $0, context: context) }
+    }
+
     /// The block's content without the row chrome (menu, chevron, tap).
     public func content(for block: Block) -> some View { BlockContent(block: block).environment(context) }
 
     public func blockActions(_ id: ID) -> [Action] { context.blockActions(id) }
     public func markupActions(_ id: ID) -> [Action] { context.markupActions(id) }
     public func fieldActions(_ id: ID, _ field: String) -> [Action] { context.fieldActions(id, ID(field)) }
+    /// The path a navigation action opens for subject, or nil when a placeholder has no value.
+    public func path(of action: Action, subject: ID) -> String? {
+        context.resolver?.fill(action, subject: subject)
+    }
+
     /// The first navigation action of a block: the one a tap or Enter runs.
     public func primaryAction(_ id: ID) -> Action? {
         context.blockActions(id).first { $0.submit != true && !($0.to ?? "").isEmpty && ($0.form ?? []).isEmpty }
