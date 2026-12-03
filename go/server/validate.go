@@ -15,7 +15,9 @@ import (
 // undeclared prop, and any decoding problem. Decorations are checked the
 // same way, and also fail when they do not apply to their item. A query
 // form on a gesture, or one whose input name is already a query key in its
-// `to`, is reported too (spec 6.5.1).
+// `to`, is reported too (spec 6.5.1), as are a side that breaks the path
+// rules (10.2), many on an action that is not a bulk action (6.8) and a
+// relation input with a bad source (6.5.2).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := halyard.Validate(p); err != nil {
@@ -32,8 +34,37 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 		l := &p.Links[i]
 		out = append(out, checkItem(cat, caps, manifest.KindLink, "link "+l.ID, l.Kind, l.Props)...)
 	}
+	if p.Side != "" && !halyard.ValidPath(p.Side) {
+		out = append(out, "page: side breaks the path rules")
+	}
 	for i := range p.Actions {
 		out = append(out, checkQueryForm(&p.Actions[i])...)
+		out = append(out, checkInputs(&p.Actions[i])...)
+	}
+	return out
+}
+
+// checkInputs reports a bulk flag on an action that cannot be a bulk
+// action (spec 6.8) and a relation input whose source a client ignores
+// (spec 6.5.2).
+func checkInputs(a *halyard.Action) []string {
+	at := "action " + a.ID + ": "
+	var out []string
+	if a.Many && !halyard.IsBulk(a) {
+		out = append(out, at+"many on an action that is not a block-level submit")
+	}
+	for _, in := range a.Form {
+		if in.Type != halyard.InputRelation {
+			continue
+		}
+		if _, ok := halyard.RelationPath(in.Source, ""); !ok {
+			out = append(out, fmt.Sprintf("%sinput %q has a source a client ignores", at, in.Name))
+		}
+		for _, kv := range halyard.ParseQuery(in.Source) {
+			if kv[0] == "q" {
+				out = append(out, fmt.Sprintf("%sinput %q has a source with the query key q", at, in.Name))
+			}
+		}
 	}
 	return out
 }
