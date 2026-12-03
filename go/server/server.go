@@ -459,7 +459,8 @@ func goneProblem(err error) *halyard.Problem {
 
 // Check re-resolves a submit against the page as the server now builds it
 // (spec 7.1, rules 1 and 2). It returns the action, or a refusal. It does
-// not check preconditions; those belong to the data source.
+// not check preconditions: see CheckPreconditions and RequirePreconditions,
+// and compare them again in the data source's write.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
 	if err != nil {

@@ -406,8 +406,20 @@ The server:
 2. MUST resolve the action by id against the page as it now is for this
    user. An unknown action is refused with `unknown_action`.
 3. MUST compare each precondition with the field's current token and refuse
-   with `stale` on a mismatch. Fields not named are not checked.
+   with `stale` on a mismatch. A field that no longer has a token has
+   changed. Fields not named are not checked, unless the server requires
+   them (rule 5).
 4. MUST NOT refuse because `position` moved. Concurrency is per field.
+5. MAY refuse with `invalid`, path `/fields/<field>`, a submit that has no
+   precondition for a field in the action's `touches` when the subject
+   block has a token for that field.
+
+The server SHOULD compare the preconditions and write in one atomic step,
+for example in the data source's write. A comparison against the page
+alone leaves a window in which another write is lost.
+
+A client SHOULD send a precondition for each field in the action's
+`touches` that has a token on the subject block.
 
 ### 7.2 Outcome
 
@@ -646,6 +658,10 @@ Blocks and markup gained `decor` (section 20).
 
 - Classes, `touches` and `optimistic` are hints. The server decides every
   submit (7.1).
+- Preconditions detect concurrent changes. They are not authorization: a
+  user can read the current tokens and send them. `v` tokens are page
+  content: like the rest of the page, they carry only data the user may
+  read.
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve
