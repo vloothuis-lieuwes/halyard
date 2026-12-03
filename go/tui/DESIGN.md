@@ -52,8 +52,13 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
 - The app loads the shell and shows its navigation on the left, grouped.
   The page shows on the right. `tab` moves focus between them.
 - A page is drawn as a list: blocks in tree order, a header per markup,
-  nested markup indented, then links. A lens is never claimed, so the
-  server never sends one the client cannot draw.
+  nested markup indented, then links. A page whose lens is registered and
+  whose shape passes the lens's check is drawn by the lens instead
+  (section 4.1). An unknown lens or a failed check draws the list.
+- Layout: the side page (or the shell nav) on the left; on the right the
+  screens of the stack, the key hints of page actions that have a key
+  (the toolbar), the filter line (the first query form among the page
+  actions, with the page's current query; `/` opens it), then the page.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected block, `a` opens the action menu of the
   selection, `p` the page actions, `e` the field actions, `esc` or
@@ -79,6 +84,43 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   made its own page gone, `to` replaces that page in the history.
 - A renderer gets the typed props, the block and its width. It returns a
   string. It never gets the client, the session or the token.
+- `Config.Start` opens a page other than the shell's home first.
+
+### 4.1 Lenses
+
+`tui.Lens(r, name, check, open)` registers a lens. Registered lenses are
+claimed in the caps. `open` makes a `LensView` per page view; the app keeps
+it while the page has the same lens.
+
+- A lens gets a `LensPage`: the cleaned page and its resolver, the raw page
+  for building paths only, and the subjects of the last refusal. It gets a
+  `LensEnv` to act: `Perform` an action on a subject, `Open` a path,
+  `Reset` the stack, `Save` a file. It gets no session, client or token.
+- The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
+  and `q`, and the selection's actions. The lens gets the other keys
+  first, such as arrows, and reports the selected block or markup id.
+  Optional `LensActivator` handles enter on a row that is not a block or
+  markup, such as a download.
+- `SetPage` keeps the selection on the same id, so an edit frame does not
+  move the user. A lens draws only what is on screen and caches per change.
+- A panic in a lens is recovered and the page falls back to the list.
+
+### 4.2 Side page, bulk actions, inputs
+
+- Side page (core 10.2, `side@1`): the left pane shows the side page of
+  the top screen with its own stream, kept while the path stays the same.
+  Its navigation replaces the stack; its outcome `to` does too. When an
+  open form has unsaved edits the app asks first. `ctrl+b` moves to the
+  side pane even with a form open. A side page that is gone or fails to
+  load is not shown; the shell nav shows instead.
+- Bulk actions (core 6.8, `many@1`): when the page has bulk actions, space
+  marks blocks, `a` offers the bulk actions that apply to every marked
+  block, and the submit sends `subjects`. No optimistic change.
+- Inputs (core 6.5.2, `upload@1`): `relation` searches its source page
+  with `q` as the user types and offers its blocks; `longtext` with
+  `format: markdown` gets a taller editor; `file` takes a local path and
+  uploads it before the submit. Downloads ask for a local path and never
+  overwrite a file.
 
 ## 5. Threat model
 
@@ -96,7 +138,11 @@ where the token goes. The network is untrusted.
 | The token is sent to another host. | Redirects to another origin are refused. |
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
-| Pages or tokens stay on disk. | Nothing is written to disk. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
+| A lens prints server text it got another way, or builds a path from cleaned text. | Lenses get the cleaned page for drawing and the raw page only to build paths; `LensEnv` holds no session, client or token. Tests drive every vocabulary lens with hostile text in labels, text and values. |
+| A side page or relation source leads off-server. | Side paths, relation sources and download paths must pass `halyard.ValidPath` and hold no `#`; downloads must stay on the base's origin (tested). |
+| A download overwrites or plants a file. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL` (tested), at most 1 GiB. |
+| An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. |
+| Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
 | A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn, and each drawn row is kept until the page changes, so a costly row is decoded once per change, width and selection. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test loads a page of 60 000 blocks, 2 000 actions and 2 000 warnings, and a page with one block of 5 MB of text and 20 000 fields. It moves through each page and opens the page menu, and asserts that every frame takes under 200 ms and fits the screen; measured frames take under 3 ms. Residual: each change of a page costs time that grows with its size, about 1 s for these pages (the test asserts under 20 s, for slow runners with the race detector), and the screen does not respond during it. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |
@@ -120,5 +166,5 @@ Reviewed with Jeroen on 2026-12-03.
 | Which types are claimed? | The ones the developer registers. `halyard gen -tui` writes a scaffold that registers every type of a vocabulary; the developer edits or deletes renderers and compiles their app. |
 | Where does the page session live? | A new core package, `go/session`, reusable by other Go clients. |
 | Which server do clients test against? | One shared demo server for every client implementation, `go/cmd/halyard-demo`. It is being added in the Swift branch. |
-| Lenses and decorations? | Not claimed in the first build. |
+| Lenses and decorations? | Lenses through the lens hook (4.1), registered by vocabulary packages. Decorations not claimed. |
 | Navigation intents (core 10.1)? | Not claimed in the first build: servers send the fallback actions. |
