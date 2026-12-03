@@ -2,17 +2,33 @@ import Halyard
 import SwiftUI
 
 /// One page, kept live while it is shown. It loads the page, follows the
-/// stream and stops when the view goes away.
+/// stream and stops when the view goes away or the app goes to the background.
 public struct PageView: View {
     @State private var context: PageContext
+    private let epoch: Int
+    private let onGone: (Problem) -> Void
+    @Environment(\.halyardActive) private var active
+    @Environment(\.openURL) private var systemOpen
 
     /// - Parameter navigate: Opens a path. `replace` is true when this page is gone and should leave the history.
     @MainActor
     public init(path: String, client: any SessionClient, renderers: Renderers,
         navigate: @escaping (_ path: String, _ replace: Bool) -> Void)
     {
+        self.init(path: path, client: client, renderers: renderers, epoch: 0, hooks: ScreenHooks(navigate: { n, gone in
+            if let to = n.to, !to.isEmpty { navigate(to, gone) }
+        }), onGone: { _ in })
+    }
+
+    @MainActor
+    init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, isSide: Bool = false,
+        hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+    {
         let session = PageSession(client: client, path: path, options: renderers.optimisticOptions)
-        _context = State(initialValue: PageContext(session: session, renderers: renderers, navigate: navigate))
+        _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
+            isSide: isSide, hooks: hooks))
+        self.epoch = epoch
+        self.onGone = onGone
     }
 
     public var body: some View {
@@ -37,15 +53,27 @@ public struct PageView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(Text(verbatim: session.page?.title ?? ""))
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
-                let actions = context.pageActions
-                if !actions.isEmpty { ActionMenu(actions: actions) }
-            }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !context.isSide, session.gone == nil { FilterBar() }
         }
-        .task { await session.watch() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if context.selecting { BulkBar() }
+        }
+        #if os(iOS)
+        .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
+        #endif
+        .navigationTitle(Text(verbatim: session.page?.title ?? ""))
+        .toolbar { if !context.isSide { PageToolbar() } }
+        .task(id: TaskKey(epoch: epoch, active: active)) {
+            guard active else { return }
+            await session.watch()
+        }
+        .onChange(of: session.page?.position) {
+            if let page = session.page { context.hooks.shown(page) }
+        }
+        .onChange(of: session.gone) {
+            if let gone = session.gone { onGone(gone) }
+        }
         .sheet(item: $context.form) { FormSheet(request: $0) }
         .confirmationDialog(
             Text(verbatim: context.targets?.action.label ?? ""),
@@ -62,7 +90,168 @@ public struct PageView: View {
         } message: {
             Text(verbatim: context.error ?? "")
         }
+        .alert(Text("Open this link?"),
+            isPresented: Binding(get: { context.external != nil }, set: { if !$0 { context.external = nil } }),
+            presenting: context.external
+        ) { url in
+            Button("Open") { systemOpen(url) }
+            Button("Cancel", role: .cancel) {}
+        } message: { url in
+            Text(verbatim: url.absoluteString)
+        }
+        .environment(\.openURL, OpenURLAction { url in
+            context.openLink(url)
+            return .handled
+        })
         .environment(context)
+    }
+}
+
+private struct TaskKey: Hashable {
+    let epoch: Int
+    let active: Bool
+}
+
+/// The page actions in the toolbar: `main` actions as buttons, the rest in a
+/// menu. Query forms are in the filter bar. Bulk actions add a select button.
+struct PageToolbar: ToolbarContent {
+    @Environment(PageContext.self) private var context
+
+    var body: some ToolbarContent {
+        let session = context.session
+        let actions = context.pageActions.filter { !isQueryForm($0) }
+        ToolbarItemGroup(placement: .primaryAction) {
+            StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
+            ForEach(actions.filter { $0.weight == "main" }) { a in
+                Button { context.perform(a) } label: { Text(verbatim: a.label) }
+                    .keyboardShortcut(shortcut(a))
+            }
+            if !context.bulkActions.isEmpty {
+                Button(context.selecting ? "Done" : "Select") {
+                    context.selecting.toggle()
+                    if !context.selecting { context.selection = [] }
+                }
+            }
+            let rest = actions.filter { $0.weight != "main" }
+            if !rest.isEmpty { ActionMenu(actions: rest) }
+        }
+    }
+
+    private func shortcut(_ a: Action) -> KeyboardShortcut? {
+        guard let k = a.key, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
+        return KeyboardShortcut(KeyEquivalent(c), modifiers: .command)
+    }
+}
+
+/// The page's query forms as a bar of inputs under the title (spec 6.5.1).
+/// Changing a value opens the form's path at once.
+struct FilterBar: View {
+    @Environment(PageContext.self) private var context
+
+    var body: some View {
+        let forms = context.pageActions.filter { isQueryForm($0) && !($0.form ?? []).contains { $0.type == "file" } }
+        if !forms.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(forms) { form in QueryForm(action: form) }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            .background(.bar)
+        }
+    }
+}
+
+/// One query form drawn inline: a search field, menus for choices, toggles.
+struct QueryForm: View {
+    let action: Action
+    @Environment(PageContext.self) private var context
+    @State private var text: [String: String] = [:]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array((action.form ?? []).enumerated()), id: \.offset) { _, input in
+                field(input)
+            }
+        }
+    }
+
+    private func go(_ name: String, _ value: JSONValue?) {
+        context.openQuery(action, Performance(values: [name: value ?? .null]))
+    }
+
+    @ViewBuilder
+    private func field(_ input: Input) -> some View {
+        switch input.type {
+        case "choice":
+            let current = input.value?.stringValue ?? ""
+            Menu {
+                if input.required != true {
+                    Button { go(input.name, .null) } label: { Text("Any") }
+                }
+                ForEach(Array((input.choices ?? []).enumerated()), id: \.offset) { _, c in
+                    Button { go(input.name, .string(c.value)) } label: {
+                        if c.value == current { Label { Text(verbatim: c.label) } icon: { Image(systemName: "checkmark") } }
+                        else { Text(verbatim: c.label) }
+                    }
+                }
+            } label: {
+                let chosen = input.choices?.first { $0.value == current }?.label
+                Text(verbatim: chosen.map { "\(input.label): \($0)" } ?? input.label)
+            }
+            .fixedSize()
+        case "multichoice":
+            let current = (input.value?.arrayValue ?? []).compactMap(\.stringValue)
+            Menu {
+                ForEach(Array((input.choices ?? []).enumerated()), id: \.offset) { _, c in
+                    Button {
+                        var next = current.filter { $0 != c.value }
+                        if !current.contains(c.value) { next.append(c.value) }
+                        go(input.name, .array(next.map(JSONValue.string)))
+                    } label: {
+                        if current.contains(c.value) { Label { Text(verbatim: c.label) } icon: { Image(systemName: "checkmark") } }
+                        else { Text(verbatim: c.label) }
+                    }
+                }
+            } label: {
+                Text(verbatim: current.isEmpty ? input.label : "\(input.label) (\(current.count))")
+            }
+            .fixedSize()
+        case "boolean":
+            Toggle(isOn: Binding(get: { input.value?.boolValue ?? false }, set: { go(input.name, .bool($0)) })) {
+                Text(verbatim: input.label)
+            }
+            .fixedSize()
+        default:
+            TextField(text: Binding(get: { text[input.name] ?? input.value?.stringValue ?? "" }, set: { text[input.name] = $0 }),
+                prompt: Text(verbatim: input.label)) { Text(verbatim: input.label) }
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 160, maxWidth: 280)
+                .onSubmit { go(input.name, .string(text[input.name] ?? "")) }
+        }
+    }
+}
+
+/// The bulk actions for the selection (spec 6.8).
+struct BulkBar: View {
+    @Environment(PageContext.self) private var context
+
+    var body: some View {
+        let actions = context.bulkActions(for: context.selection)
+        HStack {
+            Text("\(context.selection.count) selected").foregroundStyle(.secondary)
+            Spacer()
+            ForEach(actions) { a in
+                Button(role: a.weight == "decline" ? .destructive : nil) { context.performBulk(a) } label: {
+                    Text(verbatim: a.label)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 }
 
@@ -94,7 +283,7 @@ struct ListLayout: View {
     var body: some View {
         let session = context.session
         ScrollViewReader { proxy in
-            List {
+            SelectableList {
                 if !session.problems.isEmpty { Notices(problems: session.problems, refused: true) }
                 if !session.warnings.isEmpty || !(page.warnings ?? []).isEmpty {
                     Notices(problems: session.warnings + (page.warnings ?? []), refused: false)
@@ -129,6 +318,23 @@ struct ListLayout: View {
                     if context.highlighted == id { context.highlighted = nil }
                 }
             }
+        }
+    }
+}
+
+/// A list that takes a multiple selection while the page is selecting (spec 6.8).
+public struct SelectableList<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(PageContext.self) private var context
+
+    public init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
+
+    public var body: some View {
+        @Bindable var context = context
+        if context.selecting {
+            List(selection: $context.selection, content: content)
+        } else {
+            List(content: content)
         }
     }
 }
@@ -195,10 +401,14 @@ struct Links: View {
         if !links.isEmpty {
             Section("Links") {
                 ForEach(Array(links.enumerated()), id: \.offset) { _, l in
+                    if let custom = context.renderers.links[TypeName.canonical(l.kind)], let v = custom(l, context) {
+                        v
+                    } else {
                     VStack(alignment: .leading) {
                         Text(verbatim: "\(names[l.from] ?? "") → \(names[l.to] ?? "")")
                         Text(verbatim: context.renderers.draws(.link, l.kind) ? l.name : "Unsupported: \(l.kind)")
                             .font(.caption).foregroundStyle(.secondary)
+                    }
                     }
                 }
             }

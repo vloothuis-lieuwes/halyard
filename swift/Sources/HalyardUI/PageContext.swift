@@ -17,28 +17,67 @@ struct TargetRequest: Identifiable {
     let targets: [(id: ID, label: String)]
 }
 
+/// What a page needs from the screen that shows it.
+struct ScreenHooks {
+    /// The stack to send with a submit, oldest first; nil for a side page (spec 10.2).
+    var stack: () -> [Screen]? = { nil }
+    /// Follows the navigation of an action or outcome. The flag is true when the page is gone.
+    var navigate: (Nav, Bool) -> Void
+    /// Replaces the whole stack with path, as a shell `nav` entry does.
+    var reset: (String) -> Void = { _ in }
+    /// Called with every page the session shows.
+    var shown: (Page) -> Void = { _ in }
+    /// Marks the screen as holding unsaved edits, or not.
+    var dirty: (Bool) -> Void = { _ in }
+}
+
 /// What the views of one page share: the session, the resolver, the registry
 /// and the requests that need a sheet.
 @MainActor @Observable
 public final class PageContext {
     public let session: PageSession
     let renderers: Renderers
-    let navigate: (String, Bool) -> Void
+    let client: (any SessionClient)?
+    let hooks: ScreenHooks
+    /// True for a side page: it sends no stack and its navigation resets the stack.
+    let isSide: Bool
     var form: FormRequest?
     var targets: TargetRequest?
     var error: String?
     var highlighted: ID?
+    /// An external link waiting for the user to confirm it.
+    var external: URL?
+    /// Bulk selection (spec 6.8).
+    var selecting = false
+    var selection: Set<ID> = []
 
     @ObservationIgnored private var cache: (position: String, pending: Int, resolver: Resolver?)?
 
-    init(session: PageSession, renderers: Renderers, navigate: @escaping (String, Bool) -> Void) {
+    init(session: PageSession, renderers: Renderers, client: (any SessionClient)? = nil, isSide: Bool = false,
+        hooks: ScreenHooks)
+    {
         self.session = session
         self.renderers = renderers
-        self.navigate = navigate
+        self.client = client
+        self.isSide = isSide
+        self.hooks = hooks
+    }
+
+    /// For tests and simple hosts: navigation reports the path and whether the page is gone.
+    convenience init(session: PageSession, renderers: Renderers, navigate: @escaping (String, Bool) -> Void) {
+        self.init(session: session, renderers: renderers, hooks: ScreenHooks(navigate: { n, gone in
+            if let to = n.to, !to.isEmpty { navigate(to, gone) }
+        }))
     }
 
     /// Opens a page path on top of this one.
-    func open(_ path: String) { navigate(path, false) }
+    func open(_ path: String) { hooks.navigate(Nav(to: path), false) }
+
+    /// Opens path as the new bottom of the stack.
+    func reset(_ path: String) {
+        guard validPath(path) else { return }
+        hooks.reset(path)
+    }
 
     /// The resolver of the shown page, or nil when the page is invalid.
     var resolver: Resolver? {
@@ -57,8 +96,31 @@ public final class PageContext {
     func markupActions(_ id: ID) -> [Action] { resolver?.markupActions(id) ?? [] }
     func fieldActions(_ id: ID, _ field: ID) -> [Action] { resolver?.fieldActions(id, field) ?? [] }
 
+    /// Block-level bulk actions (spec 6.8).
+    var bulkActions: [Action] { (session.page?.actions ?? []).filter(isBulk) }
+
+    /// The bulk actions that apply to every selected block.
+    func bulkActions(for ids: Set<ID>) -> [Action] {
+        resolver?.bulkActions(ids.sorted { $0.string < $1.string }) ?? []
+    }
+
+    /// Runs a bulk action on the selection: asks for its form, or submits it.
+    func performBulk(_ action: Action) {
+        let subjects = selection.sorted { $0.string < $1.string }
+        guard !subjects.isEmpty else { return }
+        let perf = Performance(subjects: subjects)
+        if let inputs = action.form, !inputs.isEmpty {
+            form = FormRequest(action: action, inputs: inputs, performance: perf)
+        } else {
+            send(action, perf)
+        }
+    }
+
     /// Runs an action: opens it, asks for its target or form, or submits it.
-    func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil) {
+    /// values are inputs a gesture already chose, such as a drop's `before`.
+    func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
+        values: [String: JSONValue] = [:])
+    {
         guard let resolver else { return }
         let subject = subject ?? resolver.page.subject ?? ""
         if isQueryForm(action) {
@@ -68,7 +130,7 @@ public final class PageContext {
             return
         }
         if action.submit != true {
-            if let path = resolver.fill(action, subject: subject, target: target ?? "") { open(path) }
+            follow(action, resolver, subject: subject, target: target ?? "")
             return
         }
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil {
@@ -91,18 +153,41 @@ public final class PageContext {
                 inputs[i].value = current
             }
         }
-        if inputs.isEmpty {
-            send(action, perf)
+        for i in inputs.indices { if let v = values[inputs[i].name] { inputs[i].value = v } }
+        let open = inputs.filter { values[$0.name] == nil }
+        if open.isEmpty {
+            var p = perf
+            if !values.isEmpty { p.values = values }
+            send(action, p)
         } else {
             form = FormRequest(action: action, inputs: inputs, performance: perf)
         }
     }
 
-    /// Opens the path of a query form with the user's values.
+    /// Follows a navigation action (spec 10.1).
+    private func follow(_ action: Action, _ resolver: Resolver, subject: ID, target: ID) {
+        var to: String?
+        if let t = action.to, !t.isEmpty {
+            guard let filled = resolver.fill(action, subject: subject, target: target) else { return }
+            to = filled
+        }
+        var until: String?
+        if let u = action.until, !u.isEmpty {
+            guard let filled = resolver.fillUntil(action, subject: subject, target: target) else { return }
+            until = filled
+        }
+        guard to != nil || action.dismiss == true else { return }
+        hooks.navigate(Nav(to: to, intent: action.intent, dismiss: action.dismiss, until: until), false)
+    }
+
+    /// Opens the path of a query form with the user's values. A path on the
+    /// same page replaces the screen, so a filter bar does not grow the history.
     func openQuery(_ action: Action, _ perf: Performance) {
         guard let resolver else { return }
         switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
-        case .success(let path): open(path)
+        case .success(let path):
+            let samePage = base(path) == base(resolver.page.path)
+            hooks.navigate(Nav(to: path, intent: samePage ? "replace" : action.intent), false)
         case .failure(.required): error = "Fill in the required fields."
         case .failure(.tooLong): error = "The search is too long."
         case .failure(.notOffered): error = "This action is not available."
@@ -110,14 +195,52 @@ public final class PageContext {
     }
 
     func send(_ action: Action, _ perf: Performance) {
+        var perf = perf
+        if !isSide { perf.stack = hooks.stack() }
         Task {
             do {
                 let out = try await session.submit(action, perf)
-                // A page that is gone is replaced, so going back does not return to it.
-                if out.outcome == "stored", let to = out.to, !to.isEmpty { navigate(to, session.gone != nil) }
+                if out.outcome == "stored" {
+                    if perf.subjects != nil {
+                        selection = []
+                        selecting = false
+                    }
+                    let nav = outcomeNav(out)
+                    if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
+                }
+            } catch SessionError.badSubjects {
+                self.error = "Select at most \(maxSubjects) items."
             } catch {
                 self.error = "The action could not be sent. Try again."
             }
+        }
+    }
+
+    /// Uploads a file for a `file` input (spec 11.1).
+    func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
+        guard let files = client as? any FileClient else { throw URLError(.unsupportedURL) }
+        return try await files.upload(data, filename: filename, mimeType: mimeType)
+    }
+
+    /// Fetches a file under the server base with the user's credentials.
+    func download(_ path: String) async throws -> (data: Data, name: String?) {
+        guard let files = client as? any FileClient else { throw URLError(.unsupportedURL) }
+        return try await files.download(path)
+    }
+
+    /// The blocks of the page a relation input lists (spec 6.5.2).
+    func relationChoices(_ source: String, query: String) async throws -> [(id: ID, label: String)] {
+        guard let client, let path = relationPath(source, query: query) else { return [] }
+        return try await client.page(path).blocks.map { ($0.id, $0.name) }
+    }
+
+    /// Handles a link tapped in Markdown: a relative path navigates, an http(s)
+    /// URL waits for the user to confirm, anything else is dropped.
+    func openLink(_ url: URL) {
+        switch linkTarget(url) {
+        case .page(let path): open(path)
+        case .external(let u): external = u
+        case nil: break
         }
     }
 
@@ -134,4 +257,29 @@ public final class PageContext {
         }
         return nil
     }
+}
+
+/// Where a Markdown link leads.
+enum LinkTarget: Equatable {
+    case page(String)
+    case external(URL)
+}
+
+/// A relative path that passes spec 10.1 is a page; an http(s) URL is
+/// external. Anything else, such as `javascript:` or `file:`, leads nowhere.
+func linkTarget(_ url: URL) -> LinkTarget? {
+    switch url.scheme?.lowercased() {
+    case nil:
+        let path = url.relativeString
+        return validPath(path) && !path.contains("#") ? .page(path) : nil
+    case "http", "https":
+        return url.host?.isEmpty == false ? .external(url) : nil
+    default:
+        return nil
+    }
+}
+
+/// The path without its query.
+func base(_ path: String) -> String {
+    path.firstIndex(of: "?").map { String(path[..<$0]) } ?? path
 }
