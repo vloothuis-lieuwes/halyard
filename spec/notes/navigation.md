@@ -159,7 +159,11 @@ Submit (7), new member:
 1. **Late outcomes.** The client applies an outcome's navigation and
    `focus` only when the entry the submit came from is still the current
    entry. Otherwise the user has moved on, and the outcome does not move
-   them.
+   them. The submit-order note (rule 3.4.8) owns this rule. This note adds
+   only that "the page is still open" means the submit's stack entry is
+   the current entry, and that the rule covers `dismiss` and `until` too.
+   When both notes land, core 7.3 states the rule once and 10.1 refers to
+   it.
 2. **Problems are never lost.** The client shows `refused` problems and
    `warnings` even when the submit's screen is no longer current, for
    example as a notice.
@@ -244,7 +248,33 @@ navigation.
 | T10 | A transient 403, such as an expired token, unwinds the stack. | The user loses their place. | Only 404, 410 and `not_found` unwind. | None known. |
 | T11 | The stack is logged with the submit body. | Search terms and ids end up in logs. | MUST NOT store, SHOULD NOT log. | Server author error. |
 | T12 | A page differs by stack, and a cache serves it in another context. | Wrong content. | Pages do not depend on the stack. | None. |
-| T13 | An old client gets `dismiss` and stays on a deleted screen, or shows a dead button. | Confusion. | `nav@1` cap and the server fallback. | None for library servers. |
+| T13 | An old client gets `dismiss` and stays on a deleted screen, or shows a dead button. | Confusion. | `nav@1` cap and the server fallback. | An outcome with `dismiss` and neither `until` nor `to` has no fallback: an old client stays on the screen, and a deleted item shows as not found. The server cannot use the stack to find the screen below, because an old client sends none. A server author SHOULD give `until` or `to` when the screen may be gone. |
+
+## With action kinds
+
+The user chose typed actions (`spec/notes/action-kinds.md`, branch
+`jv/zen-lehmann-10ed83`). `Action.kind` replaces `submit: bool`. When that
+note lands, this design changes as follows. The outcome side does not
+change.
+
+- `intent` belongs to actions of kind `open` and to the outcome only.
+- `dismiss` becomes a core kind, gated by `nav@1`, as action-kinds
+  requires for a new core word. It takes `until`, and an optional `to`
+  with `intent`, applied as "dismiss, then open". Other kinds have no
+  `dismiss` or `until` members.
+- The sentence "An action with `submit: true` ignores its own `intent`,
+  `dismiss` and `until`" goes away: a client ignores members that do not
+  belong to an action's kind.
+- Fallback without `nav@1`: a `dismiss` action with `until` or `to`
+  becomes `{"kind": "open", "to": ...}`, taking `to` first, else `until`.
+  Without either, it is left out. The outcome fallback stays as it is.
+- Code: the `Action` types lose `dismiss` and `until` as general members;
+  the resolver fills `until` for `dismiss` actions only; `nav_fallback_action`
+  turns a `dismiss` action into an `open` action. `navigate`, `screens`
+  and the stack do not change.
+
+The code on this branch implements the design before action kinds, with
+`submit: bool`. It is adapted when the action-kinds code lands.
 
 ## Changes
 
