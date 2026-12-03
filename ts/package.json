@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "TypeScript runtime for Halyard, a server-driven UI protocol.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
