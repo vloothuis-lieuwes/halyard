@@ -15,7 +15,7 @@ app. With no edits, the scaffold already gives a working app.
 
 | Package | Module | Contents |
 |---|---|---|
-| `go/session` | core | A page session: the confirmed page, pending submits, the stream with backoff, `gone`. No UI. |
+| `go/session` | core | A page session: the confirmed page, pending submits, the stream with backoff, `gone`. No UI. It does not yet have the submit queue of core 2.1 (7.3): it sends every submit at once, as a 2.0 client does. |
 | `go/tui` | `go/tui` | Renderer registry, generic renderers, the app shell, forms and menus. Bubble Tea v2 and Lip Gloss v2. |
 | `go/tui/example` | `go/tui` | An example app for the `tasks` vocabulary of the shared demo server. |
 

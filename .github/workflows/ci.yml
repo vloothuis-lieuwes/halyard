@@ -23,6 +23,7 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+      - run: go run ./cmd/halyard gen -check -swift ../swift/Example/App/Tasks.swift cmd/halyard-demo/tasks.json
 
   tui:
     runs-on: ubuntu-latest
@@ -81,6 +82,18 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix test
 
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift build -Xswiftc -warnings-as-errors
+      - run: swift test
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: swift/Example
+      - run: xcodebuild -project HalyardExample.xcodeproj -scheme HalyardExample -destination 'generic/platform=iOS Simulator' build
+        working-directory: swift/Example
   conform-elixir:
     runs-on: ubuntu-latest
     env:
