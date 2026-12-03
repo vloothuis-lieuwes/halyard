@@ -63,6 +63,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `position` | yes | Opaque. Changes when the page changes. Clients compare for equality only. |
 | `uses` | no | Vocabularies the page draws on. |
 | `lens` | no | A lens from one of `uses`. Absent or unknown: the client renders the outline. |
+| `facets` | no | Vocabulary data for the lens, such as table columns. The core does not interpret it. |
 | `blocks` | yes | Blocks in document order. |
 | `markup` | no | Stand-off markup. |
 | `links` | no | Links between blocks. |
@@ -208,6 +209,7 @@ A link whose end is not on the page is ignored.
 | `optimistic` | no | `move`, `set` or absent (6.7). |
 | `to` | no | A path to open. With no `submit`, the action is navigation only. |
 | `submit` | no | `true` when the action is sent to the server. Default `false`. |
+| `facets` | no | Vocabulary data, such as how a drag maps to form values. The core does not interpret it. |
 
 An action with `submit: true` is sent as a submit (section 7). An action
 with `to` and no `submit` opens `to`. An action with both opens the `to` of
@@ -492,6 +494,10 @@ After the tree, for each link in order whose ends are both on the page:
   outline; an unknown block type or markup kind renders as in the outline.
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
+- Vocabularies extend pages only through `facets` (page, block, action),
+  block and markup `props` beyond the core three, and their own `type`,
+  `kind`, `lens` and link `kind` values. Anything the user must see in the
+  outline must also be in the core props.
 - Vocabularies version separately from the core. A page's `uses` names the
   versions it needs.
 

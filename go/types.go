@@ -19,6 +19,7 @@ type Page struct {
 	Position string           `json:"position"`
 	Uses     []Use            `json:"uses,omitempty"`
 	Lens     string           `json:"lens,omitempty"`
+	Facets   map[string]any   `json:"facets,omitempty"`
 	Blocks   []Block          `json:"blocks"`
 	Markup   []Markup         `json:"markup,omitempty"`
 	Links    []Link           `json:"links,omitempty"`
@@ -79,17 +80,18 @@ type Link struct {
 
 // Action is something the user may do.
 type Action struct {
-	ID         string   `json:"id"`
-	Label      string   `json:"label"`
-	Help       string   `json:"help,omitempty"`
-	Weight     string   `json:"weight,omitempty"`
-	Scope      Scope    `json:"scope"`
-	Key        string   `json:"key,omitempty"`
-	Form       []Input  `json:"form,omitempty"`
-	Touches    []string `json:"touches,omitempty"`
-	Optimistic string   `json:"optimistic,omitempty"`
-	To         string   `json:"to,omitempty"`
-	Submit     bool     `json:"submit,omitempty"`
+	ID         string         `json:"id"`
+	Label      string         `json:"label"`
+	Help       string         `json:"help,omitempty"`
+	Weight     string         `json:"weight,omitempty"`
+	Scope      Scope          `json:"scope"`
+	Key        string         `json:"key,omitempty"`
+	Form       []Input        `json:"form,omitempty"`
+	Touches    []string       `json:"touches,omitempty"`
+	Optimistic string         `json:"optimistic,omitempty"`
+	To         string         `json:"to,omitempty"`
+	Submit     bool           `json:"submit,omitempty"`
+	Facets     map[string]any `json:"facets,omitempty"`
 }
 
 // Scope levels and gestures.
