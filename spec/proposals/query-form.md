@@ -1,6 +1,8 @@
 # Proposal: query forms
 
-Status: implemented in core 2.1-draft. Target: core 2.1.
+Status: implemented in core 2.1-draft. `spec/core.md` 6.5.1 is the
+normative text; it adds rules found in the code review (empty multichoice
+items, invalid Unicode, how a server reads a query, the submit path limit).
 
 ## 1. Problem
 
@@ -257,8 +259,9 @@ fixed above.
 - Elixir and Go parse repeated query names differently, and Plug keeps
   only the last value. Added `parse_query` and a server check.
 - There was no length limit and no error for a long path. Percent-encoding
-  makes a long CJK search about 22 KB, which Cowboy and Bandit refuse.
-  Added the 2048-byte limit.
+  makes a 1,500-character CJK search about 22 KB on the wire (3 bytes per
+  character, encoded twice), which the reviewer expected to exceed the
+  Cowboy and Bandit request-line limits. Added the 2048-byte limit.
 - `required` and the 6.6 dot rule were ambiguous for query forms.
 - A server default of "on" could not be cleared.
 - A 2.0 client silently shows unfiltered results, and a submit can be
