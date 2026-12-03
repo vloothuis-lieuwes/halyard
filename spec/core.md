@@ -380,9 +380,12 @@ The server:
 
 ### 7.3 Client rules
 
-On `stored`, the client applies `frame`, which replaces any optimistic
-change. On `refused`, it rolls back the optimistic change, applies `frame`
-if present, and shows the problems.
+The client keeps the confirmed page apart from its optimistic change.
+Stream frames that arrive while a submit is pending apply to the confirmed
+page. When the outcome arrives, the client drops the optimistic change and
+applies the outcome's `frame` to the confirmed page. On `refused` it also
+shows the problems. When a `stored` outcome has no `frame`, the client
+fetches the page again.
 
 ## 8. Problems
 
@@ -420,7 +423,9 @@ A frame has exactly one of:
 A client that receives a patch naming an id it does not have, or a patch
 that would change structure, MUST reload.
 
-A server computes a frame from the old and new page with the **diff rule**:
+Two values are equal when their JSON values are equal, with an absent
+member equal to an empty list or map. A server computes a frame from the old
+and new page with the **diff rule**:
 `patch` when block order, markup order and every markup's structural members
 are unchanged; else `page`.
 
