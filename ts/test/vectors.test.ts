@@ -8,6 +8,7 @@ import {
   parseCaps,
   type Kind,
   diff,
+  diffEdit,
   display,
   flatten,
   optimistic,
@@ -63,8 +64,17 @@ function run(c: VectorCase): unknown {
     case "apply_frame":
       return applyFrame(c.page, c.frame!);
     case "diff": {
-      const f = diff(c.page, c.new!);
+      const f = (c.edit ? diffEdit : diff)(c.page, c.new!);
       if (f.page) return { kind: "page" };
+      expect(JSON.parse(JSON.stringify(applyFrame(c.page, f)))).toStrictEqual(c.new);
+      if (f.edit)
+        return {
+          kind: "edit",
+          ops: f.edit.ops ?? [],
+          blocks: (f.edit.blocks ?? []).map((b) => b.id),
+          markup: (f.edit.markup ?? []).map((m) => m.id),
+          classes: Object.keys(f.edit.classes ?? {}).sort(),
+        };
       return {
         kind: "patch",
         blocks: (f.patch?.blocks ?? []).map((b) => b.id),

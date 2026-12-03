@@ -11,7 +11,11 @@ export interface ClientOptions {
   token?: string;
   /** The fetch to use. Default: the global fetch. */
   fetch?: typeof fetch;
-  /** The types the client renders, sent as caps (spec 18). The baseline is implied. */
+  /**
+   * The types the client renders, sent as caps (spec 18). The baseline is
+   * implied. Add `EDIT_CAP` when frames go through `applyFrame`, as in
+   * `PageSession`, so the server may send edit frames (spec 9.1).
+   */
   caps?: readonly string[];
 }
 

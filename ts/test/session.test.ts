@@ -381,4 +381,103 @@ describe("PageSession", () => {
     expect(s.page?.position).toBe("p6");
     expect(titleOf(s.page, "C")).toBe("C6");
   });
+
+  describe("submit that never answers", () => {
+    const hang = (c: FakeClient): void => {
+      c.answer = () => new Promise<Outcome>(() => {});
+    };
+    const move = (s: PageSession, signal?: AbortSignal): Promise<Outcome> =>
+      s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" }, signal);
+
+    it("times out, drops the change, notifies and refetches", async () => {
+      const c = new FakeClient();
+      c.pages = [board(), { ...board(), position: "p5" }];
+      hang(c);
+      const s = new PageSession(c, "/board", { submitTimeout: 10 });
+      await s.load();
+      let calls = 0;
+      s.subscribe(() => calls++);
+      const done = move(s);
+      expect(s.pending).toHaveLength(1);
+      expect(s.page).not.toEqual(board());
+      const before = calls;
+      await expect(done).rejects.toMatchObject({ name: "TimeoutError" });
+      expect(s.pending).toHaveLength(0);
+      expect(calls).toBeGreaterThan(before);
+      await until(() => s.page?.position === "p5");
+      expect(c.fetches).toBe(2);
+      expect(s.page).toEqual({ ...board(), position: "p5" });
+    });
+
+    it("gives up when the caller's signal aborts and passes it to the client", async () => {
+      const c = new FakeClient();
+      c.pages = [board(), { ...board(), position: "p5" }];
+      let seen: AbortSignal | undefined;
+      c.submit = (_s: Submit, signal?: AbortSignal) => ((seen = signal), new Promise<Outcome>(() => {}));
+      const s = new PageSession(c, "/board", { submitTimeout: 0 });
+      await s.load();
+      const ctl = new AbortController();
+      const done = move(s, ctl.signal);
+      expect(seen?.aborted).toBe(false);
+      ctl.abort(new Error("cancelled"));
+      await expect(done).rejects.toThrow("cancelled");
+      expect(seen?.aborted).toBe(true);
+      expect(s.pending).toHaveLength(0);
+      await until(() => s.page?.position === "p5");
+    });
+
+    it("throws at once for an aborted signal without showing the change", async () => {
+      const c = new FakeClient();
+      c.pages = [board()];
+      hang(c);
+      const s = await session(c);
+      await expect(move(s, AbortSignal.abort(new Error("early")))).rejects.toThrow("early");
+      expect(c.submits).toHaveLength(0);
+      expect(s.page).toEqual(board());
+    });
+
+    it("keeps a refetch failure in streamError", async () => {
+      const c = new FakeClient();
+      c.pages = [board()];
+      hang(c);
+      const s = new PageSession(c, "/board", { submitTimeout: 10 });
+      await s.load();
+      c.page = async () => {
+        throw new Error("offline");
+      };
+      await expect(move(s)).rejects.toMatchObject({ name: "TimeoutError" });
+      await until(() => s.streamError instanceof Error);
+      expect((s.streamError as Error).message).toBe("offline");
+    });
+
+    it("is given up on close without a refetch, and the session submits again", async () => {
+      const c = new FakeClient();
+      c.pages = [board(), { ...board(), position: "p5" }];
+      hang(c);
+      const s = await session(c);
+      const done = move(s);
+      s.close();
+      await expect(done).rejects.toThrow("closed");
+      expect(s.pending).toHaveLength(0);
+      expect(s.page).toEqual(board());
+      await new Promise((r) => setTimeout(r, 5));
+      expect(c.fetches).toBe(1);
+      c.answer = async () => ({ outcome: "stored", frame: { position: "p6", base: "p1", patch: {} } });
+      await expect(move(s)).resolves.toMatchObject({ outcome: "stored" });
+    });
+
+    it("ignores an outcome that arrives after the timeout", async () => {
+      const c = new FakeClient();
+      c.pages = [board(), board()];
+      const answer = deferred<Outcome>();
+      c.answer = () => answer.promise;
+      const s = new PageSession(c, "/board", { submitTimeout: 10 });
+      await s.load();
+      await expect(move(s)).rejects.toMatchObject({ name: "TimeoutError" });
+      await until(() => c.fetches === 2);
+      answer.resolve({ outcome: "refused", refused: [{ code: "stale" }] });
+      await new Promise((r) => setTimeout(r, 5));
+      expect(s.problems).toEqual([]);
+    });
+  });
 });
