@@ -1,0 +1,31 @@
+/// The page's canonical outline over the baseline (spec 13). Types outside
+/// the baseline show as unsupported. Throws `InvalidPage` on an invalid page.
+public func outline(_ page: Page) throws -> String {
+    var lines: [String] = []
+    func walk(_ n: TreeNode, _ indent: String) {
+        for c in n.children {
+            if let m = c.markup {
+                let known = TypeName.same(m.kind, "section@1")
+                lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(TypeName.canonical(m.kind)): \(m.name)")
+                walk(c, indent + "  ")
+            } else if let b = c.block {
+                guard TypeName.same(b.type, "entry@1"), let e = Baseline.EntryV1(b.props) else {
+                    lines.append("\(indent)- ! \(TypeName.canonical(b.type)): \(b.name)")
+                    continue
+                }
+                lines.append("\(indent)- \(b.name)")
+                for f in e.fields where !f.value.isEmpty { lines.append("\(indent)  \(f.label): \(f.value)") }
+                if !e.text.isEmpty { lines.append("\(indent)  > \(e.text)") }
+            }
+        }
+    }
+    walk(try tree(page), "")
+    let names = Dictionary(page.blocks.map { ($0.id, $0.name) }, uniquingKeysWith: { _, last in last })
+    for l in page.links ?? [] {
+        guard let from = names[l.from], let to = names[l.to] else { continue }
+        let head = TypeName.same(l.kind, "related@1") ? "link \(l.name)" : "link ! \(TypeName.canonical(l.kind))"
+        lines.append("\(head): \(from) -> \(to)")
+    }
+    for w in page.warnings ?? [] { lines.append("warning \(w.code): \(w.detail ?? "")") }
+    return lines.map { $0 + "\n" }.joined()
+}

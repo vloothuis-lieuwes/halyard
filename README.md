@@ -33,12 +33,14 @@ never carry information.
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
+| `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
 
 ## Versions
 
 The spec and each library are tagged separately: `spec/v2.0.0`,
-`go/v0.1.0`, npm versions for `ts/`, and Hex versions for `elixir/`. Within a major version the spec
+`go/v0.1.0`, npm versions for `ts/`, and Hex versions for `elixir/`. The Swift package has
+no releases yet. Within a major version the spec
 only grows (spec 14).
 
 ## Elixir
@@ -88,10 +90,28 @@ forward "/halyard", to: Halyard.Plug, init_opts: [provider: MyApp.Pages, hub: My
 cd go && go run ./cmd/halyard gen -ex ../lib/my_app/demo.ex -ex-module MyApp.Demo demo.json
 ```
 
+## Swift
+
+The library `Halyard` is the client side, for iOS 17 and macOS 14 or later.
+It has no dependencies. A SwiftUI renderer is not built yet.
+`swift/DESIGN.md` describes the design and lists where it differs from
+TypeScript.
+
+```swift
+import Halyard
+
+let client = try HalyardClient(base: url, token: { await auth.token() })
+let session = PageSession(client: client, path: "/board")
+await session.watch()  // loads the page and keeps it fresh
+```
+
+`PageSession` is observable. Show labels, details and props as plain text.
+
 ## Test
 
 ```bash
 cd go && go test -race ./...
 cd ts && npm test
 cd elixir && mix deps.get && mix test
+swift test
 ```

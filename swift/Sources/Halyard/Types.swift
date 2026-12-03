@@ -1,0 +1,291 @@
+/// Core version this package implements.
+public let halyardVersion = "2.0"
+
+/// The data of a type, as its manifest declares. The core reads no key inside it.
+public typealias Props = [String: JSONValue]
+
+/// One screen's content (spec 2).
+public struct Page: Codable, Equatable, Sendable {
+    public var halyard: String
+    public var path: String
+    public var title: String
+    public var subject: ID?
+    public var position: String
+    public var lens: String?
+    public var props: Props?
+    public var blocks: [Block]
+    public var markup: [Markup]?
+    public var links: [Link]?
+    public var actions: [Action]?
+    public var classes: [ID: BlockClass]?
+    public var warnings: [Problem]?
+
+    public init(
+        halyard: String = halyardVersion, path: String, title: String, position: String, blocks: [Block] = []
+    ) {
+        self.halyard = halyard
+        self.path = path
+        self.title = title
+        self.position = position
+        self.blocks = blocks
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        halyard = try c.decodeIfPresent(String.self, forKey: .halyard) ?? ""
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        subject = try c.decodeIfPresent(ID.self, forKey: .subject)
+        position = try c.decodeIfPresent(String.self, forKey: .position) ?? ""
+        lens = try c.decodeIfPresent(String.self, forKey: .lens)
+        props = try c.decodeIfPresent(Props.self, forKey: .props)
+        blocks = try c.decodeIfPresent([Block].self, forKey: .blocks) ?? []
+        markup = try c.decodeIfPresent([Markup].self, forKey: .markup)
+        links = try c.decodeIfPresent([Link].self, forKey: .links)
+        actions = try c.decodeIfPresent([Action].self, forKey: .actions)
+        classes = try c.decodeIfPresent([ID: BlockClass].self, forKey: .classes)
+        warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
+    }
+}
+
+/// One item on a page (spec 3).
+public struct Block: Codable, Equatable, Sendable, Identifiable {
+    public var id: ID
+    public var type: String
+    public var label: String?
+    public var props: Props?
+    public var `class`: ID?
+    public var v: [ID: String]?
+    public var decor: [Decoration]?
+
+    public init(id: ID, type: String, label: String? = nil, props: Props? = nil) {
+        self.id = id
+        self.type = type
+        self.label = label
+        self.props = props
+    }
+}
+
+/// A stand-off annotation over a range of blocks (spec 4).
+public struct Markup: Codable, Equatable, Sendable, Identifiable {
+    public var id: ID
+    public var kind: String
+    public var label: String?
+    public var parent: ID?
+    public var start: ID?
+    public var end: ID?
+    public var at: ID?
+    public var axis: String?
+    public var props: Props?
+    public var decor: [Decoration]?
+
+    public init(id: ID, kind: String, label: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.label = label
+    }
+}
+
+/// A presentation effect on a block or markup (spec 20). A client may always ignore one.
+public struct Decoration: Codable, Equatable, Sendable {
+    public var name: String
+    public var props: Props?
+}
+
+/// A typed edge between two blocks (spec 5).
+public struct Link: Codable, Equatable, Sendable, Identifiable {
+    public var id: ID
+    public var kind: String
+    public var label: String?
+    public var from: ID
+    public var to: ID
+    public var props: Props?
+}
+
+/// Where an action applies (spec 6.2).
+public struct Scope: Codable, Equatable, Sendable {
+    public var level: String
+    /// One id or a selector object.
+    public var target: JSONValue?
+    public var field: ID?
+    public var gesture: String?
+
+    public init(level: String, target: JSONValue? = nil, field: ID? = nil, gesture: String? = nil) {
+        self.level = level
+        self.target = target
+        self.field = field
+        self.gesture = gesture
+    }
+}
+
+/// Something the user may do (spec 6.1).
+public struct Action: Codable, Equatable, Sendable, Identifiable {
+    public var id: ID
+    public var label: String
+    public var help: String?
+    public var weight: String?
+    public var scope: Scope
+    public var key: String?
+    public var form: [Input]?
+    public var touches: [ID]?
+    public var optimistic: String?
+    public var to: String?
+    public var submit: Bool?
+    public var props: Props?
+
+    public init(id: ID, label: String, scope: Scope, submit: Bool? = nil, to: String? = nil) {
+        self.id = id
+        self.label = label
+        self.scope = scope
+        self.submit = submit
+        self.to = to
+    }
+}
+
+/// One form input (spec 6.5).
+public struct Input: Codable, Equatable, Sendable {
+    public var name: String
+    public var label: String
+    public var type: String
+    public var required: Bool?
+    public var value: JSONValue?
+    public var choices: [Choice]?
+}
+
+/// One option of a choice input.
+public struct Choice: Codable, Equatable, Sendable {
+    public var value: String
+    public var label: String
+}
+
+/// A shared set of capabilities (spec 6.3). The spec calls it a class.
+public struct BlockClass: Codable, Equatable, Sendable {
+    public var actions: [ID]?
+    public var edit: [ID]?
+    public var drop: [ID]?
+
+    public init(actions: [ID]? = nil, edit: [ID]? = nil, drop: [ID]? = nil) {
+        self.actions = actions
+        self.edit = edit
+        self.drop = drop
+    }
+}
+
+/// A refusal or a warning (spec 8).
+public struct Problem: Codable, Equatable, Sendable {
+    public var code: String
+    public var path: String?
+    public var subject: ID?
+    public var detail: String?
+
+    public init(code: String, detail: String? = nil) {
+        self.code = code
+        self.detail = detail
+    }
+}
+
+/// A request to perform an action (spec 7).
+public struct Submit: Codable, Equatable, Sendable {
+    public var path: String
+    public var position: String
+    public var action: ID
+    public var subject: ID?
+    public var target: ID?
+    public var field: ID?
+    public var values: [String: JSONValue]?
+    public var preconditions: [ID: String]?
+
+    public init(path: String, position: String, action: ID) {
+        self.path = path
+        self.position = position
+        self.action = action
+    }
+}
+
+/// The answer to a submit (spec 7.2).
+public struct Outcome: Codable, Equatable, Sendable {
+    public var outcome: String
+    public var refused: [Problem]?
+    public var warnings: [Problem]?
+    public var frame: Frame?
+    public var to: String?
+    /// A block or markup id to select after applying `frame`.
+    public var focus: ID?
+
+    public init(outcome: String, refused: [Problem]? = nil, frame: Frame? = nil) {
+        self.outcome = outcome
+        self.refused = refused
+        self.frame = frame
+    }
+}
+
+/// Brings a page up to date (spec 9). Exactly one of page, patch, reload and gone is set.
+public struct Frame: Codable, Equatable, Sendable {
+    public var position: String
+    public var base: String?
+    public var page: Page?
+    public var patch: Patch?
+    public var reload: Bool?
+    /// The page is no longer available; the client shows this and does not reconnect.
+    public var gone: Problem?
+
+    public init(
+        position: String, base: String? = nil, page: Page? = nil, patch: Patch? = nil, reload: Bool? = nil,
+        gone: Problem? = nil
+    ) {
+        self.position = position
+        self.base = base
+        self.page = page
+        self.patch = patch
+        self.reload = reload
+        self.gone = gone
+    }
+}
+
+/// In-place changes (spec 9).
+public struct Patch: Codable, Equatable, Sendable {
+    public var blocks: [Block]?
+    public var markup: [Markup]?
+    public var classes: [ID: BlockClass]?
+
+    public init(blocks: [Block]? = nil, markup: [Markup]? = nil, classes: [ID: BlockClass]? = nil) {
+        self.blocks = blocks
+        self.markup = markup
+        self.classes = classes
+    }
+}
+
+/// What a client loads first (spec 10).
+public struct Shell: Codable, Equatable, Sendable {
+    public var halyard: String
+    public var title: String
+    public var home: String?
+    public var nav: [NavItem]?
+}
+
+/// One navigation entry.
+public struct NavItem: Codable, Equatable, Sendable {
+    public var label: String
+    public var path: String
+    public var group: String?
+}
+
+/// The label, or the id when the label is empty.
+func nameOf(_ id: ID, _ label: String?) -> String {
+    if let label, !label.isEmpty { label } else { id.string }
+}
+
+extension Block {
+    public var name: String { nameOf(id, label) }
+}
+
+extension Markup {
+    public var name: String { nameOf(id, label) }
+}
+
+extension Link {
+    /// The label, or the name part of the kind when the label is empty.
+    public var name: String {
+        if let label, !label.isEmpty { label } else { TypeName(kind)?.name ?? kind }
+    }
+}

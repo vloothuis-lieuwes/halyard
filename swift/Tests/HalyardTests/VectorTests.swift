@@ -1,0 +1,152 @@
+import Foundation
+import Testing
+
+@testable import Halyard
+
+let repository = URL(filePath: #filePath).appending(path: "../../../../").standardized
+
+struct VectorCase: Sendable, CustomTestStringConvertible {
+    let file: String
+    let name: String
+    let input: [String: JSONValue]
+
+    var testDescription: String { "\(file): \(name)" }
+
+    func get<T: Decodable>(_ key: String, as type: T.Type = T.self) throws -> T {
+        try JSONDecoder().decode(T.self, from: JSONEncoder().encode(input[key] ?? .null))
+    }
+
+    func text(_ key: String) -> String { input[key]?.stringValue ?? "" }
+    func id(_ key: String) -> ID { ID(text(key)) }
+}
+
+func vectors() -> [VectorCase] {
+    let dir = repository.appending(path: "spec/vectors")
+    let files = (try! FileManager.default.contentsOfDirectory(atPath: dir.path)).filter { $0.hasSuffix(".json") }
+    return files.sorted().flatMap { file in
+        let doc = try! JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: dir.appending(path: file)))
+        return (doc.objectValue?["cases"]?.arrayValue ?? []).map { c in
+            VectorCase(file: file, name: c.objectValue?["name"]?.stringValue ?? "", input: c.objectValue ?? [:])
+        }
+    }
+}
+
+private func treeJSON(_ n: TreeNode) -> JSONValue {
+    .array(n.children.map { c in
+        if let b = c.block { .string(b.id.string) } else { .object(["m": .string(c.markup!.id.string), "c": treeJSON(c)]) }
+    })
+}
+
+private func ids(_ list: [ID]) -> JSONValue { .array(list.map { .string($0.string) }) }
+
+private func run(_ c: VectorCase) throws -> JSONValue {
+    func page(_ key: String = "page") throws -> Page { try c.get(key) }
+    func resolver() throws -> Resolver { try Resolver(page()) }
+    func catalog() throws -> Catalog { try Catalog(c.input["manifests"] == nil ? [] : c.get("manifests")) }
+    func action() throws -> Action { try #require(page().actions?.first { $0.id == c.id("action") }) }
+    func options() throws -> OptimisticOptions { try OptimisticOptions(types: catalog().propTypes) }
+    switch c.text("op") {
+    case "tree": return treeJSON(try tree(page()))
+    case "validate": return try validate(page()).map { .string($0.code.rawValue) } ?? .null
+    case "outline": return .string(try outline(page()))
+    case "page_actions": return ids(try resolver().pageActions().map(\.id))
+    case "markup_actions": return ids(try resolver().markupActions(c.id("id")).map(\.id))
+    case "block_actions": return ids(try resolver().blockActions(c.id("id")).map(\.id))
+    case "field_actions": return ids(try resolver().fieldActions(c.id("id"), c.id("field")).map(\.id))
+    case "drop_targets": return ids(try resolver().dropTargets(c.id("action"), c.id("id")))
+    case "preconditions": return .of(try resolver().preconditions(action(), subject: c.id("id")))
+    case "fill":
+        return try resolver().fill(action(), subject: c.id("subject"), target: c.id("target")).map { .string($0) } ?? .null
+    case "apply_frame":
+        switch try applyFrame(page(), c.get("frame")) {
+        case .page(let p): return .of(p)
+        case .reload: return .string("reload")
+        case .gone: return .string("gone")
+        }
+    case "diff":
+        let f = try diff(page(), page("new"))
+        if f.page != nil { return .object(["kind": .string("page")]) }
+        return .object([
+            "kind": .string("patch"),
+            "blocks": ids(f.patch?.blocks?.map(\.id) ?? []),
+            "markup": ids(f.patch?.markup?.map(\.id) ?? []),
+            "classes": ids((f.patch?.classes.map { Array($0.keys) } ?? []).sorted { $0.string < $1.string }),
+        ])
+    case "move": return .of(try optimisticMove(page(), c.id("id"), c.id("target")))
+    case "set":
+        return .of(try optimisticSet(page(), types: catalog().propTypes, c.id("id"), c.id("field"), c.text("value")))
+    case "flatten":
+        var p = try page()
+        let flat = flatten(try tree(p))
+        p.blocks = flat.blocks
+        p.markup = flat.markup
+        return .of(p)
+    case "optimistic": return try optimistic(page(), c.get("submit"), options()).map { .of($0) } ?? .null
+    case "display": return .of(try display(page(), c.get("pending"), options()))
+    case "decode":
+        let kind = try #require(Kind(rawValue: c.text("kind")))
+        return try catalog().decode(kind, c.text("type"), c.input["props"]).map { .of($0) } ?? .null
+    case "caps": return Caps.parse(c.text("caps")).map { .array($0.map { .string($0) }) } ?? .null
+    case "format_caps": return .string(Caps.format(try c.get("names")))
+    case "decor":
+        let caps = Set(Caps.parse(c.text("caps")) ?? [])
+        let kind = try #require(Kind(rawValue: c.text("kind")))
+        return .of(try decorFor(catalog(), renders: { caps.contains(TypeName.canonical($0)) }, kind, c.text("type"),
+            c.input["decor"] == nil ? nil : c.get("decor")))
+    case "sse":
+        var parser = SSEParser()
+        let chunks: [String] = try c.get("chunks")
+        return .of(try chunks.flatMap { try parser.push($0) })
+    case "stream_status":
+        return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
+    default:
+        Issue.record("unknown op \(c.text("op"))")
+        return .null
+    }
+}
+
+@Test(arguments: vectors())
+func vector(_ c: VectorCase) throws {
+    let got = try run(c)
+    let want = c.input["expect"] ?? .null
+    #expect(got.canonical == want.canonical, "got \(got.text)\nwant \(want.text)")
+}
+
+@Test func baselineManifestMatchesSpec() throws {
+    let spec = try Data(contentsOf: repository.appending(path: "spec/manifests/halyard.json"))
+    #expect(try JSONDecoder().decode(Manifest.self, from: spec) == Baseline.manifest)
+}
+
+@Test func idsCompareByBytes() {
+    #expect(ID("\u{e9}") != ID("e\u{301}"))
+    var p = Page(path: "/p", title: "P", position: "1")
+    p.blocks = [Block(id: "\u{e9}", type: "entry"), Block(id: "e\u{301}", type: "entry")]
+    #expect(validate(p) == nil)
+}
+
+@Test func deepDataIsRefused() {
+    let deep = Data((String(repeating: "[", count: 100_000)).utf8)
+    #expect(throws: DataError.tooDeep) { try decodeJSON(JSONValue.self, from: deep) }
+    var p = Page(path: "/p", title: "P", position: "1")
+    p.markup = (0..<10_000).map { i in
+        var m = Markup(id: ID("m\(i)"), kind: "section")
+        m.parent = i == 0 ? nil : ID("m\(i - 1)")
+        return m
+    }
+    #expect(validate(p)?.code == .tooDeep)
+}
+
+@Test(.timeLimit(.minutes(1))) func structDefaultsDoNotRecurse() throws {
+    let json = #"""
+        {"halyardManifest": 1, "vocabulary": "x",
+         "structs": {"s": {"members": {"a": {"type": "s", "default": {}}, "b": {"type": "s", "default": {}}}}},
+         "blocks": {"t@1": {"props": {"p": {"type": "s", "default": {}}}}}}
+        """#
+    let m = try JSONDecoder().decode(Manifest.self, from: Data(json.utf8))
+    #expect(decodeProps(m, .block, "t", nil)?.value == [:])
+}
+
+@Test func streamStartMayHaveAByteOrderMark() throws {
+    var parser = SSEParser()
+    #expect(try parser.push("\u{FEFF}event: frame\ndata: {\"position\": \"a\"}\n\n").map(\.position) == ["a"])
+}
