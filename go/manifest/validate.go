@@ -140,6 +140,8 @@ func (v *validator) typeDef(k Kind, name string, t *Type, seen map[string]Kind) 
 	}
 	if !isCanonical(name) {
 		v.fail(where, "type name must be name@major")
+	} else if tn, _ := ParseTypeName(name); slices.Contains(ReservedNames, tn.Name) {
+		v.fail(where, "the name %q is reserved by the core", tn.Name)
 	}
 	if other, dup := seen[name]; dup {
 		v.fail(where, "name also used by a %s", other)

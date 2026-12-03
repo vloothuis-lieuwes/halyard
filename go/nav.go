@@ -158,20 +158,25 @@ func NavFallbackOutcome(o *Outcome) *Outcome {
 }
 
 // NavFallbackAction returns a as a server sends it to a client whose caps
-// lack NavCap (spec 10.1), or nil when the action must be left out: a
-// navigation-only dismiss with no until. a is not changed.
+// lack NavCap (spec 10.1), or nil when the action must be left out. An
+// action of kind dismiss becomes kind open with its to, else its until;
+// without either it is left out. intent and until are removed. a is not
+// changed.
 func NavFallbackAction(a *Action) *Action {
-	if a.Intent == "" && !a.Dismiss && a.Until == "" {
+	if a.Kind != KindDismiss && a.Intent == "" && a.Until == "" {
 		return a
 	}
 	c := *a
-	if !c.Submit && c.Dismiss && c.To == "" {
-		if c.Until == "" {
+	if c.Kind == KindDismiss {
+		if c.To == "" {
+			c.To = c.Until
+		}
+		if c.To == "" {
 			return nil
 		}
-		c.To = c.Until
+		c.Kind = KindOpen
 	}
-	c.Intent, c.Dismiss, c.Until = "", false, ""
+	c.Intent, c.Until = "", ""
 	return &c
 }
 

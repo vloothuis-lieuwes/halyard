@@ -44,7 +44,8 @@ function findAction(p: Page, id: string | undefined): Action {
 }
 
 function run(c: VectorCase): unknown {
-  const r = (): Resolver => new Resolver(c.page);
+  const r = (): Resolver =>
+    new Resolver(c.page, { catalog: new Catalog(c.manifests), caps: c.caps ? parseCaps(c.caps) ?? [] : [] });
   const types = (): Catalog["propTypes"] => new Catalog(c.manifests).propTypes;
   switch (c.op) {
     case "tree":

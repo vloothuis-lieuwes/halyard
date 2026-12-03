@@ -205,6 +205,12 @@ func TestValidateTypes(t *testing.T) {
 		{"bad appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["link"]}}}`, "neither"},
 		{"appliesTo twice", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "block"]}}}`, "twice"},
 		{"decoration name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "decorations": {"x@1": {}}}`, "also used"},
+		{"action kind", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"share@1": {"props": {"text": {"type": "string", "role": "core"}}}}}`, ""},
+		{"action kind name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "actions": {"x@1": {}}}`, "also used"},
+		{"core kind as a name", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}}`, `"open" is reserved`},
+		{"core kind as a block name", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"submit@2": {}}}`, `"submit" is reserved`},
+		{"reserved cap as a name", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"nav@1": {}}}`, `"nav" is reserved`},
+		{"appliesTo on an action kind", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"x@1": {"appliesTo": ["block"]}}}`, "only a decoration"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -48,7 +48,7 @@ Non-goals:
 ### 3.1 The `order` field on an action
 
 ```json
-{"id": "like", "label": "+1", "scope": {"level": "block"}, "submit": true, "order": "any"}
+{"id": "like", "kind": "submit", "label": "+1", "scope": {"level": "block"}, "order": "any"}
 ```
 
 | Field | Required | Meaning |

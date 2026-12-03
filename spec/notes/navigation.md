@@ -275,8 +275,7 @@ change.
   turns a `dismiss` action into an `open` action. `navigate`, `screens`
   and the stack do not change.
 
-The code on this branch implements the design before action kinds, with
-`submit: bool`. It is adapted when the action-kinds code lands.
+The libraries implement this, together with action kinds, from v0.2.0.
 
 ## Changes
 

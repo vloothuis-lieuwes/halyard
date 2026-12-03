@@ -17,6 +17,7 @@ type Resolver struct {
 	parent map[string]string
 	blocks map[string]*Block
 	markup map[string]*Markup
+	kinds  Kinds
 }
 
 // NewResolver resolves the page's tree. It fails on an invalid page.
@@ -41,6 +42,13 @@ func NewResolver(p *Page) (*Resolver, error) {
 	}
 	walk(root, "")
 	return r, nil
+}
+
+// WithKinds sets the vocabulary action kinds the client runs and returns r.
+// Without it, the resolver offers no action of a vocabulary kind.
+func (r *Resolver) WithKinds(k Kinds) *Resolver {
+	r.kinds = k
+	return r
 }
 
 // Root returns the resolved tree.
@@ -106,14 +114,19 @@ func (r *Resolver) class(b *Block) (Class, bool) {
 	return c, ok
 }
 
+// usable reports whether the client runs a's kind and every path of the
+// kind fills (spec 6.1, 6.6). Members of other kinds are ignored.
 func (r *Resolver) usable(a *Action, subject, target string) bool {
-	if a.To != "" {
+	if !r.kinds.runs(a) {
+		return false
+	}
+	if (a.Kind == KindOpen || a.Kind == KindDismiss) && a.To != "" {
 		s, ok := r.Fill(a, subject, target)
 		if !ok || IsQueryForm(a) && !queryOK(a, s) {
 			return false
 		}
 	}
-	if a.Until != "" {
+	if a.Kind == KindDismiss && a.Until != "" {
 		if _, ok := r.FillUntil(a, subject, target); !ok {
 			return false
 		}
@@ -165,7 +178,7 @@ func (r *Resolver) BlockActions(id string) []*Action {
 			if !r.matchBlock(a.Scope.Target, b) {
 				continue
 			}
-			if a.Submit && (!hasCls || !slices.Contains(cls.Actions, a.ID)) {
+			if a.Kind == KindSubmit && (!hasCls || !slices.Contains(cls.Actions, a.ID)) {
 				continue
 			}
 			if r.usable(a, id, "") {
@@ -178,7 +191,7 @@ func (r *Resolver) BlockActions(id string) []*Action {
 					out = append(out, a)
 				}
 			case GestureDrag:
-				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && !IsQueryForm(a) {
+				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && r.kinds.runs(a) && !IsQueryForm(a) {
 					out = append(out, a)
 				}
 			}
@@ -200,7 +213,7 @@ func (r *Resolver) FieldActions(id, field string) []*Action {
 		if a.Scope.Level != LevelField || a.Scope.Field != field || !r.matchBlock(a.Scope.Target, b) {
 			continue
 		}
-		if a.Submit && (!hasCls || !slices.Contains(cls.Edit, field)) {
+		if a.Kind == KindSubmit && (!hasCls || !slices.Contains(cls.Edit, field)) {
 			continue
 		}
 		if r.usable(a, id, "") {

@@ -98,7 +98,30 @@ defmodule Halyard.ManifestTest do
      "twice"},
     {"decoration name clash",
      ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "decorations": {"x@1": {}}}),
-     "also used"}
+     "also used"},
+    {"action kind",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"x@1": {"props": {"a": {"type": "string", "role": "core"}}}}}),
+     ""},
+    {"action kind name clash",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "actions": {"x@1": {}}}),
+     "also used"},
+    {"action kind named after a core kind",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}}),
+     ~s("open" is reserved)},
+    {"block named after a core kind",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"dismiss@2": {}}}),
+     ~s("dismiss" is reserved)},
+    {"type named after a reserved cap",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"nav@1": {}}}),
+     ~s("nav" is reserved)},
+    {"edit is reserved", ~s({"halyardManifest": 1, "vocabulary": "d", "links": {"edit@1": {}}}),
+     ~s("edit" is reserved)},
+    {"submit is reserved",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "lenses": {"submit@1": {}}}),
+     ~s("submit" is reserved)},
+    {"appliesTo on an action kind",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"x@1": {"appliesTo": ["block"]}}}),
+     "only a decoration"}
   ]
 
   for {name, doc, want} <- @types do
@@ -126,13 +149,27 @@ defmodule Halyard.ManifestTest do
       "fields": {"type": "list<halyard.field>", "default": []},
       "span": {"type": "span"},
       "n": {"type": "integer", "default": 0}}}},
-    "links": {"depends@1": {}}})
+    "links": {"depends@1": {}},
+    "decorations": {"glow@1": {}},
+    "actions": {"permission@1": {"props": {"permission": {"type": "string", "role": "core"}}}}})
 
   test "catalog" do
     c = Catalog.new!([parse!(@demo)])
     types = Catalog.types(c)
     assert hd(types) == {:block, "entry@1"}
-    assert List.last(types) == {:link, "depends@1"}
+
+    assert Enum.take(types, -3) == [
+             {:link, "depends@1"},
+             {:decoration, "glow@1"},
+             {:action, "permission@1"}
+           ]
+
+    assert {:ok, :action, _} = Catalog.lookup(c, "permission@1")
+
+    assert {:ok, %{ok: true}} =
+             Catalog.decode(c, :action, "permission@1", %{"permission" => "camera"})
+
+    assert Catalog.catalog_json(c) =~ ~s({"kind":"action","name":"permission@1"})
     assert {:ok, :block, _} = Catalog.lookup(c, "card")
 
     assert Catalog.prop_types(c, "card@1") ==

@@ -28,6 +28,16 @@ const knownRejected = new Set([
   "frame/edit inserting both a block and markup reloads",
   "nav/not a list",
   "nav/an entry without a string path",
+  // The kinds page holds actions with a missing, unknown or malformed kind on purpose.
+  "actions/kinds: page actions by kind",
+  "actions/kinds: vocabulary kinds not in caps are not offered",
+  "actions/kinds: vocabulary kinds without their manifest are not offered",
+  "actions/kinds: block actions; gestures only of kind open or submit",
+  "actions/kinds: a drop of kind open needs a class",
+  "actions/kinds: drop targets of an open drop",
+  "actions/kinds: no drop targets without a class",
+  "actions/kinds: no drop targets for a vocabulary kind",
+  "actions/kinds: field actions of kind open and vocabulary kinds need no class",
 ]);
 
 for (const file of loadVectors()) {

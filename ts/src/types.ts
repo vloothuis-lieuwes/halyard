@@ -84,24 +84,40 @@ export interface Scope {
   gesture?: Gesture | (string & {});
 }
 
-/** Something the user may do (spec 6.1). */
+/**
+ * What an action does (spec 6.1.1): a core word (`open`, `submit`,
+ * `dismiss`) or a vocabulary kind, a type name such as `permission@1`.
+ */
+export type ActionKind = "open" | "submit" | "dismiss" | (string & {});
+
+/** The core action kinds (spec 6.1.1). */
+export const CORE_KINDS: readonly string[] = ["open", "submit", "dismiss"];
+
+/**
+ * Something the user may do (spec 6.1). Members other than the shared ones
+ * belong to kinds; a client ignores a member on the wrong kind.
+ */
 export interface Action {
   id: string;
+  /** Required on the wire. A client does not offer an action whose kind it does not run. */
+  kind: ActionKind;
   label: string;
   help?: string;
   weight?: "main" | "other" | "decline" | (string & {});
   scope: Scope;
+  /** A keyboard hint. Does not apply to vocabulary kinds (spec 6.1.4). */
   key?: string;
+  /** Kinds `open` (a query form, spec 6.5.1) and `submit`. */
   form?: Input[];
+  /** Kind `submit`. */
   touches?: string[];
+  /** Kind `submit`. */
   optimistic?: "move" | "set" | (string & {});
+  /** Kinds `open` (required) and `dismiss`. Takes placeholders (spec 6.6). */
   to?: string;
-  submit?: boolean;
-  /** How to open `to` (spec 10.1). Absent or unknown: `drill`. */
+  /** Kinds `open` and `dismiss`: how to open `to` (spec 10.1). Absent or unknown: `drill`. */
   intent?: Intent;
-  /** The action dismisses the current screen (spec 10.1). */
-  dismiss?: boolean;
-  /** With `dismiss`: the path to go back to. Takes placeholders (spec 6.6). */
+  /** Kind `dismiss`: the path to go back to. Takes placeholders (spec 6.6). */
   until?: string;
   props?: Props;
 }

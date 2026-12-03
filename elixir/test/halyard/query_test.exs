@@ -12,6 +12,7 @@ defmodule Halyard.QueryTest do
   test "the largest inputs stay bounded" do
     a = %Action{
       id: "s",
+      kind: "open",
       label: "S",
       scope: %Scope{level: "page"},
       to: "/s",

@@ -15,7 +15,7 @@ describe("query forms", () => {
   it("stays bounded for the largest inputs", () => {
     const page: Page = {
       halyard: "2.1", path: "/s", title: "S", position: "1", blocks: [],
-      actions: [{ id: "s", label: "S", scope: { level: "page" }, to: "/s",
+      actions: [{ id: "s", kind: "open", label: "S", scope: { level: "page" }, to: "/s",
         form: [{ name: "q", label: "Q", type: "text" }, { name: "m", label: "M", type: "multichoice" }] }],
     };
     const r = new Resolver(page);

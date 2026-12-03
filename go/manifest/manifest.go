@@ -18,7 +18,8 @@ const FormatVersion = 1
 // BaselineVocabulary is the name of the baseline vocabulary.
 const BaselineVocabulary = "halyard"
 
-// Kind is the kind of a type: block, markup, link, lens or decoration.
+// Kind is the kind of a type: block, markup, link, lens, decoration or
+// action.
 type Kind string
 
 // Kinds of types.
@@ -29,10 +30,16 @@ const (
 	KindLens   Kind = "lens"
 	// KindDecoration is a presentation effect on a block or markup.
 	KindDecoration Kind = "decoration"
+	// KindAction is an action kind that runs on the client (core 6.1.3).
+	KindAction Kind = "action"
 )
 
 // Kinds lists every kind in catalog order.
-var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration}
+var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration, KindAction}
+
+// ReservedNames are the name parts no manifest type may use: the core
+// action kinds and the reserved cap names (core 6.1.1, 18.2).
+var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav"}
 
 // Manifest describes one vocabulary.
 type Manifest struct {
@@ -45,6 +52,7 @@ type Manifest struct {
 	Links           map[string]*Type   `json:"links,omitempty"`
 	Lenses          map[string]*Type   `json:"lenses,omitempty"`
 	Decorations     map[string]*Type   `json:"decorations,omitempty"`
+	Actions         map[string]*Type   `json:"actions,omitempty"`
 }
 
 // Struct is a named record type.
@@ -54,7 +62,8 @@ type Struct struct {
 	Reserved []string           `json:"reserved,omitempty"`
 }
 
-// Type is a block type, markup kind, link kind, lens or decoration.
+// Type is a block type, markup kind, link kind, lens, decoration or action
+// kind.
 type Type struct {
 	Doc      string             `json:"doc,omitempty"`
 	Props    map[string]*Member `json:"props,omitempty"`
@@ -147,6 +156,8 @@ func (m *Manifest) TypesOf(k Kind) map[string]*Type {
 		return m.Lenses
 	case KindDecoration:
 		return m.Decorations
+	case KindAction:
+		return m.Actions
 	}
 	return nil
 }

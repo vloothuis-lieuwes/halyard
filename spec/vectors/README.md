@@ -37,9 +37,14 @@ list or map equals an empty one.
 | `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |
 
+Cases of the ops `page_actions` to `drop_targets` may carry `caps`: the
+client's caps string. The client runs the vocabulary action kinds in its
+caps whose manifest it has, and whose props decode (spec 6.1.1). Without
+`caps`, it runs none.
+
 Some cases also carry `manifests`: manifests to use besides the baseline.
 The client knows exactly the baseline and these manifests. Ops `set`,
-`optimistic`, `display`, `decode` and `decor` use them; without
+`optimistic`, `display`, `decode`, `decor` and the action ops use them; without
 `manifests` they use the baseline only.
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

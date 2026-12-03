@@ -30,6 +30,33 @@ defmodule Halyard.CoreTest do
     assert {:ok, ^s} = s |> Halyard.encode!() |> then(&Halyard.decode(Submit, &1))
   end
 
+  test "an action of kind submit also writes submit, and a reader ignores submit" do
+    a = %Action{id: "a", kind: "submit", label: "A", scope: %Scope{level: "page"}}
+    assert %{"kind" => "submit", "submit" => true} = JSON.decode!(Halyard.encode!(a))
+    assert %{"kind" => "submit", "submit" => true} = Action.to_map(a)
+    refute Map.has_key?(Action.to_map(%{a | kind: "open"}), "submit")
+
+    assert {:ok, %Action{kind: ""} = got} = Action.from_map(%{"id" => "a", "submit" => true})
+    refute Map.has_key?(got, :submit)
+  end
+
+  test "without options the resolver runs no vocabulary kind" do
+    scope = %Scope{level: "page"}
+
+    p = %Page{
+      halyard: "2.0",
+      path: "/p",
+      position: "1",
+      actions: [
+        %Action{id: "s", kind: "submit", label: "S", scope: scope},
+        %Action{id: "v", kind: "settings@1", label: "V", scope: scope}
+      ]
+    }
+
+    {:ok, r} = Resolver.new(p)
+    assert Enum.map(Resolver.page_actions(r), & &1.id) == ["s"]
+  end
+
   test "selector targets round trip, and a non-string member never matches" do
     {:ok, a} =
       Action.from_map(%{
@@ -84,7 +111,13 @@ defmodule Halyard.CoreTest do
         }
       ],
       actions: [
-        %Action{id: "set", label: "Set", optimistic: "set", scope: %Scope{level: "block"}}
+        %Action{
+          id: "set",
+          kind: "submit",
+          label: "Set",
+          optimistic: "set",
+          scope: %Scope{level: "block"}
+        }
       ]
     }
 

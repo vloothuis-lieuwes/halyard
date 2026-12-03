@@ -129,7 +129,7 @@ if Code.ensure_loaded?(Plug) do
            :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
            {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
-        out = nav_fallback(out, caps)
+        out = fit_outcome(out, caps)
 
         out =
           if out.frame == nil and out.outcome == "stored",
@@ -310,24 +310,30 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    # Gets a page from the provider. For a client without the nav@1 cap it
-    # applies the navigation fallback (spec 10.1).
+    # Gets a page from the provider and fits it to the caps.
     defp build(conn, o, path, caps) do
       case call_provider(o, :page, [conn, path, caps]) do
-        {:ok, %Page{} = p} ->
-          if Caps.has?(caps, Halyard.Nav.cap()),
-            do: {:ok, p},
-            else: {:ok, Halyard.Nav.fallback_page(p)}
-
-        other ->
-          other
+        {:ok, %Page{} = p} -> {:ok, fit_page(p, caps)}
+        other -> other
       end
     end
 
-    defp nav_fallback(out, caps) do
-      if Caps.has?(caps, Halyard.Nav.cap()),
-        do: out,
-        else: %{Halyard.Nav.fallback_outcome(out) | frame: Halyard.Nav.fallback_frame(out.frame)}
+    # Leaves out actions of a vocabulary kind outside the caps (spec 18.3)
+    # and, for a client without the nav@1 cap, applies the navigation
+    # fallback (spec 10.1).
+    defp fit_page(p, caps) do
+      p = Server.trim_actions(p, caps)
+      if Caps.has?(caps, Halyard.Nav.cap()), do: p, else: Halyard.Nav.fallback_page(p)
+    end
+
+    defp fit_outcome(out, caps) do
+      out =
+        case out.frame do
+          %Frame{page: %Page{} = p} = f -> %{out | frame: %{f | page: fit_page(p, caps)}}
+          _ -> out
+        end
+
+      if Caps.has?(caps, Halyard.Nav.cap()), do: out, else: Halyard.Nav.fallback_outcome(out)
     end
 
     defp call_provider(o, fun, args) do

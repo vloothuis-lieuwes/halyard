@@ -246,7 +246,7 @@ export class PageSession {
     if (this.gone) throw new Error("halyard session: page is gone");
     const page = this.confirmed;
     if (!page) throw new Error("halyard session: no page loaded");
-    if (!action.submit) throw new Error(`halyard session: action ${action.id} is not a submit`);
+    if (action.kind !== "submit") throw new Error(`halyard session: action ${action.id} is not of kind submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
     if (perf.subject) s.subject = perf.subject;
     if (perf.target) s.target = perf.target;

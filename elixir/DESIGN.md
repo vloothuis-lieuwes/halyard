@@ -64,7 +64,7 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Vocabulary` | Defines typed structs for a manifest at compile time. See `DESIGN-vocabulary.md`. | `halyard gen` |
 | `Halyard.Catalog` | `new/1`, `baseline/0`, `types/1`, `lookup/2`, `decoration_applies?/4`, `decode/4`, `prop_types/2`, `catalog_json/1`, `manifests_json/1`. | `manifest/catalog.go` |
 | `Halyard.Baseline` | The baseline manifest and typed structs for it, from `priv/halyard.json` by `Halyard.Vocabulary`. | `baseline` |
-| `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`. | `server/server.go` `Check`, `server/validate.go` |
+| `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`, `trim_actions/2`. | `server/server.go` `Check`, `server/validate.go` |
 | `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/2`, `notify/2`. | `server.Hub` |
 | `Halyard.Provider` | The behaviour an application implements. | `server.Provider`, `server.Topics` |
 | `Halyard.Plug` | The routes of spec 11. | `server.Handler` |
@@ -77,8 +77,10 @@ an `error` return `{:ok, value}` or `{:error, reason}` in Elixir.
 - `Tree(p)` is `Halyard.Tree.build(page)`. It returns `{:ok, root}` or
   `{:error, %Halyard.InvalidPage{code: code, id: id}}`. `Validate(p)`
   returns `:ok` or the same error.
-- `NewResolver(p)` is `Halyard.Resolver.new(page)`. Action lists return
-  `%Halyard.Action{}` values in page order.
+- `NewResolver(p)` is `Halyard.Resolver.new(page, opts)`. The options
+  `catalog:` and `caps:` say which vocabulary action kinds the client runs;
+  without them it runs none. Action lists return `%Halyard.Action{}`
+  values in page order.
 - `ApplyFrame` returns `{:ok, page}`, `:reload` or `:gone`. `Diff`
   returns a `%Halyard.Frame{}`.
 - `PropTypes` is a function from a block type to `{:ok, map}` or `:error`.
@@ -94,8 +96,8 @@ an `error` return `{:ok, value}` or `{:error, reason}` in Elixir.
 - `Catalog.Decode` returns `{:ok, %Halyard.Manifest.Result{}}` or
   `:error` when the catalog has no such type of that kind.
 - `manifest.Kind` values are the atoms `:block`, `:markup`, `:link`,
-  `:lens` and `:decoration`. They become strings on the wire. Strings from
-  input are never turned into atoms.
+  `:lens`, `:decoration` and `:action`. They become strings on the wire.
+  Strings from input are never turned into atoms.
 - `Caps` is `%Halyard.Caps{}`. `ParseCaps` returns `{:ok, caps}` or
   `{:error, :bad_caps}`. The error never holds the value.
 - `server.Provider` is the behaviour `Halyard.Provider` with the callbacks

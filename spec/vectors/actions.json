@@ -72,6 +72,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -80,6 +81,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -88,6 +90,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -96,6 +99,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -110,6 +114,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -118,6 +123,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -129,6 +135,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -138,6 +145,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -154,6 +162,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -170,7 +179,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -180,6 +191,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -285,6 +297,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -293,6 +306,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -301,6 +315,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -309,6 +324,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -323,6 +339,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -331,6 +348,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -342,6 +360,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -351,6 +370,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -367,6 +387,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -383,7 +404,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -393,6 +416,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -499,6 +523,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -507,6 +532,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -515,6 +541,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -523,6 +550,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -537,6 +565,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -545,6 +574,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -556,6 +586,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -565,6 +596,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -581,6 +613,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -597,7 +630,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -607,6 +642,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -714,6 +750,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -722,6 +759,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -730,6 +768,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -738,6 +777,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -752,6 +792,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -760,6 +801,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -771,6 +813,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -780,6 +823,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -796,6 +840,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -812,7 +857,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -822,6 +869,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -930,6 +978,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -938,6 +987,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -946,6 +996,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -954,6 +1005,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -968,6 +1020,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -976,6 +1029,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -987,6 +1041,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -996,6 +1051,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1012,6 +1068,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1028,7 +1085,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -1038,6 +1097,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -1145,6 +1205,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -1153,6 +1214,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -1161,6 +1223,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -1169,6 +1232,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -1183,6 +1247,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -1191,6 +1256,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -1202,6 +1268,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -1211,6 +1278,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1227,6 +1295,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1243,7 +1312,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -1253,6 +1324,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -1362,6 +1434,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -1370,6 +1443,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -1378,6 +1452,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -1386,6 +1461,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -1400,6 +1476,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -1408,6 +1485,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -1419,6 +1497,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -1428,6 +1507,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1444,6 +1524,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1460,7 +1541,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -1470,6 +1553,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -1577,6 +1661,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -1585,6 +1670,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -1593,6 +1679,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -1601,6 +1688,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -1615,6 +1703,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -1623,6 +1712,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -1634,6 +1724,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -1643,6 +1734,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1659,6 +1751,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1675,7 +1768,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -1685,6 +1780,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -1790,6 +1886,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -1798,6 +1895,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -1806,6 +1904,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -1814,6 +1913,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -1828,6 +1928,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -1836,6 +1937,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -1847,6 +1949,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -1856,6 +1959,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1872,6 +1976,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1888,7 +1993,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -1898,6 +2005,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -2006,6 +2114,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -2014,6 +2123,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -2022,6 +2132,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -2030,6 +2141,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -2044,6 +2156,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -2052,6 +2165,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -2063,6 +2177,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -2072,6 +2187,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2088,6 +2204,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2104,7 +2221,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -2114,6 +2233,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -2224,6 +2344,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -2232,6 +2353,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -2240,6 +2362,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -2248,6 +2371,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -2262,6 +2386,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -2270,6 +2395,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -2281,6 +2407,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -2290,6 +2417,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2306,6 +2434,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2322,7 +2451,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -2332,6 +2463,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -2343,6 +2475,7 @@
           },
           {
             "id": "hover",
+            "kind": "submit",
             "label": "Hover",
             "scope": {
               "level": "hover"
@@ -2350,6 +2483,7 @@
           },
           {
             "id": "pinch",
+            "kind": "submit",
             "label": "Pinch",
             "scope": {
               "level": "gesture",
@@ -2455,6 +2589,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -2463,6 +2598,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -2471,6 +2607,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -2479,6 +2616,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -2493,6 +2631,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -2501,6 +2640,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -2512,6 +2652,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -2521,6 +2662,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2537,6 +2679,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2553,7 +2696,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -2563,6 +2708,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -2574,6 +2720,7 @@
           },
           {
             "id": "hover",
+            "kind": "submit",
             "label": "Hover",
             "scope": {
               "level": "hover"
@@ -2581,6 +2728,7 @@
           },
           {
             "id": "pinch",
+            "kind": "submit",
             "label": "Pinch",
             "scope": {
               "level": "gesture",
@@ -2682,6 +2830,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -2690,6 +2839,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -2698,6 +2848,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -2706,6 +2857,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -2720,6 +2872,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -2728,6 +2881,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -2739,6 +2893,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -2748,6 +2903,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2764,6 +2920,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2780,7 +2937,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -2790,6 +2949,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -2897,6 +3057,7 @@
         "actions": [
           {
             "id": "new",
+            "kind": "submit",
             "label": "New",
             "scope": {
               "level": "page"
@@ -2905,6 +3066,7 @@
           },
           {
             "id": "needs-subject",
+            "kind": "open",
             "label": "Mine",
             "scope": {
               "level": "page"
@@ -2913,6 +3075,7 @@
           },
           {
             "id": "open",
+            "kind": "open",
             "label": "Open",
             "scope": {
               "level": "block"
@@ -2921,6 +3084,7 @@
           },
           {
             "id": "start",
+            "kind": "submit",
             "label": "Start",
             "scope": {
               "level": "block",
@@ -2935,6 +3099,7 @@
           },
           {
             "id": "archive",
+            "kind": "submit",
             "label": "Archive",
             "scope": {
               "level": "block"
@@ -2943,6 +3108,7 @@
           },
           {
             "id": "add-here",
+            "kind": "submit",
             "label": "Add",
             "scope": {
               "level": "markup",
@@ -2954,6 +3120,7 @@
           },
           {
             "id": "clear",
+            "kind": "submit",
             "label": "Clear",
             "scope": {
               "level": "markup",
@@ -2963,6 +3130,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2979,6 +3147,7 @@
           },
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2995,7 +3164,9 @@
           },
           {
             "id": "odd",
+            "kind": "open",
             "label": "Odd",
+            "to": "/odd",
             "scope": {
               "level": "block",
               "target": {
@@ -3005,6 +3176,7 @@
           },
           {
             "id": "doing-only",
+            "kind": "open",
             "label": "Doing only",
             "scope": {
               "level": "block",
@@ -3039,6 +3211,2572 @@
       "id": "B",
       "action": "move",
       "name": "no tokens, no preconditions"
+    },
+    {
+      "name": "kinds: page actions by kind",
+      "op": "page_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "expect": [
+        "go",
+        "notify",
+        "settings",
+        "submit-to",
+        "open-until"
+      ]
+    },
+    {
+      "name": "kinds: vocabulary kinds not in caps are not offered",
+      "op": "page_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "expect": [
+        "go",
+        "submit-to",
+        "open-until"
+      ]
+    },
+    {
+      "name": "kinds: vocabulary kinds without their manifest are not offered",
+      "op": "page_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "expect": [
+        "go",
+        "submit-to",
+        "open-until"
+      ]
+    },
+    {
+      "name": "kinds: block actions; gestures only of kind open or submit",
+      "op": "block_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "A",
+      "expect": [
+        "open-legacy",
+        "block-local",
+        "drop-open"
+      ]
+    },
+    {
+      "name": "kinds: a drop of kind open needs a class",
+      "op": "block_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "N",
+      "expect": [
+        "open-legacy",
+        "block-local"
+      ]
+    },
+    {
+      "name": "kinds: drop targets of an open drop",
+      "op": "drop_targets",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "A",
+      "action": "drop-open",
+      "expect": [
+        "lane:x"
+      ]
+    },
+    {
+      "name": "kinds: no drop targets without a class",
+      "op": "drop_targets",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "N",
+      "action": "drop-open",
+      "expect": []
+    },
+    {
+      "name": "kinds: no drop targets for a vocabulary kind",
+      "op": "drop_targets",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "A",
+      "action": "drop-local",
+      "expect": []
+    },
+    {
+      "name": "kinds: field actions of kind open and vocabulary kinds need no class",
+      "op": "field_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/k",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "N",
+            "type": "entry@1",
+            "label": "None"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "section@1",
+            "label": "X",
+            "axis": "column",
+            "start": "A",
+            "end": "N"
+          }
+        ],
+        "subject": "S1",
+        "classes": {
+          "c1": {
+            "drop": [
+              "*"
+            ],
+            "actions": [
+              "drag-local"
+            ]
+          }
+        },
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/go"
+          },
+          {
+            "id": "teleport",
+            "kind": "teleport",
+            "label": "teleport",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "bare-word",
+            "kind": "permission",
+            "label": "bare-word",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "camera"
+            }
+          },
+          {
+            "id": "no-kind",
+            "label": "no-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/nowhere"
+          },
+          {
+            "id": "bad-kind",
+            "kind": "Not A Kind",
+            "label": "bad-kind",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/bad"
+          },
+          {
+            "id": "legacy",
+            "label": "legacy",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "notify",
+            "kind": "permission@1",
+            "label": "notify",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "notifications"
+            }
+          },
+          {
+            "id": "settings",
+            "kind": "settings@1",
+            "label": "settings",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "broken",
+            "kind": "permission@1",
+            "label": "broken",
+            "scope": {
+              "level": "page"
+            },
+            "props": {
+              "permission": "location"
+            }
+          },
+          {
+            "id": "missing",
+            "kind": "permission@1",
+            "label": "missing",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "other-vocab",
+            "kind": "share@1",
+            "label": "other-vocab",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "open-no-to",
+            "kind": "open",
+            "label": "open-no-to",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "submit-to",
+            "kind": "submit",
+            "label": "submit-to",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "to": "/x/{id}"
+          },
+          {
+            "id": "open-until",
+            "kind": "open",
+            "label": "open-until",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/o",
+            "until": "/u/{target}"
+          },
+          {
+            "id": "open-legacy",
+            "kind": "open",
+            "label": "open-legacy",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "to": "/item/{id}"
+          },
+          {
+            "id": "block-local",
+            "kind": "settings@1",
+            "label": "block-local",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "block-submit",
+            "kind": "submit",
+            "label": "block-submit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "field-open",
+            "kind": "open",
+            "label": "field-open",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            },
+            "to": "/f/{id}"
+          },
+          {
+            "id": "field-local",
+            "kind": "settings@1",
+            "label": "field-local",
+            "scope": {
+              "level": "field",
+              "field": "due"
+            }
+          },
+          {
+            "id": "drop-local",
+            "kind": "settings@1",
+            "label": "drop-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          },
+          {
+            "id": "drop-open",
+            "kind": "open",
+            "label": "drop-open",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/m/{id}/{target}"
+          },
+          {
+            "id": "drag-local",
+            "kind": "settings@1",
+            "label": "drag-local",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            }
+          },
+          {
+            "id": "drop-dismiss",
+            "kind": "dismiss",
+            "label": "drop-dismiss",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            }
+          }
+        ]
+      },
+      "caps": "permission@1,settings@1",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ],
+      "id": "N",
+      "field": "due",
+      "expect": [
+        "field-open",
+        "field-local"
+      ]
     }
   ]
 }

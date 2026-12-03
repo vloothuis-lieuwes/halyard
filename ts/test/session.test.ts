@@ -15,8 +15,8 @@ import { loadVectors } from "./vectors.js";
 const board = (): Page => {
   const p = clone(loadVectors().find((f) => f.name === "optimistic")!.cases[0]!.page);
   p.actions = [
-    { id: "move", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "section" } }, submit: true, optimistic: "move", touches: ["status"] },
-    { id: "prio", label: "Priority", scope: { level: "field", field: "priority" }, submit: true, optimistic: "set", touches: ["priority"] },
+    { id: "move", kind: "submit", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "section" } }, optimistic: "move", touches: ["status"] },
+    { id: "prio", kind: "submit", label: "Priority", scope: { level: "field", field: "priority" }, optimistic: "set", touches: ["priority"] },
   ];
   p.classes = { c1: { edit: ["priority"], drop: ["*"] }, c2: { drop: ["*"] } };
   return p;
@@ -234,7 +234,7 @@ describe("PageSession", () => {
     const c = new FakeClient();
     c.pages = [board()];
     const s = await session(c);
-    await expect(s.submit({ id: "open", label: "Open", scope: { level: "block" }, to: "/x" })).rejects.toThrow();
+    await expect(s.submit({ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/x" })).rejects.toThrow();
   });
 
   it("keeps several submits pending and applies each outcome to the confirmed page", async () => {
@@ -269,7 +269,7 @@ describe("PageSession", () => {
   it("uses vocabulary optimistic kinds", async () => {
     const c = new FakeClient();
     const p = board();
-    p.actions!.push({ id: "retitle", label: "Retitle", scope: { level: "block" }, submit: true, optimistic: "title" });
+    p.actions!.push({ id: "retitle", kind: "submit", label: "Retitle", scope: { level: "block" }, optimistic: "title" });
     c.pages = [p];
     const answer = deferred<Outcome>();
     c.answer = () => answer.promise;

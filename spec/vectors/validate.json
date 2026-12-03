@@ -142,6 +142,7 @@
         "actions": [
           {
             "id": "x",
+            "kind": "submit",
             "label": "x",
             "scope": {
               "level": "page"
@@ -149,6 +150,7 @@
           },
           {
             "id": "x",
+            "kind": "submit",
             "label": "y",
             "scope": {
               "level": "page"

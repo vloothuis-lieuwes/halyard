@@ -96,9 +96,12 @@ func (l *Link) Name() string {
 	return l.Kind
 }
 
-// Action is something the user may do.
+// Action is something the user may do (spec 6.1). Kind says what it does;
+// the members after Key belong to kinds, and a reader ignores those that do
+// not belong to the action's kind.
 type Action struct {
 	ID         string         `json:"id"`
+	Kind       string         `json:"kind"`
 	Label      string         `json:"label"`
 	Help       string         `json:"help,omitempty"`
 	Weight     string         `json:"weight,omitempty"`
@@ -108,9 +111,7 @@ type Action struct {
 	Touches    []string       `json:"touches,omitempty"`
 	Optimistic string         `json:"optimistic,omitempty"`
 	To         string         `json:"to,omitempty"`
-	Submit     bool           `json:"submit,omitempty"`
 	Intent     string         `json:"intent,omitempty"`
-	Dismiss    bool           `json:"dismiss,omitempty"`
 	Until      string         `json:"until,omitempty"`
 	Props      map[string]any `json:"props,omitempty"`
 }

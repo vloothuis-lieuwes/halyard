@@ -8,9 +8,9 @@ export type QueryResult =
   | { ok: true; path: string }
   | { ok: false; reason: "not_offered" | "required" | "too_long" };
 
-/** Reports whether a is a query form: it has `to`, a form and no submit (spec 6.5.1). */
+/** Reports whether a is a query form: kind `open` with `to` and a form (spec 6.5.1). */
 export function isQueryForm(a: Action): boolean {
-  return !!a.to && (a.form?.length ?? 0) > 0 && !a.submit;
+  return a.kind === "open" && !!a.to && (a.form?.length ?? 0) > 0;
 }
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

@@ -55,8 +55,8 @@ defmodule Halyard.Optimistic do
   @spec optimistic(Page.t(), Submit.t(), types()) :: {:ok, Page.t()} | :error
   def optimistic(%Page{} = p, %Submit{} = s, types \\ nil) do
     case Enum.find(p.actions, &(&1.id == s.action)) do
-      %Action{optimistic: "move"} -> move(p, s.subject, s.target)
-      %Action{optimistic: "set"} = a -> optimistic_set(p, a, s, prop_types(types))
+      %Action{kind: "submit", optimistic: "move"} -> move(p, s.subject, s.target)
+      %Action{kind: "submit", optimistic: "set"} = a -> optimistic_set(p, a, s, prop_types(types))
       _ -> :error
     end
   end

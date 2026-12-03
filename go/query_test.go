@@ -23,7 +23,7 @@ func TestQueryValuesInvalidUTF8(t *testing.T) {
 // output size.
 func TestQueryWorstCase(t *testing.T) {
 	p := &Page{Halyard: Version, Path: "/s", Position: "1", Blocks: []Block{}, Actions: []Action{{
-		ID: "s", Scope: Scope{Level: LevelPage}, To: "/s",
+		ID: "s", Kind: KindOpen, Scope: Scope{Level: LevelPage}, To: "/s",
 		Form: []Input{{Name: "q", Type: "text"}, {Name: "m", Type: "multichoice"}},
 	}}}
 	r, err := NewResolver(p)

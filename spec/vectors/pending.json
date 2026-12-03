@@ -83,6 +83,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -96,6 +97,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -106,6 +108,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -115,6 +118,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -124,6 +128,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -239,6 +244,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -252,6 +258,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -262,6 +269,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -271,6 +279,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -280,6 +289,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -390,6 +400,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -403,6 +414,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -413,6 +425,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -422,6 +435,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -431,6 +445,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -547,6 +562,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -560,6 +576,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -570,6 +587,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -579,6 +597,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -588,6 +607,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -698,6 +718,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -711,6 +732,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -721,6 +743,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -730,6 +753,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -739,6 +763,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -857,6 +882,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -870,6 +896,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -880,6 +907,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -889,6 +917,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -898,6 +927,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1008,6 +1038,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1021,6 +1052,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1031,6 +1063,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1040,6 +1073,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1049,6 +1083,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1169,6 +1204,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1182,6 +1218,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1192,6 +1229,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1201,6 +1239,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1210,6 +1249,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1327,6 +1367,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1340,6 +1381,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1350,6 +1392,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1359,6 +1402,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1368,6 +1412,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1486,6 +1531,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1499,6 +1545,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1509,6 +1556,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1518,6 +1566,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1527,6 +1576,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1644,6 +1694,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1657,6 +1708,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1667,6 +1719,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1676,6 +1729,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1685,6 +1739,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1808,6 +1863,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1821,6 +1877,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1831,6 +1888,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1840,6 +1898,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -1849,6 +1908,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -1959,6 +2019,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -1972,6 +2033,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -1982,6 +2044,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -1991,6 +2054,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -2000,6 +2064,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -2126,6 +2191,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2139,6 +2205,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2149,6 +2216,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -2158,6 +2226,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -2167,6 +2236,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -2277,6 +2347,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2290,6 +2361,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2300,6 +2372,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -2309,6 +2382,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -2318,6 +2392,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -2425,6 +2500,7 @@
         "actions": [
           {
             "id": "move",
+            "kind": "submit",
             "label": "Move",
             "scope": {
               "level": "gesture",
@@ -2438,6 +2514,7 @@
           },
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2448,6 +2525,7 @@
           },
           {
             "id": "edit",
+            "kind": "submit",
             "label": "Edit",
             "scope": {
               "level": "block"
@@ -2457,6 +2535,7 @@
           },
           {
             "id": "span",
+            "kind": "submit",
             "label": "Span",
             "scope": {
               "level": "block"
@@ -2466,6 +2545,7 @@
           },
           {
             "id": "plain",
+            "kind": "submit",
             "label": "Plain",
             "scope": {
               "level": "block"
@@ -2561,6 +2641,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2797,6 +2878,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -2881,6 +2963,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -3122,6 +3205,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -3218,6 +3302,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",
@@ -3309,6 +3394,7 @@
         "actions": [
           {
             "id": "prio",
+            "kind": "submit",
             "label": "Priority",
             "scope": {
               "level": "field",

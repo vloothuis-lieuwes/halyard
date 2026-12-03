@@ -3391,6 +3391,93 @@
           }
         }
       ]
+    },
+    {
+      "name": "action kind",
+      "op": "decode",
+      "kind": "action",
+      "type": "permission@1",
+      "props": {
+        "permission": "camera"
+      },
+      "expect": {
+        "ok": true,
+        "value": {
+          "permission": "camera"
+        },
+        "problems": []
+      },
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "action kind with a bad core prop",
+      "op": "decode",
+      "kind": "action",
+      "type": "permission@1",
+      "props": {
+        "permission": "location"
+      },
+      "expect": {
+        "ok": false,
+        "value": {},
+        "problems": [
+          {
+            "path": "/permission",
+            "code": "value"
+          }
+        ]
+      },
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "device",
+          "doc": "Client-local actions for the vectors.",
+          "actions": {
+            "permission@1": {
+              "doc": "Asks the OS for a permission. Nothing leaves the client.",
+              "props": {
+                "permission": {
+                  "type": "enum",
+                  "values": [
+                    "notifications",
+                    "camera"
+                  ],
+                  "role": "core",
+                  "doc": "Which permission."
+                }
+              }
+            },
+            "settings@1": {
+              "doc": "Opens the device settings for this app. Nothing leaves the client."
+            }
+          }
+        }
+      ]
     }
   ]
 }

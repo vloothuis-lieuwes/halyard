@@ -256,6 +256,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if out != nil {
+		c := *out
+		c.Frame = halyard.FitFrame(c.Frame, caps)
+		out = &c
+	}
 	if !caps.Has(halyard.NavCap) {
 		out = halyard.NavFallbackOutcome(out)
 		out.Frame = halyard.NavFallbackFrame(out.Frame)
@@ -273,12 +278,17 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// build gets a page from the provider. For a client without the nav@1 cap
-// it applies the navigation fallback (spec 10.1).
+// build gets a page from the provider. It leaves out actions of vocabulary
+// kinds outside the caps (spec 18.3) and, for a client without the nav@1
+// cap, applies the navigation fallback (spec 10.1).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
-	if err != nil || caps.Has(halyard.NavCap) {
+	if err != nil {
 		return p, err
+	}
+	p = halyard.FitKinds(p, caps)
+	if caps.Has(halyard.NavCap) {
+		return p, nil
 	}
 	return halyard.NavFallbackPage(p), nil
 }
@@ -531,7 +541,7 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		}
 	}
 	for _, a := range candidates {
-		if a.ID == s.Action && a.Submit {
+		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
 			return a, nil
 		}
 	}

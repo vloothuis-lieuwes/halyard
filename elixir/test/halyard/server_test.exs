@@ -23,11 +23,13 @@ defmodule Halyard.ServerTest do
     "blocks": {"card@1": {"props": {"owner": {"type": "string", "role": "core"}}}},
     "lenses": {"board@1": {"props": {"n": {"type": "integer", "default": 0}}}},
     "decorations": {"glow@1": {"props": {"tone": {"type": "enum", "values": ["a", "b"], "default": "a"}}},
-      "edge@1": {"appliesTo": ["markup"]}}})
+      "edge@1": {"appliesTo": ["markup"]}},
+    "actions": {"permission@1": {"doc": "Asks the OS for a permission. Nothing leaves the client.",
+      "props": {"permission": {"type": "enum", "values": ["camera"], "role": "core"}}}}})
 
   setup_all do
     {:ok, m} = Manifest.parse(@manifest)
-    {:ok, full} = Caps.new(["card@1", "board@1", "glow@1", "edge@1"])
+    {:ok, full} = Caps.new(["card@1", "board@1", "glow@1", "edge@1", "permission@1"])
     {:ok, no_glow} = Caps.new(["card@1"])
     %{cat: Catalog.new!([m]), full: full, no_glow: no_glow}
   end
@@ -105,7 +107,35 @@ defmodule Halyard.ServerTest do
          to: "/s",
          form: [%Halyard.Input{name: "on", label: "On", type: "boolean", value: "true"}]
        }), ~s(wrong shape for "boolean")},
-      {"submit may reuse a key", full, acting(%{to: "/s?q=all", submit: true}), ""}
+      {"submit may reuse a key", full, acting(%{kind: "submit", to: ""}), ""},
+      {"no kind", full, acting(%{kind: "", form: []}), "action s: no kind"},
+      {"unknown kind", full, acting(%{kind: "permission", form: []}),
+       ~s(unknown kind "permission")},
+      {"open without to", full, acting(%{to: "", form: []}), ~s(kind "open" without to)},
+      {"to on a submit", full, acting(%{kind: "submit", to: "/x"}),
+       ~s(member "to" does not belong to kind "submit")},
+      {"until on open", full, acting(%{until: "/u"}),
+       ~s(member "until" does not belong to kind "open")},
+      {"touches on dismiss", full, acting(%{kind: "dismiss", to: "", form: [], touches: ["a"]}),
+       ~s(member "touches" does not belong to kind "dismiss")},
+      {"dismiss", full, acting(%{kind: "dismiss", to: "/t", until: "/u", form: []}), ""},
+      {"gesture of kind dismiss", full,
+       acting(%{
+         kind: "dismiss",
+         to: "",
+         form: [],
+         scope: %Halyard.Scope{level: "gesture", gesture: "drop"}
+       }), ~s(a gesture of kind "dismiss")},
+      {"vocabulary kind", full, vocab(%{}), ""},
+      {"vocabulary kind outside caps", none, vocab(%{}),
+       ~s(action "permission@1" is not in the caps)},
+      {"vocabulary kind not in catalog", full, vocab(%{kind: "share@1"}),
+       ~s(action "share@1" is not in the catalog)},
+      {"vocabulary kind bad props", full, vocab(%{props: %{"permission" => "mic"}}),
+       "action s: prop /permission: value"},
+      {"vocabulary kind with key", full, vocab(%{key: "k"}),
+       ~s(member "key" does not belong to kind "permission@1")},
+      {"vocabulary kind with to", full, vocab(%{to: "/x"}), ~s(member "to" does not belong)}
     ]
 
     for {name, caps, p, want} <- cases do
@@ -120,6 +150,7 @@ defmodule Halyard.ServerTest do
       struct(
         %Halyard.Action{
           id: "s",
+          kind: "open",
           label: "S",
           scope: %Halyard.Scope{level: "page"},
           form: [%Halyard.Input{name: "q", label: "Q", type: "text"}]
@@ -130,6 +161,15 @@ defmodule Halyard.ServerTest do
     %Page{halyard: "2.0", path: "/p", position: "1", actions: [a]}
   end
 
+  defp vocab(fields),
+    do:
+      acting(
+        Map.merge(
+          %{kind: "permission@1", to: "", form: [], props: %{"permission" => "camera"}},
+          fields
+        )
+      )
+
   test "check_frame" do
     cat = Catalog.baseline()
     f = %Frame{patch: %Patch{blocks: [%Block{id: "a", type: "card@1"}]}}
@@ -139,7 +179,7 @@ defmodule Halyard.ServerTest do
   end
 
   defp action(id, scope, opts \\ []),
-    do: struct(%Action{id: id, label: id, scope: scope, submit: true}, opts)
+    do: struct(%Action{id: id, kind: "submit", label: id, scope: scope}, opts)
 
   @board %Page{
     halyard: "2.0",
@@ -164,7 +204,8 @@ defmodule Halyard.ServerTest do
           action("move", %Scope{level: "gesture", gesture: "drop"}),
           action("new", %Scope{level: "page"}),
           action("rename", %Scope{level: "markup", target: %{"kind" => "section"}}),
-          action("hint", %Scope{level: "block"}, submit: false)
+          action("hint", %Scope{level: "block"}, kind: "open", to: "/h"),
+          action("local", %Scope{level: "page"}, kind: "permission@1")
         ]
     }
 
@@ -182,6 +223,7 @@ defmodule Halyard.ServerTest do
     for s <- [
           [action: "hidden", subject: "t1"],
           [action: "hint", subject: "t1"],
+          [action: "local"],
           [action: "edit", subject: "t1", field: "other"],
           [action: "move", subject: "t1", target: "nowhere"],
           [action: "new", subject: "t1"],
@@ -264,7 +306,12 @@ defmodule Halyard.ServerTest do
   end
 
   test "require_preconditions refuses missing tokens" do
-    a = %Action{id: "move", label: "Move", touches: ["status", "owner", "priority", "status"]}
+    a = %Action{
+      id: "move",
+      kind: "submit",
+      label: "Move",
+      touches: ["status", "owner", "priority", "status"]
+    }
 
     req = fn subject, pre ->
       Server.require_preconditions(@tokens, a, %Submit{subject: subject, preconditions: pre})

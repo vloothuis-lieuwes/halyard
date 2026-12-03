@@ -1160,7 +1160,7 @@
         "scope": {
           "level": "page"
         },
-        "dismiss": true,
+        "kind": "dismiss",
         "until": "/p/{subject}"
       },
       "expect": {
@@ -1169,7 +1169,32 @@
         "scope": {
           "level": "page"
         },
+        "kind": "open",
         "to": "/p/{subject}"
+      }
+    },
+    {
+      "name": "dismiss then open opens to",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "dismiss",
+        "until": "/p",
+        "to": "/t/1",
+        "intent": "task"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "open",
+        "to": "/t/1"
       }
     },
     {
@@ -1181,31 +1206,9 @@
         "scope": {
           "level": "page"
         },
-        "dismiss": true
+        "kind": "dismiss"
       },
       "expect": null
-    },
-    {
-      "name": "a submit loses its navigation",
-      "op": "nav_fallback_action",
-      "item": {
-        "id": "a",
-        "label": "A",
-        "scope": {
-          "level": "page"
-        },
-        "submit": true,
-        "dismiss": true,
-        "until": "/p"
-      },
-      "expect": {
-        "id": "a",
-        "label": "A",
-        "scope": {
-          "level": "page"
-        },
-        "submit": true
-      }
     },
     {
       "name": "intent is removed",
@@ -1216,6 +1219,7 @@
         "scope": {
           "level": "page"
         },
+        "kind": "open",
         "to": "/t",
         "intent": "task"
       },
@@ -1225,6 +1229,7 @@
         "scope": {
           "level": "page"
         },
+        "kind": "open",
         "to": "/t"
       }
     },
@@ -1237,6 +1242,7 @@
         "scope": {
           "level": "page"
         },
+        "kind": "open",
         "to": "/t"
       },
       "expect": {
@@ -1245,7 +1251,30 @@
         "scope": {
           "level": "page"
         },
+        "kind": "open",
         "to": "/t"
+      }
+    },
+    {
+      "name": "a submit is unchanged",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "submit",
+        "submit": true
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "submit",
+        "submit": true
       }
     }
   ]

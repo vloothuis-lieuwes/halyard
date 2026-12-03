@@ -7,8 +7,9 @@ defmodule Halyard.Server do
   alias Halyard.{Action, Block, Caps, Catalog, Frame, Markup, Page, Problem, Resolver, Submit}
 
   @doc """
-  Re-resolves a submit against the page as the server now builds it. It
-  returns the action, or a refusal. It does not check preconditions: see
+  Re-resolves a submit against the actions of kind `submit` on the page as
+  the server now builds it (spec 7.1). It returns the action, or a
+  refusal. It does not check preconditions: see
   `check_preconditions/2` and `require_preconditions/3`, and compare them
   again in the data source's write.
   """
@@ -16,7 +17,7 @@ defmodule Halyard.Server do
   def check(%Page{} = p, %Submit{} = s) do
     case Resolver.new(p) do
       {:ok, r} ->
-        case Enum.find(candidates(r, p, s), &(&1.id == s.action and &1.submit)) do
+        case Enum.find(candidates(r, p, s), &(&1.id == s.action and &1.kind == "submit")) do
           nil ->
             {:error,
              %Problem{
@@ -127,6 +128,12 @@ defmodule Halyard.Server do
   problem. Decorations are checked the same way, and also fail when they
   do not apply to their item. A query form on a gesture, or one whose input
   name is already a query key in its `to`, is reported too (spec 6.5.1).
+
+  Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
+  missing or unknown kind, a vocabulary kind outside the caps or the
+  catalog and its props, a member that does not belong to the kind, an
+  action of kind `open` without `to`, and a gesture action of a kind other
+  than `open` or `submit`.
   """
   @spec check_page(Catalog.t(), Caps.t(), Page.t()) :: [String.t()]
   def check_page(%Catalog{} = cat, %Caps{} = caps, %Page{} = p) do
@@ -148,7 +155,71 @@ defmodule Halyard.Server do
     invalid ++
       lens ++
       blocks(cat, caps, p.blocks) ++
-      markup(cat, caps, p.markup) ++ links ++ Enum.flat_map(p.actions, &query_form/1)
+      markup(cat, caps, p.markup) ++
+      links ++ Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ query_form(&1)))
+  end
+
+  @doc """
+  Leaves out every action of a vocabulary kind that is not in the caps
+  (spec 18.3). A server applies it to every page it sends.
+  """
+  @spec trim_actions(Page.t(), Caps.t()) :: Page.t()
+  def trim_actions(%Page{} = p, %Caps{} = caps) do
+    keep = fn a -> not Action.vocabulary_kind?(a.kind) or Caps.has?(caps, a.kind) end
+    %{p | actions: Enum.filter(p.actions, keep)}
+  end
+
+  # The members each kind takes besides the shared ones (spec 6.1). A
+  # vocabulary kind takes none, and no `key`.
+  @kind_members %{
+    "open" => [:to, :form, :intent],
+    "submit" => [:form, :touches, :optimistic],
+    "dismiss" => [:until, :to, :intent]
+  }
+  @kind_only [:to, :form, :touches, :optimistic, :intent, :until]
+  @member_names %{
+    to: "to",
+    form: "form",
+    touches: "touches",
+    optimistic: "optimistic",
+    intent: "intent",
+    until: "until",
+    key: "key"
+  }
+
+  defp action(cat, caps, %Action{} = a) do
+    at = "action #{a.id}"
+
+    {kind, members} =
+      cond do
+        a.kind == "" ->
+          {[at <> ": no kind"], []}
+
+        Map.has_key?(@kind_members, a.kind) ->
+          {[], wrong_members(at, a, @kind_only -- @kind_members[a.kind])}
+
+        Action.vocabulary_kind?(a.kind) ->
+          {item(cat, caps, :action, at, a.kind, a.props),
+           wrong_members(at, a, [:key | @kind_only])}
+
+        true ->
+          {[at <> ": unknown kind #{q(a.kind)}"], []}
+      end
+
+    open = if a.kind == "open" and a.to == "", do: [at <> ": kind \"open\" without to"], else: []
+
+    gesture =
+      if a.scope.level == "gesture" and a.kind not in ["open", "submit"],
+        do: [at <> ": a gesture of kind #{q(a.kind)}"],
+        else: []
+
+    kind ++ members ++ open ++ gesture
+  end
+
+  defp wrong_members(at, a, keys) do
+    for key <- keys, Map.fetch!(a, key) not in ["", [], nil] do
+      "#{at}: member #{q(@member_names[key])} does not belong to kind #{q(a.kind)}"
+    end
   end
 
   defp query_form(%Action{} = a) do
