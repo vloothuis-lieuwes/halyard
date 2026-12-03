@@ -18,6 +18,8 @@ public struct Performance: Sendable {
 
 /// Why a submit was not sent.
 public enum SessionError: Error, Equatable {
+    /// No outcome arrived within the submit timeout. The server may have stored it.
+    case timedOut
     case gone
     case noPage
     case notASubmit(ID)
@@ -58,11 +60,15 @@ public final class PageSession {
     private let client: any SessionClient
     private let options: OptimisticOptions
     private let backoff: @Sendable (Int) -> Duration
+    private let submitTimeout: Duration?
 
+    /// - Parameter submitTimeout: How long to wait for a submit's outcome. Nil waits forever.
     public init(
         client: any SessionClient, path: String, options: OptimisticOptions = .init(),
-        backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) }
+        backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) },
+        submitTimeout: Duration? = .seconds(30)
     ) {
+        self.submitTimeout = submitTimeout
         self.client = client
         self.path = path
         self.options = options
@@ -210,6 +216,31 @@ public final class PageSession {
         }
     }
 
+    /// Sends a submit in its own task, so a view that goes away does not cancel
+    /// it, and gives up after the submit timeout.
+    private func send(_ s: Submit) async throws -> Outcome {
+        let work = Task { [client] in try await client.submit(s) }
+        guard let limit = submitTimeout else { return try await work.value }
+        let timer = Task { () -> Bool in
+            do {
+                try await Task.sleep(for: limit)
+            } catch {
+                return false
+            }
+            work.cancel()
+            return true
+        }
+        do {
+            let out = try await work.value
+            timer.cancel()
+            return out
+        } catch {
+            timer.cancel()
+            if await timer.value { throw SessionError.timedOut }
+            throw error
+        }
+    }
+
     /// Stops `watch`.
     public func close() {
         watching?.cancel()
@@ -239,11 +270,16 @@ public final class PageSession {
         changed()
         let out: Outcome
         do {
-            // Its own task: a view that goes away must not cancel a submit in flight.
-            out = try await Task { [client, s] in try await client.submit(s) }.value
+            out = try await send(s)
         } catch {
             sent.removeAll { $0.key == key }
             changed()
+            if error as? SessionError == .timedOut {
+                // The server may have stored it: fetch the page again in the background.
+                Task {
+                    do { try await apply(Frame(position: from.position, reload: true)) } catch { streamError = error }
+                }
+            }
             throw error
         }
         sent.removeAll { $0.key == key }

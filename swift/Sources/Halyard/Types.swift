@@ -150,6 +150,14 @@ public struct Input: Codable, Equatable, Sendable {
     public var required: Bool?
     public var value: JSONValue?
     public var choices: [Choice]?
+    /// Hints (spec 6.5). Advisory only: the server checks every value.
+    public var min: Double?
+    public var max: Double?
+    public var step: Double?
+    public var minLength: Int?
+    public var maxLength: Int?
+    /// An I-Regexp (RFC 9485). Never a security check.
+    public var pattern: String?
 
     public init(name: String, label: String, type: String, required: Bool? = nil, value: JSONValue? = nil,
         choices: [Choice]? = nil)
@@ -236,14 +244,17 @@ public struct Frame: Codable, Equatable, Sendable {
     public var base: String?
     public var page: Page?
     public var patch: Patch?
+    /// Structural changes (spec 9.1), kept raw: a malformed edit reloads instead of failing the stream.
+    public var edit: JSONValue?
     public var reload: Bool?
     /// The page is no longer available; the client shows this and does not reconnect.
     public var gone: Problem?
 
     public init(
-        position: String, base: String? = nil, page: Page? = nil, patch: Patch? = nil, reload: Bool? = nil,
-        gone: Problem? = nil
+        position: String, base: String? = nil, page: Page? = nil, patch: Patch? = nil, edit: JSONValue? = nil,
+        reload: Bool? = nil, gone: Problem? = nil
     ) {
+        self.edit = edit
         self.position = position
         self.base = base
         self.page = page

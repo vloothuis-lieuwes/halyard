@@ -230,3 +230,27 @@ private actor ReloadFails: SessionClient {
     #expect(try await s.submit(add).outcome == "stored")
     #expect(s.streamError is Offline)
 }
+
+private actor Slow: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome {
+        try await Task.sleep(for: .seconds(30))
+        return Outcome(outcome: "stored")
+    }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aSubmitWithoutOutcomeTimesOutAndRefetches() async throws {
+    let client = Slow()
+    let s = PageSession(client: client, path: "/board", submitTimeout: .milliseconds(50))
+    try await s.load()
+    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    await #expect(throws: SessionError.timedOut) { try await s.submit(add) }
+    #expect(s.pending.isEmpty)
+    try await until { await client.fetches == 2 }
+}

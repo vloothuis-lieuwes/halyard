@@ -124,6 +124,11 @@ None changes a vector result.
 - When the reload after a stored outcome fails, `submit` still returns the
   outcome and sets `streamError`. TypeScript throws, which reads as a write
   that was not sent.
+- `close()` stops the stream but does not give up pending submits; they end
+  by outcome, error or the submit timeout (30 s by default).
+- An edit frame's `edit` is kept as raw JSON and decoded when applied. A
+  malformed edit reloads, as in TypeScript, but an op's block must also have
+  a `type`.
 - Encoding a decoded page drops members the types do not declare.
 - Foundation merges object keys that Unicode treats as equal, and keeps the
   first of two equal keys. TypeScript and Go keep them apart and keep the

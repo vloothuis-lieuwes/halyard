@@ -64,8 +64,25 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         case .gone: return .string("gone")
         }
     case "diff":
-        let f = try diff(page(), page("new"))
+        let old = try page()
+        let new = try page("new")
+        let f = c.input["edit"]?.boolValue == true ? diffEdit(old, new) : diff(old, new)
         if f.page != nil { return .object(["kind": .string("page")]) }
+        guard case .page(let got) = applyFrame(old, f) else {
+            Issue.record("the frame does not apply")
+            return .null
+        }
+        #expect(JSONValue.of(got).canonical == JSONValue.of(new).canonical, "applying the diff")
+        if let raw = f.edit {
+            let e = try JSONDecoder().decode(Edit.self, from: JSONEncoder().encode(raw))
+            return .object([
+                "kind": .string("edit"),
+                "ops": .of(e.ops ?? []),
+                "blocks": ids(e.blocks?.map(\.id) ?? []),
+                "markup": ids(e.markup?.map(\.id) ?? []),
+                "classes": ids((e.classes.map { Array($0.keys) } ?? []).sorted { $0.string < $1.string }),
+            ])
+        }
         return .object([
             "kind": .string("patch"),
             "blocks": ids(f.patch?.blocks?.map(\.id) ?? []),

@@ -20,7 +20,9 @@ public struct HalyardApp: View {
         token: (@Sendable () async -> String?)? = nil)
     {
         self.renderers = renderers
-        client = try? HalyardClient(base: server, caps: renderers.caps, allowInsecure: allowInsecure, token: token)
+        // PageSession applies every frame through applyFrame, so it takes edit frames too.
+        client = try? HalyardClient(base: server, caps: renderers.caps + [editCap], allowInsecure: allowInsecure,
+            token: token)
     }
 
     public var body: some View {

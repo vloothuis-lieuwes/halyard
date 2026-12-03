@@ -11,34 +11,26 @@ public enum FrameResult: Equatable, Sendable {
 public func applyFrame(_ page: Page, _ f: Frame) -> FrameResult {
     if f.gone != nil { return .gone }
     if let next = f.page { return .page(next) }
+    if let edit = f.edit, f.reload != true {
+        return applyEdit(page, edit, base: f.base, position: f.position).map(FrameResult.page) ?? .reload
+    }
     guard f.reload != true, let patch = f.patch, (f.base ?? "").utf8.elementsEqual(page.position.utf8) else {
         return .reload
     }
     var out = page
-    let blockAt = Dictionary(out.blocks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-    for b in patch.blocks ?? [] {
-        guard let i = blockAt[b.id] else { return .reload }
-        out.blocks[i] = b
-    }
-    for m in patch.markup ?? [] {
-        guard let i = out.markup?.firstIndex(where: { $0.id == m.id }), let old = out.markup?[i], sameStructure(old, m)
-        else { return .reload }
-        out.markup?[i] = m
-    }
-    if let classes = patch.classes, !classes.isEmpty {
-        out.classes = (out.classes ?? [:]).merging(classes) { _, new in new }
-    }
+    guard replace(&out, patch.blocks ?? [], patch.markup ?? [], patch.classes ?? [:]) else { return .reload }
     out.position = f.position
     return .page(out)
 }
 
-private func sameStructure(_ a: Markup, _ b: Markup) -> Bool {
-    a.id == b.id && (a.parent ?? "") == (b.parent ?? "") && (a.start ?? "") == (b.start ?? "")
-        && (a.end ?? "") == (b.end ?? "") && (a.at ?? "") == (b.at ?? "")
-}
-
-private func jsonEqual(_ a: some Encodable, _ b: some Encodable) -> Bool {
-    JSONValue.of(a).canonical == JSONValue.of(b).canonical
+/// The frame that turns old into new for a client whose caps hold `edit@1`
+/// (spec 9, 9.1): a patch when the structure is unchanged, an edit when one is
+/// verified to give new, else the whole page.
+public func diffEdit(_ old: Page, _ new: Page) -> Frame {
+    let f = diff(old, new)
+    guard f.page != nil, onlyPatchable(old, new), let edit = findEdit(old, new), (edit.ops?.count ?? 0) <= maxOps(old)
+    else { return f }
+    return Frame(position: new.position, base: old.position, edit: .of(edit))
 }
 
 /// The frame that turns old into new (spec 9): a patch when the structure is unchanged, else the whole page.
