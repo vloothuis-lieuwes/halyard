@@ -19,6 +19,8 @@ public struct Page: Codable, Equatable, Sendable {
     public var actions: [Action]?
     public var classes: [ID: BlockClass]?
     public var warnings: [Problem]?
+    /// The side page to show beside this page (spec 10.2). Needs `side@1`.
+    public var side: String?
 
     public init(
         halyard: String = halyardVersion, path: String, title: String, position: String, blocks: [Block] = []
@@ -45,6 +47,7 @@ public struct Page: Codable, Equatable, Sendable {
         actions = try c.decodeIfPresent([Action].self, forKey: .actions)
         classes = try c.decodeIfPresent([ID: BlockClass].self, forKey: .classes)
         warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
+        side = try c.decodeIfPresent(String.self, forKey: .side)
     }
 }
 
@@ -137,6 +140,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     /// With `dismiss`: the path to go back to. Takes placeholders.
     public var until: String?
     public var submit: Bool?
+    /// A bulk action: it may be submitted with `subjects` (spec 6.8). Needs `many@1`.
+    public var many: Bool?
     public var props: Props?
 
     public init(id: ID, label: String, scope: Scope, submit: Bool? = nil, to: String? = nil) {
@@ -164,6 +169,10 @@ public struct Input: Codable, Equatable, Sendable {
     public var maxLength: Int?
     /// An I-Regexp (RFC 9485). Never a security check.
     public var pattern: String?
+    /// For `relation`: the path of the page that lists the choices (spec 6.5.2).
+    public var source: String?
+    /// For `longtext`: the kind of text, such as `markdown` (spec 6.5.2).
+    public var format: String?
 
     public init(name: String, label: String, type: String, required: Bool? = nil, value: JSONValue? = nil,
         choices: [Choice]? = nil)
@@ -221,6 +230,8 @@ public struct Submit: Codable, Equatable, Sendable {
     public var preconditions: [ID: String]?
     /// The client's stack, oldest first (spec 10.1). Kept raw: see `screens`.
     public var stack: JSONValue?
+    /// For a bulk action: the block ids, instead of `subject` (spec 6.8).
+    public var subjects: [ID]?
 
     public init(path: String, position: String, action: ID) {
         self.path = path
@@ -297,6 +308,8 @@ public struct Shell: Codable, Equatable, Sendable {
     public var title: String
     public var home: String?
     public var nav: [NavItem]?
+    /// The default side page (spec 10.2). Needs `side@1`.
+    public var side: String?
 }
 
 /// One navigation entry.

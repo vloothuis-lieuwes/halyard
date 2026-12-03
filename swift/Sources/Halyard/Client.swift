@@ -64,8 +64,17 @@ private final class SameOrigin: NSObject, URLSessionTaskDelegate {
     }
 }
 
+/// A client that uploads files (spec 11.1) and fetches downloads.
+public protocol FileClient: Sendable {
+    /// Uploads a file for a `file` input and returns its upload id.
+    func upload(_ data: Data, filename: String, mimeType: String) async throws -> String
+    /// Fetches a path under the server base with the user's credentials. The
+    /// name is the file name the server suggests, if any.
+    func download(_ path: String) async throws -> (data: Data, name: String?)
+}
+
 /// Talks to a Halyard server over the HTTP binding (spec 11).
-public final class HalyardClient: SessionClient {
+public final class HalyardClient: SessionClient, FileClient {
     private let base: String
     private let caps: String
     private let token: (@Sendable () async -> String?)?
@@ -104,7 +113,7 @@ public final class HalyardClient: SessionClient {
         async throws -> URLRequest
     {
         var query = query
-        if !caps.isEmpty, route != "/shell", route != "/catalog", route != "/manifests" {
+        if !caps.isEmpty, route != "/catalog", route != "/manifests", route != "/upload" {
             query.append(("caps", caps))
         }
         var text = base + route
@@ -168,6 +177,38 @@ public final class HalyardClient: SessionClient {
         return try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
     }
 
+    public func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
+        struct Answer: Decodable { let id: String }
+        let boundary = "halyard-" + UUID().uuidString
+        let safeName = String(filename.unicodeScalars.filter { $0.value >= 0x20 && $0 != "\"" && $0 != "\\" && $0.value != 0x7f }.map(Character.init))
+        let safeType = mimeType.contains(where: { $0.isNewline }) ? "application/octet-stream" : mimeType
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(safeType)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        var r = try await request("/upload", [], accept: "application/json", body: body)
+        r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        r.setValue("1", forHTTPHeaderField: "Halyard-Upload")
+        return try await json(Answer.self, r).id
+    }
+
+    /// Fetches path, which must pass the path rules of spec 10.1, relative to the base.
+    public func download(_ path: String) async throws -> (data: Data, name: String?) {
+        guard validPath(path), !path.contains("#"), let url = URL(string: base + path) else {
+            throw URLError(.badURL)
+        }
+        var r = URLRequest(url: url)
+        if let t = await token?() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let (bytes, response) = try await session.bytes(for: r)
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw await failure(status, bytes) }
+        let data = try await read(bytes)
+        return (data, http.flatMap { filename(fromDisposition: $0.value(forHTTPHeaderField: "Content-Disposition")) })
+    }
+
     public func stream(
         path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
         onFrame: @escaping @Sendable (Frame) async throws -> Void
@@ -202,4 +243,20 @@ public final class HalyardClient: SessionClient {
             throw error
         }
     }
+}
+
+/// The file name of a Content-Disposition header, without any directory part.
+func filename(fromDisposition header: String?) -> String? {
+    guard let header else { return nil }
+    for part in header.split(separator: ";") {
+        let kv = part.trimmingCharacters(in: .whitespaces)
+        guard kv.lowercased().hasPrefix("filename=") else { continue }
+        var name = String(kv.dropFirst("filename=".count))
+        if name.hasPrefix("\""), name.hasSuffix("\""), name.count >= 2 { name = String(name.dropFirst().dropLast()) }
+        name = name.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? ""
+        name = String(name.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f }.map(Character.init))
+        if name.isEmpty || name == "." || name == ".." { return nil }
+        return name
+    }
+    return nil
 }
