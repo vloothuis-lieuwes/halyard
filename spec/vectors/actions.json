@@ -1,0 +1,3156 @@
+{
+  "name": "actions",
+  "description": "Which actions apply where (spec 6.2 to 6.4).",
+  "cases": [
+    {
+      "op": "page_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "new"
+      ],
+      "name": "page: unfillable subject hides the action"
+    },
+    {
+      "op": "markup_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "add-here"
+      ],
+      "id": "lane:todo",
+      "name": "markup selector"
+    },
+    {
+      "op": "markup_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "add-here",
+        "clear"
+      ],
+      "id": "lane:done",
+      "name": "markup id target"
+    },
+    {
+      "op": "block_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "open",
+        "start",
+        "move"
+      ],
+      "id": "A",
+      "name": "class lists start; drop twin"
+    },
+    {
+      "op": "block_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "open",
+        "move"
+      ],
+      "id": "B",
+      "name": "class without actions; drop anywhere"
+    },
+    {
+      "op": "block_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "open",
+        "start",
+        "move",
+        "doing-only"
+      ],
+      "id": "C",
+      "name": "parent selector on blocks"
+    },
+    {
+      "op": "field_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "prio"
+      ],
+      "id": "A",
+      "field": "priority",
+      "name": "field listed in edit"
+    },
+    {
+      "op": "field_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [],
+      "id": "B",
+      "field": "priority",
+      "name": "field not listed: fail closed"
+    },
+    {
+      "op": "drop_targets",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "lane:doing",
+        "lane:done"
+      ],
+      "id": "A",
+      "action": "move",
+      "name": "class drop list"
+    },
+    {
+      "op": "drop_targets",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "lane:todo",
+        "lane:doing",
+        "lane:done"
+      ],
+      "id": "B",
+      "action": "move",
+      "name": "drop star"
+    },
+    {
+      "name": "unknown level and gesture are skipped",
+      "op": "block_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          },
+          {
+            "id": "hover",
+            "label": "Hover",
+            "scope": {
+              "level": "hover"
+            }
+          },
+          {
+            "id": "pinch",
+            "label": "Pinch",
+            "scope": {
+              "level": "gesture",
+              "gesture": "pinch"
+            }
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "A",
+      "expect": [
+        "open",
+        "start",
+        "move"
+      ]
+    },
+    {
+      "name": "unknown level at page level",
+      "op": "page_actions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          },
+          {
+            "id": "hover",
+            "label": "Hover",
+            "scope": {
+              "level": "hover"
+            }
+          },
+          {
+            "id": "pinch",
+            "label": "Pinch",
+            "scope": {
+              "level": "gesture",
+              "gesture": "pinch"
+            }
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "new"
+      ]
+    },
+    {
+      "op": "preconditions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": "s1"
+      },
+      "id": "A",
+      "action": "move",
+      "name": "preconditions from touches"
+    },
+    {
+      "op": "preconditions",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "card"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "lane"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "label": "Odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": {},
+      "id": "B",
+      "action": "move",
+      "name": "no tokens, no preconditions"
+    }
+  ]
+}

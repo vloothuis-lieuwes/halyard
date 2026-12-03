@@ -1,0 +1,577 @@
+{
+  "name": "validate",
+  "description": "Invalid pages (spec 12).",
+  "cases": [
+    {
+      "name": "valid board",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "Alpha",
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "Beta"
+            },
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "Gamma",
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Todo"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Doing"
+            },
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Done"
+            }
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "name": "duplicate block",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ]
+      },
+      "expect": "duplicate_id"
+    },
+    {
+      "name": "markup reuses block id",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "A",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "x"
+            },
+            "start": "A",
+            "end": "A"
+          }
+        ]
+      },
+      "expect": "duplicate_id"
+    },
+    {
+      "name": "duplicate action",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "x",
+            "label": "x",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "x",
+            "label": "y",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": "duplicate_id"
+    },
+    {
+      "name": "unknown start",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "L"
+            },
+            "start": "Z",
+            "end": "Z"
+          }
+        ]
+      },
+      "expect": "unknown_block"
+    },
+    {
+      "name": "unknown at",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "L"
+            },
+            "at": "Z"
+          }
+        ]
+      },
+      "expect": "unknown_block"
+    },
+    {
+      "name": "unknown parent",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "L"
+            },
+            "parent": "nope",
+            "start": "A",
+            "end": "A"
+          }
+        ]
+      },
+      "expect": "unknown_parent"
+    },
+    {
+      "name": "parent cycle",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "x",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "X"
+            },
+            "parent": "y"
+          },
+          {
+            "id": "y",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Y"
+            },
+            "parent": "x"
+          }
+        ]
+      },
+      "expect": "parent_cycle"
+    },
+    {
+      "name": "half range",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "start": "A"
+          }
+        ]
+      },
+      "expect": "half_range"
+    },
+    {
+      "name": "reversed range",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "B"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "L"
+            },
+            "start": "B",
+            "end": "A"
+          }
+        ]
+      },
+      "expect": "reversed_range"
+    },
+    {
+      "name": "child outside parent",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "B"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "p",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "P"
+            },
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "c",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "C"
+            },
+            "parent": "p",
+            "start": "B",
+            "end": "B"
+          }
+        ]
+      },
+      "expect": "outside_parent"
+    },
+    {
+      "name": "at outside parent",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "B"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "p",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "P"
+            },
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "c",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "C"
+            },
+            "parent": "p",
+            "at": "B"
+          }
+        ]
+      },
+      "expect": "outside_parent"
+    },
+    {
+      "name": "overlapping siblings",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "B"
+            }
+          },
+          {
+            "id": "C",
+            "type": "card",
+            "props": {
+              "title": "C"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "x",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "X"
+            },
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "y",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "Y"
+            },
+            "start": "B",
+            "end": "C"
+          }
+        ]
+      },
+      "expect": "overlap"
+    },
+    {
+      "name": "at on range",
+      "op": "validate",
+      "page": {
+        "halyard": "1.0",
+        "path": "/bad",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "card",
+            "props": {
+              "title": "A"
+            }
+          },
+          {
+            "id": "B",
+            "type": "card",
+            "props": {
+              "title": "B"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "l",
+            "kind": "lane",
+            "axis": "column",
+            "props": {
+              "title": "L"
+            },
+            "start": "A",
+            "end": "A",
+            "at": "B"
+          }
+        ]
+      },
+      "expect": "at_on_range"
+    }
+  ]
+}

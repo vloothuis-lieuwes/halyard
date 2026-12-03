@@ -1,0 +1,232 @@
+package halyard
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"testing"
+)
+
+type vectorFile struct {
+	Name  string            `json:"name"`
+	Cases []json.RawMessage `json:"cases"`
+}
+
+type vectorCase struct {
+	Name    string          `json:"name"`
+	Op      string          `json:"op"`
+	Page    *Page           `json:"page"`
+	New     *Page           `json:"new"`
+	Frame   *Frame          `json:"frame"`
+	ID      string          `json:"id"`
+	Field   string          `json:"field"`
+	Action  string          `json:"action"`
+	Subject string          `json:"subject"`
+	Target  string          `json:"target"`
+	Value   string          `json:"value"`
+	Expect  json.RawMessage `json:"expect"`
+}
+
+func TestVectors(t *testing.T) {
+	files, err := filepath.Glob("../spec/vectors/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no vectors: %v", err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var vf vectorFile
+		if err := json.Unmarshal(raw, &vf); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for _, rc := range vf.Cases {
+			var c vectorCase
+			if err := json.Unmarshal(rc, &c); err != nil {
+				t.Fatalf("%s: %v", f, err)
+			}
+			t.Run(vf.Name+"/"+c.Name, func(t *testing.T) { runCase(t, &c) })
+		}
+	}
+}
+
+func runCase(t *testing.T, c *vectorCase) {
+	t.Helper()
+	var got any
+	switch c.Op {
+	case "tree":
+		root, err := Tree(c.Page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = treeJSON(root)
+	case "validate":
+		err := Validate(c.Page)
+		var inv *InvalidPage
+		switch {
+		case err == nil:
+			got = nil
+		case errors.As(err, &inv):
+			got = inv.Code
+		default:
+			t.Fatal(err)
+		}
+	case "outline":
+		s, err := Outline(c.Page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = s
+	case "page_actions", "markup_actions", "block_actions", "field_actions", "drop_targets", "preconditions":
+		got = runActions(t, c)
+	case "fill":
+		r := mustResolver(t, c.Page)
+		a := findAction(t, c.Page, c.Action)
+		if s, ok := r.Fill(a, c.Subject, c.Target); ok {
+			got = s
+		}
+	case "apply_frame":
+		p, err := ApplyFrame(c.Page, c.Frame)
+		switch {
+		case errors.Is(err, ErrReload):
+			got = "reload"
+		case err != nil:
+			t.Fatal(err)
+		default:
+			got = p
+		}
+	case "diff":
+		got = diffJSON(Diff(c.Page, c.New))
+	case "move":
+		p, err := OptimisticMove(c.Page, c.ID, c.Target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = p
+	case "set":
+		p, err := OptimisticSet(c.Page, c.ID, c.Field, c.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = p
+	case "flatten":
+		root, err := Tree(c.Page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Clone(c.Page)
+		p.Blocks, p.Markup = Flatten(root)
+		got = p
+	default:
+		t.Fatalf("unknown op %q", c.Op)
+	}
+	assertJSON(t, got, c.Expect)
+}
+
+func runActions(t *testing.T, c *vectorCase) any {
+	t.Helper()
+	r := mustResolver(t, c.Page)
+	var acts []*Action
+	switch c.Op {
+	case "page_actions":
+		acts = r.PageActions()
+	case "markup_actions":
+		acts = r.MarkupActions(c.ID)
+	case "block_actions":
+		acts = r.BlockActions(c.ID)
+	case "field_actions":
+		acts = r.FieldActions(c.ID, c.Field)
+	case "drop_targets":
+		return orEmpty(r.DropTargets(c.Action, c.ID))
+	case "preconditions":
+		pre := r.Preconditions(findAction(t, c.Page, c.Action), c.ID)
+		if pre == nil {
+			pre = map[string]string{}
+		}
+		return pre
+	}
+	ids := []string{}
+	for _, a := range acts {
+		ids = append(ids, a.ID)
+	}
+	return ids
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func mustResolver(t *testing.T, p *Page) *Resolver {
+	t.Helper()
+	r, err := NewResolver(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func findAction(t *testing.T, p *Page, id string) *Action {
+	t.Helper()
+	for i := range p.Actions {
+		if p.Actions[i].ID == id {
+			return &p.Actions[i]
+		}
+	}
+	t.Fatalf("no action %s", id)
+	return nil
+}
+
+func treeJSON(n *Node) []any {
+	out := []any{}
+	for _, c := range n.Children {
+		if c.Block != nil {
+			out = append(out, c.Block.ID)
+			continue
+		}
+		out = append(out, map[string]any{"m": c.Markup.ID, "c": treeJSON(c)})
+	}
+	return out
+}
+
+func diffJSON(f *Frame) any {
+	if f.Page != nil {
+		return map[string]any{"kind": "page"}
+	}
+	blocks, markup, classes := []string{}, []string{}, []string{}
+	for _, b := range f.Patch.Blocks {
+		blocks = append(blocks, b.ID)
+	}
+	for _, m := range f.Patch.Markup {
+		markup = append(markup, m.ID)
+	}
+	for k := range f.Patch.Classes {
+		classes = append(classes, k)
+	}
+	sort.Strings(classes)
+	return map[string]any{"kind": "patch", "blocks": blocks, "markup": markup, "classes": classes}
+}
+
+func assertJSON(t *testing.T, got any, want json.RawMessage) {
+	t.Helper()
+	gb, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g, w any
+	_ = json.Unmarshal(gb, &g)
+	if err := json.Unmarshal(want, &w); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(g, w) {
+		wb, _ := json.MarshalIndent(w, "", " ")
+		gi, _ := json.MarshalIndent(g, "", " ")
+		t.Errorf("got:\n%s\nwant:\n%s", gi, wb)
+	}
+}
