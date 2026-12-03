@@ -1,0 +1,380 @@
+if Code.ensure_loaded?(Plug) do
+  defmodule Halyard.Plug do
+    @moduledoc """
+    The HTTP binding (spec 11) as a Plug. Mount it under a base path:
+
+        forward "/halyard", to: Halyard.Plug, init_opts: [provider: MyApp.Pages]
+
+    Options:
+
+    - `:provider` (required): a module that implements `Halyard.Provider`.
+    - `:catalog`: the `Halyard.Catalog` served at `/catalog` and
+      `/manifests` and used by `:validate`. Default: the baseline only.
+    - `:hub`: the name of a `Halyard.Hub`. Without it, streams send the
+      first frame and then only heartbeats.
+    - `:heartbeat`: the interval of stream comments in milliseconds.
+      Default: 15000.
+    - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
+    - `:validate`: check every page and frame against the catalog and the
+      request's caps. A failure is logged and answered with a generic 500.
+      For development and tests.
+
+    The plug reads the submit body itself. Mount it before `Plug.Parsers`,
+    or on a path the parsers skip. When a parser has read the body already,
+    the plug uses `conn.body_params`.
+    """
+
+    @behaviour Plug
+
+    import Plug.Conn
+    require Logger
+
+    alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit}
+
+    @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
+    @bad_submit %Problem{code: "invalid", detail: "Malformed submit."}
+    @not_found %Problem{code: "not_found", detail: "No such page."}
+    @forbidden %Problem{code: "forbidden", detail: "You do not have access to this page."}
+    @failed %Problem{code: "unavailable", detail: "The server failed."}
+
+    @routes %{
+      ["shell"] => {"GET", :shell},
+      ["catalog"] => {"GET", :catalog},
+      ["manifests"] => {"GET", :manifests},
+      ["page"] => {"GET", :page},
+      ["submit"] => {"POST", :submit},
+      ["stream"] => {"GET", :stream}
+    }
+
+    @impl true
+    def init(opts) do
+      provider =
+        Keyword.get(opts, :provider) || raise ArgumentError, "Halyard.Plug: :provider is required"
+
+      unless is_atom(provider) and Code.ensure_loaded?(provider) do
+        raise ArgumentError, "Halyard.Plug: provider #{inspect(provider)} is not a module"
+      end
+
+      catalog = Keyword.get(opts, :catalog) || Catalog.baseline()
+
+      %{
+        provider: provider,
+        catalog: catalog,
+        hub: Keyword.get(opts, :hub),
+        heartbeat: Keyword.get(opts, :heartbeat, 15_000),
+        max_body: Keyword.get(opts, :max_body, 1_048_576),
+        validate: Keyword.get(opts, :validate, false),
+        catalog_json: Catalog.catalog_json(catalog),
+        manifests_json: Catalog.manifests_json(catalog)
+      }
+    end
+
+    @impl true
+    def call(conn, o) do
+      conn = put_resp_header(conn, "cache-control", "no-store")
+
+      case Map.fetch(@routes, conn.path_info) do
+        {:ok, {method, route}}
+        when method == conn.method or (method == "GET" and conn.method == "HEAD") ->
+          handle(route, conn, o)
+
+        {:ok, {method, _}} ->
+          conn
+          |> put_resp_header("allow", if(method == "GET", do: "GET, HEAD", else: method))
+          |> put_resp_content_type("text/plain")
+          |> send_resp(405, "Method Not Allowed\n")
+
+        :error ->
+          conn |> put_resp_content_type("text/plain") |> send_resp(404, "404 page not found\n")
+      end
+    end
+
+    @doc "Returns the `Authorization` header of the request, or an empty string."
+    @spec authorization(Plug.Conn.t()) :: String.t()
+    def authorization(conn) do
+      case get_req_header(conn, "authorization") do
+        [v | _] -> v
+        [] -> ""
+      end
+    end
+
+    defp handle(:catalog, conn, o), do: raw(conn, o.catalog_json)
+    defp handle(:manifests, conn, o), do: raw(conn, o.manifests_json)
+
+    defp handle(:shell, conn, o) do
+      case call_provider(o, :shell, [conn]) do
+        {:ok, shell} -> json(conn, 200, shell)
+        err -> fail(conn, err)
+      end
+    end
+
+    defp handle(:page, conn, o) do
+      with {:ok, q} <- query(conn),
+           {:ok, caps} <- caps(q),
+           {:ok, %Page{} = p} <- call_provider(o, :page, [conn, param(q, "path"), caps]),
+           :ok <- check(o, &Server.check_page(&1, caps, p)) do
+        json(conn, 200, p)
+      else
+        err -> fail(conn, err)
+      end
+    end
+
+    defp handle(:submit, conn, o) do
+      with {:ok, q} <- query(conn),
+           {:ok, caps} <- caps(q),
+           {:ok, s, conn} <- read_submit(conn, o),
+           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
+        out =
+          if out.frame == nil, do: %{out | frame: frame_after(conn, o, s.path, caps)}, else: out
+
+        if out.outcome == "stored" and o.hub != nil, do: Halyard.Hub.notify(o.hub)
+
+        case check(o, &Server.check_frame(&1, caps, out.frame)) do
+          :ok -> json(conn, 200, out)
+          err -> fail(conn, err)
+        end
+      else
+        err -> fail(conn, err)
+      end
+    end
+
+    defp handle(:stream, conn, o) do
+      with {:ok, q} <- query(conn),
+           {:ok, caps} <- caps(q),
+           path = param(q, "path"),
+           {:ok, %Page{} = last} <- call_provider(o, :page, [conn, path, caps]),
+           :ok <- check(o, &Server.check_page(&1, caps, last)),
+           :ok <- subscribe(conn, o, path) do
+        try do
+          stream(conn, o, path, caps, last, param(q, "position"))
+        after
+          stop_stream(o)
+        end
+      else
+        err -> fail(conn, err)
+      end
+    end
+
+    defp frame_after(conn, o, path, caps) do
+      case call_provider(o, :page, [conn, path, caps]) do
+        {:ok, %Page{} = p} -> %Frame{position: p.position, page: p}
+        _ -> %Frame{reload: true}
+      end
+    end
+
+    defp subscribe(_conn, %{hub: nil}, _path), do: :ok
+
+    defp subscribe(conn, o, path) do
+      topics =
+        if function_exported?(o.provider, :topics, 2),
+          do: call_provider(o, :topics, [conn, path]),
+          else: {:ok, []}
+
+      case topics do
+        {:ok, topics} when is_list(topics) -> Halyard.Hub.subscribe(o.hub, topics)
+        {:ok, _} -> {:error, :bad_topics}
+        err -> err
+      end
+    end
+
+    defp stream(conn, o, path, caps, last, position) do
+      conn = conn |> put_resp_content_type("text/event-stream", nil) |> send_chunked(200)
+      ref = make_ref()
+      timer = :timer.send_interval(o.heartbeat, {:halyard_heartbeat, ref})
+
+      try do
+        if position == last.position do
+          loop(conn, o, path, caps, last, ref)
+        else
+          case send_frame(conn, %Frame{position: last.position, page: last}) do
+            {:ok, conn} -> loop(conn, o, path, caps, last, ref)
+            {:error, conn} -> conn
+          end
+        end
+      after
+        with {:ok, t} <- timer, do: :timer.cancel(t)
+        drain({:halyard_heartbeat, ref})
+      end
+    end
+
+    defp loop(conn, o, path, caps, last, ref) do
+      hub = o.hub
+
+      receive do
+        {:halyard_heartbeat, ^ref} ->
+          case chunk(conn, ": hb\n\n") do
+            {:ok, conn} -> loop(conn, o, path, caps, last, ref)
+            {:error, _} -> conn
+          end
+
+        {Halyard.Hub, ^hub} ->
+          drain({Halyard.Hub, hub})
+          wake(conn, o, path, caps, last, ref)
+      end
+    end
+
+    defp wake(conn, o, path, caps, last, ref) do
+      case call_provider(o, :page, [conn, path, caps]) do
+        {:error, reason} when reason in [:not_found, :forbidden] ->
+          {_, conn} = send_frame(conn, %Frame{position: last.position, gone: gone(reason)})
+          conn
+
+        {:ok, %Page{} = next} ->
+          cond do
+            check(o, &Server.check_page(&1, caps, next)) != :ok ->
+              reload(conn, last)
+
+            next.position == last.position ->
+              loop(conn, o, path, caps, last, ref)
+
+            true ->
+              case send_frame(conn, Frames.diff(last, next)) do
+                {:ok, conn} -> loop(conn, o, path, caps, next, ref)
+                {:error, conn} -> conn
+              end
+          end
+
+        err ->
+          Logger.error("halyard stream: #{inspect(err)}")
+          reload(conn, last)
+      end
+    end
+
+    defp reload(conn, last) do
+      {_, conn} = send_frame(conn, %Frame{position: last.position, reload: true})
+      conn
+    end
+
+    defp send_frame(conn, %Frame{} = f) do
+      case chunk(conn, Halyard.SSE.encode(f)) do
+        {:ok, conn} -> {:ok, conn}
+        {:error, _} -> {:error, conn}
+      end
+    end
+
+    defp stop_stream(%{hub: nil}), do: :ok
+
+    defp stop_stream(%{hub: hub}) do
+      Halyard.Hub.unsubscribe(hub)
+      drain({Halyard.Hub, hub})
+    end
+
+    defp drain(msg) do
+      receive do
+        ^msg -> drain(msg)
+      after
+        0 -> :ok
+      end
+    end
+
+    defp call_provider(o, fun, args) do
+      apply(o.provider, fun, args)
+    rescue
+      e ->
+        Logger.error(
+          "halyard server: provider #{fun} raised: " <>
+            Exception.format(:error, e, __STACKTRACE__)
+        )
+
+        {:error, :raised}
+    end
+
+    defp check(%{validate: false}, _f), do: :ok
+
+    defp check(o, f) do
+      case f.(o.catalog) do
+        [] ->
+          :ok
+
+        problems ->
+          Logger.error("halyard server: invalid page: " <> Enum.join(problems, "; "))
+          {:error, :invalid_page}
+      end
+    end
+
+    # The query as a list of pairs, as Go's url.ParseQuery reads it: a pair
+    # with a semicolon or a bad escape is left out.
+    defp query(conn) do
+      pairs =
+        for part <- String.split(conn.query_string, "&"),
+            part != "",
+            not String.contains?(part, ";"),
+            {:ok, pair} <- [pair(part)],
+            do: pair
+
+      {:ok, pairs}
+    end
+
+    defp pair(part) do
+      {k, v} =
+        case String.split(part, "=", parts: 2) do
+          [k, v] -> {k, v}
+          [k] -> {k, ""}
+        end
+
+      {:ok, {URI.decode_www_form(k), URI.decode_www_form(v)}}
+    rescue
+      ArgumentError -> :error
+    end
+
+    defp param(q, key) do
+      case List.keyfind(q, key, 0) do
+        {_, v} -> v
+        nil -> ""
+      end
+    end
+
+    defp caps(q) do
+      case for({"caps", v} <- q, do: v) do
+        [] -> Caps.parse("")
+        [v] -> Caps.parse(v)
+        _ -> {:error, :bad_caps}
+      end
+    end
+
+    defp read_submit(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
+      case read_body(conn, length: o.max_body, read_length: min(o.max_body, 1_000_000)) do
+        {:ok, body, conn} -> decode_submit(body, conn)
+        _ -> {:error, :bad_submit}
+      end
+    end
+
+    defp read_submit(%Plug.Conn{body_params: params} = conn, _o), do: decode_submit(params, conn)
+
+    defp decode_submit(data, conn) do
+      case Halyard.decode(Submit, data) do
+        {:ok, %Submit{path: path, action: action} = s} when path != "" and action != "" ->
+          {:ok, s, conn}
+
+        _ ->
+          {:error, :bad_submit}
+      end
+    end
+
+    defp gone(:not_found), do: @not_found
+    defp gone(:forbidden), do: @forbidden
+
+    defp fail(conn, {:error, :bad_caps}), do: json(conn, 400, @bad_caps)
+    defp fail(conn, {:error, :bad_submit}), do: json(conn, 400, @bad_submit)
+    defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
+    defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
+
+    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page],
+      do: json(conn, 500, @failed)
+
+    defp fail(conn, err) do
+      Logger.error("halyard server: #{inspect(err)}")
+      json(conn, 500, @failed)
+    end
+
+    defp json(conn, status, v) do
+      conn
+      |> put_resp_content_type("application/json")
+      |> send_resp(status, [JSON.encode!(v), "\n"])
+    end
+
+    defp raw(conn, body) do
+      conn |> put_resp_content_type("application/json") |> send_resp(200, body)
+    end
+  end
+end

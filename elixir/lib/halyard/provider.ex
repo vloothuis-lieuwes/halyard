@@ -1,0 +1,44 @@
+defmodule Halyard.Provider do
+  @moduledoc """
+  The behaviour an application implements to serve pages with
+  `Halyard.Plug`.
+
+  Each callback gets the `Plug.Conn` of the request, so it can read the
+  user's token (see `Halyard.Plug.authorization/1`). `caps` are the types
+  the client renders (spec 18): a page may hold only those and the
+  baseline. Authorize before mapping to types; caps never change which data
+  the user sees.
+
+  A callback returns `{:ok, value}` or `{:error, reason}`. The reason
+  `:not_found` answers 404 and `:forbidden` answers 403; on a stream both
+  send a gone frame. Any other reason, and a raise, answers a generic 500
+  and is logged.
+  """
+
+  @type conn :: Plug.Conn.t()
+  @type error :: {:error, :not_found | :forbidden | term()}
+
+  @doc "Returns the shell."
+  @callback shell(conn()) :: {:ok, Halyard.Shell.t()} | error()
+
+  @doc "Returns the page at `path` for the user of the request."
+  @callback page(conn(), path :: String.t(), caps :: Halyard.Caps.t()) ::
+              {:ok, Halyard.Page.t()} | error()
+
+  @doc """
+  Performs a submit. Re-check it with `Halyard.Server.check/2` against
+  the page as the server now builds it. An outcome without a frame gets a
+  page frame of the page after the submit.
+  """
+  @callback submit(conn(), Halyard.Submit.t(), caps :: Halyard.Caps.t()) ::
+              {:ok, Halyard.Outcome.t()} | error()
+
+  @doc """
+  Returns the hub topics of a stream for `path`. The stream is woken only
+  by notifications naming one of them, or naming none. Without this
+  callback, or with no topics, every notification wakes it.
+  """
+  @callback topics(conn(), path :: String.t()) :: {:ok, [String.t()]} | error()
+
+  @optional_callbacks topics: 2
+end
