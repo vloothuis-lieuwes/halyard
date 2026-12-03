@@ -74,6 +74,9 @@ type Type struct {
 	// AppliesTo is for decorations only: the targets, as the categories
 	// "block" and "markup" and type names. Nil: every block and markup.
 	AppliesTo []string `json:"appliesTo,omitempty"`
+	// Fallback is for block types, markup kinds and link kinds only: how
+	// the type becomes an older type, most preferred first.
+	Fallback []*Fallback `json:"fallback,omitempty"`
 }
 
 // Target categories of a decoration's AppliesTo.

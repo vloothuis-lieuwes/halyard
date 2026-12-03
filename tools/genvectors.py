@@ -770,6 +770,196 @@ def decor_vectors():
     ]})
 
 
+FB = {
+    "halyardManifest": 1,
+    "vocabulary": "fb",
+    "doc": "A vocabulary for the fallback vectors.",
+    "structs": {
+        "owner": {"doc": "A person.", "members": {
+            "name": {"type": "string", "role": "core", "doc": "Name."},
+            "role": {"type": "string", "default": "Owner", "doc": "Role."},
+        }},
+    },
+    "blocks": {
+        "task@1": {"doc": "A task.", "props": {
+            "status": {"type": "enum", "values": ["open", "blocked"], "default": "open", "doc": "Status."},
+            "facts": {"type": "list<halyard.field>", "default": [], "doc": "Facts."},
+            "slug": {"type": "string", "default": "", "doc": "Slug."},
+        }},
+        "task@2": {"doc": "A task.", "props": {
+            "status": {"type": "enum", "values": ["open", "blocked", "late", "done"], "default": "open", "doc": "Status."},
+            "owners": {"type": "list<owner>", "default": [], "doc": "Owners."},
+            "due": {"type": "string", "default": "", "doc": "Due."},
+            "points": {"type": "number", "default": 0, "doc": "Points."},
+            "done": {"type": "boolean", "default": False, "doc": "Done."},
+            "slug": {"type": "string", "default": "", "doc": "Slug."},
+        }, "fallback": [
+            {"to": "task@1", "props": {
+                "status": {"from": "/props/status", "map": {"open": "open", "blocked": "blocked", "late": "blocked"}},
+                "facts": {"each": "/props/owners", "to": {"object": {
+                    "field": {"value": "owner"}, "label": {"from": "/role"}, "value": {"from": "/name"}}}},
+                "slug": {"from": "/props/slug"},
+            }},
+            {"to": "entry@1", "props": {
+                "text": {"template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"},
+                "fields": {"each": "/props/owners", "to": {"object": {"label": {"from": "/role"}, "value": {"from": "/name"}}}},
+            }},
+        ]},
+        "task@3": {"doc": "A task.", "props": {
+            "title": {"type": "string", "role": "core", "doc": "Title."},
+        }, "fallback": [
+            {"to": "task@2", "label": {"template": "{/label}: {/props/title}"}, "props": {"status": {"value": "late"}}},
+        ]},
+        "need@1": {"doc": "Needs an owner.", "props": {"owner": {"type": "string", "role": "core", "doc": "Owner."}}},
+        "bad@1": {"doc": "Falls through.", "props": {
+            "kind": {"type": "string", "default": "x", "doc": "Kind."},
+        }, "fallback": [
+            {"to": "need@1", "props": {"owner": {"from": "/props/missing"}}},
+            {"to": "entry@1", "label": {"value": 5}},
+            {"to": "task@1", "props": {"status": {"from": "/props/kind", "map": {"b": "blocked"}, "else": "open"}}},
+        ]},
+        "lonely@1": {"doc": "No fallback.", "props": {}},
+    },
+    "markup": {
+        "col@2": {"doc": "A column.", "props": {
+            "count": {"type": "integer", "default": 0, "doc": "Count."},
+            "ratio": {"type": "number", "default": 0.5, "doc": "Ratio."},
+        }, "fallback": [{"to": "section@1", "label": {"template": "{/label} ({/props/count}, {/props/ratio})"}}]},
+    },
+    "links": {"blocks@2": {"doc": "Blocks.", "props": {}, "fallback": [{"to": "related@1"}]}},
+    "decorations": {
+        "hl@1": {"doc": "Highlight.", "appliesTo": ["task@2"], "props": {}},
+        "glow@1": {"doc": "Glow.", "props": {}},
+    },
+}
+
+
+def fallback_vectors():
+    def c(name, caps, blocks, expect_blocks=None, markup=None, links=None, actions=None,
+          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False):
+        pg = page("/f", blocks, markup)
+        if links:
+            pg["links"] = links
+        if actions:
+            pg["actions"] = actions
+        out = {"name": name, "op": "fallback", "manifests": [FB], "caps": caps, "page": pg}
+        if strict:
+            out["strict"] = True
+        if error:
+            out["expect"] = "error"
+            return out
+        exp = copy.deepcopy(pg)
+        exp["blocks"] = expect_blocks if expect_blocks is not None else exp["blocks"]
+        if expect_markup is not None:
+            exp["markup"] = expect_markup
+        if expect_links is not None:
+            exp["links"] = expect_links
+        if expect_actions is not None:
+            exp["actions"] = expect_actions
+        out["expect"] = exp
+        return out
+
+    t1 = {"id": "T1", "type": "task@2", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+          "props": {"status": "late", "owners": [{"name": "Ann"}, {"name": "Bo", "role": "Reviewer"}, {"role": "x"}],
+                    "slug": "fix-login", "due": "2026-12-24", "points": 2.0, "done": True},
+          "decor": [{"name": "hl@1"}, {"name": "glow@1"}]}
+    t1_v1 = {"id": "T1", "type": "task@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+             "props": {"status": "blocked", "slug": "fix-login", "facts": [
+                 {"field": "owner", "label": "Owner", "value": "Ann"},
+                 {"field": "owner", "label": "Reviewer", "value": "Bo"}]},
+             "decor": [{"name": "glow@1"}]}
+    t1_entry = {"id": "T1", "type": "entry@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+                "props": {"text": "late {due} 2026-12-24: 2 pts, done true",
+                          "fields": [{"field": "", "label": "Owner", "value": "Ann"},
+                                     {"field": "", "label": "Reviewer", "value": "Bo"}]},
+                "decor": [{"name": "glow@1"}]}
+    entry = {"id": "E1", "type": "entry@1", "label": "Plain"}
+    num = lambda id, points, text: (
+        {"id": id, "type": "task@2", "props": {"points": points}},
+        {"id": id, "type": "entry@1", "props": {"text": text, "fields": []}})
+    nums = [num("N1", 1e21, "open {due} : 1e+21 pts, done false"),
+            num("N2", -0.0, "open {due} : 0 pts, done false"),
+            num("N3", 1.5e-7, "open {due} : 1.5e-7 pts, done false"),
+            num("N4", 0.1, "open {due} : 0.1 pts, done false"),
+            num("N5", 123456789012, "open {due} : 123456789012 pts, done false"),
+            num("N6", 1e-6, "open {due} : 0.000001 pts, done false")]
+    ab = [{"id": "A", "type": "entry@1"}, {"id": "B", "type": "entry@1"}]
+    def sel(id, target, kind=None, **kw):
+        kind = kind or ("open" if "to" in kw else "submit")
+        a = dict({"id": id, "kind": kind, "label": id, "scope": {"level": "block", "target": target}}, **kw)
+        if kind == "submit":
+            a["submit"] = True
+        return a
+    write("fallback", {"name": "fallback", "description": "Type fallback on a server (manifest.md 6).", "cases": [
+        c("renderable types are kept", "task@2", [t1, entry]),
+        c("one step to an older version", "task@1,glow@1", [t1, entry], [t1_v1, entry]),
+        c("a map without else gives nothing, so the default", "task@1",
+          [{"id": "T2", "type": "task@2", "props": {"status": "done"}}],
+          [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}]),
+        c("to the baseline with a template and each", "", [t1], [t1_entry]),
+        c("numbers in templates", "", [n[0] for n in nums], [n[1] for n in nums]),
+        c("two steps with a label template", "task@1", [{"id": "T3", "type": "task@3", "props": {"title": "Ship"}}],
+          [{"id": "T3", "type": "task@1", "label": "T3: Ship", "props": {"status": "blocked", "facts": [], "slug": ""}}]),
+        c("the first renderable target wins", "task@1,task@2", [{"id": "T3", "type": "task@3", "props": {"title": "Ship"}}],
+          [{"id": "T3", "type": "task@2", "label": "T3: Ship", "props": {
+              "status": "late", "owners": [], "due": "", "points": 0, "done": False, "slug": ""}}]),
+        c("a failed entry falls to the next candidate", "need@1,task@1",
+          [{"id": "B1", "type": "bad@1", "props": {"kind": "b"}}, {"id": "B2", "type": "bad@1"}],
+          [{"id": "B1", "type": "task@1", "props": {"status": "blocked", "facts": [], "slug": ""}},
+           {"id": "B2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}]),
+        c("source props that do not decode give the last resort", "task@1",
+          [{"id": "T4", "type": "task@3", "label": "Broken", "props": {"title": 7}}],
+          [{"id": "T4", "type": "entry@1", "label": "Broken"}]),
+        c("no candidate succeeds: the last resort", "",
+          [{"id": "B3", "type": "bad@1", "label": "Bad"}, {"id": "L1", "type": "lonely@1"}, {"id": "X1", "type": "mystery@4"}],
+          [{"id": "B3", "type": "entry@1", "label": "Bad"}, {"id": "L1", "type": "entry@1"}, {"id": "X1", "type": "entry@1"}]),
+        c("the last resort is an error under strict checking", "", [{"id": "L1", "type": "lonely@1"}], strict=True, error=True),
+        c("markup and links", "", ab,
+          markup=[{"id": "m1", "kind": "col@2", "label": "Doing", "start": "A", "end": "B", "props": {"count": 3, "ratio": 0.1}},
+                  {"id": "m2", "kind": "col@2", "at": "B"}],
+          links=[{"id": "l1", "kind": "blocks@2", "from": "A", "to": "B"},
+                 {"id": "l2", "kind": "blocks@2", "label": "waits", "from": "B", "to": "A"}],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "Doing (3, 0.1)", "start": "A", "end": "B"},
+                         {"id": "m2", "kind": "section@1", "label": "m2 (0, 0.5)", "at": "B"}],
+          expect_links=[{"id": "l1", "kind": "related@1", "label": "blocks", "from": "A", "to": "B"},
+                        {"id": "l2", "kind": "related@1", "label": "waits", "from": "B", "to": "A"}]),
+        c("selectors follow the rewritten type", "task@1",
+          [{"id": "T2", "type": "task@2"}], [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}],
+          markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"kind": "col@2"}), sel("a3", {"class": "c1"}),
+                   sel("a4", {"type": "task"})],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
+          expect_actions=[sel("a1", {"type": "task@1"}), sel("a2", {"kind": "section@1"}), sel("a3", {"class": "c1"}),
+                          sel("a4", {"type": "task", "unmatched": "fallback"})]),
+        c("a selector that would widen never matches", "",
+          [{"id": "T2", "type": "task@2"}, entry],
+          [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry"}), sel("a3", {"type": "lonely@1"}),
+                   sel("a4", {"parent": ""})],
+          expect_actions=[sel("a1", {"type": "entry@1", "unmatched": "fallback"}),
+                          sel("a2", {"type": "entry", "unmatched": "fallback"}),
+                          sel("a3", {"type": "lonely@1"}), sel("a4", {"parent": ""})]),
+        c("both selector members are checked", "",
+          [{"id": "T2", "type": "task@2"}, entry],
+          [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
+          markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
+          actions=[sel("a1", {"type": "task@2", "kind": "col@2"})],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
+          expect_actions=[sel("a1", {"type": "entry@1", "kind": "section@1", "unmatched": "fallback"})]),
+        c("a widening selector is an error under strict checking", "",
+          [{"id": "T2", "type": "task@2"}, entry], actions=[sel("a1", {"type": "task@2"})], strict=True, error=True),
+        c("placeholders that read a changed prop are unmatched", "task@1",
+          [{"id": "T2", "type": "task@2", "props": {"slug": "s", "due": "d"}}],
+          [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": "s"}}],
+          actions=[sel("a1", {"type": "task@2"}, to="/t/{props.slug}"),
+                   sel("a2", {"type": "task@2"}, "dismiss", to="/t/{id}/{props.due}", until="/u/{props.due}"),
+                   {"id": "a3", "kind": "open", "label": "a3", "scope": {"level": "page"}, "to": "/p/{props.due}"}],
+          expect_actions=[sel("a1", {"type": "task@1"}, to="/t/{props.slug}"),
+                          sel("a2", {"type": "task@1"}, "dismiss", to="/t/{id}/{unmatched}", until="/u/{unmatched}"),
+                          {"id": "a3", "kind": "open", "label": "a3", "scope": {"level": "page"}, "to": "/p/{unmatched}"}]),
+    ]})
+
+
 def caps_vectors():
     c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect}
     f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect}
@@ -1109,6 +1299,7 @@ if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
     decor_vectors()
+    fallback_vectors()
     pending_vectors()
     sse_vectors()
     stream_vectors()

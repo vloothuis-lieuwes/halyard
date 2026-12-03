@@ -150,6 +150,7 @@ func (v *validator) typeDef(k Kind, name string, t *Type, seen map[string]Kind) 
 	v.members(where, t.Props, t.Reserved)
 	v.lensLists(k, where, t)
 	v.appliesTo(k, where, t)
+	v.fallbacks(k, name, where, t)
 }
 
 func (v *validator) appliesTo(k Kind, where string, t *Type) {

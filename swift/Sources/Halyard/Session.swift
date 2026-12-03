@@ -1,0 +1,312 @@
+import Foundation
+import Observation
+
+/// Where an action is performed and with which form values.
+public struct Performance: Sendable {
+    public var subject: ID?
+    public var target: ID?
+    public var field: ID?
+    public var values: [String: JSONValue]?
+
+    public init(subject: ID? = nil, target: ID? = nil, field: ID? = nil, values: [String: JSONValue]? = nil) {
+        self.subject = subject
+        self.target = target
+        self.field = field
+        self.values = values
+    }
+}
+
+/// Why a submit was not sent.
+public enum SessionError: Error, Equatable {
+    /// No outcome arrived within the submit timeout. The server may have stored it.
+    case timedOut
+    case gone
+    case noPage
+    case notASubmit(ID)
+}
+
+/// State of the stream in `PageSession.watch`.
+public enum StreamState: String, Sendable {
+    case idle, connecting, live, reconnecting
+}
+
+/// Holds one page and keeps it fresh (spec 7.3). It keeps the confirmed page
+/// and the submits that have no outcome yet; `page` is the confirmed page
+/// with their optimistic changes applied in order.
+@MainActor @Observable
+public final class PageSession {
+    public let path: String
+    /// The page as the server last confirmed it.
+    public private(set) var confirmed: Page?
+    /// The page to show.
+    public private(set) var page: Page?
+    /// Problems of the last refused submit.
+    public private(set) var problems: [Problem] = []
+    /// Warnings of the last stored submit.
+    public private(set) var warnings: [Problem] = []
+    /// Set when the page is no longer available (spec 9).
+    public private(set) var gone: Problem?
+    /// The id the last outcome asked to select, while it is on the page.
+    public private(set) var focus: ID?
+    public private(set) var stream: StreamState = .idle
+    /// The last stream or reload error, cleared when the stream opens.
+    public private(set) var streamError: (any Error)?
+
+    private var sent: [(key: Int, submit: Submit)] = []
+    private var nextKey = 0
+    @ObservationIgnored private var listeners: [Int: (PageSession) -> Void] = [:]
+    @ObservationIgnored private var queue: Task<Void, Never>?
+    @ObservationIgnored private var watching: Task<Void, Never>?
+    private let client: any SessionClient
+    private let options: OptimisticOptions
+    private let backoff: @Sendable (Int) -> Duration
+    private let submitTimeout: Duration?
+
+    /// - Parameter submitTimeout: How long to wait for a submit's outcome. Nil waits forever.
+    public init(
+        client: any SessionClient, path: String, options: OptimisticOptions = .init(),
+        backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) },
+        submitTimeout: Duration? = .seconds(30)
+    ) {
+        self.submitTimeout = submitTimeout
+        self.client = client
+        self.path = path
+        self.options = options
+        self.backoff = backoff
+    }
+
+    /// The submits sent without an outcome yet, in the order sent.
+    public var pending: [Submit] { sent.map(\.submit) }
+
+    /// Calls `listener` after every change; returns an unsubscribe function.
+    /// SwiftUI views can observe the properties instead.
+    @discardableResult
+    public func subscribe(_ listener: @escaping (PageSession) -> Void) -> () -> Void {
+        nextKey += 1
+        let key = nextKey
+        listeners[key] = listener
+        return { [weak self] in self?.listeners[key] = nil }
+    }
+
+    /// Returns `focus` and clears it, so a UI selects each focus once.
+    public func takeFocus() -> ID? {
+        defer { focus = nil }
+        return focus
+    }
+
+    private func changed() {
+        page = confirmed.map { display($0, pending, options) }
+        for listener in listeners.values { listener(self) }
+    }
+
+    /// Fetches the page and replaces the confirmed page.
+    @discardableResult
+    public func load() async throws -> Page {
+        try await enqueue { try await self.fetch() }
+    }
+
+    @discardableResult
+    private func fetch() async throws -> Page {
+        let p = try await client.page(path)
+        confirmed = p
+        changed()
+        return p
+    }
+
+    /// Applies a frame to the confirmed page. Frames apply one at a time, in the order given.
+    public func apply(_ frame: Frame) async throws {
+        try await enqueue { try await self.applyNow(frame) }
+    }
+
+    /// Runs the changes of the confirmed page one at a time, in the order given.
+    private func enqueue<T: Sendable>(_ change: @escaping @MainActor () async throws -> T) async throws -> T {
+        let previous = queue
+        let run = Task {
+            await previous?.value
+            return try await change()
+        }
+        queue = Task { _ = await run.result }
+        return try await run.value
+    }
+
+    private func applyNow(_ frame: Frame) async throws {
+        if gone != nil { return }
+        switch confirmed.map({ applyFrame($0, frame) }) ?? .reload {
+        case .gone:
+            setGone(frame.gone ?? Problem(code: "not_found"))
+        case .reload:
+            do {
+                try await fetch()
+            } catch let e as ProblemError where StreamAnswer(status: e.status) == .gone {
+                setGone(e.problem)
+            }
+        case .page(let next):
+            confirmed = next
+            changed()
+        }
+    }
+
+    private func setGone(_ problem: Problem) {
+        gone = problem
+        focus = nil
+        watching?.cancel()
+        stream = .idle
+        changed()
+    }
+
+    private func setStream(_ state: StreamState) {
+        if stream == state { return }
+        stream = state
+        changed()
+    }
+
+    /// Loads the page if needed and applies stream frames until the task is
+    /// cancelled, `close` is called, the page is gone or it is static. Starting
+    /// a second watch stops the first.
+    public func watch() async {
+        watching?.cancel()
+        let task = Task { await follow() }
+        watching = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        if watching == task {
+            watching = nil
+            setStream(.idle)
+        }
+    }
+
+    private func follow() async {
+        var attempt = 0
+        let opened: @MainActor @Sendable () -> Void = { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            attempt = 0
+            streamError = nil
+            setStream(.live)
+        }
+        setStream(.connecting)
+        while !Task.isCancelled, gone == nil {
+            do {
+                var from = confirmed
+                if from == nil { from = try await load() }
+                let end = try await client.stream(
+                    path: path, position: from?.position ?? "", onOpen: { await opened() },
+                    onFrame: { [weak self] frame in
+                        await opened()
+                        try await self?.apply(frame)
+                    })
+                if end == .static {
+                    streamError = nil
+                    break
+                }
+            } catch {
+                if Task.isCancelled { break }
+                if let e = error as? ProblemError, StreamAnswer(status: e.status) == .gone {
+                    setGone(e.problem)
+                    break
+                }
+                streamError = error
+            }
+            if Task.isCancelled || gone != nil { break }
+            setStream(.reconnecting)
+            try? await Task.sleep(for: backoff(attempt))
+            attempt += 1
+        }
+    }
+
+    /// Sends a submit in its own task, so a view that goes away does not cancel
+    /// it, and gives up after the submit timeout.
+    private func send(_ s: Submit) async throws -> Outcome {
+        let work = Task { [client] in try await client.submit(s) }
+        guard let limit = submitTimeout else { return try await work.value }
+        let timer = Task { () -> Bool in
+            do {
+                try await Task.sleep(for: limit)
+            } catch {
+                return false
+            }
+            work.cancel()
+            return true
+        }
+        do {
+            let out = try await work.value
+            timer.cancel()
+            return out
+        } catch {
+            timer.cancel()
+            if await timer.value { throw SessionError.timedOut }
+            throw error
+        }
+    }
+
+    /// Stops `watch`.
+    public func close() {
+        watching?.cancel()
+    }
+
+    /// Submits action and shows its optimistic change while it is pending
+    /// (spec 7.3). A failed request drops the change and rethrows.
+    @discardableResult
+    public func submit(_ action: Action, _ perf: Performance = .init()) async throws -> Outcome {
+        if gone != nil { throw SessionError.gone }
+        guard let from = confirmed else { throw SessionError.noPage }
+        guard action.kind == "submit" else { throw SessionError.notASubmit(action.id) }
+        var s = Submit(path: from.path, position: from.position, action: action.id)
+        s.subject = perf.subject
+        s.target = perf.target
+        s.field = perf.field
+        s.values = perf.values
+        if let subject = perf.subject, action.touches?.isEmpty == false {
+            let pre = try Resolver(from).preconditions(action, subject: subject)
+            if !pre.isEmpty { s.preconditions = pre }
+        }
+        nextKey += 1
+        let key = nextKey
+        sent.append((key, s))
+        problems = []
+        focus = nil
+        changed()
+        let out: Outcome
+        do {
+            out = try await send(s)
+        } catch {
+            sent.removeAll { $0.key == key }
+            changed()
+            if error as? SessionError == .timedOut {
+                // The server may have stored it: fetch the page again in the background.
+                Task {
+                    do { try await apply(Frame(position: from.position, reload: true)) } catch { streamError = error }
+                }
+            }
+            throw error
+        }
+        sent.removeAll { $0.key == key }
+        var frame = out.frame
+        if out.outcome == "stored" {
+            warnings = out.warnings ?? []
+            frame = frame ?? Frame(position: from.position, reload: true)
+        } else {
+            problems = out.refused ?? []
+            warnings = []
+        }
+        if let frame {
+            do {
+                try await apply(frame)
+            } catch where out.outcome == "stored" {
+                // The write is stored: report the outcome, not the failed reload. The stream catches up.
+                streamError = error
+            }
+        }
+        // Also drops the pending change when the frame did nothing.
+        changed()
+        if let wanted = out.focus, gone == nil, let p = page,
+            p.blocks.contains(where: { $0.id == wanted }) || (p.markup ?? []).contains(where: { $0.id == wanted })
+        {
+            focus = wanted
+            changed()
+        }
+        return out
+    }
+}

@@ -1339,7 +1339,9 @@ like any other type name.
   such as a permission, the page also says in baseline types what the
   user must do and how to do it elsewhere.
 - When the server has several major versions of a type, it sends the
-  highest one in the caps.
+  highest one in the caps. A server MAY build a page in newer types and
+  derive the types it sends from the manifests' `fallback` entries
+  (`manifest.md` section 6). The type a fallback route reaches conforms.
 - Every lens draws the baseline types too. A server MAY mix baseline types
   into a page with any lens.
 - A server that falls back to the baseline for a type MUST carry anything

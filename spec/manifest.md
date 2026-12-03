@@ -1,6 +1,7 @@
 # Halyard manifests
 
 Version: 1 (`"halyardManifest": 1`). Status: draft. Used by core 2.0 and 2.1.
+Tools of v0.1.x do not read the `fallback` member (section 6).
 
 A manifest describes one vocabulary: its structs, block types, markup
 kinds, link kinds, lenses, decorations and action kinds, and the props
@@ -79,6 +80,7 @@ or a reserved cap name (`edit`, `nav`).
 | `reserved` | Member names that were removed. They MUST NOT be used again. |
 | `blocks`, `markup`, `links` | Lenses only. The type names the lens draws. Advisory: a client sets caps per type, and every lens draws the baseline too. |
 | `appliesTo` | Decorations only. The items the decoration applies to (2.2.1). |
+| `fallback` | Block types, markup kinds and link kinds only. How the type becomes an older type (section 6). |
 
 A lens's `props` are the page's `props` (core section 2). A decoration's
 `props` are the `props` of each entry in `decor` (core section 20.1). An
@@ -272,6 +274,7 @@ Docs never break: changes to `doc` are not findings.
 | Add a decoration or a new major version of a decoration | ok |
 | Add an action kind or a new major version of an action kind | ok |
 | Widen a decoration's `appliesTo`: add a target, or remove `appliesTo` | ok |
+| Add, change or remove `fallback` | ok |
 | Remove an optional member without reserving its name | breaking |
 | Change an optional member's default | breaking |
 | Change an optional member's type, including a list's element type | breaking |
@@ -300,6 +303,177 @@ going optional to core is breaking; core to optional is ok. A change to a
 struct is judged once, under the struct. It applies to every type that
 uses the struct.
 
+Clients ignore `fallback` (section 6), so no change to it breaks a
+reader. The `diff` tool still reports it as an ok finding.
+
 The `diff` tool prints one line per finding: the verdict, the type or
 struct, the member when there is one, and the rule. It exits with a
 nonzero status when a finding is breaking.
+
+## 6. Fallback
+
+A server sends only types in the caps and the baseline (core 18.3). A
+type's `fallback` says how the server turns an item of that type into an
+older type or a baseline type, so a provider can build pages in the
+newest types only. `spec/notes/type-fallback.md` gives the reasons.
+
+Clients ignore `fallback`. It never appears on the wire.
+
+### 6.1 Entries
+
+```json
+"card@2": {"props": {"status": {"type": "enum", "values": ["open", "late"], "default": "open"},
+                     "owners": {"type": "list<owner>", "default": []}},
+  "fallback": [
+    {"to": "card@1", "props": {
+      "tone": {"from": "/props/status", "map": {"late": "warning"}, "else": "neutral"},
+      "facts": {"each": "/props/owners", "to": {"object": {
+        "field": {"value": "owner"}, "label": {"value": "Owner"}, "value": {"from": "/name"}}}}}},
+    {"to": "entry@1", "props": {"text": {"template": "Status: {/props/status}"}}}
+  ]}
+```
+
+`fallback` is a list of entries, most preferred first.
+
+| Member | Required | Meaning |
+|---|---|---|
+| `to` | yes | The target type name, in canonical form. |
+| `label` | no | An expression for the new label. |
+| `props` | no | Target member name to expression. Absent: `{}`. |
+| `doc` | no | Text for people. |
+
+Rules:
+
+- Only block types, markup kinds and link kinds have a `fallback`.
+- The list MUST NOT be empty, MUST NOT have more than 8 entries, and MUST
+  NOT name a target twice. No entry names the type itself.
+- `to` MUST be a type of the same set (section 3) and of the same kind.
+- Every key of `props` MUST be a member of the target. Every core member
+  of the target MUST be a key of `props`.
+- A set MUST NOT contain a fallback cycle.
+
+### 6.2 Expressions
+
+An expression gives one JSON value, or nothing. Its input is
+`{"label": <label>, "props": <props>}`:
+
+- `label` is the item's effective label: its `label`, or when that is
+  absent or empty, the id for a block or markup entry and the name part of
+  the kind for a link (core 3, 4, 5).
+- `props` is the item's props decoded against its type (section 4).
+
+An expression is an object with exactly one of these members:
+
+| Member | Other members | Result |
+|---|---|---|
+| `value` | none | The given JSON value. |
+| `from` | `map`, `else` | The value at the pointer, or nothing when it does not resolve. With `map`: a string value that is a key of `map` gives the mapped value; anything else gives `else`, or nothing when `else` is absent. |
+| `template` | none | A string, as below. |
+| `each` | `to` (required) | The value at the pointer must be an array, else nothing. Each element gives `to` evaluated with the element as input; elements that give nothing are dropped. |
+| `object` | none | An object. Each member is an expression. Members that give nothing are left out. |
+
+- The values of `value`, `map` and `else` are JSON literals. `else` needs
+  `map`.
+- No `each` appears anywhere inside the `to` of an `each`.
+- A pointer is a JSON pointer (RFC 6901): the empty string, or `/` tokens
+  in which `~` is followed by `0` or `1` only. A token on an array
+  resolves only when it is a decimal without leading zeros that is in
+  range; `-` never resolves. Inside `each`, a pointer is relative to the
+  element.
+
+A template is text read from left to right. `{{` writes `{` and `}}`
+writes `}`. Any other `{` starts a pointer that ends at the next `}`. A
+`{` without a closing `}`, or any other `}`, is invalid. Each pointer is
+replaced by the text of its value: a string as is; a number as ECMAScript
+Number::toString writes it (RFC 8785 section 3.2.2.3), so `2.0` is `2`,
+`-0` is `0` and `1e21` is `1e+21`; a boolean as `true` or `false`;
+anything else, or nothing, as the empty string.
+
+A malformed pointer or template makes the manifest invalid.
+
+### 6.3 Applying an entry
+
+1. Decode the item's props against its type. When `ok` is false, the
+   entry fails.
+2. Evaluate `props`. A member that gives nothing is left out.
+3. Decode the result against the target. When `ok` is false, the entry
+   fails. The new props are the decoded `value`, encoded as in 4.3.
+4. Evaluate `label`. A string is the new label. Nothing keeps the
+   effective label. Any other value fails the entry.
+
+The new label is written out when it differs from the new type's default
+label. An absent label stays absent otherwise.
+
+### 6.4 Routes
+
+The **renderable** types are the caps and the baseline. An item of a
+renderable type is left as it is. For any other item of type `T`, the
+server tries candidate routes in this order, with a budget of 4 steps:
+
+1. each entry of `T`, in order, whose `to` is renderable, as one step;
+2. then, for each entry of `T`, in order, whose `to` is not renderable:
+   the candidate routes of `to` with the budget less one, each with this
+   step in front. A budget of 0 gives no candidates.
+
+It applies the candidates in order, and the first whose steps all succeed
+gives the item. Only the first 8 candidates can ever be tried, so a server
+builds no more than those. With at most 8 entries per type and 4 steps,
+finding them visits at most 4680 entries. It stops after 8 entry
+applications per item; a step that two candidates share counts each time. When no candidate succeeds, the
+item becomes the **last resort**: `entry@1`, `section@1` or `related@1`
+for its kind, with its effective label and no props.
+
+When no candidate succeeds, the server logs the item id, the step where
+it stopped and a reason, never values. With strict checking (4.4) this is an
+error.
+
+A route reaches the first renderable target in entry order. List newer
+targets first, so the client gets the highest version in its caps.
+
+### 6.5 What changes
+
+A fallback replaces an item's type or kind, `label` and `props`. It keeps
+every other member: `id`, `class`, `v`, `parent`, `start`, `end`, `at`,
+`axis`, `from` and `to`. A decoration that does not apply to the new type
+is left out (core 20.2). A fallback never adds, removes or moves an item.
+
+Then, for each action whose `target` is a selector (core 6.2), and for
+each of its members `type` (over blocks) and `kind` (over markup) with
+value `X`:
+
+1. `before` is the set of items whose type was `X`.
+2. When `before` is not empty and all its items now have one type `Y`
+   that is not `X` (compared as type names), the member becomes `Y`.
+   Otherwise it stays as it is.
+3. `after` is the set of items whose type is now the member's value.
+4. When `before` and `after` differ, or the items of `before` now have
+   more than one type, the selector gains the member
+   `"unmatched": "fallback"`, so it never matches.
+
+And for each `{props.N}` placeholder in an action's `to` or `until`: when
+the value of prop `N` of some rewritten item, read as the placeholder
+reads it (a string, or no value), differs after fallback, the
+placeholder becomes `{unmatched}` in every action. An unknown placeholder
+has no value (core 6.6).
+
+Both are logged, and with strict checking they are errors. So a selector
+matches the same items as before, or none, and a placeholder gives the
+same value, or none.
+
+### 6.6 Code
+
+A server MAY replace the expressions of a declared step `T -> U` with a
+function. It gets the request context and the item (id, type, effective
+label, decoded props) and returns a label and raw props. The server goes
+on from step 3 of 6.3. An error, a panic or an expired context fails the
+step. A function cannot add a step. A server checks at start that each
+function's step is declared. A function MUST authorize any data it reads,
+as a provider does.
+
+### 6.7 Where it applies
+
+A server applies the fallback to every page a provider returns, before
+strict checking and diffing, and to a page frame in an outcome. It drops
+a patch or edit frame of an outcome that holds an item of a type that is
+not renderable, in `blocks`, `markup` or edit `ops`. A stored outcome
+then gets the page after the submit.

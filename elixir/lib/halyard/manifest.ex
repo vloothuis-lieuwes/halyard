@@ -48,6 +48,8 @@ defmodule Halyard.Manifest.Type do
   A block type, markup kind, link kind, lens, decoration or action kind
   (manifest.md 2.2).
   `applies_to` is for decorations only; nil means every block and markup.
+  `fallback` is for block types, markup kinds and link kinds only
+  (manifest.md 6); nil when absent.
   """
   use Halyard.Wire,
     strict: true,
@@ -58,7 +60,8 @@ defmodule Halyard.Manifest.Type do
       blocks: {"blocks", {:list, :string}, :omitempty},
       markup: {"markup", {:list, :string}, :omitempty},
       links: {"links", {:list, :string}, :omitempty},
-      applies_to: {"appliesTo", {:nil_list, :string}, :omitempty}
+      applies_to: {"appliesTo", {:nil_list, :string}, :omitempty},
+      fallback: {"fallback", {:nil_list, {:struct, Halyard.Manifest.Fallback}}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -68,7 +71,8 @@ defmodule Halyard.Manifest.Type do
           blocks: [String.t()],
           markup: [String.t()],
           links: [String.t()],
-          applies_to: [String.t()] | nil
+          applies_to: [String.t()] | nil,
+          fallback: [Halyard.Manifest.Fallback.t() | nil] | nil
         }
 
   @doc "Reports whether decoration `t` applies to an item of kind `kind` (`:block` or `:markup`) and type `typ`."

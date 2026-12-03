@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
@@ -59,6 +60,59 @@ func TestBaselineNotStale(t *testing.T) {
 	compare(t, "../../ts/src/baseline.gen.ts", code, err, baselineCmd)
 }
 
+const (
+	swiftDemoCmd     = "go run ./cmd/halyard gen -swift ../swift/Tests/HalyardTests/DemoVocab.swift -swift-name Demo gen/testdata/demo.json"
+	swiftBaselineCmd = "go run ./cmd/halyard gen -swift ../swift/Sources/Halyard/Baseline.swift ../spec/manifests/halyard.json"
+)
+
+func TestSwiftGolden(t *testing.T) {
+	code, err := Swift(readManifest(t, "testdata/demo.json"), "Demo")
+	compare(t, "../../swift/Tests/HalyardTests/DemoVocab.swift", code, err, swiftDemoCmd)
+	code, err = Swift(readManifest(t, "../../spec/manifests/halyard.json"), "")
+	compare(t, "../../swift/Sources/Halyard/Baseline.swift", code, err, swiftBaselineCmd)
+}
+
+func TestSwiftEscapes(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	for _, name := range []string{"demo", "My App", "String", "A; import Foundation"} {
+		if _, err := Swift(m, name); err == nil {
+			t.Fatalf("%q: want an error", name)
+		}
+	}
+	if got := swiftString("a\"\\(x)\n"); got != `"a\"\\(x)\u{a}"` {
+		t.Fatalf("swiftString: %s", got)
+	}
+	odd := `{"halyardManifest": 1, "vocabulary": "x", "blocks": {"c@1": {"doc": "a\u0000b", "props": {
+	  "tone": {"type": "enum", "values": ["Élan", "émoji😀"], "default": "Élan"}}}}}`
+	m2, err := manifest.Parse([]byte(odd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := Swift(m2, "")
+	if err != nil || !utf8.Valid(code) || bytes.ContainsRune(code, 0) || !strings.Contains(code2str(code), "case élan = \"Élan\"") {
+		t.Fatalf("non-ASCII enum: %v\n%s", err, code)
+	}
+	if _, err := Swift(m2, "ToneValue"); err == nil {
+		t.Fatal("want a clash between the root and an enum type")
+	}
+	for _, voc := range []string{"optional", "case-iterable"} {
+		clash := strings.Replace(odd, `"vocabulary": "x"`, `"vocabulary": "`+voc+`"`, 1)
+		if m3, err := manifest.Parse([]byte(clash)); err != nil {
+			t.Fatal(err)
+		} else if _, err := Swift(m3, ""); err == nil {
+			t.Fatalf("%s: want a reserved-name error", voc)
+		}
+	}
+	for _, s := range []string{"a\u2028b", "a\u0085b", "a\u2029b", "a\u009fb"} {
+		if got := swiftString(s); strings.ContainsAny(got, "\u2028\u0085\u2029\u009f") {
+			t.Fatalf("swiftString(%q) = %q: line separator not escaped", s, got)
+		}
+	}
+	if got := swiftRaw(`\# """#`); !strings.HasPrefix(got, `##"""`) {
+		t.Fatalf("swiftRaw: %s", got)
+	}
+}
+
 func TestRejectsClashes(t *testing.T) {
 	cases := map[string]string{
 		"member named Encode": `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"props": {"encode": {"type": "string", "role": "core"}}}}}`,
@@ -83,6 +137,8 @@ func TestBadPackage(t *testing.T) {
 		t.Fatalf("want package error, got %v", err)
 	}
 }
+
+func code2str(b []byte) string { return string(b) }
 
 // TestNames checks the module names that Halyard.Vocabulary in Elixir also
 // checks against testdata/names.json.

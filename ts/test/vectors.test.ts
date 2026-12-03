@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyFallback,
   applyFrame,
   Catalog,
   canonical,
@@ -10,6 +11,7 @@ import {
   diff,
   diffEdit,
   display,
+  FallbackError,
   flatten,
   optimistic,
   optimisticMove,
@@ -136,6 +138,16 @@ function run(c: VectorCase): unknown {
       return navFallbackOutcome(c.item as Outcome);
     case "nav_fallback_action":
       return navFallbackAction(c.item as Action);
+    case "fallback": {
+      const caps = parseCaps(c.caps ?? "");
+      if (!caps) throw new Error(`bad caps ${c.caps}`);
+      try {
+        return applyFallback(new Catalog(c.manifests), caps, c.page, { strict: c.strict ?? false });
+      } catch (e) {
+        if (e instanceof FallbackError) return "error";
+        throw e;
+      }
+    }
     default:
       throw new Error(`unknown op ${c.op}`);
   }

@@ -139,3 +139,12 @@ func TestDiffDecorations(t *testing.T) {
 		})
 	}
 }
+
+func TestDiffFallback(t *testing.T) {
+	old := MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {"a@2": {}}}`))
+	cur := MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {"a@2": {"fallback": [{"to": "entry@1"}]}}}`))
+	fs := Diff(old, cur)
+	if len(fs) != 1 || fs[0].Breaking || fs[0].Rule != "fallback changed" {
+		t.Fatalf("%v", fs)
+	}
+}

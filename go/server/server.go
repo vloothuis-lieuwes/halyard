@@ -72,6 +72,9 @@ type Options struct {
 	// request's caps (spec/manifest.md 4.4). A failure is logged and
 	// answered with a generic 500. For development and tests.
 	Validate bool
+	// Fallbacks replace the expressions of declared fallback steps
+	// (spec/manifest.md 6.6). Handler fails when a step is not declared.
+	Fallbacks []halyard.CodeFallback
 }
 
 type requestKey struct{}
@@ -105,6 +108,13 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 		o.Catalog = manifest.BaselineCatalog()
 	}
 	h := &handler{p: p, o: o}
+	h.fb = &halyard.Fallback{Catalog: o.Catalog, Code: o.Fallbacks, Strict: o.Validate,
+		Report: func(fp halyard.FallbackProblem) {
+			o.Logger.Warn("halyard server: fallback", "id", fp.ID, "from", fp.From, "to", fp.To, "reason", fp.Reason)
+		}}
+	if err := h.fb.Check(); err != nil {
+		return nil, err
+	}
 	if err := h.docs(); err != nil {
 		return nil, err
 	}
@@ -124,6 +134,7 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 type handler struct {
 	p         Provider
 	o         Options
+	fb        *halyard.Fallback
 	catalog   []byte
 	manifests []byte
 }
@@ -256,11 +267,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if out != nil {
-		c := *out
-		c.Frame = halyard.FitFrame(c.Frame, caps)
-		out = &c
+	if out.Frame, err = h.fb.Frame(r.Context(), caps, out.Frame); err != nil {
+		h.fail(w, err)
+		return
 	}
+	out.Frame = halyard.FitFrame(out.Frame, caps)
 	if !caps.Has(halyard.NavCap) {
 		out = halyard.NavFallbackOutcome(out)
 		out.Frame = halyard.NavFallbackFrame(out.Frame)
@@ -278,12 +289,16 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// build gets a page from the provider. It leaves out actions of vocabulary
-// kinds outside the caps (spec 18.3) and, for a client without the nav@1
-// cap, applies the navigation fallback (spec 10.1).
+// build gets a page from the provider and applies the type fallback
+// (spec/manifest.md 6). It leaves out actions of vocabulary kinds outside
+// the caps (spec 18.3) and, for a client without the nav@1 cap, applies the
+// navigation fallback (spec 10.1).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {
+		return p, err
+	}
+	if p, err = h.fb.Page(ctx, caps, p); err != nil {
 		return p, err
 	}
 	p = halyard.FitKinds(p, caps)
