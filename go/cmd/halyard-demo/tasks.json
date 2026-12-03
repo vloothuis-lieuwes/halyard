@@ -1,0 +1,24 @@
+{
+  "halyardManifest": 1,
+  "vocabulary": "tasks",
+  "doc": "Tasks and notes for the Halyard demo.",
+  "blocks": {
+    "task@1": {
+      "doc": "A task.",
+      "props": {
+        "status": {"type": "enum", "values": ["todo", "doing", "done"], "default": "todo", "doc": "Where the task is."},
+        "priority": {"type": "enum", "values": ["low", "normal", "high"], "default": "normal", "doc": "How urgent it is."},
+        "due": {"type": "string", "default": "", "doc": "Due day, YYYY-MM-DD. Empty: none."},
+        "fields": {"type": "list<halyard.field>", "default": [], "doc": "Labelled values, such as the owner."}
+      }
+    },
+    "note@1": {
+      "doc": "A note on a task.",
+      "props": {
+        "text": {"type": "string", "role": "core", "doc": "The note."},
+        "author": {"type": "string", "default": "", "doc": "Who wrote it."},
+        "pinned": {"type": "boolean", "default": false, "doc": "Shown first."}
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+name: HalyardExample
+options:
+  bundleIdPrefix: dev.halyard
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  Halyard:
+    path: ../..
+targets:
+  HalyardExample:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: Halyard
+        product: Halyard
+      - package: Halyard
+        product: HalyardUI
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Halyard
+        CODE_SIGNING_ALLOWED: NO
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

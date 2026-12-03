@@ -991,6 +991,44 @@ def query_vectors():
     ]})
 
 
+def order_vectors():
+    sub = lambda subject="A", path="/board", **kw: dict({"path": path, "position": "p1", "action": "prio", "subject": subject}, **kw)
+    s = sub(preconditions={"priority": "t1", "status": "s1"})
+    blk = lambda id="A", **v: {"id": id, "type": "entry@1", "v": v}
+    pg = lambda *blocks: {"position": "p2", "page": page("/board", list(blocks), [])}
+    patch = lambda *blocks: {"position": "p2", "base": "p1", "patch": {"blocks": list(blocks)}}
+    stored = lambda frame=None: {"outcome": "stored", "frame": frame} if frame else {"outcome": "stored"}
+    ans = lambda outcome, touches=("priority",), submit=None: {"submit": submit or sub(), "touches": list(touches), "outcome": outcome}
+    r = lambda name, answers, expect, submit=s: {"name": name, "op": "refresh_preconditions", "submit": submit, "answers": answers, "expect": expect}
+    rec = {"priority": "t1", "status": "s1"}
+    write("order", {"name": "order", "description": "Updating a queued submit's preconditions from own answers (spec 7.3).", "cases": [
+        r("no answers keeps the recorded tokens", [], rec),
+        r("a page frame gives the token", [ans(stored(pg(blk(priority="t2", status="s2"))))], {"priority": "t2", "status": "s1"}),
+        r("a patch frame gives the token", [ans(stored(patch(blk(priority="t2"))))], {"priority": "t2", "status": "s1"}),
+        r("an edit frame's blocks give the token",
+          [ans(stored({"position": "p2", "base": "p1", "edit": {"ops": [], "blocks": [blk(priority="t2")]}}))], {"priority": "t2", "status": "s1"}),
+        r("an inserted block gives the token",
+          [ans(stored({"position": "p2", "base": "p1", "edit": {"ops": [{"op": "insert", "block": blk(priority="t2")}]}}))], {"priority": "t2", "status": "s1"}),
+        r("only touched fields change", [ans(stored(patch(blk(priority="t2", status="s2"))), touches=["priority"])], {"priority": "t2", "status": "s1"}),
+        r("every touched field changes", [ans(stored(patch(blk(priority="t2", status="s2"))), touches=["priority", "status"])], {"priority": "t2", "status": "s2"}),
+        r("the last answer wins", [ans(stored(patch(blk(priority="t2")))), ans(stored(patch(blk(priority="t3"))))], {"priority": "t3", "status": "s1"}),
+        r("a last answer without a token keeps the recorded token",
+          [ans(stored(patch(blk(priority="t2")))), ans(stored())], rec),
+        r("an answer that touches another field does not hide an earlier one",
+          [ans(stored(patch(blk(priority="t2")))), ans(stored(), touches=["status"])], {"priority": "t2", "status": "s1"}),
+        r("a refused answer is skipped",
+          [ans(stored(patch(blk(priority="t2")))), ans({"outcome": "refused", "refused": [{"code": "stale"}], "frame": patch(blk(priority="t9"))})],
+          {"priority": "t2", "status": "s1"}),
+        r("another subject is skipped", [ans(stored(patch(blk("B", priority="t2"))), submit=sub("B"))], rec),
+        r("another path is skipped", [ans(stored(patch(blk(priority="t2"))), submit=sub(path="/item/A"))], rec),
+        r("a frame without the subject keeps the recorded token", [ans(stored(patch(blk("B", priority="t2"))))], rec),
+        r("a block without the token keeps the recorded token", [ans(stored(patch(blk(status="s2"))))], rec),
+        r("a reload frame keeps the recorded token", [ans(stored({"position": "p2", "reload": True}))], rec),
+        r("a gone frame keeps the recorded token", [ans(stored({"position": "p2", "gone": {"code": "not_found"}}))], rec),
+        r("no preconditions stay none", [ans(stored(patch(blk(priority="t2"))))], {}, submit=sub()),
+    ]})
+
+
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
@@ -1007,4 +1045,5 @@ if __name__ == "__main__":
     query_vectors()
     frame_vectors()
     optimistic_vectors()
+    order_vectors()
     print("wrote", sorted(os.listdir(OUT)))

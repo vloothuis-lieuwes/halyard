@@ -13,4 +13,6 @@ export * from "./outline.js";
 export * from "./sse.js";
 export * from "./nav.js";
 export * from "./client.js";
+export * from "./order.js";
+export * from "./queue.js";
 export * from "./session.js";

@@ -34,12 +34,14 @@ never carry information.
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool (gen, diff, conform, scenarios). |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
+| `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session, and a SwiftUI renderer. An iOS example app. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
 
 ## Versions
 
 The spec and each library are tagged separately: `spec/v2.0.0`,
-`go/v0.1.0`, npm versions for `ts/`, and Hex versions for `elixir/`. Within a major version the spec
+`go/v0.1.0`, npm versions for `ts/`, and Hex versions for `elixir/`. The Swift package has
+no releases yet. Within a major version the spec
 only grows (spec 14).
 
 ## Elixir
@@ -95,6 +97,52 @@ defmodule MyApp.Vocab.Demo do
   use Halyard.Vocabulary, manifest: "../../../priv/demo.json"
 end
 ```
+
+## Swift
+
+The Swift package has two libraries, for iOS 17 and macOS 14 or later, with
+no dependencies. `Halyard` is the client: core functions, manifests, the HTTP
+client and `PageSession`. `HalyardUI` is a SwiftUI renderer with a registry.
+`swift/DESIGN.md` describes both and lists where they differ from
+TypeScript.
+
+Generate types for a vocabulary, then register it. Every type of the
+vocabulary gets a generic view drawn from the manifest. Register a view to
+replace one:
+
+```bash
+cd go && go run ./cmd/halyard gen -swift ../MyApp/Tasks.swift tasks.json
+```
+
+```swift
+import HalyardUI
+
+var renderers = Renderers(vocabularies: [Tasks.self])
+renderers.block(Tasks.TaskV1.self) { TaskView(item: $0) }
+
+HalyardApp(server: url, renderers: renderers, token: { await auth.token() })
+```
+
+Show labels, details and props as plain text, with `Text(verbatim:)`. The
+generic view shows every declared prop, so a prop is never hidden from the
+user.
+
+### Example app
+
+`swift/Example` is an iOS app for the demo server in `go/cmd/halyard-demo`.
+It needs XcodeGen.
+
+```bash
+cd go && go run ./cmd/halyard-demo
+```
+
+```bash
+cd swift/Example && xcodegen generate && open HalyardExample.xcodeproj
+```
+
+The server listens on `127.0.0.1:7730` and changes a task every few seconds.
+It has no authentication: do not expose it on a network.
+Set `HALYARD_URL` in the scheme to use another server.
 
 ## Conformance
 
@@ -171,4 +219,5 @@ keeps them equal.
 cd go && go test -race ./...
 cd ts && npm test
 cd elixir && mix deps.get && mix test
+swift test
 ```

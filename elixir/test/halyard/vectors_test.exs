@@ -12,6 +12,7 @@ defmodule Halyard.VectorsTest do
     Manifest,
     Nav,
     Optimistic,
+    Order,
     Outcome,
     Outline,
     Page,
@@ -174,6 +175,19 @@ defmodule Halyard.VectorsTest do
       {:ok, p} -> p
       :error -> nil
     end
+  end
+
+  defp run(%{"op" => "refresh_preconditions"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    answers =
+      for a <- c["answers"] do
+        {:ok, sub} = Submit.from_map(a["submit"])
+        {:ok, out} = Outcome.from_map(a["outcome"])
+        %{submit: sub, touches: a["touches"], outcome: out}
+      end
+
+    Order.refresh_preconditions(s, answers)
   end
 
   defp run(%{"op" => "display"} = c) do

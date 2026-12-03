@@ -131,7 +131,9 @@ func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
 }
 
-// Submit sends a submit.
+// Submit sends a submit. The client does not queue submits (spec 7.3): a
+// caller waits for the outcome of one submit before it sends the next,
+// unless the action's order is "any".
 func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
 	var o halyard.Outcome
 	return &o, c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
