@@ -646,8 +646,10 @@ the screen was opened. A screen opened from the shell or as a deep link is
 the bottom entry. Two entries with the same path are still two entries; the
 client tells them apart by identity.
 
-**Paths.** A client follows a `to` or `until` only when it starts with `/`
-and does not start with `//` or `/\`. Otherwise it ignores the whole
+**Paths.** A client follows a `to` or `until` only when it starts with `/`,
+does not start with `//` or `/\`, and holds no ASCII control character
+(U+0000 to U+001F, U+007F). Browsers drop tabs and line breaks from a URL,
+so `/`, a tab and `/x` would become `//x`. Otherwise it ignores the whole
 navigation of that action or outcome, and reports it to developers. Paths
 compare as strings, exactly.
 
@@ -871,8 +873,10 @@ Blocks and markup gained `decor` (section 20).
 - Placeholder values are percent-encoded, so ids cannot change a path's
   shape.
 - `to` and `until` are paths on the same server. A client ignores one that
-  does not start with exactly one `/`, so a server cannot send the user to
-  another origin (10.1).
+  does not start with exactly one `/` or that holds a control character,
+  so a server cannot send the user to another origin (10.1). A client that
+  turns a path into a URL MUST resolve it against the server's base URL and
+  check that the origin did not change.
 - The submit `stack` is a hint (10.1). It holds paths that may carry
   search terms and ids. A server MUST NOT store it beyond the request and
   SHOULD NOT log it.

@@ -652,6 +652,88 @@
       ]
     },
     {
+      "name": "a tab in to is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/\t/evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a line break in until is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/\n/evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "DEL in to is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/x"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a space and percent escapes are kept",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/q?x=a b%2F%09"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/q?x=a b%2F%09"
+        }
+      ]
+    },
+    {
       "name": "paths compare exactly",
       "op": "navigate",
       "stack": [

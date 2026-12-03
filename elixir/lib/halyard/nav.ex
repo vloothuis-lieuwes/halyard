@@ -18,11 +18,15 @@ defmodule Halyard.Nav do
   @doc "The most stack entries a client sends and a server uses."
   def max_stack, do: @max_stack
 
-  @doc "Whether a client may follow `path`: it starts with `/` and not with `//` or `/\\`."
+  @doc """
+  Whether a client may follow `path`: it starts with `/`, not with `//` or
+  `/\\`, and holds no ASCII control character. Browsers drop tabs and line
+  breaks from a URL, so `"/\t/x"` would become `"//x"`.
+  """
   @spec valid_path?(String.t()) :: boolean()
   def valid_path?("//" <> _), do: false
   def valid_path?("/\\" <> _), do: false
-  def valid_path?("/" <> _), do: true
+  def valid_path?("/" <> _ = p), do: not String.match?(p, ~r/[\x00-\x1f\x7f]/)
   def valid_path?(_), do: false
 
   @doc """

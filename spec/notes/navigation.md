@@ -68,7 +68,9 @@ entries apart by identity, not by path.
 ### Paths
 
 `to` and `until` are paths on the same server. A client follows one only
-when it starts with `/` and does not start with `//` or `/\`. Otherwise
+when it starts with `/`, does not start with `//` or `/\`, and holds no
+ASCII control character. Browsers drop tabs and line breaks from a URL, so
+a tab between two slashes would make `//`. Otherwise
 the client ignores the whole navigation of that action or outcome and
 reports it to developers. This keeps a path from becoming a URL of another
 origin in a browser.
@@ -242,8 +244,8 @@ navigation.
 | T4 | A server traps the user in a task screen. | The user cannot leave. | A client MUST always offer back, cancel or close. | None for conforming clients. |
 | T5 | A late outcome dismisses or opens a screen after the user moved on. | The user acts on a screen they did not expect. | Navigation applies only while the submit's entry is current, compared by identity. | None known. |
 | T6 | A late refused outcome is hidden because its screen was dismissed. | The user believes a change was stored. | Problems and warnings are always shown. | The client must show them outside the screen. |
-| T7 | `to` or `until` is a URL of another origin, such as `//evil.example`. | Phishing through a trusted client. | A path must start with exactly one `/`, else the navigation is ignored. Pages load through `page?path=` (11). | None known. |
-| T8 | A huge stack. | Memory or CPU on the server. | The server uses at most 32 entries; the submit body limit applies. | None new. |
+| T7 | `to` or `until` is a URL of another origin, such as `//evil.example`. | Phishing through a trusted client. | A path must start with exactly one `/` and hold no control character, else the navigation is ignored. Pages load through `page?path=` (11). | A web client that maps paths into browser URLs must still resolve them against its base and check the origin; the spec says so (15). |
+| T8 | A huge stack. | Memory or CPU on the server. | The server keeps at most 32 entries. It still parses the whole stack, so the submit body limit (1 MiB by default) is the bound. | None new. |
 | T9 | Unwinding gone screens fetches many pages. | Load on the server. | One fetch per gone screen, bounded by the client's stack. | A few extra fetches after a large delete. |
 | T10 | A transient 403, such as an expired token, unwinds the stack. | The user loses their place. | Only 404, 410 and `not_found` unwind. | None known. |
 | T11 | The stack is logged with the submit body. | Search terms and ids end up in logs. | MUST NOT store, SHOULD NOT log. | Server author error. |
@@ -299,7 +301,8 @@ One review. Changes made:
   instead of clearing the stack.
 - A bad `stack` no longer gives 400: the server ignores what it cannot use.
 - `frame` and `focus` are dropped when navigation leaves the screen.
-- Paths must start with exactly one `/` (T7).
+- Paths must start with exactly one `/` (T7). A later PR check added: no
+  control characters, since browsers drop tabs and line breaks.
 - The stack is not stored and should not be logged (T11).
 - A drill to the current path does not push a duplicate.
 

@@ -20,9 +20,13 @@ export function outcomeNav(o: Outcome): Nav {
   return { to: o.to, intent: o.intent, dismiss: o.dismiss, until: o.until };
 }
 
-/** Whether a client may follow path p: it starts with `/` and not with `//` or `/\` (spec 10.1). */
+/**
+ * Whether a client may follow path p: it starts with `/`, not with `//` or
+ * `/\`, and holds no ASCII control character (spec 10.1). Browsers drop tabs
+ * and line breaks from a URL, so `/\t/x` would become `//x`.
+ */
 export function validPath(p: string): boolean {
-  return p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/\\");
+  return p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/\\") && !/[\u0000-\u001f\u007f]/.test(p);
 }
 
 /**

@@ -55,10 +55,20 @@ func (o *Outcome) Nav() Nav {
 	return Nav{To: o.To, Intent: o.Intent, Dismiss: o.Dismiss, Until: o.Until}
 }
 
-// ValidPath reports whether a client may follow p: it starts with "/" and
-// not with "//" or "/\" (spec 10.1).
+// ValidPath reports whether a client may follow p: it starts with "/", not
+// with "//" or "/\", and holds no ASCII control character (spec 10.1).
+// Browsers drop tabs and line breaks from a URL, so "/\t/x" would become
+// "//x".
 func ValidPath(p string) bool {
-	return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.HasPrefix(p, `/\`)
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, `/\`) {
+		return false
+	}
+	for i := 0; i < len(p); i++ {
+		if p[i] < 0x20 || p[i] == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // Navigate returns the stack after n, without changing stack (spec 10.1).
