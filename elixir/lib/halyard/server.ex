@@ -1,0 +1,146 @@
+defmodule Halyard.Server do
+  @moduledoc """
+  Server-side checks: the re-check of a submit (spec 7.1) and the strict
+  check of a page against the catalog and the caps (manifest.md 4.4).
+  """
+
+  alias Halyard.{Action, Block, Caps, Catalog, Frame, Markup, Page, Problem, Resolver, Submit}
+
+  @doc """
+  Re-resolves a submit against the page as the server now builds it. It
+  returns the action, or a refusal. It does not check preconditions;
+  those belong to the data source.
+  """
+  @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
+  def check(%Page{} = p, %Submit{} = s) do
+    case Resolver.new(p) do
+      {:ok, r} ->
+        case Enum.find(candidates(r, p, s), &(&1.id == s.action and &1.submit)) do
+          nil ->
+            {:error,
+             %Problem{
+               code: "unknown_action",
+               subject: s.subject,
+               detail: "This action is not available."
+             }}
+
+          a ->
+            {:ok, a}
+        end
+
+      {:error, _} ->
+        {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
+    end
+  end
+
+  defp candidates(r, p, %Submit{target: target} = s) when target != "" do
+    if target in Resolver.drop_targets(r, s.action, s.subject),
+      do: p.actions |> Enum.filter(&(&1.id == s.action)) |> Enum.take(-1),
+      else: []
+  end
+
+  defp candidates(r, _p, %Submit{field: field} = s) when field != "",
+    do: Resolver.field_actions(r, s.subject, field)
+
+  defp candidates(r, p, s) do
+    own = Resolver.block_actions(r, s.subject) ++ Resolver.markup_actions(r, s.subject)
+    if s.subject in ["", p.subject], do: own ++ Resolver.page_actions(r), else: own
+  end
+
+  @doc """
+  Checks a page against the catalog and the caps. It returns one line per
+  problem, for logs only: an invalid page, a type outside the caps and the
+  baseline, a type not in the catalog, an undeclared prop, and any decoding
+  problem. Decorations are checked the same way, and also fail when they
+  do not apply to their item.
+  """
+  @spec check_page(Catalog.t(), Caps.t(), Page.t()) :: [String.t()]
+  def check_page(%Catalog{} = cat, %Caps{} = caps, %Page{} = p) do
+    invalid =
+      case Halyard.Tree.validate(p) do
+        :ok -> []
+        {:error, e} -> [Exception.message(e)]
+      end
+
+    lens =
+      cond do
+        p.lens != "" -> item(cat, caps, :lens, "page", p.lens, p.props)
+        map_size(p.props) > 0 -> ["page: props without a lens"]
+        true -> []
+      end
+
+    links = Enum.flat_map(p.links, &item(cat, caps, :link, "link " <> &1.id, &1.kind, &1.props))
+    invalid ++ lens ++ blocks(cat, caps, p.blocks) ++ markup(cat, caps, p.markup) ++ links
+  end
+
+  @doc "Checks the page or patch of a frame like `check_page/3`."
+  @spec check_frame(Catalog.t(), Caps.t(), Frame.t() | nil) :: [String.t()]
+  def check_frame(_cat, _caps, nil), do: []
+  def check_frame(cat, caps, %Frame{page: %Page{} = p}), do: check_page(cat, caps, p)
+
+  def check_frame(cat, caps, %Frame{patch: %Halyard.Patch{} = patch}),
+    do: blocks(cat, caps, patch.blocks) ++ markup(cat, caps, patch.markup)
+
+  def check_frame(_cat, _caps, %Frame{}), do: []
+
+  defp blocks(cat, caps, blocks) do
+    Enum.flat_map(blocks, fn %Block{} = b ->
+      where = "block " <> b.id
+
+      item(cat, caps, :block, where, b.type, b.props) ++
+        decor(cat, caps, :block, where, b.type, b.decor)
+    end)
+  end
+
+  defp markup(cat, caps, markup) do
+    Enum.flat_map(markup, fn %Markup{} = m ->
+      where = "markup " <> m.id
+
+      item(cat, caps, :markup, where, m.kind, m.props) ++
+        decor(cat, caps, :markup, where, m.kind, m.decor)
+    end)
+  end
+
+  defp item(cat, caps, kind, where, name, props) do
+    case Catalog.lookup(cat, name) do
+      {:ok, ^kind, t} ->
+        if Caps.has?(caps, name),
+          do: props(cat, kind, where, name, t, props),
+          else: ["#{where}: #{kind} #{q(name)} is not in the caps"]
+
+      _ ->
+        ["#{where}: #{kind} #{q(name)} is not in the catalog"]
+    end
+  end
+
+  defp decor(cat, caps, kind, where, typ, decor) do
+    decor
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {d, i} ->
+      at = "#{where}: decor #{i}"
+      out = item(cat, caps, :decoration, at, d.name, d.props)
+
+      case Catalog.lookup(cat, d.name) do
+        {:ok, :decoration, _} ->
+          if Catalog.decoration_applies?(cat, d.name, kind, typ),
+            do: out,
+            else: out ++ ["#{at}: decoration #{q(d.name)} does not apply to #{kind} #{q(typ)}"]
+
+        _ ->
+          out
+      end
+    end)
+  end
+
+  defp props(cat, kind, where, name, t, props) do
+    undeclared =
+      for key <- Map.keys(props), not Map.has_key?(t.props, key) do
+        "#{where}: prop #{q(key)} is not declared by #{name}"
+      end
+
+    {:ok, r} = Catalog.decode(cat, kind, name, props)
+    Enum.sort(undeclared) ++ Enum.map(r.problems, &"#{where}: prop #{&1.path}: #{&1.code}")
+  end
+
+  defp q(s), do: inspect(s)
+end

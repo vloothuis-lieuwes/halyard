@@ -1,0 +1,376 @@
+defmodule Halyard.Decoration do
+  @moduledoc "A presentation effect on a block or markup (spec 20). A client may always ignore one."
+  use Halyard.Wire,
+    fields: [name: {"name", :string, :always}, props: {"props", :props, :omitempty}]
+
+  @type t :: %__MODULE__{name: String.t(), props: map()}
+end
+
+defmodule Halyard.Block do
+  @moduledoc "One item on a page (spec 3)."
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      type: {"type", :string, :always},
+      label: {"label", :string, :omitempty},
+      props: {"props", :props, :omitempty},
+      class: {"class", :string, :omitempty},
+      v: {"v", {:map, :string}, :omitempty},
+      decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          id: String.t(),
+          type: String.t(),
+          label: String.t(),
+          props: map(),
+          class: String.t(),
+          v: %{optional(String.t()) => String.t()},
+          decor: [Halyard.Decoration.t()]
+        }
+
+  @doc "Returns the label, or the id when the label is empty."
+  @spec name(t()) :: String.t()
+  def name(%__MODULE__{label: "", id: id}), do: id
+  def name(%__MODULE__{label: label}), do: label
+end
+
+defmodule Halyard.Markup do
+  @moduledoc "A stand-off annotation over a range of blocks (spec 4)."
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      kind: {"kind", :string, :always},
+      label: {"label", :string, :omitempty},
+      parent: {"parent", :string, :omitempty},
+      start: {"start", :string, :omitempty},
+      end: {"end", :string, :omitempty},
+      at: {"at", :string, :omitempty},
+      axis: {"axis", :string, :omitempty},
+      props: {"props", :props, :omitempty},
+      decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          id: String.t(),
+          kind: String.t(),
+          label: String.t(),
+          parent: String.t(),
+          start: String.t(),
+          end: String.t(),
+          at: String.t(),
+          axis: String.t(),
+          props: map(),
+          decor: [Halyard.Decoration.t()]
+        }
+
+  @doc "Reports whether the markup covers no block."
+  @spec empty?(t()) :: boolean()
+  def empty?(%__MODULE__{start: "", end: ""}), do: true
+  def empty?(%__MODULE__{}), do: false
+
+  @doc "Returns the label, or the id when the label is empty."
+  @spec name(t()) :: String.t()
+  def name(%__MODULE__{label: "", id: id}), do: id
+  def name(%__MODULE__{label: label}), do: label
+end
+
+defmodule Halyard.Link do
+  @moduledoc "A typed edge between two blocks (spec 5)."
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      kind: {"kind", :string, :always},
+      label: {"label", :string, :omitempty},
+      from: {"from", :string, :always},
+      to: {"to", :string, :always},
+      props: {"props", :props, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          id: String.t(),
+          kind: String.t(),
+          label: String.t(),
+          from: String.t(),
+          to: String.t(),
+          props: map()
+        }
+
+  @doc "Returns the label, or the name part of the kind when the label is empty."
+  @spec name(t()) :: String.t()
+  def name(%__MODULE__{label: "", kind: kind}) do
+    case Halyard.TypeName.parse(kind) do
+      {:ok, {name, _major}} -> name
+      :error -> kind
+    end
+  end
+
+  def name(%__MODULE__{label: label}), do: label
+end
+
+defmodule Halyard.Scope do
+  @moduledoc """
+  Where an action applies (spec 6.2). `target` is nil, an id, or a selector
+  map with string keys.
+  """
+  use Halyard.Wire,
+    fields: [
+      level: {"level", :string, :always},
+      target: {"target", :target, :omitempty},
+      field: {"field", :string, :omitempty},
+      gesture: {"gesture", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          level: String.t(),
+          target: nil | String.t() | map(),
+          field: String.t(),
+          gesture: String.t()
+        }
+end
+
+defmodule Halyard.Choice do
+  @moduledoc "One option of a choice input."
+  use Halyard.Wire,
+    fields: [value: {"value", :string, :always}, label: {"label", :string, :always}]
+
+  @type t :: %__MODULE__{value: String.t(), label: String.t()}
+end
+
+defmodule Halyard.Input do
+  @moduledoc "One form input (spec 6.5)."
+  use Halyard.Wire,
+    fields: [
+      name: {"name", :string, :always},
+      label: {"label", :string, :always},
+      type: {"type", :string, :always},
+      required: {"required", :bool, :omitempty},
+      value: {"value", :any, :omitempty},
+      choices: {"choices", {:list, {:value, Halyard.Choice}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          name: String.t(),
+          label: String.t(),
+          type: String.t(),
+          required: boolean(),
+          value: term(),
+          choices: [Halyard.Choice.t()]
+        }
+end
+
+defmodule Halyard.Action do
+  @moduledoc "Something the user may do (spec 6.1)."
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      label: {"label", :string, :always},
+      help: {"help", :string, :omitempty},
+      weight: {"weight", :string, :omitempty},
+      scope: {"scope", {:value, Halyard.Scope}, :always},
+      key: {"key", :string, :omitempty},
+      form: {"form", {:list, {:value, Halyard.Input}}, :omitempty},
+      touches: {"touches", {:list, :string}, :omitempty},
+      optimistic: {"optimistic", :string, :omitempty},
+      to: {"to", :string, :omitempty},
+      submit: {"submit", :bool, :omitempty},
+      props: {"props", :props, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          id: String.t(),
+          label: String.t(),
+          help: String.t(),
+          weight: String.t(),
+          scope: Halyard.Scope.t(),
+          key: String.t(),
+          form: [Halyard.Input.t()],
+          touches: [String.t()],
+          optimistic: String.t(),
+          to: String.t(),
+          submit: boolean(),
+          props: map()
+        }
+end
+
+defmodule Halyard.Class do
+  @moduledoc "A shared set of capabilities (spec 6.3)."
+  use Halyard.Wire,
+    fields: [
+      actions: {"actions", {:list, :string}, :omitempty},
+      edit: {"edit", {:list, :string}, :omitempty},
+      drop: {"drop", {:list, :string}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{actions: [String.t()], edit: [String.t()], drop: [String.t()]}
+end
+
+defmodule Halyard.Problem do
+  @moduledoc "A refusal or a warning (spec 8)."
+  use Halyard.Wire,
+    fields: [
+      code: {"code", :string, :always},
+      path: {"path", :string, :omitempty},
+      subject: {"subject", :string, :omitempty},
+      detail: {"detail", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          code: String.t(),
+          path: String.t(),
+          subject: String.t(),
+          detail: String.t()
+        }
+end
+
+defmodule Halyard.Page do
+  @moduledoc "One screen's content (spec 2)."
+  use Halyard.Wire,
+    fields: [
+      halyard: {"halyard", :string, :always},
+      path: {"path", :string, :always},
+      title: {"title", :string, :always},
+      subject: {"subject", :string, :omitempty},
+      position: {"position", :string, :always},
+      lens: {"lens", :string, :omitempty},
+      props: {"props", :props, :omitempty},
+      blocks: {"blocks", {:list, {:value, Halyard.Block}}, :always},
+      markup: {"markup", {:list, {:value, Halyard.Markup}}, :omitempty},
+      links: {"links", {:list, {:value, Halyard.Link}}, :omitempty},
+      actions: {"actions", {:list, {:value, Halyard.Action}}, :omitempty},
+      classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
+      warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          halyard: String.t(),
+          path: String.t(),
+          title: String.t(),
+          subject: String.t(),
+          position: String.t(),
+          lens: String.t(),
+          props: map(),
+          blocks: [Halyard.Block.t()],
+          markup: [Halyard.Markup.t()],
+          links: [Halyard.Link.t()],
+          actions: [Halyard.Action.t()],
+          classes: %{optional(String.t()) => Halyard.Class.t()},
+          warnings: [Halyard.Problem.t()]
+        }
+end
+
+defmodule Halyard.Patch do
+  @moduledoc "In-place changes of a frame (spec 9)."
+  use Halyard.Wire,
+    fields: [
+      blocks: {"blocks", {:list, {:value, Halyard.Block}}, :omitempty},
+      markup: {"markup", {:list, {:value, Halyard.Markup}}, :omitempty},
+      classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          blocks: [Halyard.Block.t()],
+          markup: [Halyard.Markup.t()],
+          classes: %{optional(String.t()) => Halyard.Class.t()}
+        }
+end
+
+defmodule Halyard.Frame do
+  @moduledoc "Brings a page up to date (spec 9). Exactly one of page, patch, reload and gone is set."
+  use Halyard.Wire,
+    fields: [
+      position: {"position", :string, :always},
+      base: {"base", :string, :omitempty},
+      page: {"page", {:struct, Halyard.Page}, :omitempty},
+      patch: {"patch", {:struct, Halyard.Patch}, :omitempty},
+      reload: {"reload", :bool, :omitempty},
+      gone: {"gone", {:struct, Halyard.Problem}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          position: String.t(),
+          base: String.t(),
+          page: Halyard.Page.t() | nil,
+          patch: Halyard.Patch.t() | nil,
+          reload: boolean(),
+          gone: Halyard.Problem.t() | nil
+        }
+end
+
+defmodule Halyard.Submit do
+  @moduledoc "A request to perform an action (spec 7)."
+  use Halyard.Wire,
+    fields: [
+      path: {"path", :string, :always},
+      position: {"position", :string, :always},
+      action: {"action", :string, :always},
+      subject: {"subject", :string, :omitempty},
+      target: {"target", :string, :omitempty},
+      field: {"field", :string, :omitempty},
+      values: {"values", :props, :omitempty},
+      preconditions: {"preconditions", {:map, :string}, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          path: String.t(),
+          position: String.t(),
+          action: String.t(),
+          subject: String.t(),
+          target: String.t(),
+          field: String.t(),
+          values: map(),
+          preconditions: %{optional(String.t()) => String.t()}
+        }
+end
+
+defmodule Halyard.Outcome do
+  @moduledoc "The answer to a submit (spec 7.2). `outcome` is `\"stored\"` or `\"refused\"`."
+  use Halyard.Wire,
+    fields: [
+      outcome: {"outcome", :string, :always},
+      refused: {"refused", {:list, {:value, Halyard.Problem}}, :omitempty},
+      warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
+      frame: {"frame", {:struct, Halyard.Frame}, :omitempty},
+      to: {"to", :string, :omitempty},
+      focus: {"focus", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{
+          outcome: String.t(),
+          refused: [Halyard.Problem.t()],
+          warnings: [Halyard.Problem.t()],
+          frame: Halyard.Frame.t() | nil,
+          to: String.t(),
+          focus: String.t()
+        }
+end
+
+defmodule Halyard.NavItem do
+  @moduledoc "One navigation entry of the shell."
+  use Halyard.Wire,
+    fields: [
+      label: {"label", :string, :always},
+      path: {"path", :string, :always},
+      group: {"group", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{label: String.t(), path: String.t(), group: String.t()}
+end
+
+defmodule Halyard.Shell do
+  @moduledoc "What a client loads first (spec 10)."
+  use Halyard.Wire,
+    fields: [
+      halyard: {"halyard", :string, :always},
+      title: {"title", :string, :always},
+      home: {"home", :string, :omitempty},
+      nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always}
+    ]
+
+  @type t :: %__MODULE__{
+          halyard: String.t(),
+          title: String.t(),
+          home: String.t(),
+          nav: [Halyard.NavItem.t()]
+        }
+end
