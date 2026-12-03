@@ -36,6 +36,7 @@ list or map equals an empty one.
 | `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
 | `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |
+| `refresh_preconditions` | `submit`, `answers` (`[{"submit", "touches", "outcome"}]`, in the order received) | The submit's preconditions just before it is sent (spec 7.3): for each field, the token from the frame of the last stored answer on the same path and subject whose `touches` hold the field, or the recorded token when that frame has none. |
 
 Cases of the ops `page_actions` to `drop_targets` may carry `caps`: the
 client's caps string. The client runs the vocabulary action kinds in its

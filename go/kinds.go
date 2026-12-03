@@ -114,6 +114,7 @@ func KindProblems(a *Action) []string {
 	wrong("form", len(a.Form) > 0, KindOpen, KindSubmit)
 	wrong("touches", len(a.Touches) > 0, KindSubmit)
 	wrong("optimistic", a.Optimistic != "", KindSubmit)
+	wrong("order", a.Order != "", KindSubmit)
 	wrong("intent", a.Intent != "", KindOpen, KindDismiss)
 	wrong("until", a.Until != "", KindDismiss)
 	if vocab && a.Key != "" {

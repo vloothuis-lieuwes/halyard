@@ -113,6 +113,8 @@ export interface Action {
   touches?: string[];
   /** Kind `submit`. */
   optimistic?: "move" | "set" | (string & {});
+  /** Kind `submit`: how the client sends this action's submits (spec 7.3): `queue` (default) or `any`. */
+  order?: "queue" | "any" | (string & {});
   /** Kinds `open` (required) and `dismiss`. Takes placeholders (spec 6.6). */
   to?: string;
   /** Kinds `open` and `dismiss`: how to open `to` (spec 10.1). Absent or unknown: `drill`. */

@@ -19,6 +19,7 @@ import {
   navFallbackAction,
   navFallbackOutcome,
   parseQuery,
+  refreshPreconditions,
   Resolver,
   screens,
   SSEParser,
@@ -107,6 +108,8 @@ function run(c: VectorCase): unknown {
       return optimistic(c.page, c.submit!, { types: types() });
     case "display":
       return display(c.page, c.pending!, { types: types() });
+    case "refresh_preconditions":
+      return refreshPreconditions(c.submit!, c.answers!) ?? {};
     case "decode":
       return new Catalog(c.manifests).decode(c.kind as Kind, c.type!, c.props);
     case "caps":

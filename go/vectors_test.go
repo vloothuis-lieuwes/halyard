@@ -36,6 +36,7 @@ type vectorCase struct {
 	Value     string            `json:"value"`
 	Submit    *Submit           `json:"submit"`
 	Pending   []Submit          `json:"pending"`
+	Answers   []OwnAnswer       `json:"answers"`
 	Chunks    []string          `json:"chunks"`
 	Manifests []json.RawMessage `json:"manifests"`
 	Kind      string            `json:"kind"`
@@ -195,6 +196,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "display":
 		got = Display(c.Page, c.Pending, c.catalog(t).PropTypes)
+	case "refresh_preconditions":
+		got = RefreshPreconditions(c.Submit, c.Answers)
 	case "decode":
 		if r, ok := c.catalog(t).Decode(manifest.Kind(c.Kind), c.Type, c.Props); ok {
 			got = r

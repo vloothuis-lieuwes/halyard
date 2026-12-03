@@ -300,6 +300,10 @@
           "type": "string",
           "description": "Kind submit."
         },
+        "order": {
+          "description": "queue (default) or any. Unknown values read as queue.",
+          "type": "string"
+        },
         "to": {
           "description": "Kinds open (required) and dismiss.",
           "type": "string"
