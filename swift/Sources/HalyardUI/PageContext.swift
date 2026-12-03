@@ -61,6 +61,12 @@ public final class PageContext {
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil) {
         guard let resolver else { return }
         let subject = subject ?? resolver.page.subject ?? ""
+        if isQueryForm(action) {
+            // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
+            form = FormRequest(action: action, inputs: action.form ?? [],
+                performance: Performance(subject: subject.isEmpty ? nil : subject, target: target))
+            return
+        }
         if action.submit != true {
             if let path = resolver.fill(action, subject: subject, target: target ?? "") { open(path) }
             return
@@ -89,6 +95,17 @@ public final class PageContext {
             send(action, perf)
         } else {
             form = FormRequest(action: action, inputs: inputs, performance: perf)
+        }
+    }
+
+    /// Opens the path of a query form with the user's values.
+    func openQuery(_ action: Action, _ perf: Performance) {
+        guard let resolver else { return }
+        switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
+        case .success(let path): open(path)
+        case .failure(.required): error = "Fill in the required fields."
+        case .failure(.tooLong): error = "The search is too long."
+        case .failure(.notOffered): error = "This action is not available."
         }
     }
 

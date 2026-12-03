@@ -74,7 +74,9 @@ public struct Resolver: Sendable {
     }
 
     private func usable(_ a: Action, _ subject: ID, _ target: ID = "") -> Bool {
-        (a.to ?? "").isEmpty || fill(a, subject: subject, target: target) != nil
+        if (a.to ?? "").isEmpty { return true }
+        guard let filled = fill(a, subject: subject, target: target) else { return false }
+        return !isQueryForm(a) || queryOK(a, filled)
     }
 
     public func pageActions() -> [Action] {
@@ -100,7 +102,7 @@ public struct Resolver: Sendable {
             case "gesture" where a.scope.gesture == "drop":
                 !targets(a, b).isEmpty
             case "gesture" where a.scope.gesture == "drag":
-                matches(a.scope.target, block: b) && allowed(a)
+                matches(a.scope.target, block: b) && allowed(a) && !isQueryForm(a)
             default: false
             }
         }

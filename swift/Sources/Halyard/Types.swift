@@ -1,5 +1,5 @@
 /// Core version this package implements.
-public let halyardVersion = "2.0"
+public let halyardVersion = "2.1"
 
 /// The data of a type, as its manifest declares. The core reads no key inside it.
 public typealias Props = [String: JSONValue]

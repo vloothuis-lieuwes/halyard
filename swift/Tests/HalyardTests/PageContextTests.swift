@@ -48,7 +48,9 @@ private func board() -> Page {
     choose.form = [Input(name: "value", label: "Owner", type: "choice", choices: [Choice(value: "Bo", label: "Bo")])]
     var delete = Action(id: "delete", label: "Delete", scope: Scope(level: "page"), submit: true)
     delete.to = "/board"
-    p.actions = [open, move, owner, choose, delete]
+    var search = Action(id: "search", label: "Search", scope: Scope(level: "page"), to: "/search")
+    search.form = [Input(name: "q", label: "Query", type: "text", required: true)]
+    p.actions = [open, move, owner, choose, delete, search]
     p.classes = ["c": BlockClass(edit: ["owner"], drop: ["*"])]
     return p
 }
@@ -111,4 +113,16 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(date("28-02") == nil)
     #expect(humanize("dueDate") == "Due date")
     #expect(describe(.array([.string("a"), .bool(true), .number(2)])) == "a, Yes, 2")
+}
+
+@MainActor @Test func aQueryFormOpensItsPath() async throws {
+    let client = StubClient(board())
+    let (c, opened) = try await context(client)
+    c.perform(try action(c, "search"))
+    let request = try #require(c.form)
+    c.openQuery(request.action, Performance(values: ["q": .string("a b")]))
+    #expect(opened().map(\.0) == ["/search?q=a%20b"])
+    c.openQuery(request.action, Performance())
+    #expect(c.error != nil)
+    #expect(await client.submits.isEmpty)
 }

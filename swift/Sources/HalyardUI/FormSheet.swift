@@ -70,7 +70,11 @@ struct FormSheet: View {
         for input in request.inputs { out[input.name] = value(input) ?? (input.type == "number" ? nil : values[input.name]) }
         var perf = request.performance
         perf.values = out
-        context.send(request.action, perf)
+        if isQueryForm(request.action) {
+            context.openQuery(request.action, perf)
+        } else {
+            context.send(request.action, perf)
+        }
         dismiss()
     }
 

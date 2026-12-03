@@ -114,6 +114,15 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         var parser = SSEParser()
         let chunks: [String] = try c.get("chunks")
         return .of(try chunks.flatMap { try parser.push($0) })
+    case "query":
+        let values: [String: JSONValue] = c.input["values"]?.objectValue ?? [:]
+        switch try resolver().query(action(), subject: c.id("subject"), target: c.id("target"), values: values) {
+        case .success(let path): return .string(path)
+        case .failure(.notOffered): return .null
+        case .failure(let f): return .string(f.rawValue)
+        }
+    case "parse_query":
+        return .array(parseQuery(c.text("path")).map { .array([.string($0.name), .string($0.value)]) })
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:
