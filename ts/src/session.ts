@@ -34,10 +34,14 @@ export interface SessionOptions {
   types?: PropTypes;
   /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
   backoff?: (attempt: number) => number;
+  /** Milliseconds to wait for a submit's outcome before giving up on it. Default: 30 s. 0 waits forever. */
+  submitTimeout?: number;
 }
 
 /** State of the stream in {@link PageSession.watch}. */
 export type StreamState = "idle" | "connecting" | "live" | "reconnecting";
+
+const defaultSubmitTimeout = 30_000;
 
 const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
 
@@ -71,6 +75,8 @@ export class PageSession {
   private readonly kinds: OptimisticKinds;
   private readonly types: PropTypes | undefined;
   private readonly backoff: (attempt: number) => number;
+  private readonly submitTimeout: number;
+  private closing = new AbortController();
   private queue: Promise<void> = Promise.resolve();
   private watching: AbortController | null = null;
 
@@ -82,6 +88,7 @@ export class PageSession {
     this.kinds = opts.kinds ?? {};
     this.types = opts.types;
     this.backoff = opts.backoff ?? defaultBackoff;
+    this.submitTimeout = opts.submitTimeout ?? defaultSubmitTimeout;
   }
 
   /** The submits sent without an outcome yet, in the order sent. */
@@ -205,9 +212,16 @@ export class PageSession {
     }
   }
 
-  /** Stops {@link PageSession.watch}. */
+  /**
+   * Stops {@link PageSession.watch} and gives up on the pending submits:
+   * their changes are dropped and their {@link PageSession.submit} calls
+   * throw. Unlike a timeout this does not fetch the page again. The session
+   * can be used again afterwards.
+   */
   close(): void {
     this.watching?.abort();
+    this.closing.abort(new Error("halyard session: closed"));
+    this.closing = new AbortController();
   }
 
   /**
@@ -217,8 +231,15 @@ export class PageSession {
    * page; a stored outcome without a frame fetches the page. Then `focus`
    * is set when the outcome names an id on the page. A failed request
    * drops the change and rethrows.
+   *
+   * When no outcome arrives within the `submitTimeout` option, or signal
+   * aborts first, the change is dropped and the call throws the abort
+   * reason (a `TimeoutError` DOMException on timeout). The server may have
+   * stored the submit anyway, so the page is fetched again in the
+   * background; a failed fetch is kept in {@link PageSession.streamError}.
+   * {@link PageSession.close} also gives up on pending submits.
    */
-  async submit(action: Action, perf: Performance = {}): Promise<Outcome> {
+  async submit(action: Action, perf: Performance = {}, signal?: AbortSignal): Promise<Outcome> {
     if (this.gone) throw new Error("halyard session: page is gone");
     const page = this.confirmed;
     if (!page) throw new Error("halyard session: no page loaded");
@@ -232,16 +253,23 @@ export class PageSession {
       const pre = new Resolver(page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
+    const closing = this.closing.signal;
+    const signals = [closing];
+    if (signal) signals.push(signal);
+    if (this.submitTimeout > 0) signals.push(AbortSignal.timeout(this.submitTimeout));
+    const sig = AbortSignal.any(signals);
+    sig.throwIfAborted();
     this.sent.push(s);
     this.problems = [];
     this.focus = null;
     this.changed();
     let out: Outcome;
     try {
-      out = await this.client.submit(s);
+      out = await abortable(this.client.submit(s, sig), sig);
     } catch (e) {
       this.settle(s);
       this.changed();
+      if (sig.aborted && !closing.aborted) this.refetch(page.position);
       throw e;
     }
     this.settle(s);
@@ -262,6 +290,14 @@ export class PageSession {
     return out;
   }
 
+  /** Fetches the page again after a submit whose outcome is unknown. */
+  private refetch(position: string): void {
+    this.apply({ position, reload: true }).catch((e) => {
+      this.streamError = e;
+      this.changed();
+    });
+  }
+
   private settle(s: Submit): void {
     const i = this.sent.indexOf(s);
     if (i >= 0) this.sent.splice(i, 1);
@@ -271,6 +307,15 @@ export class PageSession {
     const p = this.page;
     return !!p && (p.blocks.some((b) => b.id === id) || (p.markup ?? []).some((m) => m.id === id));
   }
+}
+
+/** Settles like p, or rejects with signal's reason once it aborts, whichever comes first. */
+function abortable<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = (): void => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

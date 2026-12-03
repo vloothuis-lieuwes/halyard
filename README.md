@@ -13,7 +13,7 @@ degrades instead of failing.
 
 The core defines one small baseline vocabulary that every client renders.
 Other block types and lenses come from vocabularies, such as
-[halyard-components](../halyard-components). A JSON manifest describes each
+[halyard-components](https://github.com/vloothuis-lieuwes/halyard-components). A JSON manifest describes each
 vocabulary. A client sends the types it renders as caps; the server sends
 only those and the baseline.
 
@@ -65,12 +65,17 @@ defmodule MyApp.Pages do
   end
 
   def submit(conn, submit, caps) do
-    # Re-check the submit against the page as it is now.
+    # Re-check the submit against the page as it is now. The precondition
+    # checks are a first line of defence: perform/2 still compares the
+    # tokens in the same step as its write.
     with {:ok, page} <- page(conn, submit.path, caps),
-         {:ok, action} <- Halyard.Server.check(page, submit) do
+         {:ok, action} <- Halyard.Server.check(page, submit),
+         :ok <- Halyard.Server.require_preconditions(page, action, submit),
+         :ok <- Halyard.Server.check_preconditions(page, submit) do
       MyApp.Board.perform(action, submit)
     else
       {:error, %Halyard.Problem{} = p} -> {:ok, %Halyard.Outcome{outcome: "refused", refused: [p]}}
+      {:error, [%Halyard.Problem{} | _] = ps} -> {:ok, %Halyard.Outcome{outcome: "refused", refused: ps}}
       err -> err
     end
   end
@@ -135,6 +140,45 @@ cd swift/Example && xcodegen generate && open HalyardExample.xcodeproj
 The server listens on `127.0.0.1:7730` and changes a task every few seconds.
 It has no authentication: do not expose it on a network.
 Set `HALYARD_URL` in the scheme to use another server.
+
+## Conformance
+
+`halyard conform` tests a running server against the HTTP binding (spec 11
+and 18.2) without knowing its domain:
+
+```bash
+cd go && go run ./cmd/halyard conform https://example.com/halyard
+```
+
+It checks that the shell, catalog, manifests, pages, outcomes, problems and
+frames match `spec/schema/`, and that pages hold only types in the caps or
+the baseline. It sends bad caps and checks for 400 with `invalid` and no
+echo of the value. It also checks the caps limits, 404 for an unknown page,
+`unknown_action` for an unknown action, and the stream's content type and
+first frame. `-path` picks the page to test; the default is the shell's
+home. `-token` sends a bearer token.
+
+With `-fixture`, it also tests rules that need a cooperating server. The
+server then serves a fixture provider with these pages:
+
+| Path | Behaviour |
+|---|---|
+| `/conform/live` | A fixed page. Its stream answers 200. The shell's home. |
+| `/conform/static` | A fixed page. Its stream answers 204. |
+| `/conform/forbidden` | Page and stream answer 403. |
+| `/conform/race` | Every build has a new position, so the stream's rebuild after subscribing must send a second frame. |
+| `/conform/reload` | Every build asks for a reload. The stream sends a reload frame and closes. |
+| `/conform/gone` | Odd builds succeed; even builds answer `not_found`. The stream sends a page frame, then a gone frame, and closes. |
+| anything else | `not_found`. |
+
+The stream must send a heartbeat within `-timeout` (default 5 seconds).
+The fixture providers are `go/cmd/halyard/conform_test.go` and
+`elixir/test/support/conform_fixture.ex`. To run the Elixir one:
+
+```bash
+cd elixir && MIX_ENV=test mix run test/conform/server.exs
+cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100
+```
 
 ## Test
 

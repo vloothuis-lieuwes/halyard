@@ -29,6 +29,7 @@ type fake struct {
 	deny   bool
 	bad    bool
 	reload bool
+	extra  bool
 	caps   []string
 }
 
@@ -52,10 +53,18 @@ func (f *fake) Page(ctx context.Context, path string, caps manifest.Caps) (*haly
 	f.caps = caps.Names()
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "B", Position: string(rune('a' + f.pos)),
-		Blocks:  []halyard.Block{f.block(caps)},
+		Blocks:  f.blocks(caps),
 		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Scope: halyard.Scope{Level: halyard.LevelBlock}, Submit: true}},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"rename"}}},
 	}, nil
+}
+
+func (f *fake) blocks(caps manifest.Caps) []halyard.Block {
+	out := []halyard.Block{f.block(caps)}
+	if f.extra {
+		out = append(out, halyard.Block{ID: "B", Type: "entry@1", Label: "extra"})
+	}
+	return out
 }
 
 func (f *fake) block(caps manifest.Caps) halyard.Block {
@@ -134,7 +143,7 @@ func TestRoundTrip(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 
 	out, err := c.Submit(ctx, &halyard.Submit{Path: "/b", Position: p.Position, Action: "nope", Subject: "A"})
-	if err != nil || out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeUnknownAction {
+	if err != nil || out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeUnknownAction || out.Frame != nil {
 		t.Fatalf("unknown action: %v %+v", err, out)
 	}
 	out, err = c.Submit(ctx, &halyard.Submit{Path: "/b", Position: p.Position, Action: "rename", Subject: "A", Values: map[string]any{"label": "two"}})
@@ -249,6 +258,36 @@ func TestBadCaps(t *testing.T) {
 	}
 }
 
+func TestSubmitContentType(t *testing.T) {
+	h, err := server.Handler(&fake{}, server.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ct   string
+		want int
+	}{
+		{"", http.StatusUnsupportedMediaType},
+		{"text/plain", http.StatusUnsupportedMediaType},
+		{"application/x-www-form-urlencoded", http.StatusUnsupportedMediaType},
+		{"application/json; charset=utf-8", http.StatusOK},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/submit", strings.NewReader(`{"path":"/b","action":"rename","values":{"label":"x"}}`))
+		if c.ct != "" {
+			req.Header.Set("Content-Type", c.ct)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body, _ := io.ReadAll(rec.Body)
+		if rec.Code != c.want {
+			t.Fatalf("%q: %d %s", c.ct, rec.Code, body)
+		}
+		if c.want == http.StatusUnsupportedMediaType && !strings.Contains(string(body), `"code":"invalid"`) {
+			t.Fatalf("%q: %s", c.ct, body)
+		}
+	}
+}
+
 // topical adds Topics to fake.
 type topical struct {
 	*fake
@@ -302,6 +341,46 @@ func TestStreamSendsChangeBeforeSubscribe(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("change before subscribe was lost")
+	}
+}
+
+func TestStreamSendsEditsOnlyWithEditCap(t *testing.T) {
+	for _, edits := range []bool{false, true} {
+		f := &fake{label: "one"}
+		p := topical{fake: f, topics: func() ([]string, error) {
+			f.change(func() { f.extra, f.pos = true, f.pos+1 })
+			return []string{"b"}, nil
+		}}
+		h, err := server.Handler(p, server.Options{Hub: &server.Hub{}, Validate: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := httptest.NewServer(h)
+		c, _ := client.New(srv.URL, nil, "")
+		if edits {
+			caps, _ := manifest.NewCaps(halyard.EditCap)
+			c.SetCaps(caps)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		first, err := c.Page(ctx, "/b")
+		if err != nil {
+			t.Fatal(err)
+		}
+		frames, _ := collect(ctx, c, first.Position)
+		select {
+		case fr := <-frames:
+			if (fr.Edit != nil) != edits || (fr.Page != nil) == edits {
+				t.Fatalf("edits %v: got frame %+v", edits, fr)
+			}
+			np, err := halyard.ApplyFrame(first, fr)
+			if err != nil || len(np.Blocks) != 2 {
+				t.Fatalf("edits %v: %v %+v", edits, err, np)
+			}
+		case <-ctx.Done():
+			t.Fatal("no frame")
+		}
+		cancel()
+		srv.Close()
 	}
 }
 

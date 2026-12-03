@@ -1,8 +1,10 @@
 // Command halyard generates code from vocabulary manifests and checks that a
-// new manifest version keeps its readers working.
+// new manifest version keeps its readers working, and tests a live server
+// against the HTTP binding.
 //
 //	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-swift FILE -swift-name NAME] [-check] MANIFEST
 //	halyard diff RELEASED CURRENT
+//	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
 package main
 
 import (
@@ -18,6 +20,7 @@ func main() {
 const usage = `usage:
   halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-swift FILE -swift-name NAME] [-check] MANIFEST
   halyard diff RELEASED CURRENT
+  halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -30,6 +33,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runGen(args[1:], stderr)
 	case "diff":
 		return runDiff(args[1:], stdout, stderr)
+	case "conform":
+		return runConform(args[1:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2

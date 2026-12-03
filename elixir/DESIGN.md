@@ -144,7 +144,14 @@ and a known route with another method answers 405.
 
 The submit flow follows Go. When the outcome has no frame, the adapter
 fetches the page again and sends a `page` frame, or a `reload` frame when
-that fails. After a `stored` outcome it notifies the hub.
+that fails. After a `stored` outcome it notifies the hub with the
+outcome's `topics`, or every stream when they are empty. `topics` is a
+struct key that is never encoded or decoded, as Go's `Outcome.Topics`
+with `json:"-"`. Without it, N open streams meant N page builds per
+submit. The automatic notify stays for providers that implement
+`topics/2`: skipping it would turn their submits into missed wake-ups.
+Streams get no debounce. A subscriber holds one pending wake-up, so a
+burst costs a stream at most two page builds.
 
 The stream follows Go. It parses the caps once. It fetches the page, then
 asks the provider for topics. When `topics/2` returns `{:error, :static}`
@@ -186,7 +193,8 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | A stream holds resources forever. | A stream holds one process and one `Registry` entry. The heartbeat finds a closed connection on its next write and ends the stream. Wake-ups coalesce, so a burst of notifications costs one page fetch per stream. Limits on the number of streams belong to the HTTP server, as in Go. |
 | Input creates atoms and exhausts the atom table. | Decoding never calls `String.to_atom/1`. JSON keys stay strings. Kind names map to atoms through a fixed table, and unknown kinds are refused. |
 | Labels, details or props carry markup or script. | The package treats them as text only. It never renders HTML. The outline is plain text. Answers are JSON with an explicit content type. Clients must not interpret them (spec 15). |
-| A client chooses an operation or bypasses classes. | A submit carries an action id only. `Halyard.Server.check/2` re-resolves the action against the page the server builds now, and refuses with `unknown_action`. Classes stay hints. Preconditions belong to the data source. |
+| A client chooses an operation or bypasses classes. | A submit carries an action id only. `Halyard.Server.check/2` re-resolves the action against the page the server builds now, and refuses with `unknown_action`. Classes stay hints. |
+| A client with an old page, or one that omits preconditions, overwrites a newer value. | `check_preconditions/2` compares tokens with the page the server builds now and refuses with `stale`. `require_preconditions/3` (opt-in) refuses a missing token for a touched field with `invalid`. Neither is atomic: the data source still compares in its write. |
 | A shared cache serves one user's page to another. | Every answer carries `Cache-Control: no-store`. |
 | Caps change which data a user sees. | The provider gets the caps only to choose types. The behaviour docs say to authorize before mapping to types. |
 | A placeholder value changes the shape of a path. | `Halyard.Resolver.fill/4` percent-encodes every byte outside the unreserved set and refuses `.` and `..`. |
@@ -223,7 +231,7 @@ design:
 - the generic 500 for a failed strict check, on page, submit frame and
   stream, with the problems sent to the log only;
 - the reload frame when the page after a submit cannot be built;
-- the hub notify after a stored outcome only;
+- the hub notify after a stored outcome only, with the outcome's topics;
 - the stream: first frame only on a position change, gone on 403 and 404,
   reload on another error, diff otherwise, heartbeat comments;
 - the body limit and the check for an empty `path` or `action`;

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sourcehaven.nl/halyard/2.0/manifest.schema.json",
+  "title": "Halyard manifest 1",
+  "description": "Documentation-grade schema for vocabulary manifests (spec/manifest.md). Rules that span members (defaults that decode, struct references, cycles, reserved names, unique type names) are checked by the libraries, not here.",
+  "type": "object",
+  "required": ["halyardManifest", "vocabulary"],
+  "additionalProperties": false,
+  "properties": {
+    "halyardManifest": {"const": 1},
+    "vocabulary": {"$ref": "#/$defs/name"},
+    "doc": {"type": "string"},
+    "structs": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/struct"}
+    },
+    "blocks": {"$ref": "#/$defs/types"},
+    "markup": {"$ref": "#/$defs/types"},
+    "links": {"$ref": "#/$defs/types"},
+    "lenses": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "additionalProperties": {"$ref": "#/$defs/lens"}
+    },
+    "decorations": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "additionalProperties": {"$ref": "#/$defs/decoration"}
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "typeName": {
+      "description": "A type name in canonical form: name@major.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$"
+    },
+    "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
+    "memberType": {
+      "description": "string, integer, number, boolean, enum, list<T>, a struct of this manifest, or halyard.<struct>.",
+      "type": "string",
+      "pattern": "^(list<)?(string|integer|number|boolean|enum|[a-z][a-z0-9-]*|halyard\\.[a-z][a-z0-9-]*)>?$"
+    },
+    "member": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"$ref": "#/$defs/memberType"},
+        "role": {"const": "core"},
+        "default": {},
+        "values": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "doc": {"type": "string"}
+      },
+      "if": {"required": ["role"]},
+      "then": {"not": {"required": ["default"]}}
+    },
+    "members": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/memberName"},
+      "additionalProperties": {"$ref": "#/$defs/member"}
+    },
+    "reserved": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/memberName"}},
+    "struct": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc": {"type": "string"},
+        "members": {"$ref": "#/$defs/members"},
+        "reserved": {"$ref": "#/$defs/reserved"}
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc": {"type": "string"},
+        "props": {"$ref": "#/$defs/members"},
+        "reserved": {"$ref": "#/$defs/reserved"}
+      }
+    },
+    "types": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "additionalProperties": {"$ref": "#/$defs/type"}
+    },
+    "typeList": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/typeName"}},
+    "lens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc": {"type": "string"},
+        "props": {"$ref": "#/$defs/members"},
+        "reserved": {"$ref": "#/$defs/reserved"},
+        "blocks": {"$ref": "#/$defs/typeList"},
+        "markup": {"$ref": "#/$defs/typeList"},
+        "links": {"$ref": "#/$defs/typeList"}
+      }
+    },
+    "decoration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc": {"type": "string"},
+        "props": {"$ref": "#/$defs/members"},
+        "reserved": {"$ref": "#/$defs/reserved"},
+        "appliesTo": {
+          "description": "The targets: block, markup and type names. Absent: every block and markup.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"anyOf": [{"enum": ["block", "markup"]}, {"$ref": "#/$defs/typeName"}]}
+        }
+      }
+    }
+  }
+}

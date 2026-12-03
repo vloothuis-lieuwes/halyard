@@ -176,6 +176,13 @@ type Input struct {
 	Required bool     `json:"required,omitempty"`
 	Value    any      `json:"value,omitempty"`
 	Choices  []Choice `json:"choices,omitempty"`
+	// Hints (spec 6.5). Advisory only: the server checks every value itself.
+	Min       *float64 `json:"min,omitempty"`
+	Max       *float64 `json:"max,omitempty"`
+	Step      *float64 `json:"step,omitempty"`
+	MinLength int      `json:"minLength,omitempty"`
+	MaxLength int      `json:"maxLength,omitempty"`
+	Pattern   string   `json:"pattern,omitempty"`
 }
 
 // Choice is one option of a choice input.
@@ -230,6 +237,13 @@ type Outcome struct {
 	Frame    *Frame    `json:"frame,omitempty"`
 	To       string    `json:"to,omitempty"`
 	Focus    string    `json:"focus,omitempty"`
+	// Topics is for the server only and is never encoded. After a stored
+	// outcome the server notifies server.Hub with these topics. Name every
+	// topic whose pages the submit may change, including list or
+	// collection topics: a stream reads its topics once, when it opens.
+	// A superset is safe; a missing topic leaves pages stale. Nil or
+	// empty wakes every stream.
+	Topics []string `json:"-"`
 }
 
 // Outcome values.
@@ -238,13 +252,14 @@ const (
 	Refused = "refused"
 )
 
-// Frame brings a page up to date. Exactly one of Page, Patch, Reload and
-// Gone is set.
+// Frame brings a page up to date. Exactly one of Page, Patch, Edit, Reload
+// and Gone is set.
 type Frame struct {
 	Position string   `json:"position"`
 	Base     string   `json:"base,omitempty"`
 	Page     *Page    `json:"page,omitempty"`
 	Patch    *Patch   `json:"patch,omitempty"`
+	Edit     *Edit    `json:"edit,omitempty"`
 	Reload   bool     `json:"reload,omitempty"`
 	Gone     *Problem `json:"gone,omitempty"`
 }

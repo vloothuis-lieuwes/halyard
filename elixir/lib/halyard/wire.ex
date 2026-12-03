@@ -17,6 +17,7 @@ defmodule Halyard.Wire do
   # in the Go struct tags. Types:
   #
   #   :string, :bool, :int  a JSON scalar; null reads as the zero value
+  #   :number               a JSON number; null and missing read as nil, so 0 is kept
   #   :props                a JSON object of free data
   #   :any                  any JSON value; omitted only when nil
   #   :raw                  any JSON value, null included; :absent when missing
@@ -26,18 +27,22 @@ defmodule Halyard.Wire do
   #   {:map, t}             an object of t; null reads as %{}
   #   {:struct, mod}        an object or nil
   #   {:value, mod}         an object; null reads as the zero struct
+  #
+  # `local: [key: default]` adds struct keys that are never encoded or
+  # decoded, as a Go field tagged `json:"-"`.
 
   defmacro __using__(opts) do
     quote bind_quoted: [
             fields: Keyword.fetch!(opts, :fields),
-            strict: Keyword.get(opts, :strict, false)
+            strict: Keyword.get(opts, :strict, false),
+            local: Keyword.get(opts, :local, [])
           ] do
       @wire_fields fields
       @wire_strict strict
 
       defstruct Enum.map(fields, fn {key, {_name, type, _mode}} ->
                   {key, Halyard.Wire.zero(type)}
-                end)
+                end) ++ local
 
       @doc """
       Reads the struct from a decoded JSON object. Members it does not know
@@ -111,6 +116,7 @@ defmodule Halyard.Wire do
   defp value(:string, v) when is_binary(v), do: {:ok, v}
   defp value(:bool, v) when is_boolean(v), do: {:ok, v}
   defp value(:int, v) when is_integer(v), do: {:ok, v}
+  defp value(:number, v) when is_number(v), do: {:ok, v}
   defp value(:props, v) when is_map(v) and not is_struct(v), do: {:ok, v}
   defp value(:any, v), do: {:ok, v}
   defp value(:target, v) when is_binary(v) or (is_map(v) and not is_struct(v)), do: {:ok, v}
@@ -182,6 +188,7 @@ defmodule Halyard.Wire do
   defp empty?(:any, x), do: x == nil
   defp empty?(:raw, x), do: x == :absent
   defp empty?(:target, x), do: x == nil
+  defp empty?(:number, x), do: x == nil
   defp empty?(_type, x), do: x in [nil, "", false, 0, [], %{}]
 
   defp out({kind, t}, xs) when kind in [:list, :nil_list] and is_list(xs),
@@ -191,6 +198,10 @@ defmodule Halyard.Wire do
   defp out({kind, mod}, %{__struct__: mod} = s) when kind in [:struct, :value], do: mod.to_map(s)
   defp out({:value, mod}, nil), do: mod.to_map(struct(mod))
   defp out({:nil_list, _}, nil), do: []
+
+  defp out(:any, %mod{} = s),
+    do: if(function_exported?(mod, :to_map, 1), do: mod.to_map(s), else: s)
+
   defp out(_type, x), do: x
 
   @doc false

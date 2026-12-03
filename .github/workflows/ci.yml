@@ -77,3 +77,30 @@ jobs:
         working-directory: swift/Example
       - run: xcodebuild -project HalyardExample.xcodeproj -scheme HalyardExample -destination 'generic/platform=iOS Simulator' build
         working-directory: swift/Example
+  conform-elixir:
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            elixir/deps
+            elixir/_build
+          key: mix-${{ runner.os }}-${{ hashFiles('elixir/mix.lock') }}
+      - run: mix deps.get && mix compile
+        working-directory: elixir
+      - name: Run halyard conform against the Elixir plug
+        run: |
+          (cd elixir && mix run test/conform/server.exs) &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/shell >/dev/null && break; sleep 1; done
+          cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100

@@ -332,6 +332,31 @@ client therefore loses no capability.
 `boolean`. A client that does not know a type uses `text`. `value` is the
 initial value. The client sends the values as `values` in the submit.
 
+An input MAY carry **hints**: limits a client can check before it submits.
+
+```json
+{"name": "qty", "label": "Quantity", "type": "number", "min": 1, "max": 99, "step": 1}
+{"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
+ "pattern": "[A-Z]{3}[0-9]*"}
+```
+
+| Field | Types | Meaning |
+|---|---|---|
+| `min` | `number` | The smallest value. A JSON number. |
+| `max` | `number` | The largest value. A JSON number. |
+| `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
+| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). |
+| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). |
+| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
+
+Hints are advisory. The server still decides: it MUST check every value
+itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
+any hint, and ignores a hint on a type the table does not list for it. A
+client that checks hints SHOULD still let the user submit when it cannot
+evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
+`pattern` block its interface: it SHOULD match with a linear-time engine or
+a time limit, and otherwise ignores the pattern.
+
 ### 6.6 Placeholders
 
 `to` MAY contain placeholders:
@@ -406,8 +431,20 @@ The server:
 2. MUST resolve the action by id against the page as it now is for this
    user. An unknown action is refused with `unknown_action`.
 3. MUST compare each precondition with the field's current token and refuse
-   with `stale` on a mismatch. Fields not named are not checked.
+   with `stale` on a mismatch. A field that no longer has a token has
+   changed. Fields not named are not checked, unless the server requires
+   them (rule 5).
 4. MUST NOT refuse because `position` moved. Concurrency is per field.
+5. MAY refuse with `invalid`, path `/fields/<field>`, a submit that has no
+   precondition for a field in the action's `touches` when the subject
+   block has a token for that field.
+
+The server SHOULD compare the preconditions and write in one atomic step,
+for example in the data source's write. A comparison against the page
+alone leaves a window in which another write is lost.
+
+A client SHOULD send a precondition for each field in the action's
+`touches` that has a token on the subject block.
 
 ### 7.2 Outcome
 
@@ -451,6 +488,18 @@ such as `/fields/<field>`. `detail` is text for people. A client shows a
 problem next to the field `path` names when it can, else with the subject,
 else on the page.
 
+In an outcome (7.2), a `path` of `/values/<name>` instead names the form
+input `name` of the submitted action (6.5). No subject has a `values`
+member, so no earlier path changes meaning. `<name>` is unescaped as in any
+JSON pointer (`~1` is `/`, `~0` is `~`). The client shows the problem next
+to that input, and keeps the form open with the values the user entered
+when it can. When the form has no input of that name, the client shows the
+problem with the subject, else on the page.
+
+```json
+{"code": "invalid", "path": "/values/qty", "detail": "At most 99."}
+```
+
 Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`,
 `conflict`, `unavailable`. Servers MAY pass other codes through. A client
 treats an unknown code as `invalid`.
@@ -471,14 +520,16 @@ A frame has exactly one of:
   with the same id. Each markup entry in `patch.markup` replaces the entry with
   the same id. `patch.classes` adds or replaces classes. A patch MUST NOT add,
   remove or reorder blocks or markup, or change any markup's `parent`,
-  `start`, `end` or `at`. A server sends `page` for those.
+  `start`, `end` or `at`. A server sends `edit` (9.1) or `page` for those.
+- `edit`: structural changes, such as adding, removing or moving blocks and
+  markup (9.1).
 - `reload`: the client fetches the page again.
 - `gone`: a Problem. The page is no longer available to this user, for
   example `not_found` or `forbidden`. The client shows the problem and MUST
   NOT reconnect the stream. The server closes the stream after it.
 
-A patch frame carries `base`: the position of the page it was computed
-from. A client whose page has another position MUST reload instead of
+A patch or edit frame carries `base`: the position of the page it was
+computed from. A client whose page has another position MUST reload instead of
 applying the patch. A client that receives a patch naming an id it does not
 have, or a patch that would change structure, MUST reload.
 
@@ -486,9 +537,64 @@ Two values are equal when their JSON values are equal, with an absent
 member equal to an empty list or map. A server computes a frame from the old
 and new page with the **diff rule**:
 `patch` when block order, markup order and every markup's structural members
-are unchanged; else `page`.
+are unchanged; else `edit` when the caps allow it and 9.1 permits it; else
+`page`.
 
 Frames on a stream follow the caps of the stream request (section 18).
+
+### 9.1 Edit frames
+
+```json
+{"position": "p43", "base": "p42",
+ "edit": {"ops": [{"op": "move", "id": "TKT-1", "into": "lane:done", "after": "TKT-7"}],
+          "blocks": [], "markup": [], "classes": {}}}
+```
+
+An `edit` frame changes the structure of a page in place. A server sends one
+only when the caps of the request hold `edit@1` (18.2). `edit.ops` is a list
+of tree operations. `edit.blocks`, `edit.markup` and `edit.classes` work as
+in `patch`.
+
+| Op | Members | Effect |
+|---|---|---|
+| `insert` | `block` or `markup` (exactly one), `into`, `after` | Adds a new node. A markup node is added empty. |
+| `remove` | `id` | Removes the node with its whole subtree. |
+| `move` | `id`, `into`, `after` | Moves the node, with its subtree. |
+
+`into` is the id of the markup node that receives the node; absent or empty
+means the root. `after` is the id of a child of `into`, a block or markup;
+the node goes right after it. Absent or empty `after` makes the node the
+first child.
+
+A client applies an edit frame as follows:
+
+1. It reloads when `base` is absent or differs from its page's position.
+   It also reloads when the edit has more ops than its page has blocks and
+   markup entries plus 64. This bounds the work of one edit. A server sends
+   a `page` frame instead of such an edit.
+2. It builds the tree (4.3).
+3. It applies each op in order to the tree. "On the page" means after the
+   earlier ops. `move` first detaches the node with its subtree. The client
+   MUST reload when an op does not apply: the op is unknown or does not
+   decode; `insert` has neither or both of `block` and `markup`, or its id
+   is on the page; `remove` or `move` names an id that is not on the page;
+   `into` is not a markup node on the page; or `after` is not a child of
+   `into`. So a `move` into the node's own subtree, or after itself,
+   reloads.
+4. It flattens the tree (4.4). The `parent`, `start`, `end` and `at` of an
+   inserted markup entry are ignored; flattening sets them.
+5. It applies `edit.blocks`, `edit.markup` and `edit.classes` as a patch,
+   with the patch's reload rules.
+
+A frame whose `edit` does not decode means reload. The result of an edit is
+always a valid page.
+
+A server MUST NOT send an edit unless everything outside `blocks`, `markup`
+and `classes` is equal on both pages, no class was removed, and applying the
+edit to the old page gives the new page's `blocks`, `markup` and `classes`
+(equal as above). Pages not in flattened form (4.4) therefore get `page`
+frames. A server MAY send `page` instead of an edit. Edits are computed per
+user, like every frame (section 15).
 
 ## 10. Shell
 
@@ -565,6 +671,10 @@ A client parses the stream as follows, so that every client agrees:
 Authentication is out of scope. A server SHOULD take a bearer token in
 `Authorization` and use it for every read and write it makes for the user.
 
+A server MUST answer a submit whose media type is not `application/json`
+with 415 and a Problem of code `invalid`. Parameters such as
+`; charset=utf-8` are allowed. A missing Content-Type is refused too.
+
 ## 12. Validation
 
 A client or library MUST report these errors for an invalid page:
@@ -623,7 +733,8 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   type is skipped (form type: treated as `text`); a lens the client does not
   render gives the outline; a block type, markup kind or link kind the
   client does not render shows as unsupported (section 18.4); a decoration
-  the client does not render is left out (section 20.3).
+  the client does not render is left out (section 20.3); an edit op the
+  client does not know makes it reload (9.1).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
 - Vocabularies extend pages only through `props` (page, block, markup, link,
@@ -644,8 +755,15 @@ Blocks and markup gained `decor` (section 20).
 
 ## 15. Security considerations
 
-- Classes, `touches` and `optimistic` are hints. The server decides every
-  submit (7.1).
+- Classes, `touches`, `optimistic` and form input hints are hints. The
+  server decides every submit (7.1) and checks every form value itself. A
+  `pattern` is never a security check.
+- A `pattern` comes from the server but may hold user data. A client runs
+  it so that it cannot hang the interface (6.5).
+- Preconditions detect concurrent changes. They are not authorization: a
+  user can read the current tokens and send them. `v` tokens are page
+  content: like the rest of the page, they carry only data the user may
+  read.
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve
@@ -660,8 +778,16 @@ Blocks and markup gained `decor` (section 20).
 - Caps only choose how a page is drawn. A server MUST authorize before it
   maps data to types, and the same user MUST see the same blocks whatever
   the caps.
+- A server computes each patch and edit from the old and new page of the
+  same user. It MUST NOT send one edit, computed from a change to shared
+  data, to several users: its ops could name items a user may not see.
 - The catalog and the manifests describe vocabularies only. They are the
   same for every user and carry no user data.
+- A server that authenticates with cookies is open to cross-site request
+  forgery: another site can post a form to `/submit` with the cookies
+  attached. Only `application/json` submits are accepted (11), so a
+  browser sends a CORS preflight first. Such a server MUST NOT allow
+  credentialed cross-origin requests from origins it does not trust.
 
 ## 16. Vocabularies and manifests
 
@@ -740,6 +866,10 @@ A server parses `caps` as follows:
   sends no caps.
 
 A value that breaks a rule gives 400 (section 11).
+
+The core reserves the name `edit@1`. A client that applies edit frames (9.1)
+lists it. It is not a vocabulary type: it is not in the catalog, and no
+manifest uses the name `edit`.
 
 ### 18.3 Server rules
 
