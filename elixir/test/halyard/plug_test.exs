@@ -13,10 +13,16 @@ defmodule Halyard.PlugTest do
     @impl true
     def shell(_conn), do: {:ok, %Shell{halyard: "2.0", title: "T"}}
 
+    # Tells the test after the data is read, so a test that changes the
+    # agent after {:page, ...} never races the read.
     @impl true
     def page(conn, path, caps) do
+      result = read(conn, path)
       if test = conn.assigns[:test], do: send(test, {:page, path, caps})
+      result
+    end
 
+    defp read(conn, path) do
       case path do
         "/missing" -> {:error, :not_found}
         "/secret" -> {:error, :forbidden}
@@ -135,6 +141,25 @@ defmodule Halyard.PlugTest do
     end
 
     refute_received {:page, _, _}
+  end
+
+  test "a path over 2048 bytes answers 400 without the value" do
+    long = "/b?q=" <> String.duplicate("x", 2044)
+    ok = "/b?q=" <> String.duplicate("x", 2043)
+
+    wide = "/b?q=" <> String.duplicate("é", 1022)
+
+    for ep <- ["/page", "/stream"], path <- [long, wide] do
+      body = get(ep <> "?path=" <> URI.encode_www_form(path)) |> assert_json(400)
+      assert body == ~s({"code":"invalid","detail":"Path too long."}\n)
+    end
+
+    submit = JSON.encode!(%{"path" => long, "action" => "store"})
+    assert post("/submit", submit) |> assert_json(400) == @bad_submit
+
+    refute_received {:page, _, _}
+    get("/page?path=" <> URI.encode_www_form(ok)) |> assert_json(200)
+    assert_receive {:page, ^ok, _}
   end
 
   test "provider errors" do

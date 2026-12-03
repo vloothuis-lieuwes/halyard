@@ -21,6 +21,8 @@ list or map equals an empty one.
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
+| `query` | `page`, `action`, `subject`, `target`, `values` | The path a query form opens (spec 6.5.1); `null` when the action is not a query form or is not offered; `"required"` when a required input has no value; `"too_long"` when the path is over 2048 bytes. A name absent from `values` takes the input's `value`; `null` clears it. |
+| `parse_query` | `path` | The query of `path` as ordered `[name, value]` pairs. The query starts after the first `?`. Pairs split on `&`, empty parts are skipped, the name ends at the first `=`, `+` is a space, and both are percent-decoded once. A pair with a bad escape or invalid UTF-8 is left out. |
 | `apply_frame` | `page`, `frame` | The new page, `"reload"` or `"gone"`. |
 | `diff` | `page`, `new`, optional `edit` (`true`: the caps hold `edit@1`) | `{"kind": "page"}`, or `{"kind": "patch", "blocks", "markup", "classes"}` with ids (classes sorted), or `{"kind": "edit", "ops", "blocks", "markup", "classes"}` with the ops in full and ids otherwise. For `patch` and `edit`, applying the frame to `page` must also give `new`. |
 | `move` | `page`, `id`, `target` | The page after an optimistic move. |

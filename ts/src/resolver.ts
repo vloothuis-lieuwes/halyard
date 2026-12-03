@@ -1,5 +1,6 @@
 import { tree, validate, type TreeNode } from "./tree.js";
 import { canonical } from "./typename.js";
+import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
 import type { Action, Block, Class, Markup, Page, Target } from "./types.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
@@ -69,7 +70,10 @@ export class Resolver {
   }
 
   private usable(a: Action, subject: string, target: string): boolean {
-    return (!a.to || this.fill(a, subject, target) !== null) && (!a.until || this.fillUntil(a, subject, target) !== null);
+    if (a.until && this.fillUntil(a, subject, target) === null) return false;
+    if (!a.to) return true;
+    const filled = this.fill(a, subject, target);
+    return filled !== null && (!isQueryForm(a) || queryOK(a, filled));
   }
 
   /** Returns the page-level actions. */
@@ -99,7 +103,8 @@ export class Resolver {
       }
       if (a.scope.level !== "gesture") return false;
       if (a.scope.gesture === "drop") return this.targetsFor(a, b).length > 0;
-      if (a.scope.gesture === "drag") return this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id);
+      if (a.scope.gesture === "drag")
+        return this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && !isQueryForm(a);
       return false;
     });
   }
@@ -171,6 +176,45 @@ export class Resolver {
       return escape(v);
     });
     return ok ? out : null;
+  }
+
+  /**
+   * Builds the path a query form opens (spec 6.5.1). values holds what the
+   * user entered by input name. A name absent from values takes the
+   * input's initial value; null clears it.
+   */
+  query(a: Action, subject: string, target = "", values: Record<string, unknown> = {}): QueryResult {
+    if (!isQueryForm(a)) return { ok: false, reason: "not_offered" };
+    const filled = this.fill(a, subject, target);
+    if (filled === null || !queryOK(a, filled)) return { ok: false, reason: "not_offered" };
+    // n is the byte length of the path so far. Pairs stop being encoded once
+    // it passes MAX_PATH, so the work is bounded whatever the input size; an
+    // escaped value is never shorter than the raw one.
+    const bytes = (s: string): number => encoder.encode(s).length;
+    const pairs: string[] = [];
+    let n = bytes(filled);
+    let missing = false;
+    let tooLong = n > MAX_PATH;
+    for (const input of a.form ?? []) {
+      const v = Object.hasOwn(values, input.name) ? values[input.name] : input.value;
+      const vs = queryValues(input.type, v);
+      if (vs === null) return { ok: false, reason: "not_offered" };
+      if (input.required && vs.length === 0) missing = true;
+      for (const s of vs) {
+        if (tooLong || n + 2 + input.name.length + s.length > MAX_PATH) {
+          tooLong = true;
+          continue;
+        }
+        const p = escape(input.name) + "=" + escape(s);
+        n += 1 + p.length;
+        tooLong = n > MAX_PATH;
+        pairs.push(p);
+      }
+    }
+    if (missing) return { ok: false, reason: "required" };
+    if (tooLong) return { ok: false, reason: "too_long" };
+    const path = pairs.length ? filled + (filled.includes("?") ? "&" : "?") + pairs.join("&") : filled;
+    return { ok: true, path };
   }
 
   private subjectProp(id: string, prop: string): string {

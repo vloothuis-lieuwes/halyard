@@ -81,7 +81,31 @@ defmodule Halyard.ServerTest do
            }
          ]
        }, ""},
-      {"lens props", full, %Page{lens: "board@1", props: %{"n" => "x"}}, "prop /n: type"}
+      {"lens props", full, %Page{lens: "board@1", props: %{"n" => "x"}}, "prop /n: type"},
+      {"query form", full, acting(%{to: "/s?view=all"}), ""},
+      {"query form reuses a key", full, acting(%{to: "/s?q=all"}),
+       ~s(input "q" is already a query key)},
+      {"query form on a gesture", full,
+       acting(%{to: "/s", scope: %Halyard.Scope{level: "gesture", gesture: "drop"}}),
+       "query form on a gesture"},
+      {"query form with #", full, acting(%{to: "/s#x"}), "with # in to"},
+      {"query form without a name", full,
+       acting(%{to: "/s", form: [%Halyard.Input{name: "", label: "Q", type: "text"}]}),
+       "without a name"},
+      {"query form duplicate name", full,
+       acting(%{
+         to: "/s",
+         form: [
+           %Halyard.Input{name: "q", label: "Q", type: "text"},
+           %Halyard.Input{name: "q", label: "Q", type: "text"}
+         ]
+       }), ~s(input "q" is used twice)},
+      {"query form wrong shape", full,
+       acting(%{
+         to: "/s",
+         form: [%Halyard.Input{name: "on", label: "On", type: "boolean", value: "true"}]
+       }), ~s(wrong shape for "boolean")},
+      {"submit may reuse a key", full, acting(%{to: "/s?q=all", submit: true}), ""}
     ]
 
     for {name, caps, p, want} <- cases do
@@ -89,6 +113,21 @@ defmodule Halyard.ServerTest do
       assert want == "" == (got == ""), "#{name}: #{got}"
       assert got =~ want, "#{name}: #{got}"
     end
+  end
+
+  defp acting(fields) do
+    a =
+      struct(
+        %Halyard.Action{
+          id: "s",
+          label: "S",
+          scope: %Halyard.Scope{level: "page"},
+          form: [%Halyard.Input{name: "q", label: "Q", type: "text"}]
+        },
+        fields
+      )
+
+    %Page{halyard: "2.0", path: "/p", position: "1", actions: [a]}
   end
 
   test "check_frame" do

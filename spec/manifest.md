@@ -1,6 +1,6 @@
 # Halyard manifests
 
-Version: 1 (`"halyardManifest": 1`). Status: draft. Used by core 2.0.
+Version: 1 (`"halyardManifest": 1`). Status: draft. Used by core 2.0 and 2.1.
 
 A manifest describes one vocabulary: its structs, block types, markup
 kinds, link kinds, lenses and decorations, and the props each one takes.

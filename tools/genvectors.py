@@ -857,6 +857,140 @@ def sse_vectors():
     ]})
 
 
+def query_vectors():
+    a = card("A", "Alpha", "c")
+    x = lane("lane:x", "X", "A")
+    t = lambda name, type="text", **kw: dict({"name": name, "label": name, "type": type}, **kw)
+    nav = lambda id, to, form, level="page": {"id": id, "label": id, "scope": {"level": level}, "to": to, "form": form}
+    p = page("/search", [a], [x])
+    p["classes"] = {"c": {"drop": ["lane:x"], "actions": ["dragq"]}}
+    p["actions"] = [
+        nav("search", "/search", [t("q"), t("status", "multichoice"), t("mine", "boolean")]),
+        nav("filtered", "/list?view=all", [t("q")]),
+        nav("hist", "/item/{id}/history", [t("since", "date")], level="block"),
+        nav("frag", "/a#top", [t("q")]),
+        nav("noname", "/n", [t("")]),
+        nav("dup", "/d", [t("q"), t("q")]),
+        nav("num", "/num", [t("n", "number", value=3)]),
+        nav("obj", "/obj", [t("o", value={"a": 1})]),
+        nav("listnum", "/ln", [t("s", "multichoice", value=["a", 1])]),
+        nav("boolstr", "/bs", [t("on", "boolean", value="yes")]),
+        nav("req", "/r", [t("q", required=True)]),
+        nav("reqbool", "/rb", [t("on", "boolean", required=True)]),
+        nav("unk", "/u", [t("c", "color")]),
+        nav("prefilled", "/p", [t("q", value="x"), t("tags", "multichoice", value=["a", "b"]), t("on", "boolean", value=True)]),
+        nav("odd", "/o", [t("a b")]),
+        nav("long", "/s", [t("q")]),
+        {"id": "drag", "label": "drag", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/m/{id}/{target}", "form": [t("q")]},
+        {"id": "new", "label": "new", "scope": {"level": "page"}, "submit": True, "to": "/n", "form": [t("q")]},
+        {"id": "plain", "label": "plain", "scope": {"level": "page"}, "to": "/plain"},
+        {"id": "dragq", "label": "dragq", "scope": {"level": "gesture", "gesture": "drag"}, "to": "/d", "form": [t("q")]},
+        nav("reqmulti", "/rm", [t("s", "multichoice", required=True)]),
+        nav("reqlong", "/rl", [t("q", required=True), t("z")]),
+        nav("qmark", "/s?", [t("q")]),
+        nav("uni", "/é", [t("q")]),
+        {"id": "fieldq", "label": "fieldq", "scope": {"level": "field", "field": "priority"}, "to": "/f/{id}", "form": [t("q")]},
+        nav("markq", "/m/{id}", [t("q")], level="markup"),
+        nav("oddname", "/on", [t("a&b=c?d#e/f%g")]),
+        nav("lsep", "/ls", [t("x\u2028y")]),
+    ]
+    c = lambda name, action, values, expect, subject="", target="": {
+        "name": name, "op": "query", "page": p, "action": action, "subject": subject, "target": target,
+        "values": values, "expect": expect}
+    room = 2048 - len("/s?q=")
+    write("query", {"name": "query", "description": "Query forms (spec 6.5.1).", "cases": [
+        {"name": "offered page actions", "op": "page_actions", "page": p,
+         "expect": ["search", "filtered", "req", "reqbool", "unk", "prefilled", "odd", "long", "new", "plain",
+                    "reqmulti", "reqlong", "qmark", "uni", "oddname", "lsep"]},
+        {"name": "a field query form is offered", "op": "field_actions", "page": p, "id": "A", "field": "priority", "expect": ["fieldq"]},
+        {"name": "a markup query form is offered", "op": "markup_actions", "page": p, "id": "lane:x", "expect": ["markq"]},
+        {"name": "drop and drag query forms are not offered", "op": "block_actions", "page": p, "id": "A", "expect": ["hist"]},
+        {"name": "a gesture query form has no drop targets", "op": "drop_targets", "page": p, "id": "A", "action": "drag",
+         "expect": []},
+        c("no values", "search", {}, "/search"),
+        c("the spec example", "search", {"q": "login bug", "status": ["open", "blocked"], "mine": False},
+          "/search?q=login%20bug&status=open&status=blocked"),
+        c("empty values give no pair", "search", {"q": "", "status": [], "mine": None}, "/search"),
+        c("true gives true", "search", {"mine": True}, "/search?mine=true"),
+        c("pairs follow form order", "search", {"mine": True, "q": "a"}, "/search?q=a&mine=true"),
+        c("to with a query", "filtered", {"q": "x"}, "/list?view=all&q=x"),
+        c("to with a query and no pairs", "filtered", {}, "/list?view=all"),
+        c("a dot is a normal value", "search", {"q": "."}, "/search?q=."),
+        c("two dots are a normal value", "search", {"q": ".."}, "/search?q=.."),
+        c("values are percent-encoded", "search", {"q": "a b&c=d+e?f#g%h/i é"},
+          "/search?q=a%20b%26c%3Dd%2Be%3Ff%23g%25h%2Fi%20%C3%A9"),
+        c("names are percent-encoded", "odd", {"a b": "1"}, "/o?a%20b=1"),
+        c("placeholder and query", "hist", {"since": "2026-01-01"}, "/item/A/history?since=2026-01-01", subject="A"),
+        c("a placeholder without value hides", "hist", {"since": "2026-01-01"}, None),
+        c("# in to hides", "frag", {"q": "x"}, None),
+        c("an empty name hides", "noname", {}, None),
+        c("a duplicate name hides", "dup", {}, None),
+        c("a number value hides", "num", {}, None),
+        c("an object value hides", "obj", {}, None),
+        c("a list holding a number hides", "listnum", {}, None),
+        c("a boolean input with a string hides", "boolstr", {}, None),
+        c("a user number is refused", "search", {"q": 3}, None),
+        c("a user string for multichoice is refused", "search", {"status": "open"}, None),
+        c("a user string for boolean is refused", "search", {"mine": "true"}, None),
+        c("an unknown type is text", "unk", {"c": "red"}, "/u?c=red"),
+        c("initial values are used", "prefilled", {}, "/p?q=x&tags=a&tags=b&on=true"),
+        c("user values replace initial values", "prefilled", {"q": "y", "tags": [], "on": False}, "/p?q=y"),
+        c("null clears an initial value", "prefilled", {"q": None}, "/p?tags=a&tags=b&on=true"),
+        c("required text missing", "req", {}, "required"),
+        c("required text empty", "req", {"q": ""}, "required"),
+        c("required text given", "req", {"q": "a"}, "/r?q=a"),
+        c("required boolean false", "reqbool", {"on": False}, "required"),
+        c("required boolean true", "reqbool", {"on": True}, "/rb?on=true"),
+        c("a gesture query form hides", "drag", {"q": "x"}, None, subject="A", target="lane:x"),
+        c("a submit is not a query form", "new", {"q": "x"}, None),
+        c("navigation without a form is not a query form", "plain", {}, None),
+        c("2048 bytes pass", "long", {"q": "x" * room}, "/s?q=" + "x" * room),
+        c("2049 bytes are too long", "long", {"q": "x" * (room + 1)}, "too_long"),
+        c("the limit counts encoded bytes", "long", {"q": "é" * (room // 6 + 1)}, "too_long"),
+        c("a non-ASCII to is kept", "uni", {"q": "x"}, "/é?q=x"),
+        c("the limit counts the bytes of to", "uni", {"q": "x" * 2043}, "too_long"),
+        c("empty multichoice items give no pair", "search", {"status": ["", "open", ""]}, "/search?status=open"),
+        c("a multichoice of empty items has no value", "reqmulti", {"s": [""]}, "required"),
+        c("required comes before too long", "reqlong", {"z": "x" * 3000}, "required"),
+        c("a wrong shape comes before required", "reqlong", {"z": 3}, None),
+        c("to ending in ?", "qmark", {"q": "x"}, "/s?&q=x"),
+        c("an encoded ? in to does not start a query", "hist", {"since": "2026-01-01"},
+          "/item/a%3Fb/history?since=2026-01-01", subject="a?b"),
+        c("a field query form", "fieldq", {"q": "x"}, "/f/A?q=x", subject="A"),
+        c("names with delimiters are percent-encoded", "oddname", {"a&b=c?d#e/f%g": "1"},
+          "/on?a%26b%3Dc%3Fd%23e%2Ff%25g=1"),
+        c("line separators are percent-encoded", "lsep", {"x\u2028y": "a\u0085b\u2028c"},
+          "/ls?x%E2%80%A8y=a%C2%85b%E2%80%A8c"),
+        c("a huge value is too long", "long", {"q": "x" * 20000}, "too_long"),
+        c("a huge required value after a missing one", "reqlong", {"z": "x" * 20000}, "required"),
+        c("a markup query form", "markq", {"q": "x"}, "/m/lane%3Ax?q=x", subject="lane:x"),
+    ]})
+    pq = lambda name, path, expect: {"name": name, "op": "parse_query", "path": path, "expect": expect}
+    write("parse_query", {"name": "parse_query", "description": "Reading the query of a path (spec 6.5.1).", "cases": [
+        pq("pairs in order, repeated names kept", "/search?q=login%20bug&status=open&status=blocked",
+           [["q", "login bug"], ["status", "open"], ["status", "blocked"]]),
+        pq("no query", "/board", []),
+        pq("empty query", "/board?", []),
+        pq("empty parts are skipped", "/b?a=1&&b=2&", [["a", "1"], ["b", "2"]]),
+        pq("a name without = has an empty value", "/b?a", [["a", ""]]),
+        pq("an empty name", "/b?=v", [["", "v"]]),
+        pq("only the first = splits", "/b?a=1=2", [["a", "1=2"]]),
+        pq("plus is a space", "/b?a=x+y", [["a", "x y"]]),
+        pq("an encoded plus is a plus", "/b?a=%2B", [["a", "+"]]),
+        pq("a bad escape drops the pair", "/b?a=%zz&b=1&c=%4", [["b", "1"]]),
+        pq("invalid UTF-8 drops the pair", "/b?a=%C3&b=1", [["b", "1"]]),
+        pq("a semicolon is data", "/b?a;b=1", [["a;b", "1"]]),
+        pq("only the first ? starts the query", "/b?x=1?y=2", [["x", "1?y=2"]]),
+        pq("an encoded ? in the path is not a query", "/item/%3F?a=1", [["a", "1"]]),
+        pq("a # is data", "/b?a=1#f", [["a", "1#f"]]),
+        pq("non-ASCII", "/b?q=%C3%A9", [["q", "é"]]),
+        pq("lower-case hex", "/b?q=%c3%a9", [["q", "é"]]),
+        pq("line separators", "/b?q=%E2%80%A8&r=%C2%85&s=a\u2028b", [["q", "\u2028"], ["r", "\u0085"], ["s", "a\u2028b"]]),
+        pq("the most pairs in 2048 bytes", "/b?" + "a&" * 1022, [["a", ""]] * 1022),
+        pq("the most escapes in 2048 bytes", "/b?q=" + "%C3%A9" * 340, [["q", "é" * 340]]),
+    ]})
+
+
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
@@ -870,6 +1004,7 @@ if __name__ == "__main__":
     outline_vectors()
     actions_vectors()
     fill_vectors()
+    query_vectors()
     frame_vectors()
     optimistic_vectors()
     print("wrote", sorted(os.listdir(OUT)))

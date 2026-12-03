@@ -108,7 +108,8 @@ func (r *Resolver) class(b *Block) (Class, bool) {
 
 func (r *Resolver) usable(a *Action, subject, target string) bool {
 	if a.To != "" {
-		if _, ok := r.Fill(a, subject, target); !ok {
+		s, ok := r.Fill(a, subject, target)
+		if !ok || IsQueryForm(a) && !queryOK(a, s) {
 			return false
 		}
 	}
@@ -177,7 +178,7 @@ func (r *Resolver) BlockActions(id string) []*Action {
 					out = append(out, a)
 				}
 			case GestureDrag:
-				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) {
+				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && !IsQueryForm(a) {
 					out = append(out, a)
 				}
 			}

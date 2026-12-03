@@ -18,6 +18,7 @@ import {
   navigate,
   navFallbackAction,
   navFallbackOutcome,
+  parseQuery,
   Resolver,
   screens,
   SSEParser,
@@ -66,6 +67,12 @@ function run(c: VectorCase): unknown {
       return r().preconditions(findAction(c.page, c.action), c.id!);
     case "fill":
       return r().fill(findAction(c.page, c.action), c.subject ?? "", c.target ?? "");
+    case "query": {
+      const q = r().query(findAction(c.page, c.action), c.subject ?? "", c.target ?? "", c.values ?? {});
+      return q.ok ? q.path : q.reason === "not_offered" ? null : q.reason;
+    }
+    case "parse_query":
+      return parseQuery(c.path!);
     case "apply_frame":
       return applyFrame(c.page, c.frame!);
     case "diff": {

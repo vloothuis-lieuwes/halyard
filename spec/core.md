@@ -1,6 +1,6 @@
 # Halyard core specification
 
-Version: 2.0-draft. Status: draft.
+Version: 2.1-draft. Status: draft.
 
 Halyard is a protocol for server-driven user interfaces. A server sends
 **pages**. A generic client draws them, lets the user act on them, and keeps
@@ -51,7 +51,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ```json
 {
-  "halyard": "2.0",
+  "halyard": "2.1",
   "path": "/board/tickets",
   "title": "Ticket board",
   "subject": "TKT-1",
@@ -70,7 +70,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | Field | Required | Meaning |
 |---|---|---|
 | `halyard` | yes | Core version, `major.minor`. |
-| `path` | yes | The page's address on its server. Opaque to the client except for the HTTP binding. |
+| `path` | yes | The page's address on its server, including any query the page depends on. Opaque to the client except for the HTTP binding and query forms (6.5.1). |
 | `title` | yes | Page title. |
 | `subject` | no | Id of the thing the page is about, for pages about one item. |
 | `position` | yes | Opaque. Changes when the page changes. Clients compare for equality only. |
@@ -85,6 +85,9 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
+
+A submit sends `path` back (section 7), so a server that builds a page from
+a query MUST keep the query in `path`.
 
 ### 2.1 Type names
 
@@ -236,10 +239,10 @@ A link whose end is not on the page is ignored. A link has no decorations.
 | `weight` | no | `main`, `other` (default) or `decline`. A hint for emphasis. |
 | `scope` | yes | Where the action applies (6.2). |
 | `key` | no | A keyboard hint. |
-| `form` | no | Inputs to ask before submitting (6.5). |
+| `form` | no | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
 | `touches` | no | Fields of the subject block this action changes. Drives preconditions. |
 | `optimistic` | no | `move`, `set`, a vocabulary kind, or absent (6.7). |
-| `to` | no | A path to open. With no `submit`, the action is navigation only. |
+| `to` | no | A path to open. With no `submit`, the action is navigation only. With no `submit` and a `form`, it is a query form (6.5.1). |
 | `submit` | no | `true` when the action is sent to the server. Default `false`. |
 | `intent` | no | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `dismiss` | no | `true`: the action dismisses the current screen (10.1). |
@@ -247,7 +250,8 @@ A link whose end is not on the page is ignored. A link has no decorations.
 | `props` | no | Vocabulary data, such as how a drag maps to form values. Free-form: no manifest declares it. The core does not interpret it. |
 
 An action with `submit: true` is sent as a submit (section 7). An action
-with `to` and no `submit` opens `to`. An action with both opens the `to` of
+with `to` and no `submit` opens `to`. "No `submit`" means `submit` is
+absent or `false`. An action with both opens the `to` of
 the outcome, if any, after a stored submit.
 
 An action with `submit: true` ignores its own `intent`, `dismiss` and
@@ -338,7 +342,88 @@ client therefore loses no capability.
 
 `type` is `text`, `longtext`, `choice`, `multichoice`, `date`, `number` or
 `boolean`. A client that does not know a type uses `text`. `value` is the
-initial value. The client sends the values as `values` in the submit.
+initial value. The client sends the values as `values` in the submit, or
+as the query of a query form (6.5.1).
+
+### 6.5.1 Query forms
+
+```json
+{"id": "search", "label": "Search", "scope": {"level": "page"},
+ "form": [{"name": "q", "label": "Text", "type": "text"},
+          {"name": "status", "label": "Status", "type": "multichoice"},
+          {"name": "mine", "label": "Only mine", "type": "boolean"}],
+ "to": "/search"}
+```
+
+An action with `to`, a non-empty `form` and no `submit`, at any scope level
+except `gesture`, is a **query form**. It works like an HTML form with
+`method="get"`: the client asks for the values, then opens `to` with the
+values added as a query. With `q` = `login bug`, `status` = `["open",
+"blocked"]` and `mine` = `false`, the client opens
+`/search?q=login%20bug&status=open&status=blocked`.
+
+A gesture action with a form, `to` and no `submit` is not offered. A query
+form is not offered when:
+
+- a placeholder in `to` has no value (6.6);
+- the filled `to` contains `#`;
+- an input `name` is empty, or two inputs share a name;
+- an input's `value` does not have the shape its type allows below.
+
+Every value of a query form is text, so that every client builds the same
+path:
+
+| Type | Value | Pairs |
+|---|---|---|
+| `boolean` | `true` or `false` | `true`: one pair with the value `true`. `false`: none. |
+| `multichoice` | a list of strings | One pair per non-empty item, in list order. Empty items and the empty list: none. |
+| any other type, including unknown types | a string | One pair. The empty string: none. |
+
+An absent `value` or `null` is the empty value of the type: `false`, the
+empty list or the empty string. `number` and `date` values are strings as
+the user entered them; a `date` is `YYYY-MM-DD`. A string that is not valid
+Unicode text, such as one with a lone surrogate, has the wrong shape. An
+input has **no value**
+when it gives no pairs. The client MUST NOT open the path while a
+`required` input has no value.
+
+The client builds the path as follows:
+
+1. Fill the placeholders of `to` (6.6).
+2. Take the inputs in `form` order and write each pair as `name=value`.
+   Encode both with the percent-encoding of 6.6. The 6.6 rule for `.` and
+   `..` does not apply: `q=.` is a normal pair. Join the pairs with `&`.
+3. When there are no pairs, the path is the filled `to`. Otherwise, append
+   `&` and the pairs when the filled `to` contains `?`, else append `?` and
+   the pairs.
+4. When the result is longer than 2048 bytes, the client MUST NOT open it.
+   It tells the user that the input is too long.
+
+The client does not parse or merge the query in `to`.
+
+A server reads the query of a path as follows. The query starts after the
+first `?`; a `#` is data. It splits on `&` and skips empty parts. The name
+ends at the first `=`; a part without `=` has the empty value. In both name
+and value, `+` is a space, and the text is percent-decoded once. A pair
+with a bad escape, or that does not decode to valid UTF-8, is left out.
+Repeated names are kept in order. The rule "already a query key in `to`"
+below uses this reading.
+
+The server:
+
+- MUST NOT use a form name that is already a query key in `to`.
+- MUST read an absent name as the empty value of its type. The default of
+  a filter is therefore its empty value: "show done" (default off), not
+  "hide done" (default on).
+- sets each input's `value` from the query of the page it builds, to show
+  the current filter.
+- SHOULD say on a page built with no filter that no filter is applied,
+  because a 2.0 client opens `to` without asking for values.
+
+A query form is navigation. It needs no class, sends no submit and applies
+no optimistic change. Its values end up in the URL of a GET request, so a
+server MUST NOT use a query form for values that must not be logged
+(section 15).
 
 An input MAY carry **hints**: limits a client can check before it submits.
 
@@ -454,6 +539,11 @@ alone leaves a window in which another write is lost.
 
 A client SHOULD send a precondition for each field in the action's
 `touches` that has a token on the subject block.
+
+When `path` holds a query, the server resolves the action against the page
+for that query. If a change moved the subject out of the query's results,
+the submit is refused with `unknown_action`. The client shows the problem
+and the page as it now is.
 
 ### 7.2 Outcome
 
@@ -616,7 +706,7 @@ user, like every frame (section 15).
 ## 10. Shell
 
 ```json
-{"halyard": "2.0", "title": "Tickets", "home": "/board/tickets",
+{"halyard": "2.1", "title": "Tickets", "home": "/board/tickets",
  "nav": [{"label": "Board", "path": "/board/tickets", "group": "Delivery"}]}
 ```
 
@@ -716,6 +806,12 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
 | `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
+
+`<path>` and the other query values are percent-encoded as query values,
+so a `?`, `&`, `=` or `#` inside a path reaches the server intact. The
+server decodes each value once. A `path` longer than 2048 bytes, after
+decoding in a query or in a submit body, gives 400 with a Problem of code
+`invalid`. The answer MUST NOT echo the value. A page request and a stream request MUST NOT change data.
 
 `caps` is optional on every request that takes it (section 18). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
@@ -852,6 +948,12 @@ core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
 merged into `props`. `uses` is gone; caps and the catalog replace it.
 Blocks and markup gained `decor` (section 20).
 
+Core 2.1 adds query forms (6.5.1) and a 2048-byte limit on `path`
+(section 11). A 2.0 client opens a query form's `to` without the query,
+which shows the unfiltered page. It also adds navigation (10.1):
+`intent`, `dismiss`, `until` and the submit `stack`. A server sends them
+only to clients whose caps hold `nav@1`.
+
 ## 15. Security considerations
 
 - Classes, `touches`, `optimistic` and form input hints are hints. The
@@ -871,7 +973,16 @@ Blocks and markup gained `decor` (section 20).
   MUST compute them over what the user may see. A count over hidden items
   reveals that they exist.
 - Placeholder values are percent-encoded, so ids cannot change a path's
-  shape.
+  shape. Query form names and values are percent-encoded the same way, so
+  `&`, `=`, `?` and `#` in them stay data.
+- A query in a path is user input, like submit values. The server MUST
+  authorize the data a query selects, for example a filter on another
+  user's items, and MUST compute results and counts over what the user may
+  see.
+- Query form values appear in URLs, so they reach access logs and proxies.
+  Values that must not be logged belong in a submit.
+- Text from a query that the server puts in a label can be chosen by
+  whoever wrote the link. Clients show it as text only.
 - `to` and `until` are paths on the same server. A client ignores one that
   does not start with exactly one `/` or that holds a control character,
   so a server cannot send the user to another origin (10.1). A client that

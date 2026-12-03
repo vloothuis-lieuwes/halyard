@@ -1,12 +1,12 @@
 defmodule Halyard do
   @moduledoc """
-  Halyard core 2.0 for Elixir: the wire structs, the core functions and
+  Halyard core 2.1 for Elixir: the wire structs, the core functions and
   the server checks. `Halyard.Plug` serves pages over HTTP.
 
   The functions here are shortcuts to the modules that hold them.
   """
 
-  @version "2.0"
+  @version "2.1"
 
   @doc "Returns the core version a page carries in `halyard`."
   @spec version() :: String.t()
@@ -36,6 +36,7 @@ defmodule Halyard do
   defdelegate apply_frame(page, frame), to: Halyard.Frames
   defdelegate diff(old, new), to: Halyard.Frames
   defdelegate outline(page), to: Halyard.Outline, as: :render
+  defdelegate parse_query(path), to: Halyard.Query, as: :parse
   defdelegate optimistic(page, submit, types \\ nil), to: Halyard.Optimistic
   defdelegate display(page, pending, types \\ nil), to: Halyard.Optimistic
 end

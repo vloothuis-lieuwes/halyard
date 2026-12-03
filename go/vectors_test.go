@@ -48,6 +48,8 @@ type vectorCase struct {
 	Nav       Nav               `json:"nav"`
 	Home      string            `json:"home"`
 	Item      json.RawMessage   `json:"item"`
+	Values    map[string]any    `json:"values"`
+	Path      string            `json:"path"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -127,6 +129,22 @@ func runCase(t *testing.T, c *vectorCase) {
 		if s, ok := r.Fill(a, c.Subject, c.Target); ok {
 			got = s
 		}
+	case "query":
+		r := mustResolver(t, c.Page)
+		s, err := r.Query(findAction(t, c.Page, c.Action), c.Subject, c.Target, c.Values)
+		switch {
+		case err == nil:
+			got = s
+		case errors.Is(err, ErrRequired):
+			got = "required"
+		case errors.Is(err, ErrTooLong):
+			got = "too_long"
+		case !errors.Is(err, ErrNotOffered):
+			t.Fatal(err)
+		}
+	case "parse_query":
+		pairs := [][2]string{}
+		got = append(pairs, ParseQuery(c.Path)...)
 	case "apply_frame":
 		p, err := ApplyFrame(c.Page, c.Frame)
 		switch {
