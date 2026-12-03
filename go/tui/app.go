@@ -125,6 +125,8 @@ type model struct {
 	sideHidden bool
 	// xfer uploads and downloads files with the user's credentials.
 	xfer *transfer
+	// start is the first page, instead of the shell's home.
+	start string
 
 	stack []*pageView
 	menu  *menu
@@ -316,6 +318,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		home := s.Home
 		if home == "" && len(s.Nav) > 0 {
 			home = s.Nav[0].Path
+		}
+		if m.start != "" {
+			home = m.start
 		}
 		if i := slices.IndexFunc(s.Nav, func(n halyard.NavItem) bool { return n.Path == home }); i >= 0 {
 			m.navSel = i
