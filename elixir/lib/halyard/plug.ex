@@ -131,7 +131,7 @@ if Code.ensure_loaded?(Plug) do
             do: %{out | frame: frame_after(conn, o, s.path, caps)},
             else: out
 
-        if out.outcome == "stored" and o.hub != nil, do: Halyard.Hub.notify(o.hub)
+        if out.outcome == "stored" and o.hub != nil, do: Halyard.Hub.notify(o.hub, out.topics)
 
         case check(o, &Server.check_frame(&1, caps, out.frame)) do
           :ok -> json(conn, 200, out)

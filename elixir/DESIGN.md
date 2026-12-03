@@ -144,7 +144,14 @@ and a known route with another method answers 405.
 
 The submit flow follows Go. When the outcome has no frame, the adapter
 fetches the page again and sends a `page` frame, or a `reload` frame when
-that fails. After a `stored` outcome it notifies the hub.
+that fails. After a `stored` outcome it notifies the hub with the
+outcome's `topics`, or every stream when they are empty. `topics` is a
+struct key that is never encoded or decoded, as Go's `Outcome.Topics`
+with `json:"-"`. Without it, N open streams meant N page builds per
+submit. The automatic notify stays for providers that implement
+`topics/2`: skipping it would turn their submits into missed wake-ups.
+Streams get no debounce. A subscriber holds one pending wake-up, so a
+burst costs a stream at most two page builds.
 
 The stream follows Go. It parses the caps once. It fetches the page, then
 asks the provider for topics. When `topics/2` returns `{:error, :static}`
@@ -224,7 +231,7 @@ design:
 - the generic 500 for a failed strict check, on page, submit frame and
   stream, with the problems sent to the log only;
 - the reload frame when the page after a submit cannot be built;
-- the hub notify after a stored outcome only;
+- the hub notify after a stored outcome only, with the outcome's topics;
 - the stream: first frame only on a position change, gone on 403 and 404,
   reload on another error, diff otherwise, heartbeat comments;
 - the body limit and the check for an empty `path` or `action`;

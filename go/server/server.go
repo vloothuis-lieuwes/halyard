@@ -37,7 +37,8 @@ var ErrReload = errors.New("halyard: reload")
 // Topics is an optional Provider extension. A stream for path is woken only
 // by Hub.Notify calls naming one of its topics, or naming none. A provider
 // without it, or a path with no topics, is woken by every Notify. It may
-// return ErrStatic.
+// return ErrStatic. A stored submit notifies the topics in its
+// Outcome.Topics, or every stream when that is empty.
 type Topics interface {
 	Topics(ctx context.Context, path string) ([]string, error)
 }
@@ -244,7 +245,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
 	if out.Outcome == halyard.Stored && h.o.Hub != nil {
-		h.o.Hub.Notify()
+		h.o.Hub.Notify(out.Topics...)
 	}
 	if h.checkFrame(out.Frame, caps) {
 		h.failInvalid(w)
