@@ -9,7 +9,8 @@ browsers and in Node.
 
 Types: `Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Target`,
 `Class`, `Input`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`,
-`NavItem`.
+`NavItem`. Manifest types: `Manifest`, `TypeDef`, `Struct`, `Member`,
+`TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`.
 
 Core functions:
 
@@ -21,28 +22,53 @@ Core functions:
 | `new Resolver(page)` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `fill`, `preconditions`. |
 | `applyFrame(page, frame)` | 9 | The new page, `RELOAD` (`"reload"`) or `GONE` (`"gone"`; the problem is `frame.gone`). |
 | `diff(old, next)` | 9 | A `page` or `patch` frame. |
-| `optimisticMove`, `optimisticSet` | 6.7 | A new page. |
-| `optimistic(page, submit, kinds?)` | 6.7 | The page with the submit's change, or `null`. `kinds` adds vocabulary kinds. |
-| `display(confirmed, pending, kinds?)` | 7.3 | The page shown with the pending submits applied in order. |
+| `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |
+| `optimistic(page, submit, {types, kinds})` | 6.7 | The page with the submit's change, or `null`. `types` looks up prop types for `set`; `kinds` adds vocabulary kinds. |
+| `display(confirmed, pending, {types, kinds})` | 7.3 | The page shown with the pending submits applied in order. |
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
-| `outline(page)` | 13 | The canonical outline text. |
+| `outline(page)` | 13 | The canonical outline text, over the baseline. |
+| `canonical(name)`, `sameType(a, b)`, `parseTypeName(name)` | 2.1 | Type names. |
+| `formatCaps(names)`, `parseCaps(value)` | 18 | The caps value, or the names in it. |
 | `escape(value)` | 6.6 | The percent-encoded value. |
+
+Manifests (spec 16 to 19, `spec/manifest.md`):
+
+```ts
+const catalog = new Catalog(await client.manifests());
+const r = catalog.decode("block", block.type, block.props); // {value, problems, ok} or null
+```
+
+`Catalog` holds the baseline and the given manifests. A baseline manifest in
+the list is skipped, so the server's list can be passed as is. It has
+`types()`, `kind(name)`, `decode(kind, name, props)`, `propTypes` and
+`caps()`. `decodeProps` and `encodeProps` work on one manifest.
+`baselineCatalog()` is the baseline only. The namespace `baseline` holds the
+generated baseline code, such as `baseline.decodeEntryV1`.
+
+`halyard gen` (in `../go/cmd/halyard`) writes typed code for a vocabulary:
+an interface, `decodeX` and `encodeX` per type, the `manifest` and its
+`names`. Point `-ts-import` at this package.
 
 HTTP binding (spec 11):
 
 ```ts
-const client = new HalyardClient({ base: "https://example.test/halyard", token });
+const client = new HalyardClient({ base: "https://example.test/halyard", token, caps: names });
 const page = await client.page("/board/tickets");
 await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 ```
 
-`stream` stops after a `gone` frame. Its optional `onOpen` runs once the
+`caps` are sent with every page, submit and stream request. `catalog()` and
+`manifests()` fetch the server's types and manifests. `stream` stops after a
+`gone` frame. Its optional `onOpen` runs once the
 server accepts the stream.
 
 `PageSession` holds one page for a UI framework of your choice:
 
 ```ts
-const session = new PageSession(client, "/board/tickets", { kinds: vocabularyKinds });
+const session = new PageSession(client, "/board/tickets", {
+  types: catalog.propTypes,
+  kinds: vocabularyKinds,
+});
 session.subscribe((s) => render(s.page, s.problems, s.gone, s.takeFocus()));
 await session.load();
 void session.watch(signal);

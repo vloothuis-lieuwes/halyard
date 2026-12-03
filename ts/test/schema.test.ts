@@ -4,20 +4,24 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { loadVectors, vectorDir } from "./vectors.js";
 
-const schema = JSON.parse(readFileSync(join(vectorDir, "..", "schema", "halyard.schema.json"), "utf8")) as {
-  $id: string;
-};
+const readSchema = (name: string): { $id: string } =>
+  JSON.parse(readFileSync(join(vectorDir, "..", "schema", name), "utf8")) as { $id: string };
+const schema = readSchema("halyard.schema.json");
+const manifestSchema = readSchema("manifest.schema.json");
 const ajv = new Ajv2020({ allErrors: true, strict: false });
+ajv.addSchema(manifestSchema);
 ajv.addSchema(schema);
 const page = ajv.getSchema(`${schema.$id}#/$defs/page`)!;
 const frame = ajv.getSchema(`${schema.$id}#/$defs/frame`)!;
 const submit = ajv.getSchema(`${schema.$id}#/$defs/submit`)!;
+const manifests = ajv.getSchema(`${schema.$id}#/$defs/manifests`)!;
+const catalog = ajv.getSchema(`${schema.$id}#/$defs/catalog`)!;
 
 function isPage(v: unknown): boolean {
   return typeof v === "object" && v !== null && !Array.isArray(v) && "halyard" in v && "blocks" in v;
 }
 
-const knownRejected = new Set(["validate/half range"]);
+const knownRejected = new Set(["validate/half range", "outline/unsupported types"]);
 
 for (const file of loadVectors()) {
   describe(`schema ${file.name}`, () => {
@@ -31,6 +35,7 @@ for (const file of loadVectors()) {
         if (c.frame) docs.push(["frame", c.frame, frame]);
         if (c.submit) docs.push(["submit", c.submit, submit]);
         for (const [i, s] of (c.pending ?? []).entries()) docs.push([`pending ${i}`, s, submit]);
+        if (c.manifests) docs.push(["manifests", { manifests: c.manifests }, manifests]);
         if (c.op === "sse") for (const [i, f] of (c.expect as unknown[]).entries()) docs.push([`frame ${i}`, f, frame]);
         for (const [name, doc, validate] of docs) {
           expect(validate(doc) ? null : { name, errors: validate.errors }).toBeNull();
@@ -39,3 +44,15 @@ for (const file of loadVectors()) {
     }
   });
 }
+
+describe("schema documents", () => {
+  it("accepts the baseline manifest", () => {
+    const doc = { manifests: [JSON.parse(readFileSync(join(vectorDir, "..", "manifests", "halyard.json"), "utf8"))] };
+    expect(manifests(doc) ? null : manifests.errors).toBeNull();
+  });
+
+  it("accepts a catalog", () => {
+    const doc = { types: [{ kind: "block", name: "entry@1" }] };
+    expect(catalog(doc) ? null : catalog.errors).toBeNull();
+  });
+});

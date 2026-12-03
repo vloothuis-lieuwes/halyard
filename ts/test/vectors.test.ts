@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   applyFrame,
+  Catalog,
+  formatCaps,
+  parseCaps,
+  type Kind,
   diff,
   display,
   flatten,
@@ -31,6 +35,7 @@ function findAction(p: Page, id: string | undefined): Action {
 
 function run(c: VectorCase): unknown {
   const r = (): Resolver => new Resolver(c.page);
+  const types = (): Catalog["propTypes"] => new Catalog(c.manifests).propTypes;
   switch (c.op) {
     case "tree":
       return treeJSON(tree(c.page));
@@ -67,15 +72,21 @@ function run(c: VectorCase): unknown {
     case "move":
       return optimisticMove(c.page, c.id!, c.target!);
     case "set":
-      return optimisticSet(c.page, c.id!, c.field!, c.value!);
+      return optimisticSet(c.page, types(), c.id!, c.field!, c.value!);
     case "flatten": {
       const { blocks, markup } = flatten(tree(c.page));
       return { ...c.page, blocks, markup };
     }
     case "optimistic":
-      return optimistic(c.page, c.submit!);
+      return optimistic(c.page, c.submit!, { types: types() });
     case "display":
-      return display(c.page, c.pending!);
+      return display(c.page, c.pending!, { types: types() });
+    case "decode":
+      return new Catalog(c.manifests).decode(c.kind as Kind, c.type!, c.props);
+    case "caps":
+      return parseCaps(c.caps!);
+    case "format_caps":
+      return formatCaps(c.names!);
     case "sse": {
       const p = new SSEParser();
       return c.chunks!.flatMap((ch) => p.push(ch));

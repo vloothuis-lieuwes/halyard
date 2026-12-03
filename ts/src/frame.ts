@@ -1,5 +1,6 @@
 import { findNode, flatten, tree } from "./tree.js";
-import { clone, type Action, type Frame, type Markup, type Page, type Patch, type Submit } from "./types.js";
+import { baselineCatalog, FIELD_LIST, type PropTypes } from "./manifest.js";
+import { clone, type Action, type Block, type Frame, type Markup, type Page, type Patch, type Submit } from "./types.js";
 
 /** The result of {@link applyFrame} when the client must fetch the page again. */
 export const RELOAD = "reload";
@@ -107,18 +108,37 @@ export function optimisticMove(page: Page, id: string, target: string): Page {
   return clone(out);
 }
 
-/** Sets field of block id to value in `props.fields` (spec 6.7). Throws when the block or field is missing. */
-export function optimisticSet(page: Page, id: string, field: string, value: string): Page {
+/** Sets field of block id to value in each of its field lists (spec 6.7). Throws when the block or field is missing. */
+export function optimisticSet(page: Page, types: PropTypes | undefined, id: string, field: string, value: string): Page {
   const out = clone(page);
   const b = out.blocks.find((x) => x.id === id);
   if (!b) throw new Error(`halyard: set ${id}: no block`);
-  const fields = b.props?.["fields"];
-  const entry = Array.isArray(fields)
-    ? fields.find((f: unknown) => typeof f === "object" && f !== null && (f as Record<string, unknown>)["field"] === field)
-    : undefined;
-  if (!entry) throw new Error(`halyard: set ${id}: no field ${field}`);
-  (entry as Record<string, unknown>)["value"] = value;
+  const lists = fieldLists(types ?? baselineCatalog().propTypes, b);
+  if (!lists || setFields(lists, { [field]: value }) === 0) throw new Error(`halyard: set ${id}: no field ${field}`);
   return out;
+}
+
+function fieldLists(types: PropTypes, b: Block): unknown[][] | null {
+  const props = types(b.type);
+  if (!props) return null;
+  return Object.keys(props)
+    .sort()
+    .filter((name) => props[name] === FIELD_LIST && Array.isArray(b.props?.[name]))
+    .map((name) => b.props![name] as unknown[]);
+}
+
+function setFields(lists: unknown[][], values: Record<string, unknown>): number {
+  let n = 0;
+  for (const f of lists.flat()) {
+    if (typeof f !== "object" || f === null || Array.isArray(f)) continue;
+    const entry = f as Record<string, unknown>;
+    const key = entry["field"];
+    if (typeof key === "string" && key !== "" && Object.hasOwn(values, key)) {
+      entry["value"] = valueText(values[key]);
+      n++;
+    }
+  }
+  return n;
 }
 
 /** Computes a vocabulary's optimistic kind: the page with the submit's change, or null when it does not apply. */
@@ -127,12 +147,21 @@ export type OptimisticKind = (page: Page, submit: Submit, action: Action) => Pag
 /** Optimistic kinds a vocabulary adds to `move` and `set`, by name. */
 export type OptimisticKinds = Readonly<Record<string, OptimisticKind>>;
 
+/** What the client knows for optimistic changes. */
+export interface OptimisticOptions {
+  /** The prop types of the block types the client knows. Default: the baseline only. */
+  types?: PropTypes;
+  /** Optimistic kinds beyond `move` and `set`. */
+  kinds?: OptimisticKinds;
+}
+
 /**
  * Returns the page with the optimistic change of submit s (spec 6.7), or null
- * when the action has no known kind or the change does not apply. Kinds other
- * than `move` and `set` are looked up in kinds.
+ * when the action has no known kind, the subject block's type is unknown to
+ * `types`, or the change does not apply. Kinds other than `move` and `set`
+ * are looked up in `kinds`.
  */
-export function optimistic(page: Page, s: Submit, kinds: OptimisticKinds = {}): Page | null {
+export function optimistic(page: Page, s: Submit, opts: OptimisticOptions = {}): Page | null {
   const a = page.actions?.find((x) => x.id === s.action);
   if (!a?.optimistic) return null;
   switch (a.optimistic) {
@@ -143,20 +172,21 @@ export function optimistic(page: Page, s: Submit, kinds: OptimisticKinds = {}): 
         return null;
       }
     case "set":
-      return setValues(page, a, s);
+      return setValues(page, a, s, opts.types ?? baselineCatalog().propTypes);
   }
+  const kinds = opts.kinds ?? {};
   const kind = Object.hasOwn(kinds, a.optimistic) ? kinds[a.optimistic] : undefined;
   return kind ? kind(page, s, a) : null;
 }
 
 /** Returns the page shown to the user: confirmed with each pending submit's change applied in order, skipping those that do not apply (spec 7.3). */
-export function display(confirmed: Page, pending: readonly Submit[], kinds: OptimisticKinds = {}): Page {
+export function display(confirmed: Page, pending: readonly Submit[], opts: OptimisticOptions = {}): Page {
   let cur = confirmed;
-  for (const s of pending) cur = optimistic(cur, s, kinds) ?? cur;
+  for (const s of pending) cur = optimistic(cur, s, opts) ?? cur;
   return clone(cur);
 }
 
-function setValues(page: Page, a: Action, s: Submit): Page | null {
+function setValues(page: Page, a: Action, s: Submit, types: PropTypes): Page | null {
   let values: Record<string, unknown> = s.values ?? {};
   if (a.scope.level === "field") {
     if (!Object.hasOwn(values, "value")) return null;
@@ -164,14 +194,9 @@ function setValues(page: Page, a: Action, s: Submit): Page | null {
   }
   const out = clone(page);
   const b = out.blocks.find((x) => x.id === (s.subject ?? ""));
-  if (!b) return null;
-  const fields = b.props?.["fields"];
-  for (const f of Array.isArray(fields) ? fields : []) {
-    if (typeof f !== "object" || f === null) continue;
-    const entry = f as Record<string, unknown>;
-    const key = entry["field"];
-    if (typeof key === "string" && key !== "" && Object.hasOwn(values, key)) entry["value"] = valueText(values[key]);
-  }
+  const lists = b && fieldLists(types, b);
+  if (!lists) return null;
+  setFields(lists, values);
   return out;
 }
 

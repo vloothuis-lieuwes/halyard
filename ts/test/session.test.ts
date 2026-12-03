@@ -14,7 +14,7 @@ import { loadVectors } from "./vectors.js";
 const board = (): Page => {
   const p = clone(loadVectors().find((f) => f.name === "optimistic")!.cases[0]!.page);
   p.actions = [
-    { id: "move", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "lane" } }, submit: true, optimistic: "move", touches: ["status"] },
+    { id: "move", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "section" } }, submit: true, optimistic: "move", touches: ["status"] },
     { id: "prio", label: "Priority", scope: { level: "field", field: "priority" }, submit: true, optimistic: "set", touches: ["priority"] },
   ];
   p.classes = { c1: { edit: ["priority"], drop: ["*"] }, c2: { drop: ["*"] } };
@@ -78,7 +78,7 @@ async function session(c: FakeClient): Promise<PageSession> {
   return s;
 }
 
-const titleOf = (p: Page | null, id: string): unknown => p?.blocks.find((b) => b.id === id)?.props?.["title"];
+const titleOf = (p: Page | null, id: string): unknown => p?.blocks.find((b) => b.id === id)?.label;
 const fieldValue = (p: Page | null): unknown =>
   (p?.blocks[0]?.props?.["fields"] as { value: string }[] | undefined)?.[0]?.value;
 
@@ -88,7 +88,7 @@ describe("PageSession", () => {
     const second = { ...board(), position: "p7" };
     c.pages = [board(), second];
     c.frames = [
-      { position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "card", props: { title: "Alpha 2" } }] } },
+      { position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "entry@1", label: "Alpha 2" }] } },
       { position: "p3", reload: true },
     ];
     const s = new PageSession(c, "/board");
@@ -147,7 +147,7 @@ describe("PageSession", () => {
     c.answer = async () => ({
       outcome: "refused",
       refused,
-      frame: { position: "p2", base: "p1", patch: { blocks: [{ id: "B", type: "card", props: { title: "Beta 2" } }] } },
+      frame: { position: "p2", base: "p1", patch: { blocks: [{ id: "B", type: "entry@1", label: "Beta 2" }] } },
     });
     const s = await session(c);
     const out = await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
@@ -199,7 +199,7 @@ describe("PageSession", () => {
     c.answer = () => answer.promise;
     const s = await session(c);
     const done = s.submit(s.page!.actions![1]!, { subject: "A", field: "priority", values: { value: "low" } });
-    await s.apply({ position: "p2", base: "p1", patch: { blocks: [{ id: "C", type: "card", props: { title: "Gamma 2" } }] } });
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [{ id: "C", type: "entry@1", label: "Gamma 2" }] } });
     expect(fieldValue(s.page)).toBe("low");
     expect(titleOf(s.page, "C")).toBe("Gamma 2");
     answer.resolve({ outcome: "refused", refused: [{ code: "stale" }] });
@@ -257,7 +257,7 @@ describe("PageSession", () => {
           const out = clone(page);
           const b = out.blocks.find((x) => x.id === sub.subject);
           if (!b) return null;
-          b.props = { ...b.props, title: String(sub.values?.["title"]) };
+          b.label = String(sub.values?.["title"]);
           return out;
         },
       },
@@ -328,7 +328,7 @@ describe("PageSession", () => {
     c.streams = [
       async (onFrame, _sig, onOpen) => {
         onOpen?.();
-        await onFrame({ position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "card", props: { title: "A2" } }] } });
+        await onFrame({ position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "entry@1", label: "A2" }] } });
       },
       async () => Promise.reject(new Error("network")),
       async () => Promise.reject(new Error("network")),
@@ -355,7 +355,7 @@ describe("PageSession", () => {
     c.pages = [board(), { ...board(), position: "p5" }];
     const s = await session(c);
     const reload = s.apply({ position: "p5", reload: true });
-    const patch = s.apply({ position: "p6", base: "p5", patch: { blocks: [{ id: "C", type: "card", props: { title: "C6" } }] } });
+    const patch = s.apply({ position: "p6", base: "p5", patch: { blocks: [{ id: "C", type: "entry@1", label: "C6" }] } });
     await Promise.all([reload, patch]);
     expect(s.page?.position).toBe("p6");
     expect(titleOf(s.page, "C")).toBe("C6");

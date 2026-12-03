@@ -1,5 +1,6 @@
 import { ProblemError } from "./client.js";
 import { applyFrame, display, GONE, RELOAD, type OptimisticKinds } from "./frame.js";
+import type { PropTypes } from "./manifest.js";
 import { Resolver } from "./resolver.js";
 import type { Action, Frame, Outcome, Page, Problem, Submit } from "./types.js";
 
@@ -28,6 +29,8 @@ export interface Performance {
 export interface SessionOptions {
   /** Optimistic kinds of the page's vocabularies, beyond `move` and `set`. */
   kinds?: OptimisticKinds;
+  /** The prop types of the block types the client knows, for `set`. Default: the baseline only. `Catalog.propTypes` fits. */
+  types?: PropTypes;
   /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
   backoff?: (attempt: number) => number;
 }
@@ -66,6 +69,7 @@ export class PageSession {
   private readonly sent: Submit[] = [];
   private readonly listeners = new Set<(s: PageSession) => void>();
   private readonly kinds: OptimisticKinds;
+  private readonly types: PropTypes | undefined;
   private readonly backoff: (attempt: number) => number;
   private queue: Promise<void> = Promise.resolve();
   private watching: AbortController | null = null;
@@ -76,6 +80,7 @@ export class PageSession {
     opts: SessionOptions = {},
   ) {
     this.kinds = opts.kinds ?? {};
+    this.types = opts.types;
     this.backoff = opts.backoff ?? defaultBackoff;
   }
 
@@ -98,7 +103,7 @@ export class PageSession {
   }
 
   private changed(): void {
-    this.page = this.confirmed && display(this.confirmed, this.sent, this.kinds);
+    this.page = this.confirmed && display(this.confirmed, this.sent, { kinds: this.kinds, types: this.types });
     for (const fn of this.listeners) fn(this);
   }
 

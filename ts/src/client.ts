@@ -1,3 +1,5 @@
+import { formatCaps } from "./caps.js";
+import type { Manifest, TypeRef } from "./manifest.js";
 import { readFrames } from "./sse.js";
 import type { Frame, Outcome, Page, Problem, Shell, Submit } from "./types.js";
 
@@ -9,6 +11,8 @@ export interface ClientOptions {
   token?: string;
   /** The fetch to use. Default: the global fetch. */
   fetch?: typeof fetch;
+  /** The types the client renders, sent as caps (spec 18). The baseline is implied. */
+  caps?: readonly string[];
 }
 
 /** A non-2xx answer from the server. */
@@ -29,12 +33,20 @@ export class HalyardClient {
   private readonly base: string;
   private readonly token: string | undefined;
   private readonly fetch: typeof fetch;
+  private readonly caps: string;
 
   constructor(opts: ClientOptions) {
     if (!opts.base) throw new Error("halyard client: empty base URL");
     this.base = opts.base.replace(/\/+$/, "");
     this.token = opts.token;
     this.fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+    this.caps = formatCaps(opts.caps ?? []);
+  }
+
+  private query(params: Record<string, string>): URLSearchParams {
+    const q = new URLSearchParams(params);
+    if (this.caps) q.set("caps", this.caps);
+    return q;
   }
 
   private headers(accept: string, json = false): Record<string, string> {
@@ -65,15 +77,27 @@ export class HalyardClient {
     return this.json("/shell", { headers: this.headers("application/json"), signal: signal ?? null });
   }
 
+  /** Fetches the catalog: every type the server knows (spec 18.1). */
+  async catalog(signal?: AbortSignal): Promise<TypeRef[]> {
+    const c = await this.json<{ types: TypeRef[] }>("/catalog", { headers: this.headers("application/json"), signal: signal ?? null });
+    return c.types;
+  }
+
+  /** Fetches the manifests the server uses, the baseline first. */
+  async manifests(signal?: AbortSignal): Promise<Manifest[]> {
+    const m = await this.json<{ manifests: Manifest[] }>("/manifests", { headers: this.headers("application/json"), signal: signal ?? null });
+    return m.manifests;
+  }
+
   /** Fetches a page. Throws {@link ProblemError} on 404. */
   page(path: string, signal?: AbortSignal): Promise<Page> {
-    const q = new URLSearchParams({ path });
+    const q = this.query({ path });
     return this.json(`/page?${q}`, { headers: this.headers("application/json"), signal: signal ?? null });
   }
 
   /** Sends a submit. A refusal is an Outcome, not an error. */
   submit(s: Submit, signal?: AbortSignal): Promise<Outcome> {
-    return this.json("/submit", {
+    return this.json(`/submit?${this.query({})}`, {
       method: "POST",
       headers: this.headers("application/json", true),
       body: JSON.stringify(s),
@@ -93,7 +117,7 @@ export class HalyardClient {
     signal?: AbortSignal,
     onOpen?: () => void,
   ): Promise<void> {
-    const q = new URLSearchParams({ path, position });
+    const q = this.query({ path, position });
     try {
       const res = await this.fetch(`${this.base}/stream?${q}`, {
         headers: this.headers("text/event-stream"),

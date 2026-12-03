@@ -1,24 +1,10 @@
+import { parseTypeName } from "./typename.js";
+
 /** Core version this package implements. */
-export const VERSION = "1.0";
+export const VERSION = "2.0";
 
-/** Display properties. The core reads `title`, `text` and `fields`. */
+/** The data of a type, as its manifest declares. The core reads no key inside it. */
 export type Props = Record<string, unknown>;
-
-/** Vocabulary data the core does not interpret. */
-export type Facets = Record<string, unknown>;
-
-/** A vocabulary and its version. */
-export interface Use {
-  name: string;
-  version: string;
-}
-
-/** One entry of `props.fields`. */
-export interface Field {
-  field?: string;
-  label: string;
-  value: string;
-}
 
 /** One screen's content (spec 2). */
 export interface Page {
@@ -27,9 +13,8 @@ export interface Page {
   title: string;
   subject?: string;
   position: string;
-  uses?: Use[];
   lens?: string;
-  facets?: Facets;
+  props?: Props;
   blocks: Block[];
   markup?: Markup[];
   links?: Link[];
@@ -42,8 +27,8 @@ export interface Page {
 export interface Block {
   id: string;
   type: string;
+  label?: string;
   props?: Props;
-  facets?: Facets;
   class?: string;
   v?: Record<string, string>;
 }
@@ -52,6 +37,7 @@ export interface Block {
 export interface Markup {
   id: string;
   kind: string;
+  label?: string;
   parent?: string;
   start?: string;
   end?: string;
@@ -64,6 +50,7 @@ export interface Markup {
 export interface Link {
   id: string;
   kind: string;
+  label?: string;
   from: string;
   to: string;
   props?: Props;
@@ -102,7 +89,7 @@ export interface Action {
   optimistic?: "move" | "set" | (string & {});
   to?: string;
   submit?: boolean;
-  facets?: Facets;
+  props?: Props;
 }
 
 /** One form input (spec 6.5). */
@@ -197,22 +184,12 @@ export function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
-/** Returns `props.title`, or "" when it is not a string. */
-export function propTitle(p: Props | undefined): string {
-  return typeof p?.["title"] === "string" ? p["title"] : "";
+/** Returns the label of a block or markup, or its id when the label is empty. */
+export function nameOf(x: { id: string; label?: string }): string {
+  return x.label || x.id;
 }
 
-/** Returns `props.text`, or "" when it is not a string. */
-export function propText(p: Props | undefined): string {
-  return typeof p?.["text"] === "string" ? p["text"] : "";
-}
-
-/** Returns `props.fields`, skipping malformed entries. */
-export function propFields(p: Props | undefined): Field[] {
-  const raw = p?.["fields"];
-  if (!Array.isArray(raw)) return [];
-  const str = (v: unknown): string => (typeof v === "string" ? v : "");
-  return raw
-    .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null && !Array.isArray(r))
-    .map((r) => ({ field: str(r["field"]), label: str(r["label"]), value: str(r["value"]) }));
+/** Returns the label of a link, or the name part of its kind when the label is empty. */
+export function linkName(l: Link): string {
+  return l.label || (parseTypeName(l.kind)?.name ?? l.kind);
 }

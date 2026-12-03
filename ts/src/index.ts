@@ -1,4 +1,9 @@
 export * from "./types.js";
+export * from "./typename.js";
+export * from "./caps.js";
+export * from "./manifest.js";
+export * as baseline from "./baseline.gen.js";
+export type { Field, EntryV1 } from "./baseline.gen.js";
 export * from "./tree.js";
 export * from "./resolver.js";
 export * from "./frame.js";

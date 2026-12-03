@@ -1,4 +1,5 @@
 import { tree, validate, type TreeNode } from "./tree.js";
+import { canonical } from "./typename.js";
 import type { Action, Block, Class, Markup, Page, Target } from "./types.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
@@ -50,7 +51,9 @@ export class Resolver {
   private matches(t: Target | null | undefined, id: string, members: Record<string, string | undefined>): boolean {
     if (t === undefined || t === null) return true;
     if (typeof t === "string") return t === id;
-    return Object.entries(t).every(([k, v]) => typeof v === "string" && k in members && (members[k] ?? "") === v);
+    return Object.entries(t).every(
+      ([k, v]) => typeof v === "string" && k in members && norm(k, members[k] ?? "") === norm(k, v),
+    );
   }
 
   private matchMarkup(t: Target | null | undefined, m: Markup): boolean {
@@ -177,4 +180,8 @@ export class Resolver {
     }
     return out;
   }
+}
+
+function norm(key: string, v: string): string {
+  return key === "type" || key === "kind" ? canonical(v) : v;
 }

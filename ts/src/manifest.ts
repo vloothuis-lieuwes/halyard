@@ -1,0 +1,295 @@
+import { manifest as baselineManifest } from "./baseline.gen.js";
+import { canonical } from "./typename.js";
+
+/** The kinds of type a manifest declares. */
+export type Kind = "block" | "markup" | "link" | "lens";
+
+/** One member of a type or struct (spec/manifest.md 2.4). */
+export interface Member {
+  type: string;
+  role?: "core";
+  default?: unknown;
+  values?: string[];
+  doc?: string;
+}
+
+/** A named record type (spec/manifest.md 2.3). */
+export interface Struct {
+  doc?: string;
+  members?: Record<string, Member>;
+  reserved?: string[];
+}
+
+/** A block type, markup kind, link kind or lens (spec/manifest.md 2.2). */
+export interface TypeDef {
+  doc?: string;
+  props?: Record<string, Member>;
+  reserved?: string[];
+  blocks?: string[];
+  markup?: string[];
+  links?: string[];
+}
+
+/** A vocabulary manifest (spec/manifest.md 2). */
+export interface Manifest {
+  halyardManifest: number;
+  vocabulary: string;
+  doc?: string;
+  structs?: Record<string, Struct>;
+  blocks?: Record<string, TypeDef>;
+  markup?: Record<string, TypeDef>;
+  links?: Record<string, TypeDef>;
+  lenses?: Record<string, TypeDef>;
+}
+
+/** One type of a catalog (spec 18.1). */
+export interface TypeRef {
+  kind: Kind;
+  name: string;
+}
+
+/** One finding of tolerant decoding (spec/manifest.md 4.1). */
+export interface DecodeProblem {
+  path: string;
+  code: "missing" | "type" | "value";
+}
+
+/** The outcome of decoding props. `ok` is false when a core member is missing or bad. */
+export interface DecodeResult<T> {
+  value: T;
+  problems: DecodeProblem[];
+  ok: boolean;
+}
+
+/**
+ * The member types of a block type's props, with struct names qualified by
+ * vocabulary, such as `list<halyard.field>`. Null when the type is unknown.
+ * {@link Catalog.propTypes} fits.
+ */
+export type PropTypes = (blockType: string) => Record<string, string> | null;
+
+/** The manifest type of a field list (spec 6.7). */
+export const FIELD_LIST = "list<halyard.field>";
+
+const KINDS: readonly Kind[] = ["block", "markup", "link", "lens"];
+const KIND_MAP = { block: "blocks", markup: "markup", link: "links", lens: "lenses" } as const;
+const SCALARS = new Set(["string", "integer", "number", "boolean", "enum"]);
+const MAX_SAFE = 2 ** 53;
+
+/** Returns the types of kind k of manifest m. */
+export function typesOf(m: Manifest, k: Kind): Record<string, TypeDef> {
+  return m[KIND_MAP[k]] ?? {};
+}
+
+function typeDef(m: Manifest, k: Kind, name: string): TypeDef | null {
+  const types = typesOf(m, k);
+  const n = canonical(name);
+  return Object.hasOwn(types, n) ? types[n]! : null;
+}
+
+function splitType(t: string): { list: boolean; base: string } {
+  const m = /^list<(.*)>$/.exec(t);
+  return m ? { list: true, base: m[1]! } : { list: false, base: t };
+}
+
+function structOf(m: Manifest, base: string): { s: Struct; m: Manifest } | null {
+  const [owner, name] = base.startsWith("halyard.") ? [baselineManifest, base.slice(8)] : [m, base];
+  const structs = owner.structs ?? {};
+  return Object.hasOwn(structs, name) ? { s: structs[name]!, m: owner } : null;
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function pointer(s: string): string {
+  return s.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+
+class Decoder {
+  readonly problems: DecodeProblem[] = [];
+
+  members(m: Manifest, ms: Record<string, Member>, obj: Record<string, unknown>, path: string): [Record<string, unknown>, boolean] {
+    const out: Record<string, unknown> = {};
+    let valid = true;
+    for (const name of Object.keys(ms).sort(byCodePoint)) {
+      const mem = ms[name]!;
+      const p = `${path}/${pointer(name)}`;
+      let good = false;
+      let v: unknown;
+      if (Object.hasOwn(obj, name)) [v, good] = this.value(m, mem, obj[name], p);
+      else if (mem.role === "core") this.problems.push({ path: p, code: "missing" });
+      if (good) out[name] = v;
+      else if (mem.role === "core") valid = false;
+      else if (mem.default !== undefined) out[name] = new Decoder().value(m, mem, mem.default, "")[0];
+    }
+    return [out, valid];
+  }
+
+  value(m: Manifest, mem: Member, v: unknown, path: string): [unknown, boolean] {
+    const t = splitType(mem.type);
+    if (!t.list) return this.single(m, t.base, mem.values, v, path);
+    if (!Array.isArray(v)) return this.bad(path, "type");
+    const out: unknown[] = [];
+    v.forEach((item, i) => {
+      const [x, good] = this.single(m, t.base, mem.values, item, `${path}/${i}`);
+      if (good) out.push(x);
+    });
+    return [out, true];
+  }
+
+  single(m: Manifest, base: string, values: string[] | undefined, v: unknown, path: string): [unknown, boolean] {
+    switch (base) {
+      case "string":
+        return typeof v === "string" ? [v, true] : this.bad(path, "type");
+      case "integer":
+        return Number.isInteger(v) && Math.abs(v as number) <= MAX_SAFE ? [v, true] : this.bad(path, "type");
+      case "number":
+        return typeof v === "number" && Number.isFinite(v) ? [v, true] : this.bad(path, "type");
+      case "boolean":
+        return typeof v === "boolean" ? [v, true] : this.bad(path, "type");
+      case "enum":
+        if (typeof v !== "string") return this.bad(path, "type");
+        return values?.includes(v) ? [v, true] : this.bad(path, "value");
+    }
+    const st = structOf(m, base);
+    if (!st || !isObject(v)) return this.bad(path, "type");
+    return this.members(st.m, st.s.members ?? {}, v, path);
+  }
+
+  bad(path: string, code: DecodeProblem["code"]): [unknown, boolean] {
+    this.problems.push({ path, code });
+    return [undefined, false];
+  }
+}
+
+function byCodePoint(a: string, b: string): number {
+  const x = [...a].map((c) => c.codePointAt(0)!);
+  const y = [...b].map((c) => c.codePointAt(0)!);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
+  return x.length - y.length;
+}
+
+/**
+ * Decodes props against the type of kind k named name in manifest m
+ * (spec/manifest.md 4). Returns null when m has no such type.
+ */
+export function decodeProps<T = Record<string, unknown>>(m: Manifest, k: Kind, name: string, props: unknown): DecodeResult<T> | null {
+  const t = typeDef(m, k, name);
+  if (!t) return null;
+  const d = new Decoder();
+  const [value, ok] = d.members(m, t.props ?? {}, isObject(props) ? props : {}, "");
+  return { value: value as T, problems: d.problems, ok };
+}
+
+/**
+ * Returns the props of a typed value of the type of kind k named name: every
+ * declared member, an absent optional struct left out (spec/manifest.md 4.3).
+ */
+export function encodeProps(m: Manifest, k: Kind, name: string, v: object): Record<string, unknown> {
+  const t = typeDef(m, k, name);
+  if (!t) throw new Error(`halyard: ${k} ${name} is not in manifest ${m.vocabulary}`);
+  return encodeMembers(m, t.props ?? {}, v as Record<string, unknown>);
+}
+
+function encodeMembers(m: Manifest, ms: Record<string, Member>, v: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const name of Object.keys(ms).sort(byCodePoint)) {
+    if (v[name] !== undefined) out[name] = encodeValue(m, ms[name]!.type, v[name]);
+  }
+  return out;
+}
+
+function encodeValue(m: Manifest, type: string, v: unknown): unknown {
+  const t = splitType(type);
+  const one = (x: unknown): unknown => {
+    const st = SCALARS.has(t.base) ? null : structOf(m, t.base);
+    return st && isObject(x) ? encodeMembers(st.m, st.s.members ?? {}, x) : x;
+  };
+  return t.list && Array.isArray(v) ? v.map(one) : one(v);
+}
+
+function qualify(m: Manifest, type: string): string {
+  const t = splitType(type);
+  if (SCALARS.has(t.base)) return type;
+  const q = t.base.startsWith("halyard.") ? t.base : `${m.vocabulary}.${t.base}`;
+  return t.list ? `list<${q}>` : q;
+}
+
+/** Returns every type name of m in catalog order: kinds in order, names sorted. */
+export function typeRefs(m: Manifest): TypeRef[] {
+  return KINDS.flatMap((kind) => Object.keys(typesOf(m, kind)).sort().map((name) => ({ kind, name })));
+}
+
+interface Owned {
+  kind: Kind;
+  m: Manifest;
+  t: TypeDef;
+}
+
+/**
+ * The manifests a client uses, the baseline first (spec/manifest.md 3). It
+ * trusts the manifests: `halyard gen` and the server check them.
+ */
+export class Catalog {
+  readonly manifests: readonly Manifest[];
+  private readonly owner = new Map<string, Owned>();
+
+  /** Builds a catalog of the baseline and ms. Throws on a vocabulary or type name given twice. */
+  constructor(ms: readonly Manifest[] = []) {
+    const all = [baselineManifest, ...ms.filter((m) => m.vocabulary !== baselineManifest.vocabulary)];
+    const vocabularies = new Set<string>();
+    for (const m of all) {
+      if (vocabularies.has(m.vocabulary)) throw new Error(`halyard: vocabulary ${m.vocabulary} given twice`);
+      vocabularies.add(m.vocabulary);
+      for (const ref of typeRefs(m)) this.add(m, ref);
+    }
+    this.manifests = all;
+  }
+
+  private add(m: Manifest, ref: TypeRef): void {
+    const prev = this.owner.get(ref.name);
+    if (prev) throw new Error(`halyard: type ${ref.name} is in ${prev.m.vocabulary} and ${m.vocabulary}`);
+    this.owner.set(ref.name, { kind: ref.kind, m, t: typeDef(m, ref.kind, ref.name)! });
+  }
+
+  /** Every type, in catalog order (spec 18.1). */
+  types(): TypeRef[] {
+    return this.manifests.flatMap(typeRefs);
+  }
+
+  /** The kind of the type named name, or null when it is not in the catalog. */
+  kind(name: string): Kind | null {
+    return this.owner.get(canonical(name))?.kind ?? null;
+  }
+
+  /** Decodes props against the type of kind k named name. Null when the catalog has no such type. */
+  decode<T = Record<string, unknown>>(k: Kind, name: string, props: unknown): DecodeResult<T> | null {
+    const o = this.owner.get(canonical(name));
+    return o && o.kind === k ? decodeProps<T>(o.m, k, name, props) : null;
+  }
+
+  /** See {@link PropTypes}. */
+  readonly propTypes: PropTypes = (blockType) => {
+    const o = this.owner.get(canonical(blockType));
+    if (!o || o.kind !== "block") return null;
+    const out: Record<string, string> = {};
+    for (const [name, mem] of Object.entries(o.t.props ?? {})) out[name] = qualify(o.m, mem.type);
+    return out;
+  };
+
+  /** The names to send as caps: every type of the catalog that is not in the baseline. */
+  caps(): string[] {
+    return this.types()
+      .filter((t) => this.owner.get(t.name)?.m !== baselineManifest)
+      .map((t) => t.name);
+  }
+}
+
+let baselineCat: Catalog | null = null;
+
+/** The catalog of the baseline only. */
+export function baselineCatalog(): Catalog {
+  baselineCat ??= new Catalog();
+  return baselineCat;
+}

@@ -3,19 +3,23 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { escape, HalyardClient, ProblemError, readFrames, SSEParser, type Frame } from "../src/index.js";
 
-const page = { halyard: "1.0", path: "/b", title: "B", position: "a", blocks: [] };
+const page = { halyard: "2.0", path: "/b", title: "B", position: "a", blocks: [] };
 let base = "";
 let lastAuth: string | undefined;
 let lastBody = "";
+const seenCaps: (string | null)[] = [];
 
 function handle(req: IncomingMessage, res: ServerResponse): void {
   lastAuth = req.headers.authorization;
   const url = new URL(req.url ?? "/", "http://x");
+  seenCaps.push(url.searchParams.get("caps"));
   const json = (code: number, v: unknown): void => {
     res.writeHead(code, { "Content-Type": "application/json" });
     res.end(JSON.stringify(v));
   };
-  if (url.pathname === "/shell") return json(200, { halyard: "1.0", title: "T", nav: [] });
+  if (url.pathname === "/catalog") return json(200, { types: [{ kind: "block", name: "entry@1" }] });
+  if (url.pathname === "/manifests") return json(200, { manifests: [{ halyardManifest: 1, vocabulary: "halyard" }] });
+  if (url.pathname === "/shell") return json(200, { halyard: "2.0", title: "T", nav: [] });
   if (url.pathname === "/page") {
     if (url.searchParams.get("path") !== "/b c") return json(404, { code: "not_found", detail: "No such page." });
     return json(200, page);
@@ -62,6 +66,23 @@ describe("HalyardClient", () => {
     expect((await c().shell()).title).toBe("T");
     expect(await c().page("/b c")).toEqual(page);
     expect(lastAuth).toBe("Bearer tok");
+  });
+
+  it("sends caps on page, submit and stream", async () => {
+    const cc = new HalyardClient({ base, caps: ["card", "board@1", "card@1"] });
+    seenCaps.length = 0;
+    await cc.page("/b c");
+    await cc.submit({ path: "/b", position: "a", action: "x" });
+    await cc.stream("/gone", "p1", () => {});
+    expect(seenCaps).toEqual(["board@1,card@1", "board@1,card@1", "board@1,card@1"]);
+    seenCaps.length = 0;
+    await c().page("/b c");
+    expect(seenCaps).toEqual([null]);
+  });
+
+  it("fetches the catalog and the manifests", async () => {
+    expect(await c().catalog()).toEqual([{ kind: "block", name: "entry@1" }]);
+    expect((await c().manifests())[0]!.vocabulary).toBe("halyard");
   });
 
   it("throws a ProblemError on 404", async () => {
