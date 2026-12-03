@@ -71,3 +71,49 @@ func TestDiffStructs(t *testing.T) {
 		t.Fatalf("%v", fs)
 	}
 }
+
+func decorDoc(decorations string) string {
+	return `{"halyardManifest": 1, "vocabulary": "d",
+	  "blocks": {"b@1": {}}, "markup": {"m@1": {}},
+	  "decorations": {` + decorations + `}}`
+}
+
+func TestDiffDecorations(t *testing.T) {
+	cases := []struct {
+		name     string
+		old, new string
+		want     string
+	}{
+		{"add decoration", decorDoc(""), decorDoc(`"x@1": {}`), "ok decoration x@1: type added"},
+		{"add version", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {}, "x@2": {}`), "ok decoration x@2: type added"},
+		{"remove version", decorDoc(`"x@1": {}, "x@2": {}`), decorDoc(`"x@2": {}`), "breaking decoration x@1: type removed"},
+		{"widen list", decorDoc(`"x@1": {"appliesTo": ["b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["b@1", "markup"]}`),
+			"ok decoration x@1: appliesTo widened: markup added"},
+		{"widen to category", decorDoc(`"x@1": {"appliesTo": ["b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["block"]}`),
+			"ok decoration x@1: appliesTo widened: block added"},
+		{"widen to all", decorDoc(`"x@1": {"appliesTo": ["block"]}`), decorDoc(`"x@1": {}`),
+			"ok decoration x@1: appliesTo widened to every block and markup"},
+		{"narrow list", decorDoc(`"x@1": {"appliesTo": ["block", "markup"]}`), decorDoc(`"x@1": {"appliesTo": ["markup"]}`),
+			"breaking decoration x@1: appliesTo narrowed: block removed"},
+		{"narrow category to type", decorDoc(`"x@1": {"appliesTo": ["markup"]}`), decorDoc(`"x@1": {"appliesTo": ["m@1"]}`),
+			"breaking decoration x@1: appliesTo narrowed: markup removed"},
+		{"narrow from all", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {"appliesTo": ["block", "markup"]}`),
+			"breaking decoration x@1: appliesTo narrowed from every block and markup"},
+		{"baseline type covered by category", decorDoc(`"x@1": {"appliesTo": ["section@1"]}`), decorDoc(`"x@1": {"appliesTo": ["markup"]}`),
+			"ok decoration x@1: appliesTo widened: markup added"},
+		{"props follow member rules", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {"props": {"a": {"type": "string", "role": "core"}}}`),
+			"breaking decoration x@1 a: core member added"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := Diff(parseT(t, tc.old), parseT(t, tc.new))
+			var lines []string
+			for _, f := range fs {
+				lines = append(lines, f.String())
+			}
+			if got := strings.Join(lines, "\n"); got != tc.want {
+				t.Fatalf("got\n%s\nwant\n%s", got, tc.want)
+			}
+		})
+	}
+}

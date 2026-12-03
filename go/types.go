@@ -41,6 +41,7 @@ type Block struct {
 	Props Props             `json:"props,omitempty"`
 	Class string            `json:"class,omitempty"`
 	V     map[string]string `json:"v,omitempty"`
+	Decor []Decoration      `json:"decor,omitempty"`
 }
 
 // Name returns the label, or the id when the label is empty.
@@ -48,15 +49,23 @@ func (b *Block) Name() string { return orID(b.Label, b.ID) }
 
 // Markup is a stand-off annotation over a range of blocks.
 type Markup struct {
-	ID     string `json:"id"`
-	Kind   string `json:"kind"`
-	Label  string `json:"label,omitempty"`
-	Parent string `json:"parent,omitempty"`
-	Start  string `json:"start,omitempty"`
-	End    string `json:"end,omitempty"`
-	At     string `json:"at,omitempty"`
-	Axis   string `json:"axis,omitempty"`
-	Props  Props  `json:"props,omitempty"`
+	ID     string       `json:"id"`
+	Kind   string       `json:"kind"`
+	Label  string       `json:"label,omitempty"`
+	Parent string       `json:"parent,omitempty"`
+	Start  string       `json:"start,omitempty"`
+	End    string       `json:"end,omitempty"`
+	At     string       `json:"at,omitempty"`
+	Axis   string       `json:"axis,omitempty"`
+	Props  Props        `json:"props,omitempty"`
+	Decor  []Decoration `json:"decor,omitempty"`
+}
+
+// Decoration is a presentation effect on a block or markup (spec 20). A
+// client may always ignore one.
+type Decoration struct {
+	Name  string `json:"name"`
+	Props Props  `json:"props,omitempty"`
 }
 
 // Empty reports whether the markup covers no block.

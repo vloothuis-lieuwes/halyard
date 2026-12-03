@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Frame, Manifest, Page, Submit } from "../src/index.js";
+import type { Decoration, Frame, Manifest, Page, Submit } from "../src/index.js";
 
 export interface VectorCase {
   name: string;
@@ -23,6 +23,7 @@ export interface VectorCase {
   props?: unknown;
   caps?: string;
   names?: string[];
+  decor?: Decoration[];
   expect: unknown;
 }
 

@@ -41,3 +41,19 @@ func TestMissingCore(t *testing.T) {
 		t.Fatal("absent struct encoded")
 	}
 }
+
+func TestDecoration(t *testing.T) {
+	v, problems, ok := DecodeGlowV1(map[string]any{"tone": "loud"})
+	if !ok || len(problems) != 1 || v.Tone != GlowV1ToneNeutral {
+		t.Fatalf("%v %+v %+v", ok, problems, v)
+	}
+	if _, _, ok := DecodeEdgeV1(nil); ok {
+		t.Fatal("edge without width decoded")
+	}
+	if !reflect.DeepEqual(Decorations, []string{TypeEdgeV1, TypeGlowV1}) {
+		t.Fatalf("decorations: %v", Decorations)
+	}
+	if e := (EdgeV1{Width: 2}).Encode(); e["width"] != int64(2) {
+		t.Fatalf("encode: %v", e)
+	}
+}

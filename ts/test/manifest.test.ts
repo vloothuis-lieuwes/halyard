@@ -11,7 +11,7 @@ import {
   sameType,
   type Page,
 } from "../src/index.js";
-import { decodeCardV1, encodeCardV1, manifest as demo, names } from "./demo.gen.js";
+import { decodeCardV1, decodeGlowV1, decorations, encodeCardV1, manifest as demo, names } from "./demo.gen.js";
 
 describe("type names", () => {
   it("canonicalizes", () => {
@@ -25,7 +25,7 @@ describe("type names", () => {
 
 describe("caps", () => {
   it("formats and parses", () => {
-    expect(formatCaps([...names, "card"])).toBe("board@1,card@1,depends@1,lane@1");
+    expect(formatCaps([...names, "card"])).toBe("board@1,card@1,depends@1,edge@1,glow@1,lane@1");
     expect(parseCaps("card,entry@1")).toEqual(["card@1", "entry@1"]);
     expect(parseCaps("a,,b")).toBeNull();
   });
@@ -36,7 +36,7 @@ describe("catalog", () => {
 
   it("lists the baseline first", () => {
     expect(cat.types()[0]).toEqual({ kind: "block", name: "entry@1" });
-    expect(cat.caps()).toEqual(["card@1", "lane@1", "depends@1", "board@1"]);
+    expect(cat.caps()).toEqual(["card@1", "lane@1", "depends@1", "board@1", "edge@1", "glow@1"]);
     expect(cat.kind("card")).toBe("block");
     expect(new Catalog([baseline.manifest, demo]).manifests).toHaveLength(2);
   });
@@ -65,6 +65,16 @@ describe("generated code", () => {
     const props = encodeCardV1(r.value);
     expect(Object.keys(props)).toEqual(["count", "done", "facts", "owner", "ratio", "spans", "tags", "tone"]);
     expect(decodeCardV1(props)).toEqual({ value: r.value, problems: [], ok: true });
+  });
+
+  it("decodes decorations", () => {
+    const cat = new Catalog([demo]);
+    expect(decorations).toEqual(["edge@1", "glow@1"]);
+    expect(decodeGlowV1({ tone: "loud" })).toEqual({ value: { tone: "neutral" }, problems: [{ path: "/tone", code: "value" }], ok: true });
+    expect(cat.decorationApplies("edge@1", "markup", "lane")).toBe(true);
+    expect(cat.decorationApplies("edge@1", "markup", "section@1")).toBe(false);
+    expect(cat.decorationApplies("glow@1", "link", "related@1")).toBe(false);
+    expect(cat.decorationApplies("card@1", "block", "card@1")).toBe(false);
   });
 
   it("reports a missing core member", () => {

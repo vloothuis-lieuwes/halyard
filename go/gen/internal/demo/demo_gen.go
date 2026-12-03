@@ -120,6 +120,36 @@ const manifestJSON = `{
 				"lane@1"
 			]
 		}
+	},
+	"decorations": {
+		"edge@1": {
+			"doc": "An edge on lanes and blocks.",
+			"props": {
+				"width": {
+					"type": "integer",
+					"role": "core",
+					"doc": "Width."
+				}
+			},
+			"appliesTo": [
+				"block",
+				"lane@1"
+			]
+		},
+		"glow@1": {
+			"doc": "A glow around anything.",
+			"props": {
+				"tone": {
+					"type": "enum",
+					"default": "neutral",
+					"values": [
+						"neutral",
+						"warning"
+					],
+					"doc": "Tone."
+				}
+			}
+		}
 	}
 }`
 
@@ -132,10 +162,16 @@ const (
 	TypeLaneV1    = "lane@1"
 	TypeDependsV1 = "depends@1"
 	TypeBoardV1   = "board@1"
+	TypeEdgeV1    = "edge@1"
+	TypeGlowV1    = "glow@1"
 )
 
 // Names lists every type name of vocabulary demo, for caps.
-var Names = []string{TypeCardV1, TypeLaneV1, TypeDependsV1, TypeBoardV1}
+var Names = []string{TypeCardV1, TypeLaneV1, TypeDependsV1, TypeBoardV1, TypeEdgeV1, TypeGlowV1}
+
+// Decorations lists the decoration names of vocabulary demo. A
+// client may always ignore a decoration.
+var Decorations = []string{TypeEdgeV1, TypeGlowV1}
 
 // Span is struct span. A time span.
 type Span struct {
@@ -304,6 +340,68 @@ func boardV1FromValue(v any) BoardV1 {
 func (v BoardV1) Encode() map[string]any {
 	m := map[string]any{
 		"columns": manifest.ListValue(v.Columns, manifest.Self[string]),
+	}
+	return m
+}
+
+// EdgeV1 holds the props of decoration edge@1. An edge on lanes and blocks.
+type EdgeV1 struct {
+	// Width.
+	Width int64 `json:"width"`
+}
+
+// DecodeEdgeV1 decodes the props of decoration edge@1. ok is false when a
+// core prop is missing or bad.
+func DecodeEdgeV1(props map[string]any) (v EdgeV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindDecoration, TypeEdgeV1, props)
+	return edgeV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func edgeV1FromValue(v any) EdgeV1 {
+	m := manifest.Object(v)
+	return EdgeV1{
+		Width: manifest.Int(m["width"]),
+	}
+}
+
+// Encode returns the props of v, writing every member.
+func (v EdgeV1) Encode() map[string]any {
+	m := map[string]any{
+		"width": v.Width,
+	}
+	return m
+}
+
+// GlowV1 holds the props of decoration glow@1. A glow around anything.
+type GlowV1 struct {
+	// Tone.
+	Tone string `json:"tone"`
+}
+
+// Enum values of GlowV1.
+const (
+	GlowV1ToneNeutral = "neutral"
+	GlowV1ToneWarning = "warning"
+)
+
+// DecodeGlowV1 decodes the props of decoration glow@1. ok is false when a
+// core prop is missing or bad.
+func DecodeGlowV1(props map[string]any) (v GlowV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindDecoration, TypeGlowV1, props)
+	return glowV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func glowV1FromValue(v any) GlowV1 {
+	m := manifest.Object(v)
+	return GlowV1{
+		Tone: manifest.String(m["tone"]),
+	}
+}
+
+// Encode returns the props of v, writing every member.
+func (v GlowV1) Encode() map[string]any {
+	m := map[string]any{
+		"tone": v.Tone,
 	}
 	return m
 }

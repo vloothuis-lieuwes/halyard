@@ -18,7 +18,7 @@ const FormatVersion = 1
 // BaselineVocabulary is the name of the baseline vocabulary.
 const BaselineVocabulary = "halyard"
 
-// Kind is the kind of a type: block, markup, link or lens.
+// Kind is the kind of a type: block, markup, link, lens or decoration.
 type Kind string
 
 // Kinds of types.
@@ -27,10 +27,12 @@ const (
 	KindMarkup Kind = "markup"
 	KindLink   Kind = "link"
 	KindLens   Kind = "lens"
+	// KindDecoration is a presentation effect on a block or markup.
+	KindDecoration Kind = "decoration"
 )
 
 // Kinds lists every kind in catalog order.
-var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens}
+var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration}
 
 // Manifest describes one vocabulary.
 type Manifest struct {
@@ -42,6 +44,7 @@ type Manifest struct {
 	Markup          map[string]*Type   `json:"markup,omitempty"`
 	Links           map[string]*Type   `json:"links,omitempty"`
 	Lenses          map[string]*Type   `json:"lenses,omitempty"`
+	Decorations     map[string]*Type   `json:"decorations,omitempty"`
 }
 
 // Struct is a named record type.
@@ -51,7 +54,7 @@ type Struct struct {
 	Reserved []string           `json:"reserved,omitempty"`
 }
 
-// Type is a block type, markup kind, link kind or lens.
+// Type is a block type, markup kind, link kind, lens or decoration.
 type Type struct {
 	Doc      string             `json:"doc,omitempty"`
 	Props    map[string]*Member `json:"props,omitempty"`
@@ -59,6 +62,33 @@ type Type struct {
 	Blocks   []string           `json:"blocks,omitempty"`
 	Markup   []string           `json:"markup,omitempty"`
 	Links    []string           `json:"links,omitempty"`
+	// AppliesTo is for decorations only: the targets, as the categories
+	// "block" and "markup" and type names. Nil: every block and markup.
+	AppliesTo []string `json:"appliesTo,omitempty"`
+}
+
+// Target categories of a decoration's AppliesTo.
+const (
+	TargetBlock  = "block"
+	TargetMarkup = "markup"
+)
+
+// Applies reports whether decoration t applies to an item of kind k (block
+// or markup) and type typ.
+func (t *Type) Applies(k Kind, typ string) bool {
+	if k != KindBlock && k != KindMarkup {
+		return false
+	}
+	if t.AppliesTo == nil {
+		return true
+	}
+	c := Canonical(typ)
+	for _, a := range t.AppliesTo {
+		if a == string(k) || Canonical(a) == c {
+			return true
+		}
+	}
+	return false
 }
 
 // Member is one prop of a type or one member of a struct.
@@ -115,6 +145,8 @@ func (m *Manifest) TypesOf(k Kind) map[string]*Type {
 		return m.Links
 	case KindLens:
 		return m.Lenses
+	case KindDecoration:
+		return m.Decorations
 	}
 	return nil
 }

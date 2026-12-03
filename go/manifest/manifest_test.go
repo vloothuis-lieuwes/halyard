@@ -86,6 +86,12 @@ func TestValidateTypes(t *testing.T) {
 		{"reserved twice", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"reserved": ["a", "a"]}}}`, "twice"},
 		{"bad vocabulary", `{"halyardManifest": 1, "vocabulary": "D"}`, "vocabulary"},
 		{"format", `{"halyardManifest": 2, "vocabulary": "d"}`, "halyardManifest"},
+		{"decoration", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "lane@1"]}}}`, ""},
+		{"appliesTo on a block", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"appliesTo": ["block"]}}}`, "only a decoration"},
+		{"empty appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": []}}}`, "is empty"},
+		{"bad appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["link"]}}}`, "neither"},
+		{"appliesTo twice", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "block"]}}}`, "twice"},
+		{"decoration name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "decorations": {"x@1": {}}}`, "also used"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -220,5 +226,37 @@ func TestDecodeIntegerRange(t *testing.T) {
 		if len(r.Problems) != 1 || r.Problems[0].Code != "type" || r.Value["n"] != int64(0) {
 			t.Errorf("%v: %+v", v, r)
 		}
+	}
+}
+
+func TestDecorationApplies(t *testing.T) {
+	m := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
+	  "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["lane@1", "block"]}}}`)
+	cat := MustCatalog(m)
+	cases := []struct {
+		name, decor string
+		kind        Kind
+		typ         string
+		want        bool
+	}{
+		{"absent appliesTo: block", "all@1", KindBlock, "entry@1", true},
+		{"absent appliesTo: markup", "all", KindMarkup, "lane", true},
+		{"never a link", "all@1", KindLink, "related@1", false},
+		{"listed type", "lanes@1", KindMarkup, "lane", true},
+		{"other markup", "lanes@1", KindMarkup, "section@1", false},
+		{"category", "lanes@1", KindBlock, "anything@3", true},
+		{"not a decoration", "lane@1", KindMarkup, "lane@1", false},
+		{"unknown", "nope@1", KindBlock, "entry@1", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := cat.DecorationApplies(tc.decor, tc.kind, tc.typ); got != tc.want {
+				t.Fatalf("got %v", got)
+			}
+		})
+	}
+	bad := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["related@1"]}}}`)
+	if _, err := NewCatalog(bad); err == nil || !strings.Contains(err.Error(), "applies to link") {
+		t.Fatalf("want error, got %v", err)
 	}
 }

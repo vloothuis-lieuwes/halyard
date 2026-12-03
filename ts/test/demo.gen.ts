@@ -115,11 +115,44 @@ export const manifest: Manifest = {
         "lane@1"
       ]
     }
+  },
+  "decorations": {
+    "edge@1": {
+      "doc": "An edge on lanes and blocks.",
+      "props": {
+        "width": {
+          "type": "integer",
+          "role": "core",
+          "doc": "Width."
+        }
+      },
+      "appliesTo": [
+        "block",
+        "lane@1"
+      ]
+    },
+    "glow@1": {
+      "doc": "A glow around anything.",
+      "props": {
+        "tone": {
+          "type": "enum",
+          "default": "neutral",
+          "values": [
+            "neutral",
+            "warning"
+          ],
+          "doc": "Tone."
+        }
+      }
+    }
   }
 };
 
 /** Every type name of vocabulary demo, for caps. */
-export const names = ["card@1", "lane@1", "depends@1", "board@1"] as const;
+export const names = ["card@1", "lane@1", "depends@1", "board@1", "edge@1", "glow@1"] as const;
+
+/** The decoration names of vocabulary demo. A client may always ignore a decoration. */
+export const decorations = ["edge@1", "glow@1"] as const;
 
 /** Struct span. A time span. */
 export interface Span {
@@ -203,5 +236,37 @@ export function decodeBoardV1(props: unknown): DecodeResult<BoardV1> {
 /** Returns the props of v, writing every member. */
 export function encodeBoardV1(v: BoardV1): Record<string, unknown> {
   return encodeProps(manifest, "lens", "board@1", v);
+}
+
+/** The props of decoration edge@1. An edge on lanes and blocks. */
+export interface EdgeV1 {
+  /** Width. */
+  width: number;
+}
+
+/** Decodes the props of decoration edge@1. */
+export function decodeEdgeV1(props: unknown): DecodeResult<EdgeV1> {
+  return decodeProps<EdgeV1>(manifest, "decoration", "edge@1", props)!;
+}
+
+/** Returns the props of v, writing every member. */
+export function encodeEdgeV1(v: EdgeV1): Record<string, unknown> {
+  return encodeProps(manifest, "decoration", "edge@1", v);
+}
+
+/** The props of decoration glow@1. A glow around anything. */
+export interface GlowV1 {
+  /** Tone. */
+  tone: "neutral" | "warning";
+}
+
+/** Decodes the props of decoration glow@1. */
+export function decodeGlowV1(props: unknown): DecodeResult<GlowV1> {
+  return decodeProps<GlowV1>(manifest, "decoration", "glow@1", props)!;
+}
+
+/** Returns the props of v, writing every member. */
+export function encodeGlowV1(v: GlowV1): Record<string, unknown> {
+  return encodeProps(manifest, "decoration", "glow@1", v);
 }
 

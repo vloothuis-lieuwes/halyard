@@ -1,6 +1,6 @@
 // Package gen generates Go and TypeScript code from Halyard manifests: typed
 // records per type version, Decode with defaults and problems, Encode that
-// writes every member, and a registry of type names.
+// writes every member, and a registry of type names and decoration names.
 package gen
 
 import (
@@ -27,6 +27,7 @@ type model struct {
 	BaseStructs []string
 	TSImport    string
 	Names       []nameModel
+	Decorations []nameModel
 	Structs     []recordModel
 	Types       []recordModel
 }
@@ -89,6 +90,9 @@ func buildModel(m *manifest.Manifest) (*model, error) {
 		}
 		md.Types = append(md.Types, r)
 		md.Names = append(md.Names, nameModel{Const: r.Const, Name: ref.Name})
+		if ref.Kind == manifest.KindDecoration {
+			md.Decorations = append(md.Decorations, nameModel{Const: r.Const, Name: ref.Name})
+		}
 	}
 	md.UsesBase = b.usesBase
 	slices.Sort(b.baseStructs)

@@ -134,6 +134,31 @@ func (v *validator) typeDef(k Kind, name string, t *Type, seen map[string]Kind) 
 	seen[name] = k
 	v.members(where, t.Props, t.Reserved)
 	v.lensLists(k, where, t)
+	v.appliesTo(k, where, t)
+}
+
+func (v *validator) appliesTo(k Kind, where string, t *Type) {
+	if t.AppliesTo == nil {
+		return
+	}
+	if k != KindDecoration {
+		v.fail(where, "only a decoration has appliesTo")
+		return
+	}
+	if len(t.AppliesTo) == 0 {
+		v.fail(where, "appliesTo is empty; leave it out to apply to everything")
+	}
+	seen := map[string]bool{}
+	for _, a := range t.AppliesTo {
+		switch {
+		case seen[a]:
+			v.fail(where, "appliesTo lists %q twice", a)
+		case a == TargetBlock || a == TargetMarkup:
+		case !isCanonical(a):
+			v.fail(where, "appliesTo entry %q is neither block, markup nor a type name name@major", a)
+		}
+		seen[a] = true
+	}
 }
 
 func (v *validator) lensLists(k Kind, where string, t *Type) {

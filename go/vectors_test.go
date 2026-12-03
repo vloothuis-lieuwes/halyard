@@ -39,6 +39,7 @@ type vectorCase struct {
 	Props     any               `json:"props"`
 	Caps      string            `json:"caps"`
 	Names     []string          `json:"names"`
+	Decor     []Decoration      `json:"decor"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -166,6 +167,13 @@ func runCase(t *testing.T, c *vectorCase) {
 		if caps, err := manifest.ParseCaps(c.Caps); err == nil {
 			got = caps.Names()
 		}
+	case "decor":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ds := DecorFor(c.catalog(t), caps, manifest.Kind(c.Kind), c.Type, c.Decor)
+		got = append([]Decorated{}, ds...)
 	case "format_caps":
 		got = manifest.FormatCaps(c.Names)
 	case "sse":

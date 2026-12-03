@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyFrame,
   Catalog,
+  canonical,
+  decorFor,
   formatCaps,
   parseCaps,
   type Kind,
@@ -85,6 +87,10 @@ function run(c: VectorCase): unknown {
       return new Catalog(c.manifests).decode(c.kind as Kind, c.type!, c.props);
     case "caps":
       return parseCaps(c.caps!);
+    case "decor": {
+      const caps = new Set(parseCaps(c.caps ?? ""));
+      return decorFor(new Catalog(c.manifests), (n) => caps.has(canonical(n)), c.kind as "block" | "markup", c.type!, c.decor);
+    }
     case "format_caps":
       return formatCaps(c.names!);
     case "sse": {

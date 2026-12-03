@@ -2,7 +2,7 @@ import { manifest as baselineManifest } from "./baseline.gen.js";
 import { canonical } from "./typename.js";
 
 /** The kinds of type a manifest declares. */
-export type Kind = "block" | "markup" | "link" | "lens";
+export type Kind = "block" | "markup" | "link" | "lens" | "decoration";
 
 /** One member of a type or struct (spec/manifest.md 2.4). */
 export interface Member {
@@ -20,7 +20,7 @@ export interface Struct {
   reserved?: string[];
 }
 
-/** A block type, markup kind, link kind or lens (spec/manifest.md 2.2). */
+/** A block type, markup kind, link kind, lens or decoration (spec/manifest.md 2.2). */
 export interface TypeDef {
   doc?: string;
   props?: Record<string, Member>;
@@ -28,6 +28,8 @@ export interface TypeDef {
   blocks?: string[];
   markup?: string[];
   links?: string[];
+  /** Decorations only: `block`, `markup` and type names. Absent: every block and markup. */
+  appliesTo?: string[];
 }
 
 /** A vocabulary manifest (spec/manifest.md 2). */
@@ -40,6 +42,7 @@ export interface Manifest {
   markup?: Record<string, TypeDef>;
   links?: Record<string, TypeDef>;
   lenses?: Record<string, TypeDef>;
+  decorations?: Record<string, TypeDef>;
 }
 
 /** One type of a catalog (spec 18.1). */
@@ -71,8 +74,8 @@ export type PropTypes = (blockType: string) => Record<string, string> | null;
 /** The manifest type of a field list (spec 6.7). */
 export const FIELD_LIST = "list<halyard.field>";
 
-const KINDS: readonly Kind[] = ["block", "markup", "link", "lens"];
-const KIND_MAP = { block: "blocks", markup: "markup", link: "links", lens: "lenses" } as const;
+const KINDS: readonly Kind[] = ["block", "markup", "link", "lens", "decoration"];
+const KIND_MAP = { block: "blocks", markup: "markup", link: "links", lens: "lenses", decoration: "decorations" } as const;
 const SCALARS = new Set(["string", "integer", "number", "boolean", "enum"]);
 const MAX_SAFE = 2 ** 53;
 
@@ -267,6 +270,16 @@ export class Catalog {
   decode<T = Record<string, unknown>>(k: Kind, name: string, props: unknown): DecodeResult<T> | null {
     const o = this.owner.get(canonical(name));
     return o && o.kind === k ? decodeProps<T>(o.m, k, name, props) : null;
+  }
+
+  /** Reports whether name is a decoration of the catalog that applies to an item of kind k and type typ (spec 20). */
+  decorationApplies(name: string, k: Kind, typ: string): boolean {
+    const o = this.owner.get(canonical(name));
+    if (!o || o.kind !== "decoration" || (k !== "block" && k !== "markup")) return false;
+    const targets = o.t.appliesTo;
+    if (!targets) return true;
+    const c = canonical(typ);
+    return targets.some((a) => a === k || canonical(a) === c);
   }
 
   /** See {@link PropTypes}. */

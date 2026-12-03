@@ -31,6 +31,7 @@ export interface Block {
   props?: Props;
   class?: string;
   v?: Record<string, string>;
+  decor?: Decoration[];
 }
 
 /** A stand-off annotation over a range of blocks (spec 4). */
@@ -43,6 +44,13 @@ export interface Markup {
   end?: string;
   at?: string;
   axis?: "row" | "column" | (string & {});
+  props?: Props;
+  decor?: Decoration[];
+}
+
+/** A presentation effect on a block or markup (spec 20). A client may always ignore one. */
+export interface Decoration {
+  name: string;
   props?: Props;
 }
 

@@ -110,5 +110,35 @@
         "lane@1"
       ]
     }
+  },
+  "decorations": {
+    "glow@1": {
+      "doc": "A glow around anything.",
+      "props": {
+        "tone": {
+          "type": "enum",
+          "values": [
+            "neutral",
+            "warning"
+          ],
+          "default": "neutral",
+          "doc": "Tone."
+        }
+      }
+    },
+    "edge@1": {
+      "doc": "An edge on lanes and blocks.",
+      "appliesTo": [
+        "block",
+        "lane@1"
+      ],
+      "props": {
+        "width": {
+          "type": "integer",
+          "role": "core",
+          "doc": "Width."
+        }
+      }
+    }
   }
 }

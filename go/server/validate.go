@@ -11,7 +11,8 @@ import (
 // CheckPage checks a page against the catalog and the caps
 // (spec/manifest.md 4.4). It returns one line per problem, for logs only:
 // a type outside the caps and the baseline, a type not in the catalog, an
-// undeclared prop, and any decoding problem.
+// undeclared prop, and any decoding problem. Decorations are checked the
+// same way, and also fail when they do not apply to their item.
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := halyard.Validate(p); err != nil {
@@ -49,6 +50,7 @@ func checkBlocks(cat *manifest.Catalog, caps manifest.Caps, blocks []halyard.Blo
 	for i := range blocks {
 		b := &blocks[i]
 		out = append(out, checkItem(cat, caps, manifest.KindBlock, "block "+b.ID, b.Type, b.Props)...)
+		out = append(out, checkDecor(cat, caps, manifest.KindBlock, "block "+b.ID, b.Type, b.Decor)...)
 	}
 	return out
 }
@@ -58,6 +60,7 @@ func checkMarkup(cat *manifest.Catalog, caps manifest.Caps, markup []halyard.Mar
 	for i := range markup {
 		m := &markup[i]
 		out = append(out, checkItem(cat, caps, manifest.KindMarkup, "markup "+m.ID, m.Kind, m.Props)...)
+		out = append(out, checkDecor(cat, caps, manifest.KindMarkup, "markup "+m.ID, m.Kind, m.Decor)...)
 	}
 	return out
 }
@@ -70,6 +73,22 @@ func checkItem(cat *manifest.Catalog, caps manifest.Caps, k manifest.Kind, where
 	case !caps.Has(name):
 		return []string{fmt.Sprintf("%s: %s %q is not in the caps", where, k, name)}
 	}
+	return checkProps(cat, k, where, name, t, props)
+}
+
+func checkDecor(cat *manifest.Catalog, caps manifest.Caps, k manifest.Kind, where, typ string, decor []halyard.Decoration) []string {
+	var out []string
+	for i, d := range decor {
+		at := fmt.Sprintf("%s: decor %d", where, i)
+		out = append(out, checkItem(cat, caps, manifest.KindDecoration, at, d.Name, d.Props)...)
+		if kind, _, ok := cat.Lookup(d.Name); ok && kind == manifest.KindDecoration && !cat.DecorationApplies(d.Name, k, typ) {
+			out = append(out, fmt.Sprintf("%s: decoration %q does not apply to %s %q", at, d.Name, k, typ))
+		}
+	}
+	return out
+}
+
+func checkProps(cat *manifest.Catalog, k manifest.Kind, where, name string, t *manifest.Type, props halyard.Props) []string {
 	var out []string
 	for key := range props {
 		if _, declared := t.Props[key]; !declared {

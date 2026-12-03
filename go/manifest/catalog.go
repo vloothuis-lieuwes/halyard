@@ -38,7 +38,26 @@ func NewCatalog(ms ...*Manifest) (*Catalog, error) {
 			return nil, err
 		}
 	}
+	if err := c.checkTargets(); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// checkTargets fails when a decoration's appliesTo names a type of the
+// catalog that is neither a block type nor a markup kind. Names outside the
+// catalog are allowed: another server may define them.
+func (c *Catalog) checkTargets() error {
+	for _, m := range c.manifests {
+		for _, name := range sortedKeys(m.Decorations) {
+			for _, a := range m.Decorations[name].AppliesTo {
+				if o, ok := c.owner[a]; ok && o.kind != KindBlock && o.kind != KindMarkup {
+					return fmt.Errorf("manifest: decoration %s applies to %s %s", name, o.kind, a)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // MustCatalog is NewCatalog that panics on error.
@@ -78,6 +97,13 @@ func (c *Catalog) Types() []TypeRef {
 func (c *Catalog) Lookup(name string) (Kind, *Type, bool) {
 	o, ok := c.owner[Canonical(name)]
 	return o.kind, o.t, ok
+}
+
+// DecorationApplies reports whether name is a decoration of the catalog
+// that applies to an item of kind k (block or markup) and type typ.
+func (c *Catalog) DecorationApplies(name string, k Kind, typ string) bool {
+	o, ok := c.owner[Canonical(name)]
+	return ok && o.kind == KindDecoration && o.t.Applies(k, typ)
 }
 
 // Decode decodes props against the type of kind k named name. found is false

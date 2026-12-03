@@ -93,8 +93,51 @@ func (d *differ) types(k Kind) {
 		default:
 			d.members(subject, o.Props, n.Props, o.Reserved, n.Reserved)
 			d.lensLists(subject, o, n)
+			d.appliesTo(subject, o, n)
 		}
 	}
+}
+
+// appliesTo judges a change of a decoration's targets: widening is ok,
+// narrowing breaks. Absent appliesTo is every block and markup.
+func (d *differ) appliesTo(subject string, o, n *Type) {
+	if o.AppliesTo == nil && n.AppliesTo == nil {
+		return
+	}
+	for _, a := range o.AppliesTo {
+		if !d.covers(n.AppliesTo, a) {
+			d.add(true, subject, "", "appliesTo narrowed: "+a+" removed")
+		}
+	}
+	if o.AppliesTo == nil {
+		d.add(true, subject, "", "appliesTo narrowed from every block and markup")
+		return
+	}
+	for _, a := range n.AppliesTo {
+		if !d.covers(o.AppliesTo, a) {
+			d.add(false, subject, "", "appliesTo widened: "+a+" added")
+		}
+	}
+	if n.AppliesTo == nil {
+		d.add(false, subject, "", "appliesTo widened to every block and markup")
+	}
+}
+
+// covers reports whether targets include target a: absent targets include
+// everything, and a category includes the types of that kind that the new
+// manifest or the baseline defines.
+func (d *differ) covers(targets []string, a string) bool {
+	if targets == nil || slices.Contains(targets, a) {
+		return true
+	}
+	for _, src := range []*Manifest{d.new, d.old, Baseline()} {
+		for _, k := range []Kind{KindBlock, KindMarkup} {
+			if _, ok := src.Type(k, a); ok {
+				return slices.Contains(targets, string(k))
+			}
+		}
+	}
+	return false
 }
 
 func (d *differ) lensLists(subject string, o, n *Type) {

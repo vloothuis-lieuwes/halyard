@@ -26,6 +26,12 @@ const (
 
 // Names lists every type name of vocabulary {{.Vocabulary}}, for caps.
 var Names = []string{ {{- range $i, $n := .Names}}{{if $i}}, {{end}}{{$n.Const}}{{end -}} }
+{{- if .Decorations}}
+
+// Decorations lists the decoration names of vocabulary {{.Vocabulary}}. A
+// client may always ignore a decoration.
+var Decorations = []string{ {{- range $i, $n := .Decorations}}{{if $i}}, {{end}}{{$n.Const}}{{end -}} }
+{{- end}}
 {{range .Structs}}
 // {{.GoName}} is struct {{.Name}}.{{if .Doc}} {{.Doc}}{{end}}
 type {{.GoName}} struct {
@@ -119,6 +125,11 @@ export const manifest: Manifest = {{.Manifest}};
 
 /** Every type name of vocabulary {{.Vocabulary}}, for caps. */
 export const names = [{{range $i, $n := .Names}}{{if $i}}, {{end}}"{{$n.Name}}"{{end}}] as const;
+{{- if .Decorations}}
+
+/** The decoration names of vocabulary {{.Vocabulary}}. A client may always ignore a decoration. */
+export const decorations = [{{range $i, $n := .Decorations}}{{if $i}}, {{end}}"{{$n.Name}}"{{end}}] as const;
+{{- end}}
 {{range .Structs}}
 /** Struct {{.Name}}.{{if .Doc}} {{.Doc}}{{end}} */
 export interface {{.TSName}} {
