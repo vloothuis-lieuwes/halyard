@@ -13,10 +13,16 @@ defmodule Halyard.PlugTest do
     @impl true
     def shell(_conn), do: {:ok, %Shell{halyard: "2.0", title: "T"}}
 
+    # Tells the test after the data is read, so a test that changes the
+    # agent after {:page, ...} never races the read.
     @impl true
     def page(conn, path, caps) do
+      result = read(conn, path)
       if test = conn.assigns[:test], do: send(test, {:page, path, caps})
+      result
+    end
 
+    defp read(conn, path) do
       case path do
         "/missing" -> {:error, :not_found}
         "/secret" -> {:error, :forbidden}
