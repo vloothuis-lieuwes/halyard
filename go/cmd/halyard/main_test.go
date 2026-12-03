@@ -68,4 +68,18 @@ func TestGenCheck(t *testing.T) {
 	if code := run([]string{"gen", "-go", goFile, m}, &out, &errOut); code != 2 {
 		t.Fatalf("gen without package: %d", code)
 	}
+	exFile := filepath.Join(dir, "d.ex")
+	if code := run([]string{"gen", "-ex", exFile, m}, &out, &errOut); code != 2 {
+		t.Fatalf("gen without module: %d", code)
+	}
+	if code := run([]string{"gen", "-ex", exFile, "-ex-module", "D", m}, &out, &errOut); code != 0 {
+		t.Fatalf("gen ex: %d %q", code, errOut.String())
+	}
+	if code := run([]string{"gen", "-ex", exFile, "-ex-module", "D", "-check", m}, &out, &errOut); code != 0 {
+		t.Fatalf("check ex: %d", code)
+	}
+	ex, _ := os.ReadFile(exFile)
+	if !strings.Contains(string(ex), "defmodule D.XV1 do") {
+		t.Fatalf("ex: %s", ex)
+	}
 }

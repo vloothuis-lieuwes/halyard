@@ -14,6 +14,7 @@ import (
 
 type genFlags struct {
 	goOut, pkg, tsOut, tsImport string
+	exOut, exModule             string
 	check                       bool
 }
 
@@ -25,8 +26,11 @@ func runGen(args []string, stderr io.Writer) int {
 	fs.StringVar(&f.pkg, "package", "", "Go package `NAME`")
 	fs.StringVar(&f.tsOut, "ts", "", "write TypeScript code to `FILE`")
 	fs.StringVar(&f.tsImport, "ts-import", "@sourcehaven/halyard", "module `PATH` of the halyard TypeScript runtime")
+	fs.StringVar(&f.exOut, "ex", "", "write Elixir code to `FILE`")
+	fs.StringVar(&f.exModule, "ex-module", "", "Elixir root module `NAME`")
 	fs.BoolVar(&f.check, "check", false, "fail when a file differs from the generated code instead of writing it")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "") || (f.goOut != "" && f.pkg == "") {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.exOut == "") ||
+		(f.goOut != "" && f.pkg == "") || (f.exOut != "" && f.exModule == "") {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -50,6 +54,10 @@ func generate(path string, f genFlags) error {
 	if f.tsOut != "" {
 		code, err := gen.TS(m, f.tsImport)
 		errs = append(errs, emit(f.tsOut, code, err, f.check))
+	}
+	if f.exOut != "" {
+		code, err := gen.Elixir(m, f.exModule)
+		errs = append(errs, emit(f.exOut, code, err, f.check))
 	}
 	return errors.Join(errs...)
 }
