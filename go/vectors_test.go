@@ -50,6 +50,9 @@ type vectorCase struct {
 	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
 	Path      string            `json:"path"`
+	Shell     *Shell            `json:"shell"`
+	Source    string            `json:"source"`
+	Text      string            `json:"text"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -238,6 +241,28 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
+	case "side_path":
+		if s := SidePath(c.Page, c.Shell); s != "" {
+			got = s
+		}
+	case "side_navigate":
+		got = SideNavigate(c.Stack, c.Nav)
+	case "caps_fallback", "caps_fallback_shell":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Op == "caps_fallback" {
+			got = CapsFallbackPage(c.Page, caps)
+		} else {
+			got = CapsFallbackShell(c.Shell, caps)
+		}
+	case "relation_path":
+		if s, ok := RelationPath(c.Source, c.Text); ok {
+			got = s
+		}
+	case "check":
+		t.Skip("run by package server")
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

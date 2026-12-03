@@ -991,6 +991,156 @@ def query_vectors():
     ]})
 
 
+def side_vectors():
+    sp = lambda name, side, shell, expect: {
+        "name": name, "op": "side_path",
+        "page": page("/x", [], [], **({} if side is None else {"side": side})),
+        "shell": dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if shell is None else {"side": shell})),
+        "expect": expect}
+    S = lambda *ps: [{"path": x} if isinstance(x, str) else {"path": x[0], "intent": x[1]} for x in ps]
+    n = lambda name, stack, nav, expect: {"name": name, "op": "side_navigate", "stack": stack, "nav": nav,
+                                          "home": "/home", "expect": expect}
+    write("side", {"name": "side", "description": "The side page: which path a screen uses, and navigation from the side page (spec 10.2).", "cases": [
+        sp("the page's side wins", "/s/x/_side", "/_side", "/s/x/_side"),
+        sp("the shell's side is the default", None, "/_side", "/_side"),
+        sp("an empty side is absent", "", "/_side", "/_side"),
+        sp("no side anywhere", None, None, None),
+        sp("a page side with two slashes is dropped", "//evil.example/x", "/_side", None),
+        sp("a page side with a scheme is dropped", "https://evil.example/", None, None),
+        sp("a relative shell side is dropped", None, "side", None),
+        sp("a control character is dropped", "/s/\n/x", "/_side", None),
+        n("to replaces the whole stack", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
+        n("intent is ignored", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
+        n("replace intent is ignored too", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
+        n("to the current path still resets", S("/a", "/b"), {"to": "/b"}, S("/b")),
+        n("dismiss has no effect", S("/a", "/b"), {"dismiss": True}, S("/a", "/b")),
+        n("dismiss until has no effect", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b")),
+        n("dismiss with to only opens to", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c")),
+        n("an empty stack gets to", [], {"to": "/c"}, S("/c")),
+        n("no navigation", S("/a"), {}, S("/a")),
+        n("a bad to is ignored", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
+        n("a tab in to is ignored", S("/a"), {"to": "/\t/evil.example"}, S("/a")),
+    ]})
+
+
+def check_vectors():
+    blocks = [card("A", "Alpha", "c1"), card("B", "Beta", "c1"), card("C", "Gamma", "c2")]
+    p = page("/list", blocks, [lane("lane:all", "All", "A", "C")])
+    p["actions"] = [
+        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "archive", "label": "Archive", "scope": {"level": "block"}, "submit": True},
+        {"id": "tag", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True,
+         "form": [{"name": "tag", "label": "Tag", "type": "text"}]},
+        {"id": "peek", "label": "Peek", "scope": {"level": "block"}, "to": "/item/{id}", "many": True},
+        {"id": "export", "label": "Export", "scope": {"level": "page"}, "submit": True, "many": True},
+        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "many": True},
+    ]
+    p["classes"] = {"c1": {"actions": ["close", "archive", "tag"], "edit": ["priority"]}, "c2": {"actions": ["archive"]}}
+    big = page("/big", [card("b%d" % i, "B%d" % i, "c1") for i in range(500)], [])
+    big["actions"] = p["actions"][:1]
+    big["classes"] = {"c1": {"actions": ["close"]}}
+    opt = page("/list", [card("A", "Alpha", "c1", [("status", "Status", "open")])], [])
+    opt["actions"] = [{"id": "done", "label": "Done", "scope": {"level": "block"}, "submit": True, "many": True, "optimistic": "set"}]
+    opt["classes"] = {"c1": {"actions": ["done"]}}
+    opt_done = copy.deepcopy(opt)
+    opt_done["blocks"][0]["props"]["fields"][0]["value"] = "done"
+    sub = lambda **kw: dict({"path": "/list", "position": "p1"}, **kw)
+    c = lambda name, s, expect, pg=None: {"name": name, "op": "check", "page": pg or p, "submit": s, "expect": expect}
+    ok = lambda a: {"action": a}
+    unk = lambda subj=None: dict({"code": "unknown_action"}, **({"subject": subj} if subj else {}))
+    inv = {"code": "invalid"}
+    write("check", {"name": "check", "description": "Re-resolving a submit on the server, with bulk subjects (spec 7.1, 6.8).", "cases": [
+        c("one subject", sub(action="close", subject="A"), ok("close")),
+        c("a bulk action for one subject", sub(action="close", subject="B"), ok("close")),
+        c("subjects", sub(action="close", subjects=["A", "B"]), ok("close")),
+        c("subjects with values", sub(action="tag", subjects=["B", "A"], values={"tag": "x"}), ok("tag")),
+        c("one subject in subjects", sub(action="close", subjects=["A"]), ok("close")),
+        c("a subject outside the scope is named", sub(action="close", subjects=["A", "C"]), unk("C")),
+        c("an unknown subject is named", sub(action="close", subjects=["A", "Z"]), unk("Z")),
+        c("a markup id is not a block", sub(action="close", subjects=["lane:all"]), unk("lane:all")),
+        c("an action without many", sub(action="archive", subjects=["A", "B"]), unk("A")),
+        c("a navigation action is not a bulk action", sub(action="peek", subjects=["A"]), unk("A")),
+        c("many on a page action has no effect", sub(action="export", subjects=["A"]), unk("A")),
+        c("many on a field action has no effect", sub(action="prio", subjects=["A"]), unk("A")),
+        c("an unknown action", sub(action="nope", subjects=["A"]), unk("A")),
+        c("duplicates are invalid", sub(action="close", subjects=["A", "B", "A"]), inv),
+        c("an empty id is invalid", sub(action="close", subjects=["A", ""]), inv),
+        c("subjects and subject are invalid", sub(action="close", subject="A", subjects=["B"]), inv),
+        c("subjects and field are invalid", sub(action="close", field="priority", subjects=["A"]), inv),
+        c("subjects and target are invalid", sub(action="close", target="lane:all", subjects=["A"]), inv),
+        c("subjects and preconditions are invalid", sub(action="close", subjects=["A"], preconditions={"status": "s1"}), inv),
+        c("more than 500 is invalid", sub(action="close", subjects=["b%d" % i for i in range(501)]), inv),
+        c("500 is allowed", dict(sub(action="close", subjects=["b%d" % i for i in range(500)]), path="/big"), ok("close"), big),
+        c("an empty list is absent", sub(action="close", subjects=[]), unk()),
+        c("one subject outside the scope", sub(action="close", subject="C"), unk("C")),
+        {"name": "a bulk submit applies no optimistic change", "op": "optimistic", "page": opt,
+         "submit": sub(action="done", subjects=["A"], values={"status": "done"}), "expect": None},
+        {"name": "the same action for one subject does", "op": "optimistic", "page": opt,
+         "submit": sub(action="done", subject="A", values={"status": "done"}), "expect": opt_done},
+    ]})
+
+
+def fallback_vectors():
+    acts = [
+        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "single", "label": "Single", "scope": {"level": "block"}, "submit": True},
+        {"id": "attach", "label": "Attach", "scope": {"level": "page"}, "submit": True,
+         "form": [{"name": "note", "label": "Note", "type": "text"}, {"name": "file", "label": "File", "type": "file"}]},
+        {"id": "link", "label": "Link", "scope": {"level": "page"}, "submit": True,
+         "form": [{"name": "to", "label": "Project", "type": "relation", "source": "/projects"},
+                  {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
+        {"id": "new", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
+    ]
+    p = page("/list", [card("A", "Alpha")], [], side="/s/x/_side", actions=acts)
+    def strip(side=False, many=False, upload=False, nav=False):
+        q = copy.deepcopy(p)
+        if not side:
+            del q["side"]
+        out = []
+        for a in q["actions"]:
+            if not many and a.get("many"):
+                continue
+            if not upload and any(i["type"] == "file" for i in a.get("form", [])):
+                continue
+            if not nav:
+                a.pop("intent", None)
+            out.append(a)
+        q["actions"] = out
+        return q
+    c = lambda name, caps, expect: {"name": name, "op": "caps_fallback", "page": p, "caps": caps, "expect": expect}
+    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "side": "/_side"}
+    plain = {k: v for k, v in shell.items() if k != "side"}
+    cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
+    write("fallback", {"name": "fallback", "description": "What a server leaves out for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
+        c("baseline only", "", strip()),
+        c("side@1 keeps side", "side@1", strip(side=True)),
+        c("many@1 keeps bulk actions", "many@1", strip(many=True)),
+        c("upload@1 keeps file inputs", "upload@1", strip(upload=True)),
+        c("nav@1 keeps intents", "nav@1", strip(nav=True)),
+        c("all caps keep everything", "many@1,nav@1,side@1,upload@1", p),
+        cs("the shell without side@1", "", plain),
+        cs("the shell with side@1", "side@1", shell),
+        cs("other caps do not keep side", "nav@1,many@1", plain),
+    ]})
+
+
+def relation_vectors():
+    r = lambda name, source, text, expect: {"name": name, "op": "relation_path", "source": source, "text": text, "expect": expect}
+    write("relation", {"name": "relation", "description": "The path a relation input fetches its choices from (spec 6.5.2).", "cases": [
+        r("text becomes q", "/people", "ann", "/people?q=ann"),
+        r("a query in source is kept", "/people?team=7", "ann b", "/people?team=7&q=ann%20b"),
+        r("empty text adds nothing", "/people", "", "/people"),
+        r("text is percent-encoded", "/p", "é&=?#", "/p?q=%C3%A9%26%3D%3F%23"),
+        r("a source with two slashes is ignored", "//evil.example/p", "a", None),
+        r("a relative source is ignored", "people", "a", None),
+        r("an empty source is ignored", "", "a", None),
+        r("a source with # is ignored", "/p#x", "a", None),
+        r("a control character in source is ignored", "/p\t", "a", None),
+        r("a path over 2048 bytes is ignored", "/p", "a" * 2044, None),
+        r("a path of 2048 bytes is allowed", "/p", "a" * 2043, "/p?q=" + "a" * 2043),
+    ]})
+
+
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
@@ -999,6 +1149,10 @@ if __name__ == "__main__":
     sse_vectors()
     stream_vectors()
     nav_vectors()
+    side_vectors()
+    check_vectors()
+    fallback_vectors()
+    relation_vectors()
     tree_vectors()
     validate_vectors()
     outline_vectors()

@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 
@@ -95,7 +98,63 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 // Shell fetches the shell.
 func (c *Client) Shell(ctx context.Context) (*halyard.Shell, error) {
 	var s halyard.Shell
-	return &s, c.do(ctx, http.MethodGet, "/shell", nil, &s)
+	path := "/shell"
+	if q := c.query(url.Values{}); q != "" {
+		path += "?" + q
+	}
+	return &s, c.do(ctx, http.MethodGet, path, nil, &s)
+}
+
+// Upload sends one file for a file input (spec 11.1) and returns its
+// upload id, the value to submit. name is the file name the server sees.
+func (c *Client) Upload(ctx context.Context, name, contentType string, body io.Reader) (string, error) {
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		h := textproto.MIMEHeader{}
+		h.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": halyard.UploadPart, "filename": name}))
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
+		h.Set("Content-Type", contentType)
+		part, err := mw.CreatePart(h)
+		if err == nil {
+			_, err = io.Copy(part, body)
+		}
+		if err == nil {
+			err = mw.Close()
+		}
+		pw.CloseWithError(err)
+	}()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/upload", pr)
+	if err != nil {
+		pr.Close()
+		return "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set(halyard.UploadHeader, "1")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		pe := &ProblemError{Status: res.StatusCode}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
+		return "", pe
+	}
+	var up halyard.Upload
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&up); err != nil {
+		return "", err
+	}
+	if up.ID == "" {
+		return "", errors.New("halyard client: upload answer has no id")
+	}
+	return up.ID, nil
 }
 
 // Catalog fetches the catalog: every type the server knows.
