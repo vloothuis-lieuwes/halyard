@@ -29,6 +29,7 @@ defmodule Halyard.PlugTest do
         "/boom" -> {:error, :db_down}
         "/raise" -> raise "secret detail"
         "/bad" -> {:ok, page("1", "nope@1")}
+        "/badprops" -> {:ok, bad_props()}
         "/reload" -> {:error, :reload}
         "/nav" -> {:ok, nav_page()}
         live when live in ["/live", "/race"] -> Agent.get(conn.assigns.agent, & &1)
@@ -61,6 +62,11 @@ defmodule Halyard.PlugTest do
         "nav" -> {:ok, nav_outcome(s)}
         "raise" -> raise "secret detail"
       end
+    end
+
+    def bad_props do
+      p = page("1", "entry@1")
+      %{p | blocks: [%Block{id: "a", type: "entry@1", props: %{"nope" => 1}}]}
     end
 
     def nav_page do
@@ -180,14 +186,29 @@ defmodule Halyard.PlugTest do
   end
 
   test "validate answers a generic 500 and logs the problems" do
-    assert get("/page?path=/bad") |> assert_json(200) =~ "nope@1"
+    assert get("/page?path=/badprops") |> assert_json(200) =~ "nope"
 
     log =
       capture_log(fn ->
-        assert get("/page?path=/bad", opts(validate: true)) |> assert_json(500) == @failed
+        assert get("/page?path=/badprops", opts(validate: true)) |> assert_json(500) == @failed
       end)
 
-    assert log =~ ~s(block a: block "nope@1" is not in the catalog)
+    assert log =~ ~s(block a: prop "nope" is not declared by entry@1)
+  end
+
+  test "a type outside the catalog takes the last resort; validate fails it" do
+    log =
+      capture_log(fn ->
+        body = get("/page?path=/bad") |> assert_json(200)
+        assert body =~ ~s("type":"entry@1")
+        refute body =~ "nope@1"
+      end)
+
+    assert log =~ ~s(fallback id="a" from="nope@1" to="" reason=no_route)
+
+    capture_log(fn ->
+      assert get("/page?path=/bad", opts(validate: true)) |> assert_json(500) == @failed
+    end)
   end
 
   test "submit" do
@@ -305,11 +326,11 @@ defmodule Halyard.PlugTest do
   test "frame checks fail a submit with validate" do
     log =
       capture_log(fn ->
-        assert post("/submit", ~s({"path":"/bad","action":"store"}), opts(validate: true))
+        assert post("/submit", ~s({"path":"/badprops","action":"store"}), opts(validate: true))
                |> assert_json(500) == @failed
       end)
 
-    assert log =~ "nope@1"
+    assert log =~ ~s(prop "nope" is not declared)
   end
 
   test "unknown routes and methods" do

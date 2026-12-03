@@ -3,6 +3,7 @@ export * from "./typename.js";
 export * from "./caps.js";
 export * from "./manifest.js";
 export * from "./decor.js";
+export * from "./fallback.js";
 export * as baseline from "./baseline.gen.js";
 export type { Field, EntryV1 } from "./baseline.gen.js";
 export * from "./tree.js";

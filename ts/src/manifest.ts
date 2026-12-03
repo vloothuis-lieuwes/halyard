@@ -30,6 +30,34 @@ export interface TypeDef {
   links?: string[];
   /** Decorations only: `block`, `markup` and type names. Absent: every block and markup. */
   appliesTo?: string[];
+  /**
+   * Block types, markup kinds and link kinds only: how the type becomes an
+   * older type, most preferred first (spec/manifest.md 6). Clients ignore it.
+   */
+  fallback?: FallbackEntry[];
+}
+
+/** One entry of a type's fallback list (spec/manifest.md 6.1). */
+export interface FallbackEntry {
+  to: string;
+  label?: FallbackExpr;
+  props?: Record<string, FallbackExpr>;
+  doc?: string;
+}
+
+/**
+ * A fallback expression (spec/manifest.md 6.2). Exactly one of `value`,
+ * `from`, `template`, `each` and `object` is set.
+ */
+export interface FallbackExpr {
+  value?: unknown;
+  from?: string;
+  map?: Record<string, unknown>;
+  else?: unknown;
+  template?: string;
+  each?: string;
+  to?: FallbackExpr;
+  object?: Record<string, FallbackExpr>;
 }
 
 /** A vocabulary manifest (spec/manifest.md 2). */
@@ -74,7 +102,11 @@ export type PropTypes = (blockType: string) => Record<string, string> | null;
 /** The manifest type of a field list (spec 6.7). */
 export const FIELD_LIST = "list<halyard.field>";
 
+/** The most entries a type's fallback list may have (spec/manifest.md 6.1). */
+export const MAX_FALLBACK_ENTRIES = 8;
+
 const KINDS: readonly Kind[] = ["block", "markup", "link", "lens", "decoration"];
+const FALLBACK_KINDS: readonly Kind[] = ["block", "markup", "link"];
 const KIND_MAP = { block: "blocks", markup: "markup", link: "links", lens: "lenses", decoration: "decorations" } as const;
 const SCALARS = new Set(["string", "integer", "number", "boolean", "enum"]);
 const MAX_SAFE = 2 ** 53;
@@ -232,13 +264,19 @@ interface Owned {
 
 /**
  * The manifests a client uses, the baseline first (spec/manifest.md 3). It
- * trusts the manifests: `halyard gen` and the server check them.
+ * trusts each manifest on its own: `halyard gen` and the server check them.
+ * It checks what spans the set: names given twice and fallback targets.
  */
 export class Catalog {
   readonly manifests: readonly Manifest[];
   private readonly owner = new Map<string, Owned>();
 
-  /** Builds a catalog of the baseline and ms. Throws on a vocabulary or type name given twice. */
+  /**
+   * Builds a catalog of the baseline and ms. Throws on a vocabulary or type
+   * name given twice, and on a fallback whose target is not in the set, is
+   * of another kind, or does not fit the target's members, and on a
+   * fallback cycle (spec/manifest.md 6.1).
+   */
   constructor(ms: readonly Manifest[] = []) {
     const all = [baselineManifest, ...ms.filter((m) => m.vocabulary !== baselineManifest.vocabulary)];
     const vocabularies = new Set<string>();
@@ -248,6 +286,55 @@ export class Catalog {
       for (const ref of typeRefs(m)) this.add(m, ref);
     }
     this.manifests = all;
+    this.checkFallbacks();
+  }
+
+  private checkFallbacks(): void {
+    for (const m of this.manifests) {
+      for (const k of FALLBACK_KINDS) {
+        const types = typesOf(m, k);
+        for (const name of Object.keys(types).sort()) {
+          const list = types[name]!.fallback ?? [];
+          if (list.length > MAX_FALLBACK_ENTRIES) {
+            throw new Error(`halyard: ${k} ${name}: fallback has more than ${MAX_FALLBACK_ENTRIES} entries`);
+          }
+          for (const f of list) this.checkFallback(k, name, f);
+        }
+      }
+    }
+    for (const ref of this.types()) {
+      if (this.cyclic(ref.name, new Set())) throw new Error(`halyard: ${ref.kind} ${ref.name}: fallback cycle`);
+    }
+  }
+
+  private checkFallback(k: Kind, name: string, f: FallbackEntry): void {
+    const where = `halyard: ${k} ${name}: fallback to ${f.to}`;
+    const o = this.owner.get(f.to);
+    if (!o) throw new Error(`${where}: target is not in the set`);
+    if (o.kind !== k) throw new Error(`${where}: target is a ${o.kind}`);
+    const given = f.props ?? {};
+    const members = o.t.props ?? {};
+    for (const p of Object.keys(given).sort()) {
+      if (!Object.hasOwn(members, p)) throw new Error(`${where}: ${p} is not a member of the target`);
+    }
+    for (const p of Object.keys(members).sort()) {
+      if (members[p]!.role === "core" && (!Object.hasOwn(given, p) || given[p] == null)) throw new Error(`${where}: core member ${p} is not given`);
+    }
+  }
+
+  private cyclic(name: string, path: Set<string>): boolean {
+    if (path.has(name)) return true;
+    const o = this.owner.get(name);
+    if (!o) return false;
+    path.add(name);
+    const found = (o.t.fallback ?? []).some((f) => this.cyclic(f.to, path));
+    path.delete(name);
+    return found;
+  }
+
+  /** The fallback entries of the type named name: empty when it has none or is not in the catalog. */
+  fallbackOf(name: string): readonly FallbackEntry[] {
+    return this.owner.get(canonical(name))?.t.fallback ?? [];
   }
 
   private add(m: Manifest, ref: TypeRef): void {

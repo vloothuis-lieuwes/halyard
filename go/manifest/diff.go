@@ -94,6 +94,9 @@ func (d *differ) types(k Kind) {
 			d.members(subject, o.Props, n.Props, o.Reserved, n.Reserved)
 			d.lensLists(subject, o, n)
 			d.appliesTo(subject, o, n)
+			if !sameJSONValue(o.Fallback, n.Fallback) {
+				d.add(false, subject, "", "fallback changed")
+			}
 		}
 	}
 }
@@ -264,4 +267,10 @@ func unionKeys[V any](a, b map[string]V) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+func sameJSONValue(a, b any) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return string(x) == string(y)
 }
