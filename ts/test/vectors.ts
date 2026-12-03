@@ -18,6 +18,8 @@ export interface VectorCase {
   pending?: Submit[];
   chunks?: string[];
   status?: number;
+  values?: Record<string, unknown>;
+  path?: string;
   manifests?: Manifest[];
   kind?: string;
   type?: string;

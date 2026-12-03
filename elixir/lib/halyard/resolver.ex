@@ -5,7 +5,7 @@ defmodule Halyard.Resolver do
   page order.
   """
 
-  alias Halyard.{Action, Block, Class, InvalidPage, Markup, Page, Tree, TypeName}
+  alias Halyard.{Action, Block, Class, InvalidPage, Markup, Page, Query, Tree, TypeName}
   alias Halyard.Tree.Node
 
   defstruct page: nil, root: nil, parent: %{}, blocks: %{}, markup: %{}
@@ -71,7 +71,13 @@ defmodule Halyard.Resolver do
   defp class_has?(%Class{} = c, key, x), do: x in Map.fetch!(c, key)
 
   defp usable?(_r, %Action{to: ""}, _subject, _target), do: true
-  defp usable?(r, a, subject, target), do: match?({:ok, _}, fill(r, a, subject, target))
+
+  defp usable?(r, a, subject, target) do
+    case fill(r, a, subject, target) do
+      {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
+      :error -> false
+    end
+  end
 
   @doc "Returns the page-level actions."
   @spec page_actions(t()) :: [Action.t()]
@@ -119,7 +125,9 @@ defmodule Halyard.Resolver do
     do: drop_targets_of(r, a, b) != []
 
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drag"}} = a, b, cls),
-    do: match_block(r, a.scope.target, b) and class_has?(cls, :actions, a.id)
+    do:
+      match_block(r, a.scope.target, b) and class_has?(cls, :actions, a.id) and
+        not Query.query_form?(a)
 
   defp block_action?(_r, _a, _b, _cls), do: false
 
@@ -152,7 +160,7 @@ defmodule Halyard.Resolver do
             m != nil,
             match_markup(r, a.scope.target, m),
             "*" in cls.drop or m.id in cls.drop,
-            a.to == "" or match?({:ok, _}, fill(r, a, b.id, m.id)),
+            usable?(r, a, b.id, m.id),
             do: m.id
     end
   end
@@ -199,6 +207,56 @@ defmodule Halyard.Resolver do
       end)
 
     if ok, do: {:ok, IO.iodata_to_binary(out)}, else: :error
+  end
+
+  @doc """
+  Builds the path a query form opens (spec 6.5.1). `values` holds what
+  the user entered by input name. A name absent from `values` takes the
+  input's initial value; `nil` clears it. Returns `:error` when the action
+  is not a query form, its `to` cannot be filled, or a form or value breaks
+  the rules of spec 6.5.1. It does not check that the action applies to
+  `subject`: take the action from the action lists.
+  """
+  @spec query(t(), Action.t(), String.t(), String.t(), %{optional(String.t()) => term()}) ::
+          {:ok, String.t()} | :error | {:error, :required | :too_long}
+  def query(%__MODULE__{} = r, %Action{} = a, subject, target, values) do
+    with true <- Query.query_form?(a),
+         {:ok, filled} <- fill(r, a, subject, target),
+         true <- Query.ok?(a, filled),
+         {:ok, pairs, missing} <- pairs(a.form, values) do
+      path =
+        cond do
+          pairs == [] -> filled
+          String.contains?(filled, "?") -> filled <> "&" <> Enum.join(pairs, "&")
+          true -> filled <> "?" <> Enum.join(pairs, "&")
+        end
+
+      cond do
+        missing -> {:error, :required}
+        byte_size(path) > Query.max_path() -> {:error, :too_long}
+        true -> {:ok, path}
+      end
+    else
+      _ -> :error
+    end
+  end
+
+  defp pairs(form, values) do
+    form
+    |> Enum.reduce_while({:ok, [], false}, fn input, {:ok, acc, missing} ->
+      case Query.values(input.type, Map.get(values, input.name, input.value)) do
+        {:ok, vs} ->
+          acc = Enum.reduce(vs, acc, &[escape(input.name) <> "=" <> escape(&1) | &2])
+          {:cont, {:ok, acc, missing or (input.required and vs == [])}}
+
+        :error ->
+          {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, acc, missing} -> {:ok, Enum.reverse(acc), missing}
+      :error -> :error
+    end
   end
 
   defp placeholder(_r, "id", subject, _target), do: subject

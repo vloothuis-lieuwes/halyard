@@ -1,7 +1,7 @@
 # Halyard for Elixir: design
 
 This document describes the Elixir package `halyard` before it is built. It
-follows `spec/core.md` 2.0 and `spec/manifest.md` 1. The Go packages in
+follows `spec/core.md` 2.1 and `spec/manifest.md` 1. The Go packages in
 `go/` are the reference behaviour. Where this package differs from Go, the
 difference is listed in section 7.
 
@@ -50,7 +50,8 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Input`, `Choice`, `Class`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`, `NavItem`, `Decoration` | Wire structs. Each has `from_map/1` and `to_map/1` and implements `JSON.Encoder`. | `types.go` |
 | `Halyard.Wire` | The shared field codec behind the structs. Internal. | `encoding/json` tags |
 | `Halyard.Tree` | `build/1`, `validate/1`, `flatten/1`, `find/2`. `Halyard.Tree.Node`. `Halyard.InvalidPage`. | `tree.go` |
-| `Halyard.Resolver` | `new/1`, `page_actions/1`, `markup_actions/2`, `block_actions/2`, `field_actions/3`, `drop_targets/3`, `drop_action/3`, `fill/4`, `preconditions/3`, `escape/1`. | `actions.go` |
+| `Halyard.Resolver` | `new/1`, `page_actions/1`, `markup_actions/2`, `block_actions/2`, `field_actions/3`, `drop_targets/3`, `drop_action/3`, `fill/4`, `query/5`, `preconditions/3`, `escape/1`. | `actions.go` |
+| `Halyard.Query` | `query_form?/1`, `values/2`, `parse/1` (also `Halyard.parse_query/1`), `max_path/0`. | `query.go` |
 | `Halyard.Frames` | `apply_frame/2`, `diff/2`. | `frame.go` |
 | `Halyard.Optimistic` | `move/3`, `set/5`, `optimistic/3`, `display/3`. | `frame.go` |
 | `Halyard.Outline` | `render/1`. | `frame.go` |
@@ -190,6 +191,9 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | A shared cache serves one user's page to another. | Every answer carries `Cache-Control: no-store`. |
 | Caps change which data a user sees. | The provider gets the caps only to choose types. The behaviour docs say to authorize before mapping to types. |
 | A placeholder value changes the shape of a path. | `Halyard.Resolver.fill/4` percent-encodes every byte outside the unreserved set and refuses `.` and `..`. |
+| A query form value changes the shape of a path. | `Halyard.Resolver.query/5` percent-encodes names and values with the same rule. |
+| A long `path` costs memory or CPU in the provider. | The page and stream endpoints refuse a `path` over 2048 bytes with 400 and a fixed body. |
+| A provider reads repeated query names wrongly. | `Halyard.parse_query/1` keeps every pair in order. `Plug.Conn.Query.decode/1` keeps only the last. |
 
 Authentication is out of scope, as in Go. The provider reads the token from
 the conn and uses it for every read and write.

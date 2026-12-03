@@ -1,7 +1,7 @@
 import { parseTypeName } from "./typename.js";
 
 /** Core version this package implements. */
-export const VERSION = "2.0";
+export const VERSION = "2.1";
 
 /** The data of a type, as its manifest declares. The core reads no key inside it. */
 export type Props = Record<string, unknown>;

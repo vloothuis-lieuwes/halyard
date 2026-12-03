@@ -32,6 +32,7 @@ if Code.ensure_loaded?(Plug) do
     alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit}
 
     @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
+    @long_path %Problem{code: "invalid", detail: "Path too long."}
     @bad_submit %Problem{code: "invalid", detail: "Malformed submit."}
     @not_found %Problem{code: "not_found", detail: "No such page."}
     @forbidden %Problem{code: "forbidden", detail: "You do not have access to this page."}
@@ -111,7 +112,8 @@ if Code.ensure_loaded?(Plug) do
     defp handle(:page, conn, o) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
-           {:ok, %Page{} = p} <- call_provider(o, :page, [conn, param(q, "path"), caps]),
+           {:ok, path} <- path(q),
+           {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
            :ok <- check(o, &Server.check_page(&1, caps, p)) do
         json(conn, 200, p)
       else
@@ -141,7 +143,7 @@ if Code.ensure_loaded?(Plug) do
     defp handle(:stream, conn, o) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
-           path = param(q, "path"),
+           {:ok, path} <- path(q),
            position = param(q, "position"),
            {:ok, %Page{} = last} <- first_page(conn, o, path, caps, position),
            :ok <- check(o, &Server.check_page(&1, caps, last)),
@@ -353,6 +355,11 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    defp path(q) do
+      path = param(q, "path")
+      if byte_size(path) > Halyard.Query.max_path(), do: {:error, :long_path}, else: {:ok, path}
+    end
+
     defp caps(q) do
       case for({"caps", v} <- q, do: v) do
         [] -> Caps.parse("")
@@ -372,7 +379,8 @@ if Code.ensure_loaded?(Plug) do
 
     defp decode_submit(data, conn) do
       case Halyard.decode(Submit, data) do
-        {:ok, %Submit{path: path, action: action} = s} when path != "" and action != "" ->
+        {:ok, %Submit{path: path, action: action} = s}
+        when path != "" and action != "" and byte_size(path) <= 2048 ->
           {:ok, s, conn}
 
         _ ->
@@ -385,6 +393,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp fail(conn, {:error, :bad_caps}), do: json(conn, 400, @bad_caps)
     defp fail(conn, {:error, :bad_submit}), do: json(conn, 400, @bad_submit)
+    defp fail(conn, {:error, :long_path}), do: json(conn, 400, @long_path)
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 

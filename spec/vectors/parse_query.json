@@ -1,0 +1,195 @@
+{
+  "name": "parse_query",
+  "description": "Reading the query of a path (spec 6.5.1).",
+  "cases": [
+    {
+      "name": "pairs in order, repeated names kept",
+      "op": "parse_query",
+      "path": "/search?q=login%20bug&status=open&status=blocked",
+      "expect": [
+        [
+          "q",
+          "login bug"
+        ],
+        [
+          "status",
+          "open"
+        ],
+        [
+          "status",
+          "blocked"
+        ]
+      ]
+    },
+    {
+      "name": "no query",
+      "op": "parse_query",
+      "path": "/board",
+      "expect": []
+    },
+    {
+      "name": "empty query",
+      "op": "parse_query",
+      "path": "/board?",
+      "expect": []
+    },
+    {
+      "name": "empty parts are skipped",
+      "op": "parse_query",
+      "path": "/b?a=1&&b=2&",
+      "expect": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "b",
+          "2"
+        ]
+      ]
+    },
+    {
+      "name": "a name without = has an empty value",
+      "op": "parse_query",
+      "path": "/b?a",
+      "expect": [
+        [
+          "a",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "an empty name",
+      "op": "parse_query",
+      "path": "/b?=v",
+      "expect": [
+        [
+          "",
+          "v"
+        ]
+      ]
+    },
+    {
+      "name": "only the first = splits",
+      "op": "parse_query",
+      "path": "/b?a=1=2",
+      "expect": [
+        [
+          "a",
+          "1=2"
+        ]
+      ]
+    },
+    {
+      "name": "plus is a space",
+      "op": "parse_query",
+      "path": "/b?a=x+y",
+      "expect": [
+        [
+          "a",
+          "x y"
+        ]
+      ]
+    },
+    {
+      "name": "an encoded plus is a plus",
+      "op": "parse_query",
+      "path": "/b?a=%2B",
+      "expect": [
+        [
+          "a",
+          "+"
+        ]
+      ]
+    },
+    {
+      "name": "a bad escape drops the pair",
+      "op": "parse_query",
+      "path": "/b?a=%zz&b=1&c=%4",
+      "expect": [
+        [
+          "b",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "invalid UTF-8 drops the pair",
+      "op": "parse_query",
+      "path": "/b?a=%C3&b=1",
+      "expect": [
+        [
+          "b",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "a semicolon is data",
+      "op": "parse_query",
+      "path": "/b?a;b=1",
+      "expect": [
+        [
+          "a;b",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "only the first ? starts the query",
+      "op": "parse_query",
+      "path": "/b?x=1?y=2",
+      "expect": [
+        [
+          "x",
+          "1?y=2"
+        ]
+      ]
+    },
+    {
+      "name": "an encoded ? in the path is not a query",
+      "op": "parse_query",
+      "path": "/item/%3F?a=1",
+      "expect": [
+        [
+          "a",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "a # is data",
+      "op": "parse_query",
+      "path": "/b?a=1#f",
+      "expect": [
+        [
+          "a",
+          "1#f"
+        ]
+      ]
+    },
+    {
+      "name": "non-ASCII",
+      "op": "parse_query",
+      "path": "/b?q=%C3%A9",
+      "expect": [
+        [
+          "q",
+          "é"
+        ]
+      ]
+    },
+    {
+      "name": "lower-case hex",
+      "op": "parse_query",
+      "path": "/b?q=%c3%a9",
+      "expect": [
+        [
+          "q",
+          "é"
+        ]
+      ]
+    }
+  ]
+}

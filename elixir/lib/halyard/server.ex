@@ -52,7 +52,8 @@ defmodule Halyard.Server do
   problem, for logs only: an invalid page, a type outside the caps and the
   baseline, a type not in the catalog, an undeclared prop, and any decoding
   problem. Decorations are checked the same way, and also fail when they
-  do not apply to their item.
+  do not apply to their item. A query form on a gesture, or one whose input
+  name is already a query key in its `to`, is reported too (spec 6.5.1).
   """
   @spec check_page(Catalog.t(), Caps.t(), Page.t()) :: [String.t()]
   def check_page(%Catalog{} = cat, %Caps{} = caps, %Page{} = p) do
@@ -70,7 +71,52 @@ defmodule Halyard.Server do
       end
 
     links = Enum.flat_map(p.links, &item(cat, caps, :link, "link " <> &1.id, &1.kind, &1.props))
-    invalid ++ lens ++ blocks(cat, caps, p.blocks) ++ markup(cat, caps, p.markup) ++ links
+
+    invalid ++
+      lens ++
+      blocks(cat, caps, p.blocks) ++
+      markup(cat, caps, p.markup) ++ links ++ Enum.flat_map(p.actions, &query_form/1)
+  end
+
+  defp query_form(%Action{} = a) do
+    cond do
+      not Halyard.Query.query_form?(a) ->
+        []
+
+      a.scope.level == "gesture" ->
+        ["action #{a.id}: a query form on a gesture"]
+
+      true ->
+        at = "action #{a.id}: "
+        hash = if String.contains?(a.to, "#"), do: [at <> "a query form with # in to"], else: []
+
+        {inputs, _} =
+          Enum.flat_map_reduce(a.form, MapSet.new(), fn input, seen ->
+            name =
+              cond do
+                input.name == "" -> [at <> "an input without a name"]
+                input.name in seen -> [at <> "input #{q(input.name)} is used twice"]
+                true -> []
+              end
+
+            shape =
+              if Halyard.Query.values(input.type, input.value) == :error,
+                do: [
+                  at <>
+                    "input #{q(input.name)} has a value of the wrong shape for #{q(input.type)}"
+                ],
+                else: []
+
+            {name ++ shape, MapSet.put(seen, input.name)}
+          end)
+
+        keys =
+          for {key, _} <- Halyard.Query.parse(a.to), input <- a.form, input.name == key do
+            at <> "input #{q(input.name)} is already a query key in to"
+          end
+
+        hash ++ inputs ++ keys
+    end
   end
 
   @doc "Checks the page or patch of a frame like `check_page/3`."

@@ -23,6 +23,9 @@ func TestCheckPage(t *testing.T) {
 	page := func(b halyard.Block) *halyard.Page {
 		return &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{b}}
 	}
+	acting := func(a halyard.Action) *halyard.Page {
+		return &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Actions: []halyard.Action{a}}
+	}
 	cases := []struct {
 		name string
 		caps manifest.Caps
@@ -46,6 +49,14 @@ func TestCheckPage(t *testing.T) {
 		{"markup decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{{ID: "a", Type: "entry@1"}},
 			Markup: []halyard.Markup{{ID: "s", Kind: "section@1", Start: "a", End: "a", Decor: []halyard.Decoration{{Name: "edge@1"}}}}}, ""},
 		{"lens props", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Lens: "board@1", Props: halyard.Props{"n": "x"}}, "prop /n: type"},
+		{"query form", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?view=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
+		{"query form reuses a key", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), `input "q" is already a query key`},
+		{"query form on a gesture", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "query form on a gesture"},
+		{"query form with #", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s#x", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "with # in to"},
+		{"query form without a name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Type: "text"}}}), "without a name"},
+		{"query form duplicate name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}, {Name: "q", Type: "text"}}}), `input "q" is used twice`},
+		{"query form wrong shape", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "on", Type: "boolean", Value: "true"}}}), `wrong shape for "boolean"`},
+		{"submit may reuse a key", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Submit: true, Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

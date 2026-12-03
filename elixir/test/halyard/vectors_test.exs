@@ -88,6 +88,26 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "query"} = c) do
+    p = page(c)
+    {:ok, r} = Resolver.new(p)
+
+    case Resolver.query(
+           r,
+           action(p, c["action"]),
+           c["subject"] || "",
+           c["target"] || "",
+           c["values"]
+         ) do
+      {:ok, s} -> s
+      :error -> nil
+      {:error, reason} -> Atom.to_string(reason)
+    end
+  end
+
+  defp run(%{"op" => "parse_query"} = c),
+    do: c["path"] |> Halyard.parse_query() |> Enum.map(&Tuple.to_list/1)
+
   defp run(%{"op" => "apply_frame"} = c) do
     {:ok, f} = Frame.from_map(c["frame"])
 

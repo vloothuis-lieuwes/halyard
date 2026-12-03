@@ -1,6 +1,6 @@
 # Proposal: query forms
 
-Status: draft, design review done (section 6). Target: core 2.1.
+Status: implemented in core 2.1-draft. Target: core 2.1.
 
 ## 1. Problem
 
@@ -199,7 +199,8 @@ Each library gets two functions:
   Elixir `Halyard.Resolver.query/5`.
 - `parse_query(path)`, which returns ordered pairs and keeps repeated
   names. Go `halyard.ParseQuery`, TS `parseQuery`, Elixir
-  `Halyard.parse_query/1`, built on `URI.query_decoder/1`. Providers
+  `Halyard.parse_query/1`, written by hand so that the three agree on
+  `+`, bad escapes and invalid UTF-8 (core 6.5.1). Providers
   should use it. `Plug.Conn.Query.decode/1` keeps only the last
   repeated value, and Go's `Query().Get` keeps only the first.
 
