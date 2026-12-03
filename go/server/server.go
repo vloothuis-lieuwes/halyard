@@ -67,7 +67,7 @@ type Options struct {
 	// MaxUpload caps the size of an uploaded file, for a Provider that
 	// implements Uploader. Zero: 10 MiB.
 	MaxUpload int64
-	Logger  *slog.Logger
+	Logger    *slog.Logger
 	// Catalog is the set of manifests the server uses, served at /catalog
 	// and /manifests. Nil: the baseline only.
 	Catalog *manifest.Catalog
