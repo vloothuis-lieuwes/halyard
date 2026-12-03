@@ -284,6 +284,10 @@
         "optimistic": {
           "type": "string"
         },
+        "order": {
+          "description": "queue (default) or any. Unknown values read as queue.",
+          "type": "string"
+        },
         "to": {
           "type": "string"
         },

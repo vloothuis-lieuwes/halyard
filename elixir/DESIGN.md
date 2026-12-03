@@ -54,6 +54,7 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Query` | `query_form?/1`, `values/2`, `parse/1` (also `Halyard.parse_query/1`), `max_path/0`. | `query.go` |
 | `Halyard.Frames` | `apply_frame/2`, `diff/2`. | `frame.go` |
 | `Halyard.Optimistic` | `move/3`, `set/5`, `optimistic/3`, `display/3`. | `frame.go` |
+| `Halyard.Order` | `refresh_preconditions/2`, `frame_block/2`. | `order.go` |
 | `Halyard.Outline` | `render/1`. | `frame.go` |
 | `Halyard.SSE` | A parser that takes chunks and returns frames, and `encode/1` for one frame. | `sse.go` |
 | `Halyard.Decor` | `decor_for/5`, `trim/3`. | `decor.go` |

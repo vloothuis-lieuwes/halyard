@@ -25,6 +25,7 @@ Core functions:
 | `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |
 | `optimistic(page, submit, {types, kinds})` | 6.7 | The page with the submit's change, or `null`. `types` looks up prop types for `set`; `kinds` adds vocabulary kinds. |
 | `display(confirmed, pending, {types, kinds})` | 7.3 | The page shown with the pending submits applied in order. |
+| `refreshPreconditions(submit, answers)`, `frameBlock(frame, id)` | 7.3 | A queued submit's preconditions updated from its own earlier answers; the block with an id in a frame. |
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
 | `streamStatus(status)` | 11 | What to do with a stream answer: `frames`, `static`, `gone` or `retry`. |
 | `outline(page)` | 13 | The canonical outline text, over the baseline. |
@@ -66,10 +67,13 @@ await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 server accepts the stream. On a 204 answer it resolves to `"static"`: the
 page has no live updates.
 
-`PageSession` holds one page for a UI framework of your choice:
+`PageSession` holds one page for a UI framework of your choice. Its
+submits go through a `SubmitQueue`, made once per client:
 
 ```ts
-const session = new PageSession(client, "/board/tickets", {
+const queue = new SubmitQueue(client, { timeout: 30_000 });
+queue.subscribe((e) => report(e.submit, e.result, e.detached));
+const session = new PageSession(queue, "/board/tickets", {
   types: catalog.propTypes,
   kinds: vocabularyKinds,
 });
@@ -79,17 +83,31 @@ void session.watch(signal);
 await session.submit(action, { subject: "TKT-1", target: "lane:done" });
 ```
 
-The session keeps the confirmed page and the submits without an outcome
-(`pending`). `page` is the confirmed page with their optimistic changes
-applied in order (spec 7.3). Several submits may be pending at once. Each
-outcome removes its submit, applies its frame to the confirmed page, sets
-`problems` or `warnings`, and sets `focus` when it names an id on the page.
+The queue sends submits one at a time, in the order made, across all pages
+of the client (spec 7.3). An action with `order: "any"` and no `touches`
+skips the queue. Just before it sends a submit, the queue updates its
+preconditions with the tokens of its own earlier writes
+(`refreshPreconditions`), so quick edits of one field are not refused as
+`stale`. When a submit is refused, the queued submits on the same subject
+are dropped. When a result is unknown (a timeout, counted from sending; a
+network failure; a server error), every queued submit is dropped and
+nothing is sent again. Every result, and every dropped submit, is reported
+to the queue's subscribers. Close the queue, and make a new client and
+queue, when the user changes.
 
-A submit gives up after `submitTimeout` milliseconds (default 30 s, 0 for
-no limit) or when the signal passed as its third argument aborts. It then
-drops its change and throws. The server may have stored it anyway, so the
-session fetches the page again. `close()` also gives up on pending
-submits, without the fetch.
+The session keeps the confirmed page and the submits it does not yet
+reflect (`pending`). `page` is the confirmed page with their optimistic
+changes applied in order. Each outcome applies its frame, or fetches the
+page when the frame may be older than the page, and removes its change in
+the same step. `problems` and `warnings` are kept per subject until a new
+submit on that subject. `focus` is set when the page's latest outcome
+names an id on the page.
+
+`submit` throws `SubmitDropped` for a submit that was not sent. Its signal
+cancels the submit, and the later queued submits on its subject, until it
+is sent; after that the signal is ignored. `close()` stops the stream and
+detaches the page: its submits are still sent and reported, but their
+frames are not applied.
 
 `watch` applies stream frames, fetches the page again on a reload, and
 reconnects from the confirmed position with backoff when the stream ends

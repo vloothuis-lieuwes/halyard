@@ -134,6 +134,10 @@ as an unsupported type.
 | `v` | no | Version token per field, for preconditions (section 7). |
 | `decor` | no | Decorations, outermost first (section 20). |
 
+Version tokens SHOULD be per field, not per row: a write to one field
+changes only that field's token. With per-row tokens, a quick edit of a
+second field after an edit of the first is refused as `stale` (7.3).
+
 `label` is a core member, not a prop, because every block needs an
 accessible name. Keyboard and screen-reader use, the drop twin (6.4),
 focus and problems all name a block by its label.
@@ -242,6 +246,7 @@ A link whose end is not on the page is ignored. A link has no decorations.
 | `form` | no | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
 | `touches` | no | Fields of the subject block this action changes. Drives preconditions. |
 | `optimistic` | no | `move`, `set`, a vocabulary kind, or absent (6.7). |
+| `order` | no | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
 | `to` | no | A path to open. With no `submit`, the action is navigation only. With no `submit` and a `form`, it is a query form (6.5.1). |
 | `submit` | no | `true` when the action is sent to the server. Default `false`. |
 | `intent` | no | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
@@ -258,6 +263,13 @@ An action with `submit: true` ignores its own `intent`, `dismiss` and
 `until`: its outcome decides. An action without `submit` and with `to` or
 `dismiss` is navigation only. A server sends `intent`, `dismiss` and
 `until` only when the caps hold `nav@1` (10.1).
+
+`order` says whether a submit waits for the client's earlier submits.
+`queue` submits are sent one at a time, in the order made (7.3). An `any`
+submit is sent at once; it suits only an action whose effect does not
+depend on the order of other submits, such as adding one to a count. An
+action with `touches` is always queued, whatever `order` says. A client
+treats an unknown value as `queue`. Like `optimistic`, `order` is a hint.
 
 ### 6.2 Scope
 
@@ -566,23 +578,105 @@ and the page as it now is.
 A refused outcome has no navigation. The client ignores `to`, `intent`,
 `dismiss` and `until` on it.
 
+The outcome's `frame` MUST include the effect of the write: a server builds
+it from a read that sees its own write, not from a lagging replica. A
+stored outcome of an action with `touches` SHOULD carry a frame that holds
+the subject block, so that the client can take its new tokens (7.3).
+
 ### 7.3 Client rules
 
 The client keeps the **confirmed page** and a list of **pending changes**:
-the submits it has sent that have no outcome yet, in the order sent. It
-shows the confirmed page with each pending change applied in order (6.7).
-A pending change that no longer applies, because its block or target is
-gone, is skipped for display.
+the submits it has made that the confirmed page does not yet reflect, in
+the order made. It shows the confirmed page with each pending change
+applied in order (6.7). A pending change that no longer applies, because
+its block or target is gone, is skipped for display.
 
-- Stream frames apply to the confirmed page.
-- When an outcome arrives, the client removes that submit from the pending
-  list and applies the outcome's `frame` to the confirmed page.
-- On `refused` it also shows the problems.
-- When a `stored` outcome has no `frame`, the client fetches the page again.
-- After applying the frame, or after the fetch when there is no frame, the
-  client selects the outcome's `focus`, if it is on the page.
-- Navigation in the outcome follows the client rules of 10.1. They decide
-  when `frame` and `focus` are dropped.
+Navigation in the outcome follows the client rules of 10.1. They decide
+when `frame` and `focus` are dropped.
+
+**The queue.** A client is one connection to one server base URL for one
+user. It has one queue for the submits of all its pages.
+
+1. A submit of a queued action (6.1) goes to the end of the queue. It
+   records `position`, its preconditions, and which confirmed page they
+   came from, when the user acts.
+2. The client sends the first submit in the queue when no other queued
+   submit is in flight. `any` submits neither wait for the queue nor hold
+   it up.
+3. A queued submit leaves the queue when its answer is received and its
+   tokens are recorded (rule 9). Then the next one is sent. Applying the
+   answer's frame, or fetching the page, does not hold up the queue.
+4. **Refused.** When a queued submit is refused, the client drops the
+   unsent queued submits with the same path and subject, removes their
+   pending changes, and reports them as not sent. A submit without a
+   subject counts as having the page's `subject`.
+5. **Unknown result.** After a timeout, a network failure or a server
+   error, the client does not know whether the server stored the submit.
+   It MUST NOT send it again. It drops all unsent queued submits as in
+   rule 4, fetches the page again, and tells the user that the result is
+   unknown.
+6. **Timeout.** The client waits for an answer at most a set time, counted
+   from when the submit is sent. 30 seconds is a sensible default; it
+   should be longer than the server's slowest submit.
+7. **Cancel.** A submit that is not sent yet may be cancelled. It is
+   dropped with the later queued submits on the same path and subject, as
+   in rule 4. A sent submit cannot be cancelled.
+8. When the user changes, the client drops the queue and reports the
+   dropped submits before it shows the new user's pages.
+
+**Preconditions.**
+
+9. Just before it sends a queued submit S, the client updates S's
+   preconditions from its **own answers**: the stored outcomes of earlier
+   queued submits on the same path and subject, received after the **read
+   point** of the confirmed page S was made on. The read point is a time no
+   later than that page's data: when the client requested a fetched page,
+   or sent the submit whose outcome frame it is. A stream frame does not
+   move the read point, because it may show the page from before an answer
+   that arrived first. For each field in S's
+   preconditions, it takes the last such outcome whose action touches the
+   field. If that outcome's `frame` holds the subject block with a token
+   for the field, in `page.blocks`, `patch.blocks`, `edit.blocks` or the
+   `block` of an `insert` op, S uses that token. Otherwise S keeps its
+   recorded token. A precondition is never dropped.
+10. The client MUST NOT take a token from a stream frame or a fetch for
+    this. Such a page may carry another user's change, and its token would
+    overwrite that change without a `stale`.
+
+**Answers.** Frames and page fetches of one page run one at a time, in the
+order they arrive, whether they come from the stream or from an outcome.
+
+11. A `gone` frame, or an answer of 403, 404 or 410, is handled as a `gone`
+    frame on the stream (9). The client also drops the page's unsent queued
+    submits and reports them.
+12. A `reload` frame, or a `stored` outcome without a frame, fetches the
+    page again.
+13. An outcome frame applies to the confirmed page as a stream frame does,
+    unless the page took a stream frame, a fetch, or a later answer after
+    the submit was sent. Then the frame may be older than the page, and the
+    client fetches the page again instead.
+14. At most one fetch of a page runs and one waits. A fetch requested
+    while one waits joins it. A frame that arrives while a fetch waits is
+    covered by that fetch. A fetch for an outcome never joins a fetch that
+    already runs, because that fetch may miss the write.
+15. A submit's pending change is removed in the same step that installs the
+    confirmed page that reflects it, or when a frame at the confirmed
+    position arrives for it. A refused outcome without a frame, a failed
+    fetch, or a dropped submit removes it at once.
+16. Any other 4xx answer to a submit is a refusal (rule 4), with the
+    answer's Problem. Any other answer is an unknown result (rule 5).
+17. After its frame is applied, or after the fetch, the client selects the
+    outcome's `focus` if it is on the page, the page is still open, and the
+    user has made no newer submit on it.
+
+**Problems and closed pages.** A refused outcome's problems are kept with
+the submit's subject. They are cleared when the user makes a new submit
+with the same subject, when the page no longer holds that subject, or when
+the page is closed. Queued submits outlive the page that made them: when
+the user leaves a page, its queued submits are still sent. Their answers
+update tokens (rule 9), but no frame is applied and no fetch made for a
+closed page. The client reports every answer and every dropped submit, so
+that a refused save is never lost silently.
 
 ## 8. Problems
 
@@ -634,6 +728,9 @@ A frame has exactly one of:
 - `gone`: a Problem. The page is no longer available to this user, for
   example `not_found` or `forbidden`. The client shows the problem and MUST
   NOT reconnect the stream. The server closes the stream after it.
+
+A frame whose `position` equals the client's position changes nothing,
+unless it is `reload` or `gone`.
 
 A patch or edit frame carries `base`: the position of the page it was
 computed from. A client whose page has another position MUST reload instead of
@@ -948,11 +1045,13 @@ core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
 merged into `props`. `uses` is gone; caps and the catalog replace it.
 Blocks and markup gained `decor` (section 20).
 
-Core 2.1 adds query forms (6.5.1) and a 2048-byte limit on `path`
-(section 11). A 2.0 client opens a query form's `to` without the query,
-which shows the unfiltered page. It also adds navigation (10.1):
-`intent`, `dismiss`, `until` and the submit `stack`. A server sends them
-only to clients whose caps hold `nav@1`.
+Core 2.1 adds query forms (6.5.1), a 2048-byte limit on `path`
+(section 11), and submits in order: the action member `order` (6.1), the
+client queue (7.3) and read-your-writes outcome frames (7.2). A 2.0 client
+opens a query form's `to` without the query, which shows the unfiltered
+page. It ignores `order` and sends every submit at once. Core 2.1 also adds
+navigation (10.1): `intent`, `dismiss`, `until` and the submit `stack`. A
+server sends them only to clients whose caps hold `nav@1`.
 
 ## 15. Security considerations
 
@@ -967,6 +1066,11 @@ only to clients whose caps hold `nav@1`.
   read.
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
+- `order` and the client queue (7.3) are hints. A server MUST NOT depend
+  on the order in which submits arrive for authority or validity. A client
+  that ignores the queue gains nothing that 7.1 does not already check.
+- A client never resends a submit whose result is unknown (7.3), so an
+  action does not run twice without the user asking.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve
   it to another user. A per-user cache MUST include the caps in its key.
 - A server that computes counts or summaries (such as a lane's count prop)
