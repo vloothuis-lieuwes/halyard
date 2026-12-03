@@ -13,7 +13,10 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"mime"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -393,5 +396,45 @@ func newHandler() (http.Handler, *store, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return http.StripPrefix("/halyard", h), s, nil
+	return localOnly(http.StripPrefix("/halyard", h)), s, nil
+}
+
+// localOnly refuses requests that a web page could send from another site.
+// The demo has no authentication, so it must not answer DNS rebinding (a
+// foreign Host), cross-site requests (a foreign Origin), or a submit sent as
+// a simple form (a body that is not JSON).
+func localOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !loopback(r.Host) {
+			http.Error(w, "Forbidden host.", http.StatusForbidden)
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" {
+			u, err := url.Parse(o)
+			if err != nil || !loopback(u.Host) {
+				http.Error(w, "Forbidden origin.", http.StatusForbidden)
+				return
+			}
+		}
+		if r.Method == http.MethodPost {
+			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+				http.Error(w, "Send JSON.", http.StatusUnsupportedMediaType)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// loopback reports whether host, with or without a port, names this machine.
+func loopback(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

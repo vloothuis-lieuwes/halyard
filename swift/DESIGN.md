@@ -82,14 +82,23 @@ is untrusted.
 | A query value changes the request. | Every value is percent-encoded except unreserved characters. |
 | The token is sent to another host. | Redirects to another origin (scheme, host, port) are refused. |
 | The token or pages are read on the network. | The client refuses `http` except for loopback hosts, unless the caller opts out. |
-| Pages or tokens stay on the device. | Ephemeral URL session without cache, cookies or credential store. Nothing is logged. |
+| Pages or tokens stay on the device. | Ephemeral URL session without cache, cookies or credential store. The unified log gets only the type names of unsupported types and "invalid page", never page content or the token. |
 | Malformed data crashes the app. | No forced unwraps on server data. Duplicate ids give `InvalidPage`, never a trap. |
-| Large or deeply nested data exhausts memory or the stack. | Limits: 8 MiB per response body and per stream event, 64 levels of JSON nesting, 64 levels of markup nesting. These bound memory and the stack, not CPU time. |
+| Large or deeply nested data exhausts memory or the stack. | Limits: 8 MiB per response body and per stream event, 64 levels of JSON nesting, 64 levels of markup nesting. A test decodes and resolves the worst flat page within the limit: 105,000 blocks in 1.6 s in a release build on an M-series Mac. It runs on the main actor, so such a page freezes the UI for that long (residual risk). |
 | Two ids that look alike are treated as one. | Ids compare byte for byte (`ID`), as in Go and TypeScript. Object keys are an exception (section 6). |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 sets `gone`. The UI then replaces the content with the problem. |
 | A prop with no custom view is assumed hidden. | The generic renderer shows every declared prop. The documentation says props are visible to the user. |
-| Manifest names or docs inject code through the generator. | Names pass the manifest grammar first. Swift keywords get backticks, and names that clash with generated or standard types are refused. Strings are escaped literals, docs are single lines, and the manifest is a raw string with enough `#` signs that its text cannot end it. |
+| Manifest names or docs inject code through the generator. | Names pass the manifest grammar first. Swift keywords get backticks, and names that clash with types the generated code uses are refused. A vocabulary named like another standard type, such as `date`, gives a type that shadows it in the app's module (residual risk; rename with `-swift-name`). Strings are escaped literals, docs are single lines, and the manifest is a raw string with enough `#` signs that its text cannot end it. |
+
+Other inputs and outputs, with what they do not cover:
+
+| Path | Notes |
+|---|---|
+| `allowInsecure` | Lets the client use plain `http` to any host. For development only; with it, the token and pages cross the network in clear text. |
+| `HALYARD_URL` (example app) | Read from the environment at launch. The example allows plain `http` only to local addresses (ATS `NSAllowsLocalNetworking`). |
+| Demo server (`go/cmd/halyard-demo`) | No authentication. Listens on `127.0.0.1:7730` unless `-addr` says otherwise. Refuses a foreign `Host` (DNS rebinding), a foreign `Origin`, and submits that are not JSON, so a web page cannot read or change it; tested. Its task list is in memory and grows with every add; restart it to reset. Never expose it on a network. |
+| Generated code | Written by `halyard gen -swift` from a manifest the developer chooses. |
 
 Authentication is out of scope, as in the other runtimes. The caller supplies
 a bearer token.

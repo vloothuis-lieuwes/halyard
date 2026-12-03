@@ -25,9 +25,10 @@ public struct Resolver: Sendable {
 
     /// Resolves the page's tree. Throws `InvalidPage` on an invalid page.
     public init(_ page: Page) throws {
-        if let error = validate(page) { throw error }
         self.page = page
         root = try tree(page)
+        var seen: Set<ID> = []
+        for a in page.actions ?? [] where !seen.insert(a.id).inserted { throw InvalidPage(.duplicateID, a.id) }
         index(root, "")
     }
 

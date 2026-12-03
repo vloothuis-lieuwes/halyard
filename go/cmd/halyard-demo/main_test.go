@@ -45,7 +45,7 @@ func getPage(t *testing.T, srv *httptest.Server, path, caps string) (int, *halya
 func submit(t *testing.T, srv *httptest.Server, s halyard.Submit) *halyard.Outcome {
 	t.Helper()
 	body, _ := json.Marshal(s)
-	res, err := http.Post(srv.URL+"/halyard/submit?caps=task@1", "application/json", strings.NewReader(string(body)))
+	res, err := http.Post(srv.URL+"/halyard/submit?caps=task@1", "application/json; charset=utf-8", strings.NewReader(string(body)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,5 +138,53 @@ func TestSubmits(t *testing.T) {
 	}
 	if code, _ := getPage(t, srv, "/task/T-5", ""); code != http.StatusNotFound {
 		t.Fatalf("deleted task: status %d", code)
+	}
+}
+
+// A web page on another site cannot reach the demo: not through DNS
+// rebinding, not with a cross-site request, and not with a simple form post.
+func TestRefusesOtherSites(t *testing.T) {
+	srv, s := serve(t)
+	send := func(method, host, origin, ctype string) int {
+		t.Helper()
+		body := `{"path":"/board","position":"1","action":"add","values":{"title":"x"}}`
+		r, _ := http.NewRequest(method, srv.URL+"/halyard/submit", strings.NewReader(body))
+		if method == http.MethodGet {
+			r, _ = http.NewRequest(method, srv.URL+"/halyard/page?path=/board", nil)
+		}
+		if host != "" {
+			r.Host = host
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		r.Header.Set("Content-Type", ctype)
+		res, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	before := len(s.tasks)
+	for _, c := range []struct {
+		method, host, origin, ctype string
+		want                        int
+	}{
+		{http.MethodGet, "attacker.example", "", "", http.StatusForbidden},
+		{http.MethodGet, "attacker.example:7730", "", "", http.StatusForbidden},
+		{http.MethodPost, "", "https://evil.example", "application/json", http.StatusForbidden},
+		{http.MethodPost, "", "null", "application/json", http.StatusForbidden},
+		{http.MethodPost, "", "", "text/plain", http.StatusUnsupportedMediaType},
+		{http.MethodPost, "", "", "application/x-www-form-urlencoded", http.StatusUnsupportedMediaType},
+		{http.MethodGet, "localhost:7730", "http://localhost:5173", "", http.StatusOK},
+		{http.MethodGet, "[::1]:7730", "", "", http.StatusOK},
+	} {
+		if got := send(c.method, c.host, c.origin, c.ctype); got != c.want {
+			t.Errorf("%s host %q origin %q type %q: status %d, want %d", c.method, c.host, c.origin, c.ctype, got, c.want)
+		}
+	}
+	if len(s.tasks) != before {
+		t.Fatalf("a refused request added a task")
 	}
 }

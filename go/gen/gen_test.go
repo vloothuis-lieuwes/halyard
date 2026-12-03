@@ -110,6 +110,11 @@ func TestSwiftEscapes(t *testing.T) {
 			t.Fatalf("%s: want a reserved-name error", voc)
 		}
 	}
+	for _, s := range []string{"a\u2028b", "a\u0085b", "a\u2029b", "a\u009fb"} {
+		if got := swiftString(s); strings.ContainsAny(got, "\u2028\u0085\u2029\u009f") {
+			t.Fatalf("swiftString(%q) = %q: line separator not escaped", s, got)
+		}
+	}
 	if got := swiftRaw(`\# """#`); !strings.HasPrefix(got, `##"""`) {
 		t.Fatalf("swiftRaw: %s", got)
 	}

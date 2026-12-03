@@ -126,3 +126,46 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(throws: Never.self) { try HalyardClient(base: URL(string: "http://localhost:1")!) }
     #expect(throws: ClientError.insecureBase) { try HalyardClient(base: URL(string: "file:///tmp")!) }
 }
+
+@Test func refusesBodiesOverTheLimit() async throws {
+    let big = "[" + String(repeating: "0,", count: Limits.bytes / 2) + "0]"
+    let server = try await StubServer { _ in response("200 OK", big) }
+    await #expect(throws: DataError.tooLarge) { try await HalyardClient(base: server.url).page("/b") }
+}
+
+@Test func refusesStreamEventsOverTheLimit() {
+    var parser = SSEParser()
+    let line = "data: " + String(repeating: "x", count: Limits.bytes + 1)
+    #expect(throws: DataError.tooLarge) { try parser.push("event: frame\n" + line) }
+    var split = SSEParser()
+    let half = "data: " + String(repeating: "x", count: Limits.bytes / 2 + 1) + "\n"
+    #expect(throws: DataError.tooLarge) { try split.push("event: frame\n" + half + half) }
+}
+
+/// The worst case within the limits: a page of almost 8 MiB, flat, with one
+/// empty markup entry per block. Decoding and resolving must stay fast.
+@Test func aLargestPageIsHandledInTime() throws {
+    var blocks: [String] = []
+    var markup: [String] = []
+    var size = 0
+    var i = 0
+    while size < Limits.bytes - 200 {
+        let b = #"{"id":"b\#(i)","type":"entry@1"},"#
+        let m = #"{"id":"m\#(i)","kind":"section","at":"b\#(i)"},"#
+        size += b.utf8.count + m.utf8.count
+        blocks.append(b)
+        markup.append(m)
+        i += 1
+    }
+    let json = #"{"path":"/p","title":"T","position":"1","blocks":[\#(blocks.joined().dropLast())],"markup":[\#(markup.joined().dropLast())]}"#
+    #expect(json.utf8.count <= Limits.bytes)
+    let start = ContinuousClock.now
+    let page = try decodeJSON(Page.self, from: Data(json.utf8))
+    let resolver = try Resolver(page)
+    let text = try outline(page)
+    let elapsed = ContinuousClock.now - start
+    #expect(resolver.root.children.count == 2 * i)
+    #expect(text.utf8.count < 4 * Limits.bytes)
+    #expect(elapsed < .seconds(20), "took \(elapsed) for \(i) blocks")
+    print("largest page: \(i) blocks, \(elapsed), outline \(text.utf8.count) bytes")
+}

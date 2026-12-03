@@ -133,6 +133,7 @@ cd swift/Example && xcodegen generate && open HalyardExample.xcodeproj
 ```
 
 The server listens on `127.0.0.1:7730` and changes a task every few seconds.
+It has no authentication: do not expose it on a network.
 Set `HALYARD_URL` in the scheme to use another server.
 
 ## Test
