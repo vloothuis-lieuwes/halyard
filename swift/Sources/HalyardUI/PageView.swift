@@ -198,7 +198,7 @@ struct QueryForm: View {
                 }
             } label: {
                 let chosen = input.choices?.first { $0.value == current }?.label
-                Text(verbatim: chosen.map { "\(input.label): \($0)" } ?? input.label)
+                Text(verbatim: "\(input.label): \(chosen ?? (input.required == true ? "Choose" : "Any"))")
             }
             .fixedSize()
         case "multichoice":
