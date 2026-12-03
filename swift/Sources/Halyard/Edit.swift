@@ -130,16 +130,176 @@ public func applyEdit(_ page: Page, _ raw: JSONValue, base: String?, position: S
 func applyEdit(_ page: Page, _ e: Edit, position: String) -> Page? {
     if (e.ops?.count ?? 0) > maxOps(page) { return nil }
     var out = page
+    guard let root = try? tree(out), let work = EditTree(root) else { return nil }
     do {
-        var root = try tree(out)
-        for op in e.ops ?? [] { try applyOp(&root, op) }
-        setFlat(&out, root)
+        for op in e.ops ?? [] { try work.apply(op) }
     } catch {
         return nil
     }
+    setFlat(&out, work.treeNode())
     guard replace(&out, e.blocks ?? [], e.markup ?? [], e.classes ?? [:]) else { return nil }
     out.position = position
     return out
+}
+
+/// A tree with parent links, linked sibling lists and an id index, so each
+/// op of an edit costs about the depth of the tree, not a walk of it.
+private final class EditTree {
+    final class Node {
+        var block: Block?
+        var markup: Markup?
+        weak var parent: Node?
+        var first: Node?
+        weak var last: Node?
+        var next: Node?
+        weak var prev: Node?
+        /// Direct children that are markup.
+        var markupKids = 0
+
+        init(block: Block?, markup: Markup?) {
+            self.block = block
+            self.markup = markup
+        }
+
+        var id: ID { block?.id ?? markup?.id ?? "" }
+
+        /// Whether the markup below this node, itself included, is more than limit levels deep.
+        func taller(than limit: Int) -> Bool {
+            guard markup != nil else { return false }
+            if limit < 1 { return true }
+            if markupKids == 0 { return false }
+            var c = first
+            while let n = c {
+                if n.taller(than: limit - 1) { return true }
+                c = n.next
+            }
+            return false
+        }
+
+        /// Levels of markup above this node's children.
+        var depth: Int {
+            var d = 0
+            var n: Node? = self
+            while let cur = n, cur.markup != nil {
+                d += 1
+                n = cur.parent
+            }
+            return d
+        }
+
+        var children: [Node] {
+            var out: [Node] = []
+            var c = first
+            while let n = c {
+                out.append(n)
+                c = n.next
+            }
+            return out
+        }
+
+        /// Puts n among the children, after `after`, or first when nil.
+        func insert(_ n: Node, after: Node?) {
+            n.parent = self
+            n.prev = after
+            n.next = after?.next ?? (after == nil ? first : nil)
+            if let p = after { p.next = n } else { first = n }
+            if let nx = n.next { nx.prev = n } else { last = n }
+            if n.markup != nil { markupKids += 1 }
+        }
+
+        func unlink(_ n: Node) {
+            if let p = n.prev { p.next = n.next } else { first = n.next }
+            if let nx = n.next { nx.prev = n.prev } else { last = n.prev }
+            n.prev = nil
+            n.next = nil
+            n.parent = nil
+            if n.markup != nil { markupKids -= 1 }
+        }
+    }
+
+    let root = Node(block: nil, markup: nil)
+    private var byID: [ID: Node] = [:]
+    /// Every node, so the sibling chains can be cut before release: a long
+    /// chain of strong links would otherwise be released recursively.
+    private var all: [Node] = []
+
+    deinit {
+        for n in all {
+            n.first = nil
+            n.next = nil
+        }
+        root.first = nil
+    }
+
+    init?(_ t: TreeNode) {
+        func add(_ t: TreeNode, to parent: Node) -> Bool {
+            for c in t.children {
+                let n = Node(block: c.block, markup: c.markup)
+                all.append(n)
+                if byID.updateValue(n, forKey: n.id) != nil { return false }
+                parent.insert(n, after: parent.last)
+                if !add(c, to: n) { return false }
+            }
+            return true
+        }
+        if !add(t, to: root) { return nil }
+    }
+
+    func apply(_ op: Op) throws {
+        let moving: Node
+        switch op.op {
+        case "insert":
+            guard (op.block == nil) != (op.markup == nil) else { throw OpError() }
+            moving = Node(block: op.block, markup: op.markup.map(stripStructure))
+            if byID[moving.id] != nil { throw OpError() }
+            all.append(moving)
+        case "remove", "move":
+            guard let id = op.id, !id.isEmpty, let n = byID[id], let parent = n.parent else { throw OpError() }
+            parent.unlink(n)
+            if op.op == "remove" {
+                forget(n)
+                return
+            }
+            moving = n
+        default:
+            throw OpError()
+        }
+        var into = root
+        if let target = op.into, !target.isEmpty {
+            guard let n = byID[target], n.markup != nil, n.parent != nil else { throw OpError() }
+            into = n
+        }
+        // A node cannot go into itself, and markup may not nest deeper than the limit.
+        var up: Node? = into
+        while let cur = up {
+            if cur === moving { throw OpError() }
+            up = cur.parent
+        }
+        if moving.taller(than: Limits.depth - into.depth) { throw OpError() }
+        var after: Node?
+        if let id = op.after, !id.isEmpty {
+            guard let a = byID[id], a.parent === into else { throw OpError() }
+            after = a
+        }
+        into.insert(moving, after: after)
+        if op.op == "insert" { byID[moving.id] = moving }
+    }
+
+    private func forget(_ n: Node) {
+        byID[n.id] = nil
+        var c = n.first
+        while let k = c {
+            forget(k)
+            c = k.next
+        }
+    }
+
+    func treeNode() -> TreeNode {
+        func convert(_ n: Node) -> TreeNode {
+            TreeNode(markup: n.markup, block: n.block, children: n.children.map(convert))
+        }
+        return convert(root)
+    }
 }
 
 func jsonEqual(_ a: some Encodable, _ b: some Encodable) -> Bool {

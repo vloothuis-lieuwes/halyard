@@ -74,10 +74,28 @@ private struct Builder {
         }
     }
 
+    enum Step {
+        case markup(ID, Range<Int>)
+        case block(Int)
+    }
+
     /// The node of markup id (empty: the root), which covers the blocks of span.
+    /// The work is in `steps`, so each level of recursion uses little stack.
     func build(_ id: ID, _ span: Range<Int>) throws -> TreeNode {
         var node = TreeNode()
         node.markup = markup[id]
+        for step in try steps(id, span) {
+            switch step {
+            case .markup(let m, let r): node.children.append(try build(m, r))
+            case .block(let b): node.children.append(TreeNode(block: page.blocks[b]))
+            }
+        }
+        return node
+    }
+
+    /// The children of markup id, in tree order. Checks their ranges.
+    @inline(never)
+    func steps(_ id: ID, _ span: Range<Int>) throws -> [Step] {
         var ranged: [(order: Int, m: Markup, r: ClosedRange<Int>)] = []
         var empty: [Markup] = []
         for (order, m) in (childMarkup[id] ?? []).enumerated() {
@@ -97,17 +115,17 @@ private struct Builder {
         for (a, b) in zip(ranged, ranged.dropFirst()) where b.r.lowerBound <= a.r.upperBound {
             throw InvalidPage(.overlap, b.m.id)
         }
-        var items: [(node: TreeNode, blocks: ClosedRange<Int>)] = []
+        var items: [(step: Step, blocks: ClosedRange<Int>)] = []
         var k = 0
         var b = span.lowerBound
         while b < span.upperBound {
             if k < ranged.count, ranged[k].r.lowerBound == b {
                 let r = ranged[k].r
-                items.append((try build(ranged[k].m.id, Range(r)), r))
+                items.append((.markup(ranged[k].m.id, Range(r)), r))
                 b = r.upperBound + 1
                 k += 1
             } else {
-                items.append((TreeNode(block: page.blocks[b]), b...b))
+                items.append((.block(b), b...b))
                 b += 1
             }
         }
@@ -125,12 +143,13 @@ private struct Builder {
             let idx = itemAt[pos] ?? items.count - 1
             before[idx, default: []].append(m)
         }
+        var out: [Step] = []
         for (i, item) in items.enumerated() {
-            for m in before[i] ?? [] { node.children.append(try build(m.id, 0..<0)) }
-            node.children.append(item.node)
+            for m in before[i] ?? [] { out.append(.markup(m.id, 0..<0)) }
+            out.append(item.step)
         }
-        for m in tail { node.children.append(try build(m.id, 0..<0)) }
-        return node
+        for m in tail { out.append(.markup(m.id, 0..<0)) }
+        return out
     }
 }
 
