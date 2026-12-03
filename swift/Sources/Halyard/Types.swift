@@ -136,6 +136,9 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var dismiss: Bool?
     /// With `dismiss`: the path to go back to. Takes placeholders.
     public var until: String?
+    /// How the client sends this action's submits (spec 7.3): `queue` (default) or `any`.
+    /// PageSession does not queue across sessions yet (DESIGN.md section 6).
+    public var order: String?
     public var submit: Bool?
     public var props: Props?
 

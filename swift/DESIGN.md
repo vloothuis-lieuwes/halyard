@@ -132,6 +132,11 @@ None changes a vector result.
 - An edit frame's `edit` is kept as raw JSON and decoded when applied. A
   malformed edit reloads, as in TypeScript, but an op's block must also have
   a `type`.
+- Submits in order (spec 7.3, core 2.1): `refreshPreconditions` and
+  `frameBlock` follow the vectors, but `PageSession` does not yet send
+  queued submits one at a time through a client-wide queue, as TypeScript's
+  `SubmitQueue` does. Submits of one session still apply their outcomes in
+  order.
 - Encoding a decoded page drops members the types do not declare.
 - Foundation merges object keys that Unicode treats as equal, and keeps the
   first of two equal keys. TypeScript and Go keep them apart and keep the
