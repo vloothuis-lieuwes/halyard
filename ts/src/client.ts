@@ -1,6 +1,6 @@
 import { formatCaps } from "./caps.js";
 import type { Manifest, TypeRef } from "./manifest.js";
-import { readFrames } from "./sse.js";
+import { readFrames, streamStatus } from "./sse.js";
 import type { Frame, Outcome, Page, Problem, Shell, Submit } from "./types.js";
 
 /** Options for {@link HalyardClient}. */
@@ -108,7 +108,8 @@ export class HalyardClient {
   /**
    * Calls onFrame for each frame of path until the stream closes, a `gone`
    * frame arrives (spec 9) or signal aborts. onOpen runs once the server has
-   * accepted the stream. Resolves on abort.
+   * accepted the stream. Resolves on abort. Resolves to `"static"` when the
+   * server answers 204: the page has no live updates, so do not reconnect.
    */
   async stream(
     path: string,
@@ -116,14 +117,19 @@ export class HalyardClient {
     onFrame: (f: Frame) => void | Promise<void>,
     signal?: AbortSignal,
     onOpen?: () => void,
-  ): Promise<void> {
+  ): Promise<"static" | void> {
     const q = this.query({ path, position });
     try {
       const res = await this.fetch(`${this.base}/stream?${q}`, {
         headers: this.headers("text/event-stream"),
         signal: signal ?? null,
       });
-      if (!res.ok) return await this.fail(res);
+      const answer = streamStatus(res.status);
+      if (answer === "static") {
+        await res.body?.cancel();
+        return "static";
+      }
+      if (answer !== "frames") return await this.fail(res);
       if (!res.body) throw new Error("halyard client: stream has no body");
       onOpen?.();
       for await (const f of readFrames(res.body)) {

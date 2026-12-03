@@ -79,6 +79,21 @@ defmodule Halyard.SSE do
     end
   end
 
+  @typedoc "What a client does with the status of a stream request."
+  @type answer :: :frames | :static | :gone | :retry
+
+  @doc """
+  Returns what a client does with `status`, the HTTP status of a stream
+  request (spec 11): read frames on 200; on 204 stop streaming without
+  retrying, because the page has no live updates; on 403, 404 or 410 treat
+  the page as gone; otherwise retry after a backoff.
+  """
+  @spec stream_status(integer()) :: answer()
+  def stream_status(200), do: :frames
+  def stream_status(204), do: :static
+  def stream_status(status) when status in [403, 404, 410], do: :gone
+  def stream_status(_status), do: :retry
+
   @doc "Returns one frame as an event."
   @spec encode(Frame.t()) :: iodata()
   def encode(%Frame{} = f), do: ["event: frame\ndata: ", JSON.encode!(f), "\n\n"]

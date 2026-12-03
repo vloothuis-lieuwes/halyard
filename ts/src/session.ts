@@ -1,4 +1,5 @@
 import { ProblemError } from "./client.js";
+import { streamStatus } from "./sse.js";
 import { applyFrame, display, GONE, RELOAD, type OptimisticKinds } from "./frame.js";
 import type { PropTypes } from "./manifest.js";
 import { Resolver } from "./resolver.js";
@@ -14,7 +15,7 @@ export interface SessionClient {
     onFrame: (f: Frame) => void | Promise<void>,
     signal?: AbortSignal,
     onOpen?: () => void,
-  ): Promise<void>;
+  ): Promise<"static" | void>;
 }
 
 /** Where an action is performed and with which form values. */
@@ -40,13 +41,12 @@ export type StreamState = "idle" | "connecting" | "live" | "reconnecting";
 
 const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
 
-const GONE_STATUS = new Set([403, 404, 410]);
-
 /**
  * Holds one page and keeps it fresh (spec 7.3). It keeps the confirmed page
  * and the submits that have no outcome yet; `page` is the confirmed page
  * with their optimistic changes applied in order. `watch` follows the
- * stream and reconnects with backoff until the page is `gone`.
+ * stream and reconnects with backoff until the page is `gone` or the
+ * server says it has no live updates.
  * Framework-agnostic: subscribe to be told about every change.
  */
 export class PageSession {
@@ -159,8 +159,9 @@ export class PageSession {
    * Loads the page if needed and applies stream frames until signal aborts,
    * {@link PageSession.close} is called or the page is gone. When the stream
    * ends or fails it reconnects from the confirmed position after a backoff.
-   * A 403, 404 or 410 answer counts as gone. Starting a second watch stops
-   * the first.
+   * A 403, 404 or 410 answer counts as gone. A 204 answer, which the
+   * client reports as `"static"`, ends the watch without a reconnect and
+   * keeps the page as fetched. Starting a second watch stops the first.
    */
   async watch(signal?: AbortSignal): Promise<void> {
     if (!this.client.stream) throw new Error("halyard session: client cannot stream");
@@ -179,10 +180,14 @@ export class PageSession {
       while (!sig.aborted && !this.gone) {
         try {
           const p = this.confirmed ?? (await this.load(sig));
-          await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
+          const end = await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
+          if (end === "static") {
+            this.streamError = null;
+            break;
+          }
         } catch (e) {
           if (sig.aborted) break;
-          if (e instanceof ProblemError && GONE_STATUS.has(e.status)) {
+          if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
             this.setGone(e.problem);
             break;
           }

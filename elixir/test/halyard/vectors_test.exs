@@ -191,6 +191,9 @@ defmodule Halyard.VectorsTest do
     frames
   end
 
+  defp run(%{"op" => "stream_status"} = c),
+    do: c["status"] |> SSE.stream_status() |> Atom.to_string()
+
   defp page(c) do
     {:ok, p} = Page.from_map(c["page"])
     p

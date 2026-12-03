@@ -46,7 +46,7 @@ class FakeClient {
     onFrame: (f: Frame) => void | Promise<void>,
     signal?: AbortSignal,
     onOpen?: () => void,
-  ): Promise<void> {
+  ): Promise<"static" | void> {
     this.positions.push(position);
     const next = this.streams.shift();
     if (next) return next(onFrame, signal!, onOpen);
@@ -58,7 +58,7 @@ class FakeClient {
   }
 }
 
-type Stream = (onFrame: (f: Frame) => void | Promise<void>, signal: AbortSignal, onOpen?: () => void) => Promise<void>;
+type Stream = (onFrame: (f: Frame) => void | Promise<void>, signal: AbortSignal, onOpen?: () => void) => Promise<"static" | void>;
 
 const until = async (cond: () => boolean): Promise<void> => {
   for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 0));
@@ -320,6 +320,27 @@ describe("PageSession", () => {
     await s.watch();
     expect(s.gone).toEqual({ code: "not_found" });
     expect(c.positions).toEqual(["p1"]);
+  });
+
+  it("stops watching a static page without reconnecting or going gone", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [async () => "static"];
+    const waits: number[] = [];
+    const s = new PageSession(c, "/board", { backoff: (n) => (waits.push(n), 0) });
+    const states: string[] = [];
+    s.subscribe((x) => {
+      if (states.at(-1) !== x.stream) states.push(x.stream);
+    });
+    await s.watch();
+    expect(c.positions).toEqual(["p1"]);
+    expect(waits).toEqual([]);
+    expect(s.gone).toBeNull();
+    expect(s.streamError).toBeNull();
+    expect(s.page?.position).toBe("p1");
+    expect(c.fetches).toBe(1);
+    expect(states.at(-1)).toBe("idle");
+    expect(states).not.toContain("reconnecting");
   });
 
   it("reconnects from the confirmed position with backoff", async () => {

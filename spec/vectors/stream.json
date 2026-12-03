@@ -1,0 +1,60 @@
+{
+  "name": "stream",
+  "description": "The status of a stream request (spec 11).",
+  "cases": [
+    {
+      "name": "200 reads frames",
+      "op": "stream_status",
+      "status": 200,
+      "expect": "frames"
+    },
+    {
+      "name": "204 is a static page",
+      "op": "stream_status",
+      "status": 204,
+      "expect": "static"
+    },
+    {
+      "name": "403 is gone",
+      "op": "stream_status",
+      "status": 403,
+      "expect": "gone"
+    },
+    {
+      "name": "404 is gone",
+      "op": "stream_status",
+      "status": 404,
+      "expect": "gone"
+    },
+    {
+      "name": "410 is gone",
+      "op": "stream_status",
+      "status": 410,
+      "expect": "gone"
+    },
+    {
+      "name": "500 retries",
+      "op": "stream_status",
+      "status": 500,
+      "expect": "retry"
+    },
+    {
+      "name": "502 retries",
+      "op": "stream_status",
+      "status": 502,
+      "expect": "retry"
+    },
+    {
+      "name": "503 retries",
+      "op": "stream_status",
+      "status": 503,
+      "expect": "retry"
+    },
+    {
+      "name": "401 retries",
+      "op": "stream_status",
+      "status": 401,
+      "expect": "retry"
+    }
+  ]
+}

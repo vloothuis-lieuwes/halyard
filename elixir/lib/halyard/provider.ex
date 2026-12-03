@@ -13,10 +13,15 @@ defmodule Halyard.Provider do
   `:not_found` answers 404 and `:forbidden` answers 403; on a stream both
   send a gone frame. Any other reason, and a raise, answers a generic 500
   and is logged.
+
+  Two reasons apply to streams only. `:static` from `c:topics/2` says the
+  page has nothing live: the stream answers 204 No Content. `:reload` from
+  `c:page/3` while a stream builds the page sends a reload frame and ends
+  the stream; it is logged at debug level, not as a failure.
   """
 
   @type conn :: Plug.Conn.t()
-  @type error :: {:error, :not_found | :forbidden | term()}
+  @type error :: {:error, :not_found | :forbidden | :static | :reload | term()}
 
   @doc "Returns the shell."
   @callback shell(conn()) :: {:ok, Halyard.Shell.t()} | error()
@@ -36,7 +41,8 @@ defmodule Halyard.Provider do
   @doc """
   Returns the hub topics of a stream for `path`. The stream is woken only
   by notifications naming one of them, or naming none. Without this
-  callback, or with no topics, every notification wakes it.
+  callback, or with no topics, every notification wakes it. Return
+  `{:error, :static}` for a page with nothing live.
   """
   @callback topics(conn(), path :: String.t()) :: {:ok, [String.t()]} | error()
 

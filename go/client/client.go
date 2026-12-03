@@ -136,9 +136,13 @@ func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcom
 	return &o, c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
 }
 
+// ErrStatic is returned by Stream when the server answers 204: the page has
+// no live updates. Do not reconnect; the page stays as fetched.
+var ErrStatic = errors.New("halyard: page has no live updates")
+
 // Stream calls fn for each frame of path until ctx ends, the stream closes
 // or fn returns an error. fn must not keep or change the frame after it
-// returns. It returns nil after a gone frame.
+// returns. It returns nil after a gone frame and ErrStatic on a 204.
 func (c *Client) Stream(ctx context.Context, path, position string, fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+c.query(q), nil)
@@ -154,7 +158,11 @@ func (c *Client) Stream(ctx context.Context, path, position string, fn func(*hal
 		return err
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	switch halyard.StreamStatus(res.StatusCode) {
+	case halyard.StreamFrames:
+	case halyard.StreamStatic:
+		return ErrStatic
+	default:
 		return &ProblemError{Status: res.StatusCode}
 	}
 	dec := halyard.NewSSEDecoder(res.Body)

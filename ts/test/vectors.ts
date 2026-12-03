@@ -17,6 +17,7 @@ export interface VectorCase {
   submit?: Submit;
   pending?: Submit[];
   chunks?: string[];
+  status?: number;
   manifests?: Manifest[];
   kind?: string;
   type?: string;

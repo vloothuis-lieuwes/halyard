@@ -16,6 +16,7 @@ import {
   outline,
   Resolver,
   SSEParser,
+  streamStatus,
   tree,
   validate,
   type Action,
@@ -97,6 +98,8 @@ function run(c: VectorCase): unknown {
       const p = new SSEParser();
       return c.chunks!.flatMap((ch) => p.push(ch));
     }
+    case "stream_status":
+      return streamStatus(c.status!);
     default:
       throw new Error(`unknown op ${c.op}`);
   }

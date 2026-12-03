@@ -23,7 +23,8 @@ defmodule Halyard.PlugTest do
         "/boom" -> {:error, :db_down}
         "/raise" -> raise "secret detail"
         "/bad" -> {:ok, page("1", "nope@1")}
-        "/live" -> Agent.get(conn.assigns.agent, & &1)
+        "/reload" -> {:error, :reload}
+        live when live in ["/live", "/race"] -> Agent.get(conn.assigns.agent, & &1)
         _ -> {:ok, page("1", "entry@1")}
       end
     end
@@ -48,8 +49,17 @@ defmodule Halyard.PlugTest do
       end
     end
 
+    def label(%Page{blocks: [b]} = p, l), do: %{p | blocks: [%{b | label: l}]}
+
     @impl true
     def topics(_conn, "/other"), do: {:ok, ["other"]}
+    def topics(_conn, "/static"), do: {:error, :static}
+
+    def topics(conn, "/race") do
+      Agent.update(conn.assigns.agent, fn _ -> {:ok, label(page("2", "entry@1"), "B")} end)
+      {:ok, []}
+    end
+
     def topics(_conn, _path), do: {:ok, []}
   end
 
@@ -239,6 +249,7 @@ defmodule Halyard.PlugTest do
     task = start_stream("/stream?path=/live&position=0", agent, opts(hub: hub, heartbeat: 10))
     assert_receive {:page, "/live", _}
     wait_subscribed(hub)
+    assert_receive {:page, "/live", _}
     Process.sleep(50)
 
     Agent.update(agent, fn _ ->
@@ -269,7 +280,8 @@ defmodule Halyard.PlugTest do
     {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
     task = start_stream("/stream?path=/live&position=1", agent, opts(hub: hub, validate: true))
 
-    wait_subscribed(hub)
+    assert_receive {:page, "/live", _}
+    assert_receive {:page, "/live", _}
     Agent.update(agent, fn _ -> {:ok, Provider.page("2", "nope@1")} end)
 
     log =
@@ -294,7 +306,64 @@ defmodule Halyard.PlugTest do
     Process.exit(task.pid, :kill)
   end
 
-  defp label(%Page{blocks: [b]} = p, l), do: %{p | blocks: [%{b | label: l}]}
+  test "stream sends a change made before it subscribed" do
+    hub = start_hub()
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    task = start_stream("/stream?path=/race&position=1", agent, opts(hub: hub))
+    assert_receive {:page, "/race", _}
+    assert_receive {:page, "/race", _}
+
+    Agent.update(agent, fn _ -> {:error, :not_found} end)
+    Halyard.Hub.notify(hub)
+    conn = Task.await(task)
+
+    {:ok, frames, _} = SSE.feed(SSE.new(), conn.resp_body)
+
+    assert [
+             %Frame{position: "2", base: "1", patch: %{blocks: [%Block{label: "B"}]}},
+             %Frame{gone: %Problem{code: "not_found"}}
+           ] = frames
+  end
+
+  test "stream answers 204 for a static page" do
+    hub = start_hub()
+
+    for o <- [opts(hub: hub), opts()] do
+      conn = get("/stream?path=/static&position=1", o)
+      assert conn.status == 204
+      assert conn.resp_body == ""
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    assert Registry.lookup(hub, :subscribers) == []
+  end
+
+  test "stream reloads quietly on :reload" do
+    log =
+      capture_log([level: :error], fn ->
+        conn = get("/stream?path=/reload&position=7", opts(hub: start_hub()))
+        assert conn.status == 200
+
+        assert {:ok, [%Frame{position: "7", reload: true}], _} =
+                 SSE.feed(SSE.new(), conn.resp_body)
+
+        hub = start_hub()
+        {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+        task = start_stream("/stream?path=/live&position=1", agent, opts(hub: hub))
+        assert_receive {:page, "/live", _}
+        assert_receive {:page, "/live", _}
+        Agent.update(agent, fn _ -> {:error, :reload} end)
+        Halyard.Hub.notify(hub)
+        conn = Task.await(task)
+
+        assert {:ok, [%Frame{position: "1", reload: true}], _} =
+                 SSE.feed(SSE.new(), conn.resp_body)
+      end)
+
+    assert log == ""
+  end
+
+  defp label(p, l), do: Provider.label(p, l)
 
   defp start_hub do
     hub = :"hub_#{System.unique_integer([:positive])}"

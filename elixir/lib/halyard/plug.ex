@@ -142,16 +142,32 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
            path = param(q, "path"),
-           {:ok, %Page{} = last} <- call_provider(o, :page, [conn, path, caps]),
+           position = param(q, "position"),
+           {:ok, %Page{} = last} <- first_page(conn, o, path, caps, position),
            :ok <- check(o, &Server.check_page(&1, caps, last)),
-           :ok <- subscribe(conn, o, path) do
+           {:ok, topics} <- topics(conn, o, path),
+           :ok <- subscribe(o, topics) do
         try do
-          stream(conn, o, path, caps, last, param(q, "position"))
+          stream(conn, o, path, caps, last, position)
         after
           stop_stream(o)
         end
       else
+        {:reloaded, conn} -> conn
+        :static -> send_resp(conn, 204, "")
         err -> fail(conn, err)
+      end
+    end
+
+    defp first_page(conn, o, path, caps, position) do
+      case call_provider(o, :page, [conn, path, caps]) do
+        {:error, :reload} ->
+          Logger.debug("halyard stream: reload")
+          conn = conn |> put_resp_content_type("text/event-stream", nil) |> send_chunked(200)
+          {:reloaded, reload(conn, position)}
+
+        other ->
+          other
       end
     end
 
@@ -162,20 +178,22 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    defp subscribe(_conn, %{hub: nil}, _path), do: :ok
-
-    defp subscribe(conn, o, path) do
+    defp topics(conn, o, path) do
       topics =
         if function_exported?(o.provider, :topics, 2),
           do: call_provider(o, :topics, [conn, path]),
           else: {:ok, []}
 
       case topics do
-        {:ok, topics} when is_list(topics) -> Halyard.Hub.subscribe(o.hub, topics)
+        {:ok, topics} when is_list(topics) -> {:ok, topics}
         {:ok, _} -> {:error, :bad_topics}
+        {:error, :static} -> :static
         err -> err
       end
     end
+
+    defp subscribe(%{hub: nil}, _topics), do: :ok
+    defp subscribe(o, topics), do: Halyard.Hub.subscribe(o.hub, topics)
 
     defp stream(conn, o, path, caps, last, position) do
       conn = conn |> put_resp_content_type("text/event-stream", nil) |> send_chunked(200)
@@ -184,10 +202,10 @@ if Code.ensure_loaded?(Plug) do
 
       try do
         if position == last.position do
-          loop(conn, o, path, caps, last, ref)
+          recheck(conn, o, path, caps, last, ref)
         else
           case send_frame(conn, %Frame{position: last.position, page: last}) do
-            {:ok, conn} -> loop(conn, o, path, caps, last, ref)
+            {:ok, conn} -> recheck(conn, o, path, caps, last, ref)
             {:error, conn} -> conn
           end
         end
@@ -196,6 +214,13 @@ if Code.ensure_loaded?(Plug) do
         drain({:halyard_heartbeat, ref})
       end
     end
+
+    # Right after subscribing, build the page once more as a wake-up does,
+    # so a change made before the subscription is not lost.
+    defp recheck(conn, %{hub: nil} = o, path, caps, last, ref),
+      do: loop(conn, o, path, caps, last, ref)
+
+    defp recheck(conn, o, path, caps, last, ref), do: wake(conn, o, path, caps, last, ref)
 
     defp loop(conn, o, path, caps, last, ref) do
       hub = o.hub
@@ -219,10 +244,14 @@ if Code.ensure_loaded?(Plug) do
           {_, conn} = send_frame(conn, %Frame{position: last.position, gone: gone(reason)})
           conn
 
+        {:error, :reload} ->
+          Logger.debug("halyard stream: reload")
+          reload(conn, last.position)
+
         {:ok, %Page{} = next} ->
           cond do
             check(o, &Server.check_page(&1, caps, next)) != :ok ->
-              reload(conn, last)
+              reload(conn, last.position)
 
             next.position == last.position ->
               loop(conn, o, path, caps, last, ref)
@@ -236,12 +265,12 @@ if Code.ensure_loaded?(Plug) do
 
         err ->
           Logger.error("halyard stream: #{inspect(err)}")
-          reload(conn, last)
+          reload(conn, last.position)
       end
     end
 
-    defp reload(conn, last) do
-      {_, conn} = send_frame(conn, %Frame{position: last.position, reload: true})
+    defp reload(conn, position) do
+      {_, conn} = send_frame(conn, %Frame{position: position, reload: true})
       conn
     end
 

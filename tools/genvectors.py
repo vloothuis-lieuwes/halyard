@@ -593,6 +593,21 @@ def set_vectors():
     ]
 
 
+def stream_vectors():
+    c = lambda name, status, expect: {"name": name, "op": "stream_status", "status": status, "expect": expect}
+    write("stream", {"name": "stream", "description": "The status of a stream request (spec 11).", "cases": [
+        c("200 reads frames", 200, "frames"),
+        c("204 is a static page", 204, "static"),
+        c("403 is gone", 403, "gone"),
+        c("404 is gone", 404, "gone"),
+        c("410 is gone", 410, "gone"),
+        c("500 retries", 500, "retry"),
+        c("502 retries", 502, "retry"),
+        c("503 retries", 503, "retry"),
+        c("401 retries", 401, "retry"),
+    ]})
+
+
 def sse_vectors():
     f1 = {"position": "p2", "reload": True}
     f2 = {"position": "p3", "gone": {"code": "not_found"}}
@@ -619,6 +634,7 @@ if __name__ == "__main__":
     decor_vectors()
     pending_vectors()
     sse_vectors()
+    stream_vectors()
     tree_vectors()
     validate_vectors()
     outline_vectors()

@@ -26,6 +26,7 @@ Core functions:
 | `optimistic(page, submit, {types, kinds})` | 6.7 | The page with the submit's change, or `null`. `types` looks up prop types for `set`; `kinds` adds vocabulary kinds. |
 | `display(confirmed, pending, {types, kinds})` | 7.3 | The page shown with the pending submits applied in order. |
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
+| `streamStatus(status)` | 11 | What to do with a stream answer: `frames`, `static`, `gone` or `retry`. |
 | `outline(page)` | 13 | The canonical outline text, over the baseline. |
 | `canonical(name)`, `sameType(a, b)`, `parseTypeName(name)` | 2.1 | Type names. |
 | `formatCaps(names)`, `parseCaps(value)` | 18 | The caps value, or the names in it. |
@@ -60,7 +61,8 @@ await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 `caps` are sent with every page, submit and stream request. `catalog()` and
 `manifests()` fetch the server's types and manifests. `stream` stops after a
 `gone` frame. Its optional `onOpen` runs once the
-server accepts the stream.
+server accepts the stream. On a 204 answer it resolves to `"static"`: the
+page has no live updates.
 
 `PageSession` holds one page for a UI framework of your choice:
 
@@ -85,7 +87,9 @@ outcome removes its submit, applies its frame to the confirmed page, sets
 reconnects from the confirmed position with backoff when the stream ends
 or fails. `stream` reports `idle`, `connecting`, `live` or `reconnecting`.
 A `gone` frame, or a 403, 404 or 410 answer to the stream, sets `gone`; the
-session then stops streaming and refuses submits.
+session then stops streaming and refuses submits. A 204 answer means the
+page is static: `watch` ends without a reconnect, `stream` goes back to
+`idle` and the page stays as fetched.
 
 ## Scripts
 

@@ -28,6 +28,7 @@ type vectorCase struct {
 	Field     string            `json:"field"`
 	Action    string            `json:"action"`
 	Subject   string            `json:"subject"`
+	Status    int               `json:"status"`
 	Target    string            `json:"target"`
 	Value     string            `json:"value"`
 	Submit    *Submit           `json:"submit"`
@@ -178,6 +179,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = manifest.FormatCaps(c.Names)
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
+	case "stream_status":
+		got = StreamStatus(c.Status)
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

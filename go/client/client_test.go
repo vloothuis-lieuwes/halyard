@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,13 +22,14 @@ const demoManifest = `{"halyardManifest": 1, "vocabulary": "demo", "blocks": {
   "card@1": {"props": {"owner": {"type": "string", "role": "core"}}}}}`
 
 type fake struct {
-	mu    sync.Mutex
-	label string
-	pos   int
-	auth  string
-	deny  bool
-	bad   bool
-	caps  []string
+	mu     sync.Mutex
+	label  string
+	pos    int
+	auth   string
+	deny   bool
+	bad    bool
+	reload bool
+	caps   []string
 }
 
 func (f *fake) Shell(ctx context.Context) (*halyard.Shell, error) {
@@ -42,6 +44,9 @@ func (f *fake) Page(ctx context.Context, path string, caps manifest.Caps) (*haly
 	defer f.mu.Unlock()
 	if f.deny {
 		return nil, server.ErrForbidden
+	}
+	if f.reload {
+		return nil, server.ErrReload
 	}
 	f.auth = server.Authorization(ctx)
 	f.caps = caps.Names()
@@ -241,6 +246,159 @@ func TestBadCaps(t *testing.T) {
 				t.Fatalf("%s%s: %d %s", path, q, rec.Code, body)
 			}
 		}
+	}
+}
+
+// topical adds Topics to fake.
+type topical struct {
+	*fake
+	topics func() ([]string, error)
+}
+
+func (t topical) Topics(ctx context.Context, path string) ([]string, error) { return t.topics() }
+
+func (f *fake) change(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn()
+}
+
+func collect(ctx context.Context, c *client.Client, position string) (chan *halyard.Frame, chan error) {
+	frames := make(chan *halyard.Frame, 4)
+	done := make(chan error, 1)
+	go func() {
+		done <- c.Stream(ctx, "/b", position, func(fr *halyard.Frame) error { frames <- fr; return nil })
+		close(frames)
+	}()
+	return frames, done
+}
+
+func TestStreamSendsChangeBeforeSubscribe(t *testing.T) {
+	f := &fake{label: "one"}
+	p := topical{fake: f, topics: func() ([]string, error) {
+		f.change(func() { f.label, f.pos = "two", f.pos+1 })
+		return []string{"b"}, nil
+	}}
+	h, err := server.Handler(p, server.Options{Hub: &server.Hub{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	c, _ := client.New(srv.URL, nil, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	first, err := c.Page(ctx, "/b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.change(func() { f.label, f.pos = "one", 0 })
+	frames, _ := collect(ctx, c, first.Position)
+	select {
+	case fr := <-frames:
+		np, err := halyard.ApplyFrame(first, fr)
+		if err != nil || np.Blocks[0].Label != "two" {
+			t.Fatalf("frame: %v %+v", err, fr)
+		}
+	case <-ctx.Done():
+		t.Fatal("change before subscribe was lost")
+	}
+}
+
+func TestStreamStatic(t *testing.T) {
+	hub := &server.Hub{}
+	p := topical{fake: &fake{}, topics: func() ([]string, error) { return nil, server.ErrStatic }}
+	h, err := server.Handler(p, server.Options{Hub: hub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	res, err := http.Get(srv.URL + "/stream?path=/b&position=x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent || len(body) != 0 {
+		t.Fatalf("want empty 204, got %d %q", res.StatusCode, body)
+	}
+	c, _ := client.New(srv.URL, nil, "")
+	called := false
+	err = c.Stream(context.Background(), "/b", "x", func(*halyard.Frame) error { called = true; return nil })
+	if !errors.Is(err, client.ErrStatic) || called {
+		t.Fatalf("want ErrStatic and no frames, got %v %v", err, called)
+	}
+	if _, err := c.Page(context.Background(), "/b"); err != nil {
+		t.Fatalf("page after 204: %v", err)
+	}
+}
+
+// levels records the level of every log record.
+type levels struct {
+	mu  sync.Mutex
+	got []slog.Level
+}
+
+func (l *levels) Enabled(context.Context, slog.Level) bool { return true }
+func (l *levels) Handle(_ context.Context, r slog.Record) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.got = append(l.got, r.Level)
+	return nil
+}
+func (l *levels) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *levels) WithGroup(string) slog.Handler      { return l }
+
+func (l *levels) errors() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, lv := range l.got {
+		if lv >= slog.LevelError {
+			n++
+		}
+	}
+	return n
+}
+
+func TestStreamReload(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		initial bool
+	}{{"first page", true}, {"wake", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fake{label: "one"}
+			hub := &server.Hub{}
+			log := &levels{}
+			c, ctx := start(t, f, server.Options{Hub: hub, Logger: slog.New(log)})
+			p, err := c.Page(ctx, "/b")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.initial {
+				f.change(func() { f.reload = true })
+			}
+			frames, done := collect(ctx, c, p.Position)
+			if !tc.initial {
+				time.Sleep(100 * time.Millisecond)
+				f.change(func() { f.reload = true })
+				hub.Notify()
+			}
+			if err := <-done; err != nil {
+				t.Fatalf("stream: %v", err)
+			}
+			var got []*halyard.Frame
+			for fr := range frames {
+				got = append(got, fr)
+			}
+			if len(got) != 1 || !got[0].Reload {
+				t.Fatalf("want one reload frame, got %+v", got)
+			}
+			if n := log.errors(); n != 0 {
+				t.Fatalf("logged %d errors", n)
+			}
+		})
 	}
 }
 

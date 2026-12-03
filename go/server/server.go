@@ -24,9 +24,19 @@ var ErrNotFound = errors.New("halyard: page not found")
 // gone frame.
 var ErrForbidden = errors.New("halyard: page forbidden")
 
+// ErrStatic, returned by Topics, says the page has nothing live. The stream
+// endpoint answers 204 No Content and the client stops streaming the page.
+var ErrStatic = errors.New("halyard: page has no live updates")
+
+// ErrReload, returned by Page while a stream builds the page, sends a reload
+// frame and ends the stream. It is logged at Debug, not as a failure. The
+// page endpoint treats it as any other error.
+var ErrReload = errors.New("halyard: reload")
+
 // Topics is an optional Provider extension. A stream for path is woken only
 // by Hub.Notify calls naming one of its topics, or naming none. A provider
-// without it, or a path with no topics, is woken by every Notify.
+// without it, or a path with no topics, is woken by every Notify. It may
+// return ErrStatic.
 type Topics interface {
 	Topics(ctx context.Context, path string) ([]string, error)
 }
@@ -256,7 +266,14 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	path, pos := r.URL.Query().Get("path"), r.URL.Query().Get("position")
+	s := &streamer{h: h, w: w, fl: fl, ctx: ctx, path: path, caps: caps}
 	last, err := h.p.Page(ctx, path, caps)
+	if errors.Is(err, ErrReload) {
+		h.o.Logger.Debug("halyard stream: reload")
+		s.open()
+		s.send(&halyard.Frame{Position: pos, Reload: true})
+		return
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -265,33 +282,30 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 		h.failInvalid(w)
 		return
 	}
+	s.last = last
+	var topics []string
+	if tp, ok := h.p.(Topics); ok {
+		topics, err = tp.Topics(ctx, path)
+		if errors.Is(err, ErrStatic) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
 	var wake <-chan struct{}
 	if h.o.Hub != nil {
-		var topics []string
-		if tp, ok := h.p.(Topics); ok {
-			if topics, err = tp.Topics(ctx, path); err != nil {
-				h.fail(w, err)
-				return
-			}
-		}
 		ch, cancel := h.o.Hub.Subscribe(topics...)
 		defer cancel()
 		wake = ch
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.WriteHeader(http.StatusOK)
-	send := func(f *halyard.Frame) bool {
-		b, err := json.Marshal(f)
-		if err != nil {
-			return false
-		}
-		if _, err := fmt.Fprintf(w, "event: frame\ndata: %s\n\n", b); err != nil {
-			return false
-		}
-		fl.Flush()
-		return true
+	s.open()
+	if pos != last.Position && !s.send(&halyard.Frame{Position: last.Position, Page: last}) {
+		return
 	}
-	if pos != last.Position && !send(&halyard.Frame{Position: last.Position, Page: last}) {
+	if wake != nil && !s.wake() {
 		return
 	}
 	tick := time.NewTicker(h.o.Heartbeat)
@@ -306,27 +320,69 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 			}
 			fl.Flush()
 		case <-wake:
-			next, err := h.p.Page(ctx, path, caps)
-			if p := goneProblem(err); p != nil {
-				send(&halyard.Frame{Position: last.Position, Gone: p})
+			if !s.wake() {
 				return
 			}
-			if err != nil {
-				h.o.Logger.Error("halyard stream", "err", err)
-			}
-			if err != nil || h.checkPage(next, caps) {
-				send(&halyard.Frame{Position: last.Position, Reload: true})
-				return
-			}
-			if next.Position == last.Position {
-				continue
-			}
-			if !send(halyard.Diff(last, next)) {
-				return
-			}
-			last = next
 		}
 	}
+}
+
+// streamer is one open stream.
+type streamer struct {
+	h    *handler
+	w    http.ResponseWriter
+	fl   http.Flusher
+	ctx  context.Context
+	path string
+	caps manifest.Caps
+	last *halyard.Page
+}
+
+func (s *streamer) open() {
+	s.w.Header().Set("Content-Type", "text/event-stream")
+	s.w.WriteHeader(http.StatusOK)
+}
+
+func (s *streamer) send(f *halyard.Frame) bool {
+	b, err := json.Marshal(f)
+	if err != nil {
+		return false
+	}
+	if _, err := fmt.Fprintf(s.w, "event: frame\ndata: %s\n\n", b); err != nil {
+		return false
+	}
+	s.fl.Flush()
+	return true
+}
+
+// wake builds the page again and sends what changed since the last frame.
+// It runs on every wake-up and once right after subscribing, so a change
+// made before the subscription is not lost. It reports whether the stream
+// goes on.
+func (s *streamer) wake() bool {
+	next, err := s.h.p.Page(s.ctx, s.path, s.caps)
+	if p := goneProblem(err); p != nil {
+		s.send(&halyard.Frame{Position: s.last.Position, Gone: p})
+		return false
+	}
+	switch {
+	case errors.Is(err, ErrReload):
+		s.h.o.Logger.Debug("halyard stream: reload")
+	case err != nil:
+		s.h.o.Logger.Error("halyard stream", "err", err)
+	}
+	if err != nil || s.h.checkPage(next, s.caps) {
+		s.send(&halyard.Frame{Position: s.last.Position, Reload: true})
+		return false
+	}
+	if next.Position == s.last.Position {
+		return true
+	}
+	if !s.send(halyard.Diff(s.last, next)) {
+		return false
+	}
+	s.last = next
+	return true
 }
 
 func writeRaw(w http.ResponseWriter, body []byte) {

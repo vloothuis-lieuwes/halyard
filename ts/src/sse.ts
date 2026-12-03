@@ -94,3 +94,18 @@ export async function* readFrames(body: ReadableStream<Uint8Array>): AsyncGenera
     reader.releaseLock();
   }
 }
+
+/**
+ * What a client does with the status of a stream request (spec 11):
+ * read `frames`; stop streaming without retrying because the page is
+ * `static`; treat the page as `gone`; or `retry` after a backoff.
+ */
+export type StreamAnswer = "frames" | "static" | "gone" | "retry";
+
+/** Returns what a client does with status, the HTTP status of a stream request. */
+export function streamStatus(status: number): StreamAnswer {
+  if (status === 200) return "frames";
+  if (status === 204) return "static";
+  if (status === 403 || status === 404 || status === 410) return "gone";
+  return "retry";
+}

@@ -125,7 +125,7 @@ into strings before it reads them.
 | `GET /manifests` | 200 with the manifests, computed once in `init/1`. |
 | `GET /page?path=&caps=` | 200 with the page. |
 | `POST /submit?caps=` | 200 with the outcome, also when refused. |
-| `GET /stream?path=&position=&caps=` | 200 `text/event-stream`. |
+| `GET /stream?path=&position=&caps=` | 200 `text/event-stream`, or 204 for a static page. |
 
 The status codes and Problem bodies are the Go server's:
 
@@ -146,11 +146,17 @@ The submit flow follows Go. When the outcome has no frame, the adapter
 fetches the page again and sends a `page` frame, or a `reload` frame when
 that fails. After a `stored` outcome it notifies the hub.
 
-The stream follows Go. It parses the caps once. It sends a `page` frame
-first only when the client's position differs. On a wake-up it fetches the
+The stream follows Go. It parses the caps once. It fetches the page, then
+asks the provider for topics. When `topics/2` returns `{:error, :static}`
+the stream answers 204 with no body. Otherwise it subscribes and sends a
+`page` frame first only when the client's position differs. Right after
+subscribing it fetches the page once more, as a wake-up does, so a change
+made before the subscription is not lost. On a wake-up it fetches the
 page: `:not_found` or `:forbidden` sends a `gone` frame and ends the
-stream; another error or a failed strict check sends a `reload` frame and
-ends it; an unchanged position sends nothing; otherwise it sends the diff.
+stream; `:reload` sends a `reload` frame, logs at debug level and ends it;
+another error or a failed strict check sends a `reload` frame, logs an
+error and ends it; an unchanged position sends nothing; otherwise it sends
+the diff. `:reload` from the first fetch also sends a `reload` frame.
 A comment `: hb` goes out every heartbeat. When a write fails, the client
 is gone and the stream ends.
 

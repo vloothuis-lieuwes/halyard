@@ -511,7 +511,7 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | `GET {base}/manifests` | `{"manifests": [...]}`: every manifest the server uses, the baseline first |
 | `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
-| `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream` |
+| `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
 
 `caps` is optional on every request that takes it (section 18). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
@@ -519,9 +519,33 @@ value that breaks the rules in 18.2 gives 400 with a Problem of code
 
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
-reconnect the client sends the position it holds. A 403, 404 or 410
-answer to the stream request means the same as a `gone` frame: the client
-does not reconnect.
+reconnect the client sends the position it holds.
+
+A server MUST NOT lose a change made while it opens a stream. It builds the
+page, then starts listening for changes. A change can land between the two.
+So right after it starts listening, the server builds the page once more,
+in the same way as when a change wakes the stream, and sends the diff when
+the position moved.
+
+A page with nothing live is **static**. The server decides this. For a
+static page the stream answers 204 No Content with no body, after the
+same access checks as for a stream: a page the user may not see still
+answers 403 or 404.
+
+When the server cannot compute a frame but the client only needs to fetch
+the page again, for example after a change it cannot diff, it sends a
+`reload` frame and closes the stream. This is a normal end, not a server
+failure. It applies both to the first build of the page and to a build
+after a wake-up.
+
+A client acts on the status of the stream request as follows:
+
+| Status | Client |
+|---|---|
+| 200 | Reads frames. When the stream closes, it reconnects after a backoff. |
+| 204 | The page is static. The client stops streaming the page. It MUST NOT reconnect and MUST NOT treat the page as gone. The page stays as fetched; a navigation or refresh fetches it again. |
+| 403, 404, 410 | The same as a `gone` frame: the client does not reconnect. |
+| Other | Reconnects after a backoff. |
 
 A client parses the stream as follows, so that every client agrees:
 

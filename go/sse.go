@@ -80,3 +80,33 @@ func (d *SSEDecoder) Next() (*Frame, error) {
 		}
 	}
 }
+
+// StreamAnswer is what a client does with the status of a stream request
+// (spec 11).
+type StreamAnswer string
+
+const (
+	// StreamFrames reads frames from the body.
+	StreamFrames StreamAnswer = "frames"
+	// StreamStatic stops streaming the page, without retrying. The page has
+	// no live updates and stays as fetched.
+	StreamStatic StreamAnswer = "static"
+	// StreamGone treats the page as gone, as a gone frame does.
+	StreamGone StreamAnswer = "gone"
+	// StreamRetry reconnects after a backoff.
+	StreamRetry StreamAnswer = "retry"
+)
+
+// StreamStatus returns what a client does with status, the HTTP status of a
+// stream request.
+func StreamStatus(status int) StreamAnswer {
+	switch status {
+	case 200:
+		return StreamFrames
+	case 204:
+		return StreamStatic
+	case 403, 404, 410:
+		return StreamGone
+	}
+	return StreamRetry
+}

@@ -40,6 +40,11 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
     setTimeout(() => res.end(), 50);
     return;
   }
+  if (url.pathname === "/stream" && url.searchParams.get("path") === "/static") {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
   if (url.pathname === "/stream" && url.searchParams.get("path") === "/missing") return json(404, { code: "not_found" });
   if (url.pathname === "/stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -110,6 +115,15 @@ describe("HalyardClient", () => {
     await c().stream("/gone", "p1", (f) => void frames.push(f), undefined, () => opened++);
     expect(frames).toEqual([{ position: "p2", gone: { code: "forbidden" } }]);
     expect(opened).toBe(1);
+  });
+
+  it("reports a 204 stream as static without frames", async () => {
+    const frames: Frame[] = [];
+    let opened = 0;
+    const end = await c().stream("/static", "p1", (f) => void frames.push(f), undefined, () => opened++);
+    expect(end).toBe("static");
+    expect(frames).toEqual([]);
+    expect(opened).toBe(0);
   });
 
   it("throws a ProblemError when the stream is refused", async () => {
