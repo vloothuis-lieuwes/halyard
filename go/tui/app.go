@@ -122,7 +122,12 @@ func (m *model) top() *pageView {
 }
 
 // open pushes the page at path, or replaces the top page when replace is set.
+// A path that is not valid (spec 10.1) is not opened.
 func (m *model) open(path string, replace bool) {
+	if !halyard.ValidPath(path) {
+		m.setError("The server sent a path the app cannot open.")
+		return
+	}
 	ctx, cancel := context.WithCancel(m.ctx)
 	pv := &pageView{cancel: cancel}
 	pv.sess = session.New(m.c, path, session.Options{

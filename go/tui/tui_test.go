@@ -520,3 +520,17 @@ func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
 		t.Fatalf("values %q, want them as sent", got.Values)
 	}
 }
+
+func TestOpenRefusesInvalidPath(t *testing.T) {
+	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}}}
+	h := newHarness(t, page, nil)
+	h.until("Alpha")
+	for _, bad := range []string{"//evil.example/x", "/\\evil", "/\t/x", "x"} {
+		n := len(h.m.stack)
+		h.m.open(bad, false)
+		if len(h.m.stack) != n || !h.m.isError {
+			t.Errorf("opened %q", bad)
+		}
+	}
+}
