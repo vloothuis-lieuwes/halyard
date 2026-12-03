@@ -14,12 +14,14 @@ const Version = "2.1"
 
 // Page is one screen's content.
 type Page struct {
-	Halyard  string           `json:"halyard"`
-	Path     string           `json:"path"`
-	Title    string           `json:"title"`
-	Subject  string           `json:"subject,omitempty"`
-	Position string           `json:"position"`
-	Lens     string           `json:"lens,omitempty"`
+	Halyard  string `json:"halyard"`
+	Path     string `json:"path"`
+	Title    string `json:"title"`
+	Subject  string `json:"subject,omitempty"`
+	Position string `json:"position"`
+	Lens     string `json:"lens,omitempty"`
+	// Side is the page shown beside this one (spec 10.2).
+	Side     string           `json:"side,omitempty"`
 	Props    Props            `json:"props,omitempty"`
 	Blocks   []Block          `json:"blocks"`
 	Markup   []Markup         `json:"markup,omitempty"`
@@ -113,6 +115,8 @@ type Action struct {
 	Dismiss    bool           `json:"dismiss,omitempty"`
 	Until      string         `json:"until,omitempty"`
 	Props      map[string]any `json:"props,omitempty"`
+	// Many marks a bulk action (spec 6.8).
+	Many bool `json:"many,omitempty"`
 }
 
 // Scope levels and gestures.
@@ -186,6 +190,10 @@ type Input struct {
 	MinLength int      `json:"minLength,omitempty"`
 	MaxLength int      `json:"maxLength,omitempty"`
 	Pattern   string   `json:"pattern,omitempty"`
+	// Source is the choices page of a relation input; Format the kind of
+	// text of a longtext input (spec 6.5.2).
+	Source string `json:"source,omitempty"`
+	Format string `json:"format,omitempty"`
 }
 
 // Choice is one option of a choice input.
@@ -232,6 +240,8 @@ type Submit struct {
 	Preconditions map[string]string `json:"preconditions,omitempty"`
 	// Stack is the client's stack (spec 10.1). Read it with Screens.
 	Stack Stack `json:"stack,omitempty"`
+	// Subjects are the block ids of a bulk submit (spec 6.8).
+	Subjects []string `json:"subjects,omitempty"`
 }
 
 // Outcome is the answer to a submit.
@@ -285,6 +295,8 @@ type Shell struct {
 	Title   string    `json:"title"`
 	Home    string    `json:"home,omitempty"`
 	Nav     []NavItem `json:"nav"`
+	// Side is the default side page (spec 10.2).
+	Side string `json:"side,omitempty"`
 }
 
 // NavItem is one navigation entry.
