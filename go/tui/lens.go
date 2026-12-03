@@ -129,3 +129,7 @@ func Clip(s string, n int) string { return clip(s, n) }
 type LensActivator interface {
 	Activate() (handled bool, cmd tea.Cmd)
 }
+
+// CleanPage returns a copy of p with the text cleaned as the app cleans it
+// before a lens sees it. Lens tests use it to build a LensPage.
+func CleanPage(p *halyard.Page) *halyard.Page { return cleanPage(p) }
