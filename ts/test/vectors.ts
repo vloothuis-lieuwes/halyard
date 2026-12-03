@@ -8,6 +8,7 @@ export interface VectorCase {
   page: Page;
   new?: Page;
   frame?: Frame;
+  edit?: boolean;
   id?: string;
   field?: string;
   action?: string;

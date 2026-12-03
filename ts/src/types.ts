@@ -154,12 +154,14 @@ export interface Outcome {
   focus?: string;
 }
 
-/** Brings a page up to date (spec 9). Exactly one of page, patch, reload and gone is set. */
+/** Brings a page up to date (spec 9). Exactly one of page, patch, edit, reload and gone is set. */
 export interface Frame {
   position: string;
   base?: string;
   page?: Page;
   patch?: Patch;
+  /** Structural changes (spec 9.1). Sent only when the caps hold `edit@1`. */
+  edit?: Edit;
   reload?: boolean;
   /** The page is no longer available; the client shows this and does not reconnect. */
   gone?: Problem;
@@ -170,6 +172,24 @@ export interface Patch {
   blocks?: Block[];
   markup?: Markup[];
   classes?: Record<string, Class>;
+}
+
+/** Structural changes (spec 9.1): ops on the tree, then replacements as in a patch. */
+export interface Edit {
+  ops?: Op[];
+  blocks?: Block[];
+  markup?: Markup[];
+  classes?: Record<string, Class>;
+}
+
+/** One tree operation of an edit (spec 9.1). Absent `into` is the root; absent `after` is the first place. */
+export interface Op {
+  op: "insert" | "remove" | "move" | (string & {});
+  id?: string;
+  block?: Block;
+  markup?: Markup;
+  into?: string;
+  after?: string;
 }
 
 /** What a client loads first (spec 10). */
