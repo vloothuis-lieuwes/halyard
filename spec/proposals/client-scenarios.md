@@ -1,9 +1,8 @@
 # Proposal: client scenarios
 
-Status: proposal, revised after one design review. Nothing is built yet.
-It changes no rule in `spec/core.md`. It adds `spec/scenarios/`, a
-scenario schema, a `halyard scenarios` command in the Go tool and a
-TypeScript test harness.
+Status: phase 1 is built (section 7). It changes no rule in
+`spec/core.md`. It adds `spec/scenarios/`, a scenario schema, a
+`halyard scenarios` command in the Go tool and a TypeScript test harness.
 
 ## 1. Problem
 
@@ -121,13 +120,12 @@ A scenario is one JSON file in `spec/scenarios/`, described by
     {"to": "submit move", "answer": {"outcome": {"outcome": "refused",
       "refused": [{"code": "stale", "path": "/fields/status", "subject": "TKT-1",
                    "detail": "Changed by someone else."}]}}},
-    {"checkpoint": "c2", "display": "board#1",
+    {"checkpoint": "c2", "display": ["board#1"], "never": ["page /board"],
      "problems": [{"code": "stale", "subject": "TKT-1", "field": "status"}],
      "note": "'Fix login' is in Ready. Status shows 'Changed by someone else.'"}
   ],
   "expect": {
-    "requests": ["page /board", "stream /board", "submit move"],
-    "never": ["page /board"]
+    "requests": ["page /board", "stream /board", "submit move"]
   }
 }
 ```
@@ -177,11 +175,11 @@ exception is the quiet period.
 - `requests`: requests that must happen, in this order. Other requests may
   come between them. A matcher may be an unordered group, `{"any_order":
   [...]}`.
-- `never`: requests that must not happen after the step they are listed
-  with, including the quiet period. For example `stream /board` after a
-  `gone`.
-- `count`: bounds on a request, such as `{"page /board": {"min": 1,
-  "warn_over": 1}}`.
+- `never`, on a step: requests that must not happen after the request the
+  step matched, or after the step for other steps, including the quiet
+  period. For example `stream /board` after a `gone`.
+- `count`: bounds on a request over the whole run, such as
+  `{"page /board": {"min": 2, "warn_over": 2}}`. `max` is also allowed.
 
 Request matchers are short strings, `<kind> <path-or-action>`, with
 optional `position=<p>` or `caps=<c>`.
@@ -204,7 +202,9 @@ Each check gives `pass`, `warn`, `fail` or `skip`:
   A step marks this with `"warn": true`.
 - `skip`: a checkpoint got no observation, because the client has no hook.
 
-A checkpoint's `display` may list several page keys; any of them passes.
+A checkpoint's `display` lists one or more page keys; any of them passes.
+The open step of a checkpoint includes what it expects, so a harness can
+wait until its client shows it, and a person can compare.
 A run passes when it has no `fail`. The report lists each check with the
 spec section it covers, the verdict, what was expected and what happened.
 It also lists the open step: `{"open": {"do": {...}}}` or `{"open":
@@ -459,7 +459,7 @@ on the same machine, the scenario author.
 | # | Threat | Effect | Mitigation | Residual risk |
 |---|---|---|---|---|
 | T1 | The scenario server is reachable from the network. | Others start runs or read reports. | Binds to `127.0.0.1` by default. Binding elsewhere needs `-addr` set on purpose, and the server then warns at start. | A developer who binds to `0.0.0.0` exposes test data only. |
-| T2 | A web page in the developer's browser calls the server, by DNS rebinding or a plain cross-site request. | It starts runs or posts observations. | When bound to loopback, the `Host` header must be `127.0.0.1`, `localhost` or `[::1]` with the port. `POST observe` requires `Content-Type: application/json`, which forces a CORS preflight, and refuses any `Origin` other than the server's own. No CORS headers are sent. | A page can still make simple GET requests, which only start runs. |
+| T2 | A web page in the developer's browser calls the server, by DNS rebinding or a plain cross-site request. | It starts runs or posts observations. | When bound to loopback, the host in the `Host` header must be `127.0.0.1`, `localhost` or `[::1]`. `POST observe` requires `Content-Type: application/json`, which forces a CORS preflight, and refuses any `Origin` other than the server's own. No CORS headers are sent. | A page can still make simple GET requests, which only start runs. |
 | T3 | Many runs, held requests or large bodies. | Memory use. | One run per scenario and run name; runs expire 10 minutes after they end; at most 16 held requests per run, each answered 503 after 60 seconds; bodies limited to 1 MiB. | Many run names still use memory until they expire. |
 | T4 | Client data in the report, such as a posted outline holding script tags. | Script runs where the report is shown. | The report is JSON only, served as `application/json` with `X-Content-Type-Options: nosniff`. | A tool that renders the report must escape it. |
 | T5 | Hostile-server pages (4.6) leak into a real server. | Real users get hostile pages. | They live only in `spec/scenarios/`; `halyard scenarios` has no provider hook and cannot serve real data. | None. |
@@ -478,11 +478,13 @@ on the same machine, the scenario author.
 
 Phases:
 
-1. Server with JSON report, script format with `on`, `to`, `answer`,
+1. Built. Server with JSON report, script format with `on`, `to`, `answer`,
    `checkpoint` and `variants`, and five scenarios: `stream-static`,
    `stream-gone-frame`, `stream-gone-status`, `stream-close`,
    `patch-wrong-base`. TypeScript harness in CI, with one broken-session
-   pairing.
+   pairing. Not yet: `do` steps, `repeat`, unordered request groups,
+   and the observation members `problems`, `focus`, `stack`,
+   `unsupported` and `notice`.
 2. `do` steps and the rest of section 4.
 3. The support desk app (5.1). The other apps follow one at a time.
 4. When `spec/design/submit-order.md` lands: queue order, `order: any`,
