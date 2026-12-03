@@ -265,4 +265,70 @@ defmodule Halyard.ManifestTest do
     assert Manifest.kind("block") == {:ok, :block}
     assert Manifest.kind("no_such_kind_atom") == :error
   end
+
+  test "parse does not decode a JSON string a second time" do
+    json = ~s({"halyardManifest": 1, "vocabulary": "d"})
+    assert {:ok, _} = Manifest.parse(json)
+    assert {:error, _} = Manifest.parse(JSON.encode!(json))
+  end
+
+  test "a struct that contains itself" do
+    cases = [
+      # Decoding this default used to loop forever.
+      ~s({"halyardManifest": 1, "vocabulary": "d", "structs": {"a": {"members": {"x": {"type": "list<a>", "default": [{}]}}}}}),
+      # halyard.a is the struct itself in the baseline vocabulary.
+      ~s({"halyardManifest": 1, "vocabulary": "halyard", "structs": {"a": {"members": {"x": {"type": "halyard.a", "role": "core"}}}}})
+    ]
+
+    for json <- cases do
+      assert {:error, msg} = Manifest.parse(json)
+      assert msg =~ "struct a: contains itself"
+    end
+  end
+
+  test "a default that expands too far" do
+    structs =
+      Enum.map_join(0..39, ", ", fn
+        39 ->
+          ~s("s39": {})
+
+        i ->
+          ~s("s#{i}": {"members": {"next": {"type": "list<s#{i + 1}>", "default": [{"next": 0}, {}]}}})
+      end)
+
+    {time, result} =
+      :timer.tc(fn ->
+        Manifest.parse(~s({"halyardManifest": 1, "vocabulary": "d", "structs": {#{structs}}}))
+      end)
+
+    assert {:error, msg} = result
+    assert msg =~ "default expands to more than 10000 values"
+    assert time < 2_000_000
+  end
+
+  test "the defaults of a manifest expand to more than 100000 values in total" do
+    members = Enum.map_join(0..11, ", ", &~s("m#{&1}": {"type": "list<t>", "default": [{}]}))
+    zeros = Enum.map_join(0..9000, ",", fn _ -> "0" end)
+
+    json =
+      ~s({"halyardManifest": 1, "vocabulary": "d", "structs": {"t": {"members": {"x": {"type": "list<integer>", "default": [#{zeros}]}}}, "s": {"members": {#{members}}}}})
+
+    assert {:error, msg} = Manifest.parse(json)
+    assert msg =~ "the defaults expand to more than 100000 values in total"
+  end
+
+  test "decode reuses defaults" do
+    zeros = Enum.map_join(1..9000, ",", fn _ -> "0" end)
+
+    {:ok, m} =
+      Manifest.parse(
+        ~s({"halyardManifest": 1, "vocabulary": "d", "structs": {"t": {"members": {"x": {"type": "list<integer>", "default": [#{zeros}]}}}}, "blocks": {"b@1": {"props": {"items": {"type": "list<t>", "default": []}}}}})
+      )
+
+    items = List.duplicate(%{}, 1000)
+    {time, {:ok, r}} = :timer.tc(fn -> Manifest.decode(m, :block, "b@1", %{"items" => items}) end)
+    assert time < 200_000
+    assert length(r.value["items"]) == 1000
+    assert length(List.last(r.value["items"])["x"]) == 9000
+  end
 end

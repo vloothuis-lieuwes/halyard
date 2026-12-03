@@ -3,9 +3,11 @@ package manifest
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func parseT(t *testing.T, s string) *Manifest {
@@ -74,6 +76,97 @@ func TestValidateCycles(t *testing.T) {
 			_, err := Parse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "structs": {` + structs + `}}`))
 			checkErr(t, err, "contains itself")
 		})
+	}
+	t.Run("baseline prefix in the baseline", func(t *testing.T) {
+		_, err := Parse([]byte(`{"halyardManifest": 1, "vocabulary": "halyard", "structs": {"a": {"members": {"x": {"type": "halyard.a", "role": "core"}}}}}`))
+		checkErr(t, err, "contains itself")
+	})
+	for name, doc := range map[string]string{
+		"null member": `{"halyardManifest": 1, "vocabulary": "d", "structs": {"a": {"members": {"x": null}}}}`,
+		"null struct": `{"halyardManifest": 1, "vocabulary": "d", "structs": {"a": null, "b": {"members": {"x": {"type": "list<a>", "default": [{}]}}}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte(doc))
+			checkErr(t, err, "null")
+		})
+	}
+	t.Run("list default of itself", func(t *testing.T) {
+		_, err := Parse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "structs": {"a": {"members": {"x": {"type": "list<a>", "default": [{}]}}}}}`))
+		checkErr(t, err, "contains itself")
+	})
+}
+
+// chain returns a manifest of n structs, each with a list default of two
+// objects of the next struct, with bad as the value of each object's member.
+func chain(n int, bad string) []byte {
+	var b strings.Builder
+	b.WriteString(`{"halyardManifest": 1, "vocabulary": "d", "structs": {`)
+	for i := range n {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		if i == n-1 {
+			fmt.Fprintf(&b, `"s%d": {}`, i)
+			continue
+		}
+		obj := "{}"
+		if bad != "" {
+			obj = `{"next": ` + bad + `}`
+		}
+		fmt.Fprintf(&b, `"s%d": {"members": {"next": {"type": "list<s%d>", "default": [%s, %s]}}}`, i, i+1, obj, obj)
+	}
+	b.WriteString("}}")
+	return []byte(b.String())
+}
+
+func TestValidateTotalDefaultSize(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"halyardManifest": 1, "vocabulary": "d", "structs": {"t": {"members": {"x": {"type": "list<integer>", "default": [` +
+		strings.Repeat("0,", 9000) + `0]}}}, "s": {"members": {`)
+	for i := range 12 {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `"m%d": {"type": "list<t>", "default": [{}]}`, i)
+	}
+	b.WriteString("}}}}")
+	_, err := Parse([]byte(b.String()))
+	checkErr(t, err, "the defaults expand to more than 100000 values in total")
+}
+
+func TestDecodeReusesDefaults(t *testing.T) {
+	doc := `{"halyardManifest": 1, "vocabulary": "d",
+		"structs": {"t": {"members": {"x": {"type": "list<integer>", "default": [` + strings.Repeat("0,", 8999) + `0]}}}},
+		"blocks": {"b@1": {"props": {"items": {"type": "list<t>", "default": []}}}}}`
+	m, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := make([]any, 1000)
+	for i := range items {
+		items[i] = map[string]any{}
+	}
+	start := time.Now()
+	r, _ := m.Decode(KindBlock, "b@1", map[string]any{"items": items})
+	if d := time.Since(start); d > 200*time.Millisecond {
+		t.Fatalf("decode took %v", d)
+	}
+	got := r.Value["items"].([]any)
+	if len(got) != 1000 || len(got[999].(map[string]any)["x"].([]any)) != 9000 {
+		t.Fatalf("decode result: %d items", len(got))
+	}
+}
+
+func TestValidateDefaultSize(t *testing.T) {
+	_, err := Parse(chain(12, ""))
+	checkErr(t, err, "")
+	for _, bad := range []string{"", "0"} {
+		start := time.Now()
+		_, err = Parse(chain(40, bad))
+		checkErr(t, err, "default expands to more than 10000 values")
+		if d := time.Since(start); d > time.Second {
+			t.Fatalf("bad %q: took %v", bad, d)
+		}
 	}
 }
 

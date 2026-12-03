@@ -1,0 +1,10 @@
+[
+  ["struct", "card", "Card"],
+  ["struct", "a-b", "AB"],
+  ["struct", "ab", "Ab"],
+  ["struct", "a--b9", "AB9"],
+  ["struct", "x9-y", "X9Y"],
+  ["type", "card@1", "CardV1"],
+  ["type", "due-date@2", "DueDateV2"],
+  ["type", "x9-y@10", "X9YV10"]
+]
