@@ -78,9 +78,10 @@ a logout, the client drops the queue and reports the dropped submits.
 3. A queued submit leaves the queue when its answer has been handled
    (3.4). Then the next one is sent.
 4. **Refused.** When a queued submit is refused, the client drops the
-   unsent queued submits for the same page, rolls back their optimistic
-   changes, and reports them as not sent. Submits the user makes after that
-   are sent as usual.
+   unsent queued submits with the same path and subject, rolls back their
+   optimistic changes, and reports them as not sent. A submit without a
+   subject counts as having the page's `subject`. Other queued submits, and
+   submits the user makes after that, are sent as usual.
 5. **Unknown result.** After a timeout, a network failure or an answer
    that is not an outcome (3.5), the client cannot know whether the server
    stored the submit. It does not send it again. It drops **all** unsent
@@ -223,7 +224,7 @@ sets `order`, a malicious client, and the network.
 | T2 | The client takes a token from a stream frame, a fetch, or a page fetched after an unknown result. | Lost update, with a long window. | Not allowed by 3.3. | A false `stale` the user can see. |
 | T3 | After a timeout, the lost request still reaches the server and is stored after a newer submit. | Order is broken, and the user was told the result is unknown. | All unsent queued submits are dropped on an unknown result (3.2, rule 5), so nothing queued overtakes it. A default timeout of 60 seconds. | A submit the user makes after the notice may still be overtaken by the lost request. |
 | T4 | The client resends a submit whose result is unknown. | The action runs twice, such as a double payment. | No resend. | The user may retry by hand. A timeout shorter than the server's slowest submit makes this more likely (3.2, rule 6). |
-| T5 | A dependent submit is sent after its prerequisite was refused. | Publish publishes the old title. | Rule 4 drops later queued submits on the same page. | Dependencies across pages are not detected. |
+| T5 | A dependent submit is sent after its prerequisite was refused. | Publish publishes the old title. | Rule 4 drops later queued submits on the same subject. | Dependencies between different subjects, or across pages, are not detected. Example: a refused edit of a ticket, followed by an action on its project. |
 | T6 | A malicious client ignores the queue or `order`. | None beyond today. | Servers keep 7.1. Spec 15 says a server MUST NOT depend on arrival order. | None new. |
 | T7 | A server author marks an action `any` whose effect depends on order. | Wrong data for that server's own users. | Default `queue`; preconditions force `queue`; the spec says when `any` is right. | Author error. |
 | T8 | A slow or hanging submit holds up the queue. | All the user's saves stall, on every page. | Timeout; pending changes stay visible. | Up to the timeout. |
@@ -236,9 +237,6 @@ No new data crosses the wire except `order`, which carries no user data.
 
 ## 5. Open questions
 
-1. Rule 4 drops later queued submits on the same page after a refusal. Is
-   page the right scope, or should it be the same subject only, or the
-   whole queue?
-2. Is 60 seconds the right default timeout?
-3. A sibling proposal adds navigation to the outcome (`to`, `close`). Rule
+1. Is 60 seconds the right default timeout?
+2. A sibling proposal adds navigation to the outcome (`to`, `close`). Rule
    3.4.8 already keeps a late outcome from moving the user.
