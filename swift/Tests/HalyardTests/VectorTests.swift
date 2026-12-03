@@ -130,6 +130,8 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "screens": return .of(screens(try c.get("submit")))
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
+    case "refresh_preconditions":
+        return .of(refreshPreconditions(try c.get("submit"), try c.get("answers")) ?? [:])
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:
