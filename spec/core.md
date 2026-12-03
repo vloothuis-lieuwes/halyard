@@ -565,6 +565,10 @@ A client parses the stream as follows, so that every client agrees:
 Authentication is out of scope. A server SHOULD take a bearer token in
 `Authorization` and use it for every read and write it makes for the user.
 
+A server MUST answer a submit whose media type is not `application/json`
+with 415 and a Problem of code `invalid`. Parameters such as
+`; charset=utf-8` are allowed. A missing Content-Type is refused too.
+
 ## 12. Validation
 
 A client or library MUST report these errors for an invalid page:
@@ -662,6 +666,11 @@ Blocks and markup gained `decor` (section 20).
   the caps.
 - The catalog and the manifests describe vocabularies only. They are the
   same for every user and carry no user data.
+- A server that authenticates with cookies is open to cross-site request
+  forgery: another site can post a form to `/submit` with the cookies
+  attached. Only `application/json` submits are accepted (11), so a
+  browser sends a CORS preflight first. Such a server MUST NOT allow
+  credentialed cross-origin requests from origins it does not trust.
 
 ## 16. Vocabularies and manifests
 

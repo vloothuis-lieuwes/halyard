@@ -196,9 +196,28 @@ defmodule Halyard.PlugTest do
     assert post("/submit", big, opts(max_body: 1000)) |> assert_json(200)
   end
 
+  test "submit needs application/json" do
+    body = ~s({"path":"/x","action":"store"})
+    bad = ~s({"code":"invalid","detail":"Submit needs application/json."}\n)
+
+    assert conn(:post, "/submit", body) |> Halyard.Plug.call(opts()) |> assert_json(415) == bad
+
+    for ct <- ["text/plain", "application/x-www-form-urlencoded", "application/jsonx"] do
+      conn = conn(:post, "/submit", body) |> put_req_header("content-type", ct)
+      assert Halyard.Plug.call(conn, opts()) |> assert_json(415) == bad
+    end
+
+    conn =
+      conn(:post, "/submit", body)
+      |> put_req_header("content-type", "application/json; charset=utf-8")
+
+    assert Halyard.Plug.call(conn, opts()).status == 200
+  end
+
   test "submit uses body params a parser has read" do
     conn =
       conn(:post, "/submit", %{"path" => "/x", "action" => "store"})
+      |> put_req_header("content-type", "application/json")
       |> Halyard.Plug.call(opts())
 
     assert conn.status == 200

@@ -33,6 +33,7 @@ if Code.ensure_loaded?(Plug) do
 
     @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
     @bad_submit %Problem{code: "invalid", detail: "Malformed submit."}
+    @bad_type %Problem{code: "invalid", detail: "Submit needs application/json."}
     @not_found %Problem{code: "not_found", detail: "No such page."}
     @forbidden %Problem{code: "forbidden", detail: "You do not have access to this page."}
     @failed %Problem{code: "unavailable", detail: "The server failed."}
@@ -122,6 +123,7 @@ if Code.ensure_loaded?(Plug) do
     defp handle(:submit, conn, o) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
+           :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
            {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
         out =
@@ -361,6 +363,17 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    # Only application/json, so a cross-site form cannot post without a
+    # CORS preflight.
+    defp json_type(conn) do
+      with [ct] <- get_req_header(conn, "content-type"),
+           {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(ct) do
+        :ok
+      else
+        _ -> {:error, :bad_type}
+      end
+    end
+
     defp read_submit(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
       case read_body(conn, length: o.max_body, read_length: min(o.max_body, 1_000_000)) do
         {:ok, body, conn} -> decode_submit(body, conn)
@@ -385,6 +398,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp fail(conn, {:error, :bad_caps}), do: json(conn, 400, @bad_caps)
     defp fail(conn, {:error, :bad_submit}), do: json(conn, 400, @bad_submit)
+    defp fail(conn, {:error, :bad_type}), do: json(conn, 415, @bad_type)
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 

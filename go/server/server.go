@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"slices"
 	"sync"
@@ -220,6 +221,10 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	caps, ok := h.caps(w, r)
 	if !ok {
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Submit needs application/json."})
 		return
 	}
 	var s halyard.Submit
