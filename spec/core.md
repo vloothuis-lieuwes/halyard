@@ -241,11 +241,19 @@ A link whose end is not on the page is ignored. A link has no decorations.
 | `optimistic` | no | `move`, `set`, a vocabulary kind, or absent (6.7). |
 | `to` | no | A path to open. With no `submit`, the action is navigation only. |
 | `submit` | no | `true` when the action is sent to the server. Default `false`. |
+| `intent` | no | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
+| `dismiss` | no | `true`: the action dismisses the current screen (10.1). |
+| `until` | no | With `dismiss`: the path to go back to (10.1). |
 | `props` | no | Vocabulary data, such as how a drag maps to form values. Free-form: no manifest declares it. The core does not interpret it. |
 
 An action with `submit: true` is sent as a submit (section 7). An action
 with `to` and no `submit` opens `to`. An action with both opens the `to` of
 the outcome, if any, after a stored submit.
+
+An action with `submit: true` ignores its own `intent`, `dismiss` and
+`until`: its outcome decides. An action without `submit` and with `to` or
+`dismiss` is navigation only. A server sends `intent`, `dismiss` and
+`until` only when the caps hold `nav@1` (10.1).
 
 ### 6.2 Scope
 
@@ -359,7 +367,7 @@ a time limit, and otherwise ignores the pattern.
 
 ### 6.6 Placeholders
 
-`to` MAY contain placeholders:
+`to` and `until` MAY contain placeholders:
 
 | Placeholder | Value |
 |---|---|
@@ -422,6 +430,7 @@ the outcome. Optimism is a hint and is not negotiated.
 | `field` | no | For field actions. |
 | `values` | no | Form values. |
 | `preconditions` | no | For each field in the action's `touches`, the subject block's `v` token. |
+| `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
 
 ### 7.1 Server rules
 
@@ -460,6 +469,12 @@ A client SHOULD send a precondition for each field in the action's
 | `frame` | A frame for the page the submit came from. |
 | `to` | A path to open next, such as a created item. |
 | `focus` | A block or markup id to select after applying `frame`, such as a created block. |
+| `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
+| `dismiss` | `true`: dismiss the screen the submit came from (10.1). |
+| `until` | With `dismiss`: the path to go back to (10.1). |
+
+A refused outcome has no navigation. The client ignores `to`, `intent`,
+`dismiss` and `until` on it.
 
 ### 7.3 Client rules
 
@@ -476,6 +491,8 @@ gone, is skipped for display.
 - When a `stored` outcome has no `frame`, the client fetches the page again.
 - After applying the frame, or after the fetch when there is no frame, the
   client selects the outcome's `focus`, if it is on the page.
+- Navigation in the outcome follows the client rules of 10.1. They decide
+  when `frame` and `focus` are dropped.
 
 ## 8. Problems
 
@@ -606,6 +623,85 @@ user, like every frame (section 15).
 The shell is what a client loads first. `nav` entries are in display order;
 `group` is a heading.
 
+### 10.1 Navigation
+
+The server says what a step means. The client chooses how it looks: a
+phone may push a drill and show a task as a sheet, a desktop may show a
+task as a dialog, a terminal may treat every step alike.
+
+**Negotiation.** A client that follows this section lists `nav@1` in its
+caps (18.2). A server sends `intent`, `dismiss` and `until`, on actions and
+outcomes, only when the caps of the request hold `nav@1`. Without it, the
+server falls back:
+
+- An outcome with `dismiss` and `until` and no `to` gets `to` = `until`.
+- An action with `dismiss`, no `to` and no `submit` gets `to` = `until`.
+  Without `until`, the action is left out.
+- `intent`, `dismiss` and `until` are then removed.
+
+**The stack.** A client keeps a stack of screens per window and server,
+oldest first. The last entry is the current screen. An entry has a `path`,
+as the client fetched it, and an `intent`: `drill` (absent) or `task`, how
+the screen was opened. A screen opened from the shell or as a deep link is
+the bottom entry. Two entries with the same path are still two entries; the
+client tells them apart by identity.
+
+**Paths.** A client follows a `to` or `until` only when it starts with `/`
+and does not start with `//` or `/\`. Otherwise it ignores the whole
+navigation of that action or outcome, and reports it to developers. Paths
+compare as strings, exactly.
+
+**Steps.** A client applies an action's or outcome's navigation in this
+order:
+
+1. If `dismiss` is `true`:
+   - Without `until`: remove the last entry.
+   - With `until`: search the entries below the last one, nearest first,
+     for path `until`. If one is found, remove every entry above it.
+     Otherwise replace the last entry with `{until}`, intent `drill`.
+   - When the stack is then empty, it becomes one entry: the shell's
+     `home`.
+2. If `to` is present, open it by `intent`:
+   - `drill` (also absent or unknown): push `{to}`. When `to` equals the
+     path of the last entry, push nothing and fetch that page again.
+   - `task`: push `{to}` with intent `task`.
+   - `replace`: set the path of the last entry to `to`. It keeps its
+     intent. On an empty stack, push `{to}`.
+
+`until` without `dismiss` has no effect.
+
+**The stack on a submit.** A client that keeps a stack sends its newest 32
+entries as `stack` (7). The last entry is the screen the submit came from.
+A server uses at most the last 32 entries, ignores the whole stack when the
+last entry's path is not the submit's `path` or when it is not a list of
+entries, and reads an unknown intent as `drill`.
+
+**Client rules.**
+
+- The client applies an outcome's navigation and `focus` only when the
+  entry the submit came from is still the current entry. A late outcome
+  does not move a user who has moved on.
+- The client shows `refused` problems and `warnings` even when the
+  submit's screen is no longer current, for example as a notice.
+- When navigation dismisses or replaces the submit's screen, the client
+  drops the outcome's `frame` and `focus`. The new current screen fetches
+  its page and shows the outcome's `warnings`. When navigation only pushes,
+  the `frame` still applies to the screen underneath, and `focus` is
+  dropped.
+- When a revealed screen's page answers 404 or 410, or its stream sends
+  `gone` with code `not_found`, the client dismisses it as well, also when
+  the user goes back. A 403 or another problem is shown in place. When
+  `home` is gone, the client shows the problem.
+- A client MUST always offer a way to leave a screen: back, cancel or
+  close.
+- A web client replaces browser history on a dismiss, so forward does not
+  re-enter a dismissed task.
+
+**Server rules.** The stack is a hint. A server MAY use it to choose
+navigation. It MUST NOT use it for authority or validation, and MUST NOT
+assume the user saw or may see the pages it names. A page never depends
+on the stack.
+
 ## 11. HTTP binding
 
 A Halyard server has a base URL. All bodies are `application/json` UTF-8.
@@ -734,7 +830,8 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   render gives the outline; a block type, markup kind or link kind the
   client does not render shows as unsupported (section 18.4); a decoration
   the client does not render is left out (section 20.3); an edit op the
-  client does not know makes it reload (9.1).
+  client does not know makes it reload (9.1); an unknown `intent` is
+  `drill` (10.1).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
 - Vocabularies extend pages only through `props` (page, block, markup, link,
@@ -773,6 +870,14 @@ Blocks and markup gained `decor` (section 20).
   reveals that they exist.
 - Placeholder values are percent-encoded, so ids cannot change a path's
   shape.
+- `to` and `until` are paths on the same server. A client ignores one that
+  does not start with exactly one `/`, so a server cannot send the user to
+  another origin (10.1).
+- The submit `stack` is a hint (10.1). It holds paths that may carry
+  search terms and ids. A server MUST NOT store it beyond the request and
+  SHOULD NOT log it.
+- A client MUST always offer a way to leave a screen, so a server cannot
+  trap the user in a task (10.1).
 - `detail`, labels and props are text. Clients MUST NOT interpret them as
   markup or code.
 - Caps only choose how a page is drawn. A server MUST authorize before it
@@ -867,9 +972,10 @@ A server parses `caps` as follows:
 
 A value that breaks a rule gives 400 (section 11).
 
-The core reserves the name `edit@1`. A client that applies edit frames (9.1)
-lists it. It is not a vocabulary type: it is not in the catalog, and no
-manifest uses the name `edit`.
+The core reserves the names `edit@1` and `nav@1`. A client that applies
+edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
+lists `nav@1`. They are not vocabulary types: they are not in the catalog,
+and no manifest uses the names `edit` or `nav`.
 
 ### 18.3 Server rules
 

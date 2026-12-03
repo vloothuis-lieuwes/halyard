@@ -97,7 +97,22 @@ export interface Action {
   optimistic?: "move" | "set" | (string & {});
   to?: string;
   submit?: boolean;
+  /** How to open `to` (spec 10.1). Absent or unknown: `drill`. */
+  intent?: Intent;
+  /** The action dismisses the current screen (spec 10.1). */
+  dismiss?: boolean;
+  /** With `dismiss`: the path to go back to. Takes placeholders (spec 6.6). */
+  until?: string;
   props?: Props;
+}
+
+/** How to open a path (spec 10.1). */
+export type Intent = "drill" | "task" | "replace" | (string & {});
+
+/** One entry of a client's stack of screens (spec 10.1). Absent intent: `drill`. */
+export interface Screen {
+  path: string;
+  intent?: Intent;
 }
 
 /** One form input (spec 6.5). */
@@ -149,6 +164,8 @@ export interface Submit {
   field?: string;
   values?: Record<string, unknown>;
   preconditions?: Record<string, string>;
+  /** The client's stack, oldest first; the last entry is this screen (spec 10.1). */
+  stack?: Screen[];
 }
 
 /** The answer to a submit (spec 7.2). */
@@ -160,6 +177,12 @@ export interface Outcome {
   to?: string;
   /** A block or markup id to select after applying `frame`. */
   focus?: string;
+  /** How to open `to` (spec 10.1). */
+  intent?: Intent;
+  /** Dismiss the screen the submit came from (spec 10.1). */
+  dismiss?: boolean;
+  /** With `dismiss`: the path to go back to. */
+  until?: string;
 }
 
 /** Brings a page up to date (spec 9). Exactly one of page, patch, edit, reload and gone is set. */

@@ -243,6 +243,9 @@ def fill_vectors():
         {"id": "tgt", "label": "t", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/move/{id}/{target}"},
         {"id": "prop", "label": "p", "scope": {"level": "block"}, "to": "/by/{props.code}"},
         {"id": "unknown", "label": "u", "scope": {"level": "block"}, "to": "/u/{nope}"},
+        {"id": "back", "label": "b", "scope": {"level": "page"}, "dismiss": True, "until": "/item/{subject}"},
+        {"id": "lost", "label": "l", "scope": {"level": "page"}, "dismiss": True, "until": "/x/{target}"},
+        {"id": "up", "label": "u", "scope": {"level": "block"}, "dismiss": True, "until": "/by/{props.code}"},
     ]
     c = lambda name, action, expect, subject="", target="": {
         "name": name, "op": "fill", "page": p, "action": action, "subject": subject, "target": target, "expect": expect}
@@ -257,6 +260,10 @@ def fill_vectors():
         c("unknown placeholder hides", "unknown", None, "A"),
         c("dot segment hides", "open", None, ".."),
         c("dots inside a value are kept", "open", "/item/a..b", "a..b"),
+        dict(c("until takes placeholders", "up", "/by/Alpha%20beta", "A"), op="fill_until"),
+        dict(c("until without a value hides", "up", None, "B"), op="fill_until"),
+        {"name": "an unfillable until hides the action", "op": "page_actions", "page": p,
+         "expect": ["subj", "back"]},
     ]})
 
 
@@ -748,6 +755,69 @@ def set_vectors():
     ]
 
 
+def nav_vectors():
+    S = lambda *ps: [{"path": x} if isinstance(x, str) else {"path": x[0], "intent": x[1]} for x in ps]
+    n = lambda name, stack, nav, expect: {"name": name, "op": "navigate", "stack": stack, "nav": nav,
+                                          "home": "/home", "expect": expect}
+    deep = ["/s%d" % i for i in range(40)]
+    sc = lambda name, path, stack, expect: {"name": name, "op": "screens",
+                                            "submit": dict({"path": path, "position": "p1", "action": "save"},
+                                                           **({} if stack is None else {"stack": stack})),
+                                            "expect": expect}
+    act = lambda **kw: dict({"id": "a", "label": "A", "scope": {"level": "page"}}, **kw)
+    fo = lambda name, item, expect: {"name": name, "op": "nav_fallback_outcome", "item": item, "expect": expect}
+    fa = lambda name, item, expect: {"name": name, "op": "nav_fallback_action", "item": item, "expect": expect}
+    st = lambda **kw: dict({"outcome": "stored"}, **kw)
+    write("nav", {"name": "nav", "description": "Navigation: the stack, the stack on a submit, and the fallback without nav@1 (spec 10.1).", "cases": [
+        n("drill pushes", S("/a"), {"to": "/b"}, S("/a", "/b")),
+        n("absent intent is drill", S("/a"), {"to": "/b", "intent": "drill"}, S("/a", "/b")),
+        n("unknown intent is drill", S("/a"), {"to": "/b", "intent": "sheet"}, S("/a", "/b")),
+        n("drill to the current path pushes nothing", S("/a", "/b"), {"to": "/b"}, S("/a", "/b")),
+        n("task pushes a task", S("/a"), {"to": "/t", "intent": "task"}, S("/a", ("/t", "task"))),
+        n("task to the current path still pushes", S("/a"), {"to": "/a", "intent": "task"}, S("/a", ("/a", "task"))),
+        n("replace keeps the intent", S("/a", ("/t", "task")), {"to": "/t2", "intent": "replace"}, S("/a", ("/t2", "task"))),
+        n("replace on an empty stack pushes", [], {"to": "/x", "intent": "replace"}, S("/x")),
+        n("dismiss removes the last entry", S("/a", ("/t", "task")), {"dismiss": True}, S("/a")),
+        n("dismiss of the bottom entry gives home", S("/a"), {"dismiss": True}, S("/home")),
+        n("dismiss on an empty stack gives home", [], {"dismiss": True}, S("/home")),
+        n("dismiss then open", S("/p", ("/new", "task")), {"dismiss": True, "to": "/ticket/42"}, S("/p", "/ticket/42")),
+        n("dismiss then open the revealed path pushes nothing", S("/p", ("/new", "task")), {"dismiss": True, "to": "/p"}, S("/p")),
+        n("dismiss then open a task", S("/p", ("/new", "task")), {"dismiss": True, "to": "/n2", "intent": "task"}, S("/p", ("/n2", "task"))),
+        n("until goes back to the entry", S("/home", "/project/7", "/folder/3", "/folder/9"),
+          {"dismiss": True, "until": "/project/7"}, S("/home", "/project/7")),
+        n("until takes the nearest match", S("/a", "/x", "/b", "/x", "/c"), {"dismiss": True, "until": "/x"}, S("/a", "/x", "/b", "/x")),
+        n("until never matches the current entry", S("/a", ("/x", "task")), {"dismiss": True, "until": "/x"}, S("/a", "/x")),
+        n("until not found replaces the current entry", S("/home", "/folder/9"), {"dismiss": True, "until": "/project/7"}, S("/home", "/project/7")),
+        n("until after a deep link", S("/folder/9"), {"dismiss": True, "until": "/project/7"}, S("/project/7")),
+        n("until on an empty stack", [], {"dismiss": True, "until": "/project/7"}, S("/home")),
+        n("until then open", S("/home", "/project/7", "/folder/3"), {"dismiss": True, "until": "/home", "to": "/project/8"}, S("/home", "/project/8")),
+        n("until without dismiss does nothing", S("/a", "/b"), {"until": "/a"}, S("/a", "/b")),
+        n("dismiss false does nothing", S("/a", "/b"), {"dismiss": False, "to": "/c"}, S("/a", "/b", "/c")),
+        n("to with two slashes is ignored", S("/a"), {"to": "//evil.example/x"}, S("/a")),
+        n("to with a scheme is ignored", S("/a"), {"to": "https://evil.example/"}, S("/a")),
+        n("relative to is ignored", S("/a"), {"to": "b"}, S("/a")),
+        n("a bad to cancels the dismiss too", S("/a", "/b"), {"dismiss": True, "to": "evil"}, S("/a", "/b")),
+        n("until with a backslash is ignored", S("/a", "/b"), {"dismiss": True, "until": "/\\evil.example"}, S("/a", "/b")),
+        n("paths compare exactly", S("/p?tab=1", "/f"), {"dismiss": True, "until": "/p"}, S("/p?tab=1", "/p")),
+        sc("no stack", "/b", None, []),
+        sc("stack as sent", "/b", S("/a", ("/b", "task")), S("/a", ("/b", "task"))),
+        sc("last entry is not the path", "/c", S("/a", "/b"), []),
+        sc("other intents read as drill", "/b", S(("/a", "sheet"), ("/b", "drill")), S("/a", "/b")),
+        sc("at most the last 32", "/s39", S(*deep), S(*deep[8:])),
+        sc("not a list", "/b", "x", []),
+        sc("an entry without a string path", "/b", [{"path": 1}, {"path": "/b"}], []),
+        fo("dismiss until without to opens until", st(dismiss=True, until="/p"), st(to="/p")),
+        fo("dismiss with to keeps to", st(dismiss=True, until="/p", to="/t/1", intent="replace"), st(to="/t/1")),
+        fo("dismiss alone is removed", st(dismiss=True), st()),
+        fo("no navigation is unchanged", st(to="/x", focus="A"), st(to="/x", focus="A")),
+        fa("done with until opens until", act(dismiss=True, until="/p/{subject}"), act(to="/p/{subject}")),
+        fa("done without until is left out", act(dismiss=True), None),
+        fa("a submit loses its navigation", act(submit=True, dismiss=True, until="/p"), act(submit=True)),
+        fa("intent is removed", act(to="/t", intent="task"), act(to="/t")),
+        fa("plain action is unchanged", act(to="/t"), act(to="/t")),
+    ]})
+
+
 def stream_vectors():
     c = lambda name, status, expect: {"name": name, "op": "stream_status", "status": status, "expect": expect}
     write("stream", {"name": "stream", "description": "The status of a stream request (spec 11).", "cases": [
@@ -790,6 +860,7 @@ if __name__ == "__main__":
     pending_vectors()
     sse_vectors()
     stream_vectors()
+    nav_vectors()
     tree_vectors()
     validate_vectors()
     outline_vectors()

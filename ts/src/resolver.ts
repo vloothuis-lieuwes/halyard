@@ -69,7 +69,7 @@ export class Resolver {
   }
 
   private usable(a: Action, subject: string, target: string): boolean {
-    return !a.to || this.fill(a, subject, target) !== null;
+    return (!a.to || this.fill(a, subject, target) !== null) && (!a.until || this.fillUntil(a, subject, target) !== null);
   }
 
   /** Returns the page-level actions. */
@@ -125,7 +125,7 @@ export class Resolver {
       const m = this.markup.get(entry.id);
       if (!m || !this.matchMarkup(a.scope.target, m)) continue;
       if (!drop.includes("*") && !drop.includes(m.id)) continue;
-      if (a.to && this.fill(a, b.id, m.id) === null) continue;
+      if (!this.usable(a, b.id, m.id)) continue;
       out.push(m.id);
     }
     return out;
@@ -151,8 +151,17 @@ export class Resolver {
 
   /** Resolves the placeholders of `a.to` (spec 6.6). Returns null when a placeholder has no value. */
   fill(a: Action, subject: string, target = ""): string | null {
+    return this.fillPath(a.to ?? "", subject, target);
+  }
+
+  /** Resolves the placeholders of `a.until` as {@link Resolver.fill} does for `to` (spec 6.6, 10.1). */
+  fillUntil(a: Action, subject: string, target = ""): string | null {
+    return this.fillPath(a.until ?? "", subject, target);
+  }
+
+  private fillPath(tmpl: string, subject: string, target: string): string | null {
     let ok = true;
-    const out = (a.to ?? "").replace(PLACEHOLDER, (_m, name: string) => {
+    const out = tmpl.replace(PLACEHOLDER, (_m, name: string) => {
       let v = "";
       if (name === "id") v = subject;
       else if (name === "subject") v = this.page.subject ?? "";

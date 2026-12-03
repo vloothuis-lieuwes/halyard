@@ -26,6 +26,8 @@ const knownRejected = new Set([
   "outline/unsupported types",
   "frame/edit that does not decode reloads",
   "frame/edit inserting both a block and markup reloads",
+  "nav/not a list",
+  "nav/an entry without a string path",
 ]);
 
 for (const file of loadVectors()) {

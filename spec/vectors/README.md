@@ -16,6 +16,11 @@ list or map equals an empty one.
 | `drop_targets` | `page`, `id`, `action` | Markup ids, in markup order. |
 | `preconditions` | `page`, `id`, `action` | Field to token. |
 | `fill` | `page`, `action`, `subject`, `target` | The filled `to`, or `null` when the action is hidden. |
+| `fill_until` | `page`, `action`, `subject`, `target` | The filled `until`, or `null` when a placeholder has no value. |
+| `navigate` | `stack`, `nav` (`to`, `intent`, `dismiss`, `until`), `home` | The stack after the navigation (spec 10.1). |
+| `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
+| `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
+| `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
 | `apply_frame` | `page`, `frame` | The new page, `"reload"` or `"gone"`. |
 | `diff` | `page`, `new`, optional `edit` (`true`: the caps hold `edit@1`) | `{"kind": "page"}`, or `{"kind": "patch", "blocks", "markup", "classes"}` with ids (classes sorted), or `{"kind": "edit", "ops", "blocks", "markup", "classes"}` with the ops in full and ids otherwise. For `patch` and `edit`, applying the frame to `page` must also give `new`. |
 | `move` | `page`, `id`, `target` | The page after an optimistic move. |

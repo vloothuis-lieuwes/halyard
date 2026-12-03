@@ -24,6 +24,7 @@ defmodule Halyard.PlugTest do
         "/raise" -> raise "secret detail"
         "/bad" -> {:ok, page("1", "nope@1")}
         "/reload" -> {:error, :reload}
+        "/nav" -> {:ok, nav_page()}
         live when live in ["/live", "/race"] -> Agent.get(conn.assigns.agent, & &1)
         _ -> {:ok, page("1", "entry@1")}
       end
@@ -39,14 +40,34 @@ defmodule Halyard.PlugTest do
       }
     end
 
+    # The outcome dismisses back to /p; focus carries the screens the server read.
+    defp nav_outcome(s) do
+      screens = s |> Halyard.Nav.screens() |> Enum.map_join(",", & &1["path"])
+      %Outcome{outcome: "stored", dismiss: true, until: "/p", focus: screens}
+    end
+
     @impl true
     def submit(_conn, s, _caps) do
       case s.action do
         "store" -> {:ok, %Outcome{outcome: "stored"}}
         "refuse" -> {:ok, %Outcome{outcome: "refused", refused: [%Problem{code: "conflict"}]}}
         "framed" -> {:ok, %Outcome{outcome: "stored", frame: %Frame{position: "9", reload: true}}}
+        "nav" -> {:ok, nav_outcome(s)}
         "raise" -> raise "secret detail"
       end
+    end
+
+    def nav_page do
+      scope = %Halyard.Scope{level: "page"}
+
+      %{
+        page("1", "entry@1")
+        | actions: [
+            %Halyard.Action{id: "done", label: "Done", scope: scope, dismiss: true},
+            %Halyard.Action{id: "back", label: "Back", scope: scope, dismiss: true, until: "/p"},
+            %Halyard.Action{id: "new", label: "New", scope: scope, to: "/n", intent: "task"}
+          ]
+      }
     end
 
     def label(%Page{blocks: [b]} = p, l), do: %{p | blocks: [%{b | label: l}]}
@@ -177,6 +198,37 @@ defmodule Halyard.PlugTest do
     capture_log(fn ->
       assert post("/submit", ~s({"path":"/x","action":"raise"}), o) |> assert_json(500) == @failed
     end)
+  end
+
+  test "navigation falls back without nav@1" do
+    p = get("/page?path=/nav") |> assert_json(200) |> JSON.decode!()
+
+    assert p["actions"] == [
+             %{"id" => "back", "label" => "Back", "scope" => %{"level" => "page"}, "to" => "/p"},
+             %{"id" => "new", "label" => "New", "scope" => %{"level" => "page"}, "to" => "/n"}
+           ]
+
+    out = post("/submit", ~s({"path":"/x","action":"nav"})) |> assert_json(200) |> JSON.decode!()
+    assert out["to"] == "/p"
+    refute Map.has_key?(out, "dismiss") or Map.has_key?(out, "until")
+  end
+
+  test "navigation with nav@1, and a bad stack does not fail the submit" do
+    p = get("/page?path=/nav&caps=nav@1") |> assert_json(200) |> JSON.decode!()
+    assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new"]
+    assert Enum.at(p["actions"], 2)["intent"] == "task"
+
+    body = ~s({"path":"/x","action":"nav","stack":[{"path":"/p"},{"path":"/x","intent":"task"}]})
+    out = post("/submit?caps=nav@1", body) |> assert_json(200) |> JSON.decode!()
+    assert %{"dismiss" => true, "until" => "/p", "focus" => "/p,/x"} = out
+    refute Map.has_key?(out, "to")
+
+    out =
+      post("/submit?caps=nav@1", ~s({"path":"/x","action":"nav","stack":"x"}))
+      |> assert_json(200)
+      |> JSON.decode!()
+
+    refute Map.has_key?(out, "focus")
   end
 
   test "bad submits answer 400" do

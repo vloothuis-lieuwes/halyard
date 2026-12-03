@@ -15,12 +15,17 @@ import {
   optimisticMove,
   optimisticSet,
   outline,
+  navigate,
+  navFallbackAction,
+  navFallbackOutcome,
   Resolver,
+  screens,
   SSEParser,
   streamStatus,
   tree,
   validate,
   type Action,
+  type Outcome,
   type Frame,
   type Page,
   type TreeNode,
@@ -110,6 +115,16 @@ function run(c: VectorCase): unknown {
     }
     case "stream_status":
       return streamStatus(c.status!);
+    case "fill_until":
+      return r().fillUntil(findAction(c.page, c.action), c.subject ?? "", c.target ?? "");
+    case "navigate":
+      return navigate(c.stack!, c.nav!, c.home!);
+    case "screens":
+      return screens(c.submit!);
+    case "nav_fallback_outcome":
+      return navFallbackOutcome(c.item as Outcome);
+    case "nav_fallback_action":
+      return navFallbackAction(c.item as Action);
     default:
       throw new Error(`unknown op ${c.op}`);
   }

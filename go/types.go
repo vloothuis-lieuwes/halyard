@@ -109,6 +109,9 @@ type Action struct {
 	Optimistic string         `json:"optimistic,omitempty"`
 	To         string         `json:"to,omitempty"`
 	Submit     bool           `json:"submit,omitempty"`
+	Intent     string         `json:"intent,omitempty"`
+	Dismiss    bool           `json:"dismiss,omitempty"`
+	Until      string         `json:"until,omitempty"`
 	Props      map[string]any `json:"props,omitempty"`
 }
 
@@ -227,6 +230,8 @@ type Submit struct {
 	Field         string            `json:"field,omitempty"`
 	Values        map[string]any    `json:"values,omitempty"`
 	Preconditions map[string]string `json:"preconditions,omitempty"`
+	// Stack is the client's stack (spec 10.1). Read it with Screens.
+	Stack Stack `json:"stack,omitempty"`
 }
 
 // Outcome is the answer to a submit.
@@ -237,6 +242,9 @@ type Outcome struct {
 	Frame    *Frame    `json:"frame,omitempty"`
 	To       string    `json:"to,omitempty"`
 	Focus    string    `json:"focus,omitempty"`
+	Intent   string    `json:"intent,omitempty"`
+	Dismiss  bool      `json:"dismiss,omitempty"`
+	Until    string    `json:"until,omitempty"`
 	// Topics is for the server only and is never encoded. After a stored
 	// outcome the server notifies server.Hub with these topics. Name every
 	// topic whose pages the submit may change, including list or

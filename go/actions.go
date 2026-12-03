@@ -107,11 +107,17 @@ func (r *Resolver) class(b *Block) (Class, bool) {
 }
 
 func (r *Resolver) usable(a *Action, subject, target string) bool {
-	if a.To == "" {
-		return true
+	if a.To != "" {
+		if _, ok := r.Fill(a, subject, target); !ok {
+			return false
+		}
 	}
-	_, ok := r.Fill(a, subject, target)
-	return ok
+	if a.Until != "" {
+		if _, ok := r.FillUntil(a, subject, target); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // PageActions returns the page-level actions.
@@ -217,10 +223,8 @@ func (r *Resolver) dropTargets(a *Action, b *Block) []string {
 		if !slices.Contains(cls.Drop, "*") && !slices.Contains(cls.Drop, m.ID) {
 			continue
 		}
-		if a.To != "" {
-			if _, ok := r.Fill(a, b.ID, m.ID); !ok {
-				continue
-			}
+		if !r.usable(a, b.ID, m.ID) {
+			continue
 		}
 		out = append(out, m.ID)
 	}
@@ -264,8 +268,18 @@ var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
 // Fill resolves the placeholders of a.To for subject and target (spec 6.6).
 // ok is false when a placeholder has no value.
 func (r *Resolver) Fill(a *Action, subject, target string) (string, bool) {
+	return r.fill(a.To, subject, target)
+}
+
+// FillUntil resolves the placeholders of a.Until as Fill does for a.To
+// (spec 6.6, 10.1).
+func (r *Resolver) FillUntil(a *Action, subject, target string) (string, bool) {
+	return r.fill(a.Until, subject, target)
+}
+
+func (r *Resolver) fill(tmpl, subject, target string) (string, bool) {
 	ok := true
-	out := placeholder.ReplaceAllStringFunc(a.To, func(m string) string {
+	out := placeholder.ReplaceAllStringFunc(tmpl, func(m string) string {
 		name := m[1 : len(m)-1]
 		var v string
 		switch {
