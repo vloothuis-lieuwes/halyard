@@ -220,8 +220,11 @@ users whose changes cause frames; a broken or hostile peer.
   with `edit: true`, expecting exact ops; runners also check that applying
   the frame gives the new page).
 - Libraries: apply and diff in Go, TypeScript and Elixir. The Go and Elixir
-  stream servers send edits when the caps hold `edit@1`; the Go and
-  TypeScript clients list `edit@1` in their caps.
+  stream servers send edits when the caps hold `edit@1`. The clients do not
+  add `edit@1` on their own, because a caller may apply frames with its own
+  code. They export the name (`EditCap`, `EDIT_CAP`,
+  `Halyard.Edits.cap/0`), and a caller that applies frames through the
+  library lists it.
 
 ## Design review
 
