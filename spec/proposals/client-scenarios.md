@@ -488,7 +488,7 @@ Phases:
    `unsupported` and `notice`.
 2. `do` steps and the rest of section 4.
 3. The support desk app (5.1). The other apps follow one at a time.
-4. When `spec/design/submit-order.md` lands: queue order, `order: any`,
+4. Submit order (`spec/design/submit-order.md`, now in core 2.1): queue order, `order: any`,
    unknown results after a timeout, and refused submits dropping the queued
    ones. When `spec/notes/action-kinds.md` lands: unknown kinds and the
    dismiss kind.

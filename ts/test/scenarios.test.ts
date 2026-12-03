@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
-import { HalyardClient, outline, PageSession, ProblemError, type SessionClient } from "../src/index.js";
+import { HalyardClient, outline, PageSession, ProblemError, SubmitQueue, type SessionClient } from "../src/index.js";
 import { vectorDir } from "./vectors.js";
 
 const specDir = join(vectorDir, "..");
@@ -77,7 +77,7 @@ async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClie
   if (variant) q.set("variant", variant);
   await json<unknown>(`${base}shell?${q}`);
   const client = new HalyardClient({ base, caps: e.caps ?? [] });
-  const session = new PageSession(wrap(client), e.home, { backoff: () => backoff });
+  const session = new PageSession(new SubmitQueue(wrap(client)), e.home, { backoff: () => backoff });
   const watching = session.watch().catch(() => {});
   const posted = new Set<string>();
   try {
