@@ -51,6 +51,7 @@ type vectorCase struct {
 	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
 	Path      string            `json:"path"`
+	Strict    bool              `json:"strict"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -241,6 +242,17 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
+	case "fallback":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fb := &Fallback{Catalog: c.catalog(t), Strict: c.Strict}
+		if p, err := fb.Page(t.Context(), caps, c.Page); err != nil {
+			got = "error"
+		} else {
+			got = p
+		}
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

@@ -3,7 +3,7 @@ defmodule Halyard.Manifest.Validator do
   # The rules of manifest.md section 2, in the order Go checks them.
 
   alias Halyard.Manifest
-  alias Halyard.Manifest.{Decoder, Member, MemberType}
+  alias Halyard.Manifest.{Decoder, Expr, Member, MemberType}
   alias Halyard.TypeName
 
   @max_default_values 10_000
@@ -116,7 +116,154 @@ defmodule Halyard.Manifest.Validator do
 
     errs = members(m, where, t.props, t.reserved, errs)
     errs = lens_lists(m, k, where, t, errs)
-    {applies_to(m, k, where, t, errs), Map.put(seen, name, k)}
+    errs = applies_to(m, k, where, t, errs)
+    {fallbacks(m, k, name, where, t, errs), Map.put(seen, name, k)}
+  end
+
+  # A type's fallback list on its own (manifest.md 6.1). The catalog checks
+  # targets, members and cycles across manifests.
+  defp fallbacks(_m, _k, _name, _where, %{fallback: nil}, errs), do: errs
+
+  defp fallbacks(m, k, _name, where, _t, errs) when k not in [:block, :markup, :link],
+    do:
+      fail(
+        errs,
+        m,
+        where,
+        "only a block type, markup kind or link kind has a fallback",
+        ~s(Remove "fallback".)
+      )
+
+  defp fallbacks(m, _k, name, where, %{fallback: entries}, errs) do
+    errs =
+      if entries == [], do: fail(errs, m, where, "fallback is empty; leave it out"), else: errs
+
+    {errs, _} =
+      entries
+      |> Enum.with_index()
+      |> Enum.reduce({errs, MapSet.new()}, fn
+        {nil, i}, {errs, seen} ->
+          {fail(errs, m, "#{where}: fallback #{i}", "null"), seen}
+
+        {f, i}, {errs, seen} ->
+          at = "#{where}: fallback #{i}"
+
+          errs =
+            cond do
+              not TypeName.canonical?(f.to) ->
+                fail(errs, m, at, "to #{inspect(f.to)} is not a type name name@major")
+
+              f.to == name ->
+                fail(errs, m, at, "to names the type itself")
+
+              MapSet.member?(seen, f.to) ->
+                fail(errs, m, at, "to #{inspect(f.to)} is listed twice")
+
+              true ->
+                errs
+            end
+
+          errs = if f.label, do: expr(m, at <> ": label", f.label, false, errs), else: errs
+
+          errs =
+            f.props
+            |> sorted()
+            |> Enum.reduce(errs, fn {p, e}, errs ->
+              errs =
+                if TypeName.member?(p),
+                  do: errs,
+                  else: fail(errs, m, at, "bad member name #{inspect(p)}", @member_hint)
+
+              expr(m, at <> ": " <> p, e, false, errs)
+            end)
+
+          {errs, MapSet.put(seen, f.to)}
+      end)
+
+    errs
+  end
+
+  defp expr(m, where, nil, _in_each, errs), do: fail(errs, m, where, "null expression")
+
+  defp expr(m, where, e, in_each, errs) do
+    set =
+      Enum.count(
+        [
+          e.value != :absent,
+          e.from != nil,
+          e.template != nil,
+          e.each != nil,
+          e.object != nil
+        ],
+        & &1
+      )
+
+    if set != 1 do
+      fail(
+        errs,
+        m,
+        where,
+        "an expression has exactly one of value, from, template, each and object"
+      )
+    else
+      errs =
+        if (e.map != nil or e.else != :absent) and e.from == nil,
+          do: fail(errs, m, where, "map and else belong to from"),
+          else: errs
+
+      errs =
+        if e.else != :absent and e.map == nil,
+          do: fail(errs, m, where, "else needs map"),
+          else: errs
+
+      errs =
+        if e.to != nil and e.each == nil,
+          do: fail(errs, m, where, "to belongs to each"),
+          else: errs
+
+      expr_body(m, where, e, in_each, errs)
+    end
+  end
+
+  defp expr_body(m, where, %{from: p}, _in_each, errs) when is_binary(p),
+    do: pointer(m, where, p, errs)
+
+  defp expr_body(m, where, %{template: t}, _in_each, errs) when is_binary(t) do
+    Enum.reduce(Expr.check_template(t), errs, fn
+      {:pointer, p}, errs -> pointer(m, where, p, errs)
+      :unclosed, errs -> fail(errs, m, where, "template has an unclosed {", "Write {{ for {.")
+      :lone, errs -> fail(errs, m, where, "template has a lone }; write }}")
+    end)
+  end
+
+  defp expr_body(m, where, %{each: p} = e, in_each, errs) when is_binary(p) do
+    errs = pointer(m, where, p, errs)
+    errs = if in_each, do: fail(errs, m, where, "each inside each"), else: errs
+
+    if e.to == nil,
+      do: fail(errs, m, where, "each needs to"),
+      else: expr(m, where <> ": to", e.to, true, errs)
+  end
+
+  defp expr_body(m, where, %{object: o}, in_each, errs) when is_map(o) do
+    o
+    |> sorted()
+    |> Enum.reduce(errs, fn {k, x}, errs -> expr(m, where <> ": " <> k, x, in_each, errs) end)
+  end
+
+  defp expr_body(_m, _where, _e, _in_each, errs), do: errs
+
+  defp pointer(m, where, p, errs) do
+    if Expr.pointer?(p),
+      do: errs,
+      else:
+        fail(
+          errs,
+          m,
+          where,
+          "bad JSON pointer #{inspect(p)}",
+          ~s(Start with "/", such as "/props/title". Write ~0 for ~ and ~1 for /.)
+        )
   end
 
   defp applies_to(_m, _k, _where, %{applies_to: nil}, errs), do: errs
