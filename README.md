@@ -13,7 +13,7 @@ degrades instead of failing.
 
 The core defines one small baseline vocabulary that every client renders.
 Other block types and lenses come from vocabularies, such as
-[halyard-components](../halyard-components). A JSON manifest describes each
+[halyard-components](https://github.com/vloothuis-lieuwes/halyard-components). A JSON manifest describes each
 vocabulary. A client sends the types it renders as caps; the server sends
 only those and the baseline.
 

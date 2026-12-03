@@ -134,7 +134,7 @@ func TestRoundTrip(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 
 	out, err := c.Submit(ctx, &halyard.Submit{Path: "/b", Position: p.Position, Action: "nope", Subject: "A"})
-	if err != nil || out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeUnknownAction {
+	if err != nil || out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeUnknownAction || out.Frame != nil {
 		t.Fatalf("unknown action: %v %+v", err, out)
 	}
 	out, err = c.Submit(ctx, &halyard.Submit{Path: "/b", Position: p.Position, Action: "rename", Subject: "A", Values: map[string]any{"label": "two"}})

@@ -161,8 +161,10 @@ defmodule Halyard.PlugTest do
 
     body = post("/submit", ~s({"path":"/x","action":"refuse"}), o) |> assert_json(200)
 
-    assert %{"outcome" => "refused", "refused" => [%{"code" => "conflict"}], "frame" => %{}} =
-             JSON.decode!(body)
+    assert %{"outcome" => "refused", "refused" => [%{"code" => "conflict"}]} =
+             out = JSON.decode!(body)
+
+    refute Map.has_key?(out, "frame")
 
     refute_received {Halyard.Hub, ^hub}
 

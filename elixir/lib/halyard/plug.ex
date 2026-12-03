@@ -125,7 +125,9 @@ if Code.ensure_loaded?(Plug) do
            {:ok, s, conn} <- read_submit(conn, o),
            {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
         out =
-          if out.frame == nil, do: %{out | frame: frame_after(conn, o, s.path, caps)}, else: out
+          if out.frame == nil and out.outcome == "stored",
+            do: %{out | frame: frame_after(conn, o, s.path, caps)},
+            else: out
 
         if out.outcome == "stored" and o.hub != nil, do: Halyard.Hub.notify(o.hub)
 

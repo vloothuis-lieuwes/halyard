@@ -44,7 +44,9 @@ type Topics interface {
 // Provider builds pages for the user of the request in ctx. caps are the
 // types the client renders (spec 18): a page may hold only those and the
 // baseline. Authorize before mapping to types; caps never change which data
-// the user sees.
+// the user sees. A stored outcome without a frame gets a page frame of the
+// page after the submit; a refused outcome without a frame is sent without
+// one.
 type Provider interface {
 	Shell(ctx context.Context) (*halyard.Shell, error)
 	Page(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error)
@@ -233,7 +235,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if out.Frame == nil {
+	if out.Frame == nil && out.Outcome == halyard.Stored {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
 	if out.Outcome == halyard.Stored && h.o.Hub != nil {
