@@ -1,0 +1,161 @@
+defmodule Halyard.ServerTest do
+  use ExUnit.Case, async: true
+
+  alias Halyard.{
+    Action,
+    Block,
+    Caps,
+    Catalog,
+    Class,
+    Decoration,
+    Frame,
+    Manifest,
+    Markup,
+    Page,
+    Patch,
+    Scope,
+    Server,
+    Submit
+  }
+
+  @manifest ~s({"halyardManifest": 1, "vocabulary": "d",
+    "blocks": {"card@1": {"props": {"owner": {"type": "string", "role": "core"}}}},
+    "lenses": {"board@1": {"props": {"n": {"type": "integer", "default": 0}}}},
+    "decorations": {"glow@1": {"props": {"tone": {"type": "enum", "values": ["a", "b"], "default": "a"}}},
+      "edge@1": {"appliesTo": ["markup"]}}})
+
+  setup_all do
+    {:ok, m} = Manifest.parse(@manifest)
+    {:ok, full} = Caps.new(["card@1", "board@1", "glow@1", "edge@1"])
+    {:ok, no_glow} = Caps.new(["card@1"])
+    %{cat: Catalog.new!([m]), full: full, no_glow: no_glow}
+  end
+
+  defp page(b), do: %Page{halyard: "2.0", path: "/p", position: "1", blocks: [b]}
+  defp decorated(ds), do: %Block{id: "a", type: "entry@1", decor: ds}
+
+  test "check_page", %{cat: cat, full: full, no_glow: no_glow} do
+    none = %Caps{}
+
+    cases = [
+      {"good", full, page(%Block{id: "a", type: "card", props: %{"owner" => "x"}}), ""},
+      {"baseline without caps", none, page(%Block{id: "a", type: "entry@1"}), ""},
+      {"not in caps", none, page(%Block{id: "a", type: "card@1", props: %{"owner" => "x"}}),
+       "not in the caps"},
+      {"not in catalog", full, page(%Block{id: "a", type: "nope@1"}), "not in the catalog"},
+      {"wrong kind", full, page(%Block{id: "a", type: "related@1"}), "not in the catalog"},
+      {"undeclared", full,
+       page(%Block{id: "a", type: "card@1", props: %{"owner" => "x", "y" => 1}}),
+       ~s(prop "y" is not declared)},
+      {"bad prop", full, page(%Block{id: "a", type: "card@1"}), "prop /owner: missing"},
+      {"props without lens", full,
+       %Page{halyard: "2.0", path: "/p", position: "1", props: %{"n" => 1}}, "without a lens"},
+      {"invalid page", full,
+       %Page{blocks: [%Block{id: "a", type: "entry@1"}, %Block{id: "a", type: "entry@1"}]},
+       "invalid page: duplicate_id (a)"},
+      {"decoration", full,
+       page(decorated([%Decoration{name: "glow@1", props: %{"tone" => "b"}}])), ""},
+      {"decoration outside caps", no_glow, page(decorated([%Decoration{name: "glow@1"}])),
+       ~s(decoration "glow@1" is not in the caps)},
+      {"decoration not in catalog", full, page(decorated([%Decoration{name: "nope@1"}])),
+       ~s(decoration "nope@1" is not in the catalog)},
+      {"decoration outside appliesTo", full, page(decorated([%Decoration{name: "edge@1"}])),
+       ~s(does not apply to block "entry@1")},
+      {"decoration bad props", full,
+       page(decorated([%Decoration{name: "glow", props: %{"tone" => "c"}}])),
+       "decor 0: prop /tone: value"},
+      {"decoration undeclared prop", full,
+       page(decorated([%Decoration{name: "glow", props: %{"x" => 1}}])),
+       ~s(prop "x" is not declared)},
+      {"markup decoration", full,
+       %Page{
+         blocks: [%Block{id: "a", type: "entry@1"}],
+         markup: [
+           %Markup{
+             id: "s",
+             kind: "section@1",
+             start: "a",
+             end: "a",
+             decor: [%Decoration{name: "edge@1"}]
+           }
+         ]
+       }, ""},
+      {"lens props", full, %Page{lens: "board@1", props: %{"n" => "x"}}, "prop /n: type"}
+    ]
+
+    for {name, caps, p, want} <- cases do
+      got = Enum.join(Server.check_page(cat, caps, p), "\n")
+      assert want == "" == (got == ""), "#{name}: #{got}"
+      assert got =~ want, "#{name}: #{got}"
+    end
+  end
+
+  test "check_frame" do
+    cat = Catalog.baseline()
+    f = %Frame{patch: %Patch{blocks: [%Block{id: "a", type: "card@1"}]}}
+    assert [_] = Server.check_frame(cat, %Caps{}, f)
+    assert Server.check_frame(cat, %Caps{}, %Frame{reload: true}) == []
+    assert Server.check_frame(cat, %Caps{}, nil) == []
+  end
+
+  defp action(id, scope, opts \\ []),
+    do: struct(%Action{id: id, label: id, scope: scope, submit: true}, opts)
+
+  @board %Page{
+    halyard: "2.0",
+    path: "/b",
+    position: "1",
+    subject: "board",
+    blocks: [%Block{id: "t1", type: "entry@1", class: "card"}],
+    markup: [
+      %Markup{id: "todo", kind: "section@1", start: "t1", end: "t1"},
+      %Markup{id: "done", kind: "section@1"}
+    ],
+    classes: %{"card" => %Class{actions: ["archive", "drag"], edit: ["title"], drop: ["*"]}}
+  }
+
+  test "check re-resolves a submit" do
+    p = %{
+      @board
+      | actions: [
+          action("archive", %Scope{level: "block"}),
+          action("hidden", %Scope{level: "block"}),
+          action("edit", %Scope{level: "field", field: "title"}),
+          action("move", %Scope{level: "gesture", gesture: "drop"}),
+          action("new", %Scope{level: "page"}),
+          action("rename", %Scope{level: "markup", target: %{"kind" => "section"}}),
+          action("hint", %Scope{level: "block"}, submit: false)
+        ]
+    }
+
+    ok = fn s ->
+      assert {:ok, %Action{}} = Server.check(p, struct(%Submit{path: "/b", position: "1"}, s))
+    end
+
+    ok.(action: "archive", subject: "t1")
+    ok.(action: "edit", subject: "t1", field: "title")
+    ok.(action: "move", subject: "t1", target: "done")
+    ok.(action: "new")
+    ok.(action: "new", subject: "board")
+    ok.(action: "rename", subject: "todo")
+
+    for s <- [
+          [action: "hidden", subject: "t1"],
+          [action: "hint", subject: "t1"],
+          [action: "edit", subject: "t1", field: "other"],
+          [action: "move", subject: "t1", target: "nowhere"],
+          [action: "new", subject: "t1"],
+          [action: "nope"]
+        ] do
+      assert {:error, %{code: "unknown_action", detail: "This action is not available."} = pr} =
+               Server.check(p, struct(%Submit{}, s))
+
+      assert pr.subject == (s[:subject] || "")
+    end
+
+    bad = %{p | blocks: p.blocks ++ p.blocks}
+
+    assert {:error, %{code: "invalid"}} =
+             Server.check(bad, %Submit{action: "archive", subject: "t1"})
+  end
+end

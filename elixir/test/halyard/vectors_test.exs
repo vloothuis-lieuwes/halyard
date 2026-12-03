@@ -1,0 +1,220 @@
+defmodule Halyard.VectorsTest do
+  use ExUnit.Case, async: true
+
+  alias Halyard.{
+    Caps,
+    Catalog,
+    Decor,
+    Decoration,
+    Frame,
+    Frames,
+    Manifest,
+    Optimistic,
+    Outline,
+    Page,
+    Resolver,
+    SSE,
+    Submit,
+    Tree
+  }
+
+  @dir Path.expand("../../../spec/vectors", __DIR__)
+  @files @dir |> Path.join("*.json") |> Path.wildcard() |> Enum.sort()
+
+  for file <- @files,
+      @external_resource(file),
+      vf = JSON.decode!(File.read!(file)),
+      c <- vf["cases"] do
+    @case c
+    test "#{vf["name"]}/#{c["name"]}" do
+      assert_json(run(@case), @case["expect"])
+    end
+  end
+
+  test "every vector file is run" do
+    assert length(@files) >= 13
+  end
+
+  defp run(%{"op" => "tree"} = c) do
+    {:ok, root} = Tree.build(page(c))
+    tree_json(root)
+  end
+
+  defp run(%{"op" => "validate"} = c) do
+    case Tree.validate(page(c)) do
+      :ok -> nil
+      {:error, e} -> e.code
+    end
+  end
+
+  defp run(%{"op" => "outline"} = c) do
+    {:ok, s} = Outline.render(page(c))
+    s
+  end
+
+  defp run(%{"op" => op} = c)
+       when op in ~w(page_actions markup_actions block_actions field_actions) do
+    {:ok, r} = Resolver.new(page(c))
+
+    acts =
+      case op do
+        "page_actions" -> Resolver.page_actions(r)
+        "markup_actions" -> Resolver.markup_actions(r, c["id"])
+        "block_actions" -> Resolver.block_actions(r, c["id"])
+        "field_actions" -> Resolver.field_actions(r, c["id"], c["field"])
+      end
+
+    Enum.map(acts, & &1.id)
+  end
+
+  defp run(%{"op" => "drop_targets"} = c) do
+    {:ok, r} = Resolver.new(page(c))
+    Resolver.drop_targets(r, c["action"], c["id"])
+  end
+
+  defp run(%{"op" => "preconditions"} = c) do
+    p = page(c)
+    {:ok, r} = Resolver.new(p)
+    Resolver.preconditions(r, action(p, c["action"]), c["id"]) || %{}
+  end
+
+  defp run(%{"op" => "fill"} = c) do
+    p = page(c)
+    {:ok, r} = Resolver.new(p)
+
+    case Resolver.fill(r, action(p, c["action"]), c["subject"] || "", c["target"] || "") do
+      {:ok, s} -> s
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "apply_frame"} = c) do
+    {:ok, f} = Frame.from_map(c["frame"])
+
+    case Frames.apply_frame(page(c), f) do
+      {:ok, p} -> p
+      atom -> Atom.to_string(atom)
+    end
+  end
+
+  defp run(%{"op" => "diff"} = c) do
+    {:ok, new} = Page.from_map(c["new"])
+
+    case Frames.diff(page(c), new) do
+      %Frame{page: %Page{}} ->
+        %{"kind" => "page"}
+
+      %Frame{patch: patch} ->
+        %{
+          "kind" => "patch",
+          "blocks" => Enum.map(patch.blocks, & &1.id),
+          "markup" => Enum.map(patch.markup, & &1.id),
+          "classes" => patch.classes |> Map.keys() |> Enum.sort()
+        }
+    end
+  end
+
+  defp run(%{"op" => "move"} = c) do
+    {:ok, p} = Optimistic.move(page(c), c["id"], c["target"])
+    p
+  end
+
+  defp run(%{"op" => "set"} = c) do
+    {:ok, p} = Optimistic.set(page(c), catalog(c), c["id"], c["field"], c["value"])
+    p
+  end
+
+  defp run(%{"op" => "flatten"} = c) do
+    p = page(c)
+    {:ok, root} = Tree.build(p)
+    {blocks, markup} = Tree.flatten(root)
+    %{p | blocks: blocks, markup: markup}
+  end
+
+  defp run(%{"op" => "optimistic"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    case Optimistic.optimistic(page(c), s, catalog(c)) do
+      {:ok, p} -> p
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "display"} = c) do
+    pending =
+      for s <- c["pending"] || [] do
+        {:ok, s} = Submit.from_map(s)
+        s
+      end
+
+    Optimistic.display(page(c), pending, catalog(c))
+  end
+
+  defp run(%{"op" => "decode"} = c) do
+    {:ok, kind} = Manifest.kind(c["kind"])
+
+    case Catalog.decode(catalog(c), kind, c["type"], c["props"]) do
+      {:ok, r} -> r
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "caps"} = c) do
+    case Caps.parse(c["caps"]) do
+      {:ok, caps} -> Caps.names(caps)
+      {:error, :bad_caps} -> nil
+    end
+  end
+
+  defp run(%{"op" => "format_caps"} = c), do: Caps.format(c["names"] || [])
+
+  defp run(%{"op" => "decor"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+    {:ok, kind} = Manifest.kind(c["kind"])
+
+    decor =
+      for d <- c["decor"] || [] do
+        {:ok, d} = Decoration.from_map(d)
+        d
+      end
+
+    Decor.decor_for(catalog(c), caps, kind, c["type"], decor)
+  end
+
+  defp run(%{"op" => "sse"} = c) do
+    {frames, _} =
+      Enum.reduce(c["chunks"], {[], SSE.new()}, fn chunk, {acc, s} ->
+        {:ok, fs, s} = SSE.feed(s, chunk)
+        {acc ++ fs, s}
+      end)
+
+    frames
+  end
+
+  defp page(c) do
+    {:ok, p} = Page.from_map(c["page"])
+    p
+  end
+
+  defp action(p, id), do: Enum.find(p.actions, &(&1.id == id)) || flunk("no action #{id}")
+
+  defp catalog(c) do
+    (c["manifests"] || [])
+    |> Enum.map(fn m ->
+      {:ok, m} = Manifest.parse(m)
+      m
+    end)
+    |> Catalog.new!()
+  end
+
+  defp tree_json(n) do
+    Enum.map(n.children, fn
+      %{block: %{id: id}} -> id
+      c -> %{"m" => c.markup.id, "c" => tree_json(c)}
+    end)
+  end
+
+  defp assert_json(got, want) do
+    assert got |> JSON.encode!() |> JSON.decode!() == want
+  end
+end

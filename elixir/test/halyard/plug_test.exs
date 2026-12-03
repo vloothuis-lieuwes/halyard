@@ -1,0 +1,320 @@
+defmodule Halyard.PlugTest do
+  use ExUnit.Case, async: true
+
+  import Plug.Test
+  import Plug.Conn
+  import ExUnit.CaptureLog
+
+  alias Halyard.{Block, Caps, Catalog, Frame, Outcome, Page, Problem, Shell, SSE}
+
+  defmodule Provider do
+    @behaviour Halyard.Provider
+
+    @impl true
+    def shell(_conn), do: {:ok, %Shell{halyard: "2.0", title: "T"}}
+
+    @impl true
+    def page(conn, path, caps) do
+      if test = conn.assigns[:test], do: send(test, {:page, path, caps})
+
+      case path do
+        "/missing" -> {:error, :not_found}
+        "/secret" -> {:error, :forbidden}
+        "/boom" -> {:error, :db_down}
+        "/raise" -> raise "secret detail"
+        "/bad" -> {:ok, page("1", "nope@1")}
+        "/live" -> Agent.get(conn.assigns.agent, & &1)
+        _ -> {:ok, page("1", "entry@1")}
+      end
+    end
+
+    def page(position, type) do
+      %Page{
+        halyard: "2.0",
+        path: "/p",
+        title: "P",
+        position: position,
+        blocks: [%Block{id: "a", type: type}]
+      }
+    end
+
+    @impl true
+    def submit(_conn, s, _caps) do
+      case s.action do
+        "store" -> {:ok, %Outcome{outcome: "stored"}}
+        "refuse" -> {:ok, %Outcome{outcome: "refused", refused: [%Problem{code: "conflict"}]}}
+        "framed" -> {:ok, %Outcome{outcome: "stored", frame: %Frame{position: "9", reload: true}}}
+        "raise" -> raise "secret detail"
+      end
+    end
+
+    @impl true
+    def topics(_conn, "/other"), do: {:ok, ["other"]}
+    def topics(_conn, _path), do: {:ok, []}
+  end
+
+  @bad_caps ~s({"code":"invalid","detail":"Malformed caps."}\n)
+  @bad_submit ~s({"code":"invalid","detail":"Malformed submit."}\n)
+  @failed ~s({"code":"unavailable","detail":"The server failed."}\n)
+
+  defp opts(extra \\ []), do: Halyard.Plug.init([provider: Provider] ++ extra)
+
+  defp get(path, o \\ opts()),
+    do: conn(:get, path) |> assign(:test, self()) |> Halyard.Plug.call(o)
+
+  defp post(path, body, o \\ opts()) do
+    conn(:post, path, body)
+    |> put_req_header("content-type", "application/json")
+    |> Halyard.Plug.call(o)
+  end
+
+  defp assert_json(conn, status) do
+    assert conn.status == status
+    assert get_resp_header(conn, "cache-control") == ["no-store"]
+    assert get_resp_header(conn, "content-type") == ["application/json; charset=utf-8"]
+    conn.resp_body
+  end
+
+  test "init needs a provider" do
+    assert_raise ArgumentError, fn -> Halyard.Plug.init([]) end
+    assert_raise ArgumentError, fn -> Halyard.Plug.init(provider: NoSuchModule) end
+  end
+
+  test "shell, catalog and manifests" do
+    assert get("/shell") |> assert_json(200) == ~s({"halyard":"2.0","title":"T","nav":[]}\n)
+    assert get("/catalog") |> assert_json(200) == Catalog.catalog_json(Catalog.baseline())
+    assert get("/manifests") |> assert_json(200) == Catalog.manifests_json(Catalog.baseline())
+  end
+
+  test "page passes path and caps" do
+    body = get("/page?path=%2Fx&caps=card,glow@2") |> assert_json(200)
+    assert String.ends_with?(body, "}\n")
+    assert {:ok, %Page{position: "1"}} = Halyard.decode(Page, body)
+    assert_receive {:page, "/x", caps}
+    assert Caps.names(caps) == ["card@1", "glow@2"]
+  end
+
+  test "bad caps answer 400 without the value" do
+    for q <- ["caps=Card", "caps=a&caps=b", "caps=" <> String.duplicate("a", 4097), "caps=a%0A"] do
+      assert get("/page?path=/x&" <> q) |> assert_json(400) == @bad_caps
+      assert get("/stream?path=/x&" <> q) |> assert_json(400) == @bad_caps
+
+      assert post("/submit?" <> q, ~s({"path":"/x","action":"store"})) |> assert_json(400) ==
+               @bad_caps
+    end
+
+    refute_received {:page, _, _}
+  end
+
+  test "provider errors" do
+    assert get("/page?path=/missing") |> assert_json(404) ==
+             ~s({"code":"not_found","detail":"No such page."}\n)
+
+    assert get("/page?path=/secret") |> assert_json(403) ==
+             ~s({"code":"forbidden","detail":"You do not have access to this page."}\n)
+
+    log =
+      capture_log(fn ->
+        assert get("/page?path=/boom") |> assert_json(500) == @failed
+        assert get("/page?path=/raise") |> assert_json(500) == @failed
+      end)
+
+    assert log =~ "db_down"
+    assert log =~ "secret detail"
+  end
+
+  test "validate answers a generic 500 and logs the problems" do
+    assert get("/page?path=/bad") |> assert_json(200) =~ "nope@1"
+
+    log =
+      capture_log(fn ->
+        assert get("/page?path=/bad", opts(validate: true)) |> assert_json(500) == @failed
+      end)
+
+    assert log =~ ~s(block a: block "nope@1" is not in the catalog)
+  end
+
+  test "submit" do
+    hub = start_hub()
+    o = opts(hub: hub)
+    Halyard.Hub.subscribe(hub)
+
+    body =
+      post("/submit", ~s({"path":"/x","position":"1","action":"store"}), o) |> assert_json(200)
+
+    assert %{
+             "outcome" => "stored",
+             "frame" => %{"position" => "1", "page" => %{"position" => "1"}}
+           } = JSON.decode!(body)
+
+    assert_received {Halyard.Hub, ^hub}
+
+    body = post("/submit", ~s({"path":"/x","action":"refuse"}), o) |> assert_json(200)
+
+    assert %{"outcome" => "refused", "refused" => [%{"code" => "conflict"}], "frame" => %{}} =
+             JSON.decode!(body)
+
+    refute_received {Halyard.Hub, ^hub}
+
+    body = post("/submit", ~s({"path":"/x","action":"framed"}), o) |> assert_json(200)
+    assert %{"frame" => %{"position" => "9", "reload" => true}} = JSON.decode!(body)
+
+    body = post("/submit", ~s({"path":"/boom","action":"store"}), o) |> assert_json(200)
+    assert %{"frame" => %{"reload" => true}} = JSON.decode!(body)
+
+    capture_log(fn ->
+      assert post("/submit", ~s({"path":"/x","action":"raise"}), o) |> assert_json(500) == @failed
+    end)
+  end
+
+  test "bad submits answer 400" do
+    for body <- [
+          "{",
+          "[]",
+          ~s({"path":"/x"}),
+          ~s({"action":"a"}),
+          ~s({"path":1,"action":"a"}),
+          ~s({"path":"/x","action":"a"} x)
+        ] do
+      assert post("/submit", body) |> assert_json(400) == @bad_submit
+    end
+
+    big =
+      ~s({"path":"/x","action":"store","values":{"a":") <> String.duplicate("x", 200) <> ~s("}})
+
+    assert post("/submit", big, opts(max_body: 100)) |> assert_json(400) == @bad_submit
+    assert post("/submit", big, opts(max_body: 1000)) |> assert_json(200)
+  end
+
+  test "submit uses body params a parser has read" do
+    conn =
+      conn(:post, "/submit", %{"path" => "/x", "action" => "store"})
+      |> Halyard.Plug.call(opts())
+
+    assert conn.status == 200
+  end
+
+  test "frame checks fail a submit with validate" do
+    log =
+      capture_log(fn ->
+        assert post("/submit", ~s({"path":"/bad","action":"store"}), opts(validate: true))
+               |> assert_json(500) == @failed
+      end)
+
+    assert log =~ "nope@1"
+  end
+
+  test "unknown routes and methods" do
+    conn = get("/nope")
+    assert conn.status == 404
+    assert get_resp_header(conn, "cache-control") == ["no-store"]
+
+    conn = conn(:post, "/page") |> Halyard.Plug.call(opts())
+    assert conn.status == 405
+    assert get_resp_header(conn, "allow") == ["GET, HEAD"]
+
+    assert (conn(:get, "/submit") |> Halyard.Plug.call(opts())).status == 405
+  end
+
+  test "authorization" do
+    assert Halyard.Plug.authorization(
+             conn(:get, "/")
+             |> put_req_header("authorization", "Bearer t")
+           ) == "Bearer t"
+
+    assert Halyard.Plug.authorization(conn(:get, "/")) == ""
+  end
+
+  test "stream errors before the stream starts" do
+    assert get("/stream?path=/missing") |> assert_json(404)
+
+    capture_log(fn ->
+      assert get("/stream?path=/bad", opts(validate: true)) |> assert_json(500) == @failed
+    end)
+  end
+
+  test "stream sends the page, heartbeats, a diff and gone, then unsubscribes" do
+    hub = start_hub()
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    task = start_stream("/stream?path=/live&position=0", agent, opts(hub: hub, heartbeat: 10))
+    assert_receive {:page, "/live", _}
+    wait_subscribed(hub)
+    Process.sleep(50)
+
+    Agent.update(agent, fn _ ->
+      {:ok, %{Provider.page("2", "entry@1") | title: "P"} |> label("A")}
+    end)
+
+    Halyard.Hub.notify(hub)
+    assert_receive {:page, "/live", _}
+
+    Agent.update(agent, fn _ -> {:error, :not_found} end)
+    Halyard.Hub.notify(hub)
+    conn = Task.await(task)
+
+    assert conn.status == 200
+    assert get_resp_header(conn, "content-type") == ["text/event-stream"]
+    assert get_resp_header(conn, "cache-control") == ["no-store"]
+    assert conn.resp_body =~ ": hb\n\n"
+
+    {:ok, [first, patch, gone], _} = SSE.feed(SSE.new(), conn.resp_body)
+    assert %Frame{position: "1", page: %Page{}} = first
+    assert %Frame{position: "2", base: "1", patch: %{blocks: [%Block{label: "A"}]}} = patch
+    assert %Frame{position: "2", gone: %Problem{code: "not_found"}} = gone
+    assert Registry.lookup(hub, :subscribers) == []
+  end
+
+  test "stream skips the first frame at the same position and reloads on an invalid page" do
+    hub = start_hub()
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    task = start_stream("/stream?path=/live&position=1", agent, opts(hub: hub, validate: true))
+
+    wait_subscribed(hub)
+    Agent.update(agent, fn _ -> {:ok, Provider.page("2", "nope@1")} end)
+
+    log =
+      capture_log(fn ->
+        Halyard.Hub.notify(hub)
+        send(self(), {:conn, Task.await(task)})
+      end)
+
+    assert log =~ "nope@1"
+
+    assert_received {:conn, conn}
+    {:ok, frames, _} = SSE.feed(SSE.new(), conn.resp_body)
+    assert [%Frame{position: "1", reload: true}] = frames
+  end
+
+  test "stream topics" do
+    hub = start_hub()
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    task = start_stream("/stream?path=/other&position=1", agent, opts(hub: hub))
+    wait_subscribed(hub)
+    assert [{_, ["other"]}] = Registry.lookup(hub, :subscribers)
+    Process.exit(task.pid, :kill)
+  end
+
+  defp label(%Page{blocks: [b]} = p, l), do: %{p | blocks: [%{b | label: l}]}
+
+  defp start_hub do
+    hub = :"hub_#{System.unique_integer([:positive])}"
+    start_supervised!({Halyard.Hub, name: hub})
+    hub
+  end
+
+  defp start_stream(path, agent, o) do
+    test = self()
+
+    Task.async(fn ->
+      conn(:get, path) |> assign(:agent, agent) |> assign(:test, test) |> Halyard.Plug.call(o)
+    end)
+  end
+
+  defp wait_subscribed(hub, tries \\ 100) do
+    cond do
+      Registry.lookup(hub, :subscribers) != [] -> :ok
+      tries == 0 -> flunk("no subscriber")
+      true -> Process.sleep(5) && wait_subscribed(hub, tries - 1)
+    end
+  end
+end
