@@ -7,6 +7,7 @@ import {
   type Frame,
   type Outcome,
   type Page,
+  type Screen,
   type Submit,
 } from "../src/index.js";
 import { loadVectors } from "./vectors.js";
@@ -190,6 +191,27 @@ describe("PageSession", () => {
     const s = await session(c);
     await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
     expect(s.page?.position).toBe("p5");
+  });
+
+  it("sends the newest 32 stack entries with a submit", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    const stack: Screen[] = Array.from({ length: 39 }, (_, i) => ({ path: `/s${i}` }));
+    stack.push({ path: "/board", intent: "task" });
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done", stack });
+    const sent = c.submits[0]!.stack!;
+    expect(sent).toHaveLength(32);
+    expect(sent[0]).toEqual({ path: "/s8" });
+    expect(sent.at(-1)).toEqual({ path: "/board", intent: "task" });
+  });
+
+  it("sends no stack when the caller has none", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(c.submits[0]!.stack).toBeUndefined();
   });
 
   it("keeps stream frames that arrive while a submit is pending", async () => {

@@ -187,6 +187,9 @@ defmodule Halyard.Action do
       optimistic: {"optimistic", :string, :omitempty},
       to: {"to", :string, :omitempty},
       submit: {"submit", :bool, :omitempty},
+      intent: {"intent", :string, :omitempty},
+      dismiss: {"dismiss", :bool, :omitempty},
+      until: {"until", :string, :omitempty},
       props: {"props", :props, :omitempty}
     ]
 
@@ -202,6 +205,9 @@ defmodule Halyard.Action do
           optimistic: String.t(),
           to: String.t(),
           submit: boolean(),
+          intent: String.t(),
+          dismiss: boolean(),
+          until: String.t(),
           props: map()
         }
 end
@@ -367,7 +373,10 @@ defmodule Halyard.Submit do
       target: {"target", :string, :omitempty},
       field: {"field", :string, :omitempty},
       values: {"values", :props, :omitempty},
-      preconditions: {"preconditions", {:map, :string}, :omitempty}
+      preconditions: {"preconditions", {:map, :string}, :omitempty},
+      # A hint (spec 10.1), kept raw so a bad stack never fails the submit.
+      # Read it with `Halyard.Nav.screens/1`.
+      stack: {"stack", :raw, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -378,7 +387,8 @@ defmodule Halyard.Submit do
           target: String.t(),
           field: String.t(),
           values: map(),
-          preconditions: %{optional(String.t()) => String.t()}
+          preconditions: %{optional(String.t()) => String.t()},
+          stack: term()
         }
 end
 
@@ -401,7 +411,10 @@ defmodule Halyard.Outcome do
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
       frame: {"frame", {:struct, Halyard.Frame}, :omitempty},
       to: {"to", :string, :omitempty},
-      focus: {"focus", :string, :omitempty}
+      focus: {"focus", :string, :omitempty},
+      intent: {"intent", :string, :omitempty},
+      dismiss: {"dismiss", :bool, :omitempty},
+      until: {"until", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -411,6 +424,9 @@ defmodule Halyard.Outcome do
           frame: Halyard.Frame.t() | nil,
           to: String.t(),
           focus: String.t(),
+          intent: String.t(),
+          dismiss: boolean(),
+          until: String.t(),
           topics: [String.t()]
         }
 end

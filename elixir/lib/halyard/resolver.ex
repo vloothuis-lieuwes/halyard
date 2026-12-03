@@ -70,13 +70,20 @@ defmodule Halyard.Resolver do
   defp class_has?(nil, _key, _x), do: false
   defp class_has?(%Class{} = c, key, x), do: x in Map.fetch!(c, key)
 
-  defp usable?(_r, %Action{to: ""}, _subject, _target), do: true
-
   defp usable?(r, a, subject, target) do
-    case fill(r, a, subject, target) do
-      {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
-      :error -> false
-    end
+    to_ok? =
+      case a.to do
+        "" ->
+          true
+
+        _ ->
+          case fill(r, a, subject, target) do
+            {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
+            :error -> false
+          end
+      end
+
+    to_ok? and (a.until == "" or match?({:ok, _}, fill_until(r, a, subject, target)))
   end
 
   @doc "Returns the page-level actions."
@@ -192,8 +199,16 @@ defmodule Halyard.Resolver do
   `target` (spec 6.6). Returns `:error` when a placeholder has no value.
   """
   @spec fill(t(), Action.t(), String.t(), String.t()) :: {:ok, String.t()} | :error
-  def fill(%__MODULE__{} = r, %Action{to: to}, subject, target) do
-    parts = Regex.split(~r/\{[^{}]*\}/, to, include_captures: true)
+  def fill(%__MODULE__{} = r, %Action{to: to}, subject, target),
+    do: fill_path(r, to, subject, target)
+
+  @doc "Resolves the placeholders of the action's `until` as `fill/4` does for `to` (spec 6.6, 10.1)."
+  @spec fill_until(t(), Action.t(), String.t(), String.t()) :: {:ok, String.t()} | :error
+  def fill_until(%__MODULE__{} = r, %Action{until: until}, subject, target),
+    do: fill_path(r, until, subject, target)
+
+  defp fill_path(r, tmpl, subject, target) do
+    parts = Regex.split(~r/\{[^{}]*\}/, tmpl, include_captures: true)
 
     {out, ok} =
       Enum.map_reduce(parts, true, fn part, ok ->

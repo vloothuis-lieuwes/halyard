@@ -16,6 +16,11 @@ list or map equals an empty one.
 | `drop_targets` | `page`, `id`, `action` | Markup ids, in markup order. |
 | `preconditions` | `page`, `id`, `action` | Field to token. |
 | `fill` | `page`, `action`, `subject`, `target` | The filled `to`, or `null` when the action is hidden. |
+| `fill_until` | `page`, `action`, `subject`, `target` | The filled `until`, or `null` when a placeholder has no value. |
+| `navigate` | `stack`, `nav` (`to`, `intent`, `dismiss`, `until`), `home` | The stack after the navigation (spec 10.1). |
+| `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
+| `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
+| `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
 | `query` | `page`, `action`, `subject`, `target`, `values` | The path a query form opens (spec 6.5.1); `null` when the action is not a query form or is not offered; `"required"` when a required input has no value; `"too_long"` when the path is over 2048 bytes. A name absent from `values` takes the input's `value`; `null` clears it. |
 | `parse_query` | `path` | The query of `path` as ordered `[name, value]` pairs. The query starts after the first `?`. Pairs split on `&`, empty parts are skipped, the name ends at the first `=`, `+` is a space, and both are percent-decoded once. A pair with a bad escape or invalid UTF-8 is left out. |
 | `apply_frame` | `page`, `frame` | The new page, `"reload"` or `"gone"`. |

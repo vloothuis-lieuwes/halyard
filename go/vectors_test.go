@@ -44,6 +44,10 @@ type vectorCase struct {
 	Caps      string            `json:"caps"`
 	Names     []string          `json:"names"`
 	Decor     []Decoration      `json:"decor"`
+	Stack     []Screen          `json:"stack"`
+	Nav       Nav               `json:"nav"`
+	Home      string            `json:"home"`
+	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
 	Path      string            `json:"path"`
 	Expect    json.RawMessage   `json:"expect"`
@@ -212,6 +216,28 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = decodeChunks(t, c.Chunks)
 	case "stream_status":
 		got = StreamStatus(c.Status)
+	case "fill_until":
+		r := mustResolver(t, c.Page)
+		a := findAction(t, c.Page, c.Action)
+		if s, ok := r.FillUntil(a, c.Subject, c.Target); ok {
+			got = s
+		}
+	case "navigate":
+		got = Navigate(c.Stack, c.Nav, c.Home)
+	case "screens":
+		got = append([]Screen{}, c.Submit.Screens()...)
+	case "nav_fallback_outcome":
+		var o Outcome
+		if err := json.Unmarshal(c.Item, &o); err != nil {
+			t.Fatal(err)
+		}
+		got = NavFallbackOutcome(&o)
+	case "nav_fallback_action":
+		var a Action
+		if err := json.Unmarshal(c.Item, &a); err != nil {
+			t.Fatal(err)
+		}
+		got = NavFallbackAction(&a)
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

@@ -3,7 +3,8 @@ import { streamStatus } from "./sse.js";
 import { applyFrame, display, GONE, RELOAD, type OptimisticKinds } from "./frame.js";
 import type { PropTypes } from "./manifest.js";
 import { Resolver } from "./resolver.js";
-import type { Action, Frame, Outcome, Page, Problem, Submit } from "./types.js";
+import type { Action, Frame, Outcome, Page, Problem, Screen, Submit } from "./types.js";
+import { stackToSend } from "./nav.js";
 
 /** What {@link PageSession} needs from a client. {@link HalyardClient} fits. */
 export interface SessionClient {
@@ -24,6 +25,8 @@ export interface Performance {
   target?: string;
   field?: string;
   values?: Record<string, unknown>;
+  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. */
+  stack?: readonly Screen[];
 }
 
 /** Options for {@link PageSession}. */
@@ -249,6 +252,7 @@ export class PageSession {
     if (perf.target) s.target = perf.target;
     if (perf.field) s.field = perf.field;
     if (perf.values) s.values = perf.values;
+    if (perf.stack?.length) s.stack = stackToSend(perf.stack);
     if (perf.subject && action.touches?.length) {
       const pre = new Resolver(page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;

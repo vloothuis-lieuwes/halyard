@@ -224,7 +224,7 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.p.Page(r.Context(), path, caps)
+	p, err := h.build(r.Context(), path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -256,6 +256,10 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if !caps.Has(halyard.NavCap) {
+		out = halyard.NavFallbackOutcome(out)
+		out.Frame = halyard.NavFallbackFrame(out.Frame)
+	}
 	if out.Frame == nil && out.Outcome == halyard.Stored {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
@@ -269,8 +273,18 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handler) frameAfter(ctx context.Context, path string, caps manifest.Caps) *halyard.Frame {
+// build gets a page from the provider. For a client without the nav@1 cap
+// it applies the navigation fallback (spec 10.1).
+func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
+	if err != nil || caps.Has(halyard.NavCap) {
+		return p, err
+	}
+	return halyard.NavFallbackPage(p), nil
+}
+
+func (h *handler) frameAfter(ctx context.Context, path string, caps manifest.Caps) *halyard.Frame {
+	p, err := h.build(ctx, path, caps)
 	if err != nil {
 		return &halyard.Frame{Reload: true}
 	}
@@ -294,7 +308,7 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	pos := r.URL.Query().Get("position")
 	s := &streamer{h: h, w: w, fl: fl, ctx: ctx, path: path, caps: caps}
-	last, err := h.p.Page(ctx, path, caps)
+	last, err := h.build(ctx, path, caps)
 	if errors.Is(err, ErrReload) {
 		h.o.Logger.Debug("halyard stream: reload")
 		s.open()
@@ -388,7 +402,7 @@ func (s *streamer) send(f *halyard.Frame) bool {
 // made before the subscription is not lost. It reports whether the stream
 // goes on.
 func (s *streamer) wake() bool {
-	next, err := s.h.p.Page(s.ctx, s.path, s.caps)
+	next, err := s.h.build(s.ctx, s.path, s.caps)
 	if p := goneProblem(err); p != nil {
 		s.send(&halyard.Frame{Position: s.last.Position, Gone: p})
 		return false

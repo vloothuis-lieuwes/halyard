@@ -70,6 +70,7 @@ export class Resolver {
   }
 
   private usable(a: Action, subject: string, target: string): boolean {
+    if (a.until && this.fillUntil(a, subject, target) === null) return false;
     if (!a.to) return true;
     const filled = this.fill(a, subject, target);
     return filled !== null && (!isQueryForm(a) || queryOK(a, filled));
@@ -155,8 +156,17 @@ export class Resolver {
 
   /** Resolves the placeholders of `a.to` (spec 6.6). Returns null when a placeholder has no value. */
   fill(a: Action, subject: string, target = ""): string | null {
+    return this.fillPath(a.to ?? "", subject, target);
+  }
+
+  /** Resolves the placeholders of `a.until` as {@link Resolver.fill} does for `to` (spec 6.6, 10.1). */
+  fillUntil(a: Action, subject: string, target = ""): string | null {
+    return this.fillPath(a.until ?? "", subject, target);
+  }
+
+  private fillPath(tmpl: string, subject: string, target: string): string | null {
     let ok = true;
-    const out = (a.to ?? "").replace(PLACEHOLDER, (_m, name: string) => {
+    const out = tmpl.replace(PLACEHOLDER, (_m, name: string) => {
       let v = "";
       if (name === "id") v = subject;
       else if (name === "subject") v = this.page.subject ?? "";

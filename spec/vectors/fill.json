@@ -75,6 +75,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -156,6 +183,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -237,6 +291,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -318,6 +399,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -399,6 +507,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -480,6 +615,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -561,6 +723,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -642,6 +831,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -723,6 +939,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -804,6 +1047,33 @@
               "level": "block"
             },
             "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
           }
         ]
       },
@@ -811,6 +1081,330 @@
       "subject": "a..b",
       "target": "",
       "expect": "/item/a..b"
+    },
+    {
+      "name": "until takes placeholders",
+      "op": "fill_until",
+      "page": {
+        "halyard": "2.0",
+        "path": "/item/TKT 1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "code": "Alpha beta"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "A",
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
+          }
+        ],
+        "subject": "TKT 1/ü",
+        "actions": [
+          {
+            "id": "open",
+            "label": "o",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "subj",
+            "label": "s",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "tgt",
+            "label": "t",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/move/{id}/{target}"
+          },
+          {
+            "id": "prop",
+            "label": "p",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.code}"
+          },
+          {
+            "id": "unknown",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
+          }
+        ]
+      },
+      "action": "up",
+      "subject": "A",
+      "target": "",
+      "expect": "/by/Alpha%20beta"
+    },
+    {
+      "name": "until without a value hides",
+      "op": "fill_until",
+      "page": {
+        "halyard": "2.0",
+        "path": "/item/TKT 1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "code": "Alpha beta"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "A",
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
+          }
+        ],
+        "subject": "TKT 1/ü",
+        "actions": [
+          {
+            "id": "open",
+            "label": "o",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "subj",
+            "label": "s",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "tgt",
+            "label": "t",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/move/{id}/{target}"
+          },
+          {
+            "id": "prop",
+            "label": "p",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.code}"
+          },
+          {
+            "id": "unknown",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
+          }
+        ]
+      },
+      "action": "up",
+      "subject": "B",
+      "target": "",
+      "expect": null
+    },
+    {
+      "name": "an unfillable until hides the action",
+      "op": "page_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/item/TKT 1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "code": "Alpha beta"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column",
+            "start": "A",
+            "end": "A",
+            "props": {
+              "code": "Done"
+            }
+          }
+        ],
+        "subject": "TKT 1/ü",
+        "actions": [
+          {
+            "id": "open",
+            "label": "o",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "subj",
+            "label": "s",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "tgt",
+            "label": "t",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/move/{id}/{target}"
+          },
+          {
+            "id": "prop",
+            "label": "p",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.code}"
+          },
+          {
+            "id": "unknown",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/u/{nope}"
+          },
+          {
+            "id": "back",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/item/{subject}"
+          },
+          {
+            "id": "lost",
+            "label": "l",
+            "scope": {
+              "level": "page"
+            },
+            "dismiss": true,
+            "until": "/x/{target}"
+          },
+          {
+            "id": "up",
+            "label": "u",
+            "scope": {
+              "level": "block"
+            },
+            "dismiss": true,
+            "until": "/by/{props.code}"
+          }
+        ]
+      },
+      "expect": [
+        "subj",
+        "back"
+      ]
     }
   ]
 }
