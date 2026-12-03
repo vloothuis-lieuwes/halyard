@@ -10,6 +10,8 @@ public struct Page: Codable, Equatable, Sendable {
     public var path: String
     public var title: String
     public var subject: ID?
+    /// Spike: which item the page stands for (MATCH.md).
+    public var match: String?
     public var position: String
     public var lens: String?
     public var props: Props?
@@ -38,6 +40,7 @@ public struct Page: Codable, Equatable, Sendable {
         path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         subject = try c.decodeIfPresent(ID.self, forKey: .subject)
+        match = try c.decodeIfPresent(String.self, forKey: .match)
         position = try c.decodeIfPresent(String.self, forKey: .position) ?? ""
         lens = try c.decodeIfPresent(String.self, forKey: .lens)
         props = try c.decodeIfPresent(Props.self, forKey: .props)
@@ -56,6 +59,8 @@ public struct Block: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var type: String
     public var label: String?
+    /// Spike: pairs the block with items on other pages (MATCH.md).
+    public var match: String?
     public var props: Props?
     public var `class`: ID?
     public var v: [ID: String]?
@@ -74,6 +79,8 @@ public struct Markup: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var kind: String
     public var label: String?
+    /// Spike: pairs the markup with items on other pages (MATCH.md).
+    public var match: String?
     public var parent: ID?
     public var start: ID?
     public var end: ID?

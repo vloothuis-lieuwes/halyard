@@ -63,6 +63,11 @@
         },
         "decor": {
           "$ref": "#/$defs/decor"
+        },
+        "match": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
         }
       }
     },
@@ -102,6 +107,11 @@
         },
         "decor": {
           "$ref": "#/$defs/decor"
+        },
+        "match": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
         }
       },
       "dependentRequired": {
@@ -456,6 +466,11 @@
         "side": {
           "description": "The page the client shows beside this one (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
           "type": "string"
+        },
+        "match": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
         }
       }
     },

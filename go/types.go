@@ -18,6 +18,7 @@ type Page struct {
 	Path     string           `json:"path"`
 	Title    string           `json:"title"`
 	Subject  string           `json:"subject,omitempty"`
+	Match    string           `json:"match,omitempty"`
 	Position string           `json:"position"`
 	Lens     string           `json:"lens,omitempty"`
 	Props    Props            `json:"props,omitempty"`
@@ -41,6 +42,7 @@ type Block struct {
 	ID    string            `json:"id"`
 	Type  string            `json:"type"`
 	Label string            `json:"label,omitempty"`
+	Match string            `json:"match,omitempty"`
 	Props Props             `json:"props,omitempty"`
 	Class string            `json:"class,omitempty"`
 	V     map[string]string `json:"v,omitempty"`
@@ -55,6 +57,7 @@ type Markup struct {
 	ID     string       `json:"id"`
 	Kind   string       `json:"kind"`
 	Label  string       `json:"label,omitempty"`
+	Match  string       `json:"match,omitempty"`
 	Parent string       `json:"parent,omitempty"`
 	Start  string       `json:"start,omitempty"`
 	End    string       `json:"end,omitempty"`
