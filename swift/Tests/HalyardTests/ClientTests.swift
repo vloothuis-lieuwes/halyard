@@ -69,6 +69,7 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     let request = try #require(server.log.all.first)
     #expect(request.hasPrefix("GET /page?path=%2Fb%20c%2Bd%26e&caps=board%401%2Ccard%401 "))
     #expect(request.contains("Authorization: Bearer tok"))
+    #expect(request.contains("Origin: \(server.url.absoluteString.dropLast())"))
 }
 
 @Test func reportsProblems() async throws {

@@ -76,6 +76,8 @@ public protocol FileClient: Sendable {
 /// Talks to a Halyard server over the HTTP binding (spec 11).
 public final class HalyardClient: SessionClient, FileClient {
     private let base: String
+    /// The server's own origin, sent as `Origin` (see `init`).
+    private let origin: String
     private let caps: String
     private let token: (@Sendable () async -> String?)?
     private let session: URLSession
@@ -97,6 +99,12 @@ public final class HalyardClient: SessionClient, FileClient {
         var text = base.absoluteString
         while text.hasSuffix("/") { text.removeLast() }
         self.base = text
+        // A native client is not a web page of another site. It names the
+        // server's own origin, as a same-origin page would, so servers that
+        // refuse requests without Origin (a CSRF check) accept it.
+        let defaultPort = origin.scheme == "https" ? 443 : 80
+        self.origin = "\(origin.scheme)://\(origin.host.contains(":") ? "[\(origin.host)]" : origin.host)"
+            + (origin.port == defaultPort ? "" : ":\(origin.port)")
         self.caps = Caps.format(caps)
         self.token = token
         let config = URLSessionConfiguration.ephemeral
@@ -121,6 +129,7 @@ public final class HalyardClient: SessionClient, FileClient {
         guard let url = URL(string: text) else { throw URLError(.badURL) }
         var r = URLRequest(url: url)
         r.setValue(accept, forHTTPHeaderField: "Accept")
+        r.setValue(origin, forHTTPHeaderField: "Origin")
         if let body {
             r.httpMethod = "POST"
             r.httpBody = body
@@ -200,6 +209,7 @@ public final class HalyardClient: SessionClient, FileClient {
             throw URLError(.badURL)
         }
         var r = URLRequest(url: url)
+        r.setValue(origin, forHTTPHeaderField: "Origin")
         if let t = await token?() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         let (bytes, response) = try await session.bytes(for: r)
         let http = response as? HTTPURLResponse
