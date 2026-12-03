@@ -75,7 +75,7 @@ async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClie
   const base = `${server}/s/${e.name}/ts-${randomUUID().slice(0, 8)}/`;
   const q = new URLSearchParams({ backoff: String(backoff) });
   if (variant) q.set("variant", variant);
-  await json<Report>(`${base}report?${q}`);
+  await json<unknown>(`${base}shell?${q}`);
   const client = new HalyardClient({ base, caps: e.caps ?? [] });
   const session = new PageSession(wrap(client), e.home, { backoff: () => backoff });
   const watching = session.watch().catch(() => {});

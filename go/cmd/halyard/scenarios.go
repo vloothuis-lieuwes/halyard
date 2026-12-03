@@ -35,8 +35,9 @@ const (
 	maxRuns     = 64
 	maxPending  = 16
 	maxBody     = 1 << 20
-	maxLog      = 10_000
+	maxLog      = 2_000
 	maxPath     = 2048
+	maxLogged   = 256
 	runLifetime = 10 * time.Minute
 )
 
@@ -535,10 +536,24 @@ func (s *scenarioServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Unknown scenario or bad run name.")
 		return
 	}
-	rn, status, msg := s.runFor(sc, parts[1], q)
-	if rn == nil {
-		problem(w, status, "invalid", msg)
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		problem(w, http.StatusMethodNotAllowed, "invalid", "Use GET or POST.")
 		return
+	}
+	var rn *playRun
+	if parts[2] == "report" || parts[2] == "observe" {
+		rn = s.existing(sc, parts[1])
+		if rn == nil {
+			problem(w, http.StatusNotFound, "not_found", "No such run. A request of the HTTP binding starts it.")
+			return
+		}
+	} else {
+		var status int
+		var msg string
+		if rn, status, msg = s.runFor(sc, parts[1], q); rn == nil {
+			problem(w, status, "invalid", msg)
+			return
+		}
 	}
 	switch parts[2] {
 	case "shell":
@@ -597,6 +612,12 @@ func (s *scenarioServer) serveIndex(w http.ResponseWriter) {
 }
 
 // runFor returns the run, starting it on the first request.
+func (s *scenarioServer) existing(sc *scenario, name string) *playRun {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runs[sc.Name+"/"+name]
+}
+
 func (s *scenarioServer) runFor(sc *scenario, name string, q map[string][]string) (*playRun, int, string) {
 	key := sc.Name + "/" + name
 	s.mu.Lock()
@@ -679,6 +700,8 @@ func (rn *playRun) record(info reqInfo, active bool) int {
 
 func (rn *playRun) recordLocked(info reqInfo, active bool) int {
 	info.At = time.Since(rn.start).Milliseconds()
+	info.Target, info.Position = truncate(info.Target), truncate(info.Position)
+	info.Caps, info.ContentType = truncate(info.Caps), truncate(info.ContentType)
 	if len(rn.log) >= maxLog {
 		rn.dropped++
 		return len(rn.log)
@@ -688,6 +711,14 @@ func (rn *playRun) recordLocked(info reqInfo, active bool) int {
 		rn.active = time.Now()
 	}
 	return len(rn.log) - 1
+}
+
+// truncate shortens a value for the log, which only reports.
+func truncate(v string) string {
+	if len(v) <= maxLogged {
+		return v
+	}
+	return v[:maxLogged] + "..."
 }
 
 // overTime reports whether the run has reached the server's run time
@@ -710,6 +741,11 @@ func (rn *playRun) serveSubmit(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "invalid", "The submit does not decode.")
 		return
 	}
+	if len(s.Action) > maxPath || len(s.Position) > maxPath || len(s.Path) > maxPath {
+		rn.record(info, true)
+		problem(w, http.StatusBadRequest, "invalid", "A submit value is longer than 2048 bytes.")
+		return
+	}
 	info.Target = s.Action
 	info.Position = s.Position
 	rn.serve(w, r, info)
@@ -728,7 +764,7 @@ func (rn *playRun) serve(w http.ResponseWriter, r *http.Request, info reqInfo) {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "The run has ended.")
 		return
 	case rn.futureStep(&p.info):
-		if len(rn.queued)+len(rn.held) >= maxPending {
+		if rn.full() {
 			rn.mu.Unlock()
 			problem(w, http.StatusServiceUnavailable, "unavailable", "Too many requests held.")
 			return
@@ -738,7 +774,7 @@ func (rn *playRun) serve(w http.ResponseWriter, r *http.Request, info reqInfo) {
 	default:
 		a := rn.fallback(p)
 		if a.Hold {
-			if len(rn.queued)+len(rn.held) >= maxPending {
+			if rn.full() {
 				rn.mu.Unlock()
 				problem(w, http.StatusServiceUnavailable, "unavailable", "Too many requests held.")
 				return
@@ -750,6 +786,24 @@ func (rn *playRun) serve(w http.ResponseWriter, r *http.Request, info reqInfo) {
 	}
 	rn.mu.Unlock()
 	rn.respond(w, r, p)
+}
+
+// full prunes requests whose client has left and reports whether the run
+// holds maxPending requests. Callers hold rn.mu.
+func (rn *playRun) full() bool {
+	live := func(ps []*pending) []*pending {
+		out := ps[:0]
+		for _, p := range ps {
+			select {
+			case <-p.left:
+			default:
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	rn.queued, rn.held = live(rn.queued), live(rn.held)
+	return len(rn.queued)+len(rn.held) >= maxPending
 }
 
 // futureStep reports whether the current step or a later one waits for

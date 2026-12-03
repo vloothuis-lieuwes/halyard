@@ -147,8 +147,9 @@ cd go && go run ./cmd/halyard scenarios
 
 Each run has its own base URL, `http://127.0.0.1:8790/s/<scenario>/<run>/`,
 where `<run>` is any name of up to 32 characters `a-z`, `0-9` and `-`. The
-first request to a run may set `variant=<name>` and `backoff=<ms>`, the
-client's longest reconnect wait. `GET /` lists the scenarios.
+first request of the HTTP binding starts the run. It may set
+`variant=<name>` and `backoff=<ms>`, the client's longest reconnect wait.
+`GET /` lists the scenarios.
 
 Point the client at the base URL. The server checks the requests it makes,
 such as no reconnect after a `gone` frame. `GET {base}report` gives the

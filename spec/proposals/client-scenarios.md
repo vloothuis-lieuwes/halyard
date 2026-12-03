@@ -65,8 +65,9 @@ http://127.0.0.1:8790/s/<scenario>/<run>/
 ```
 
 `<run>` is any name the caller picks, matching `[a-z0-9-]{1,32}`. The first
-request to a new run name starts a fresh run. A query on the first request
-may set run options:
+request of the HTTP binding to a new run name starts a fresh run; `report`
+and `observe` answer 404 for a run that does not exist. A query on the
+first request may set run options:
 
 | Option | Meaning |
 |---|---|
@@ -459,8 +460,8 @@ on the same machine, the scenario author.
 | # | Threat | Effect | Mitigation | Residual risk |
 |---|---|---|---|---|
 | T1 | The scenario server is reachable from the network. | Others start runs or read reports. | Binds to `127.0.0.1` by default. Binding elsewhere needs `-addr` set on purpose, and the server then warns at start. | A developer who binds to `0.0.0.0` exposes test data only. |
-| T2 | A web page in the developer's browser calls the server, by DNS rebinding or a plain cross-site request. | It starts runs or posts observations. | When bound to loopback, the host in the `Host` header must be `127.0.0.1`, `localhost` or `[::1]`. Any request with `Sec-Fetch-Site: cross-site` is refused. `POST observe` requires `Content-Type: application/json`, which forces a CORS preflight, and refuses any `Origin` other than the server's own. No CORS headers are sent. | A GET starts a run, which only changes test state. An old browser that sends no `Sec-Fetch-Site` can still start runs this way. A web client served from another origin cannot read the answers, because no CORS headers are sent. |
-| T3 | Many runs, held requests, large bodies or a client that never stops. | Memory and CPU use. | At most 64 runs; a run that ended 10 minutes ago is dropped; at most 16 held or queued requests per run, each ended after 60 seconds; bodies limited to 1 MiB; query values limited to 2048 bytes, not echoed; at most 10 000 logged requests per run, the rest only counted; a run ends after 10 minutes even if the client never goes quiet. | 64 running runs block new ones until they end. |
+| T2 | A web page in the developer's browser calls the server, by DNS rebinding or a plain cross-site request. | It starts runs or posts observations. | When bound to loopback, the host in the `Host` header must be `127.0.0.1`, `localhost` or `[::1]`. Any request with `Sec-Fetch-Site: cross-site` is refused. `POST observe` requires `Content-Type: application/json`, which forces a CORS preflight, and refuses any `Origin` other than the server's own. No CORS headers are sent. | A GET of the binding starts a run, which only changes test state. A page on another `localhost` port sends `same-site`, and an old browser sends no `Sec-Fetch-Site`; both can still start runs. A web client served from another origin cannot read the answers, because no CORS headers are sent. |
+| T3 | Many runs, held requests, large bodies or a client that never stops. | Memory and CPU use. | At most 64 runs; a run that ended 10 minutes ago is dropped; at most 16 held or queued requests per run, each ended after 60 seconds; bodies limited to 1 MiB; `path`, `caps` and `position` in the query, and `path`, `action` and `position` in a submit, limited to 2048 bytes and not echoed; requests that left no longer count as held; at most 2000 logged requests per run, each value cut to 256 bytes, the rest only counted, so a report stays under 4 MiB; a run ends after 10 minutes even if the client never goes quiet. | 64 running runs block new ones until they end. |
 | T4 | Client data in the report, such as a posted outline holding script tags. | Script runs where the report is shown. | The report is JSON only, served as `application/json` with `X-Content-Type-Options: nosniff`. | A tool that renders the report must escape it. |
 | T5 | Hostile-server pages (4.6) leak into a real server. | Real users get hostile pages. | They live only in `spec/scenarios/`; `halyard scenarios` has no provider hook and cannot serve real data. | None. |
 | T6 | `nav-other-origin` makes a buggy client open another origin. | A request to a real host. | The targets use `evil.example`, a reserved name (RFC 2606) that does not resolve. | None. |
