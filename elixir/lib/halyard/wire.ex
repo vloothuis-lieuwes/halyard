@@ -17,6 +17,7 @@ defmodule Halyard.Wire do
   # in the Go struct tags. Types:
   #
   #   :string, :bool, :int  a JSON scalar; null reads as the zero value
+  #   :number               a JSON number; null and missing read as nil, so 0 is kept
   #   :props                a JSON object of free data
   #   :any                  any JSON value; omitted only when nil
   #   :raw                  any JSON value, null included; :absent when missing
@@ -111,6 +112,7 @@ defmodule Halyard.Wire do
   defp value(:string, v) when is_binary(v), do: {:ok, v}
   defp value(:bool, v) when is_boolean(v), do: {:ok, v}
   defp value(:int, v) when is_integer(v), do: {:ok, v}
+  defp value(:number, v) when is_number(v), do: {:ok, v}
   defp value(:props, v) when is_map(v) and not is_struct(v), do: {:ok, v}
   defp value(:any, v), do: {:ok, v}
   defp value(:target, v) when is_binary(v) or (is_map(v) and not is_struct(v)), do: {:ok, v}
@@ -182,6 +184,7 @@ defmodule Halyard.Wire do
   defp empty?(:any, x), do: x == nil
   defp empty?(:raw, x), do: x == :absent
   defp empty?(:target, x), do: x == nil
+  defp empty?(:number, x), do: x == nil
   defp empty?(_type, x), do: x in [nil, "", false, 0, [], %{}]
 
   defp out({kind, t}, xs) when kind in [:list, :nil_list] and is_list(xs),

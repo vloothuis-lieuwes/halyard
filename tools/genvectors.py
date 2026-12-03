@@ -281,6 +281,13 @@ def frame_vectors():
     alpha_decor = copy.deepcopy(p["blocks"][0])
     alpha_decor["decor"] = [{"name": "glow@1"}]
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
+    hinted = page("/board", [card("Z", "Zed")], [], position="p9", actions=[
+        {"id": "order", "label": "Order", "scope": {"level": "page"}, "submit": True, "form": [
+            {"name": "qty", "label": "Quantity", "type": "number", "min": 0, "max": 99, "step": 0.5},
+            {"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
+             "pattern": "[A-Z]{3}[0-9]*"},
+        ]},
+    ])
     f = lambda name, frame, expect: {"name": name, "op": "apply_frame", "page": p, "frame": frame, "expect": expect}
     write("frame", {"name": "frame", "description": "Applying frames (spec 9).", "cases": [
         f("patch a block", {"position": "p2", "base": "p1", "patch": {"blocks": [alpha2]}},
@@ -297,6 +304,7 @@ def frame_vectors():
         f("gone frame", {"position": "p2", "gone": {"code": "forbidden", "detail": "No access."}}, "gone"),
         f("patch on another base reloads", {"position": "p2", "base": "p0", "patch": {"blocks": [alpha2]}}, "reload"),
         f("page frame replaces", {"position": "p9", "page": new_page}, new_page),
+        f("page frame keeps form hints", {"position": "p9", "page": hinted}, hinted),
     ]})
 
     d = lambda name, new, expect: {"name": name, "op": "diff", "page": p, "new": new, "expect": expect}

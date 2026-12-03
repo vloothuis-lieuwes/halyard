@@ -146,7 +146,14 @@ defmodule Halyard.Input do
       type: {"type", :string, :always},
       required: {"required", :bool, :omitempty},
       value: {"value", :any, :omitempty},
-      choices: {"choices", {:list, {:value, Halyard.Choice}}, :omitempty}
+      choices: {"choices", {:list, {:value, Halyard.Choice}}, :omitempty},
+      # Hints (spec 6.5). Advisory only: the server checks every value itself.
+      min: {"min", :number, :omitempty},
+      max: {"max", :number, :omitempty},
+      step: {"step", :number, :omitempty},
+      min_length: {"minLength", :int, :omitempty},
+      max_length: {"maxLength", :int, :omitempty},
+      pattern: {"pattern", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -155,7 +162,13 @@ defmodule Halyard.Input do
           type: String.t(),
           required: boolean(),
           value: term(),
-          choices: [Halyard.Choice.t()]
+          choices: [Halyard.Choice.t()],
+          min: number() | nil,
+          max: number() | nil,
+          step: number() | nil,
+          min_length: non_neg_integer(),
+          max_length: non_neg_integer(),
+          pattern: String.t()
         }
 end
 

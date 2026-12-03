@@ -196,6 +196,33 @@
           "type": "boolean"
         },
         "value": {},
+        "min": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number"
+        },
+        "max": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number"
+        },
+        "step": {
+          "description": "Hint for number inputs. The server still decides.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minLength": {
+          "description": "Hint for text inputs, in code points. The server still decides.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "description": "Hint for text inputs, in code points. The server still decides.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "description": "Hint for text inputs: an I-Regexp (RFC 9485) the whole value matches. Never a security check.",
+          "type": "string"
+        },
         "choices": {
           "type": "array",
           "items": {
@@ -302,6 +329,7 @@
           "type": "string"
         },
         "path": {
+          "description": "JSON pointer into the subject, or /values/<name> for a form input of the submitted action.",
           "type": "string"
         },
         "subject": {
