@@ -362,17 +362,7 @@ func main() {
 }
 
 func run(addr string, every time.Duration) error {
-	tasks, err := manifest.Parse(tasksManifest)
-	if err != nil {
-		return err
-	}
-	catalog, err := manifest.NewCatalog(tasks)
-	if err != nil {
-		return err
-	}
-	hub := &server.Hub{}
-	s := newStore(hub)
-	h, err := server.Handler(provider{s}, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
+	h, s, err := newHandler()
 	if err != nil {
 		return err
 	}
@@ -380,9 +370,28 @@ func run(addr string, every time.Duration) error {
 		go s.chaos(every)
 	}
 	slog.Info("halyard demo", "addr", "http://"+addr)
-	srv := &http.Server{Addr: addr, Handler: http.StripPrefix("/halyard", h), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// newHandler serves the demo under /halyard, with strict checks of every page.
+func newHandler() (http.Handler, *store, error) {
+	tasks, err := manifest.Parse(tasksManifest)
+	if err != nil {
+		return nil, nil, err
+	}
+	catalog, err := manifest.NewCatalog(tasks)
+	if err != nil {
+		return nil, nil, err
+	}
+	hub := &server.Hub{}
+	s := newStore(hub)
+	h, err := server.Handler(provider{s}, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
+	if err != nil {
+		return nil, nil, err
+	}
+	return http.StripPrefix("/halyard", h), s, nil
 }
