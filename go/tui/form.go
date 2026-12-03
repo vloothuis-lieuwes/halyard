@@ -32,6 +32,9 @@ type form struct {
 	title  string
 	fields []*field
 	focus  int
+	// query: the form of a query form (spec 6.5.1). Every input gives a
+	// value, empty when cleared, and numbers stay the text entered.
+	query  bool
 	submit func(m *model, values map[string]any) tea.Cmd
 }
 
@@ -211,13 +214,16 @@ func (f *form) trySubmit(m *model) (bool, tea.Cmd) {
 	values := map[string]any{}
 	bad := -1
 	for i, fd := range f.fields {
-		v, err := fd.value()
+		v, err := fd.value(f.query)
 		fd.err = err
 		if err != "" && bad < 0 {
 			bad = i
 		}
-		if v != nil {
+		switch {
+		case v != nil:
 			values[fd.in.Name] = v
+		case f.query:
+			values[fd.in.Name] = emptyQueryValue(fd.in.Type)
 		}
 	}
 	if bad >= 0 {
@@ -227,9 +233,21 @@ func (f *form) trySubmit(m *model) (bool, tea.Cmd) {
 	return true, f.submit(m, values)
 }
 
+// emptyQueryValue is the empty value of a query form input of type typ.
+func emptyQueryValue(typ string) any {
+	switch typ {
+	case "boolean":
+		return false
+	case "multichoice":
+		return []any{}
+	}
+	return ""
+}
+
 // value returns the input's value, or nil when it is empty, and a problem
-// with a hint (spec 6.5). Hints the client cannot evaluate are ignored.
-func (fd *field) value() (any, string) {
+// with a hint (spec 6.5). Hints the client cannot evaluate are ignored. In
+// a query form a number is sent as the text entered.
+func (fd *field) value(query bool) (any, string) {
 	in := fd.in
 	switch in.Type {
 	case "boolean":
@@ -287,6 +305,9 @@ func (fd *field) value() (any, string) {
 			if math.Abs(q-math.Round(q)) > 1e-9 {
 				return nil, fmt.Sprintf("Use steps of %g.", *in.Step)
 			}
+		}
+		if query {
+			return strings.TrimSpace(s), ""
 		}
 		return n, ""
 	}

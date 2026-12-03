@@ -38,10 +38,13 @@ type submittedMsg struct {
 
 // pageView is one open page.
 type pageView struct {
-	sess   *session.Session
-	snap   session.Snapshot
-	page   *halyard.Page // cleaned
-	res    *halyard.Resolver
+	sess *session.Session
+	snap session.Snapshot
+	page *halyard.Page // cleaned
+	res  *halyard.Resolver
+	// raw resolves the page as the server sent it. Paths are built from it,
+	// so cleaning text for display never changes where the app goes.
+	raw    *halyard.Resolver
 	rows   []row
 	sel    int
 	top    int
@@ -160,7 +163,12 @@ func (m *model) refresh(pv *pageView) {
 		m.setError("The server sent a page that is not valid.")
 		return
 	}
-	pv.page, pv.res = p, res
+	raw, err := halyard.NewResolver(pv.snap.Page)
+	if err != nil {
+		m.setError("The server sent a page that is not valid.")
+		return
+	}
+	pv.page, pv.res, pv.raw = p, res, raw
 	var walk func(n *halyard.Node, depth int)
 	walk = func(n *halyard.Node, depth int) {
 		for _, c := range n.Children {
@@ -636,8 +644,29 @@ func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) t
 	return m.submit(pv, a, perf)
 }
 
+// navigate opens an action's `to`. A query form first asks for its values
+// and adds them as the query (spec 6.5.1).
 func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string) tea.Cmd {
-	to, ok := pv.res.Fill(a, subject, target)
+	raw := rawAction(pv, a)
+	if halyard.IsQueryForm(raw) {
+		f := newForm(a.Label, a.Form, m.width, func(m *model, values map[string]any) tea.Cmd {
+			to, err := pv.raw.Query(raw, subject, target, values)
+			switch {
+			case errors.Is(err, halyard.ErrTooLong):
+				m.setError("The input is too long.")
+			case errors.Is(err, halyard.ErrRequired):
+				m.setError("Fill in the required inputs.")
+			case err != nil:
+				m.setError("This search cannot be opened.")
+			default:
+				m.open(to, false)
+			}
+			return nil
+		})
+		f.query = true
+		return func() tea.Msg { return openFormMsg{f} }
+	}
+	to, ok := pv.raw.Fill(raw, subject, target)
 	if !ok {
 		return nil
 	}
@@ -645,12 +674,17 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 	return nil
 }
 
+// rawAction returns the action as the server sent it.
+func rawAction(pv *pageView, a *halyard.Action) *halyard.Action {
+	if i := slices.IndexFunc(pv.snap.Page.Actions, func(x halyard.Action) bool { return x.ID == a.ID }); i >= 0 {
+		return &pv.snap.Page.Actions[i]
+	}
+	return a
+}
+
 func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
 	// Submit the raw action: the cleaned copy differs only in text.
-	raw := a
-	if i := slices.IndexFunc(pv.snap.Page.Actions, func(x halyard.Action) bool { return x.ID == a.ID }); i >= 0 {
-		raw = &pv.snap.Page.Actions[i]
-	}
+	raw := rawAction(pv, a)
 	m.setInfo(a.Label + "…")
 	return func() tea.Msg {
 		out, err := pv.sess.Submit(m.ctx, raw, perf)

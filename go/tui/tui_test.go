@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -44,16 +45,29 @@ func evilPage() *halyard.Page {
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: "/p", Title: "T" + evil, Position: "1",
 		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "L" + evil, Class: "c",
-			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}}},
-		Markup:   []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}},
-		Actions:  []halyard.Action{{ID: "a", Label: "A" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
+			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}},
+			{ID: "i" + evil, Type: "entry@1"}},
+		Markup:   []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "section@1", Start: "i" + evil, End: "i" + evil}},
+		Links:    []halyard.Link{{ID: "l", Kind: "related@1", From: "b", To: "i" + evil}},
+		Actions:  []halyard.Action{{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
 		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
 	}
 }
 
 func TestCleanPage(t *testing.T) {
-	b, _ := json.Marshal(cleanPage(evilPage()))
+	p := cleanPage(evilPage())
+	// Ids go back to the server as they are; the rest must be clean.
+	for i := range p.Blocks {
+		p.Blocks[i].ID = ""
+	}
+	for i := range p.Markup {
+		p.Markup[i].ID, p.Markup[i].Start, p.Markup[i].End = "", "", ""
+	}
+	for i := range p.Links {
+		p.Links[i].From, p.Links[i].To = "", ""
+	}
+	b, _ := json.Marshal(p)
 	if strings.Contains(string(b), `\u001b`) || strings.Contains(string(b), `\u0007`) {
 		t.Fatalf("control characters left: %s", b)
 	}
@@ -107,12 +121,12 @@ func TestFormHints(t *testing.T) {
 	for _, c := range cases {
 		f := newForm("t", []halyard.Input{c.in}, 80, nil)
 		f.fields[0].text.SetValue(c.text)
-		if _, err := f.fields[0].value(); (err != "") != c.bad {
+		if _, err := f.fields[0].value(false); (err != "") != c.bad {
 			t.Errorf("%+v %q: problem %q", c.in, c.text, err)
 		}
 	}
 	f := newForm("t", []halyard.Input{{Name: "c", Type: "choice", Value: "b", Choices: []halyard.Choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
-	if v, _ := f.fields[0].value(); v != "b" {
+	if v, _ := f.fields[0].value(false); v != "b" {
 		t.Errorf("choice initial value: %v", v)
 	}
 }
@@ -164,14 +178,23 @@ func TestRedirectToOtherOriginRefused(t *testing.T) {
 
 // harness drives the model without a terminal.
 type harness struct {
-	t    *testing.T
-	m    *model
-	msgs chan tea.Msg
+	t     *testing.T
+	m     *model
+	msgs  chan tea.Msg
+	mu    sync.Mutex
+	paths []string
+}
+
+func (h *harness) pagePaths() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]string(nil), h.paths...)
 }
 
 func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit) *halyard.Outcome) *harness {
 	t.Helper()
 	var mu sync.Mutex
+	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -180,6 +203,9 @@ func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit)
 			json.NewEncoder(w).Encode(halyard.Shell{Halyard: halyard.Version, Title: "S" + evil, Home: page.Path,
 				Nav: []halyard.NavItem{{Label: "Home" + evil, Path: page.Path}}})
 		case "/page":
+			h.mu.Lock()
+			h.paths = append(h.paths, r.URL.Query().Get("path"))
+			h.mu.Unlock()
 			json.NewEncoder(w).Encode(page)
 		case "/stream":
 			w.WriteHeader(http.StatusNoContent)
@@ -193,7 +219,6 @@ func newHarness(t *testing.T, page *halyard.Page, onSubmit func(*halyard.Submit)
 	c, _ := client.New(srv.URL, nil, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
 	h.m = &model{ctx: ctx, c: c, r: NewRenderers(), send: func(m tea.Msg) { h.msgs <- m }}
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	h.run(h.m.Init())
@@ -238,6 +263,10 @@ func (h *harness) key(k string) {
 		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 	case "esc":
 		msg = tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "tab":
+		msg = tea.KeyPressMsg{Code: tea.KeyTab}
+	case "space":
+		msg = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 	default:
 		msg = tea.KeyPressMsg{Code: rune(k[0]), Text: k}
 	}
@@ -296,5 +325,46 @@ func TestAppSubmitAndFocus(t *testing.T) {
 	}
 	if r, _ := h.m.top().selected(); r.id() != "b" {
 		t.Fatalf("focus not selected: %q", r.id())
+	}
+}
+
+func TestAppQueryForm(t *testing.T) {
+	page := &halyard.Page{
+		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: "1",
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
+		Actions: []halyard.Action{{ID: "search", Label: "Search", To: "/search", Scope: halyard.Scope{Level: halyard.LevelPage},
+			Form: []halyard.Input{
+				{Name: "q", Label: "Text", Type: "text"},
+				{Name: "n", Label: "Count", Type: "number"},
+				{Name: "mine", Label: "Only mine", Type: "boolean"},
+			}}},
+	}
+	h := newHarness(t, page, nil)
+	h.until("Alpha")
+	h.key("p")
+	h.until("Search")
+	h.key("enter")
+	h.until("Only mine")
+	for _, k := range "a &b" {
+		h.key(string(k))
+	}
+	h.key("tab")
+	h.key("0")
+	h.key("7")
+	h.key("tab")
+	h.key("space")
+	h.key("enter")
+	want := "/search?q=a%20%26b&n=07&mine=true"
+	deadline := time.Now().Add(5 * time.Second)
+	for !slices.Contains(h.pagePaths(), want) {
+		if time.Now().After(deadline) {
+			t.Fatalf("paths %q, want %q", h.pagePaths(), want)
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 }

@@ -81,7 +81,9 @@ func cleanProps(p halyard.Props) halyard.Props {
 }
 
 // cleanPage returns a copy of p with every string a user may see cleaned:
-// titles, labels, props, action and form text, and problems. Ids, types
+// titles, labels, props, action and form text, key hints, and problems.
+// An empty label is filled with the cleaned name it falls back to (the id,
+// or a link's kind), so Name() never returns raw server text. Ids, types
 // and paths are left as they are, because they go back to the server; the
 // app cleans them when it shows them.
 func cleanPage(p *halyard.Page) *halyard.Page {
@@ -90,23 +92,26 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 	out.Props = cleanProps(out.Props)
 	for i := range out.Blocks {
 		b := &out.Blocks[i]
-		b.Label = Line(b.Label)
+		b.Label = Line(b.Name())
 		b.Props = cleanProps(b.Props)
 	}
 	for i := range out.Markup {
 		m := &out.Markup[i]
-		m.Label = Line(m.Label)
+		m.Label = Line(m.Name())
 		m.Props = cleanProps(m.Props)
 	}
 	for i := range out.Links {
 		l := &out.Links[i]
-		l.Label = Line(l.Label)
+		l.Label = Line(l.Name())
 		l.Props = cleanProps(l.Props)
 	}
 	for i := range out.Actions {
 		a := &out.Actions[i]
 		a.Label = Line(a.Label)
 		a.Help = Clean(a.Help)
+		if !isKeyName(a.Key) {
+			a.Key = ""
+		}
 		for j := range a.Form {
 			in := &a.Form[j]
 			in.Label = Line(in.Label)
@@ -128,4 +133,18 @@ func cleanProblems(ps []halyard.Problem) []halyard.Problem {
 		out[i] = halyard.Problem{Code: Line(p.Code), Path: Line(p.Path), Subject: p.Subject, Detail: Clean(p.Detail)}
 	}
 	return out
+}
+
+// isKeyName reports whether a key hint is a short key name of printable
+// ASCII, such as "m" or "ctrl+m". Other hints are dropped.
+func isKeyName(k string) bool {
+	if k == "" || len(k) > 16 {
+		return false
+	}
+	for i := 0; i < len(k); i++ {
+		if k[i] <= ' ' || k[i] > '~' {
+			return false
+		}
+	}
+	return true
 }

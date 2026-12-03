@@ -1,7 +1,7 @@
 # Halyard for the terminal: design
 
 This document describes the terminal client of Halyard, built with Bubble
-Tea. It follows `spec/core.md` 2.0 and `spec/manifest.md` 1. The Swift
+Tea. It follows `spec/core.md` 2.1 and `spec/manifest.md` 1. The Swift
 client (`swift/DESIGN.md`) is the model for the API shape.
 
 ## 1. Goal
@@ -66,6 +66,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   a list, boolean as a toggle, date and number as text. Hints are checked
   before submit. A `pattern` uses Go's RE2 engine, which runs in linear
   time; a pattern it cannot compile is ignored.
+- A query form (spec 6.5.1) shows its form, then opens `to` with the
+  values as the query, built by `Resolver.Query`. A path over 2048 bytes is
+  not opened; the status line says the input is too long.
 - Problems of a refused submit show under the page, with the subject
   block marked. Warnings show the same way, dimmed.
 - A status line shows the stream state: live, connecting, reconnecting,
@@ -83,15 +86,16 @@ where the token goes. The network is untrusted.
 
 | Threat | Mitigation |
 |---|---|
-| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is sanitised before it reaches a renderer: C0 and C1 control characters, `ESC` and `DEL` are replaced, and tabs become spaces. Bidi override and isolate characters are removed, so text cannot appear reordered. Generated and custom renderers get sanitised props. The documentation says custom renderers must not emit server text by another route. |
+| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is sanitised before it is drawn: C0 and C1 control characters, `ESC` and `DEL` are replaced, and tabs become spaces. Bidi override and isolate characters are removed, so text cannot appear reordered. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Generated and custom renderers get sanitised props. The documentation says custom renderers must not emit server text by another route. A test drives the app with hostile text and checks that no escape sequence reaches the screen. |
+| Cleaning text changes where the app goes or what it submits. | Paths and submits are built from the page as the server sent it; only the drawn copy is cleaned. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Nothing is read as Markdown. |
 | A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. The app never opens a URL or runs a command. |
-| A query value changes the request. | `url.Values` encodes every value. Placeholders are percent-encoded by the core (spec 6.6). |
+| A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |
 | The token is sent to another host. | Redirects to another origin are refused. |
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
 | Pages or tokens stay on disk. | Nothing is written to disk. Debug logging is off by default; when on, it records types and problem codes, never pages, values or the token. |
-| Large data exhausts memory. | 8 MiB per response body and per stream event. |
+| Large data exhausts memory. | 8 MiB per response body and per stream event, in the core client. Both have tests. This bounds memory, not the time to draw a large page. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn flat from that level. |
 | Malformed data crashes the app. | Data is checked with `halyard.Validate` before it is drawn. A renderer panic is recovered and the block shows as unsupported. Bubble Tea restores the terminal on any other panic. |
 | A pattern hangs the interface. | RE2 runs in linear time. |
