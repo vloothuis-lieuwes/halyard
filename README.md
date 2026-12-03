@@ -88,6 +88,45 @@ forward "/halyard", to: Halyard.Plug, init_opts: [provider: MyApp.Pages, hub: My
 cd go && go run ./cmd/halyard gen -ex ../lib/my_app/demo.ex -ex-module MyApp.Demo demo.json
 ```
 
+## Conformance
+
+`halyard conform` tests a running server against the HTTP binding (spec 11
+and 18.2) without knowing its domain:
+
+```bash
+cd go && go run ./cmd/halyard conform https://example.com/halyard
+```
+
+It checks that the shell, catalog, manifests, pages, outcomes, problems and
+frames match `spec/schema/`, and that pages hold only types in the caps or
+the baseline. It sends bad caps and checks for 400 with `invalid` and no
+echo of the value. It also checks the caps limits, 404 for an unknown page,
+`unknown_action` for an unknown action, and the stream's content type and
+first frame. `-path` picks the page to test; the default is the shell's
+home. `-token` sends a bearer token.
+
+With `-fixture`, it also tests rules that need a cooperating server. The
+server then serves a fixture provider with these pages:
+
+| Path | Behaviour |
+|---|---|
+| `/conform/live` | A fixed page. Its stream answers 200. The shell's home. |
+| `/conform/static` | A fixed page. Its stream answers 204. |
+| `/conform/forbidden` | Page and stream answer 403. |
+| `/conform/race` | Every build has a new position, so the stream's rebuild after subscribing must send a second frame. |
+| `/conform/reload` | Every build asks for a reload. The stream sends a reload frame and closes. |
+| `/conform/gone` | Odd builds succeed; even builds answer `not_found`. The stream sends a page frame, then a gone frame, and closes. |
+| anything else | `not_found`. |
+
+The stream must send a heartbeat within `-timeout` (default 5 seconds).
+The fixture providers are `go/cmd/halyard/conform_test.go` and
+`elixir/test/support/conform_fixture.ex`. To run the Elixir one:
+
+```bash
+cd elixir && MIX_ENV=test mix run test/conform/server.exs
+cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100
+```
+
 ## Test
 
 ```bash
