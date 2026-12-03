@@ -5,7 +5,7 @@ defmodule Halyard.Resolver do
   page order.
   """
 
-  alias Halyard.{Action, Block, Class, InvalidPage, Markup, Page, Tree, TypeName}
+  alias Halyard.{Action, Block, Class, InvalidPage, Markup, Page, Query, Tree, TypeName}
   alias Halyard.Tree.Node
 
   defstruct page: nil, root: nil, parent: %{}, blocks: %{}, markup: %{}
@@ -71,7 +71,13 @@ defmodule Halyard.Resolver do
   defp class_has?(%Class{} = c, key, x), do: x in Map.fetch!(c, key)
 
   defp usable?(_r, %Action{to: ""}, _subject, _target), do: true
-  defp usable?(r, a, subject, target), do: match?({:ok, _}, fill(r, a, subject, target))
+
+  defp usable?(r, a, subject, target) do
+    case fill(r, a, subject, target) do
+      {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
+      :error -> false
+    end
+  end
 
   @doc "Returns the page-level actions."
   @spec page_actions(t()) :: [Action.t()]
@@ -119,7 +125,9 @@ defmodule Halyard.Resolver do
     do: drop_targets_of(r, a, b) != []
 
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drag"}} = a, b, cls),
-    do: match_block(r, a.scope.target, b) and class_has?(cls, :actions, a.id)
+    do:
+      match_block(r, a.scope.target, b) and class_has?(cls, :actions, a.id) and
+        not Query.query_form?(a)
 
   defp block_action?(_r, _a, _b, _cls), do: false
 
@@ -152,7 +160,7 @@ defmodule Halyard.Resolver do
             m != nil,
             match_markup(r, a.scope.target, m),
             "*" in cls.drop or m.id in cls.drop,
-            a.to == "" or match?({:ok, _}, fill(r, a, b.id, m.id)),
+            usable?(r, a, b.id, m.id),
             do: m.id
     end
   end
@@ -199,6 +207,65 @@ defmodule Halyard.Resolver do
       end)
 
     if ok, do: {:ok, IO.iodata_to_binary(out)}, else: :error
+  end
+
+  @doc """
+  Builds the path a query form opens (spec 6.5.1). `values` holds what
+  the user entered by input name. A name absent from `values` takes the
+  input's initial value; `nil` clears it. Returns `:error` when the action
+  is not a query form, its `to` cannot be filled, or a form or value breaks
+  the rules of spec 6.5.1. It does not check that the action applies to
+  `subject`: take the action from the action lists.
+  """
+  @spec query(t(), Action.t(), String.t(), String.t(), %{optional(String.t()) => term()}) ::
+          {:ok, String.t()} | :error | {:error, :required | :too_long}
+  def query(%__MODULE__{} = r, %Action{} = a, subject, target, values) do
+    with true <- Query.query_form?(a),
+         {:ok, filled} <- fill(r, a, subject, target),
+         true <- Query.ok?(a, filled),
+         {:ok, pairs, missing, n} <- pairs(a.form, values, byte_size(filled)) do
+      cond do
+        missing -> {:error, :required}
+        n > Query.max_path() -> {:error, :too_long}
+        pairs == [] -> {:ok, filled}
+        String.contains?(filled, "?") -> {:ok, filled <> "&" <> Enum.join(pairs, "&")}
+        true -> {:ok, filled <> "?" <> Enum.join(pairs, "&")}
+      end
+    else
+      _ -> :error
+    end
+  end
+
+  # n is the length of the path so far. Pairs stop being encoded once it
+  # passes the limit, so the work is bounded whatever the input size; an
+  # escaped value is never shorter than the raw one.
+  defp pairs(form, values, n) do
+    max = Query.max_path()
+
+    form
+    |> Enum.reduce_while({:ok, [], false, n}, fn input, {:ok, acc, missing, n} ->
+      case Query.values(input.type, Map.get(values, input.name, input.value)) do
+        {:ok, vs} ->
+          {acc, n} =
+            Enum.reduce(vs, {acc, n}, fn v, {acc, n} ->
+              if n > max or n + 2 + byte_size(input.name) + byte_size(v) > max do
+                {acc, max + 1}
+              else
+                p = escape(input.name) <> "=" <> escape(v)
+                {[p | acc], n + 1 + byte_size(p)}
+              end
+            end)
+
+          {:cont, {:ok, acc, missing or (input.required and vs == []), n}}
+
+        :error ->
+          {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, acc, missing, n} -> {:ok, Enum.reverse(acc), missing, n}
+      :error -> :error
+    end
   end
 
   defp placeholder(_r, "id", subject, _target), do: subject

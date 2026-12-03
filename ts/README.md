@@ -19,7 +19,7 @@ Core functions:
 | `tree(page)` | 4.3 | The resolved tree. Throws `InvalidPage`. |
 | `validate(page)` | 12 | An `InvalidPage` with a `code`, or `null`. |
 | `flatten(root)` | 4.4 | `{blocks, markup}` from a tree. |
-| `new Resolver(page)` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `fill`, `preconditions`. |
+| `new Resolver(page)` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `fill`, `query`, `preconditions`. |
 | `applyFrame(page, frame)` | 9 | The new page, `RELOAD` (`"reload"`) or `GONE` (`"gone"`; the problem is `frame.gone`). |
 | `diff(old, next)` | 9 | A `page` or `patch` frame. |
 | `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |
@@ -31,6 +31,8 @@ Core functions:
 | `canonical(name)`, `sameType(a, b)`, `parseTypeName(name)` | 2.1 | Type names. |
 | `formatCaps(names)`, `parseCaps(value)` | 18 | The caps value, or the names in it. |
 | `escape(value)` | 6.6 | The percent-encoded value. |
+| `parseQuery(path)` | 6.5.1 | The query of a path as ordered pairs, with repeated names kept. |
+| `isQueryForm(action)`, `queryValues(type, value)`, `queryOK(action, filledTo)`, `MAX_PATH` | 6.5.1 | The parts `Resolver.query` uses: whether an action is a query form, the values an input gives (`null` for a wrong shape), the checks that do not depend on user values, and the 2048-byte limit. |
 
 Manifests (spec 16 to 19, `spec/manifest.md`):
 

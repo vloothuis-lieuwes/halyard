@@ -10,7 +10,7 @@ import (
 )
 
 // Version is the core version this package implements.
-const Version = "2.0"
+const Version = "2.1"
 
 // Page is one screen's content.
 type Page struct {

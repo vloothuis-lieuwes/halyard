@@ -161,6 +161,17 @@ func (h *handler) caps(w http.ResponseWriter, r *http.Request) (manifest.Caps, b
 	return c, true
 }
 
+// path reads the path query parameter. A path over halyard.MaxPath bytes
+// gives 400 without echoing the value (spec 11).
+func (h *handler) path(w http.ResponseWriter, r *http.Request) (string, bool) {
+	path := r.URL.Query().Get("path")
+	if len(path) > halyard.MaxPath {
+		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Path too long."})
+		return "", false
+	}
+	return path, true
+}
+
 // invalid logs problems and reports whether there are any.
 func (h *handler) invalid(problems []string) bool {
 	if len(problems) == 0 {
@@ -209,7 +220,11 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.p.Page(r.Context(), r.URL.Query().Get("path"), caps)
+	path, ok := h.path(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.p.Page(r.Context(), path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -232,7 +247,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	var s halyard.Submit
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, h.o.MaxBody))
-	if err := dec.Decode(&s); err != nil || s.Path == "" || s.Action == "" {
+	if err := dec.Decode(&s); err != nil || s.Path == "" || s.Action == "" || len(s.Path) > halyard.MaxPath {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed submit."})
 		return
 	}
@@ -272,8 +287,12 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	path, ok := h.path(w, r)
+	if !ok {
+		return
+	}
 	ctx := r.Context()
-	path, pos := r.URL.Query().Get("path"), r.URL.Query().Get("position")
+	pos := r.URL.Query().Get("position")
 	s := &streamer{h: h, w: w, fl: fl, ctx: ctx, path: path, caps: caps}
 	last, err := h.p.Page(ctx, path, caps)
 	if errors.Is(err, ErrReload) {
