@@ -604,7 +604,7 @@ user. It has one queue for the submits of all its pages.
    submit is in flight. `any` submits neither wait for the queue nor hold
    it up.
 3. A queued submit leaves the queue when its answer is received and its
-   tokens are recorded (rule 9). Then the next one is sent. Applying the
+   tokens are recorded (rule 10). Then the next one is sent. Applying the
    answer's frame, or fetching the page, does not hold up the queue.
 4. **Refused.** When a queued submit is refused, the client drops the
    unsent queued submits with the same path and subject, removes their
@@ -623,10 +623,12 @@ user. It has one queue for the submits of all its pages.
    in rule 4. A sent submit cannot be cancelled.
 8. When the user changes, the client drops the queue and reports the
    dropped submits before it shows the new user's pages.
+9. **Limit.** A client SHOULD bound the number of unsent queued submits
+   and refuse a submit beyond the bound at once, without showing it.
 
 **Preconditions.**
 
-9. Just before it sends a queued submit S, the client updates S's
+10. Just before it sends a queued submit S, the client updates S's
    preconditions from its **own answers**: the stored outcomes of earlier
    queued submits on the same path and subject, received after the **read
    point** of the confirmed page S was made on. The read point is a time no
@@ -639,33 +641,33 @@ user. It has one queue for the submits of all its pages.
    for the field, in `page.blocks`, `patch.blocks`, `edit.blocks` or the
    `block` of an `insert` op, S uses that token. Otherwise S keeps its
    recorded token. A precondition is never dropped.
-10. The client MUST NOT take a token from a stream frame or a fetch for
+11. The client MUST NOT take a token from a stream frame or a fetch for
     this. Such a page may carry another user's change, and its token would
     overwrite that change without a `stale`.
 
 **Answers.** Frames and page fetches of one page run one at a time, in the
 order they arrive, whether they come from the stream or from an outcome.
 
-11. A `gone` frame, or an answer of 403, 404 or 410, is handled as a `gone`
+12. A `gone` frame, or an answer of 403, 404 or 410, is handled as a `gone`
     frame on the stream (9). The client also drops the page's unsent queued
     submits and reports them.
-12. A `reload` frame, or a `stored` outcome without a frame, fetches the
+13. A `reload` frame, or a `stored` outcome without a frame, fetches the
     page again.
-13. An outcome frame applies to the confirmed page as a stream frame does,
+14. An outcome frame applies to the confirmed page as a stream frame does,
     unless the page took a stream frame, a fetch, or a later answer after
     the submit was sent. Then the frame may be older than the page, and the
     client fetches the page again instead.
-14. At most one fetch of a page runs and one waits. A fetch requested
+15. At most one fetch of a page runs and one waits. A fetch requested
     while one waits joins it. A frame that arrives while a fetch waits is
     covered by that fetch. A fetch for an outcome never joins a fetch that
     already runs, because that fetch may miss the write.
-15. A submit's pending change is removed in the same step that installs the
+16. A submit's pending change is removed in the same step that installs the
     confirmed page that reflects it, or when a frame at the confirmed
     position arrives for it. A refused outcome without a frame, a failed
     fetch, or a dropped submit removes it at once.
-16. Any other 4xx answer to a submit is a refusal (rule 4), with the
+17. Any other 4xx answer to a submit is a refusal (rule 4), with the
     answer's Problem. Any other answer is an unknown result (rule 5).
-17. After its frame is applied, or after the fetch, the client selects the
+18. After its frame is applied, or after the fetch, the client selects the
     outcome's `focus` if it is on the page, the page is still open, and the
     user has made no newer submit on it.
 
@@ -674,7 +676,7 @@ the submit's subject. They are cleared when the user makes a new submit
 with the same subject, when the page no longer holds that subject, or when
 the page is closed. Queued submits outlive the page that made them: when
 the user leaves a page, its queued submits are still sent. Their answers
-update tokens (rule 9), but no frame is applied and no fetch made for a
+update tokens (rule 10), but no frame is applied and no fetch made for a
 closed page. The client reports every answer and every dropped submit, so
 that a refused save is never lost silently.
 

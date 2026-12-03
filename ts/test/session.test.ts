@@ -865,4 +865,32 @@ describe("submits in order", () => {
     await settle();
     expect(c.fetches).toBe(1);
   });
+
+  it("queues an action with an unknown order value", async () => {
+    const c = new FakeClient();
+    const p = board();
+    p.actions!.push({ id: "odd", label: "Odd", scope: { level: "block" }, submit: true, order: 7 as unknown as string });
+    c.pages = [p];
+    const answers = held(c);
+    const s = await session(c);
+    void prio(s, "low").catch(() => {});
+    void s.submit(p.actions![2]!, { subject: "B" }).catch(() => {});
+    await settle();
+    expect(c.submits.map((x) => x.action)).toEqual(["prio"]);
+    answers[0]!.resolve({ outcome: "stored", frame: { position: "p2", base: "p1", patch: {} } });
+    await until(() => c.submits.length === 2);
+  });
+
+  it("gives malformed queue options their defaults", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    held(c);
+    const q = new SubmitQueue(c, { limit: Number.NaN, timeout: Number.NaN });
+    const s = new PageSession(q, "/board");
+    await s.load();
+    // One in flight, then the default limit of 100 waiting.
+    for (let i = 0; i < 101; i++) void prio(s, String(i)).catch(() => {});
+    await expect(prio(s, "x")).rejects.toThrow("full");
+    q.close();
+  });
 });

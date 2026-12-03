@@ -133,7 +133,7 @@ export class PageSession {
    * Installs a new confirmed page and drops the changes it confirms, in one
    * step. src says where the page came from: a fetch requested at a tick,
    * the outcome frame of a submit, or the stream. The read point moves only
-   * to a tick no later than the page's data (spec 7.3, rule 9): a fetch's
+   * to a tick no later than the page's data (spec 7.3, rule 10): a fetch's
    * request, a submit's sending. A stream frame may show the page from
    * before an answer that arrived first, so it does not move it.
    */

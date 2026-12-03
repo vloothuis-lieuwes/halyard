@@ -17,9 +17,9 @@ export interface SessionClient {
 
 /** Options for {@link SubmitQueue}. */
 export interface QueueOptions {
-  /** Milliseconds to wait for an answer, from when the submit is sent. Default: 30 s. 0 waits forever. */
+  /** Milliseconds to wait for an answer, from when the submit is sent. Default: 30 s. 0 waits forever. A negative or non-finite value gets the default. */
   timeout?: number;
-  /** The most unsent queued submits. Default: 100. */
+  /** The most unsent queued submits. Default: 100. A value that is not a positive integer gets the default. */
   limit?: number;
 }
 
@@ -64,7 +64,7 @@ export interface QueueRequest {
   queued: boolean;
   /** Path and subject, for dropping dependent submits (spec 7.3). */
   key: string;
-  /** {@link SubmitQueue.tick} no later than the data of the confirmed page the submit was made on (spec 7.3, rule 9). */
+  /** {@link SubmitQueue.tick} no later than the data of the confirmed page the submit was made on (spec 7.3, rule 10). */
   readSeq: number;
   /** Cancels the submit while it is not sent. Ignored once it is sent. */
   signal?: AbortSignal;
@@ -116,8 +116,11 @@ export class SubmitQueue {
     readonly client: SessionClient,
     opts: QueueOptions = {},
   ) {
-    this.timeout = opts.timeout ?? defaultTimeout;
-    this.limit = opts.limit ?? defaultLimit;
+    // A malformed option gets the default, so it cannot turn off a bound.
+    const t = opts.timeout;
+    this.timeout = typeof t === "number" && Number.isFinite(t) && t >= 0 ? t : defaultTimeout;
+    const l = opts.limit;
+    this.limit = typeof l === "number" && Number.isInteger(l) && l > 0 ? l : defaultLimit;
   }
 
   /** The submits not sent yet, then the queued one in flight. */

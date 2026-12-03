@@ -12,7 +12,7 @@ type OwnAnswer struct {
 
 // RefreshPreconditions returns the preconditions of a queued submit just
 // before it is sent (spec 7.3). answers are the own answers received after
-// the read point of the page the submit was made on (spec 7.3, rule 9), in
+// the read point of the page the submit was made on (spec 7.3, rule 10), in
 // the order received. For each field, the last stored answer on the same path and
 // subject whose touches hold the field gives the token, if its frame holds
 // the subject block with one. Otherwise the recorded token stays; a
