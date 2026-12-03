@@ -134,6 +134,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -295,6 +305,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -451,6 +471,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -613,6 +643,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -769,6 +809,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -933,6 +983,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1089,6 +1149,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1255,6 +1325,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1283,6 +1363,182 @@
         "position": "p1",
         "action": "plain",
         "subject": "A"
+      },
+      "expect": null
+    },
+    {
+      "name": "optimistic on another action kind is ignored",
+      "op": "optimistic",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "field": "effort",
+                  "label": "Effort",
+                  "value": "1"
+                },
+                {
+                  "field": "flag",
+                  "label": "Flag",
+                  "value": "false"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "section"
+              }
+            },
+            "submit": true,
+            "optimistic": "move"
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "optimistic": "set"
+          },
+          {
+            "id": "edit",
+            "kind": "submit",
+            "label": "Edit",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "optimistic": "set"
+          },
+          {
+            "id": "span",
+            "kind": "submit",
+            "label": "Span",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "optimistic": "span"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "Plain",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "edit",
+              "span",
+              "plain"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "*"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "look",
+        "subject": "A",
+        "values": {
+          "priority": "low"
+        }
       },
       "expect": null
     },
@@ -1418,6 +1674,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1582,6 +1848,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1745,6 +2021,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -1914,6 +2200,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -2070,6 +2366,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -2242,6 +2548,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -2398,6 +2714,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {
@@ -2551,6 +2877,16 @@
               "level": "block"
             },
             "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/look",
+            "optimistic": "set"
           }
         ],
         "classes": {

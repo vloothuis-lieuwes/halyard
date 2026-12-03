@@ -247,7 +247,7 @@ DEVICE = {
 def kind_vectors():
     """Action kinds (spec 6.1). The client runs the vocabulary kinds in its
     caps whose manifest it has."""
-    a = card("A", "Alpha", "c1")
+    a = card("A", "Alpha", "c1", v={"status": "s1"})
     n = card("N", "None")
     p = page("/k", [a, n], [lane("lane:x", "X", "A", "N")], subject="S1")
     p["classes"] = {"c1": {"drop": ["*"], "actions": ["drag-local"]}}
@@ -270,7 +270,8 @@ def kind_vectors():
         act("open-until", "open", to="/o", until="/u/{target}"),
         act("open-legacy", "open", submit=True, to="/item/{id}", level="block"),
         act("block-local", "settings@1", level="block"),
-        act("block-submit", "submit", submit=True, level="block"),
+        act("block-submit", "submit", submit=True, level="block", touches=["status"]),
+        act("block-open", "open", to="/o/{id}", level="block", touches=["status"], optimistic="set"),
         act("field-open", "open", level="field", to="/f/{id}", scope={"field": "due"}),
         act("field-local", "settings@1", level="field", scope={"field": "due"}),
         act("drop-local", "settings@1", level="gesture", scope={"gesture": "drop"}),
@@ -286,8 +287,10 @@ def kind_vectors():
         c("kinds: vocabulary kinds not in caps are not offered", "page_actions", ["go", "submit-to", "open-until"], caps=""),
         c("kinds: vocabulary kinds without their manifest are not offered", "page_actions", ["go", "submit-to", "open-until"], manifests=False),
         c("kinds: block actions; gestures only of kind open or submit", "block_actions",
-          ["open-legacy", "block-local", "drop-open"], id="A"),
-        c("kinds: a drop of kind open needs a class", "block_actions", ["open-legacy", "block-local"], id="N"),
+          ["open-legacy", "block-local", "block-open", "drop-open"], id="A"),
+        c("kinds: a drop of kind open needs a class", "block_actions", ["open-legacy", "block-local", "block-open"], id="N"),
+        c("kinds: preconditions of a submit", "preconditions", {"status": "s1"}, id="A", action="block-submit"),
+        c("kinds: touches on another kind are ignored", "preconditions", {}, id="A", action="block-open"),
         c("kinds: drop targets of an open drop", "drop_targets", ["lane:x"], id="A", action="drop-open"),
         c("kinds: no drop targets without a class", "drop_targets", [], id="N", action="drop-open"),
         c("kinds: no drop targets for a vocabulary kind", "drop_targets", [], id="A", action="drop-local"),
@@ -597,6 +600,7 @@ def op_page():
         {"id": "edit", "kind": "submit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
         {"id": "span", "kind": "submit", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
         {"id": "plain", "kind": "submit", "label": "Plain", "scope": {"level": "block"}, "submit": True},
+        {"id": "look", "kind": "open", "label": "Look", "scope": {"level": "block"}, "to": "/look", "optimistic": "set"},
     ]
     p["classes"] = {"c1": {"actions": ["edit", "span", "plain"], "edit": ["priority"], "drop": ["*"]}, "c2": {"drop": ["*"]}}
     return p
@@ -626,6 +630,7 @@ def pending_vectors():
           with_fields(p, "A", priority="low", effort="3", flag="true")),
         o("unknown kind is not optimistic", sub("span", "A", values={"start": "2026-12-01"}), None),
         o("no kind is not optimistic", sub("plain", "A"), None),
+        o("optimistic on another action kind is ignored", sub("look", "A", values={"priority": "low"}), None),
         o("unknown target is not optimistic", sub("move", "A", target="lane:nope"), None),
         o("unknown action is not optimistic", sub("nope", "A"), None),
         {"name": "pending changes apply in order", "op": "display", "page": p, "pending": [move_b, move_a],

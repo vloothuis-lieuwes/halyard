@@ -93,3 +93,22 @@ func TestCheckFrame(t *testing.T) {
 		t.Fatalf("reload: %v", got)
 	}
 }
+
+func TestCheckResolvesOnlySubmits(t *testing.T) {
+	page := halyard.Scope{Level: halyard.LevelPage}
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Actions: []halyard.Action{
+		{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Scope: page},
+		{ID: "go", Kind: halyard.KindOpen, Label: "Go", Scope: page, To: "/go"},
+		{ID: "done", Kind: halyard.KindDismiss, Label: "Done", Scope: page},
+		{ID: "notify", Kind: "permission@1", Label: "Notify", Scope: page},
+		{ID: "legacy", Label: "Legacy", Scope: page},
+	}}
+	if a, prob := Check(p, &halyard.Submit{Path: "/p", Action: "save"}); prob != nil || a.ID != "save" {
+		t.Fatalf("save: %v %v", a, prob)
+	}
+	for _, id := range []string{"go", "done", "notify", "legacy"} {
+		if _, prob := Check(p, &halyard.Submit{Path: "/p", Action: id}); prob == nil || prob.Code != halyard.CodeUnknownAction {
+			t.Fatalf("%s: want unknown_action, got %v", id, prob)
+		}
+	}
+}

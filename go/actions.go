@@ -340,10 +340,10 @@ func (r *Resolver) subjectProp(id, prop string) string {
 }
 
 // Preconditions returns the subject block's version tokens for the fields
-// the action touches.
+// an action of kind submit touches.
 func (r *Resolver) Preconditions(a *Action, subject string) map[string]string {
 	b, ok := r.blocks[subject]
-	if !ok || len(a.Touches) == 0 {
+	if !ok || a.Kind != KindSubmit || len(a.Touches) == 0 {
 		return nil
 	}
 	out := map[string]string{}

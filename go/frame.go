@@ -284,11 +284,12 @@ func orID(label, id string) string {
 var ErrGone = errors.New("halyard: page gone")
 
 // Optimistic returns the page with the optimistic change of submit s (spec
-// 6.7). ok is false when the action has no known optimistic kind, the subject
+// 6.7). ok is false when the action is not of kind submit or has no known
+// optimistic kind, the subject
 // block's type is unknown to types, or the change does not apply to the page.
 // A nil types knows the baseline only.
 func Optimistic(p *Page, s *Submit, types PropTypes) (out *Page, ok bool) {
-	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action })
+	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action && a.Kind == KindSubmit })
 	if i < 0 {
 		return nil, false
 	}

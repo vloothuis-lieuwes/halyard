@@ -145,7 +145,7 @@ export interface OptimisticOptions {
  * are looked up in `kinds`.
  */
 export function optimistic(page: Page, s: Submit, opts: OptimisticOptions = {}): Page | null {
-  const a = page.actions?.find((x) => x.id === s.action);
+  const a = page.actions?.find((x) => x.id === s.action && x.kind === "submit");
   if (!a?.optimistic) return null;
   switch (a.optimistic) {
     case "move":
