@@ -1,11 +1,19 @@
 import { findNode, flatten, tree } from "./tree.js";
-import { clone, type Frame, type Markup, type Page, type Patch } from "./types.js";
+import { clone, type Action, type Frame, type Markup, type Page, type Patch, type Submit } from "./types.js";
 
 /** The result of {@link applyFrame} when the client must fetch the page again. */
 export const RELOAD = "reload";
 
-/** Returns the page after frame f (spec 9), or {@link RELOAD} for a reload frame or a patch the page cannot take. */
-export function applyFrame(page: Page, f: Frame): Page | typeof RELOAD {
+/** The result of {@link applyFrame} for a `gone` frame: show `frame.gone` and do not reconnect. */
+export const GONE = "gone";
+
+/**
+ * Returns the page after frame f (spec 9). It returns {@link RELOAD} for a
+ * reload frame or a patch the page cannot take, and {@link GONE} for a gone
+ * frame, whose problem is `f.gone`.
+ */
+export function applyFrame(page: Page, f: Frame): Page | typeof RELOAD | typeof GONE {
+  if (f.gone) return GONE;
   if (f.page) return clone(f.page);
   if (f.reload || !f.patch || (f.base ?? "") !== page.position) return RELOAD;
   const out = clone(page);
@@ -111,4 +119,62 @@ export function optimisticSet(page: Page, id: string, field: string, value: stri
   if (!entry) throw new Error(`halyard: set ${id}: no field ${field}`);
   (entry as Record<string, unknown>)["value"] = value;
   return out;
+}
+
+/** Computes a vocabulary's optimistic kind: the page with the submit's change, or null when it does not apply. */
+export type OptimisticKind = (page: Page, submit: Submit, action: Action) => Page | null;
+
+/** Optimistic kinds a vocabulary adds to `move` and `set`, by name. */
+export type OptimisticKinds = Readonly<Record<string, OptimisticKind>>;
+
+/**
+ * Returns the page with the optimistic change of submit s (spec 6.7), or null
+ * when the action has no known kind or the change does not apply. Kinds other
+ * than `move` and `set` are looked up in kinds.
+ */
+export function optimistic(page: Page, s: Submit, kinds: OptimisticKinds = {}): Page | null {
+  const a = page.actions?.find((x) => x.id === s.action);
+  if (!a?.optimistic) return null;
+  switch (a.optimistic) {
+    case "move":
+      try {
+        return optimisticMove(page, s.subject ?? "", s.target ?? "");
+      } catch {
+        return null;
+      }
+    case "set":
+      return setValues(page, a, s);
+  }
+  const kind = Object.hasOwn(kinds, a.optimistic) ? kinds[a.optimistic] : undefined;
+  return kind ? kind(page, s, a) : null;
+}
+
+/** Returns the page shown to the user: confirmed with each pending submit's change applied in order, skipping those that do not apply (spec 7.3). */
+export function display(confirmed: Page, pending: readonly Submit[], kinds: OptimisticKinds = {}): Page {
+  let cur = confirmed;
+  for (const s of pending) cur = optimistic(cur, s, kinds) ?? cur;
+  return clone(cur);
+}
+
+function setValues(page: Page, a: Action, s: Submit): Page | null {
+  let values: Record<string, unknown> = s.values ?? {};
+  if (a.scope.level === "field") {
+    if (!Object.hasOwn(values, "value")) return null;
+    values = { [s.field || a.scope.field || ""]: values["value"] };
+  }
+  const out = clone(page);
+  const b = out.blocks.find((x) => x.id === (s.subject ?? ""));
+  if (!b) return null;
+  const fields = b.props?.["fields"];
+  for (const f of Array.isArray(fields) ? fields : []) {
+    if (typeof f !== "object" || f === null) continue;
+    const entry = f as Record<string, unknown>;
+    const key = entry["field"];
+    if (typeof key === "string" && key !== "" && Object.hasOwn(values, key)) entry["value"] = valueText(values[key]);
+  }
+  return out;
+}
+
+function valueText(v: unknown): string {
+  return typeof v === "string" ? v : (JSON.stringify(v) ?? String(v));
 }

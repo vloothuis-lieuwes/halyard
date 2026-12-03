@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { clone, optimisticMove, PageSession, type Frame, type Outcome, type Page, type Submit } from "../src/index.js";
+import {
+  clone,
+  optimisticMove,
+  PageSession,
+  ProblemError,
+  type Frame,
+  type Outcome,
+  type Page,
+  type Submit,
+} from "../src/index.js";
 import { loadVectors } from "./vectors.js";
 
 const board = (): Page => {
@@ -18,7 +27,8 @@ class FakeClient {
   fetches = 0;
   answer: (s: Submit) => Promise<Outcome> = async () => ({ outcome: "stored" });
   frames: Frame[] = [];
-  seen: Page | null = null;
+  streams: Stream[] = [];
+  positions: string[] = [];
 
   async page(): Promise<Page> {
     this.fetches++;
@@ -30,10 +40,30 @@ class FakeClient {
     return this.answer(s);
   }
 
-  async stream(_path: string, _position: string, onFrame: (f: Frame) => void | Promise<void>): Promise<void> {
+  async stream(
+    _path: string,
+    position: string,
+    onFrame: (f: Frame) => void | Promise<void>,
+    signal?: AbortSignal,
+    onOpen?: () => void,
+  ): Promise<void> {
+    this.positions.push(position);
+    const next = this.streams.shift();
+    if (next) return next(onFrame, signal!, onOpen);
+    onOpen?.();
     for (const f of this.frames) await onFrame(f);
+    this.frames = [];
+    if (signal?.aborted) return;
+    await new Promise<void>((r) => signal?.addEventListener("abort", () => r(), { once: true }));
   }
 }
+
+type Stream = (onFrame: (f: Frame) => void | Promise<void>, signal: AbortSignal, onOpen?: () => void) => Promise<void>;
+
+const until = async (cond: () => boolean): Promise<void> => {
+  for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 0));
+  expect(cond()).toBe(true);
+};
 
 function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void } {
   let resolve!: (v: T) => void;
@@ -63,8 +93,14 @@ describe("PageSession", () => {
     ];
     const s = new PageSession(c, "/board");
     const seen: string[] = [];
-    s.subscribe((x) => seen.push(x.page!.position));
-    await s.watch();
+    s.subscribe((x) => {
+      if (seen.at(-1) !== x.page?.position) seen.push(x.page!.position);
+    });
+    const watching = s.watch();
+    await until(() => s.page?.position === "p7");
+    s.close();
+    await watching;
+    expect(s.stream).toBe("idle");
     expect(seen).toEqual(["p1", "p2", "p7"]);
     expect(c.fetches).toBe(2);
     expect(titleOf(s.page, "A")).toBe("Alpha");
@@ -99,7 +135,7 @@ describe("PageSession", () => {
     answer.resolve({ outcome: "stored", warnings: [{ code: "w" }], frame: { position: "p2", page: server } });
     await done;
     expect(s.page).toEqual(server);
-    expect(s.base).toEqual(server);
+    expect(s.confirmed).toEqual(server);
     expect(s.warnings).toEqual([{ code: "w" }]);
     expect(s.problems).toEqual([]);
   });
@@ -177,5 +213,151 @@ describe("PageSession", () => {
     c.pages = [board()];
     const s = await session(c);
     await expect(s.submit({ id: "open", label: "Open", scope: { level: "block" }, to: "/x" })).rejects.toThrow();
+  });
+
+  it("keeps several submits pending and applies each outcome to the confirmed page", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const answers: ReturnType<typeof deferred<Outcome>>[] = [];
+    c.answer = () => {
+      const d = deferred<Outcome>();
+      answers.push(d);
+      return d.promise;
+    };
+    const s = await session(c);
+    const [move, prio] = s.page!.actions!;
+    const first = s.submit(move!, { subject: "A", target: "lane:done" });
+    const second = s.submit(prio!, { subject: "A", field: "priority", values: { value: "low" } });
+    expect(s.pending.map((x) => x.action)).toEqual(["move", "prio"]);
+    expect(fieldValue({ ...s.page!, blocks: s.page!.blocks.filter((b) => b.id === "A") })).toBe("low");
+    expect(s.page?.markup?.find((m) => m.id === "lane:done")?.end).toBe("A");
+    answers[1]!.resolve({ outcome: "refused", refused: [{ code: "stale" }] });
+    await second;
+    expect(s.pending.map((x) => x.action)).toEqual(["move"]);
+    expect(s.page?.markup?.find((m) => m.id === "lane:done")?.end).toBe("A");
+    expect(s.page?.blocks.find((b) => b.id === "A")?.props?.["fields"]).toEqual(board().blocks[0]!.props!["fields"]);
+    const server = { ...optimisticMove(board(), "A", "lane:done"), position: "p2" };
+    answers[0]!.resolve({ outcome: "stored", frame: { position: "p2", page: server } });
+    await first;
+    expect(s.pending).toEqual([]);
+    expect(s.page).toEqual(server);
+    expect(s.problems).toEqual([{ code: "stale" }]);
+  });
+
+  it("uses vocabulary optimistic kinds", async () => {
+    const c = new FakeClient();
+    const p = board();
+    p.actions!.push({ id: "retitle", label: "Retitle", scope: { level: "block" }, submit: true, optimistic: "title" });
+    c.pages = [p];
+    const answer = deferred<Outcome>();
+    c.answer = () => answer.promise;
+    const s = new PageSession(c, "/board", {
+      kinds: {
+        title: (page, sub) => {
+          const out = clone(page);
+          const b = out.blocks.find((x) => x.id === sub.subject);
+          if (!b) return null;
+          b.props = { ...b.props, title: String(sub.values?.["title"]) };
+          return out;
+        },
+      },
+    });
+    await s.load();
+    const done = s.submit(p.actions![2]!, { subject: "B", values: { title: "Bee" } });
+    expect(titleOf(s.page, "B")).toBe("Bee");
+    expect(titleOf(s.confirmed, "B")).toBe("Beta");
+    answer.resolve({ outcome: "refused" });
+    await done;
+    expect(titleOf(s.page, "B")).toBe("Beta");
+  });
+
+  it("selects the outcome focus when it is on the page", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.answer = async () => ({ outcome: "stored", focus: "B", frame: { position: "p2", base: "p1", patch: {} } });
+    const s = await session(c);
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(s.focus).toBe("B");
+    expect(s.takeFocus()).toBe("B");
+    expect(s.focus).toBeNull();
+    c.answer = async () => ({ outcome: "stored", focus: "Z", frame: { position: "p3", base: "p2", patch: {} } });
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(s.focus).toBeNull();
+  });
+
+  it("stops streaming and submitting after a gone frame", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const gone = { code: "forbidden", detail: "No access." };
+    c.frames = [{ position: "p2", gone }, { position: "p3", reload: true }];
+    const s = await session(c);
+    await s.watch();
+    expect(s.gone).toEqual(gone);
+    expect(s.stream).toBe("idle");
+    expect(c.positions).toEqual(["p1"]);
+    expect(c.fetches).toBe(1);
+    await expect(s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" })).rejects.toThrow("gone");
+  });
+
+  it("stops watching when an outcome frame is gone", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    const watching = s.watch();
+    await until(() => s.stream === "live");
+    c.answer = async () => ({ outcome: "refused", refused: [{ code: "not_found" }], frame: { position: "p2", gone: { code: "not_found" } } });
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    await watching;
+    expect(s.gone).toEqual({ code: "not_found" });
+    expect(s.stream).toBe("idle");
+  });
+
+  it("treats a refused stream as gone", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [async () => Promise.reject(new ProblemError(404, { code: "not_found" }))];
+    const s = await session(c);
+    await s.watch();
+    expect(s.gone).toEqual({ code: "not_found" });
+    expect(c.positions).toEqual(["p1"]);
+  });
+
+  it("reconnects from the confirmed position with backoff", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [
+      async (onFrame, _sig, onOpen) => {
+        onOpen?.();
+        await onFrame({ position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "card", props: { title: "A2" } }] } });
+      },
+      async () => Promise.reject(new Error("network")),
+      async () => Promise.reject(new Error("network")),
+    ];
+    const waits: number[] = [];
+    const s = new PageSession(c, "/board", { backoff: (n) => (waits.push(n), 0) });
+    const states: string[] = [];
+    s.subscribe((x) => {
+      if (states.at(-1) !== x.stream) states.push(x.stream);
+    });
+    const watching = s.watch();
+    await until(() => c.positions.length === 4 && s.stream === "live");
+    expect(s.streamError).toBeNull();
+    s.close();
+    await watching;
+    expect(c.positions).toEqual(["p1", "p2", "p2", "p2"]);
+    expect(waits).toEqual([0, 1, 2]);
+    expect(c.fetches).toBe(1);
+    expect(states).toEqual(["connecting", "live", "reconnecting", "live", "idle"]);
+  });
+
+  it("applies frames in order while a reload is in flight", async () => {
+    const c = new FakeClient();
+    c.pages = [board(), { ...board(), position: "p5" }];
+    const s = await session(c);
+    const reload = s.apply({ position: "p5", reload: true });
+    const patch = s.apply({ position: "p6", base: "p5", patch: { blocks: [{ id: "C", type: "card", props: { title: "C6" } }] } });
+    await Promise.all([reload, patch]);
+    expect(s.page?.position).toBe("p6");
+    expect(titleOf(s.page, "C")).toBe("C6");
   });
 });

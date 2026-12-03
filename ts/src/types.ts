@@ -155,15 +155,19 @@ export interface Outcome {
   warnings?: Problem[];
   frame?: Frame;
   to?: string;
+  /** A block or markup id to select after applying `frame`. */
+  focus?: string;
 }
 
-/** Brings a page up to date (spec 9). Exactly one of page, patch and reload is set. */
+/** Brings a page up to date (spec 9). Exactly one of page, patch, reload and gone is set. */
 export interface Frame {
   position: string;
   base?: string;
   page?: Page;
   patch?: Patch;
   reload?: boolean;
+  /** The page is no longer available; the client shows this and does not reconnect. */
+  gone?: Problem;
 }
 
 /** In-place changes (spec 9). */

@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   applyFrame,
   diff,
+  display,
   flatten,
+  optimistic,
   optimisticMove,
   optimisticSet,
   outline,
   Resolver,
+  SSEParser,
   tree,
   validate,
   type Action,
@@ -68,6 +71,14 @@ function run(c: VectorCase): unknown {
     case "flatten": {
       const { blocks, markup } = flatten(tree(c.page));
       return { ...c.page, blocks, markup };
+    }
+    case "optimistic":
+      return optimistic(c.page, c.submit!);
+    case "display":
+      return display(c.page, c.pending!);
+    case "sse": {
+      const p = new SSEParser();
+      return c.chunks!.flatMap((ch) => p.push(ch));
     }
     default:
       throw new Error(`unknown op ${c.op}`);

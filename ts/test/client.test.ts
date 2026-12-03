@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { escape, HalyardClient, parseEvents, ProblemError, type Frame } from "../src/index.js";
+import { escape, HalyardClient, ProblemError, readFrames, SSEParser, type Frame } from "../src/index.js";
 
 const page = { halyard: "1.0", path: "/b", title: "B", position: "a", blocks: [] };
 let base = "";
@@ -29,6 +29,14 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
     });
     return;
   }
+  if (url.pathname === "/stream" && url.searchParams.get("path") === "/gone") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(`event: frame\ndata: {"position": "p2", "gone": {"code": "forbidden"}}\n\n`);
+    res.write(`event: frame\ndata: {"position": "p3", "reload": true}\n\n`);
+    setTimeout(() => res.end(), 50);
+    return;
+  }
+  if (url.pathname === "/stream" && url.searchParams.get("path") === "/missing") return json(404, { code: "not_found" });
   if (url.pathname === "/stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     const frame = JSON.stringify({ position: url.searchParams.get("position"), reload: true });
@@ -75,6 +83,19 @@ describe("HalyardClient", () => {
     expect(frames).toEqual([{ position: "p 1", reload: true }]);
   });
 
+  it("stops after a gone frame and reports opening", async () => {
+    const frames: Frame[] = [];
+    let opened = 0;
+    await c().stream("/gone", "p1", (f) => void frames.push(f), undefined, () => opened++);
+    expect(frames).toEqual([{ position: "p2", gone: { code: "forbidden" } }]);
+    expect(opened).toBe(1);
+  });
+
+  it("throws a ProblemError when the stream is refused", async () => {
+    const err = await c().stream("/missing", "a", () => {}).catch((e: unknown) => e);
+    expect((err as ProblemError).status).toBe(404);
+  });
+
   it("resolves when the stream is aborted", async () => {
     const ac = new AbortController();
     ac.abort();
@@ -82,21 +103,79 @@ describe("HalyardClient", () => {
   });
 });
 
-describe("parseEvents", () => {
-  it("handles CR line ends split across chunks and multi-line data", async () => {
-    const chunks = ["event: frame\r", "\ndata: a\rdata:b\r", "\r", "\ndata: c\n\n"];
-    const body = new ReadableStream<Uint8Array>({
+describe("SSE", () => {
+  const body = (chunks: string[]): ReadableStream<Uint8Array> =>
+    new ReadableStream<Uint8Array>({
       start(ctl) {
         for (const ch of chunks) ctl.enqueue(new TextEncoder().encode(ch));
         ctl.close();
       },
     });
-    const events = [];
-    for await (const e of parseEvents(body)) events.push(e);
-    expect(events).toEqual([
-      { event: "frame", data: "a\nb" },
-      { event: "message", data: "c" },
-    ]);
+
+  it("reads frames across chunk and UTF-8 boundaries", async () => {
+    const bytes = new TextEncoder().encode('event: frame\r\ndata: {"position": "\u00e9", "reload": true}\r\n\r\nevent: frame\ndata: {}');
+    const at = bytes.indexOf(0xc3) + 1;
+    const stream = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(bytes.slice(0, at));
+        ctl.enqueue(bytes.slice(at));
+        ctl.close();
+      },
+    });
+    const frames: Frame[] = [];
+    for await (const f of readFrames(stream)) frames.push(f);
+    expect(frames).toEqual([{ position: "\u00e9", reload: true }]);
+  });
+
+  it("cancels the body when the reader stops early", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(new TextEncoder().encode('event: frame\ndata: {"position": "a", "reload": true}\n\n'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    for await (const f of readFrames(stream)) if (f.reload) break;
+    expect(cancelled).toBe(true);
+  });
+
+  it("treats a line without a colon as a field with an empty value", () => {
+    const p = new SSEParser();
+    expect(p.push("event: frame\ndata\n\n")).toEqual([]);
+    expect(p.push("event\nevent: frame\ndata: {\"position\": \"a\"}\n")).toEqual([]);
+    expect(p.push("\n")).toEqual([{ position: "a" }]);
+  });
+
+  it("keeps a lone CR at a chunk end and drops a LF that follows", () => {
+    const p = new SSEParser();
+    expect(p.push('event: frame\rdata: {"position": "a"}\r')).toEqual([]);
+    expect(p.push("\n")).toEqual([]);
+    expect(p.push("\r\n")).toEqual([{ position: "a" }]);
+  });
+
+  it("discards an unterminated event on reset", () => {
+    const p = new SSEParser();
+    p.push('event: frame\ndata: {"position": "a"}\n');
+    p.reset();
+    expect(p.push("\n")).toEqual([]);
+  });
+
+  it("throws on a frame that is not JSON", () => {
+    expect(() => new SSEParser().push("event: frame\ndata: {\n\n")).toThrow("halyard: bad frame");
+  });
+
+  it("is used by the client", async () => {
+    const frames: Frame[] = [];
+    await new HalyardClient({ base, fetch: async () => new Response(body(["event: frame\rdata: {\"position\": \"z\"}\r", "\n\r\n"])) }).stream("/x", "a", (f) => void frames.push(f));
+    expect(frames).toEqual([{ position: "z" }]);
+  });
+
+  it("is not lost when the body is empty", async () => {
+    const frames: Frame[] = [];
+    for await (const f of readFrames(body([]))) frames.push(f);
+    expect(frames).toEqual([]);
   });
 });
 

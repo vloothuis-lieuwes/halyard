@@ -11,6 +11,7 @@ const ajv = new Ajv2020({ allErrors: true, strict: false });
 ajv.addSchema(schema);
 const page = ajv.getSchema(`${schema.$id}#/$defs/page`)!;
 const frame = ajv.getSchema(`${schema.$id}#/$defs/frame`)!;
+const submit = ajv.getSchema(`${schema.$id}#/$defs/submit`)!;
 
 function isPage(v: unknown): boolean {
   return typeof v === "object" && v !== null && !Array.isArray(v) && "halyard" in v && "blocks" in v;
@@ -23,10 +24,14 @@ for (const file of loadVectors()) {
     for (const c of file.cases) {
       const test = knownRejected.has(`${file.name}/${c.name}`) ? it.fails : it;
       test(c.name, () => {
-        const docs: [string, unknown, typeof page][] = [["page", c.page, page]];
+        const docs: [string, unknown, typeof page][] = [];
+        if (c.page) docs.push(["page", c.page, page]);
         if (c.new) docs.push(["new", c.new, page]);
         if (isPage(c.expect)) docs.push(["expect", c.expect, page]);
         if (c.frame) docs.push(["frame", c.frame, frame]);
+        if (c.submit) docs.push(["submit", c.submit, submit]);
+        for (const [i, s] of (c.pending ?? []).entries()) docs.push([`pending ${i}`, s, submit]);
+        if (c.op === "sse") for (const [i, f] of (c.expect as unknown[]).entries()) docs.push([`frame ${i}`, f, frame]);
         for (const [name, doc, validate] of docs) {
           expect(validate(doc) ? null : { name, errors: validate.errors }).toBeNull();
         }
