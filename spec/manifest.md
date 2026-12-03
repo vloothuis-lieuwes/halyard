@@ -405,8 +405,8 @@ server tries candidate routes in this order, with a budget of 4 steps:
 It applies the candidates in order, and the first whose steps all succeed
 gives the item. Only the first 8 candidates can ever be tried, so a server
 builds no more than those. With at most 8 entries per type and 4 steps,
-finding them visits at most 4680 entries. It stops after 8 entry applications per item; a step that
-two candidates share counts each time. When no candidate succeeds, the
+finding them visits at most 4680 entries. It stops after 8 entry
+applications per item; a step that two candidates share counts each time. When no candidate succeeds, the
 item becomes the **last resort**: `entry@1`, `section@1` or `related@1`
 for its kind, with its effective label and no props.
 
