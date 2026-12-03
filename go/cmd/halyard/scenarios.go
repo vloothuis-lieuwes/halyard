@@ -350,7 +350,7 @@ func (sc *scenario) frame(e frameEntry) (*halyard.Frame, error) {
 		if err != nil {
 			return nil, fmt.Errorf("applied to %s: %w", e.From, err)
 		}
-		if !sameJSON(got, want) {
+		if !scenarioJSONEqual(got, want) {
 			return nil, fmt.Errorf("applied to %s it does not give %s", e.From, e.Gives)
 		}
 	default:
@@ -359,7 +359,7 @@ func (sc *scenario) frame(e frameEntry) (*halyard.Frame, error) {
 	return e.Frame, nil
 }
 
-func sameJSON(a, b any) bool {
+func scenarioJSONEqual(a, b any) bool {
 	x, err1 := json.Marshal(a)
 	y, err2 := json.Marshal(b)
 	return err1 == nil && err2 == nil && bytes.Equal(x, y)
