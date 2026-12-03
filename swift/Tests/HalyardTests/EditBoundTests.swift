@@ -54,3 +54,48 @@ private func boundPage(_ n: Int, _ k: Int) -> (Page, Frame) {
     #expect(applyFrame(page, nest(Limits.depth + 1)) == .reload)
     #expect(applyFrame(page, nest(1000)) == .reload)
 }
+
+/// Markup over n blocks with one empty markup child, moved again and again:
+/// each move must not walk the markup's children.
+func wideMarkupEdit(_ n: Int) -> (Page, Frame) {
+    var page = Page(path: "/b", title: "B", position: "p1")
+    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "entry@1") }
+    var wide = Markup(id: "w", kind: "section")
+    wide.start = "b0"
+    wide.end = ID("b\(n - 1)")
+    var inner = Markup(id: "e", kind: "section")
+    inner.parent = "w"
+    page.markup = [wide, inner]
+    let ops = [JSONValue](repeating: .object(["op": .string("move"), "id": .string("w")]), count: maxOps(page))
+    return (page, Frame(position: "p2", base: "p1", edit: .object(["ops": .array(ops)])))
+}
+
+/// A frame that replaces every block of the page.
+func fullReplaceEdit(_ n: Int) -> (Page, Frame) {
+    var page = Page(path: "/b", title: "B", position: "p1")
+    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "entry@1") }
+    let blocks = page.blocks.map { b -> Block in
+        var b = b
+        b.label = "new"
+        return b
+    }
+    var e = Edit()
+    e.blocks = blocks
+    return (page, Frame(position: "p2", base: "p1", edit: .of(e)))
+}
+
+@Test func wideMarkupMovesAndFullReplacementsAreBounded() {
+    let cases: [(name: String, page: Page, frame: Frame)] = [
+        ("wide markup moves", wideMarkupEdit(5000).0, wideMarkupEdit(5000).1),
+        ("full replacement", fullReplaceEdit(5000).0, fullReplaceEdit(5000).1),
+    ]
+    for (name, p, f) in cases {
+        let start = ContinuousClock.now
+        guard case .page(let got) = applyFrame(p, f) else {
+            Issue.record("\(name): reloads")
+            continue
+        }
+        #expect(validate(got) == nil)
+        #expect(ContinuousClock.now - start < .seconds(10), "\(name) took \(ContinuousClock.now - start)")
+    }
+}

@@ -91,14 +91,20 @@ private func applyOp(_ root: inout TreeNode, _ op: Op) throws {
 
 /// Applies replacements as a patch does (spec 9). False when one does not apply.
 func replace(_ out: inout Page, _ blocks: [Block], _ markup: [Markup], _ classes: [ID: BlockClass]) -> Bool {
-    for b in blocks {
-        guard let i = out.blocks.firstIndex(where: { $0.id == b.id }) else { return false }
-        out.blocks[i] = b
+    // Index once, so a frame that replaces every item costs linear time.
+    if !blocks.isEmpty {
+        let at = Dictionary(out.blocks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for b in blocks {
+            guard let i = at[b.id] else { return false }
+            out.blocks[i] = b
+        }
     }
-    for m in markup {
-        guard let i = out.markup?.firstIndex(where: { $0.id == m.id }), let old = out.markup?[i], sameStructure(old, m)
-        else { return false }
-        out.markup?[i] = m
+    if !markup.isEmpty {
+        let at = Dictionary((out.markup ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for m in markup {
+            guard let i = at[m.id], let old = out.markup?[i], sameStructure(old, m) else { return false }
+            out.markup?[i] = m
+        }
     }
     if !classes.isEmpty { out.classes = (out.classes ?? [:]).merging(classes) { _, new in new } }
     return true
@@ -153,28 +159,39 @@ private final class EditTree {
         weak var last: Node?
         var next: Node?
         weak var prev: Node?
-        /// Direct children that are markup.
-        var markupKids = 0
+        /// For markup: levels of markup from this node down, itself included.
+        private(set) var height = 0
+        /// How many markup children have each height. Kept so the height
+        /// follows from a change in O(depth), without walking the children.
+        private var kidHeights: [Int: Int] = [:]
 
         init(block: Block?, markup: Markup?) {
             self.block = block
             self.markup = markup
+            height = markup == nil ? 0 : 1
+        }
+
+        /// Counts a markup child of height h in (+1) or out (-1).
+        func count(_ h: Int, _ delta: Int) {
+            change(from: delta < 0 ? h : 0, to: delta > 0 ? h : 0)
+        }
+
+        /// Records that a child's height went from old to new (0: no markup
+        /// child), and passes a change of this node's height up once.
+        private func change(from old: Int, to new: Int) {
+            if old > 0 {
+                kidHeights[old, default: 0] -= 1
+                if kidHeights[old] == 0 { kidHeights[old] = nil }
+            }
+            if new > 0 { kidHeights[new, default: 0] += 1 }
+            let mine = markup == nil ? 0 : 1 + (kidHeights.keys.max() ?? 0)
+            if mine == height { return }
+            let was = height
+            height = mine
+            parent?.change(from: was, to: mine)
         }
 
         var id: ID { block?.id ?? markup?.id ?? "" }
-
-        /// Whether the markup below this node, itself included, is more than limit levels deep.
-        func taller(than limit: Int) -> Bool {
-            guard markup != nil else { return false }
-            if limit < 1 { return true }
-            if markupKids == 0 { return false }
-            var c = first
-            while let n = c {
-                if n.taller(than: limit - 1) { return true }
-                c = n.next
-            }
-            return false
-        }
 
         /// Levels of markup above this node's children.
         var depth: Int {
@@ -204,7 +221,7 @@ private final class EditTree {
             n.next = after?.next ?? (after == nil ? first : nil)
             if let p = after { p.next = n } else { first = n }
             if let nx = n.next { nx.prev = n } else { last = n }
-            if n.markup != nil { markupKids += 1 }
+            count(n.height, 1)
         }
 
         func unlink(_ n: Node) {
@@ -213,7 +230,7 @@ private final class EditTree {
             n.prev = nil
             n.next = nil
             n.parent = nil
-            if n.markup != nil { markupKids -= 1 }
+            count(n.height, -1)
         }
     }
 
@@ -275,7 +292,7 @@ private final class EditTree {
             if cur === moving { throw OpError() }
             up = cur.parent
         }
-        if moving.taller(than: Limits.depth - into.depth) { throw OpError() }
+        if into.depth + moving.height > Limits.depth { throw OpError() }
         var after: Node?
         if let id = op.after, !id.isEmpty {
             guard let a = byID[id], a.parent === into else { throw OpError() }
