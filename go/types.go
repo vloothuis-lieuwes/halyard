@@ -211,6 +211,7 @@ type Outcome struct {
 	Warnings []Problem `json:"warnings,omitempty"`
 	Frame    *Frame    `json:"frame,omitempty"`
 	To       string    `json:"to,omitempty"`
+	Focus    string    `json:"focus,omitempty"`
 }
 
 // Outcome values.
@@ -219,13 +220,15 @@ const (
 	Refused = "refused"
 )
 
-// Frame brings a page up to date. Exactly one of Page, Patch and Reload is set.
+// Frame brings a page up to date. Exactly one of Page, Patch, Reload and
+// Gone is set.
 type Frame struct {
-	Position string `json:"position"`
-	Base     string `json:"base,omitempty"`
-	Page     *Page  `json:"page,omitempty"`
-	Patch    *Patch `json:"patch,omitempty"`
-	Reload   bool   `json:"reload,omitempty"`
+	Position string   `json:"position"`
+	Base     string   `json:"base,omitempty"`
+	Page     *Page    `json:"page,omitempty"`
+	Patch    *Patch   `json:"patch,omitempty"`
+	Reload   bool     `json:"reload,omitempty"`
+	Gone     *Problem `json:"gone,omitempty"`
 }
 
 // Patch holds in-place changes.

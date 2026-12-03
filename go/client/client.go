@@ -2,7 +2,6 @@
 package client
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -115,36 +114,21 @@ func (c *Client) Stream(ctx context.Context, path, position string, fn func(*hal
 	if res.StatusCode != http.StatusOK {
 		return &ProblemError{Status: res.StatusCode}
 	}
-	sc := bufio.NewScanner(res.Body)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	var event string
-	var data strings.Builder
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case line == "":
-			if event == "frame" && data.Len() > 0 {
-				var f halyard.Frame
-				if err := json.Unmarshal([]byte(data.String()), &f); err != nil {
-					return fmt.Errorf("halyard client: bad frame: %w", err)
-				}
-				if err := fn(&f); err != nil {
-					return err
-				}
+	dec := halyard.NewSSEDecoder(res.Body)
+	for {
+		f, err := dec.Next()
+		if err != nil {
+			if errors.Is(err, io.EOF) || ctx.Err() != nil {
+				break
 			}
-			event = ""
-			data.Reset()
-		case strings.HasPrefix(line, "event:"):
-			event = strings.TrimSpace(line[6:])
-		case strings.HasPrefix(line, "data:"):
-			if data.Len() > 0 {
-				data.WriteByte('\n')
-			}
-			data.WriteString(strings.TrimPrefix(line[5:], " "))
+			return err
 		}
-	}
-	if err := sc.Err(); err != nil && ctx.Err() == nil {
-		return err
+		if err := fn(f); err != nil {
+			return err
+		}
+		if f.Gone != nil {
+			return nil
+		}
 	}
 	return ctx.Err()
 }

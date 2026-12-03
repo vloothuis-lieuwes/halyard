@@ -15,8 +15,20 @@ import (
 	halyard "github.com/sourcehaven-bv/halyard/go"
 )
 
-// ErrNotFound makes the page endpoint answer 404.
+// ErrNotFound makes the page endpoint answer 404 and ends a stream with a
+// gone frame.
 var ErrNotFound = errors.New("halyard: page not found")
+
+// ErrForbidden makes the page endpoint answer 403 and ends a stream with a
+// gone frame.
+var ErrForbidden = errors.New("halyard: page forbidden")
+
+// Topics is an optional Provider extension. A stream for path is woken only
+// by Hub.Notify calls naming one of its topics, or naming none. A provider
+// without it, or a path with no topics, is woken by every Notify.
+type Topics interface {
+	Topics(ctx context.Context, path string) ([]string, error)
+}
 
 // Provider builds pages for the user of the request in ctx.
 type Provider interface {
@@ -82,8 +94,12 @@ type handler struct {
 }
 
 func (h *handler) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, ErrNotFound) {
-		writeJSON(w, http.StatusNotFound, halyard.Problem{Code: halyard.CodeNotFound, Detail: "No such page."})
+	if p := goneProblem(err); p != nil {
+		status := http.StatusNotFound
+		if p.Code == halyard.CodeForbidden {
+			status = http.StatusForbidden
+		}
+		writeJSON(w, status, p)
 		return
 	}
 	h.o.Logger.Error("halyard server", "err", err)
@@ -148,7 +164,14 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	var wake <-chan struct{}
 	if h.o.Hub != nil {
-		ch, cancel := h.o.Hub.Subscribe()
+		var topics []string
+		if tp, ok := h.p.(Topics); ok {
+			if topics, err = tp.Topics(ctx, path); err != nil {
+				h.fail(w, err)
+				return
+			}
+		}
+		ch, cancel := h.o.Hub.Subscribe(topics...)
 		defer cancel()
 		wake = ch
 	}
@@ -181,8 +204,13 @@ func (h *handler) stream(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		case <-wake:
 			next, err := h.p.Page(ctx, path)
+			if p := goneProblem(err); p != nil {
+				send(&halyard.Frame{Position: last.Position, Gone: p})
+				return
+			}
 			if err != nil {
-				send(&halyard.Frame{Reload: true})
+				h.o.Logger.Error("halyard stream", "err", err)
+				send(&halyard.Frame{Position: last.Position, Reload: true})
 				return
 			}
 			if next.Position == last.Position {
@@ -202,36 +230,63 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// Hub wakes every stream when something changed. Wake-ups coalesce: a
-// stream that is busy gets one pending wake-up, not a queue.
+// Hub wakes streams when something changed. Wake-ups coalesce: a stream
+// that is busy gets one pending wake-up, not a queue.
 type Hub struct {
 	mu   sync.Mutex
-	subs []chan struct{}
+	subs map[chan struct{}][]string
 }
 
-// Subscribe returns a wake-up channel and its cancel function.
-func (h *Hub) Subscribe() (<-chan struct{}, func()) {
+// Subscribe returns a wake-up channel for topics and its cancel function.
+// With no topics the channel is woken by every Notify.
+func (h *Hub) Subscribe(topics ...string) (<-chan struct{}, func()) {
 	ch := make(chan struct{}, 1)
 	h.mu.Lock()
-	h.subs = append(h.subs, ch)
+	if h.subs == nil {
+		h.subs = map[chan struct{}][]string{}
+	}
+	h.subs[ch] = topics
 	h.mu.Unlock()
 	return ch, func() {
 		h.mu.Lock()
-		h.subs = slices.DeleteFunc(h.subs, func(c chan struct{}) bool { return c == ch })
+		delete(h.subs, ch)
 		h.mu.Unlock()
 	}
 }
 
-// Notify wakes every subscriber.
-func (h *Hub) Notify() {
+// Notify wakes the subscribers of any of topics. With no topics it wakes
+// every subscriber.
+func (h *Hub) Notify(topics ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, ch := range h.subs {
+	for ch, subTopics := range h.subs {
+		if len(topics) > 0 && len(subTopics) > 0 && !overlaps(topics, subTopics) {
+			continue
+		}
 		select {
 		case ch <- struct{}{}:
 		default:
 		}
 	}
+}
+
+func overlaps(a, b []string) bool {
+	for _, x := range a {
+		if slices.Contains(b, x) {
+			return true
+		}
+	}
+	return false
+}
+
+func goneProblem(err error) *halyard.Problem {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return &halyard.Problem{Code: halyard.CodeNotFound, Detail: "No such page."}
+	case errors.Is(err, ErrForbidden):
+		return &halyard.Problem{Code: halyard.CodeForbidden, Detail: "You do not have access to this page."}
+	}
+	return nil
 }
 
 // Check re-resolves a submit against the page as the server now builds it

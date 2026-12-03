@@ -255,6 +255,7 @@ def frame_vectors():
         f("unknown block reloads", {"position": "p2", "base": "p1", "patch": {"blocks": [card("Z", "Zed")]}}, "reload"),
         f("structural markup change reloads", {"position": "p2", "base": "p1", "patch": {"markup": [moved]}}, "reload"),
         f("reload frame", {"position": "p2", "reload": True}, "reload"),
+        f("gone frame", {"position": "p2", "gone": {"code": "forbidden", "detail": "No access."}}, "gone"),
         f("patch on another base reloads", {"position": "p2", "base": "p0", "patch": {"blocks": [alpha2]}}, "reload"),
         f("page frame replaces", {"position": "p9", "page": new_page}, new_page),
     ]})
@@ -274,27 +275,28 @@ def frame_vectors():
     ]})
 
 
+def moved(base, blocks, markup):
+    x = copy.deepcopy(base)
+    by = {bl["id"]: bl for bl in x["blocks"]}
+    x["blocks"] = [by[i] for i in blocks]
+    mm = {m["id"]: m for m in x["markup"]}
+    out = []
+    for id, rng in markup:
+        m = mm[id]
+        for k in ("start", "end", "at"):
+            m.pop(k, None)
+        if isinstance(rng, tuple):
+            m["start"], m["end"] = rng
+        elif rng:
+            m["at"] = rng
+        out.append(m)
+    x["markup"] = out
+    return x
+
+
 def optimistic_vectors():
     b = board()
     s = swim()
-
-    def moved(base, blocks, markup):
-        x = copy.deepcopy(base)
-        by = {bl["id"]: bl for bl in x["blocks"]}
-        x["blocks"] = [by[i] for i in blocks]
-        mm = {m["id"]: m for m in x["markup"]}
-        out = []
-        for id, rng in markup:
-            m = mm[id]
-            for k in ("start", "end", "at"):
-                m.pop(k, None)
-            if isinstance(rng, tuple):
-                m["start"], m["end"] = rng
-            elif rng:
-                m["at"] = rng
-            out.append(m)
-        x["markup"] = out
-        return x
 
     set_b = copy.deepcopy(b)
     set_b["blocks"][0]["props"]["fields"][0]["value"] = "low"
@@ -312,7 +314,81 @@ def optimistic_vectors():
     ]})
 
 
+def op_page():
+    p = board()
+    p["blocks"][0]["props"]["fields"] = [
+        {"field": "priority", "label": "Priority", "value": "high"},
+        {"field": "effort", "label": "Effort", "value": "1"},
+        {"field": "flag", "label": "Flag", "value": "false"},
+    ]
+    p["actions"] = [
+        {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "lane"}}, "submit": True, "optimistic": "move"},
+        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
+        {"id": "edit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
+        {"id": "span", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
+        {"id": "plain", "label": "Plain", "scope": {"level": "block"}, "submit": True},
+    ]
+    p["classes"] = {"c1": {"actions": ["edit", "span", "plain"], "edit": ["priority"], "drop": ["*"]}, "c2": {"drop": ["*"]}}
+    return p
+
+
+def with_fields(p, id, **vals):
+    x = copy.deepcopy(p)
+    for b in x["blocks"]:
+        if b["id"] == id:
+            for f in b["props"]["fields"]:
+                if f["field"] in vals:
+                    f["value"] = vals[f["field"]]
+    return x
+
+
+def pending_vectors():
+    p = op_page()
+    sub = lambda action, subject, **kw: dict({"path": "/board", "position": "p1", "action": action, "subject": subject}, **kw)
+    o = lambda name, submit, expect: {"name": name, "op": "optimistic", "page": p, "submit": submit, "expect": expect}
+    move_b = sub("move", "B", target="lane:done")
+    move_a = sub("move", "A", target="lane:done")
+    after_b = moved(p, ["A", "C", "B"], [("lane:todo", ("A", "A")), ("lane:doing", ("C", "C")), ("lane:done", ("B", "B"))])
+    write("pending", {"name": "pending", "description": "Optimistic changes from submits and pending lists (spec 6.7, 7.3).", "cases": [
+        o("move", move_b, after_b),
+        o("field set", sub("prio", "A", field="priority", values={"value": "low"}), with_fields(p, "A", priority="low")),
+        o("block set changes every named field", sub("edit", "A", values={"priority": "low", "effort": 3, "flag": True, "missing": "x"}),
+          with_fields(p, "A", priority="low", effort="3", flag="true")),
+        o("unknown kind is not optimistic", sub("span", "A", values={"start": "2026-12-01"}), None),
+        o("no kind is not optimistic", sub("plain", "A"), None),
+        o("unknown target is not optimistic", sub("move", "A", target="lane:nope"), None),
+        o("unknown action is not optimistic", sub("nope", "A"), None),
+        {"name": "pending changes apply in order", "op": "display", "page": p, "pending": [move_b, move_a],
+         "expect": moved(p, ["C", "B", "A"], [("lane:todo", "C"), ("lane:doing", ("C", "C")), ("lane:done", ("B", "A"))])},
+        {"name": "a change that no longer applies is skipped", "op": "display", "page": p,
+         "pending": [sub("edit", "Z", values={"priority": "x"}), move_b], "expect": after_b},
+        {"name": "no pending changes", "op": "display", "page": p, "pending": [], "expect": p},
+    ]})
+
+
+def sse_vectors():
+    f1 = {"position": "p2", "reload": True}
+    f2 = {"position": "p3", "gone": {"code": "not_found"}}
+    j1, j2 = json.dumps(f1), json.dumps(f2)
+    c = lambda name, chunks, expect: {"name": name, "op": "sse", "chunks": chunks, "expect": expect}
+    write("sse", {"name": "sse", "description": "Parsing the event stream (spec 11).", "cases": [
+        c("one frame", ["event: frame\ndata: " + j1 + "\n\n"], [f1]),
+        c("comments and heartbeats are ignored", [": hb\n\nevent: frame\ndata: " + j1 + "\n\n: hb\n\n"], [f1]),
+        c("chunks split anywhere", ["eve", "nt: fra", "me\nda", "ta: " + j1[:5], j1[5:] + "\n", "\n"], [f1]),
+        c("CRLF and a split between CR and LF", ["event: frame\r\ndata: " + j1 + "\r", "\n\r\n"], [f1]),
+        c("CR only", ["event: frame\rdata: " + j1 + "\r\r"], [f1]),
+        c("multi-line data is joined with LF", ["event: frame\ndata: {\"position\":\ndata: \"p2\", \"reload\": true}\n\n"], [f1]),
+        c("no space after the colon", ["event:frame\ndata:" + j1 + "\n\n"], [f1]),
+        c("other events and unnamed events are ignored", ["event: ping\ndata: {}\n\ndata: " + j1 + "\n\n"], []),
+        c("id and retry are ignored", ["id: 7\nretry: 100\nevent: frame\ndata: " + j2 + "\n\n"], [f2]),
+        c("two frames", ["event: frame\ndata: " + j1 + "\n\nevent: frame\ndata: " + j2 + "\n\n"], [f1, f2]),
+        c("unterminated event is discarded", ["event: frame\ndata: " + j1 + "\n\nevent: frame\ndata: " + j2], [f1]),
+    ]})
+
+
 if __name__ == "__main__":
+    pending_vectors()
+    sse_vectors()
     tree_vectors()
     validate_vectors()
     outline_vectors()

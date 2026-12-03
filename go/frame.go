@@ -29,6 +29,8 @@ func Clone(p *Page) *Page {
 // for a reload frame and for a patch the page cannot take.
 func ApplyFrame(p *Page, f *Frame) (*Page, error) {
 	switch {
+	case f.Gone != nil:
+		return nil, ErrGone
 	case f.Page != nil:
 		return Clone(f.Page), nil
 	case f.Reload || f.Patch == nil || f.Base != p.Position:
@@ -215,4 +217,82 @@ func orID(title, id string) string {
 		return title
 	}
 	return id
+}
+
+// ErrGone means the page is no longer available; see Frame.Gone.
+var ErrGone = errors.New("halyard: page gone")
+
+// Optimistic returns the page with the optimistic change of submit s (spec
+// 6.7). ok is false when the action has no known optimistic kind or the
+// change does not apply to the page.
+func Optimistic(p *Page, s *Submit) (out *Page, ok bool) {
+	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action })
+	if i < 0 {
+		return nil, false
+	}
+	a := p.Actions[i]
+	switch a.Optimistic {
+	case "move":
+		np, err := OptimisticMove(p, s.Subject, s.Target)
+		return np, err == nil
+	case "set":
+		return optimisticSetValues(p, &a, s)
+	}
+	return nil, false
+}
+
+func optimisticSetValues(p *Page, a *Action, s *Submit) (*Page, bool) {
+	values := s.Values
+	if a.Scope.Level == LevelField {
+		field := s.Field
+		if field == "" {
+			field = a.Scope.Field
+		}
+		v, ok := s.Values["value"]
+		if !ok {
+			return nil, false
+		}
+		values = map[string]any{field: v}
+	}
+	out := Clone(p)
+	i := slices.IndexFunc(out.Blocks, func(b Block) bool { return b.ID == s.Subject })
+	if i < 0 {
+		return nil, false
+	}
+	fields, _ := out.Blocks[i].Props["fields"].([]any)
+	for _, f := range fields {
+		m, ok := f.(map[string]any)
+		if !ok {
+			continue
+		}
+		key, _ := m["field"].(string)
+		if v, ok := values[key]; ok && key != "" {
+			m["value"] = valueText(v)
+		}
+	}
+	return out, true
+}
+
+func valueText(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v)
+	}
+	return string(b)
+}
+
+// Display returns the page shown to the user: the confirmed page with each
+// pending submit's optimistic change applied in order (spec 7.3). Changes
+// that do not apply are skipped.
+func Display(confirmed *Page, pending []Submit) *Page {
+	cur := confirmed
+	for i := range pending {
+		if np, ok := Optimistic(cur, &pending[i]); ok {
+			cur = np
+		}
+	}
+	return Clone(cur)
 }

@@ -324,10 +324,15 @@ or roll it back on the outcome (section 7.3).
 
 - `move`: on a drop, remove the block from the tree, append it as the last
   child of the target markup, and flatten (4.4).
-- `set`: on a field action, set that field's `value` in `props.fields` to the
-  submitted `values.value`.
+- `set`: on a field action, set the `value` of the action's field in the
+  subject's `props.fields` to the submitted `values.value`. On any other
+  action, set the `value` of every `props.fields` entry whose `field` is a
+  key of `values`. A value that is not a string becomes its JSON text
+  (`true`, `3`). Fields the block does not have are ignored.
 
-A client that does not support optimism waits for the outcome.
+A vocabulary MAY define more kinds, such as a kind that changes a facet. A
+client that does not know a kind, or does not support optimism, waits for
+the outcome.
 
 ## 7. Submit
 
@@ -379,15 +384,23 @@ The server:
 | `warnings` | Problems the write was stored with. |
 | `frame` | A frame for the page the submit came from. |
 | `to` | A path to open next, such as a created item. |
+| `focus` | A block or markup id to select after applying `frame`, such as a created block. |
 
 ### 7.3 Client rules
 
-The client keeps the confirmed page apart from its optimistic change.
-Stream frames that arrive while a submit is pending apply to the confirmed
-page. When the outcome arrives, the client drops the optimistic change and
-applies the outcome's `frame` to the confirmed page. On `refused` it also
-shows the problems. When a `stored` outcome has no `frame`, the client
-fetches the page again.
+The client keeps the **confirmed page** and a list of **pending changes**:
+the submits it has sent that have no outcome yet, in the order sent. It
+shows the confirmed page with each pending change applied in order (6.7).
+A pending change that no longer applies, because its block or target is
+gone, is skipped for display.
+
+- Stream frames apply to the confirmed page.
+- When an outcome arrives, the client removes that submit from the pending
+  list and applies the outcome's `frame` to the confirmed page.
+- On `refused` it also shows the problems.
+- When a `stored` outcome has no `frame`, the client fetches the page again.
+- After applying the frame, the client selects the outcome's `focus`, if it
+  is on the page.
 
 ## 8. Problems
 
@@ -410,6 +423,7 @@ treats an unknown code as `invalid`.
 {"position": "p43", "page": {}}
 {"position": "p43", "base": "p42", "patch": {"blocks": [], "markup": [], "classes": {}}}
 {"position": "p43", "reload": true}
+{"position": "p43", "gone": {"code": "forbidden", "detail": "You no longer have access."}}
 ```
 
 A frame has exactly one of:
@@ -421,6 +435,9 @@ A frame has exactly one of:
   remove or reorder blocks or markup, or change any markup's `parent`,
   `start`, `end` or `at`. A server sends `page` for those.
 - `reload`: the client fetches the page again.
+- `gone`: a Problem. The page is no longer available to this user, for
+  example `not_found` or `forbidden`. The client shows the problem and MUST
+  NOT reconnect the stream. The server closes the stream after it.
 
 A patch frame carries `base`: the position of the page it was computed
 from. A client whose page has another position MUST reload instead of
@@ -457,6 +474,21 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
 reconnect the client sends the position it holds.
+
+A client parses the stream as follows, so that every client agrees:
+
+- Lines end with `\n`, `\r\n` or `\r`. The stream may arrive in chunks
+  that split lines anywhere, including between `\r` and `\n`.
+- A blank line ends an event.
+- A line starting with `:` is a comment and is ignored.
+- Otherwise the field name is the text before the first `:`, and the value
+  is the text after it with one leading space removed. A line without `:`
+  is a field with an empty value.
+- `event` sets the event name. `data` lines are joined with `\n`. Other
+  fields (`id`, `retry`) are ignored.
+- An event named `frame` with non-empty data is a Frame. Other events are
+  ignored. An event with no name is ignored.
+- Data at the end of the stream without a closing blank line is discarded.
 
 Authentication is out of scope. A server SHOULD take a bearer token in
 `Authorization` and use it for every read and write it makes for the user.

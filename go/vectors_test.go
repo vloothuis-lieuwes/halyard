@@ -3,6 +3,7 @@ package halyard
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,6 +28,9 @@ type vectorCase struct {
 	Subject string          `json:"subject"`
 	Target  string          `json:"target"`
 	Value   string          `json:"value"`
+	Submit  *Submit         `json:"submit"`
+	Pending []Submit        `json:"pending"`
+	Chunks  []string        `json:"chunks"`
 	Expect  json.RawMessage `json:"expect"`
 }
 
@@ -94,6 +98,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		switch {
 		case errors.Is(err, ErrReload):
 			got = "reload"
+		case errors.Is(err, ErrGone):
+			got = "gone"
 		case err != nil:
 			t.Fatal(err)
 		default:
@@ -121,6 +127,14 @@ func runCase(t *testing.T, c *vectorCase) {
 		p := Clone(c.Page)
 		p.Blocks, p.Markup = Flatten(root)
 		got = p
+	case "optimistic":
+		if p, ok := Optimistic(c.Page, c.Submit); ok {
+			got = p
+		}
+	case "display":
+		got = Display(c.Page, c.Pending)
+	case "sse":
+		got = decodeChunks(t, c.Chunks)
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}
@@ -228,5 +242,35 @@ func assertJSON(t *testing.T, got any, want json.RawMessage) {
 		wb, _ := json.MarshalIndent(w, "", " ")
 		gi, _ := json.MarshalIndent(g, "", " ")
 		t.Errorf("got:\n%s\nwant:\n%s", gi, wb)
+	}
+}
+
+type chunkReader struct{ chunks []string }
+
+func (r *chunkReader) Read(p []byte) (int, error) {
+	if len(r.chunks) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, r.chunks[0])
+	r.chunks[0] = r.chunks[0][n:]
+	if r.chunks[0] == "" {
+		r.chunks = r.chunks[1:]
+	}
+	return n, nil
+}
+
+func decodeChunks(t *testing.T, chunks []string) []*Frame {
+	t.Helper()
+	d := NewSSEDecoder(&chunkReader{append([]string(nil), chunks...)})
+	out := []*Frame{}
+	for {
+		f, err := d.Next()
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, f)
 	}
 }

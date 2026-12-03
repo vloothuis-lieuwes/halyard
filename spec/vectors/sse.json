@@ -1,0 +1,158 @@
+{
+  "name": "sse",
+  "description": "Parsing the event stream (spec 11).",
+  "cases": [
+    {
+      "name": "one frame",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "comments and heartbeats are ignored",
+      "op": "sse",
+      "chunks": [
+        ": hb\n\nevent: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\n: hb\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "chunks split anywhere",
+      "op": "sse",
+      "chunks": [
+        "eve",
+        "nt: fra",
+        "me\nda",
+        "ta: {\"pos",
+        "ition\": \"p2\", \"reload\": true}\n",
+        "\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "CRLF and a split between CR and LF",
+      "op": "sse",
+      "chunks": [
+        "event: frame\r\ndata: {\"position\": \"p2\", \"reload\": true}\r",
+        "\n\r\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "CR only",
+      "op": "sse",
+      "chunks": [
+        "event: frame\rdata: {\"position\": \"p2\", \"reload\": true}\r\r"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "multi-line data is joined with LF",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\":\ndata: \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "no space after the colon",
+      "op": "sse",
+      "chunks": [
+        "event:frame\ndata:{\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "other events and unnamed events are ignored",
+      "op": "sse",
+      "chunks": [
+        "event: ping\ndata: {}\n\ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": []
+    },
+    {
+      "name": "id and retry are ignored",
+      "op": "sse",
+      "chunks": [
+        "id: 7\nretry: 100\nevent: frame\ndata: {\"position\": \"p3\", \"gone\": {\"code\": \"not_found\"}}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p3",
+          "gone": {
+            "code": "not_found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "two frames",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\nevent: frame\ndata: {\"position\": \"p3\", \"gone\": {\"code\": \"not_found\"}}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        },
+        {
+          "position": "p3",
+          "gone": {
+            "code": "not_found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "unterminated event is discarded",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\nevent: frame\ndata: {\"position\": \"p3\", \"gone\": {\"code\": \"not_found\"}}"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    }
+  ]
+}

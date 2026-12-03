@@ -17,6 +17,7 @@ type fake struct {
 	title string
 	pos   int
 	auth  string
+	deny  bool
 }
 
 func (f *fake) Shell(ctx context.Context) (*halyard.Shell, error) {
@@ -29,6 +30,9 @@ func (f *fake) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.deny {
+		return nil, server.ErrForbidden
+	}
 	f.auth = server.Authorization(ctx)
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "B", Position: string(rune('a' + f.pos)),
@@ -96,5 +100,39 @@ func TestRoundTrip(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("no frame")
+	}
+}
+
+func TestStreamEndsWithGone(t *testing.T) {
+	f := &fake{title: "one"}
+	hub := &server.Hub{}
+	h, _ := server.Handler(f, server.Options{Hub: hub})
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	c, _ := client.New(srv.URL, nil, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p, err := c.Page(ctx, "/b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []*halyard.Frame
+	done := make(chan error, 1)
+	go func() {
+		done <- c.Stream(ctx, "/b", p.Position, func(fr *halyard.Frame) error { got = append(got, fr); return nil })
+	}()
+	time.Sleep(100 * time.Millisecond)
+	f.mu.Lock()
+	f.deny = true
+	f.mu.Unlock()
+	hub.Notify()
+	if err := <-done; err != nil {
+		t.Fatalf("stream: %v", err)
+	}
+	if len(got) != 1 || got[0].Gone == nil || got[0].Gone.Code != halyard.CodeForbidden {
+		t.Fatalf("want one gone frame, got %+v", got)
+	}
+	if _, err := c.Page(ctx, "/b"); err == nil {
+		t.Fatal("want 403")
 	}
 }
