@@ -332,6 +332,31 @@ client therefore loses no capability.
 `boolean`. A client that does not know a type uses `text`. `value` is the
 initial value. The client sends the values as `values` in the submit.
 
+An input MAY carry **hints**: limits a client can check before it submits.
+
+```json
+{"name": "qty", "label": "Quantity", "type": "number", "min": 1, "max": 99, "step": 1}
+{"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
+ "pattern": "[A-Z]{3}[0-9]*"}
+```
+
+| Field | Types | Meaning |
+|---|---|---|
+| `min` | `number` | The smallest value. A JSON number. |
+| `max` | `number` | The largest value. A JSON number. |
+| `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
+| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). |
+| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). |
+| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
+
+Hints are advisory. The server still decides: it MUST check every value
+itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
+any hint, and ignores a hint on a type the table does not list for it. A
+client that checks hints SHOULD still let the user submit when it cannot
+evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
+`pattern` block its interface: it SHOULD match with a linear-time engine or
+a time limit, and otherwise ignores the pattern.
+
 ### 6.6 Placeholders
 
 `to` MAY contain placeholders:
@@ -450,6 +475,18 @@ gone, is skipped for display.
 such as `/fields/<field>`. `detail` is text for people. A client shows a
 problem next to the field `path` names when it can, else with the subject,
 else on the page.
+
+In an outcome (7.2), a `path` of `/values/<name>` instead names the form
+input `name` of the submitted action (6.5). No subject has a `values`
+member, so no earlier path changes meaning. `<name>` is unescaped as in any
+JSON pointer (`~1` is `/`, `~0` is `~`). The client shows the problem next
+to that input, and keeps the form open with the values the user entered
+when it can. When the form has no input of that name, the client shows the
+problem with the subject, else on the page.
+
+```json
+{"code": "invalid", "path": "/values/qty", "detail": "At most 99."}
+```
 
 Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`,
 `conflict`, `unavailable`. Servers MAY pass other codes through. A client
@@ -644,8 +681,11 @@ Blocks and markup gained `decor` (section 20).
 
 ## 15. Security considerations
 
-- Classes, `touches` and `optimistic` are hints. The server decides every
-  submit (7.1).
+- Classes, `touches`, `optimistic` and form input hints are hints. The
+  server decides every submit (7.1) and checks every form value itself. A
+  `pattern` is never a security check.
+- A `pattern` comes from the server but may hold user data. A client runs
+  it so that it cannot hang the interface (6.5).
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve

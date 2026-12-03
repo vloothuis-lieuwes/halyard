@@ -108,6 +108,14 @@ export interface Input {
   required?: boolean;
   value?: unknown;
   choices?: Choice[];
+  /** Hints (spec 6.5). Advisory only: the server checks every value itself. */
+  min?: number;
+  max?: number;
+  step?: number;
+  minLength?: number;
+  maxLength?: number;
+  /** An I-Regexp (RFC 9485). Never a security check; must not block the UI. */
+  pattern?: string;
 }
 
 /** One option of a choice input. */

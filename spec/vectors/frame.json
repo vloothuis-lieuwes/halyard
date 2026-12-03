@@ -1431,6 +1431,180 @@
           }
         ]
       }
+    },
+    {
+      "name": "page frame keeps form hints",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "frame": {
+        "position": "p9",
+        "page": {
+          "halyard": "2.0",
+          "path": "/board",
+          "title": "Board",
+          "position": "p9",
+          "blocks": [
+            {
+              "id": "Z",
+              "type": "entry@1",
+              "label": "Zed"
+            }
+          ],
+          "actions": [
+            {
+              "id": "order",
+              "label": "Order",
+              "scope": {
+                "level": "page"
+              },
+              "submit": true,
+              "form": [
+                {
+                  "name": "qty",
+                  "label": "Quantity",
+                  "type": "number",
+                  "min": 0,
+                  "max": 99,
+                  "step": 0.5
+                },
+                {
+                  "name": "code",
+                  "label": "Code",
+                  "type": "text",
+                  "minLength": 3,
+                  "maxLength": 8,
+                  "pattern": "[A-Z]{3}[0-9]*"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p9",
+        "blocks": [
+          {
+            "id": "Z",
+            "type": "entry@1",
+            "label": "Zed"
+          }
+        ],
+        "actions": [
+          {
+            "id": "order",
+            "label": "Order",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "qty",
+                "label": "Quantity",
+                "type": "number",
+                "min": 0,
+                "max": 99,
+                "step": 0.5
+              },
+              {
+                "name": "code",
+                "label": "Code",
+                "type": "text",
+                "minLength": 3,
+                "maxLength": 8,
+                "pattern": "[A-Z]{3}[0-9]*"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

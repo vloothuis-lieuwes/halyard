@@ -176,6 +176,13 @@ type Input struct {
 	Required bool     `json:"required,omitempty"`
 	Value    any      `json:"value,omitempty"`
 	Choices  []Choice `json:"choices,omitempty"`
+	// Hints (spec 6.5). Advisory only: the server checks every value itself.
+	Min       *float64 `json:"min,omitempty"`
+	Max       *float64 `json:"max,omitempty"`
+	Step      *float64 `json:"step,omitempty"`
+	MinLength int      `json:"minLength,omitempty"`
+	MaxLength int      `json:"maxLength,omitempty"`
+	Pattern   string   `json:"pattern,omitempty"`
 }
 
 // Choice is one option of a choice input.
