@@ -14,6 +14,7 @@ public struct HalyardApp: View {
     private let client: HalyardClient?
     private let renderers: Renderers
     private let settings: (() -> Void)?
+    private let start: String?
     @State private var navigator = Navigator()
     @State private var shell: Shell?
     @State private var failed = false
@@ -25,12 +26,14 @@ public struct HalyardApp: View {
     ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
     ///   - token: Sent as a bearer token when it returns a value.
     ///   - settings: When set, the sidebar offers a settings button that calls it.
+    ///   - start: The first screen instead of the shell's home, such as a restored path.
     @MainActor
     public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
-        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil)
+        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil)
     {
         self.renderers = renderers
         self.settings = settings
+        self.start = start
         // PageSession applies every frame through applyFrame, so it takes edit frames too.
         client = try? HalyardClient(base: server,
             caps: renderers.caps + [editCap, navCap, sideCap, manyCap, uploadCap],
@@ -106,6 +109,9 @@ public struct HalyardApp: View {
             let s = try await client.shell()
             shell = s
             navigator.start(s)
+            if let start, validPath(start), navigator.stack == [Screen(path: navigator.home)] {
+                navigator.reset(start, force: true)
+            }
         } catch {
             failed = true
         }
