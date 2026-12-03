@@ -290,6 +290,21 @@
         "submit": {
           "type": "boolean"
         },
+        "intent": {
+          "description": "How to open `to` (10.1). Unknown values read as drill.",
+          "type": "string",
+          "examples": [
+            "drill",
+            "task",
+            "replace"
+          ]
+        },
+        "dismiss": {
+          "type": "boolean"
+        },
+        "until": {
+          "type": "string"
+        },
         "props": {
           "description": "Free-form vocabulary data.",
           "type": "object"
@@ -747,6 +762,21 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "stack": {
+          "description": "The client's screens, oldest first (10.1). A hint; a server ignores a stack it cannot use.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "intent": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -781,6 +811,21 @@
           "type": "string"
         },
         "focus": {
+          "type": "string"
+        },
+        "intent": {
+          "description": "How to open `to` (10.1). Unknown values read as drill.",
+          "type": "string",
+          "examples": [
+            "drill",
+            "task",
+            "replace"
+          ]
+        },
+        "dismiss": {
+          "type": "boolean"
+        },
+        "until": {
           "type": "string"
         }
       }

@@ -88,11 +88,13 @@ children = [{Halyard.Hub, name: MyApp.Hub}]
 forward "/halyard", to: Halyard.Plug, init_opts: [provider: MyApp.Pages, hub: MyApp.Hub]
 ```
 
-`halyard gen` writes Elixir structs for a vocabulary, with `decode/1` and
-`encode/1` for each type:
+`Halyard.Vocabulary` defines structs for a vocabulary at compile time, with
+`decode/1` and `encode/1` for each type. The path is relative to the file:
 
-```bash
-cd go && go run ./cmd/halyard gen -ex ../lib/my_app/demo.ex -ex-module MyApp.Demo demo.json
+```elixir
+defmodule MyApp.Vocab.Demo do
+  use Halyard.Vocabulary, manifest: "../../../priv/demo.json"
+end
 ```
 
 ## Swift

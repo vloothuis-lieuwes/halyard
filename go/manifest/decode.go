@@ -26,7 +26,8 @@ type Problem struct {
 // Result is the outcome of decoding props.
 type Result struct {
 	// Value has every declared member, with defaults for missing or bad
-	// optional members. Integers are int64 and numbers float64.
+	// optional members. Integers are int64 and numbers float64. Members
+	// that take the same default share one value, so do not modify it.
 	Value map[string]any `json:"value"`
 	// Problems are in decoding order.
 	Problems []Problem `json:"problems"`
@@ -43,7 +44,7 @@ func (m *Manifest) Decode(k Kind, name string, props any) (r Result, found bool)
 	if !ok {
 		return Result{}, false
 	}
-	d := &decoder{m: m, problems: []Problem{}}
+	d := &decoder{m: m, problems: []Problem{}, defaults: map[*Member]decodedDefault{}}
 	obj, _ := normalize(props).(map[string]any)
 	value, valid := d.members(t.Props, obj, "")
 	return Result{Value: value, Problems: d.problems, OK: valid}, true
@@ -52,6 +53,14 @@ func (m *Manifest) Decode(k Kind, name string, props any) (r Result, found bool)
 type decoder struct {
 	m        *Manifest
 	problems []Problem
+	// defaults holds each default once it is decoded, so a default that
+	// many objects take costs its size once per Decode, not once per object.
+	defaults map[*Member]decodedDefault
+}
+
+type decodedDefault struct {
+	v  any
+	ok bool
 }
 
 func (d *decoder) add(path, code string) {
@@ -90,12 +99,19 @@ func (d *decoder) defaultOf(mem *Member) (any, bool) {
 	if mem.Default == nil {
 		return nil, false
 	}
+	if c, ok := d.defaults[mem]; ok {
+		return c.v, c.ok
+	}
 	var raw any
 	if err := json.Unmarshal(mem.Default, &raw); err != nil {
 		return nil, false
 	}
-	quiet := &decoder{m: d.m}
-	return quiet.value(mem, normalize(raw), "")
+	quiet := &decoder{m: d.m, defaults: d.defaults}
+	v, ok := quiet.value(mem, normalize(raw), "")
+	if d.defaults != nil {
+		d.defaults[mem] = decodedDefault{v, ok}
+	}
+	return v, ok
 }
 
 func (d *decoder) value(mem *Member, v any, path string) (any, bool) {
@@ -159,7 +175,7 @@ func (d *decoder) enum(values []string, v any, path string) (any, bool) {
 func (d *decoder) structValue(base string, v any, path string) (any, bool) {
 	s, _, found := d.m.Struct(base)
 	obj, ok := v.(map[string]any)
-	if !found || !ok {
+	if !found || s == nil || !ok {
 		d.add(path, CodeType)
 		return nil, false
 	}

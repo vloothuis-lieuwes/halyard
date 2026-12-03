@@ -47,6 +47,7 @@ defmodule Halyard.Manifest.Decoder do
   alias Halyard.Manifest.{Member, MemberType, Problem, Result}
 
   @max_safe 9_007_199_254_740_992
+  @cache :halyard_decoded_defaults
 
   def decode(m, members, props) do
     obj =
@@ -55,8 +56,16 @@ defmodule Halyard.Manifest.Decoder do
         _ -> %{}
       end
 
-    {value, valid, probs} = members(m, members, obj, "", [])
-    %Result{value: value, problems: Enum.reverse(probs), ok: valid}
+    # Each default is decoded once per call and then shared, so a default
+    # that many objects take costs its size once, not once per object.
+    previous = Process.put(@cache, %{})
+
+    try do
+      {value, valid, probs} = members(m, members, obj, "", [])
+      %Result{value: value, problems: Enum.reverse(probs), ok: valid}
+    after
+      if previous, do: Process.put(@cache, previous), else: Process.delete(@cache)
+    end
   end
 
   defp members(m, ms, obj, path, probs) do
@@ -100,9 +109,21 @@ defmodule Halyard.Manifest.Decoder do
   def default_of(_m, %Member{default: :absent}), do: :none
 
   def default_of(m, %Member{default: d} = mem) do
-    case value(m, mem, normalize(d), "", []) do
-      {v, true, _} -> {:ok, v}
-      _ -> :none
+    cache = Process.get(@cache)
+
+    case cache && Map.fetch(cache, mem) do
+      {:ok, result} ->
+        result
+
+      _ ->
+        result =
+          case value(m, mem, normalize(d), "", []) do
+            {v, true, _} -> {:ok, v}
+            _ -> :none
+          end
+
+        if cache, do: Process.put(@cache, Map.put(Process.get(@cache), mem, result))
+        result
     end
   end
 

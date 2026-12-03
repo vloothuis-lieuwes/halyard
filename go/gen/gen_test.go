@@ -2,7 +2,9 @@ package gen
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -38,10 +40,8 @@ func compare(t *testing.T, path string, code []byte, err error, cmd string) {
 }
 
 const (
-	demoCmd       = "go run ./cmd/halyard gen -go gen/internal/demo/demo_gen.go -package demo -ts ../ts/test/demo.gen.ts -ts-import ../src/index.js gen/testdata/demo.json"
-	baselineCmd   = "go run ./cmd/halyard gen -go baseline/baseline_gen.go -package baseline -ts ../ts/src/baseline.gen.ts -ts-import ./manifest.js ../spec/manifests/halyard.json"
-	exDemoCmd     = "go run ./cmd/halyard gen -ex ../elixir/test/support/demo.ex -ex-module Halyard.Demo gen/testdata/demo.json"
-	exBaselineCmd = "go run ./cmd/halyard gen -ex ../elixir/lib/halyard/baseline.ex -ex-module Halyard.Baseline ../spec/manifests/halyard.json"
+	demoCmd     = "go run ./cmd/halyard gen -go gen/internal/demo/demo_gen.go -package demo -ts ../ts/test/demo.gen.ts -ts-import ../src/index.js gen/testdata/demo.json"
+	baselineCmd = "go run ./cmd/halyard gen -go baseline/baseline_gen.go -package baseline -ts ../ts/src/baseline.gen.ts -ts-import ./manifest.js ../spec/manifests/halyard.json"
 )
 
 func TestGoldenDemo(t *testing.T) {
@@ -58,13 +58,6 @@ func TestBaselineNotStale(t *testing.T) {
 	compare(t, "../baseline/baseline_gen.go", code, err, baselineCmd)
 	code, err = TS(m, "./manifest.js")
 	compare(t, "../../ts/src/baseline.gen.ts", code, err, baselineCmd)
-}
-
-func TestElixirGolden(t *testing.T) {
-	code, err := Elixir(readManifest(t, "testdata/demo.json"), "Halyard.Demo")
-	compare(t, "../../elixir/test/support/demo.ex", code, err, exDemoCmd)
-	code, err = Elixir(readManifest(t, "../../spec/manifests/halyard.json"), ElixirBaseline)
-	compare(t, "../../elixir/lib/halyard/baseline.ex", code, err, exBaselineCmd)
 }
 
 const (
@@ -120,15 +113,6 @@ func TestSwiftEscapes(t *testing.T) {
 	}
 }
 
-func TestElixirBadModule(t *testing.T) {
-	m := readManifest(t, "testdata/demo.json")
-	for _, mod := range []string{"", "demo", "My App", "My..App", "My.app"} {
-		if _, err := Elixir(m, mod); err == nil || !strings.Contains(err.Error(), "module") {
-			t.Fatalf("%q: want module error, got %v", mod, err)
-		}
-	}
-}
-
 func TestRejectsClashes(t *testing.T) {
 	cases := map[string]string{
 		"member named Encode": `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"props": {"encode": {"type": "string", "role": "core"}}}}}`,
@@ -155,3 +139,31 @@ func TestBadPackage(t *testing.T) {
 }
 
 func code2str(b []byte) string { return string(b) }
+
+// TestNames checks the module names that Halyard.Vocabulary in Elixir also
+// checks against testdata/names.json.
+func TestNames(t *testing.T) {
+	data, err := os.ReadFile("testdata/names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases [][3]string
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		var got string
+		if c[0] == "struct" {
+			got = exported(c[1])
+		} else {
+			tn, err := manifest.ParseTypeName(c[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = exported(tn.Name) + "V" + strconv.Itoa(tn.Major)
+		}
+		if got != c[2] {
+			t.Errorf("%s %s: got %s, want %s", c[0], c[1], got, c[2])
+		}
+	}
+}

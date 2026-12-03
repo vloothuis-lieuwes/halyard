@@ -6,7 +6,35 @@ defmodule Halyard.Manifest.Validator do
   alias Halyard.Manifest.{Decoder, Member, MemberType}
   alias Halyard.TypeName
 
+  @max_default_values 10_000
+  @max_total_default_values 100_000
+  @name_hint "Use lowercase letters, digits and hyphens, starting with a letter."
+  @struct_name_hint @name_hint <> " Scalar type names and \"list\" are taken."
+  @member_hint "Use letters and digits, starting with a lowercase letter, such as \"dueDate\"."
+
+  def max_default_values, do: @max_default_values
+
+  # Returns the problems as maps with :where, :message and :hint. The hint
+  # is for people and is not part of the error text that Go also writes.
+  def problems(%Manifest{} = m) do
+    Process.put(:halyard_cyclic, cycle(m) != nil)
+    Process.put(:halyard_sizes, %{})
+    Process.put(:halyard_total, 0)
+
+    try do
+      check(m)
+    after
+      Process.delete(:halyard_cyclic)
+      Process.delete(:halyard_sizes)
+      Process.delete(:halyard_total)
+    end
+  end
+
   def errors(%Manifest{} = m) do
+    for p <- problems(m), do: "manifest #{m.vocabulary}: #{p.where}: #{p.message}"
+  end
+
+  defp check(m) do
     errs = top(m, [])
 
     errs =
@@ -26,17 +54,25 @@ defmodule Halyard.Manifest.Validator do
 
   defp sorted(map), do: map |> Enum.sort_by(&elem(&1, 0))
 
-  defp fail(errs, m, where, msg), do: ["manifest #{m.vocabulary}: #{where}: #{msg}" | errs]
+  defp fail(errs, _m, where, msg, hint \\ nil),
+    do: [%{where: where, message: msg, hint: hint} | errs]
 
   defp top(m, errs) do
     errs =
       if m.halyard_manifest != Manifest.format_version(),
-        do: fail(errs, m, "halyardManifest", "want 1, got #{m.halyard_manifest}"),
+        do:
+          fail(
+            errs,
+            m,
+            "halyardManifest",
+            "want 1, got #{m.halyard_manifest}",
+            ~s(Set "halyardManifest": 1.)
+          ),
         else: errs
 
     if TypeName.name?(m.vocabulary),
       do: errs,
-      else: fail(errs, m, "vocabulary", "bad name #{inspect(m.vocabulary)}")
+      else: fail(errs, m, "vocabulary", "bad name #{inspect(m.vocabulary)}", @name_hint)
   end
 
   defp struct_def(m, name, nil, errs), do: fail(errs, m, "struct " <> name, "null")
@@ -46,7 +82,7 @@ defmodule Halyard.Manifest.Validator do
 
     errs =
       if not TypeName.name?(name) or name in MemberType.scalars() or name == "list",
-        do: fail(errs, m, where, "bad struct name"),
+        do: fail(errs, m, where, "bad struct name", @struct_name_hint),
         else: errs
 
     members(m, where, s.members, s.reserved, errs)
@@ -60,12 +96,22 @@ defmodule Halyard.Manifest.Validator do
     errs =
       if TypeName.canonical?(name),
         do: errs,
-        else: fail(errs, m, where, "type name must be name@major")
+        else:
+          fail(
+            errs,
+            m,
+            where,
+            "type name must be name@major",
+            "Write it as #{inspect(major_hint(name))}."
+          )
 
     errs =
       case Map.fetch(seen, name) do
-        {:ok, other} -> fail(errs, m, where, "name also used by a #{other}")
-        :error -> errs
+        {:ok, other} ->
+          fail(errs, m, where, "name also used by a #{other}", "Give one of them another name.")
+
+        :error ->
+          errs
       end
 
     errs = members(m, where, t.props, t.reserved, errs)
@@ -76,7 +122,7 @@ defmodule Halyard.Manifest.Validator do
   defp applies_to(_m, _k, _where, %{applies_to: nil}, errs), do: errs
 
   defp applies_to(m, k, where, _t, errs) when k != :decoration,
-    do: fail(errs, m, where, "only a decoration has appliesTo")
+    do: fail(errs, m, where, "only a decoration has appliesTo", ~s(Remove "appliesTo".))
 
   defp applies_to(m, _k, where, %{applies_to: targets}, errs) do
     errs =
@@ -117,7 +163,14 @@ defmodule Halyard.Manifest.Validator do
 
     errs =
       if k != :lens and lists != [],
-        do: fail(errs, m, where, "only a lens lists types"),
+        do:
+          fail(
+            errs,
+            m,
+            where,
+            "only a lens lists types",
+            ~s(Remove "blocks", "markup" and "links".)
+          ),
         else: errs
 
     Enum.reduce(lists, errs, fn n, errs ->
@@ -146,7 +199,13 @@ defmodule Halyard.Manifest.Validator do
               fail(errs, m, where, "reserved name #{inspect(r)} twice")
 
             Map.get(ms, r) != nil ->
-              fail(errs, m, where, "reserved name #{inspect(r)} is a member")
+              fail(
+                errs,
+                m,
+                where,
+                "reserved name #{inspect(r)} is a member",
+                "A reserved name was used before. Give the member another name."
+              )
 
             true ->
               errs
@@ -161,24 +220,41 @@ defmodule Halyard.Manifest.Validator do
   defp member(m, where, _name, nil, errs), do: fail(errs, m, where, "null")
 
   defp member(m, where, name, mem, errs) do
-    errs = if TypeName.member?(name), do: errs, else: fail(errs, m, where, "bad member name")
+    errs =
+      if TypeName.member?(name),
+        do: errs,
+        else: fail(errs, m, where, "bad member name", @member_hint)
 
     case MemberType.parse(mem.type) do
       :error ->
         if String.starts_with?(mem.type, "list<list<") and String.ends_with?(mem.type, ">"),
-          do: fail(errs, m, where, "type #{inspect(mem.type)}: a list of lists is not allowed"),
-          else: fail(errs, m, where, "bad type #{inspect(mem.type)}")
+          do:
+            fail(
+              errs,
+              m,
+              where,
+              "type #{inspect(mem.type)}: a list of lists is not allowed",
+              "Put the inner list in a struct member."
+            ),
+          else: fail(errs, m, where, "bad type #{inspect(mem.type)}", type_hint(m, mem.type))
 
       {:ok, {list, base} = t} ->
         errs =
           if mem.role not in ["", "core"],
-            do: fail(errs, m, where, "bad role #{inspect(mem.role)}"),
+            do:
+              fail(
+                errs,
+                m,
+                where,
+                "bad role #{inspect(mem.role)}",
+                ~s(Use "role": "core", or leave "role" out.)
+              ),
             else: errs
 
         errs = values(m, where, base, mem.values, errs)
 
         if MemberType.struct?(base) and Manifest.struct_def(m, base) == :error do
-          fail(errs, m, where, "unknown struct #{inspect(base)}")
+          fail(errs, m, where, "unknown struct #{inspect(base)}", struct_hint(m, base))
         else
           defaults(m, where, {list, base}, t, mem, errs)
         end
@@ -186,11 +262,16 @@ defmodule Halyard.Manifest.Validator do
   end
 
   defp values(m, where, base, values, errs) when base != "enum" do
-    if values != nil, do: fail(errs, m, where, "values on a type that is not an enum"), else: errs
+    if values != nil,
+      do: fail(errs, m, where, "values on a type that is not an enum", ~s(Remove "values".)),
+      else: errs
   end
 
   defp values(m, where, _base, values, errs) do
-    errs = if values in [nil, []], do: fail(errs, m, where, "an enum needs values"), else: errs
+    errs =
+      if values in [nil, []],
+        do: fail(errs, m, where, "an enum needs values", ~s(Add "values": ["a", "b"].)),
+        else: errs
 
     {errs, _} =
       Enum.reduce(values || [], {errs, MapSet.new()}, fn s, {errs, seen} ->
@@ -210,23 +291,231 @@ defmodule Halyard.Manifest.Validator do
     struct = MemberType.struct?(base)
 
     cond do
-      Member.core?(mem) and has -> fail(errs, m, where, "a core member has no default")
-      Member.core?(mem) -> errs
-      struct and not list and has -> fail(errs, m, where, "a struct member's default is absent")
-      struct and not list -> errs
-      not has -> fail(errs, m, where, "an optional member needs a default")
-      true -> check_default(m, where, mem, errs)
+      Member.core?(mem) and has ->
+        fail(errs, m, where, "a core member has no default", ~s(Remove "default" or "role".))
+
+      Member.core?(mem) ->
+        errs
+
+      struct and not list and has ->
+        fail(errs, m, where, "a struct member's default is absent", ~s(Remove "default".))
+
+      struct and not list ->
+        errs
+
+      not has ->
+        fail(
+          errs,
+          m,
+          where,
+          "an optional member needs a default",
+          ~s(Add "default": #{zero(list, base, mem.values)}, or "role": "core" to make it required.)
+        )
+
+      # Decoding a default of a struct that contains itself never ends. The
+      # cycle is reported instead.
+      Process.get(:halyard_cyclic) ->
+        errs
+
+      true ->
+        check_default(m, where, mem, errs)
     end
   end
 
   defp check_default(m, where, mem, errs) do
-    case Decoder.value(m, mem, Decoder.normalize(mem.default), "", []) do
-      {_, true, []} -> errs
-      _ -> fail(errs, m, where, "default does not match the type")
+    d = Decoder.normalize(mem.default)
+
+    n = size(m, mem, d)
+    total = Process.get(:halyard_total) + n
+    if n <= @max_default_values, do: Process.put(:halyard_total, total)
+
+    cond do
+      n > @max_default_values ->
+        fail(
+          errs,
+          m,
+          where,
+          "default expands to more than #{@max_default_values} values",
+          "Nested defaults count too. Use smaller defaults."
+        )
+
+      total > @max_total_default_values ->
+        if total - n <= @max_total_default_values,
+          do:
+            fail(
+              errs,
+              m,
+              where,
+              "the defaults expand to more than #{@max_total_default_values} values in total",
+              "Nested defaults count too. Use smaller defaults."
+            ),
+          else: errs
+
+      true ->
+        decode_default(m, where, mem, d, errs)
+    end
+  end
+
+  defp decode_default(m, where, mem, d, errs) do
+    case Decoder.value(m, mem, d, "", []) do
+      {_, true, []} ->
+        errs
+
+      _ ->
+        fail(
+          errs,
+          m,
+          where,
+          "default does not match the type",
+          "Use a default of type #{inspect(mem.type)}."
+        )
+    end
+  end
+
+  # The number of JSON values that x expands to when decoded as mem, nested
+  # defaults included, capped at the limit + 1. The manifest has no cycle.
+  # The work is proportional to x: the defaults of a struct's members are
+  # summed once per struct, and counting stops at the cap.
+  defp size(m, mem, x) do
+    case MemberType.parse(mem.type) do
+      {:ok, {true, base}} when is_list(x) ->
+        Enum.reduce_while(x, 1, fn item, n ->
+          n = capped(n + single(m, base, item))
+          if n > @max_default_values, do: {:halt, n}, else: {:cont, n}
+        end)
+
+      {:ok, {_, base}} ->
+        single(m, base, x)
+
+      :error ->
+        1
+    end
+  end
+
+  defp single(m, base, x) when is_map(x) do
+    with true <- MemberType.struct?(base),
+         {:ok, s, qualified} <- Manifest.struct_def(m, base) do
+      start = capped(1 + defaults_size(m, qualified, s))
+
+      # A given value replaces the member's default, but a bad value falls
+      # back to it, so count the larger of the two.
+      Enum.reduce_while(x, start, fn {name, given}, n ->
+        case Map.get(s.members, name) do
+          nil ->
+            {:cont, n}
+
+          mem ->
+            d = member_default_size(m, qualified, name, mem)
+            n = capped(n + max(size(m, mem, given), d) - d)
+            if n > @max_default_values, do: {:halt, n}, else: {:cont, n}
+        end
+      end)
+    else
+      _ -> 1
+    end
+  end
+
+  defp single(_m, _base, _x), do: 1
+
+  # The sum of the defaults of a struct's members: what an empty object adds.
+  defp defaults_size(m, qualified, s) do
+    memo({:struct, qualified}, fn ->
+      Enum.reduce(s.members, 0, fn
+        {_, nil}, n -> n
+        {name, mem}, n -> capped(n + member_default_size(m, qualified, name, mem))
+      end)
+    end)
+  end
+
+  defp member_default_size(m, qualified, name, mem) do
+    if not Member.core?(mem) and mem.default != :absent,
+      do:
+        memo({:member, qualified, name}, fn -> size(m, mem, Decoder.normalize(mem.default)) end),
+      else: 0
+  end
+
+  defp memo(key, fun) do
+    case Map.fetch(Process.get(:halyard_sizes), key) do
+      {:ok, n} ->
+        n
+
+      :error ->
+        n = fun.()
+        Process.put(:halyard_sizes, Map.put(Process.get(:halyard_sizes), key, n))
+        n
+    end
+  end
+
+  defp capped(n), do: min(n, @max_default_values + 1)
+
+  defp major_hint(name) do
+    case TypeName.parse(name) do
+      {:ok, {n, major}} -> "#{n}@#{major}"
+      :error -> "name@1"
+    end
+  end
+
+  defp zero(true, _base, _values), do: "[]"
+  defp zero(_, "string", _), do: ~s("")
+  defp zero(_, "integer", _), do: "0"
+  defp zero(_, "number", _), do: "0"
+  defp zero(_, "boolean", _), do: "false"
+  defp zero(_, "enum", [v | _]) when is_binary(v), do: inspect(v)
+  defp zero(_, _, _), do: ~s("")
+
+  defp type_hint(m, type) do
+    base = type |> String.replace_prefix("list<", "") |> String.replace_suffix(">", "")
+    known = MemberType.scalars() ++ Enum.sort(Map.keys(m.structs))
+
+    case did_you_mean(base, known) do
+      nil ->
+        "Use a scalar (#{Enum.join(MemberType.scalars(), ", ")}), a struct name, or list<...> of one."
+
+      s ->
+        "Did you mean #{inspect(String.replace(type, base, s, global: false))}?"
+    end
+  end
+
+  defp struct_hint(m, base) do
+    known = Enum.sort(Map.keys(m.structs))
+
+    case did_you_mean(base, MemberType.scalars() ++ known) do
+      nil when known == [] -> ~s(Use a scalar type, or add the struct under "structs".)
+      nil -> "Known structs: #{Enum.join(known, ", ")}."
+      s -> "Did you mean #{inspect(s)}?"
+    end
+  end
+
+  @doc false
+  def did_you_mean(given, candidates) when is_binary(given) do
+    candidates
+    |> Enum.map(&{String.jaro_distance(given, &1), &1})
+    |> Enum.filter(fn {d, _} -> d >= 0.8 end)
+    |> Enum.max(fn -> nil end)
+    |> case do
+      {_, s} -> s
+      nil -> nil
     end
   end
 
   defp cycles(m, errs) do
+    case cycle(m) do
+      nil ->
+        errs
+
+      name ->
+        fail(
+          errs,
+          m,
+          "struct " <> name,
+          "contains itself",
+          "A struct may not contain itself, also not through a list or other structs."
+        )
+    end
+  end
+
+  # Returns the first struct, in name order, that contains itself, or nil.
+  defp cycle(m) do
     names = m.structs |> Map.keys() |> Enum.sort()
 
     Enum.reduce_while(names, %{}, fn name, state ->
@@ -236,10 +525,14 @@ defmodule Halyard.Manifest.Validator do
       end
     end)
     |> case do
-      {:cycle, name} -> fail(errs, m, "struct " <> name, "contains itself")
-      _ -> errs
+      {:cycle, name} -> name
+      _ -> nil
     end
   end
+
+  # halyard.x names a local struct only in the baseline vocabulary.
+  defp local("halyard." <> rest, %Manifest{vocabulary: "halyard"}), do: rest
+  defp local(base, _m), do: base
 
   defp visit(m, name, state) do
     case Map.get(state, name) do
@@ -261,6 +554,7 @@ defmodule Halyard.Manifest.Validator do
         Enum.reduce_while(members, {false, state}, fn mem, {false, state} ->
           with %Member{} <- mem,
                {:ok, {_, base}} <- MemberType.parse(mem.type),
+               base = local(base, m),
                true <- MemberType.struct?(base) and m.structs[base] != nil do
             case visit(m, base, state) do
               {true, state} -> {:halt, {true, state}}

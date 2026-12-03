@@ -2,6 +2,7 @@ defmodule Halyard.VectorsTest do
   use ExUnit.Case, async: true
 
   alias Halyard.{
+    Action,
     Caps,
     Catalog,
     Decor,
@@ -9,7 +10,9 @@ defmodule Halyard.VectorsTest do
     Frame,
     Frames,
     Manifest,
+    Nav,
     Optimistic,
+    Outcome,
     Outline,
     Page,
     Resolver,
@@ -32,7 +35,7 @@ defmodule Halyard.VectorsTest do
   end
 
   test "every vector file is run" do
-    assert length(@files) >= 13
+    assert length(@files) >= 15
   end
 
   defp run(%{"op" => "tree"} = c) do
@@ -226,6 +229,33 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "stream_status"} = c),
     do: c["status"] |> SSE.stream_status() |> Atom.to_string()
+
+  defp run(%{"op" => "fill_until"} = c) do
+    p = page(c)
+    {:ok, r} = Resolver.new(p)
+
+    case Resolver.fill_until(r, action(p, c["action"]), c["subject"] || "", c["target"] || "") do
+      {:ok, s} -> s
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "navigate"} = c), do: Nav.navigate(c["stack"], c["nav"], c["home"])
+
+  defp run(%{"op" => "screens"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+    Nav.screens(s)
+  end
+
+  defp run(%{"op" => "nav_fallback_outcome"} = c) do
+    {:ok, o} = Outcome.from_map(c["item"])
+    Nav.fallback_outcome(o)
+  end
+
+  defp run(%{"op" => "nav_fallback_action"} = c) do
+    {:ok, a} = Action.from_map(c["item"])
+    Nav.fallback_action(a)
+  end
 
   defp page(c) do
     {:ok, p} = Page.from_map(c["page"])

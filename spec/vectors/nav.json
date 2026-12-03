@@ -1,0 +1,1252 @@
+{
+  "name": "nav",
+  "description": "Navigation: the stack, the stack on a submit, and the fallback without nav@1 (spec 10.1).",
+  "cases": [
+    {
+      "name": "drill pushes",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/b"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "absent intent is drill",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/b",
+        "intent": "drill"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "unknown intent is drill",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/b",
+        "intent": "sheet"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "drill to the current path pushes nothing",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/b"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "task pushes a task",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/t",
+        "intent": "task"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "task to the current path still pushes",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/a",
+        "intent": "task"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/a",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "replace keeps the intent",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "to": "/t2",
+        "intent": "replace"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t2",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "replace on an empty stack pushes",
+      "op": "navigate",
+      "stack": [],
+      "nav": {
+        "to": "/x",
+        "intent": "replace"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/x"
+        }
+      ]
+    },
+    {
+      "name": "dismiss removes the last entry",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "dismiss": true
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "dismiss of the bottom entry gives home",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "dismiss": true
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        }
+      ]
+    },
+    {
+      "name": "dismiss on an empty stack gives home",
+      "op": "navigate",
+      "stack": [],
+      "nav": {
+        "dismiss": true
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        }
+      ]
+    },
+    {
+      "name": "dismiss then open",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/p"
+        },
+        {
+          "path": "/new",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "to": "/ticket/42"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/p"
+        },
+        {
+          "path": "/ticket/42"
+        }
+      ]
+    },
+    {
+      "name": "dismiss then open the revealed path pushes nothing",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/p"
+        },
+        {
+          "path": "/new",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "to": "/p"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/p"
+        }
+      ]
+    },
+    {
+      "name": "dismiss then open a task",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/p"
+        },
+        {
+          "path": "/new",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "to": "/n2",
+        "intent": "task"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/p"
+        },
+        {
+          "path": "/n2",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "until goes back to the entry",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/project/7"
+        },
+        {
+          "path": "/folder/3"
+        },
+        {
+          "path": "/folder/9"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/project/7"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/project/7"
+        }
+      ]
+    },
+    {
+      "name": "until takes the nearest match",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        },
+        {
+          "path": "/b"
+        },
+        {
+          "path": "/x"
+        },
+        {
+          "path": "/c"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/x"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        },
+        {
+          "path": "/b"
+        },
+        {
+          "path": "/x"
+        }
+      ]
+    },
+    {
+      "name": "until never matches the current entry",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/x"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        }
+      ]
+    },
+    {
+      "name": "until not found replaces the current entry",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/folder/9"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/project/7"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/project/7"
+        }
+      ]
+    },
+    {
+      "name": "until after a deep link",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/folder/9"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/project/7"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/project/7"
+        }
+      ]
+    },
+    {
+      "name": "until on an empty stack",
+      "op": "navigate",
+      "stack": [],
+      "nav": {
+        "dismiss": true,
+        "until": "/project/7"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        }
+      ]
+    },
+    {
+      "name": "until then open",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/project/7"
+        },
+        {
+          "path": "/folder/3"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/home",
+        "to": "/project/8"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/home"
+        },
+        {
+          "path": "/project/8"
+        }
+      ]
+    },
+    {
+      "name": "until without dismiss does nothing",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "until": "/a"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "dismiss false does nothing",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": false,
+        "to": "/c"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        },
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "to with two slashes is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "//evil.example/x"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "to with a scheme is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "https://evil.example/"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "relative to is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "b"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a bad to cancels the dismiss too",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "to": "evil"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "until with a backslash is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/\\evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "a tab in to is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/\t/evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a line break in until is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/\n/evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "DEL in to is ignored",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/x"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a space and percent escapes are kept",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/q?x=a b%2F%09"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/q?x=a b%2F%09"
+        }
+      ]
+    },
+    {
+      "name": "paths compare exactly",
+      "op": "navigate",
+      "stack": [
+        {
+          "path": "/p?tab=1"
+        },
+        {
+          "path": "/f"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/p"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/p?tab=1"
+        },
+        {
+          "path": "/p"
+        }
+      ]
+    },
+    {
+      "name": "no stack",
+      "op": "screens",
+      "submit": {
+        "path": "/b",
+        "position": "p1",
+        "action": "save"
+      },
+      "expect": []
+    },
+    {
+      "name": "stack as sent",
+      "op": "screens",
+      "submit": {
+        "path": "/b",
+        "position": "p1",
+        "action": "save",
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b",
+            "intent": "task"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "last entry is not the path",
+      "op": "screens",
+      "submit": {
+        "path": "/c",
+        "position": "p1",
+        "action": "save",
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "other intents read as drill",
+      "op": "screens",
+      "submit": {
+        "path": "/b",
+        "position": "p1",
+        "action": "save",
+        "stack": [
+          {
+            "path": "/a",
+            "intent": "sheet"
+          },
+          {
+            "path": "/b",
+            "intent": "drill"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "at most the last 32",
+      "op": "screens",
+      "submit": {
+        "path": "/s39",
+        "position": "p1",
+        "action": "save",
+        "stack": [
+          {
+            "path": "/s0"
+          },
+          {
+            "path": "/s1"
+          },
+          {
+            "path": "/s2"
+          },
+          {
+            "path": "/s3"
+          },
+          {
+            "path": "/s4"
+          },
+          {
+            "path": "/s5"
+          },
+          {
+            "path": "/s6"
+          },
+          {
+            "path": "/s7"
+          },
+          {
+            "path": "/s8"
+          },
+          {
+            "path": "/s9"
+          },
+          {
+            "path": "/s10"
+          },
+          {
+            "path": "/s11"
+          },
+          {
+            "path": "/s12"
+          },
+          {
+            "path": "/s13"
+          },
+          {
+            "path": "/s14"
+          },
+          {
+            "path": "/s15"
+          },
+          {
+            "path": "/s16"
+          },
+          {
+            "path": "/s17"
+          },
+          {
+            "path": "/s18"
+          },
+          {
+            "path": "/s19"
+          },
+          {
+            "path": "/s20"
+          },
+          {
+            "path": "/s21"
+          },
+          {
+            "path": "/s22"
+          },
+          {
+            "path": "/s23"
+          },
+          {
+            "path": "/s24"
+          },
+          {
+            "path": "/s25"
+          },
+          {
+            "path": "/s26"
+          },
+          {
+            "path": "/s27"
+          },
+          {
+            "path": "/s28"
+          },
+          {
+            "path": "/s29"
+          },
+          {
+            "path": "/s30"
+          },
+          {
+            "path": "/s31"
+          },
+          {
+            "path": "/s32"
+          },
+          {
+            "path": "/s33"
+          },
+          {
+            "path": "/s34"
+          },
+          {
+            "path": "/s35"
+          },
+          {
+            "path": "/s36"
+          },
+          {
+            "path": "/s37"
+          },
+          {
+            "path": "/s38"
+          },
+          {
+            "path": "/s39"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/s8"
+        },
+        {
+          "path": "/s9"
+        },
+        {
+          "path": "/s10"
+        },
+        {
+          "path": "/s11"
+        },
+        {
+          "path": "/s12"
+        },
+        {
+          "path": "/s13"
+        },
+        {
+          "path": "/s14"
+        },
+        {
+          "path": "/s15"
+        },
+        {
+          "path": "/s16"
+        },
+        {
+          "path": "/s17"
+        },
+        {
+          "path": "/s18"
+        },
+        {
+          "path": "/s19"
+        },
+        {
+          "path": "/s20"
+        },
+        {
+          "path": "/s21"
+        },
+        {
+          "path": "/s22"
+        },
+        {
+          "path": "/s23"
+        },
+        {
+          "path": "/s24"
+        },
+        {
+          "path": "/s25"
+        },
+        {
+          "path": "/s26"
+        },
+        {
+          "path": "/s27"
+        },
+        {
+          "path": "/s28"
+        },
+        {
+          "path": "/s29"
+        },
+        {
+          "path": "/s30"
+        },
+        {
+          "path": "/s31"
+        },
+        {
+          "path": "/s32"
+        },
+        {
+          "path": "/s33"
+        },
+        {
+          "path": "/s34"
+        },
+        {
+          "path": "/s35"
+        },
+        {
+          "path": "/s36"
+        },
+        {
+          "path": "/s37"
+        },
+        {
+          "path": "/s38"
+        },
+        {
+          "path": "/s39"
+        }
+      ]
+    },
+    {
+      "name": "not a list",
+      "op": "screens",
+      "submit": {
+        "path": "/b",
+        "position": "p1",
+        "action": "save",
+        "stack": "x"
+      },
+      "expect": []
+    },
+    {
+      "name": "an entry without a string path",
+      "op": "screens",
+      "submit": {
+        "path": "/b",
+        "position": "p1",
+        "action": "save",
+        "stack": [
+          {
+            "path": 1
+          },
+          {
+            "path": "/b"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "dismiss until without to opens until",
+      "op": "nav_fallback_outcome",
+      "item": {
+        "outcome": "stored",
+        "dismiss": true,
+        "until": "/p"
+      },
+      "expect": {
+        "outcome": "stored",
+        "to": "/p"
+      }
+    },
+    {
+      "name": "dismiss with to keeps to",
+      "op": "nav_fallback_outcome",
+      "item": {
+        "outcome": "stored",
+        "dismiss": true,
+        "until": "/p",
+        "to": "/t/1",
+        "intent": "replace"
+      },
+      "expect": {
+        "outcome": "stored",
+        "to": "/t/1"
+      }
+    },
+    {
+      "name": "dismiss alone is removed",
+      "op": "nav_fallback_outcome",
+      "item": {
+        "outcome": "stored",
+        "dismiss": true
+      },
+      "expect": {
+        "outcome": "stored"
+      }
+    },
+    {
+      "name": "no navigation is unchanged",
+      "op": "nav_fallback_outcome",
+      "item": {
+        "outcome": "stored",
+        "to": "/x",
+        "focus": "A"
+      },
+      "expect": {
+        "outcome": "stored",
+        "to": "/x",
+        "focus": "A"
+      }
+    },
+    {
+      "name": "done with until opens until",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "dismiss": true,
+        "until": "/p/{subject}"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "to": "/p/{subject}"
+      }
+    },
+    {
+      "name": "done without until is left out",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "dismiss": true
+      },
+      "expect": null
+    },
+    {
+      "name": "a submit loses its navigation",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "submit": true,
+        "dismiss": true,
+        "until": "/p"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "submit": true
+      }
+    },
+    {
+      "name": "intent is removed",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "to": "/t",
+        "intent": "task"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "to": "/t"
+      }
+    },
+    {
+      "name": "plain action is unchanged",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "to": "/t"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "to": "/t"
+      }
+    }
+  ]
+}

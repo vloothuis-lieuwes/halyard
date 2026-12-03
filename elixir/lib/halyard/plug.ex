@@ -115,7 +115,7 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
            {:ok, path} <- path(q),
-           {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
+           {:ok, %Page{} = p} <- build(conn, o, path, caps),
            :ok <- check(o, &Server.check_page(&1, caps, p)) do
         json(conn, 200, p)
       else
@@ -129,6 +129,8 @@ if Code.ensure_loaded?(Plug) do
            :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
            {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
+        out = nav_fallback(out, caps)
+
         out =
           if out.frame == nil and out.outcome == "stored",
             do: %{out | frame: frame_after(conn, o, s.path, caps)},
@@ -167,7 +169,7 @@ if Code.ensure_loaded?(Plug) do
     end
 
     defp first_page(conn, o, path, caps, position) do
-      case call_provider(o, :page, [conn, path, caps]) do
+      case build(conn, o, path, caps) do
         {:error, :reload} ->
           Logger.debug("halyard stream: reload")
           conn = conn |> put_resp_content_type("text/event-stream", nil) |> send_chunked(200)
@@ -179,7 +181,7 @@ if Code.ensure_loaded?(Plug) do
     end
 
     defp frame_after(conn, o, path, caps) do
-      case call_provider(o, :page, [conn, path, caps]) do
+      case build(conn, o, path, caps) do
         {:ok, %Page{} = p} -> %Frame{position: p.position, page: p}
         _ -> %Frame{reload: true}
       end
@@ -246,7 +248,7 @@ if Code.ensure_loaded?(Plug) do
     end
 
     defp wake(conn, o, path, caps, last, ref) do
-      case call_provider(o, :page, [conn, path, caps]) do
+      case build(conn, o, path, caps) do
         {:error, reason} when reason in [:not_found, :forbidden] ->
           {_, conn} = send_frame(conn, %Frame{position: last.position, gone: gone(reason)})
           conn
@@ -306,6 +308,26 @@ if Code.ensure_loaded?(Plug) do
       after
         0 -> :ok
       end
+    end
+
+    # Gets a page from the provider. For a client without the nav@1 cap it
+    # applies the navigation fallback (spec 10.1).
+    defp build(conn, o, path, caps) do
+      case call_provider(o, :page, [conn, path, caps]) do
+        {:ok, %Page{} = p} ->
+          if Caps.has?(caps, Halyard.Nav.cap()),
+            do: {:ok, p},
+            else: {:ok, Halyard.Nav.fallback_page(p)}
+
+        other ->
+          other
+      end
+    end
+
+    defp nav_fallback(out, caps) do
+      if Caps.has?(caps, Halyard.Nav.cap()),
+        do: out,
+        else: %{Halyard.Nav.fallback_outcome(out) | frame: Halyard.Nav.fallback_frame(out.frame)}
     end
 
     defp call_provider(o, fun, args) do

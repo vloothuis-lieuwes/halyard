@@ -72,9 +72,21 @@ func (m *Manifest) Struct(base string) (s *Struct, qualified string, ok bool) {
 	return s, src.Vocabulary + "." + name, ok
 }
 
+// MaxDefaultValues is the most JSON values that one default may expand
+// to, nested defaults included. A few small nested list defaults can
+// otherwise expand to millions of values.
+const MaxDefaultValues = 10000
+
+// MaxTotalDefaultValues is the most JSON values that all defaults of a
+// manifest together may expand to.
+const MaxTotalDefaultValues = 100000
+
 type validator struct {
-	m    *Manifest
-	errs []error
+	m      *Manifest
+	errs   []error
+	cyclic bool
+	sizes  map[string]int
+	total  int
 }
 
 func (v *validator) fail(where, format string, args ...any) {
@@ -83,7 +95,8 @@ func (v *validator) fail(where, format string, args ...any) {
 
 // Validate checks the rules of spec/manifest.md section 2.
 func (m *Manifest) Validate() error {
-	v := &validator{m: m}
+	v := &validator{m: m, sizes: map[string]int{}}
+	v.cyclic = v.cycle() != ""
 	v.top()
 	for _, name := range sortedKeys(m.Structs) {
 		v.structDef(name, m.Structs[name])
@@ -247,6 +260,9 @@ func (v *validator) defaults(where string, t MemberType, mem *Member) {
 	case t.IsStruct() && !t.List:
 	case !has:
 		v.fail(where, "an optional member needs a default")
+	case v.cyclic:
+		// Decoding a default of a struct that contains itself never ends.
+		// The cycle is reported instead.
 	default:
 		v.checkDefault(where, mem)
 	}
@@ -258,6 +274,17 @@ func (v *validator) checkDefault(where string, mem *Member) {
 		v.fail(where, "bad default: %v", err)
 		return
 	}
+	n := v.size(mem, normalize(raw))
+	if n > MaxDefaultValues {
+		v.fail(where, "default expands to more than %d values", MaxDefaultValues)
+		return
+	}
+	if v.total += n; v.total > MaxTotalDefaultValues {
+		if v.total-n <= MaxTotalDefaultValues {
+			v.fail(where, "the defaults expand to more than %d values in total", MaxTotalDefaultValues)
+		}
+		return
+	}
 	d := &decoder{m: v.m}
 	if _, ok := d.value(mem, normalize(raw), ""); !ok || len(d.problems) > 0 {
 		v.fail(where, "default does not match the type")
@@ -265,6 +292,13 @@ func (v *validator) checkDefault(where string, mem *Member) {
 }
 
 func (v *validator) cycles() {
+	if name := v.cycle(); name != "" {
+		v.fail("struct "+name, "contains itself")
+	}
+}
+
+// cycle returns the first struct, in name order, that contains itself, or "".
+func (v *validator) cycle() string {
 	state := map[string]int{}
 	var visit func(name string) bool
 	visit = func(name string) bool {
@@ -276,8 +310,15 @@ func (v *validator) cycles() {
 		}
 		state[name] = 1
 		for _, mem := range v.m.Structs[name].membersOrNil() {
+			if mem == nil {
+				continue
+			}
 			t, err := ParseMemberType(mem.Type)
-			if err == nil && t.IsStruct() && v.m.Structs[t.Base] != nil && visit(t.Base) {
+			if err != nil || !t.IsStruct() {
+				continue
+			}
+			base := v.localStruct(t.Base)
+			if v.m.Structs[base] != nil && visit(base) {
 				return true
 			}
 		}
@@ -286,11 +327,104 @@ func (v *validator) cycles() {
 	}
 	for _, name := range sortedKeys(v.m.Structs) {
 		if visit(name) {
-			v.fail("struct "+name, "contains itself")
-			return
+			return name
 		}
 	}
+	return ""
 }
+
+// localStruct returns the name in m.Structs that a struct base refers to.
+// halyard.x is local only in the baseline vocabulary.
+func (v *validator) localStruct(base string) string {
+	if v.m.Vocabulary == BaselineVocabulary {
+		return strings.TrimPrefix(base, BaselineVocabulary+".")
+	}
+	return base
+}
+
+// size returns the number of JSON values that x expands to when it is
+// decoded as mem, with nested defaults, capped at MaxDefaultValues+1. The
+// manifest must not contain a cycle. The work is proportional to x: the
+// defaults of a struct's members are summed once per struct, and counting
+// stops at the cap.
+func (v *validator) size(mem *Member, x any) int {
+	t, err := ParseMemberType(mem.Type)
+	if err != nil {
+		return 1
+	}
+	items, ok := x.([]any)
+	if !t.List || !ok {
+		return v.single(t.Base, x)
+	}
+	n := 1
+	for _, item := range items {
+		if n = capped(n + v.single(t.Base, item)); n > MaxDefaultValues {
+			break
+		}
+	}
+	return n
+}
+
+func (v *validator) single(base string, x any) int {
+	obj, ok := x.(map[string]any)
+	if !ok || !(MemberType{Base: base}).IsStruct() {
+		return 1
+	}
+	s, qualified, ok := v.m.Struct(base)
+	if !ok || s == nil {
+		return 1
+	}
+	n := capped(1 + v.defaultsSize(qualified, s))
+	// A given value replaces the member's default, but a bad value falls
+	// back to it, so count the larger of the two.
+	for name, given := range obj {
+		mem := s.Members[name]
+		if mem == nil {
+			continue
+		}
+		d := v.memberDefaultSize(qualified, name, mem)
+		if n = capped(n + max(v.size(mem, given), d) - d); n > MaxDefaultValues {
+			break
+		}
+	}
+	return n
+}
+
+// defaultsSize returns the sum of the defaults of a struct's members: what
+// an empty object adds.
+func (v *validator) defaultsSize(qualified string, s *Struct) int {
+	key := "struct " + qualified
+	if n, ok := v.sizes[key]; ok {
+		return n
+	}
+	n := 0
+	for name, mem := range s.Members {
+		if mem != nil {
+			n = capped(n + v.memberDefaultSize(qualified, name, mem))
+		}
+	}
+	v.sizes[key] = n
+	return n
+}
+
+func (v *validator) memberDefaultSize(qualified, name string, mem *Member) int {
+	if mem.Core() || mem.Default == nil {
+		return 0
+	}
+	key := "member " + qualified + "/" + name
+	if n, ok := v.sizes[key]; ok {
+		return n
+	}
+	var raw any
+	n := 1
+	if json.Unmarshal(mem.Default, &raw) == nil {
+		n = v.size(mem, normalize(raw))
+	}
+	v.sizes[key] = n
+	return n
+}
+
+func capped(n int) int { return min(n, MaxDefaultValues+1) }
 
 func (s *Struct) membersOrNil() map[string]*Member {
 	if s == nil {

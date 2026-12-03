@@ -1,0 +1,56 @@
+{
+  "halyardManifest": 1,
+  "vocabulary": "halyard",
+  "doc": "The baseline vocabulary. Every client renders it.",
+  "structs": {
+    "field": {
+      "doc": "One labelled value of an entry.",
+      "members": {
+        "field": {
+          "type": "string",
+          "default": "",
+          "doc": "The field's key for field actions. Empty: the field cannot be edited."
+        },
+        "label": {
+          "type": "string",
+          "role": "core",
+          "doc": "The field's name for display."
+        },
+        "value": {
+          "type": "string",
+          "default": "",
+          "doc": "The value for display."
+        }
+      }
+    }
+  },
+  "blocks": {
+    "entry@1": {
+      "doc": "A plain item: its label, optional text and fields.",
+      "props": {
+        "fields": {
+          "type": "list<field>",
+          "default": [],
+          "doc": "Labelled values, in display order."
+        },
+        "text": {
+          "type": "string",
+          "default": "",
+          "doc": "Plain text shown under the label."
+        }
+      }
+    }
+  },
+  "markup": {
+    "section@1": {
+      "doc": "A heading over a range of blocks.",
+      "props": {}
+    }
+  },
+  "links": {
+    "related@1": {
+      "doc": "The two blocks are related.",
+      "props": {}
+    }
+  }
+}
