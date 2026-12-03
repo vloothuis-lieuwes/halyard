@@ -1,0 +1,116 @@
+defmodule Halyard.Core21Test do
+  use ExUnit.Case, async: true
+
+  import Plug.Test
+  import Plug.Conn
+
+  alias Halyard.{Action, Block, Class, Input, Outcome, Page, Scope, Server, Shell, Submit}
+
+  defmodule Provider do
+    @behaviour Halyard.Provider
+
+    @impl true
+    def shell(_conn), do: {:ok, %Shell{halyard: "2.1", title: "T", side: "/_side"}}
+
+    @impl true
+    def page(_conn, path, _caps), do: {:ok, %{Halyard.Core21Test.list() | path: path}}
+
+    @impl true
+    def submit(_conn, _s, _caps), do: {:ok, %Outcome{outcome: "stored"}}
+
+    @impl true
+    def topics(_conn, _path), do: {:ok, []}
+  end
+
+  def list do
+    block = %Scope{level: "block"}
+
+    %Page{
+      halyard: "2.1",
+      path: "/list",
+      title: "List",
+      position: "1",
+      side: "/s/x/_side",
+      blocks: [%Block{id: "A", type: "entry@1", class: "c"}],
+      classes: %{"c" => %Class{actions: ["close", "attach"]}},
+      actions: [
+        %Action{id: "close", label: "Close", scope: block, submit: true, many: true},
+        %Action{
+          id: "attach",
+          label: "Attach",
+          scope: block,
+          submit: true,
+          form: [%Input{name: "f", label: "File", type: "file"}]
+        }
+      ]
+    }
+  end
+
+  defp get(path), do: conn(:get, path) |> Halyard.Plug.call(Halyard.Plug.init(provider: Provider))
+
+  defp decode(conn) do
+    assert conn.status == 200
+    JSON.decode!(conn.resp_body)
+  end
+
+  test "the shell carries side only with side@1" do
+    refute Map.has_key?(get("/shell") |> decode(), "side")
+    assert get("/shell?caps=side@1") |> decode() |> Map.get("side") == "/_side"
+    assert get("/shell?caps=Bad!").status == 400
+  end
+
+  test "pages leave out what the caps do not allow" do
+    p = get("/page?path=/list") |> decode()
+    refute Map.has_key?(p, "side")
+    refute Map.has_key?(p, "actions")
+
+    p = get("/page?path=/list&caps=side@1,many@1,upload@1") |> decode()
+    assert p["side"] == "/s/x/_side"
+    assert Enum.map(p["actions"], & &1["id"]) == ["close", "attach"]
+
+    p = get("/page?path=/list&caps=many@1") |> decode()
+    assert Enum.map(p["actions"], & &1["id"]) == ["close"]
+  end
+
+  test "a stored bulk submit gets a frame for the caps" do
+    out =
+      conn(:post, "/submit", ~s({"path":"/list","action":"close","subjects":["A"]}))
+      |> put_req_header("content-type", "application/json")
+      |> Halyard.Plug.call(Halyard.Plug.init(provider: Provider))
+      |> decode()
+
+    refute Map.has_key?(out["frame"]["page"], "side")
+  end
+
+  test "check names the subject a bulk action does not apply to" do
+    assert {:ok, %Action{id: "close"}} =
+             Server.check(list(), %Submit{action: "close", subjects: ["A"]})
+
+    assert {:error, %{code: "unknown_action", subject: "A"}} =
+             Server.check(list(), %Submit{action: "attach", subjects: ["A"]})
+  end
+
+  test "check_page reports a bad side, a bad many and a bad relation source" do
+    scope = %Scope{level: "page"}
+
+    p = %{
+      list()
+      | side: "//x",
+        actions: [
+          %Action{id: "x", label: "X", scope: scope, submit: true, many: true},
+          %Action{
+            id: "r",
+            label: "R",
+            scope: scope,
+            submit: true,
+            form: [%Input{name: "p", label: "P", type: "relation", source: "/p?q=1"}]
+          }
+        ]
+    }
+
+    got = Enum.join(Server.check_page(Halyard.Catalog.baseline(), %Halyard.Caps{}, p), "\n")
+    assert got =~ "side breaks"
+    assert got =~ "not a block-level submit"
+    assert got =~ "query key q"
+  end
+end
