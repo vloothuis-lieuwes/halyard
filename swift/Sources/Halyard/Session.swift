@@ -129,7 +129,11 @@ public final class PageSession {
         case .gone:
             setGone(frame.gone ?? Problem(code: "not_found"))
         case .reload:
-            try await fetch()
+            do {
+                try await fetch()
+            } catch let e as ProblemError where StreamAnswer(status: e.status) == .gone {
+                setGone(e.problem)
+            }
         case .page(let next):
             confirmed = next
             changed()
@@ -251,7 +255,14 @@ public final class PageSession {
             problems = out.refused ?? []
             warnings = []
         }
-        if let frame { try await apply(frame) }
+        if let frame {
+            do {
+                try await apply(frame)
+            } catch where out.outcome == "stored" {
+                // The write is stored: report the outcome, not the failed reload. The stream catches up.
+                streamError = error
+            }
+        }
         // Also drops the pending change when the frame did nothing.
         changed()
         if let wanted = out.focus, gone == nil, let p = page,

@@ -150,6 +150,17 @@ public struct Input: Codable, Equatable, Sendable {
     public var required: Bool?
     public var value: JSONValue?
     public var choices: [Choice]?
+
+    public init(name: String, label: String, type: String, required: Bool? = nil, value: JSONValue? = nil,
+        choices: [Choice]? = nil)
+    {
+        self.name = name
+        self.label = label
+        self.type = type
+        self.required = required
+        self.value = value
+        self.choices = choices
+    }
 }
 
 /// One option of a choice input.

@@ -22,36 +22,52 @@ The minimum versions are iOS 17 and macOS 14. `Package.swift` is at the
 repository root, because SwiftPM needs it there for Git installs. The
 sources are in `swift/`.
 
-## 3. Build order
+## 3. Code generation
 
-1. **Runtime.** `Halyard`, passing the vectors in `spec/vectors/`.
-2. **App.** `HalyardUI` with the baseline renderers and the registry, and an
-   example iOS app against a Go demo server.
-3. **Schema.** `halyard gen -swift` (in `go/gen`), the generic renderer, and
-   a demo vocabulary in the example.
+`halyard gen -swift FILE [-swift-name NAME] MANIFEST` writes one enum per
+vocabulary, named after the vocabulary by default. It holds the embedded
+manifest and a struct per struct and type version. A type struct conforms to
+`BlockProps`, `MarkupProps`, `LinkProps`, `LensProps` or `DecorationProps`,
+and `decode(_:)` returns nil when a core member is missing or bad. Each enum
+member gets a Swift enum. Running the generator needs the `halyard` binary
+only. `Baseline.swift` in the runtime is generated the same way.
 
-## 4. Planned UI API
-
-This section applies to steps 2 and 3.
+## 4. UI
 
 ```swift
-var renderers = Renderers(vocabularies: [Demo.self])
-renderers.block(Demo.CardV1.self) { card in CardView(card) }
+var renderers = Renderers(vocabularies: [Tasks.self])
+renderers.block(Tasks.TaskV1.self) { TaskView(item: $0) }
 
 HalyardApp(server: url, renderers: renderers)
 ```
 
-- Caps come from the registry. A client claims only types it can draw.
-- A generic renderer draws any block type of a known manifest from its
-  declared props. A registered view replaces it.
-- An unknown block shows its label and actions. An unknown or invalid lens
-  shows the outline.
-- A renderer gets typed props, the id, the label, the allowed actions,
-  `perform` and `open`. It never gets the client or the token.
-- The library wraps every block and supplies the action menu, forms and
-  pending state. The wrapper is keyed by block id.
-- `halyard gen -swift` writes one `Vocabulary` type with a typed struct per
-  type version. Running it needs the `halyard` binary only.
+- `HalyardApp` loads the shell, shows its navigation in a split view and
+  opens pages in a navigation stack. `PageView` shows one page and can be
+  used on its own.
+- A `PageView` owns a `PageSession`. It watches the stream while it is on
+  screen and stops when it goes away.
+- Caps come from the registry: every block type, markup kind and link kind
+  of a registered vocabulary, plus registered lenses and decorations.
+- The generic view draws a block from its manifest: the label, `text`, the
+  other props by name, then field lists with their field actions. A
+  registered view replaces it.
+- A block whose type is not in the catalog, or whose props fail to decode,
+  shows as unsupported with its label and actions.
+- A page without a registered lens is drawn as a list: loose blocks, then a
+  section per top-level markup, nested markup as indented headers, then
+  links. A markup renderer draws only the header.
+- Every block row adds the action menu, the context menu, and a tap on the
+  first navigation action. The row is keyed by block id; transitions would
+  attach there.
+- A drop gesture's twin is a submenu or dialog of its targets. A field
+  action without a form asks for `value`, starting from the current value.
+- A renderer gets typed props, the block, its actions, `perform` and
+  `open`. It never gets the client or the token.
+- After a stored outcome with `to`, the app opens `to`. When the outcome
+  made its own page gone, `to` replaces that page in the history.
+
+The example app in `swift/Example` uses the Go demo server
+`go/cmd/halyard-demo`, which serves the `tasks` vocabulary.
 
 ## 5. Threat model
 
@@ -73,7 +89,7 @@ is untrusted.
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 sets `gone`. The UI then replaces the content with the problem. |
 | A prop with no custom view is assumed hidden. | The generic renderer shows every declared prop. The documentation says props are visible to the user. |
-| Manifest names or docs inject code through the generator (step 3). | Names are checked by the manifest grammar, Swift keywords are escaped, and strings are written as escaped literals. |
+| Manifest names or docs inject code through the generator. | Names pass the manifest grammar first. Swift keywords get backticks, and names that clash with generated or standard types are refused. Strings are escaped literals, docs are single lines, and the manifest is a raw string with enough `#` signs that its text cannot end it. |
 
 Authentication is out of scope, as in the other runtimes. The caller supplies
 a bearer token.
@@ -93,6 +109,12 @@ None changes a vector result.
   therefore counts as open at the first frame or heartbeat, 15 seconds by
   default in the Go and Elixir servers. A server that sends a comment when it
   opens the stream would remove the delay. 
+- A reload that the server answers with 403, 404 or 410 sets `gone`, as a
+  stream does. TypeScript throws. So a submit that deletes its own page
+  returns its outcome, and the app can open the outcome's `to`.
+- When the reload after a stored outcome fails, `submit` still returns the
+  outcome and sets `streamError`. TypeScript throws, which reads as a write
+  that was not sent.
 - Encoding a decoded page drops members the types do not declare.
 - Foundation merges object keys that Unicode treats as equal, and keeps the
   first of two equal keys. TypeScript and Go keep them apart and keep the
@@ -113,10 +135,7 @@ Reviewed with Jeroen on 2026-12-03.
 |---|---|
 | Where does the SwiftUI renderer live? | Here, as `HalyardUI`. Every client must render the baseline. Renderers for other vocabularies belong in `halyard-components`. |
 | Hand-written or generated block types? | Generated, by `halyard gen -swift`. |
+| Port of the demo server? | 7730. 7710 is often taken by other local servers. |
 | Registry in the first build? | Yes, with codegen and the generic renderer. |
 | Scaffolding a new Xcode project from a schema? | Left out for now. |
 | Match keys and transitions? | Out of scope. The block wrapper of section 4 is where they would attach. |
-
-Until step 3, the baseline types are written by hand in `Baseline.swift`.
-A test checks that the embedded manifest equals
-`spec/manifests/halyard.json`.

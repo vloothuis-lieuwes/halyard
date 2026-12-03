@@ -9,7 +9,7 @@ public func outline(_ page: Page) throws -> String {
                 lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(TypeName.canonical(m.kind)): \(m.name)")
                 walk(c, indent + "  ")
             } else if let b = c.block {
-                guard TypeName.same(b.type, "entry@1"), let e = Baseline.EntryV1(b.props) else {
+                guard TypeName.same(b.type, "entry@1"), let e = Baseline.EntryV1.decode(b.props) else {
                     lines.append("\(indent)- ! \(TypeName.canonical(b.type)): \(b.name)")
                     continue
                 }

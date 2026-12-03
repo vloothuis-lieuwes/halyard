@@ -4,9 +4,13 @@ import PackageDescription
 let package = Package(
     name: "Halyard",
     platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [.library(name: "Halyard", targets: ["Halyard"])],
+    products: [
+        .library(name: "Halyard", targets: ["Halyard"]),
+        .library(name: "HalyardUI", targets: ["HalyardUI"]),
+    ],
     targets: [
         .target(name: "Halyard", path: "swift/Sources/Halyard"),
-        .testTarget(name: "HalyardTests", dependencies: ["Halyard"], path: "swift/Tests/HalyardTests"),
+        .target(name: "HalyardUI", dependencies: ["Halyard"], path: "swift/Sources/HalyardUI"),
+        .testTarget(name: "HalyardTests", dependencies: ["Halyard", "HalyardUI"], path: "swift/Tests/HalyardTests"),
     ]
 )

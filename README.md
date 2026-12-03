@@ -33,7 +33,7 @@ never carry information.
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
-| `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session. |
+| `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session, and a SwiftUI renderer. An iOS example app. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
 
 ## Versions
@@ -92,20 +92,48 @@ cd go && go run ./cmd/halyard gen -ex ../lib/my_app/demo.ex -ex-module MyApp.Dem
 
 ## Swift
 
-The library `Halyard` is the client side, for iOS 17 and macOS 14 or later.
-It has no dependencies. A SwiftUI renderer is not built yet.
-`swift/DESIGN.md` describes the design and lists where it differs from
+The Swift package has two libraries, for iOS 17 and macOS 14 or later, with
+no dependencies. `Halyard` is the client: core functions, manifests, the HTTP
+client and `PageSession`. `HalyardUI` is a SwiftUI renderer with a registry.
+`swift/DESIGN.md` describes both and lists where they differ from
 TypeScript.
 
-```swift
-import Halyard
+Generate types for a vocabulary, then register it. Every type of the
+vocabulary gets a generic view drawn from the manifest. Register a view to
+replace one:
 
-let client = try HalyardClient(base: url, token: { await auth.token() })
-let session = PageSession(client: client, path: "/board")
-await session.watch()  // loads the page and keeps it fresh
+```bash
+cd go && go run ./cmd/halyard gen -swift ../MyApp/Tasks.swift tasks.json
 ```
 
-`PageSession` is observable. Show labels, details and props as plain text.
+```swift
+import HalyardUI
+
+var renderers = Renderers(vocabularies: [Tasks.self])
+renderers.block(Tasks.TaskV1.self) { TaskView(item: $0) }
+
+HalyardApp(server: url, renderers: renderers, token: { await auth.token() })
+```
+
+Show labels, details and props as plain text, with `Text(verbatim:)`. The
+generic view shows every declared prop, so a prop is never hidden from the
+user.
+
+### Example app
+
+`swift/Example` is an iOS app for the demo server in `go/cmd/halyard-demo`.
+It needs XcodeGen.
+
+```bash
+cd go && go run ./cmd/halyard-demo
+```
+
+```bash
+cd swift/Example && xcodegen generate && open HalyardExample.xcodeproj
+```
+
+The server listens on `127.0.0.1:7730` and changes a task every few seconds.
+Set `HALYARD_URL` in the scheme to use another server.
 
 ## Test
 

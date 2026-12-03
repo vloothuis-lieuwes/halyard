@@ -114,7 +114,7 @@ func vector(_ c: VectorCase) throws {
 
 @Test func baselineManifestMatchesSpec() throws {
     let spec = try Data(contentsOf: repository.appending(path: "spec/manifests/halyard.json"))
-    #expect(try JSONDecoder().decode(Manifest.self, from: spec) == Baseline.manifest)
+    #expect(JSONValue.of(try JSONDecoder().decode(Manifest.self, from: spec)).canonical == JSONValue.of(Baseline.manifest).canonical)
 }
 
 @Test func idsCompareByBytes() {
@@ -149,4 +149,21 @@ func vector(_ c: VectorCase) throws {
 @Test func streamStartMayHaveAByteOrderMark() throws {
     var parser = SSEParser()
     #expect(try parser.push("\u{FEFF}event: frame\ndata: {\"position\": \"a\"}\n\n").map(\.position) == ["a"])
+}
+
+@Test func generatedTypesDecode() throws {
+    let props: Props = [
+        "owner": .string("ann"), "tone": .string("warning"), "count": .number(3),
+        "span": .object(["start": .string("2026-01-01")]),
+        "tags": .array([.string("b"), .string("z")]),
+        "facts": .array([.object(["label": .string("L"), "value": .string("v")])]),
+    ]
+    let card = try #require(Demo.CardV1.decode(props))
+    #expect(card.owner == "ann" && card.tone == .warning && card.count == 3 && card.ratio == 0.5)
+    #expect(card.span?.start == "2026-01-01" && card.span?.end == "")
+    #expect(card.tags == [.b])
+    #expect(card.facts == [Baseline.Field(["label": .string("L"), "value": .string("v")])])
+    #expect(Demo.CardV1.decode(["tone": .string("warning")]) == nil)
+    #expect(Demo.CardV1.decode(["owner": .string("x")])?.tone == .neutral)
+    #expect(Demo.LaneV1.decode(nil)?.count == -1)
 }

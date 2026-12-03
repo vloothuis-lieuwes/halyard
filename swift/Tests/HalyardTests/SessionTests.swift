@@ -184,3 +184,49 @@ private func priority(_ p: Page?) -> String? {
     #expect(t.gone == nil)
     #expect(await still.positions == ["p1"])
 }
+
+private actor GoneOnReload: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        if fetches > 1 { throw ProblemError(status: 404, problem: Problem(code: "not_found")) }
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome {
+        var out = Outcome(outcome: "stored")
+        out.to = "/board"
+        return out
+    }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aSubmitThatDeletesItsPageReturnsItsOutcome() async throws {
+    let s = PageSession(client: GoneOnReload(), path: "/board")
+    try await s.load()
+    var delete = Action(id: "delete", label: "Delete", scope: Scope(level: "page"), submit: true)
+    delete.to = "/board"
+    let out = try await s.submit(delete)
+    #expect(out.to == "/board")
+    #expect(s.gone?.code == "not_found")
+}
+
+private actor ReloadFails: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        if fetches > 1 { throw Offline() }
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aStoredSubmitIsReportedWhenTheReloadFails() async throws {
+    let s = PageSession(client: ReloadFails(), path: "/board")
+    try await s.load()
+    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    #expect(try await s.submit(add).outcome == "stored")
+    #expect(s.streamError is Offline)
+}

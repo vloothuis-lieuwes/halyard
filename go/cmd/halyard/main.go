@@ -1,7 +1,7 @@
 // Command halyard generates code from vocabulary manifests and checks that a
 // new manifest version keeps its readers working.
 //
-//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-check] MANIFEST
+//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-swift FILE -swift-name NAME] [-check] MANIFEST
 //	halyard diff RELEASED CURRENT
 package main
 
@@ -16,7 +16,7 @@ func main() {
 }
 
 const usage = `usage:
-  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-check] MANIFEST
+  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-ex FILE -ex-module NAME] [-swift FILE -swift-name NAME] [-check] MANIFEST
   halyard diff RELEASED CURRENT
 `
 
