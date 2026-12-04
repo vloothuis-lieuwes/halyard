@@ -64,7 +64,10 @@ type Options struct {
 	Heartbeat time.Duration
 	// MaxBody caps the submit body. Zero: 1 MiB.
 	MaxBody int64
-	Logger  *slog.Logger
+	// MaxUpload caps the size of an uploaded file, for a Provider that
+	// implements Uploader. Zero: 10 MiB.
+	MaxUpload int64
+	Logger    *slog.Logger
 	// Catalog is the set of manifests the server uses, served at /catalog
 	// and /manifests. Nil: the baseline only.
 	Catalog *manifest.Catalog
@@ -101,6 +104,9 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	if o.MaxBody == 0 {
 		o.MaxBody = 1 << 20
 	}
+	if o.MaxUpload == 0 {
+		o.MaxUpload = 10 << 20
+	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
@@ -125,6 +131,13 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	mux.HandleFunc("GET /page", h.page)
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
+	if up, ok := p.(Uploader); ok {
+		auth, ok := p.(UploadAuthorizer)
+		if !ok {
+			return nil, errors.New("halyard server: an Uploader must implement UploadAuthorizer (spec 11.1)")
+		}
+		mux.Handle("POST /upload", &uploadHandler{up: up, auth: auth, max: o.MaxUpload, log: o.Logger})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, r)))
@@ -218,12 +231,16 @@ func (h *handler) fail(w http.ResponseWriter, err error) {
 }
 
 func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
+	caps, ok := h.caps(w, r)
+	if !ok {
+		return
+	}
 	s, err := h.p.Shell(r.Context())
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s)
+	writeJSON(w, http.StatusOK, halyard.CapsFallbackShell(s, caps))
 }
 
 func (h *handler) page(w http.ResponseWriter, r *http.Request) {
@@ -274,8 +291,8 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	out.Frame = halyard.FitFrame(out.Frame, caps)
 	if !caps.Has(halyard.NavCap) {
 		out = halyard.NavFallbackOutcome(out)
-		out.Frame = halyard.NavFallbackFrame(out.Frame)
 	}
+	out.Frame = halyard.CapsFallbackFrame(out.Frame, caps)
 	if out.Frame == nil && out.Outcome == halyard.Stored {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
@@ -289,10 +306,10 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// build gets a page from the provider and applies the type fallback
-// (spec/manifest.md 6). It leaves out actions of vocabulary kinds outside
-// the caps (spec 18.3) and, for a client without the nav@1 cap, applies the
-// navigation fallback (spec 10.1).
+// build gets a page from the provider, applies the type fallback
+// (spec/manifest.md 6) and then the caps fallback: it leaves out what the
+// caps do not allow, such as vocabulary action kinds (18.3), navigation
+// (10.1), side (10.2), bulk actions (6.8) and file inputs (6.5.2).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {
@@ -302,10 +319,7 @@ func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*
 		return p, err
 	}
 	p = halyard.FitKinds(p, caps)
-	if caps.Has(halyard.NavCap) {
-		return p, nil
-	}
-	return halyard.NavFallbackPage(p), nil
+	return halyard.CapsFallbackPage(p, caps), nil
 }
 
 func (h *handler) frameAfter(ctx context.Context, path string, caps manifest.Caps) *halyard.Frame {
@@ -531,10 +545,18 @@ func goneProblem(err error) *halyard.Problem {
 // (spec 7.1, rules 1 and 2). It returns the action, or a refusal. It does
 // not check preconditions: see CheckPreconditions and RequirePreconditions,
 // and compare them again in the data source's write.
+//
+// A submit with Subjects is a bulk submit (spec 6.8). Check refuses it
+// with invalid when it breaks the shape rules, and with unknown_action
+// naming the first subject the bulk action does not apply to. Authorize
+// each subject in the data source as well.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
 	if err != nil {
 		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: "The page is invalid."}
+	}
+	if len(s.Subjects) > 0 {
+		return checkBulk(r, p, s)
 	}
 	unknown := &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: s.Subject, Detail: "This action is not available."}
 	var candidates []*halyard.Action
@@ -561,4 +583,41 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		}
 	}
 	return nil, unknown
+}
+
+func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
+	if bad := bulkShape(s); bad != "" {
+		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: bad}
+	}
+	var action *halyard.Action
+	for i := range p.Actions {
+		if p.Actions[i].ID == s.Action && halyard.IsBulk(&p.Actions[i]) {
+			action = &p.Actions[i]
+		}
+	}
+	for _, id := range s.Subjects {
+		if action == nil || !slices.ContainsFunc(r.BlockActions(id), func(a *halyard.Action) bool { return a.ID == action.ID }) {
+			return nil, &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
+		}
+	}
+	return action, nil
+}
+
+// bulkShape returns why the subjects of s break the rules of spec 6.8, or
+// "" when they do not.
+func bulkShape(s *halyard.Submit) string {
+	switch {
+	case len(s.Subjects) > halyard.MaxSubjects:
+		return "Too many subjects."
+	case s.Subject != "" || s.Target != "" || s.Field != "" || len(s.Preconditions) > 0:
+		return "Subjects go without subject, target, field and preconditions."
+	}
+	seen := make(map[string]bool, len(s.Subjects))
+	for _, id := range s.Subjects {
+		if id == "" || seen[id] {
+			return "Subjects must be distinct block ids."
+		}
+		seen[id] = true
+	}
+	return ""
 }

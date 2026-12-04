@@ -117,3 +117,4 @@ extension Resolver {
         return .success(filled + (filled.contains("?") ? "&" : "?") + pairs.joined(separator: "&"))
     }
 }
+

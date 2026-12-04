@@ -53,7 +53,10 @@ defmodule Halyard.Optimistic do
   block's type is unknown, or the change does not apply to the page.
   """
   @spec optimistic(Page.t(), Submit.t(), types()) :: {:ok, Page.t()} | :error
-  def optimistic(%Page{} = p, %Submit{} = s, types \\ nil) do
+  def optimistic(p, s, types \\ nil)
+  def optimistic(%Page{}, %Submit{subjects: [_ | _]}, _types), do: :error
+
+  def optimistic(%Page{} = p, %Submit{} = s, types) do
     case Enum.find(p.actions, &(&1.id == s.action)) do
       %Action{kind: "submit", optimistic: "move"} -> move(p, s.subject, s.target)
       %Action{kind: "submit", optimistic: "set"} = a -> optimistic_set(p, a, s, prop_types(types))

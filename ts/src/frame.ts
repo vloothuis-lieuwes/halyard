@@ -142,11 +142,11 @@ export interface OptimisticOptions {
  * Returns the page with the optimistic change of submit s (spec 6.7), or null
  * when the action has no known kind, the subject block's type is unknown to
  * `types`, or the change does not apply. Kinds other than `move` and `set`
- * are looked up in `kinds`.
+ * are looked up in `kinds`. A bulk submit has no optimistic change (spec 6.8).
  */
 export function optimistic(page: Page, s: Submit, opts: OptimisticOptions = {}): Page | null {
   const a = page.actions?.find((x) => x.id === s.action && x.kind === "submit");
-  if (!a?.optimistic) return null;
+  if (!a?.optimistic || s.subjects?.length) return null;
   switch (a.optimistic) {
     case "move":
       try {

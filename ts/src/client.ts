@@ -2,6 +2,7 @@ import { formatCaps } from "./caps.js";
 import type { Manifest, TypeRef } from "./manifest.js";
 import { readFrames, streamStatus } from "./sse.js";
 import type { Frame, Outcome, Page, Problem, Shell, Submit } from "./types.js";
+import { UPLOAD_HEADER, UPLOAD_PART } from "./upload.js";
 
 /** Options for {@link HalyardClient}. */
 export interface ClientOptions {
@@ -76,9 +77,29 @@ export class HalyardClient {
     return (await res.json()) as T;
   }
 
-  /** Fetches the shell. */
+  /** Fetches the shell. The caps decide whether it carries `side` (spec 10.2). */
   shell(signal?: AbortSignal): Promise<Shell> {
-    return this.json("/shell", { headers: this.headers("application/json"), signal: signal ?? null });
+    const q = this.query({}).toString();
+    return this.json(q ? `/shell?${q}` : "/shell", { headers: this.headers("application/json"), signal: signal ?? null });
+  }
+
+  /**
+   * Uploads one file for a `file` input (spec 11.1) and returns its upload
+   * id, the value to submit. Sends the `Halyard-Upload: 1` header, so a
+   * browser makes a CORS preflight. Throws {@link ProblemError} when the
+   * server refuses, for example 413 for a file that is too large.
+   */
+  async upload(file: Blob, name?: string, signal?: AbortSignal): Promise<string> {
+    const body = new FormData();
+    if (name === undefined) body.append(UPLOAD_PART, file);
+    else body.append(UPLOAD_PART, file, name);
+    const headers = this.headers("application/json");
+    headers[UPLOAD_HEADER] = "1";
+    const res = await this.fetch(`${this.base}/upload`, { method: "POST", headers, body, signal: signal ?? null });
+    if (!res.ok) return this.fail(res);
+    const up = (await res.json()) as { id?: unknown };
+    if (typeof up.id !== "string" || up.id === "") throw new Error("halyard client: upload answer has no id");
+    return up.id;
   }
 
   /** Fetches the catalog: every type the server knows (spec 18.1). */

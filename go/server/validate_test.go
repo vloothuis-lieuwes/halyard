@@ -72,6 +72,14 @@ func TestCheckPage(t *testing.T) {
 		{"vocabulary kind not in catalog", full, acting(halyard.Action{ID: "s", Kind: "share@1", Scope: halyard.Scope{Level: "page"}}), `action "share@1" is not in the catalog`},
 		{"vocabulary kind with key", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Key: "Enter", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), "key does not apply"},
 		{"vocabulary kind with to", full, acting(halyard.Action{ID: "s", Kind: "permission@1", To: "/x", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `to does not belong to kind "permission@1"`},
+		{"bad side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "//x"}, "side breaks"},
+		{"good side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "/_side"}, ""},
+		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Many: true}), "not a block-level submit"},
+		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
+		{"relation without source", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation"}}}), "a source a client ignores"},
+		{"relation source with q", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?q=x"}}}), "query key q"},
+		{"many on a bulk action", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "block"}, Many: true}), ""},
+		{"many on an open action", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: "block"}, Many: true}), `many does not belong to kind "open"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

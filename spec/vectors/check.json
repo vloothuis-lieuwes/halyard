@@ -1,0 +1,7237 @@
+{
+  "name": "check",
+  "description": "Re-resolving a submit on the server, with bulk subjects (spec 7.1, 6.8).",
+  "cases": [
+    {
+      "name": "one subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subject": "A"
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "a bulk action for one subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subject": "B"
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "subjects",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          "B"
+        ]
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "subjects with values",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "tag",
+        "subjects": [
+          "B",
+          "A"
+        ],
+        "values": {
+          "tag": "x"
+        }
+      },
+      "expect": {
+        "action": "tag"
+      }
+    },
+    {
+      "name": "one subject in subjects",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "a subject outside the scope is named",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          "C"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "C"
+      }
+    },
+    {
+      "name": "an unknown subject is named",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          "Z"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "Z"
+      }
+    },
+    {
+      "name": "a markup id is not a block",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "lane:all"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "lane:all"
+      }
+    },
+    {
+      "name": "an action without many",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "archive",
+        "subjects": [
+          "A",
+          "B"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "a navigation action is not a bulk action",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "peek",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "many on a page action has no effect",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "export",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "many on a field action has no effect",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "prio",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "an unknown action",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "nope",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "duplicates are invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          "B",
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "an empty id is invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          ""
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "subjects and subject are invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subject": "A",
+        "subjects": [
+          "B"
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "subjects and field are invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "field": "priority",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "subjects and target are invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "target": "lane:all",
+        "subjects": [
+          "A"
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "subjects and preconditions are invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A"
+        ],
+        "preconditions": {
+          "status": "s1"
+        }
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "more than 500 is invalid",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "b0",
+          "b1",
+          "b2",
+          "b3",
+          "b4",
+          "b5",
+          "b6",
+          "b7",
+          "b8",
+          "b9",
+          "b10",
+          "b11",
+          "b12",
+          "b13",
+          "b14",
+          "b15",
+          "b16",
+          "b17",
+          "b18",
+          "b19",
+          "b20",
+          "b21",
+          "b22",
+          "b23",
+          "b24",
+          "b25",
+          "b26",
+          "b27",
+          "b28",
+          "b29",
+          "b30",
+          "b31",
+          "b32",
+          "b33",
+          "b34",
+          "b35",
+          "b36",
+          "b37",
+          "b38",
+          "b39",
+          "b40",
+          "b41",
+          "b42",
+          "b43",
+          "b44",
+          "b45",
+          "b46",
+          "b47",
+          "b48",
+          "b49",
+          "b50",
+          "b51",
+          "b52",
+          "b53",
+          "b54",
+          "b55",
+          "b56",
+          "b57",
+          "b58",
+          "b59",
+          "b60",
+          "b61",
+          "b62",
+          "b63",
+          "b64",
+          "b65",
+          "b66",
+          "b67",
+          "b68",
+          "b69",
+          "b70",
+          "b71",
+          "b72",
+          "b73",
+          "b74",
+          "b75",
+          "b76",
+          "b77",
+          "b78",
+          "b79",
+          "b80",
+          "b81",
+          "b82",
+          "b83",
+          "b84",
+          "b85",
+          "b86",
+          "b87",
+          "b88",
+          "b89",
+          "b90",
+          "b91",
+          "b92",
+          "b93",
+          "b94",
+          "b95",
+          "b96",
+          "b97",
+          "b98",
+          "b99",
+          "b100",
+          "b101",
+          "b102",
+          "b103",
+          "b104",
+          "b105",
+          "b106",
+          "b107",
+          "b108",
+          "b109",
+          "b110",
+          "b111",
+          "b112",
+          "b113",
+          "b114",
+          "b115",
+          "b116",
+          "b117",
+          "b118",
+          "b119",
+          "b120",
+          "b121",
+          "b122",
+          "b123",
+          "b124",
+          "b125",
+          "b126",
+          "b127",
+          "b128",
+          "b129",
+          "b130",
+          "b131",
+          "b132",
+          "b133",
+          "b134",
+          "b135",
+          "b136",
+          "b137",
+          "b138",
+          "b139",
+          "b140",
+          "b141",
+          "b142",
+          "b143",
+          "b144",
+          "b145",
+          "b146",
+          "b147",
+          "b148",
+          "b149",
+          "b150",
+          "b151",
+          "b152",
+          "b153",
+          "b154",
+          "b155",
+          "b156",
+          "b157",
+          "b158",
+          "b159",
+          "b160",
+          "b161",
+          "b162",
+          "b163",
+          "b164",
+          "b165",
+          "b166",
+          "b167",
+          "b168",
+          "b169",
+          "b170",
+          "b171",
+          "b172",
+          "b173",
+          "b174",
+          "b175",
+          "b176",
+          "b177",
+          "b178",
+          "b179",
+          "b180",
+          "b181",
+          "b182",
+          "b183",
+          "b184",
+          "b185",
+          "b186",
+          "b187",
+          "b188",
+          "b189",
+          "b190",
+          "b191",
+          "b192",
+          "b193",
+          "b194",
+          "b195",
+          "b196",
+          "b197",
+          "b198",
+          "b199",
+          "b200",
+          "b201",
+          "b202",
+          "b203",
+          "b204",
+          "b205",
+          "b206",
+          "b207",
+          "b208",
+          "b209",
+          "b210",
+          "b211",
+          "b212",
+          "b213",
+          "b214",
+          "b215",
+          "b216",
+          "b217",
+          "b218",
+          "b219",
+          "b220",
+          "b221",
+          "b222",
+          "b223",
+          "b224",
+          "b225",
+          "b226",
+          "b227",
+          "b228",
+          "b229",
+          "b230",
+          "b231",
+          "b232",
+          "b233",
+          "b234",
+          "b235",
+          "b236",
+          "b237",
+          "b238",
+          "b239",
+          "b240",
+          "b241",
+          "b242",
+          "b243",
+          "b244",
+          "b245",
+          "b246",
+          "b247",
+          "b248",
+          "b249",
+          "b250",
+          "b251",
+          "b252",
+          "b253",
+          "b254",
+          "b255",
+          "b256",
+          "b257",
+          "b258",
+          "b259",
+          "b260",
+          "b261",
+          "b262",
+          "b263",
+          "b264",
+          "b265",
+          "b266",
+          "b267",
+          "b268",
+          "b269",
+          "b270",
+          "b271",
+          "b272",
+          "b273",
+          "b274",
+          "b275",
+          "b276",
+          "b277",
+          "b278",
+          "b279",
+          "b280",
+          "b281",
+          "b282",
+          "b283",
+          "b284",
+          "b285",
+          "b286",
+          "b287",
+          "b288",
+          "b289",
+          "b290",
+          "b291",
+          "b292",
+          "b293",
+          "b294",
+          "b295",
+          "b296",
+          "b297",
+          "b298",
+          "b299",
+          "b300",
+          "b301",
+          "b302",
+          "b303",
+          "b304",
+          "b305",
+          "b306",
+          "b307",
+          "b308",
+          "b309",
+          "b310",
+          "b311",
+          "b312",
+          "b313",
+          "b314",
+          "b315",
+          "b316",
+          "b317",
+          "b318",
+          "b319",
+          "b320",
+          "b321",
+          "b322",
+          "b323",
+          "b324",
+          "b325",
+          "b326",
+          "b327",
+          "b328",
+          "b329",
+          "b330",
+          "b331",
+          "b332",
+          "b333",
+          "b334",
+          "b335",
+          "b336",
+          "b337",
+          "b338",
+          "b339",
+          "b340",
+          "b341",
+          "b342",
+          "b343",
+          "b344",
+          "b345",
+          "b346",
+          "b347",
+          "b348",
+          "b349",
+          "b350",
+          "b351",
+          "b352",
+          "b353",
+          "b354",
+          "b355",
+          "b356",
+          "b357",
+          "b358",
+          "b359",
+          "b360",
+          "b361",
+          "b362",
+          "b363",
+          "b364",
+          "b365",
+          "b366",
+          "b367",
+          "b368",
+          "b369",
+          "b370",
+          "b371",
+          "b372",
+          "b373",
+          "b374",
+          "b375",
+          "b376",
+          "b377",
+          "b378",
+          "b379",
+          "b380",
+          "b381",
+          "b382",
+          "b383",
+          "b384",
+          "b385",
+          "b386",
+          "b387",
+          "b388",
+          "b389",
+          "b390",
+          "b391",
+          "b392",
+          "b393",
+          "b394",
+          "b395",
+          "b396",
+          "b397",
+          "b398",
+          "b399",
+          "b400",
+          "b401",
+          "b402",
+          "b403",
+          "b404",
+          "b405",
+          "b406",
+          "b407",
+          "b408",
+          "b409",
+          "b410",
+          "b411",
+          "b412",
+          "b413",
+          "b414",
+          "b415",
+          "b416",
+          "b417",
+          "b418",
+          "b419",
+          "b420",
+          "b421",
+          "b422",
+          "b423",
+          "b424",
+          "b425",
+          "b426",
+          "b427",
+          "b428",
+          "b429",
+          "b430",
+          "b431",
+          "b432",
+          "b433",
+          "b434",
+          "b435",
+          "b436",
+          "b437",
+          "b438",
+          "b439",
+          "b440",
+          "b441",
+          "b442",
+          "b443",
+          "b444",
+          "b445",
+          "b446",
+          "b447",
+          "b448",
+          "b449",
+          "b450",
+          "b451",
+          "b452",
+          "b453",
+          "b454",
+          "b455",
+          "b456",
+          "b457",
+          "b458",
+          "b459",
+          "b460",
+          "b461",
+          "b462",
+          "b463",
+          "b464",
+          "b465",
+          "b466",
+          "b467",
+          "b468",
+          "b469",
+          "b470",
+          "b471",
+          "b472",
+          "b473",
+          "b474",
+          "b475",
+          "b476",
+          "b477",
+          "b478",
+          "b479",
+          "b480",
+          "b481",
+          "b482",
+          "b483",
+          "b484",
+          "b485",
+          "b486",
+          "b487",
+          "b488",
+          "b489",
+          "b490",
+          "b491",
+          "b492",
+          "b493",
+          "b494",
+          "b495",
+          "b496",
+          "b497",
+          "b498",
+          "b499",
+          "b500"
+        ]
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "500 is allowed",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/big",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "b0",
+            "type": "entry@1",
+            "label": "B0",
+            "class": "c1"
+          },
+          {
+            "id": "b1",
+            "type": "entry@1",
+            "label": "B1",
+            "class": "c1"
+          },
+          {
+            "id": "b2",
+            "type": "entry@1",
+            "label": "B2",
+            "class": "c1"
+          },
+          {
+            "id": "b3",
+            "type": "entry@1",
+            "label": "B3",
+            "class": "c1"
+          },
+          {
+            "id": "b4",
+            "type": "entry@1",
+            "label": "B4",
+            "class": "c1"
+          },
+          {
+            "id": "b5",
+            "type": "entry@1",
+            "label": "B5",
+            "class": "c1"
+          },
+          {
+            "id": "b6",
+            "type": "entry@1",
+            "label": "B6",
+            "class": "c1"
+          },
+          {
+            "id": "b7",
+            "type": "entry@1",
+            "label": "B7",
+            "class": "c1"
+          },
+          {
+            "id": "b8",
+            "type": "entry@1",
+            "label": "B8",
+            "class": "c1"
+          },
+          {
+            "id": "b9",
+            "type": "entry@1",
+            "label": "B9",
+            "class": "c1"
+          },
+          {
+            "id": "b10",
+            "type": "entry@1",
+            "label": "B10",
+            "class": "c1"
+          },
+          {
+            "id": "b11",
+            "type": "entry@1",
+            "label": "B11",
+            "class": "c1"
+          },
+          {
+            "id": "b12",
+            "type": "entry@1",
+            "label": "B12",
+            "class": "c1"
+          },
+          {
+            "id": "b13",
+            "type": "entry@1",
+            "label": "B13",
+            "class": "c1"
+          },
+          {
+            "id": "b14",
+            "type": "entry@1",
+            "label": "B14",
+            "class": "c1"
+          },
+          {
+            "id": "b15",
+            "type": "entry@1",
+            "label": "B15",
+            "class": "c1"
+          },
+          {
+            "id": "b16",
+            "type": "entry@1",
+            "label": "B16",
+            "class": "c1"
+          },
+          {
+            "id": "b17",
+            "type": "entry@1",
+            "label": "B17",
+            "class": "c1"
+          },
+          {
+            "id": "b18",
+            "type": "entry@1",
+            "label": "B18",
+            "class": "c1"
+          },
+          {
+            "id": "b19",
+            "type": "entry@1",
+            "label": "B19",
+            "class": "c1"
+          },
+          {
+            "id": "b20",
+            "type": "entry@1",
+            "label": "B20",
+            "class": "c1"
+          },
+          {
+            "id": "b21",
+            "type": "entry@1",
+            "label": "B21",
+            "class": "c1"
+          },
+          {
+            "id": "b22",
+            "type": "entry@1",
+            "label": "B22",
+            "class": "c1"
+          },
+          {
+            "id": "b23",
+            "type": "entry@1",
+            "label": "B23",
+            "class": "c1"
+          },
+          {
+            "id": "b24",
+            "type": "entry@1",
+            "label": "B24",
+            "class": "c1"
+          },
+          {
+            "id": "b25",
+            "type": "entry@1",
+            "label": "B25",
+            "class": "c1"
+          },
+          {
+            "id": "b26",
+            "type": "entry@1",
+            "label": "B26",
+            "class": "c1"
+          },
+          {
+            "id": "b27",
+            "type": "entry@1",
+            "label": "B27",
+            "class": "c1"
+          },
+          {
+            "id": "b28",
+            "type": "entry@1",
+            "label": "B28",
+            "class": "c1"
+          },
+          {
+            "id": "b29",
+            "type": "entry@1",
+            "label": "B29",
+            "class": "c1"
+          },
+          {
+            "id": "b30",
+            "type": "entry@1",
+            "label": "B30",
+            "class": "c1"
+          },
+          {
+            "id": "b31",
+            "type": "entry@1",
+            "label": "B31",
+            "class": "c1"
+          },
+          {
+            "id": "b32",
+            "type": "entry@1",
+            "label": "B32",
+            "class": "c1"
+          },
+          {
+            "id": "b33",
+            "type": "entry@1",
+            "label": "B33",
+            "class": "c1"
+          },
+          {
+            "id": "b34",
+            "type": "entry@1",
+            "label": "B34",
+            "class": "c1"
+          },
+          {
+            "id": "b35",
+            "type": "entry@1",
+            "label": "B35",
+            "class": "c1"
+          },
+          {
+            "id": "b36",
+            "type": "entry@1",
+            "label": "B36",
+            "class": "c1"
+          },
+          {
+            "id": "b37",
+            "type": "entry@1",
+            "label": "B37",
+            "class": "c1"
+          },
+          {
+            "id": "b38",
+            "type": "entry@1",
+            "label": "B38",
+            "class": "c1"
+          },
+          {
+            "id": "b39",
+            "type": "entry@1",
+            "label": "B39",
+            "class": "c1"
+          },
+          {
+            "id": "b40",
+            "type": "entry@1",
+            "label": "B40",
+            "class": "c1"
+          },
+          {
+            "id": "b41",
+            "type": "entry@1",
+            "label": "B41",
+            "class": "c1"
+          },
+          {
+            "id": "b42",
+            "type": "entry@1",
+            "label": "B42",
+            "class": "c1"
+          },
+          {
+            "id": "b43",
+            "type": "entry@1",
+            "label": "B43",
+            "class": "c1"
+          },
+          {
+            "id": "b44",
+            "type": "entry@1",
+            "label": "B44",
+            "class": "c1"
+          },
+          {
+            "id": "b45",
+            "type": "entry@1",
+            "label": "B45",
+            "class": "c1"
+          },
+          {
+            "id": "b46",
+            "type": "entry@1",
+            "label": "B46",
+            "class": "c1"
+          },
+          {
+            "id": "b47",
+            "type": "entry@1",
+            "label": "B47",
+            "class": "c1"
+          },
+          {
+            "id": "b48",
+            "type": "entry@1",
+            "label": "B48",
+            "class": "c1"
+          },
+          {
+            "id": "b49",
+            "type": "entry@1",
+            "label": "B49",
+            "class": "c1"
+          },
+          {
+            "id": "b50",
+            "type": "entry@1",
+            "label": "B50",
+            "class": "c1"
+          },
+          {
+            "id": "b51",
+            "type": "entry@1",
+            "label": "B51",
+            "class": "c1"
+          },
+          {
+            "id": "b52",
+            "type": "entry@1",
+            "label": "B52",
+            "class": "c1"
+          },
+          {
+            "id": "b53",
+            "type": "entry@1",
+            "label": "B53",
+            "class": "c1"
+          },
+          {
+            "id": "b54",
+            "type": "entry@1",
+            "label": "B54",
+            "class": "c1"
+          },
+          {
+            "id": "b55",
+            "type": "entry@1",
+            "label": "B55",
+            "class": "c1"
+          },
+          {
+            "id": "b56",
+            "type": "entry@1",
+            "label": "B56",
+            "class": "c1"
+          },
+          {
+            "id": "b57",
+            "type": "entry@1",
+            "label": "B57",
+            "class": "c1"
+          },
+          {
+            "id": "b58",
+            "type": "entry@1",
+            "label": "B58",
+            "class": "c1"
+          },
+          {
+            "id": "b59",
+            "type": "entry@1",
+            "label": "B59",
+            "class": "c1"
+          },
+          {
+            "id": "b60",
+            "type": "entry@1",
+            "label": "B60",
+            "class": "c1"
+          },
+          {
+            "id": "b61",
+            "type": "entry@1",
+            "label": "B61",
+            "class": "c1"
+          },
+          {
+            "id": "b62",
+            "type": "entry@1",
+            "label": "B62",
+            "class": "c1"
+          },
+          {
+            "id": "b63",
+            "type": "entry@1",
+            "label": "B63",
+            "class": "c1"
+          },
+          {
+            "id": "b64",
+            "type": "entry@1",
+            "label": "B64",
+            "class": "c1"
+          },
+          {
+            "id": "b65",
+            "type": "entry@1",
+            "label": "B65",
+            "class": "c1"
+          },
+          {
+            "id": "b66",
+            "type": "entry@1",
+            "label": "B66",
+            "class": "c1"
+          },
+          {
+            "id": "b67",
+            "type": "entry@1",
+            "label": "B67",
+            "class": "c1"
+          },
+          {
+            "id": "b68",
+            "type": "entry@1",
+            "label": "B68",
+            "class": "c1"
+          },
+          {
+            "id": "b69",
+            "type": "entry@1",
+            "label": "B69",
+            "class": "c1"
+          },
+          {
+            "id": "b70",
+            "type": "entry@1",
+            "label": "B70",
+            "class": "c1"
+          },
+          {
+            "id": "b71",
+            "type": "entry@1",
+            "label": "B71",
+            "class": "c1"
+          },
+          {
+            "id": "b72",
+            "type": "entry@1",
+            "label": "B72",
+            "class": "c1"
+          },
+          {
+            "id": "b73",
+            "type": "entry@1",
+            "label": "B73",
+            "class": "c1"
+          },
+          {
+            "id": "b74",
+            "type": "entry@1",
+            "label": "B74",
+            "class": "c1"
+          },
+          {
+            "id": "b75",
+            "type": "entry@1",
+            "label": "B75",
+            "class": "c1"
+          },
+          {
+            "id": "b76",
+            "type": "entry@1",
+            "label": "B76",
+            "class": "c1"
+          },
+          {
+            "id": "b77",
+            "type": "entry@1",
+            "label": "B77",
+            "class": "c1"
+          },
+          {
+            "id": "b78",
+            "type": "entry@1",
+            "label": "B78",
+            "class": "c1"
+          },
+          {
+            "id": "b79",
+            "type": "entry@1",
+            "label": "B79",
+            "class": "c1"
+          },
+          {
+            "id": "b80",
+            "type": "entry@1",
+            "label": "B80",
+            "class": "c1"
+          },
+          {
+            "id": "b81",
+            "type": "entry@1",
+            "label": "B81",
+            "class": "c1"
+          },
+          {
+            "id": "b82",
+            "type": "entry@1",
+            "label": "B82",
+            "class": "c1"
+          },
+          {
+            "id": "b83",
+            "type": "entry@1",
+            "label": "B83",
+            "class": "c1"
+          },
+          {
+            "id": "b84",
+            "type": "entry@1",
+            "label": "B84",
+            "class": "c1"
+          },
+          {
+            "id": "b85",
+            "type": "entry@1",
+            "label": "B85",
+            "class": "c1"
+          },
+          {
+            "id": "b86",
+            "type": "entry@1",
+            "label": "B86",
+            "class": "c1"
+          },
+          {
+            "id": "b87",
+            "type": "entry@1",
+            "label": "B87",
+            "class": "c1"
+          },
+          {
+            "id": "b88",
+            "type": "entry@1",
+            "label": "B88",
+            "class": "c1"
+          },
+          {
+            "id": "b89",
+            "type": "entry@1",
+            "label": "B89",
+            "class": "c1"
+          },
+          {
+            "id": "b90",
+            "type": "entry@1",
+            "label": "B90",
+            "class": "c1"
+          },
+          {
+            "id": "b91",
+            "type": "entry@1",
+            "label": "B91",
+            "class": "c1"
+          },
+          {
+            "id": "b92",
+            "type": "entry@1",
+            "label": "B92",
+            "class": "c1"
+          },
+          {
+            "id": "b93",
+            "type": "entry@1",
+            "label": "B93",
+            "class": "c1"
+          },
+          {
+            "id": "b94",
+            "type": "entry@1",
+            "label": "B94",
+            "class": "c1"
+          },
+          {
+            "id": "b95",
+            "type": "entry@1",
+            "label": "B95",
+            "class": "c1"
+          },
+          {
+            "id": "b96",
+            "type": "entry@1",
+            "label": "B96",
+            "class": "c1"
+          },
+          {
+            "id": "b97",
+            "type": "entry@1",
+            "label": "B97",
+            "class": "c1"
+          },
+          {
+            "id": "b98",
+            "type": "entry@1",
+            "label": "B98",
+            "class": "c1"
+          },
+          {
+            "id": "b99",
+            "type": "entry@1",
+            "label": "B99",
+            "class": "c1"
+          },
+          {
+            "id": "b100",
+            "type": "entry@1",
+            "label": "B100",
+            "class": "c1"
+          },
+          {
+            "id": "b101",
+            "type": "entry@1",
+            "label": "B101",
+            "class": "c1"
+          },
+          {
+            "id": "b102",
+            "type": "entry@1",
+            "label": "B102",
+            "class": "c1"
+          },
+          {
+            "id": "b103",
+            "type": "entry@1",
+            "label": "B103",
+            "class": "c1"
+          },
+          {
+            "id": "b104",
+            "type": "entry@1",
+            "label": "B104",
+            "class": "c1"
+          },
+          {
+            "id": "b105",
+            "type": "entry@1",
+            "label": "B105",
+            "class": "c1"
+          },
+          {
+            "id": "b106",
+            "type": "entry@1",
+            "label": "B106",
+            "class": "c1"
+          },
+          {
+            "id": "b107",
+            "type": "entry@1",
+            "label": "B107",
+            "class": "c1"
+          },
+          {
+            "id": "b108",
+            "type": "entry@1",
+            "label": "B108",
+            "class": "c1"
+          },
+          {
+            "id": "b109",
+            "type": "entry@1",
+            "label": "B109",
+            "class": "c1"
+          },
+          {
+            "id": "b110",
+            "type": "entry@1",
+            "label": "B110",
+            "class": "c1"
+          },
+          {
+            "id": "b111",
+            "type": "entry@1",
+            "label": "B111",
+            "class": "c1"
+          },
+          {
+            "id": "b112",
+            "type": "entry@1",
+            "label": "B112",
+            "class": "c1"
+          },
+          {
+            "id": "b113",
+            "type": "entry@1",
+            "label": "B113",
+            "class": "c1"
+          },
+          {
+            "id": "b114",
+            "type": "entry@1",
+            "label": "B114",
+            "class": "c1"
+          },
+          {
+            "id": "b115",
+            "type": "entry@1",
+            "label": "B115",
+            "class": "c1"
+          },
+          {
+            "id": "b116",
+            "type": "entry@1",
+            "label": "B116",
+            "class": "c1"
+          },
+          {
+            "id": "b117",
+            "type": "entry@1",
+            "label": "B117",
+            "class": "c1"
+          },
+          {
+            "id": "b118",
+            "type": "entry@1",
+            "label": "B118",
+            "class": "c1"
+          },
+          {
+            "id": "b119",
+            "type": "entry@1",
+            "label": "B119",
+            "class": "c1"
+          },
+          {
+            "id": "b120",
+            "type": "entry@1",
+            "label": "B120",
+            "class": "c1"
+          },
+          {
+            "id": "b121",
+            "type": "entry@1",
+            "label": "B121",
+            "class": "c1"
+          },
+          {
+            "id": "b122",
+            "type": "entry@1",
+            "label": "B122",
+            "class": "c1"
+          },
+          {
+            "id": "b123",
+            "type": "entry@1",
+            "label": "B123",
+            "class": "c1"
+          },
+          {
+            "id": "b124",
+            "type": "entry@1",
+            "label": "B124",
+            "class": "c1"
+          },
+          {
+            "id": "b125",
+            "type": "entry@1",
+            "label": "B125",
+            "class": "c1"
+          },
+          {
+            "id": "b126",
+            "type": "entry@1",
+            "label": "B126",
+            "class": "c1"
+          },
+          {
+            "id": "b127",
+            "type": "entry@1",
+            "label": "B127",
+            "class": "c1"
+          },
+          {
+            "id": "b128",
+            "type": "entry@1",
+            "label": "B128",
+            "class": "c1"
+          },
+          {
+            "id": "b129",
+            "type": "entry@1",
+            "label": "B129",
+            "class": "c1"
+          },
+          {
+            "id": "b130",
+            "type": "entry@1",
+            "label": "B130",
+            "class": "c1"
+          },
+          {
+            "id": "b131",
+            "type": "entry@1",
+            "label": "B131",
+            "class": "c1"
+          },
+          {
+            "id": "b132",
+            "type": "entry@1",
+            "label": "B132",
+            "class": "c1"
+          },
+          {
+            "id": "b133",
+            "type": "entry@1",
+            "label": "B133",
+            "class": "c1"
+          },
+          {
+            "id": "b134",
+            "type": "entry@1",
+            "label": "B134",
+            "class": "c1"
+          },
+          {
+            "id": "b135",
+            "type": "entry@1",
+            "label": "B135",
+            "class": "c1"
+          },
+          {
+            "id": "b136",
+            "type": "entry@1",
+            "label": "B136",
+            "class": "c1"
+          },
+          {
+            "id": "b137",
+            "type": "entry@1",
+            "label": "B137",
+            "class": "c1"
+          },
+          {
+            "id": "b138",
+            "type": "entry@1",
+            "label": "B138",
+            "class": "c1"
+          },
+          {
+            "id": "b139",
+            "type": "entry@1",
+            "label": "B139",
+            "class": "c1"
+          },
+          {
+            "id": "b140",
+            "type": "entry@1",
+            "label": "B140",
+            "class": "c1"
+          },
+          {
+            "id": "b141",
+            "type": "entry@1",
+            "label": "B141",
+            "class": "c1"
+          },
+          {
+            "id": "b142",
+            "type": "entry@1",
+            "label": "B142",
+            "class": "c1"
+          },
+          {
+            "id": "b143",
+            "type": "entry@1",
+            "label": "B143",
+            "class": "c1"
+          },
+          {
+            "id": "b144",
+            "type": "entry@1",
+            "label": "B144",
+            "class": "c1"
+          },
+          {
+            "id": "b145",
+            "type": "entry@1",
+            "label": "B145",
+            "class": "c1"
+          },
+          {
+            "id": "b146",
+            "type": "entry@1",
+            "label": "B146",
+            "class": "c1"
+          },
+          {
+            "id": "b147",
+            "type": "entry@1",
+            "label": "B147",
+            "class": "c1"
+          },
+          {
+            "id": "b148",
+            "type": "entry@1",
+            "label": "B148",
+            "class": "c1"
+          },
+          {
+            "id": "b149",
+            "type": "entry@1",
+            "label": "B149",
+            "class": "c1"
+          },
+          {
+            "id": "b150",
+            "type": "entry@1",
+            "label": "B150",
+            "class": "c1"
+          },
+          {
+            "id": "b151",
+            "type": "entry@1",
+            "label": "B151",
+            "class": "c1"
+          },
+          {
+            "id": "b152",
+            "type": "entry@1",
+            "label": "B152",
+            "class": "c1"
+          },
+          {
+            "id": "b153",
+            "type": "entry@1",
+            "label": "B153",
+            "class": "c1"
+          },
+          {
+            "id": "b154",
+            "type": "entry@1",
+            "label": "B154",
+            "class": "c1"
+          },
+          {
+            "id": "b155",
+            "type": "entry@1",
+            "label": "B155",
+            "class": "c1"
+          },
+          {
+            "id": "b156",
+            "type": "entry@1",
+            "label": "B156",
+            "class": "c1"
+          },
+          {
+            "id": "b157",
+            "type": "entry@1",
+            "label": "B157",
+            "class": "c1"
+          },
+          {
+            "id": "b158",
+            "type": "entry@1",
+            "label": "B158",
+            "class": "c1"
+          },
+          {
+            "id": "b159",
+            "type": "entry@1",
+            "label": "B159",
+            "class": "c1"
+          },
+          {
+            "id": "b160",
+            "type": "entry@1",
+            "label": "B160",
+            "class": "c1"
+          },
+          {
+            "id": "b161",
+            "type": "entry@1",
+            "label": "B161",
+            "class": "c1"
+          },
+          {
+            "id": "b162",
+            "type": "entry@1",
+            "label": "B162",
+            "class": "c1"
+          },
+          {
+            "id": "b163",
+            "type": "entry@1",
+            "label": "B163",
+            "class": "c1"
+          },
+          {
+            "id": "b164",
+            "type": "entry@1",
+            "label": "B164",
+            "class": "c1"
+          },
+          {
+            "id": "b165",
+            "type": "entry@1",
+            "label": "B165",
+            "class": "c1"
+          },
+          {
+            "id": "b166",
+            "type": "entry@1",
+            "label": "B166",
+            "class": "c1"
+          },
+          {
+            "id": "b167",
+            "type": "entry@1",
+            "label": "B167",
+            "class": "c1"
+          },
+          {
+            "id": "b168",
+            "type": "entry@1",
+            "label": "B168",
+            "class": "c1"
+          },
+          {
+            "id": "b169",
+            "type": "entry@1",
+            "label": "B169",
+            "class": "c1"
+          },
+          {
+            "id": "b170",
+            "type": "entry@1",
+            "label": "B170",
+            "class": "c1"
+          },
+          {
+            "id": "b171",
+            "type": "entry@1",
+            "label": "B171",
+            "class": "c1"
+          },
+          {
+            "id": "b172",
+            "type": "entry@1",
+            "label": "B172",
+            "class": "c1"
+          },
+          {
+            "id": "b173",
+            "type": "entry@1",
+            "label": "B173",
+            "class": "c1"
+          },
+          {
+            "id": "b174",
+            "type": "entry@1",
+            "label": "B174",
+            "class": "c1"
+          },
+          {
+            "id": "b175",
+            "type": "entry@1",
+            "label": "B175",
+            "class": "c1"
+          },
+          {
+            "id": "b176",
+            "type": "entry@1",
+            "label": "B176",
+            "class": "c1"
+          },
+          {
+            "id": "b177",
+            "type": "entry@1",
+            "label": "B177",
+            "class": "c1"
+          },
+          {
+            "id": "b178",
+            "type": "entry@1",
+            "label": "B178",
+            "class": "c1"
+          },
+          {
+            "id": "b179",
+            "type": "entry@1",
+            "label": "B179",
+            "class": "c1"
+          },
+          {
+            "id": "b180",
+            "type": "entry@1",
+            "label": "B180",
+            "class": "c1"
+          },
+          {
+            "id": "b181",
+            "type": "entry@1",
+            "label": "B181",
+            "class": "c1"
+          },
+          {
+            "id": "b182",
+            "type": "entry@1",
+            "label": "B182",
+            "class": "c1"
+          },
+          {
+            "id": "b183",
+            "type": "entry@1",
+            "label": "B183",
+            "class": "c1"
+          },
+          {
+            "id": "b184",
+            "type": "entry@1",
+            "label": "B184",
+            "class": "c1"
+          },
+          {
+            "id": "b185",
+            "type": "entry@1",
+            "label": "B185",
+            "class": "c1"
+          },
+          {
+            "id": "b186",
+            "type": "entry@1",
+            "label": "B186",
+            "class": "c1"
+          },
+          {
+            "id": "b187",
+            "type": "entry@1",
+            "label": "B187",
+            "class": "c1"
+          },
+          {
+            "id": "b188",
+            "type": "entry@1",
+            "label": "B188",
+            "class": "c1"
+          },
+          {
+            "id": "b189",
+            "type": "entry@1",
+            "label": "B189",
+            "class": "c1"
+          },
+          {
+            "id": "b190",
+            "type": "entry@1",
+            "label": "B190",
+            "class": "c1"
+          },
+          {
+            "id": "b191",
+            "type": "entry@1",
+            "label": "B191",
+            "class": "c1"
+          },
+          {
+            "id": "b192",
+            "type": "entry@1",
+            "label": "B192",
+            "class": "c1"
+          },
+          {
+            "id": "b193",
+            "type": "entry@1",
+            "label": "B193",
+            "class": "c1"
+          },
+          {
+            "id": "b194",
+            "type": "entry@1",
+            "label": "B194",
+            "class": "c1"
+          },
+          {
+            "id": "b195",
+            "type": "entry@1",
+            "label": "B195",
+            "class": "c1"
+          },
+          {
+            "id": "b196",
+            "type": "entry@1",
+            "label": "B196",
+            "class": "c1"
+          },
+          {
+            "id": "b197",
+            "type": "entry@1",
+            "label": "B197",
+            "class": "c1"
+          },
+          {
+            "id": "b198",
+            "type": "entry@1",
+            "label": "B198",
+            "class": "c1"
+          },
+          {
+            "id": "b199",
+            "type": "entry@1",
+            "label": "B199",
+            "class": "c1"
+          },
+          {
+            "id": "b200",
+            "type": "entry@1",
+            "label": "B200",
+            "class": "c1"
+          },
+          {
+            "id": "b201",
+            "type": "entry@1",
+            "label": "B201",
+            "class": "c1"
+          },
+          {
+            "id": "b202",
+            "type": "entry@1",
+            "label": "B202",
+            "class": "c1"
+          },
+          {
+            "id": "b203",
+            "type": "entry@1",
+            "label": "B203",
+            "class": "c1"
+          },
+          {
+            "id": "b204",
+            "type": "entry@1",
+            "label": "B204",
+            "class": "c1"
+          },
+          {
+            "id": "b205",
+            "type": "entry@1",
+            "label": "B205",
+            "class": "c1"
+          },
+          {
+            "id": "b206",
+            "type": "entry@1",
+            "label": "B206",
+            "class": "c1"
+          },
+          {
+            "id": "b207",
+            "type": "entry@1",
+            "label": "B207",
+            "class": "c1"
+          },
+          {
+            "id": "b208",
+            "type": "entry@1",
+            "label": "B208",
+            "class": "c1"
+          },
+          {
+            "id": "b209",
+            "type": "entry@1",
+            "label": "B209",
+            "class": "c1"
+          },
+          {
+            "id": "b210",
+            "type": "entry@1",
+            "label": "B210",
+            "class": "c1"
+          },
+          {
+            "id": "b211",
+            "type": "entry@1",
+            "label": "B211",
+            "class": "c1"
+          },
+          {
+            "id": "b212",
+            "type": "entry@1",
+            "label": "B212",
+            "class": "c1"
+          },
+          {
+            "id": "b213",
+            "type": "entry@1",
+            "label": "B213",
+            "class": "c1"
+          },
+          {
+            "id": "b214",
+            "type": "entry@1",
+            "label": "B214",
+            "class": "c1"
+          },
+          {
+            "id": "b215",
+            "type": "entry@1",
+            "label": "B215",
+            "class": "c1"
+          },
+          {
+            "id": "b216",
+            "type": "entry@1",
+            "label": "B216",
+            "class": "c1"
+          },
+          {
+            "id": "b217",
+            "type": "entry@1",
+            "label": "B217",
+            "class": "c1"
+          },
+          {
+            "id": "b218",
+            "type": "entry@1",
+            "label": "B218",
+            "class": "c1"
+          },
+          {
+            "id": "b219",
+            "type": "entry@1",
+            "label": "B219",
+            "class": "c1"
+          },
+          {
+            "id": "b220",
+            "type": "entry@1",
+            "label": "B220",
+            "class": "c1"
+          },
+          {
+            "id": "b221",
+            "type": "entry@1",
+            "label": "B221",
+            "class": "c1"
+          },
+          {
+            "id": "b222",
+            "type": "entry@1",
+            "label": "B222",
+            "class": "c1"
+          },
+          {
+            "id": "b223",
+            "type": "entry@1",
+            "label": "B223",
+            "class": "c1"
+          },
+          {
+            "id": "b224",
+            "type": "entry@1",
+            "label": "B224",
+            "class": "c1"
+          },
+          {
+            "id": "b225",
+            "type": "entry@1",
+            "label": "B225",
+            "class": "c1"
+          },
+          {
+            "id": "b226",
+            "type": "entry@1",
+            "label": "B226",
+            "class": "c1"
+          },
+          {
+            "id": "b227",
+            "type": "entry@1",
+            "label": "B227",
+            "class": "c1"
+          },
+          {
+            "id": "b228",
+            "type": "entry@1",
+            "label": "B228",
+            "class": "c1"
+          },
+          {
+            "id": "b229",
+            "type": "entry@1",
+            "label": "B229",
+            "class": "c1"
+          },
+          {
+            "id": "b230",
+            "type": "entry@1",
+            "label": "B230",
+            "class": "c1"
+          },
+          {
+            "id": "b231",
+            "type": "entry@1",
+            "label": "B231",
+            "class": "c1"
+          },
+          {
+            "id": "b232",
+            "type": "entry@1",
+            "label": "B232",
+            "class": "c1"
+          },
+          {
+            "id": "b233",
+            "type": "entry@1",
+            "label": "B233",
+            "class": "c1"
+          },
+          {
+            "id": "b234",
+            "type": "entry@1",
+            "label": "B234",
+            "class": "c1"
+          },
+          {
+            "id": "b235",
+            "type": "entry@1",
+            "label": "B235",
+            "class": "c1"
+          },
+          {
+            "id": "b236",
+            "type": "entry@1",
+            "label": "B236",
+            "class": "c1"
+          },
+          {
+            "id": "b237",
+            "type": "entry@1",
+            "label": "B237",
+            "class": "c1"
+          },
+          {
+            "id": "b238",
+            "type": "entry@1",
+            "label": "B238",
+            "class": "c1"
+          },
+          {
+            "id": "b239",
+            "type": "entry@1",
+            "label": "B239",
+            "class": "c1"
+          },
+          {
+            "id": "b240",
+            "type": "entry@1",
+            "label": "B240",
+            "class": "c1"
+          },
+          {
+            "id": "b241",
+            "type": "entry@1",
+            "label": "B241",
+            "class": "c1"
+          },
+          {
+            "id": "b242",
+            "type": "entry@1",
+            "label": "B242",
+            "class": "c1"
+          },
+          {
+            "id": "b243",
+            "type": "entry@1",
+            "label": "B243",
+            "class": "c1"
+          },
+          {
+            "id": "b244",
+            "type": "entry@1",
+            "label": "B244",
+            "class": "c1"
+          },
+          {
+            "id": "b245",
+            "type": "entry@1",
+            "label": "B245",
+            "class": "c1"
+          },
+          {
+            "id": "b246",
+            "type": "entry@1",
+            "label": "B246",
+            "class": "c1"
+          },
+          {
+            "id": "b247",
+            "type": "entry@1",
+            "label": "B247",
+            "class": "c1"
+          },
+          {
+            "id": "b248",
+            "type": "entry@1",
+            "label": "B248",
+            "class": "c1"
+          },
+          {
+            "id": "b249",
+            "type": "entry@1",
+            "label": "B249",
+            "class": "c1"
+          },
+          {
+            "id": "b250",
+            "type": "entry@1",
+            "label": "B250",
+            "class": "c1"
+          },
+          {
+            "id": "b251",
+            "type": "entry@1",
+            "label": "B251",
+            "class": "c1"
+          },
+          {
+            "id": "b252",
+            "type": "entry@1",
+            "label": "B252",
+            "class": "c1"
+          },
+          {
+            "id": "b253",
+            "type": "entry@1",
+            "label": "B253",
+            "class": "c1"
+          },
+          {
+            "id": "b254",
+            "type": "entry@1",
+            "label": "B254",
+            "class": "c1"
+          },
+          {
+            "id": "b255",
+            "type": "entry@1",
+            "label": "B255",
+            "class": "c1"
+          },
+          {
+            "id": "b256",
+            "type": "entry@1",
+            "label": "B256",
+            "class": "c1"
+          },
+          {
+            "id": "b257",
+            "type": "entry@1",
+            "label": "B257",
+            "class": "c1"
+          },
+          {
+            "id": "b258",
+            "type": "entry@1",
+            "label": "B258",
+            "class": "c1"
+          },
+          {
+            "id": "b259",
+            "type": "entry@1",
+            "label": "B259",
+            "class": "c1"
+          },
+          {
+            "id": "b260",
+            "type": "entry@1",
+            "label": "B260",
+            "class": "c1"
+          },
+          {
+            "id": "b261",
+            "type": "entry@1",
+            "label": "B261",
+            "class": "c1"
+          },
+          {
+            "id": "b262",
+            "type": "entry@1",
+            "label": "B262",
+            "class": "c1"
+          },
+          {
+            "id": "b263",
+            "type": "entry@1",
+            "label": "B263",
+            "class": "c1"
+          },
+          {
+            "id": "b264",
+            "type": "entry@1",
+            "label": "B264",
+            "class": "c1"
+          },
+          {
+            "id": "b265",
+            "type": "entry@1",
+            "label": "B265",
+            "class": "c1"
+          },
+          {
+            "id": "b266",
+            "type": "entry@1",
+            "label": "B266",
+            "class": "c1"
+          },
+          {
+            "id": "b267",
+            "type": "entry@1",
+            "label": "B267",
+            "class": "c1"
+          },
+          {
+            "id": "b268",
+            "type": "entry@1",
+            "label": "B268",
+            "class": "c1"
+          },
+          {
+            "id": "b269",
+            "type": "entry@1",
+            "label": "B269",
+            "class": "c1"
+          },
+          {
+            "id": "b270",
+            "type": "entry@1",
+            "label": "B270",
+            "class": "c1"
+          },
+          {
+            "id": "b271",
+            "type": "entry@1",
+            "label": "B271",
+            "class": "c1"
+          },
+          {
+            "id": "b272",
+            "type": "entry@1",
+            "label": "B272",
+            "class": "c1"
+          },
+          {
+            "id": "b273",
+            "type": "entry@1",
+            "label": "B273",
+            "class": "c1"
+          },
+          {
+            "id": "b274",
+            "type": "entry@1",
+            "label": "B274",
+            "class": "c1"
+          },
+          {
+            "id": "b275",
+            "type": "entry@1",
+            "label": "B275",
+            "class": "c1"
+          },
+          {
+            "id": "b276",
+            "type": "entry@1",
+            "label": "B276",
+            "class": "c1"
+          },
+          {
+            "id": "b277",
+            "type": "entry@1",
+            "label": "B277",
+            "class": "c1"
+          },
+          {
+            "id": "b278",
+            "type": "entry@1",
+            "label": "B278",
+            "class": "c1"
+          },
+          {
+            "id": "b279",
+            "type": "entry@1",
+            "label": "B279",
+            "class": "c1"
+          },
+          {
+            "id": "b280",
+            "type": "entry@1",
+            "label": "B280",
+            "class": "c1"
+          },
+          {
+            "id": "b281",
+            "type": "entry@1",
+            "label": "B281",
+            "class": "c1"
+          },
+          {
+            "id": "b282",
+            "type": "entry@1",
+            "label": "B282",
+            "class": "c1"
+          },
+          {
+            "id": "b283",
+            "type": "entry@1",
+            "label": "B283",
+            "class": "c1"
+          },
+          {
+            "id": "b284",
+            "type": "entry@1",
+            "label": "B284",
+            "class": "c1"
+          },
+          {
+            "id": "b285",
+            "type": "entry@1",
+            "label": "B285",
+            "class": "c1"
+          },
+          {
+            "id": "b286",
+            "type": "entry@1",
+            "label": "B286",
+            "class": "c1"
+          },
+          {
+            "id": "b287",
+            "type": "entry@1",
+            "label": "B287",
+            "class": "c1"
+          },
+          {
+            "id": "b288",
+            "type": "entry@1",
+            "label": "B288",
+            "class": "c1"
+          },
+          {
+            "id": "b289",
+            "type": "entry@1",
+            "label": "B289",
+            "class": "c1"
+          },
+          {
+            "id": "b290",
+            "type": "entry@1",
+            "label": "B290",
+            "class": "c1"
+          },
+          {
+            "id": "b291",
+            "type": "entry@1",
+            "label": "B291",
+            "class": "c1"
+          },
+          {
+            "id": "b292",
+            "type": "entry@1",
+            "label": "B292",
+            "class": "c1"
+          },
+          {
+            "id": "b293",
+            "type": "entry@1",
+            "label": "B293",
+            "class": "c1"
+          },
+          {
+            "id": "b294",
+            "type": "entry@1",
+            "label": "B294",
+            "class": "c1"
+          },
+          {
+            "id": "b295",
+            "type": "entry@1",
+            "label": "B295",
+            "class": "c1"
+          },
+          {
+            "id": "b296",
+            "type": "entry@1",
+            "label": "B296",
+            "class": "c1"
+          },
+          {
+            "id": "b297",
+            "type": "entry@1",
+            "label": "B297",
+            "class": "c1"
+          },
+          {
+            "id": "b298",
+            "type": "entry@1",
+            "label": "B298",
+            "class": "c1"
+          },
+          {
+            "id": "b299",
+            "type": "entry@1",
+            "label": "B299",
+            "class": "c1"
+          },
+          {
+            "id": "b300",
+            "type": "entry@1",
+            "label": "B300",
+            "class": "c1"
+          },
+          {
+            "id": "b301",
+            "type": "entry@1",
+            "label": "B301",
+            "class": "c1"
+          },
+          {
+            "id": "b302",
+            "type": "entry@1",
+            "label": "B302",
+            "class": "c1"
+          },
+          {
+            "id": "b303",
+            "type": "entry@1",
+            "label": "B303",
+            "class": "c1"
+          },
+          {
+            "id": "b304",
+            "type": "entry@1",
+            "label": "B304",
+            "class": "c1"
+          },
+          {
+            "id": "b305",
+            "type": "entry@1",
+            "label": "B305",
+            "class": "c1"
+          },
+          {
+            "id": "b306",
+            "type": "entry@1",
+            "label": "B306",
+            "class": "c1"
+          },
+          {
+            "id": "b307",
+            "type": "entry@1",
+            "label": "B307",
+            "class": "c1"
+          },
+          {
+            "id": "b308",
+            "type": "entry@1",
+            "label": "B308",
+            "class": "c1"
+          },
+          {
+            "id": "b309",
+            "type": "entry@1",
+            "label": "B309",
+            "class": "c1"
+          },
+          {
+            "id": "b310",
+            "type": "entry@1",
+            "label": "B310",
+            "class": "c1"
+          },
+          {
+            "id": "b311",
+            "type": "entry@1",
+            "label": "B311",
+            "class": "c1"
+          },
+          {
+            "id": "b312",
+            "type": "entry@1",
+            "label": "B312",
+            "class": "c1"
+          },
+          {
+            "id": "b313",
+            "type": "entry@1",
+            "label": "B313",
+            "class": "c1"
+          },
+          {
+            "id": "b314",
+            "type": "entry@1",
+            "label": "B314",
+            "class": "c1"
+          },
+          {
+            "id": "b315",
+            "type": "entry@1",
+            "label": "B315",
+            "class": "c1"
+          },
+          {
+            "id": "b316",
+            "type": "entry@1",
+            "label": "B316",
+            "class": "c1"
+          },
+          {
+            "id": "b317",
+            "type": "entry@1",
+            "label": "B317",
+            "class": "c1"
+          },
+          {
+            "id": "b318",
+            "type": "entry@1",
+            "label": "B318",
+            "class": "c1"
+          },
+          {
+            "id": "b319",
+            "type": "entry@1",
+            "label": "B319",
+            "class": "c1"
+          },
+          {
+            "id": "b320",
+            "type": "entry@1",
+            "label": "B320",
+            "class": "c1"
+          },
+          {
+            "id": "b321",
+            "type": "entry@1",
+            "label": "B321",
+            "class": "c1"
+          },
+          {
+            "id": "b322",
+            "type": "entry@1",
+            "label": "B322",
+            "class": "c1"
+          },
+          {
+            "id": "b323",
+            "type": "entry@1",
+            "label": "B323",
+            "class": "c1"
+          },
+          {
+            "id": "b324",
+            "type": "entry@1",
+            "label": "B324",
+            "class": "c1"
+          },
+          {
+            "id": "b325",
+            "type": "entry@1",
+            "label": "B325",
+            "class": "c1"
+          },
+          {
+            "id": "b326",
+            "type": "entry@1",
+            "label": "B326",
+            "class": "c1"
+          },
+          {
+            "id": "b327",
+            "type": "entry@1",
+            "label": "B327",
+            "class": "c1"
+          },
+          {
+            "id": "b328",
+            "type": "entry@1",
+            "label": "B328",
+            "class": "c1"
+          },
+          {
+            "id": "b329",
+            "type": "entry@1",
+            "label": "B329",
+            "class": "c1"
+          },
+          {
+            "id": "b330",
+            "type": "entry@1",
+            "label": "B330",
+            "class": "c1"
+          },
+          {
+            "id": "b331",
+            "type": "entry@1",
+            "label": "B331",
+            "class": "c1"
+          },
+          {
+            "id": "b332",
+            "type": "entry@1",
+            "label": "B332",
+            "class": "c1"
+          },
+          {
+            "id": "b333",
+            "type": "entry@1",
+            "label": "B333",
+            "class": "c1"
+          },
+          {
+            "id": "b334",
+            "type": "entry@1",
+            "label": "B334",
+            "class": "c1"
+          },
+          {
+            "id": "b335",
+            "type": "entry@1",
+            "label": "B335",
+            "class": "c1"
+          },
+          {
+            "id": "b336",
+            "type": "entry@1",
+            "label": "B336",
+            "class": "c1"
+          },
+          {
+            "id": "b337",
+            "type": "entry@1",
+            "label": "B337",
+            "class": "c1"
+          },
+          {
+            "id": "b338",
+            "type": "entry@1",
+            "label": "B338",
+            "class": "c1"
+          },
+          {
+            "id": "b339",
+            "type": "entry@1",
+            "label": "B339",
+            "class": "c1"
+          },
+          {
+            "id": "b340",
+            "type": "entry@1",
+            "label": "B340",
+            "class": "c1"
+          },
+          {
+            "id": "b341",
+            "type": "entry@1",
+            "label": "B341",
+            "class": "c1"
+          },
+          {
+            "id": "b342",
+            "type": "entry@1",
+            "label": "B342",
+            "class": "c1"
+          },
+          {
+            "id": "b343",
+            "type": "entry@1",
+            "label": "B343",
+            "class": "c1"
+          },
+          {
+            "id": "b344",
+            "type": "entry@1",
+            "label": "B344",
+            "class": "c1"
+          },
+          {
+            "id": "b345",
+            "type": "entry@1",
+            "label": "B345",
+            "class": "c1"
+          },
+          {
+            "id": "b346",
+            "type": "entry@1",
+            "label": "B346",
+            "class": "c1"
+          },
+          {
+            "id": "b347",
+            "type": "entry@1",
+            "label": "B347",
+            "class": "c1"
+          },
+          {
+            "id": "b348",
+            "type": "entry@1",
+            "label": "B348",
+            "class": "c1"
+          },
+          {
+            "id": "b349",
+            "type": "entry@1",
+            "label": "B349",
+            "class": "c1"
+          },
+          {
+            "id": "b350",
+            "type": "entry@1",
+            "label": "B350",
+            "class": "c1"
+          },
+          {
+            "id": "b351",
+            "type": "entry@1",
+            "label": "B351",
+            "class": "c1"
+          },
+          {
+            "id": "b352",
+            "type": "entry@1",
+            "label": "B352",
+            "class": "c1"
+          },
+          {
+            "id": "b353",
+            "type": "entry@1",
+            "label": "B353",
+            "class": "c1"
+          },
+          {
+            "id": "b354",
+            "type": "entry@1",
+            "label": "B354",
+            "class": "c1"
+          },
+          {
+            "id": "b355",
+            "type": "entry@1",
+            "label": "B355",
+            "class": "c1"
+          },
+          {
+            "id": "b356",
+            "type": "entry@1",
+            "label": "B356",
+            "class": "c1"
+          },
+          {
+            "id": "b357",
+            "type": "entry@1",
+            "label": "B357",
+            "class": "c1"
+          },
+          {
+            "id": "b358",
+            "type": "entry@1",
+            "label": "B358",
+            "class": "c1"
+          },
+          {
+            "id": "b359",
+            "type": "entry@1",
+            "label": "B359",
+            "class": "c1"
+          },
+          {
+            "id": "b360",
+            "type": "entry@1",
+            "label": "B360",
+            "class": "c1"
+          },
+          {
+            "id": "b361",
+            "type": "entry@1",
+            "label": "B361",
+            "class": "c1"
+          },
+          {
+            "id": "b362",
+            "type": "entry@1",
+            "label": "B362",
+            "class": "c1"
+          },
+          {
+            "id": "b363",
+            "type": "entry@1",
+            "label": "B363",
+            "class": "c1"
+          },
+          {
+            "id": "b364",
+            "type": "entry@1",
+            "label": "B364",
+            "class": "c1"
+          },
+          {
+            "id": "b365",
+            "type": "entry@1",
+            "label": "B365",
+            "class": "c1"
+          },
+          {
+            "id": "b366",
+            "type": "entry@1",
+            "label": "B366",
+            "class": "c1"
+          },
+          {
+            "id": "b367",
+            "type": "entry@1",
+            "label": "B367",
+            "class": "c1"
+          },
+          {
+            "id": "b368",
+            "type": "entry@1",
+            "label": "B368",
+            "class": "c1"
+          },
+          {
+            "id": "b369",
+            "type": "entry@1",
+            "label": "B369",
+            "class": "c1"
+          },
+          {
+            "id": "b370",
+            "type": "entry@1",
+            "label": "B370",
+            "class": "c1"
+          },
+          {
+            "id": "b371",
+            "type": "entry@1",
+            "label": "B371",
+            "class": "c1"
+          },
+          {
+            "id": "b372",
+            "type": "entry@1",
+            "label": "B372",
+            "class": "c1"
+          },
+          {
+            "id": "b373",
+            "type": "entry@1",
+            "label": "B373",
+            "class": "c1"
+          },
+          {
+            "id": "b374",
+            "type": "entry@1",
+            "label": "B374",
+            "class": "c1"
+          },
+          {
+            "id": "b375",
+            "type": "entry@1",
+            "label": "B375",
+            "class": "c1"
+          },
+          {
+            "id": "b376",
+            "type": "entry@1",
+            "label": "B376",
+            "class": "c1"
+          },
+          {
+            "id": "b377",
+            "type": "entry@1",
+            "label": "B377",
+            "class": "c1"
+          },
+          {
+            "id": "b378",
+            "type": "entry@1",
+            "label": "B378",
+            "class": "c1"
+          },
+          {
+            "id": "b379",
+            "type": "entry@1",
+            "label": "B379",
+            "class": "c1"
+          },
+          {
+            "id": "b380",
+            "type": "entry@1",
+            "label": "B380",
+            "class": "c1"
+          },
+          {
+            "id": "b381",
+            "type": "entry@1",
+            "label": "B381",
+            "class": "c1"
+          },
+          {
+            "id": "b382",
+            "type": "entry@1",
+            "label": "B382",
+            "class": "c1"
+          },
+          {
+            "id": "b383",
+            "type": "entry@1",
+            "label": "B383",
+            "class": "c1"
+          },
+          {
+            "id": "b384",
+            "type": "entry@1",
+            "label": "B384",
+            "class": "c1"
+          },
+          {
+            "id": "b385",
+            "type": "entry@1",
+            "label": "B385",
+            "class": "c1"
+          },
+          {
+            "id": "b386",
+            "type": "entry@1",
+            "label": "B386",
+            "class": "c1"
+          },
+          {
+            "id": "b387",
+            "type": "entry@1",
+            "label": "B387",
+            "class": "c1"
+          },
+          {
+            "id": "b388",
+            "type": "entry@1",
+            "label": "B388",
+            "class": "c1"
+          },
+          {
+            "id": "b389",
+            "type": "entry@1",
+            "label": "B389",
+            "class": "c1"
+          },
+          {
+            "id": "b390",
+            "type": "entry@1",
+            "label": "B390",
+            "class": "c1"
+          },
+          {
+            "id": "b391",
+            "type": "entry@1",
+            "label": "B391",
+            "class": "c1"
+          },
+          {
+            "id": "b392",
+            "type": "entry@1",
+            "label": "B392",
+            "class": "c1"
+          },
+          {
+            "id": "b393",
+            "type": "entry@1",
+            "label": "B393",
+            "class": "c1"
+          },
+          {
+            "id": "b394",
+            "type": "entry@1",
+            "label": "B394",
+            "class": "c1"
+          },
+          {
+            "id": "b395",
+            "type": "entry@1",
+            "label": "B395",
+            "class": "c1"
+          },
+          {
+            "id": "b396",
+            "type": "entry@1",
+            "label": "B396",
+            "class": "c1"
+          },
+          {
+            "id": "b397",
+            "type": "entry@1",
+            "label": "B397",
+            "class": "c1"
+          },
+          {
+            "id": "b398",
+            "type": "entry@1",
+            "label": "B398",
+            "class": "c1"
+          },
+          {
+            "id": "b399",
+            "type": "entry@1",
+            "label": "B399",
+            "class": "c1"
+          },
+          {
+            "id": "b400",
+            "type": "entry@1",
+            "label": "B400",
+            "class": "c1"
+          },
+          {
+            "id": "b401",
+            "type": "entry@1",
+            "label": "B401",
+            "class": "c1"
+          },
+          {
+            "id": "b402",
+            "type": "entry@1",
+            "label": "B402",
+            "class": "c1"
+          },
+          {
+            "id": "b403",
+            "type": "entry@1",
+            "label": "B403",
+            "class": "c1"
+          },
+          {
+            "id": "b404",
+            "type": "entry@1",
+            "label": "B404",
+            "class": "c1"
+          },
+          {
+            "id": "b405",
+            "type": "entry@1",
+            "label": "B405",
+            "class": "c1"
+          },
+          {
+            "id": "b406",
+            "type": "entry@1",
+            "label": "B406",
+            "class": "c1"
+          },
+          {
+            "id": "b407",
+            "type": "entry@1",
+            "label": "B407",
+            "class": "c1"
+          },
+          {
+            "id": "b408",
+            "type": "entry@1",
+            "label": "B408",
+            "class": "c1"
+          },
+          {
+            "id": "b409",
+            "type": "entry@1",
+            "label": "B409",
+            "class": "c1"
+          },
+          {
+            "id": "b410",
+            "type": "entry@1",
+            "label": "B410",
+            "class": "c1"
+          },
+          {
+            "id": "b411",
+            "type": "entry@1",
+            "label": "B411",
+            "class": "c1"
+          },
+          {
+            "id": "b412",
+            "type": "entry@1",
+            "label": "B412",
+            "class": "c1"
+          },
+          {
+            "id": "b413",
+            "type": "entry@1",
+            "label": "B413",
+            "class": "c1"
+          },
+          {
+            "id": "b414",
+            "type": "entry@1",
+            "label": "B414",
+            "class": "c1"
+          },
+          {
+            "id": "b415",
+            "type": "entry@1",
+            "label": "B415",
+            "class": "c1"
+          },
+          {
+            "id": "b416",
+            "type": "entry@1",
+            "label": "B416",
+            "class": "c1"
+          },
+          {
+            "id": "b417",
+            "type": "entry@1",
+            "label": "B417",
+            "class": "c1"
+          },
+          {
+            "id": "b418",
+            "type": "entry@1",
+            "label": "B418",
+            "class": "c1"
+          },
+          {
+            "id": "b419",
+            "type": "entry@1",
+            "label": "B419",
+            "class": "c1"
+          },
+          {
+            "id": "b420",
+            "type": "entry@1",
+            "label": "B420",
+            "class": "c1"
+          },
+          {
+            "id": "b421",
+            "type": "entry@1",
+            "label": "B421",
+            "class": "c1"
+          },
+          {
+            "id": "b422",
+            "type": "entry@1",
+            "label": "B422",
+            "class": "c1"
+          },
+          {
+            "id": "b423",
+            "type": "entry@1",
+            "label": "B423",
+            "class": "c1"
+          },
+          {
+            "id": "b424",
+            "type": "entry@1",
+            "label": "B424",
+            "class": "c1"
+          },
+          {
+            "id": "b425",
+            "type": "entry@1",
+            "label": "B425",
+            "class": "c1"
+          },
+          {
+            "id": "b426",
+            "type": "entry@1",
+            "label": "B426",
+            "class": "c1"
+          },
+          {
+            "id": "b427",
+            "type": "entry@1",
+            "label": "B427",
+            "class": "c1"
+          },
+          {
+            "id": "b428",
+            "type": "entry@1",
+            "label": "B428",
+            "class": "c1"
+          },
+          {
+            "id": "b429",
+            "type": "entry@1",
+            "label": "B429",
+            "class": "c1"
+          },
+          {
+            "id": "b430",
+            "type": "entry@1",
+            "label": "B430",
+            "class": "c1"
+          },
+          {
+            "id": "b431",
+            "type": "entry@1",
+            "label": "B431",
+            "class": "c1"
+          },
+          {
+            "id": "b432",
+            "type": "entry@1",
+            "label": "B432",
+            "class": "c1"
+          },
+          {
+            "id": "b433",
+            "type": "entry@1",
+            "label": "B433",
+            "class": "c1"
+          },
+          {
+            "id": "b434",
+            "type": "entry@1",
+            "label": "B434",
+            "class": "c1"
+          },
+          {
+            "id": "b435",
+            "type": "entry@1",
+            "label": "B435",
+            "class": "c1"
+          },
+          {
+            "id": "b436",
+            "type": "entry@1",
+            "label": "B436",
+            "class": "c1"
+          },
+          {
+            "id": "b437",
+            "type": "entry@1",
+            "label": "B437",
+            "class": "c1"
+          },
+          {
+            "id": "b438",
+            "type": "entry@1",
+            "label": "B438",
+            "class": "c1"
+          },
+          {
+            "id": "b439",
+            "type": "entry@1",
+            "label": "B439",
+            "class": "c1"
+          },
+          {
+            "id": "b440",
+            "type": "entry@1",
+            "label": "B440",
+            "class": "c1"
+          },
+          {
+            "id": "b441",
+            "type": "entry@1",
+            "label": "B441",
+            "class": "c1"
+          },
+          {
+            "id": "b442",
+            "type": "entry@1",
+            "label": "B442",
+            "class": "c1"
+          },
+          {
+            "id": "b443",
+            "type": "entry@1",
+            "label": "B443",
+            "class": "c1"
+          },
+          {
+            "id": "b444",
+            "type": "entry@1",
+            "label": "B444",
+            "class": "c1"
+          },
+          {
+            "id": "b445",
+            "type": "entry@1",
+            "label": "B445",
+            "class": "c1"
+          },
+          {
+            "id": "b446",
+            "type": "entry@1",
+            "label": "B446",
+            "class": "c1"
+          },
+          {
+            "id": "b447",
+            "type": "entry@1",
+            "label": "B447",
+            "class": "c1"
+          },
+          {
+            "id": "b448",
+            "type": "entry@1",
+            "label": "B448",
+            "class": "c1"
+          },
+          {
+            "id": "b449",
+            "type": "entry@1",
+            "label": "B449",
+            "class": "c1"
+          },
+          {
+            "id": "b450",
+            "type": "entry@1",
+            "label": "B450",
+            "class": "c1"
+          },
+          {
+            "id": "b451",
+            "type": "entry@1",
+            "label": "B451",
+            "class": "c1"
+          },
+          {
+            "id": "b452",
+            "type": "entry@1",
+            "label": "B452",
+            "class": "c1"
+          },
+          {
+            "id": "b453",
+            "type": "entry@1",
+            "label": "B453",
+            "class": "c1"
+          },
+          {
+            "id": "b454",
+            "type": "entry@1",
+            "label": "B454",
+            "class": "c1"
+          },
+          {
+            "id": "b455",
+            "type": "entry@1",
+            "label": "B455",
+            "class": "c1"
+          },
+          {
+            "id": "b456",
+            "type": "entry@1",
+            "label": "B456",
+            "class": "c1"
+          },
+          {
+            "id": "b457",
+            "type": "entry@1",
+            "label": "B457",
+            "class": "c1"
+          },
+          {
+            "id": "b458",
+            "type": "entry@1",
+            "label": "B458",
+            "class": "c1"
+          },
+          {
+            "id": "b459",
+            "type": "entry@1",
+            "label": "B459",
+            "class": "c1"
+          },
+          {
+            "id": "b460",
+            "type": "entry@1",
+            "label": "B460",
+            "class": "c1"
+          },
+          {
+            "id": "b461",
+            "type": "entry@1",
+            "label": "B461",
+            "class": "c1"
+          },
+          {
+            "id": "b462",
+            "type": "entry@1",
+            "label": "B462",
+            "class": "c1"
+          },
+          {
+            "id": "b463",
+            "type": "entry@1",
+            "label": "B463",
+            "class": "c1"
+          },
+          {
+            "id": "b464",
+            "type": "entry@1",
+            "label": "B464",
+            "class": "c1"
+          },
+          {
+            "id": "b465",
+            "type": "entry@1",
+            "label": "B465",
+            "class": "c1"
+          },
+          {
+            "id": "b466",
+            "type": "entry@1",
+            "label": "B466",
+            "class": "c1"
+          },
+          {
+            "id": "b467",
+            "type": "entry@1",
+            "label": "B467",
+            "class": "c1"
+          },
+          {
+            "id": "b468",
+            "type": "entry@1",
+            "label": "B468",
+            "class": "c1"
+          },
+          {
+            "id": "b469",
+            "type": "entry@1",
+            "label": "B469",
+            "class": "c1"
+          },
+          {
+            "id": "b470",
+            "type": "entry@1",
+            "label": "B470",
+            "class": "c1"
+          },
+          {
+            "id": "b471",
+            "type": "entry@1",
+            "label": "B471",
+            "class": "c1"
+          },
+          {
+            "id": "b472",
+            "type": "entry@1",
+            "label": "B472",
+            "class": "c1"
+          },
+          {
+            "id": "b473",
+            "type": "entry@1",
+            "label": "B473",
+            "class": "c1"
+          },
+          {
+            "id": "b474",
+            "type": "entry@1",
+            "label": "B474",
+            "class": "c1"
+          },
+          {
+            "id": "b475",
+            "type": "entry@1",
+            "label": "B475",
+            "class": "c1"
+          },
+          {
+            "id": "b476",
+            "type": "entry@1",
+            "label": "B476",
+            "class": "c1"
+          },
+          {
+            "id": "b477",
+            "type": "entry@1",
+            "label": "B477",
+            "class": "c1"
+          },
+          {
+            "id": "b478",
+            "type": "entry@1",
+            "label": "B478",
+            "class": "c1"
+          },
+          {
+            "id": "b479",
+            "type": "entry@1",
+            "label": "B479",
+            "class": "c1"
+          },
+          {
+            "id": "b480",
+            "type": "entry@1",
+            "label": "B480",
+            "class": "c1"
+          },
+          {
+            "id": "b481",
+            "type": "entry@1",
+            "label": "B481",
+            "class": "c1"
+          },
+          {
+            "id": "b482",
+            "type": "entry@1",
+            "label": "B482",
+            "class": "c1"
+          },
+          {
+            "id": "b483",
+            "type": "entry@1",
+            "label": "B483",
+            "class": "c1"
+          },
+          {
+            "id": "b484",
+            "type": "entry@1",
+            "label": "B484",
+            "class": "c1"
+          },
+          {
+            "id": "b485",
+            "type": "entry@1",
+            "label": "B485",
+            "class": "c1"
+          },
+          {
+            "id": "b486",
+            "type": "entry@1",
+            "label": "B486",
+            "class": "c1"
+          },
+          {
+            "id": "b487",
+            "type": "entry@1",
+            "label": "B487",
+            "class": "c1"
+          },
+          {
+            "id": "b488",
+            "type": "entry@1",
+            "label": "B488",
+            "class": "c1"
+          },
+          {
+            "id": "b489",
+            "type": "entry@1",
+            "label": "B489",
+            "class": "c1"
+          },
+          {
+            "id": "b490",
+            "type": "entry@1",
+            "label": "B490",
+            "class": "c1"
+          },
+          {
+            "id": "b491",
+            "type": "entry@1",
+            "label": "B491",
+            "class": "c1"
+          },
+          {
+            "id": "b492",
+            "type": "entry@1",
+            "label": "B492",
+            "class": "c1"
+          },
+          {
+            "id": "b493",
+            "type": "entry@1",
+            "label": "B493",
+            "class": "c1"
+          },
+          {
+            "id": "b494",
+            "type": "entry@1",
+            "label": "B494",
+            "class": "c1"
+          },
+          {
+            "id": "b495",
+            "type": "entry@1",
+            "label": "B495",
+            "class": "c1"
+          },
+          {
+            "id": "b496",
+            "type": "entry@1",
+            "label": "B496",
+            "class": "c1"
+          },
+          {
+            "id": "b497",
+            "type": "entry@1",
+            "label": "B497",
+            "class": "c1"
+          },
+          {
+            "id": "b498",
+            "type": "entry@1",
+            "label": "B498",
+            "class": "c1"
+          },
+          {
+            "id": "b499",
+            "type": "entry@1",
+            "label": "B499",
+            "class": "c1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/big",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "b0",
+          "b1",
+          "b2",
+          "b3",
+          "b4",
+          "b5",
+          "b6",
+          "b7",
+          "b8",
+          "b9",
+          "b10",
+          "b11",
+          "b12",
+          "b13",
+          "b14",
+          "b15",
+          "b16",
+          "b17",
+          "b18",
+          "b19",
+          "b20",
+          "b21",
+          "b22",
+          "b23",
+          "b24",
+          "b25",
+          "b26",
+          "b27",
+          "b28",
+          "b29",
+          "b30",
+          "b31",
+          "b32",
+          "b33",
+          "b34",
+          "b35",
+          "b36",
+          "b37",
+          "b38",
+          "b39",
+          "b40",
+          "b41",
+          "b42",
+          "b43",
+          "b44",
+          "b45",
+          "b46",
+          "b47",
+          "b48",
+          "b49",
+          "b50",
+          "b51",
+          "b52",
+          "b53",
+          "b54",
+          "b55",
+          "b56",
+          "b57",
+          "b58",
+          "b59",
+          "b60",
+          "b61",
+          "b62",
+          "b63",
+          "b64",
+          "b65",
+          "b66",
+          "b67",
+          "b68",
+          "b69",
+          "b70",
+          "b71",
+          "b72",
+          "b73",
+          "b74",
+          "b75",
+          "b76",
+          "b77",
+          "b78",
+          "b79",
+          "b80",
+          "b81",
+          "b82",
+          "b83",
+          "b84",
+          "b85",
+          "b86",
+          "b87",
+          "b88",
+          "b89",
+          "b90",
+          "b91",
+          "b92",
+          "b93",
+          "b94",
+          "b95",
+          "b96",
+          "b97",
+          "b98",
+          "b99",
+          "b100",
+          "b101",
+          "b102",
+          "b103",
+          "b104",
+          "b105",
+          "b106",
+          "b107",
+          "b108",
+          "b109",
+          "b110",
+          "b111",
+          "b112",
+          "b113",
+          "b114",
+          "b115",
+          "b116",
+          "b117",
+          "b118",
+          "b119",
+          "b120",
+          "b121",
+          "b122",
+          "b123",
+          "b124",
+          "b125",
+          "b126",
+          "b127",
+          "b128",
+          "b129",
+          "b130",
+          "b131",
+          "b132",
+          "b133",
+          "b134",
+          "b135",
+          "b136",
+          "b137",
+          "b138",
+          "b139",
+          "b140",
+          "b141",
+          "b142",
+          "b143",
+          "b144",
+          "b145",
+          "b146",
+          "b147",
+          "b148",
+          "b149",
+          "b150",
+          "b151",
+          "b152",
+          "b153",
+          "b154",
+          "b155",
+          "b156",
+          "b157",
+          "b158",
+          "b159",
+          "b160",
+          "b161",
+          "b162",
+          "b163",
+          "b164",
+          "b165",
+          "b166",
+          "b167",
+          "b168",
+          "b169",
+          "b170",
+          "b171",
+          "b172",
+          "b173",
+          "b174",
+          "b175",
+          "b176",
+          "b177",
+          "b178",
+          "b179",
+          "b180",
+          "b181",
+          "b182",
+          "b183",
+          "b184",
+          "b185",
+          "b186",
+          "b187",
+          "b188",
+          "b189",
+          "b190",
+          "b191",
+          "b192",
+          "b193",
+          "b194",
+          "b195",
+          "b196",
+          "b197",
+          "b198",
+          "b199",
+          "b200",
+          "b201",
+          "b202",
+          "b203",
+          "b204",
+          "b205",
+          "b206",
+          "b207",
+          "b208",
+          "b209",
+          "b210",
+          "b211",
+          "b212",
+          "b213",
+          "b214",
+          "b215",
+          "b216",
+          "b217",
+          "b218",
+          "b219",
+          "b220",
+          "b221",
+          "b222",
+          "b223",
+          "b224",
+          "b225",
+          "b226",
+          "b227",
+          "b228",
+          "b229",
+          "b230",
+          "b231",
+          "b232",
+          "b233",
+          "b234",
+          "b235",
+          "b236",
+          "b237",
+          "b238",
+          "b239",
+          "b240",
+          "b241",
+          "b242",
+          "b243",
+          "b244",
+          "b245",
+          "b246",
+          "b247",
+          "b248",
+          "b249",
+          "b250",
+          "b251",
+          "b252",
+          "b253",
+          "b254",
+          "b255",
+          "b256",
+          "b257",
+          "b258",
+          "b259",
+          "b260",
+          "b261",
+          "b262",
+          "b263",
+          "b264",
+          "b265",
+          "b266",
+          "b267",
+          "b268",
+          "b269",
+          "b270",
+          "b271",
+          "b272",
+          "b273",
+          "b274",
+          "b275",
+          "b276",
+          "b277",
+          "b278",
+          "b279",
+          "b280",
+          "b281",
+          "b282",
+          "b283",
+          "b284",
+          "b285",
+          "b286",
+          "b287",
+          "b288",
+          "b289",
+          "b290",
+          "b291",
+          "b292",
+          "b293",
+          "b294",
+          "b295",
+          "b296",
+          "b297",
+          "b298",
+          "b299",
+          "b300",
+          "b301",
+          "b302",
+          "b303",
+          "b304",
+          "b305",
+          "b306",
+          "b307",
+          "b308",
+          "b309",
+          "b310",
+          "b311",
+          "b312",
+          "b313",
+          "b314",
+          "b315",
+          "b316",
+          "b317",
+          "b318",
+          "b319",
+          "b320",
+          "b321",
+          "b322",
+          "b323",
+          "b324",
+          "b325",
+          "b326",
+          "b327",
+          "b328",
+          "b329",
+          "b330",
+          "b331",
+          "b332",
+          "b333",
+          "b334",
+          "b335",
+          "b336",
+          "b337",
+          "b338",
+          "b339",
+          "b340",
+          "b341",
+          "b342",
+          "b343",
+          "b344",
+          "b345",
+          "b346",
+          "b347",
+          "b348",
+          "b349",
+          "b350",
+          "b351",
+          "b352",
+          "b353",
+          "b354",
+          "b355",
+          "b356",
+          "b357",
+          "b358",
+          "b359",
+          "b360",
+          "b361",
+          "b362",
+          "b363",
+          "b364",
+          "b365",
+          "b366",
+          "b367",
+          "b368",
+          "b369",
+          "b370",
+          "b371",
+          "b372",
+          "b373",
+          "b374",
+          "b375",
+          "b376",
+          "b377",
+          "b378",
+          "b379",
+          "b380",
+          "b381",
+          "b382",
+          "b383",
+          "b384",
+          "b385",
+          "b386",
+          "b387",
+          "b388",
+          "b389",
+          "b390",
+          "b391",
+          "b392",
+          "b393",
+          "b394",
+          "b395",
+          "b396",
+          "b397",
+          "b398",
+          "b399",
+          "b400",
+          "b401",
+          "b402",
+          "b403",
+          "b404",
+          "b405",
+          "b406",
+          "b407",
+          "b408",
+          "b409",
+          "b410",
+          "b411",
+          "b412",
+          "b413",
+          "b414",
+          "b415",
+          "b416",
+          "b417",
+          "b418",
+          "b419",
+          "b420",
+          "b421",
+          "b422",
+          "b423",
+          "b424",
+          "b425",
+          "b426",
+          "b427",
+          "b428",
+          "b429",
+          "b430",
+          "b431",
+          "b432",
+          "b433",
+          "b434",
+          "b435",
+          "b436",
+          "b437",
+          "b438",
+          "b439",
+          "b440",
+          "b441",
+          "b442",
+          "b443",
+          "b444",
+          "b445",
+          "b446",
+          "b447",
+          "b448",
+          "b449",
+          "b450",
+          "b451",
+          "b452",
+          "b453",
+          "b454",
+          "b455",
+          "b456",
+          "b457",
+          "b458",
+          "b459",
+          "b460",
+          "b461",
+          "b462",
+          "b463",
+          "b464",
+          "b465",
+          "b466",
+          "b467",
+          "b468",
+          "b469",
+          "b470",
+          "b471",
+          "b472",
+          "b473",
+          "b474",
+          "b475",
+          "b476",
+          "b477",
+          "b478",
+          "b479",
+          "b480",
+          "b481",
+          "b482",
+          "b483",
+          "b484",
+          "b485",
+          "b486",
+          "b487",
+          "b488",
+          "b489",
+          "b490",
+          "b491",
+          "b492",
+          "b493",
+          "b494",
+          "b495",
+          "b496",
+          "b497",
+          "b498",
+          "b499"
+        ]
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "an empty list is absent",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subjects": []
+      },
+      "expect": {
+        "code": "unknown_action"
+      }
+    },
+    {
+      "name": "one subject outside the scope",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c1"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "class": "c2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:all",
+            "kind": "section@1",
+            "label": "All",
+            "axis": "column",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "tag",
+            "kind": "submit",
+            "label": "Tag",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "form": [
+              {
+                "name": "tag",
+                "label": "Tag",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "many": true
+          },
+          {
+            "id": "export",
+            "kind": "submit",
+            "label": "Export",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "submit": true,
+            "many": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "close",
+              "archive",
+              "tag"
+            ],
+            "edit": [
+              "priority"
+            ]
+          },
+          "c2": {
+            "actions": [
+              "archive"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "close",
+        "subject": "C"
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "C"
+      }
+    },
+    {
+      "name": "a bulk submit applies no optimistic change",
+      "op": "optimistic",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "status",
+                  "label": "Status",
+                  "value": "open"
+                }
+              ]
+            },
+            "class": "c1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "done",
+            "kind": "submit",
+            "label": "Done",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "optimistic": "set"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "done",
+        "subjects": [
+          "A"
+        ],
+        "values": {
+          "status": "done"
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "the same action for one subject does",
+      "op": "optimistic",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "status",
+                  "label": "Status",
+                  "value": "open"
+                }
+              ]
+            },
+            "class": "c1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "done",
+            "kind": "submit",
+            "label": "Done",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "optimistic": "set"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/list",
+        "position": "p1",
+        "action": "done",
+        "subject": "A",
+        "values": {
+          "status": "done"
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "status",
+                  "label": "Status",
+                  "value": "done"
+                }
+              ]
+            },
+            "class": "c1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "done",
+            "kind": "submit",
+            "label": "Done",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "optimistic": "set"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

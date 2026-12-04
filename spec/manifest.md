@@ -71,7 +71,7 @@ The keys of `blocks`, `markup`, `links`, `lenses`, `decorations` and
 `actions` are type names in canonical form, such as `card@1` (core 2.1). A
 name MUST appear once in a manifest, across all six maps. The name part of
 a type name MUST NOT be a core action kind (`open`, `submit`, `dismiss`)
-or a reserved cap name (`edit`, `nav`).
+or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
 
 | Member | Meaning |
 |---|---|

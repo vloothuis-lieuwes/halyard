@@ -190,7 +190,18 @@
           "type": "string"
         },
         "type": {
-          "type": "string"
+          "type": "string",
+          "examples": [
+            "text",
+            "longtext",
+            "choice",
+            "multichoice",
+            "date",
+            "number",
+            "boolean",
+            "relation",
+            "file"
+          ]
         },
         "required": {
           "type": "boolean"
@@ -240,6 +251,17 @@
               }
             }
           }
+        },
+        "source": {
+          "description": "For relation inputs: the path of the page that lists the choices (6.5.2).",
+          "type": "string"
+        },
+        "format": {
+          "description": "For longtext inputs: the kind of text (6.5.2). Unknown formats are ignored.",
+          "type": "string",
+          "examples": [
+            "markdown"
+          ]
         }
       }
     },
@@ -324,6 +346,10 @@
         "until": {
           "description": "Kind dismiss: the path to go back to (10.1).",
           "type": "string"
+        },
+        "many": {
+          "description": "A bulk action: may be submitted with subjects (6.8). Sent only when the caps hold many@1.",
+          "type": "boolean"
         },
         "props": {
           "description": "Free-form vocabulary data for a core kind; for a vocabulary kind, declared by its manifest (6.1.3).",
@@ -461,6 +487,10 @@
           "items": {
             "$ref": "#/$defs/problem"
           }
+        },
+        "side": {
+          "description": "The page the client shows beside this one (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
+          "type": "string"
         }
       }
     },
@@ -816,6 +846,16 @@
               }
             }
           }
+        },
+        "subjects": {
+          "description": "For a bulk action: the block ids, instead of subject (6.8).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
         }
       }
     },
@@ -906,6 +946,23 @@
               }
             }
           }
+        },
+        "side": {
+          "description": "The side page of screens whose page names none (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
+          "type": "string"
+        }
+      }
+    },
+    "upload": {
+      "description": "The answer to POST {base}/upload (11.1).",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },

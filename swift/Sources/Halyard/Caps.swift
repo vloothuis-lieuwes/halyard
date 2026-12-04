@@ -23,3 +23,15 @@ public enum Caps {
         Set(names.map { ID(TypeName.canonical($0)) }).map(\.string).sorted(by: byCodePoint)
     }
 }
+
+/// The caps name of a client that shows side pages (spec 10.2).
+public let sideCap = "side@1"
+
+/// The caps name of a client that offers bulk actions (spec 6.8).
+public let manyCap = "many@1"
+
+/// The caps name of a client that uploads files for `file` inputs (spec 11.1).
+public let uploadCap = "upload@1"
+
+/// The most subjects of one bulk submit (spec 6.8).
+public let maxSubjects = 500

@@ -31,7 +31,7 @@ defmodule Halyard.Manifest.Validator do
   end
 
   # Core action kinds and reserved cap names (spec 6.1.1, 18.2).
-  @reserved ~w(open submit dismiss edit nav)
+  @reserved ~w(open submit dismiss edit nav side many upload)
 
   def errors(%Manifest{} = m) do
     for p <- problems(m), do: "manifest #{m.vocabulary}: #{p.where}: #{p.message}"

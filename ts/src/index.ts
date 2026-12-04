@@ -17,3 +17,7 @@ export * from "./client.js";
 export * from "./order.js";
 export * from "./queue.js";
 export * from "./session.js";
+export * from "./side.js";
+export * from "./bulk.js";
+export * from "./upload.js";
+export * from "./capsFallback.js";

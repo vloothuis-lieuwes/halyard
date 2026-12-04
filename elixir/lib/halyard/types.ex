@@ -153,7 +153,11 @@ defmodule Halyard.Input do
       step: {"step", :number, :omitempty},
       min_length: {"minLength", :int, :omitempty},
       max_length: {"maxLength", :int, :omitempty},
-      pattern: {"pattern", :string, :omitempty}
+      pattern: {"pattern", :string, :omitempty},
+      # Core 2.1 (spec 6.5.2): the source page of a relation input, and the
+      # kind of text of a longtext input.
+      source: {"source", :string, :omitempty},
+      format: {"format", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -168,7 +172,9 @@ defmodule Halyard.Input do
           step: number() | nil,
           min_length: non_neg_integer(),
           max_length: non_neg_integer(),
-          pattern: String.t()
+          pattern: String.t(),
+          source: String.t(),
+          format: String.t()
         }
 end
 
@@ -199,6 +205,7 @@ defmodule Halyard.Action do
       to: {"to", :string, :omitempty},
       intent: {"intent", :string, :omitempty},
       until: {"until", :string, :omitempty},
+      many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
     ]
 
@@ -217,6 +224,7 @@ defmodule Halyard.Action do
           to: String.t(),
           intent: String.t(),
           until: String.t(),
+          many: boolean(),
           props: map()
         }
 
@@ -280,7 +288,8 @@ defmodule Halyard.Page do
       links: {"links", {:list, {:value, Halyard.Link}}, :omitempty},
       actions: {"actions", {:list, {:value, Halyard.Action}}, :omitempty},
       classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
-      warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty}
+      warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
+      side: {"side", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -296,7 +305,8 @@ defmodule Halyard.Page do
           links: [Halyard.Link.t()],
           actions: [Halyard.Action.t()],
           classes: %{optional(String.t()) => Halyard.Class.t()},
-          warnings: [Halyard.Problem.t()]
+          warnings: [Halyard.Problem.t()],
+          side: String.t()
         }
 end
 
@@ -398,7 +408,9 @@ defmodule Halyard.Submit do
       preconditions: {"preconditions", {:map, :string}, :omitempty},
       # A hint (spec 10.1), kept raw so a bad stack never fails the submit.
       # Read it with `Halyard.Nav.screens/1`.
-      stack: {"stack", :raw, :omitempty}
+      stack: {"stack", :raw, :omitempty},
+      # The block ids of a bulk submit, instead of subject (spec 6.8).
+      subjects: {"subjects", {:list, :string}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -410,7 +422,8 @@ defmodule Halyard.Submit do
           field: String.t(),
           values: map(),
           preconditions: %{optional(String.t()) => String.t()},
-          stack: term()
+          stack: term(),
+          subjects: [String.t()]
         }
 end
 
@@ -472,13 +485,15 @@ defmodule Halyard.Shell do
       halyard: {"halyard", :string, :always},
       title: {"title", :string, :always},
       home: {"home", :string, :omitempty},
-      nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always}
+      nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always},
+      side: {"side", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
           halyard: String.t(),
           title: String.t(),
           home: String.t(),
-          nav: [Halyard.NavItem.t()]
+          nav: [Halyard.NavItem.t()],
+          side: String.t()
         }
 end

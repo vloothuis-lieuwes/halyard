@@ -36,7 +36,7 @@ defmodule Halyard.VectorsTest do
   end
 
   test "every vector file is run" do
-    assert length(@files) >= 15
+    assert length(@files) >= 19
   end
 
   defp run(%{"op" => "tree"} = c) do
@@ -269,6 +269,36 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "nav_fallback_action"} = c) do
     {:ok, a} = Action.from_map(c["item"])
     Nav.fallback_action(a)
+  end
+
+  defp run(%{"op" => "side_path"} = c) do
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.Side.path(page(c), shell)
+  end
+
+  defp run(%{"op" => "side_navigate"} = c), do: Halyard.Side.navigate(c["stack"], c["nav"])
+
+  defp run(%{"op" => "caps_fallback"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+    Halyard.CapsFallback.page(page(c), caps)
+  end
+
+  defp run(%{"op" => "caps_fallback_shell"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.CapsFallback.shell(shell, caps)
+  end
+
+  defp run(%{"op" => "relation_path"} = c),
+    do: Halyard.Upload.relation_path(c["source"], c["text"])
+
+  defp run(%{"op" => "check"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    case Halyard.Server.check(page(c), s) do
+      {:ok, a} -> %{"action" => a.id}
+      {:error, p} -> %{p | detail: ""}
+    end
   end
 
   defp run(%{"op" => "fallback"} = c) do

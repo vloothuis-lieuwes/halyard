@@ -65,6 +65,33 @@ HalyardApp(server: url, renderers: renderers)
   `open`. It never gets the client or the token.
 - After a stored outcome with `to`, the app opens `to`. When the outcome
   made its own page gone, `to` replaces that page in the history.
+- `HalyardApp` follows nav@1 (spec 10.1) with a `Navigator`: a stack of
+  screens, oldest first. `drill` pushes, `replace` swaps the top, `task`
+  and what follows it show in a sheet, `dismiss` and `until` pop. Only the
+  top screen's navigation acts. A revealed screen that answers 404 is
+  dismissed. Submits send the stack.
+- The side page (spec 10.2) is the sidebar. It is kept while the top
+  screen names the same side path and swapped when the path changes. Its
+  navigation replaces the stack, after a confirmation when a screen holds
+  unsaved edits. Without a side path the sidebar is the shell `nav`.
+- Query forms show as a filter bar under the title. A query on the same
+  page replaces the screen, so filters do not grow the history.
+- Bulk actions (spec 6.8) add a Select button; the list takes a multiple
+  selection (edit mode on iOS) and a bar shows the actions that apply to
+  every selected block.
+- Inputs: `relation` opens a searchable list over `source?q=`, `file`
+  picks a file or photo and uploads it, `longtext` with `format:
+  markdown` has a preview.
+- Submits go through one `SubmitQueue` per client (spec 7.3): queued
+  submits are sent one at a time, preconditions are refreshed from the
+  client's own answers, a refusal drops later submits on the same path and
+  subject, an unknown result drops all unsent ones and is never resent.
+  The app reports results of pages the user has left.
+- Pages close their streams in the background and reconnect when the app
+  returns.
+- `MarkdownView` draws Markdown: raw HTML stays text, relative links open
+  as pages, `http(s)` links open after the user confirms, images are not
+  loaded.
 
 The example app in `swift/Example` uses the Go demo server
 `go/cmd/halyard-demo`, which serves the `tasks` vocabulary.
@@ -79,6 +106,11 @@ is untrusted.
 |---|---|
 | Server text becomes a link or formatting. | Views show server text verbatim, never as Markdown or a localisation key. The documentation says custom renderers must do the same. |
 | A `to` value opens another site or app. | It is only ever a Halyard page path, sent as the `path` query value. It is never opened as a URL. |
+| A side path or Markdown link leads off the server. | Side paths and relative links must pass the spec 10.1 path rules. Other schemes are dropped. `http(s)` links open in the browser only after the user confirms the shown URL. Remote images are never fetched. |
+| A download writes outside its folder or opens as a page. | A download path must pass the path rules and is fetched under the base only. The file name loses directory parts and control characters. It is saved or shared, never shown in a web view. |
+| An upload goes to another site. | Uploads go to `{base}/upload` with `Halyard-Upload: 1`; the file name loses quotes and control characters. |
+| A server refuses requests without `Origin` (a CSRF check). | The client sends the server's own origin, as a same-origin page would. It never sends another origin. |
+| Navigation from the side page discards a half-filled form. | A screen with unsaved edits makes the reset ask first. |
 | A query value changes the request. | Every value is percent-encoded except unreserved characters. |
 | The token is sent to another host. | Redirects to another origin (scheme, host, port) are refused. |
 | The token or pages are read on the network. | The client refuses `http` except for loopback hosts, unless the caller opts out. |

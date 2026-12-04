@@ -39,7 +39,7 @@ var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration, Ki
 
 // ReservedNames are the name parts no manifest type may use: the core
 // action kinds and the reserved cap names (core 6.1.1, 18.2).
-var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav"}
+var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav", "side", "many", "upload"}
 
 // Manifest describes one vocabulary.
 type Manifest struct {
