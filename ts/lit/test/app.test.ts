@@ -210,6 +210,8 @@ describe("<halyard-app>", () => {
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
     expect(picker.getAttribute("aria-label")).toBe("Choose Accent color");
+    expect(form.querySelector(`#${picker.getAttribute("aria-describedby")}`)?.textContent)
+      .toBe("Choose a color, then select Use color to apply it.");
     expect(text.value).toBe("");
     expect(form.textContent).toContain("No color selected.");
     const guidanceId = text.getAttribute("aria-describedby")!;

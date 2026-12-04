@@ -25,7 +25,7 @@ export class HyColorElement extends LitElement {
         ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
       <label>Preview a color
-        <input ${ref(this.picker)} type="color" aria-label=${`Choose ${this.label} color`} .value=${valid ? color : "#000000"}
+        <input ${ref(this.picker)} type="color" aria-label=${`Choose ${this.label} color`} aria-describedby=${`${this.fieldId}-picker-help`} .value=${valid ? color : "#000000"}
           @input=${(e: Event) => e.stopPropagation()} @change=${(e: Event) => e.stopPropagation()} />
       </label>
       <button type="button" aria-label=${`Use ${this.label} color`} @click=${() => {
@@ -36,7 +36,7 @@ export class HyColorElement extends LitElement {
         text.value = picker.value;
         text.dispatchEvent(new Event("input", { bubbles: true }));
       }}>Use color</button>
-      <span class="hy-caption">Choose a color, then select Use color to apply it.</span>
+      <span id=${`${this.fieldId}-picker-help`} class="hy-caption">Choose a color, then select Use color to apply it.</span>
       ${valid ? nothing : html`<span id=${`${this.fieldId}-guidance`} class="hy-caption">${this.value ? "Enter a six-digit HEX color or choose a color." : "No color selected."}</span>`}`;
   }
 }
