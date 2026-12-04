@@ -30,7 +30,7 @@ struct ScreenHooks {
     /// Marks the screen as holding unsaved edits, or not.
     var dirty: (Bool) -> Void = { _ in }
     /// Names the zoom source of the navigation that follows (spec 4.5).
-    var move: (String) -> Void = { _ in }
+    var move: (MoveID) -> Void = { _ in }
 }
 
 /// What the views of one page share: the session, the resolver, the registry

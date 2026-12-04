@@ -13,7 +13,9 @@ the new page that matches it, as Keynote's "magic move" does. Back does the
 reverse. Within one live page, blocks that are inserted, moved or removed
 animate in place.
 
-## 2. Proposed wire change
+## 2. Proposed wire change (spike history)
+
+Superseded by spec 4.5; kept as the spike tried it.
 
 An optional member `match` on blocks, markup and the page.
 
@@ -41,7 +43,9 @@ Client rules:
   client switches pages without the move.
 - Items move whole. Their content is not split or morphed piece by piece.
 
-## 3. Threat model
+## 3. Threat model (spike history)
+
+Superseded by the threat model in spec 4.5 and 15, and in section 7 below.
 
 `match` comes from the server, which the client already trusts for content.
 The risks are cost, misleading motion, and leaks.
@@ -135,29 +139,39 @@ design asks but fights the navigation stack.
 
 ## 7. What shipped
 
-Sections 2 and 3 above describe the spike. The spec (core 4.5) follows the
+Sections 2 and 3 describe the spike. The spec (core 4.5) follows the
 reviewed proposal instead: no page-level `match`; a key is 1 to 128
 printable ASCII characters; a value that is not a string reads as absent;
 pairing has two steps, and ids pair only within one page and only when both
 items have no key or the same well-formed key; server rules forbid one key
-for two things. Its threat model replaces section 3.
+for two things. The threat model is in spec 4.5 and 15, plus the demo's new
+write path below.
 
 - Every runtime keeps `match` as a raw JSON value, so a bad value never fails
-  a page, and has a `pair` function that passes the `pair` vectors.
-- HalyardUI, between pages: the system zoom (iOS 18). An item with a usable
-  key is a zoom source, named by its page's path and key, so the same key on
-  two screens of the stack never pairs the wrong item. The navigator records
-  which item opened each screen; back and swipe back reverse the zoom. Side
-  pages are not sources. Before iOS 18, and on macOS, the push is the usual
-  one. The zoom grows the row into the whole page; it does not move the row
-  into the matching item on the new page.
-- HalyardUI, within a page: rows keep their identity by usable key, else id,
-  and the list animates each new frame; off with reduced motion. This
-  follows the two-step pairing except that a key that is present but not
-  usable (malformed, or used twice) falls back to the id.
+  a page, and has a `pair` function that passes the `pair` vectors. Pairing
+  the largest page within the limits (100,000 blocks with 128-character
+  keys) takes about 2 s in a release build of Swift, 11 s in a debug build.
+- HalyardUI, between pages: the system zoom (iOS 18). A block row or markup
+  header with a usable key is a zoom source, named by its page's path and
+  key, compared byte for byte. Keys on screens with other paths therefore do
+  not pair. The navigator records which item opened each screen; back and
+  swipe back reverse the zoom. A page that is gone or forbidden loses its
+  record, so it does not zoom back. Side pages are not sources. Before
+  iOS 18, and on macOS, the push is the usual one. The zoom grows the row
+  into the whole page; it does not move it into the matching item.
+- HalyardUI, within a page: rows inside markup keep their identity across
+  frames by id and usable key together, and the list animates each new
+  frame; off with reduced motion. An id change is drawn as a removal and an
+  insertion, so focus and menus never move to another id. Loose top-level
+  blocks and markup headers are keyed by id.
+- Not implemented in HalyardUI: dropping pairing state on a credential
+  change, because the app cannot see the token change. An app that changes
+  user or server creates a new `HalyardApp`, which starts with no state.
 - Not shipped: the overlay variant (section 5). It needs its own back button,
   loses swipe back, and fights the navigation stack, which since the
   navigator (spec 10.1) is driven from the stack of screens.
 - The demo server sends `match: "task:<id>"` on task blocks on the board and
-  on each task page, offers a "Delete" block action, and its chaos also moves
-  tasks between lanes, so a live page shows inserts, moves and removals.
+  on each task page. It offers a "Delete" block action on the board, which
+  goes through the server's submit check (tested: it works on the board and
+  is refused on a task page). Its chaos also moves tasks between lanes, so a
+  live page shows inserts, moves and removals.

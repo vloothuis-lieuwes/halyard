@@ -24,9 +24,9 @@ public final class Navigator {
     /// Bumped when the stack is replaced from the side, so a compact split view shows the detail.
     private(set) var resets = 0
     /// For a screen opened from an item with a match key: the zoom source it opens from, by stack index.
-    private(set) var moves: [Int: String] = [:]
+    private(set) var moves: [Int: MoveID] = [:]
     /// The zoom source of the next push, set by the page that is about to navigate.
-    var nextMove: String?
+    var nextMove: MoveID?
 
     public init() {}
 
@@ -81,8 +81,15 @@ public final class Navigator {
         moves = moves.filter { $0.key < stack.count }
     }
 
+    /// Forgets the zoom source of the screen at index, so a page that is gone
+    /// or forbidden never zooms back (spec 4.5).
+    func dropMove(_ index: Int) {
+        moves[index] = nil
+    }
+
     /// Dismisses the screen at index when its page is gone with `not_found` (spec 10.1).
     func revealedGone(_ index: Int, path: String) {
+        dropMove(index)
         guard index > 0, index < stack.count, stack[index].path == path else { return }
         truncate(to: index)
     }
@@ -175,6 +182,7 @@ struct ScreenPage: View {
             dirty: { nav.setDirty($0, at: index) },
             move: { source in nav.nextMove = source }
         ), onGone: { problem in
+            nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })
         .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))

@@ -391,6 +391,7 @@ struct MarkupHeader: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(MoveSource(key: context.keys.markup[markup.id]))
             if !actions.isEmpty { ActionMenu(actions: actions, subject: markup.id) }
         }
         .modifier(Decorated(markup: markup))

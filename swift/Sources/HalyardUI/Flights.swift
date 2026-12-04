@@ -16,19 +16,33 @@ struct MatchKeys {
         for m in page.markup ?? [] { markup[m.id] = ownerOf[m.id] }
     }
 
-    /// The identity of a tree node within its page: its usable key, else its
-    /// id. This follows the two steps of pairing within one page (spec 4.5),
-    /// except that a present but unusable key falls back to the id.
-    func identity(_ n: TreeNode) -> String {
-        if let b = n.block { return blocks[b.id].map { "bk:" + $0 } ?? "bi:" + b.id.string }
-        if let m = n.markup { return markup[m.id].map { "mk:" + $0 } ?? "mi:" + m.id.string }
-        return ""
+    /// The identity of a row within its page: its kind, id and usable key,
+    /// compared byte for byte. A row keeps its identity across frames only
+    /// when its id and key both stay, so focus and menus never move to an
+    /// item with another id (spec 4.5). An id change is drawn as a removal
+    /// and an insertion.
+    func identity(_ n: TreeNode) -> RowID {
+        if let b = n.block { return RowID(kind: 0, id: b.id, key: blocks[b.id].map { ID($0) }) }
+        if let m = n.markup { return RowID(kind: 1, id: m.id, key: markup[m.id].map { ID($0) }) }
+        return RowID(kind: 2, id: "", key: nil)
     }
 }
 
-/// The id of a zoom source: the page it is on and its key, so the same key on
-/// two screens of the stack never pairs the wrong item.
-func moveSourceID(path: String, key: String) -> String { path + "\u{0}" + key }
+/// See `MatchKeys.identity`.
+struct RowID: Hashable {
+    let kind: Int
+    let id: ID
+    let key: ID?
+}
+
+/// The id of a zoom source: the page it is on and its key, compared byte for
+/// byte, so the same key on two screens of the stack does not pair.
+struct MoveID: Hashable, Sendable {
+    let path: ID
+    let key: ID
+}
+
+func moveSourceID(path: String, key: String) -> MoveID { MoveID(path: ID(path), key: ID(key)) }
 
 extension EnvironmentValues {
     /// The namespace of the zoom transitions between screens (iOS 18).
@@ -58,7 +72,7 @@ struct MoveSource: ViewModifier {
 /// interactive swipe back reverse it. Without a source the push is the
 /// system's usual one.
 struct MoveDestination: ViewModifier {
-    let source: String?
+    let source: MoveID?
     let namespace: Namespace.ID?
 
     func body(content: Content) -> some View {

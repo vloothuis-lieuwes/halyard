@@ -259,9 +259,9 @@ Client rules:
 - A client SHOULD NOT log, persist or send keys, and MUST NOT interpret a
   key as markup, style or code.
 
-Motion is not specified: the wire carries no durations or easing. A client
-honours the platform's reduced motion setting and switches without motion
-when the paired item is not on screen. A changed `match` is a change to the
+Motion is not specified: the wire carries no durations or easing. Guidance
+for renderers, not a rule: honour the platform's reduced motion setting, and
+switch without motion when the paired item is not on screen. A changed `match` is a change to the
 item: the diff rule (9) puts it in a patch; it is not a structural member.
 Tree and flatten (4.3, 4.4) keep it. The outline (13) ignores it.
 
