@@ -3,6 +3,8 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- The Lit client can opt in to custom controls for unknown input types,
+  including a text-authoritative native color picker.
 
 - Actions have a `kind` (core 6.1). It replaces `submit: true` and the
   action member `dismiss`. Core kinds are `open`, `submit` and `dismiss`.

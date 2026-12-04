@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
-import { Renderers } from "../src/index.js";
+import { colorInput, Renderers } from "../src/index.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }] };
 
@@ -118,6 +118,84 @@ describe("<halyard-app>", () => {
     const text = app.querySelector(".hy-text bdi");
     expect(text?.textContent).toBe("‮evil");
   });
+  it("keeps core text inputs when a custom text renderer is registered", async () => {
+    app.renderers.input("text", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "name", label: "Name", type: "text", value: "hello" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(text.value).toBe("hello");
+    expect(form.querySelector('input[type="color"]')).toBeNull();
+    text.value = "ordinary text";
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ name: "ordinary text" });
+  });
+  it("falls back to text for an unregistered unknown input", async () => {
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    expect(app.querySelector('dialog.hy-form-dialog input[type="text"]')).not.toBeNull();
+    expect(app.querySelector('dialog.hy-form-dialog input[type="color"]')).toBeNull();
+  });
+  it("submits an optional blank color as blank, not the native picker default", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "" });
+  });
+
+
+  it("uses an explicitly registered color companion without replacing text authority", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", required: true }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.getAttribute("aria-label")).toBe("Choose Accent color");
+    expect(text.value).toBe("");
+    expect(form.textContent).toContain("No color selected.");
+    const guidanceId = text.getAttribute("aria-describedby")!;
+    expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("No color selected.");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits).toHaveLength(0);
+    expect(form.textContent).toContain("Fill this in.");
+    text.value = "invalid";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(text.value).toBe("invalid");
+    expect(form.textContent).toContain("Enter a six-digit HEX color");
+    expect(text.getAttribute("aria-describedby")).toBe(guidanceId);
+    expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("Enter a six-digit HEX color or choose a color.");
+    text.value = "#123456";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(picker.value).toBe("#123456");
+    expect(text.hasAttribute("aria-describedby")).toBe(false);
+    expect(form.querySelector(`#${guidanceId}`)).toBeNull();
+    picker.value = "#abcdef";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(text.value).toBe("#abcdef");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "#abcdef" });
+  });
+
 
   it("opens a task as a dialog, sends the stack and follows a dismiss outcome", async () => {
     menuItem(app, app.querySelector(".hy-header")!, "Add").click();
