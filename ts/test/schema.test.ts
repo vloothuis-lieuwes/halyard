@@ -16,6 +16,7 @@ const frame = ajv.getSchema(`${schema.$id}#/$defs/frame`)!;
 const submit = ajv.getSchema(`${schema.$id}#/$defs/submit`)!;
 const manifests = ajv.getSchema(`${schema.$id}#/$defs/manifests`)!;
 const catalog = ajv.getSchema(`${schema.$id}#/$defs/catalog`)!;
+const shell = ajv.getSchema(`${schema.$id}#/$defs/shell`)!;
 
 function isPage(v: unknown): boolean {
   return typeof v === "object" && v !== null && !Array.isArray(v) && "halyard" in v && "blocks" in v;
@@ -28,6 +29,13 @@ const knownRejected = new Set([
   "frame/edit inserting both a block and markup reloads",
   "nav/not a list",
   "nav/an entry without a string path",
+  "check/duplicates are invalid",
+  "check/more than 500 is invalid",
+  "check/an empty list is absent",
+  // A match that is not a string breaks the schema; clients read it as absent (spec 4.5).
+  "pair/a number reads as absent",
+  "pair/a number never pairs across pages",
+  "pair/null reads as absent",
 ]);
 
 for (const file of loadVectors()) {
@@ -41,6 +49,7 @@ for (const file of loadVectors()) {
         if (isPage(c.expect)) docs.push(["expect", c.expect, page]);
         if (c.frame) docs.push(["frame", c.frame, frame]);
         if (c.submit) docs.push(["submit", c.submit, submit]);
+        if (c.shell) docs.push(["shell", c.shell, shell]);
         for (const [i, s] of (c.pending ?? []).entries()) docs.push([`pending ${i}`, s, submit]);
         if (c.manifests) docs.push(["manifests", { manifests: c.manifests }, manifests]);
         if (c.op === "sse") for (const [i, f] of (c.expect as unknown[]).entries()) docs.push([`frame ${i}`, f, frame]);

@@ -7,6 +7,7 @@ import {
   formatCaps,
   optimistic,
   PageSession,
+  SubmitQueue,
   parseCaps,
   sameType,
   type Page,
@@ -112,7 +113,7 @@ describe("set with a types lookup", () => {
 
   it("works in a session", async () => {
     const client = { page: async () => page(), submit: () => new Promise<never>(() => {}) };
-    const s = new PageSession(client, "/p", { types: new Catalog([demo]).propTypes });
+    const s = new PageSession(new SubmitQueue(client), "/p", { types: new Catalog([demo]).propTypes });
     await s.load();
     void s.submit(page().actions![0]!, { subject: "K", values: { value: "new" } });
     expect(factOf(s.page)).toBe("new");

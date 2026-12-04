@@ -1,0 +1,97 @@
+{
+  "name": "stream-static",
+  "title": "A stream that answers 204 is not reconnected",
+  "covers": [
+    "11"
+  ],
+  "shell": {
+    "halyard": "2.1",
+    "title": "Board",
+    "home": "/board",
+    "nav": [
+      {
+        "label": "Board",
+        "path": "/board"
+      }
+    ]
+  },
+  "pages": {
+    "board#1": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p1",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "on": "page /board",
+      "answer": {
+        "page": "board#1"
+      }
+    },
+    {
+      "on": "stream /board",
+      "answer": {
+        "status": 204
+      },
+      "never": [
+        "stream /board"
+      ],
+      "note": "The page is static. The client must not open the stream again."
+    },
+    {
+      "checkpoint": "c1",
+      "display": [
+        "board#1"
+      ],
+      "gone": null,
+      "note": "The board still shows both tickets. It is not shown as gone."
+    }
+  ],
+  "expect": {
+    "requests": [
+      "page /board",
+      "stream /board"
+    ]
+  }
+}

@@ -60,7 +60,7 @@ export function hostFor(ctx: PageContext): Host {
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
     problems: () => ctx.session.problems,
-    warnings: () => [...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
+    warnings: () => [...ctx.carried, ...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
     takeFocus: () => ctx.session.takeFocus(),
   };
 }
@@ -347,7 +347,7 @@ function listLayout(ctx: PageContext, page: Page, root: TreeNode): TemplateResul
   const s = ctx.session;
   return html`
     ${notices(s.problems, true)}
-    ${notices([...s.warnings, ...problemList(page.warnings)], false)}
+    ${notices([...ctx.carried, ...s.warnings, ...problemList(page.warnings)], false)}
     ${root.children.length === 0 ? html`<p class="hy-empty">Nothing here.</p>` : nodes(ctx, root.children, 0)}
     ${links(ctx, page)}
   `;

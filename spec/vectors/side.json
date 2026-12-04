@@ -1,0 +1,381 @@
+{
+  "name": "side",
+  "description": "The side page: which path a screen uses, and navigation from the side page (spec 10.2).",
+  "cases": [
+    {
+      "name": "the page's side wins",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "side": "/s/x/_side"
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "/_side"
+      },
+      "expect": "/s/x/_side"
+    },
+    {
+      "name": "the shell's side is the default",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "/_side"
+      },
+      "expect": "/_side"
+    },
+    {
+      "name": "an empty side is absent",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "side": ""
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "/_side"
+      },
+      "expect": "/_side"
+    },
+    {
+      "name": "no side anywhere",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a page side with two slashes is dropped",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "side": "//evil.example/x"
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "/_side"
+      },
+      "expect": null
+    },
+    {
+      "name": "a page side with a scheme is dropped",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "side": "https://evil.example/"
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": null
+    },
+    {
+      "name": "a relative shell side is dropped",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "side"
+      },
+      "expect": null
+    },
+    {
+      "name": "a control character is dropped",
+      "op": "side_path",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "side": "/s/\n/x"
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "side": "/_side"
+      },
+      "expect": null
+    },
+    {
+      "name": "to replaces the whole stack",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "to": "/c"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "intent is ignored",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "task"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "replace intent is ignored too",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "replace"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "to the current path still resets",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/b"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "dismiss has no effect",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "dismiss until has no effect",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/a"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "dismiss with to only opens to",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/a",
+        "to": "/c"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "an empty stack gets to",
+      "op": "side_navigate",
+      "stack": [],
+      "nav": {
+        "to": "/c"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/c"
+        }
+      ]
+    },
+    {
+      "name": "no navigation",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {},
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a bad to is ignored",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "//evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "a tab in to is ignored",
+      "op": "side_navigate",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/\t/evil.example"
+      },
+      "home": "/home",
+      "expect": [
+        {
+          "path": "/a"
+        }
+      ]
+    }
+  ]
+}

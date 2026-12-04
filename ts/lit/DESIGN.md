@@ -157,7 +157,7 @@ Other inputs and outputs:
 | Path | Notes |
 |---|---|
 | `allowInsecure` | Lets the client use plain `http` to any host. For development only. |
-| Example dev server | Vite serves the example on `localhost` and proxies `/halyard` to the demo server on `127.0.0.1:7730`. The browser then sees one origin, so the demo server needs no CORS. The demo server, on the Swift branch until it is merged, checks that `Host` and `Origin` are loopback. |
+| Example dev server | Vite serves the example on `localhost` and proxies `/halyard` to the demo server on `127.0.0.1:7730`. The browser then sees one origin, so the demo server needs no CORS. The demo server checks that `Host` and `Origin` are loopback. |
 | CORS | The package sends `Authorization` and JSON, so a server on another origin must allow them. The package does not change CORS; a deployment serves the app from the server's origin or sets CORS on purpose. |
 
 Authentication is out of scope, as in the other runtimes. The caller
@@ -173,7 +173,7 @@ Reviewed with Jeroen on 2026-12-03.
 | Light DOM or shadow DOM? | Light DOM, so the host app's CSS applies. A shadow DOM option is left for later. |
 | Where does the package live? | `ts/lit`, its own npm package. The core stays free of dependencies. |
 | Which types are claimed? | The ones the developer registers, as in the terminal client. `halyard gen -lit` writes a scaffold that registers every block, markup and link type. |
-| Which server do clients test against? | The shared demo server `go/cmd/halyard-demo`, still on the Swift branch. |
+| Which server do clients test against? | The shared demo server `go/cmd/halyard-demo`. |
 | Routing? | The URL fragment by default, so the app works on any static host. `memory` for embedding. |
 | Task screens? | A modal dialog over the screen below. |
 | Lenses and decorations? | Supported in the registry. The scaffold does not register them. |

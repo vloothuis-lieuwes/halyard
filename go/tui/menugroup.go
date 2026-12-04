@@ -1,0 +1,43 @@
+package tui
+
+import (
+	tea "charm.land/bubbletea/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+)
+
+// menuOf is the menu an action belongs to (vocabulary: action
+// props.menu), cleaned, or "".
+func menuOf(a *halyard.Action) string {
+	s, _ := a.Props["menu"].(string)
+	return Line(clip(s, 128))
+}
+
+// grouped makes menu items of actions on subject. Actions that share a
+// menu become one item, at the place of the first, that opens a menu of
+// them in page order. Their keys still run them directly.
+func (m *model) grouped(pv *pageView, actions []*halyard.Action, subject string) []menuItem {
+	var items []menuItem
+	done := map[string]bool{}
+	for _, a := range actions {
+		name := menuOf(a)
+		if name == "" {
+			items = append(items, m.itemFor(pv, a, subject))
+			continue
+		}
+		if done[name] {
+			continue
+		}
+		done[name] = true
+		var sub []menuItem
+		for _, b := range actions {
+			if menuOf(b) == name {
+				sub = append(sub, m.itemFor(pv, b, subject))
+			}
+		}
+		mn := &menu{title: name, items: sub}
+		items = append(items, menuItem{label: name + " ▸", run: func(*model) tea.Cmd {
+			return func() tea.Msg { return openMenuMsg{mn} }
+		}})
+	}
+	return items
+}

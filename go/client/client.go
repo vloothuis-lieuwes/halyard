@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 
@@ -89,13 +92,73 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
 		return pe
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, MaxBody)).Decode(out)
 }
+
+// MaxBody is the most bytes of a response body the client reads. A longer
+// body fails to decode, so a server cannot exhaust the client's memory.
+const MaxBody = 8 << 20
 
 // Shell fetches the shell.
 func (c *Client) Shell(ctx context.Context) (*halyard.Shell, error) {
 	var s halyard.Shell
-	return &s, c.do(ctx, http.MethodGet, "/shell", nil, &s)
+	path := "/shell"
+	if q := c.query(url.Values{}); q != "" {
+		path += "?" + q
+	}
+	return &s, c.do(ctx, http.MethodGet, path, nil, &s)
+}
+
+// Upload sends one file for a file input (spec 11.1) and returns its
+// upload id, the value to submit. name is the file name the server sees.
+func (c *Client) Upload(ctx context.Context, name, contentType string, body io.Reader) (string, error) {
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		h := textproto.MIMEHeader{}
+		h.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": halyard.UploadPart, "filename": name}))
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
+		h.Set("Content-Type", contentType)
+		part, err := mw.CreatePart(h)
+		if err == nil {
+			_, err = io.Copy(part, body)
+		}
+		if err == nil {
+			err = mw.Close()
+		}
+		pw.CloseWithError(err)
+	}()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/upload", pr)
+	if err != nil {
+		pr.Close()
+		return "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set(halyard.UploadHeader, "1")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		pe := &ProblemError{Status: res.StatusCode}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
+		return "", pe
+	}
+	var up halyard.Upload
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&up); err != nil {
+		return "", err
+	}
+	if up.ID == "" {
+		return "", errors.New("halyard client: upload answer has no id")
+	}
+	return up.ID, nil
 }
 
 // Catalog fetches the catalog: every type the server knows.
@@ -131,7 +194,9 @@ func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
 }
 
-// Submit sends a submit.
+// Submit sends a submit. The client does not queue submits (spec 7.3): a
+// caller waits for the outcome of one submit before it sends the next,
+// unless the action's order is "any".
 func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
 	var o halyard.Outcome
 	return &o, c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
@@ -145,6 +210,12 @@ var ErrStatic = errors.New("halyard: page has no live updates")
 // or fn returns an error. fn must not keep or change the frame after it
 // returns. It returns nil after a gone frame and ErrStatic on a 204.
 func (c *Client) Stream(ctx context.Context, path, position string, fn func(*halyard.Frame) error) error {
+	return c.StreamOpened(ctx, path, position, nil, fn)
+}
+
+// StreamOpened is [Client.Stream] that also calls opened, when not nil,
+// once the server has accepted the stream, before the first frame.
+func (c *Client) StreamOpened(ctx context.Context, path, position string, opened func(), fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+c.query(q), nil)
 	if err != nil {
@@ -161,6 +232,9 @@ func (c *Client) Stream(ctx context.Context, path, position string, fn func(*hal
 	defer res.Body.Close()
 	switch halyard.StreamStatus(res.StatusCode) {
 	case halyard.StreamFrames:
+		if opened != nil {
+			opened()
+		}
 	case halyard.StreamStatic:
 		return ErrStatic
 	default:

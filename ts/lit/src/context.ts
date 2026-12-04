@@ -3,6 +3,7 @@ import {
   isQueryForm,
   outcomeNav,
   PageSession,
+  problemList,
   Resolver,
   type Action,
   type baseline,
@@ -56,6 +57,8 @@ export class PageContext {
   highlighted: string | null = null;
   /** The block being dragged, for drop targets. */
   dragging: string | null = null;
+  /** Warnings of an outcome that dismissed or replaced the screen it came from, shown here (spec 10.1). */
+  carried: Problem[] = [];
   /** Submits waiting for their outcome. The app selects `focus` only when none is left, so navigation can drop it first. */
   sending = 0;
   private cached: { page: Page; resolver: Resolver | null } | null = null;
@@ -191,6 +194,7 @@ export class PageContext {
       this.update();
     }
     this.sending++;
+    this.carried = [];
     let out;
     try {
       out = await this.session.submit(action, { ...perf, stack: this.host.stackFor(this.key) });
@@ -204,21 +208,24 @@ export class PageContext {
       this.update();
     }
     const current = this.host.isCurrent(this.key);
+    // A closed screen's session no longer keeps the outcome's problems, so read them from the outcome.
+    const refused = problemList(out.refused);
+    const warnings = problemList(out.warnings);
     if (out.outcome !== "stored") {
-      if (form && current && this.keepForm(form, this.session.problems)) return;
+      if (form && current && this.keepForm(form, refused)) return;
       this.closeForm(form);
-      if (!current) this.host.notice("An action on a page you left was refused.", this.session.problems);
+      if (!current) this.host.notice("An action on a page you left was refused.", refused);
       return;
     }
     this.closeForm(form);
-    if (!current && this.session.warnings.length) this.host.notice("An action on a page you left was stored with warnings.", this.session.warnings);
+    if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);
     const n = outcomeNav(out);
     if (!n.to && n.dismiss !== true) return;
     // A late outcome does not move a user who has moved on.
     if (!current) return;
     this.session.takeFocus();
     const leaves = n.dismiss === true || (n.intent === "replace" && !!n.to);
-    this.host.navigate(n, this.key, leaves ? this.session.warnings : undefined);
+    this.host.navigate(n, this.key, leaves ? warnings : undefined);
   }
 
   /** Shows problems on the inputs they name. Returns false when none names an input (spec 8). */

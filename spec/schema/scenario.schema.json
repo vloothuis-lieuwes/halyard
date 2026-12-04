@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sourcehaven.nl/halyard/2.0/scenario.schema.json",
+  "title": "Halyard client scenario",
+  "description": "A script that halyard scenarios plays against a client. See spec/proposals/client-scenarios.md.",
+  "type": "object",
+  "required": ["name", "title", "covers", "shell", "pages", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$"},
+    "title": {"type": "string", "minLength": 1},
+    "covers": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "caps": {"type": "array", "items": {"type": "string"}},
+    "shell": {"$ref": "halyard.schema.json#/$defs/shell"},
+    "pages": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "halyard.schema.json#/$defs/page"}
+    },
+    "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}},
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9-]{1,32}$"},
+          "steps": {
+            "type": "object",
+            "propertyNames": {"pattern": "^(0|[1-9][0-9]*)$"},
+            "additionalProperties": {"$ref": "#/$defs/step"}
+          }
+        }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {"type": "array", "items": {"$ref": "#/$defs/matcher"}},
+        "count": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/matcher"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "min": {"type": "integer", "minimum": 0},
+              "max": {"type": "integer", "minimum": 0},
+              "warn_over": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "matcher": {
+      "description": "<kind> <path-or-action>, then optional position=<p> and caps=<c>.",
+      "type": "string",
+      "pattern": "^(page|stream|submit) [^ ]+( (position|caps)=[^ ]*)*$"
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "on": {"$ref": "#/$defs/matcher"},
+        "to": {"$ref": "#/$defs/matcher"},
+        "answer": {"$ref": "#/$defs/answer"},
+        "checkpoint": {"type": "string", "minLength": 1},
+        "display": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "gone": {"type": ["string", "null"]},
+        "warn": {"type": "boolean"},
+        "never": {"type": "array", "items": {"$ref": "#/$defs/matcher"}},
+        "note": {"type": "string"}
+      },
+      "oneOf": [
+        {"required": ["on", "answer"], "not": {"anyOf": [{"required": ["to"]}, {"required": ["checkpoint"]}]}},
+        {"required": ["to", "answer"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["checkpoint"]}]}},
+        {"required": ["checkpoint"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["to"]}, {"required": ["answer"]}]}}
+      ]
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page": {"type": "string", "description": "A page key."},
+        "status": {"type": "integer", "minimum": 200, "maximum": 599},
+        "problem": {"$ref": "halyard.schema.json#/$defs/problem"},
+        "frames": {"type": "array", "items": {"$ref": "#/$defs/frameEntry"}},
+        "then": {"enum": ["hold", "close"]},
+        "outcome": {"$ref": "halyard.schema.json#/$defs/outcome"},
+        "hold": {"const": true}
+      },
+      "minProperties": 1
+    },
+    "frameEntry": {
+      "description": "A frame to send. page sends a page frame of that page key; frame sends the frame as given. from, gives and reload let the script test check the frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page": {"type": "string"},
+        "frame": {"$ref": "halyard.schema.json#/$defs/frame"},
+        "from": {"type": "string"},
+        "gives": {"type": "string"},
+        "reload": {"const": true}
+      },
+      "oneOf": [{"required": ["page"]}, {"required": ["frame"]}]
+    }
+  }
+}

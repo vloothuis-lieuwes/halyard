@@ -21,6 +21,8 @@ export interface Page {
   actions?: Action[];
   classes?: Record<string, Class>;
   warnings?: Problem[];
+  /** The path of the side page (spec 10.2). Sent only when the caps hold `side@1`. */
+  side?: string;
 }
 
 /** One item on a page (spec 3). */
@@ -28,6 +30,8 @@ export interface Block {
   id: string;
   type: string;
   label?: string;
+  /** Pairs the item with the same thing on another page (spec 4.5). Only a string is a key. */
+  match?: unknown;
   props?: Props;
   class?: string;
   v?: Record<string, string>;
@@ -39,6 +43,8 @@ export interface Markup {
   id: string;
   kind: string;
   label?: string;
+  /** Pairs the item with the same thing on another page (spec 4.5). Only a string is a key. */
+  match?: unknown;
   parent?: string;
   start?: string;
   end?: string;
@@ -95,6 +101,8 @@ export interface Action {
   form?: Input[];
   touches?: string[];
   optimistic?: "move" | "set" | (string & {});
+  /** How the client sends this action's submits (spec 7.3): `queue` (default) or `any`. */
+  order?: "queue" | "any" | (string & {});
   to?: string;
   submit?: boolean;
   /** How to open `to` (spec 10.1). Absent or unknown: `drill`. */
@@ -103,6 +111,8 @@ export interface Action {
   dismiss?: boolean;
   /** With `dismiss`: the path to go back to. Takes placeholders (spec 6.6). */
   until?: string;
+  /** A bulk action: may be submitted with `subjects` (spec 6.8). Sent only when the caps hold `many@1`. */
+  many?: boolean;
   props?: Props;
 }
 
@@ -119,7 +129,7 @@ export interface Screen {
 export interface Input {
   name: string;
   label: string;
-  type: "text" | "longtext" | "choice" | "multichoice" | "date" | "number" | "boolean" | (string & {});
+  type: "text" | "longtext" | "choice" | "multichoice" | "date" | "number" | "boolean" | "relation" | "file" | (string & {});
   required?: boolean;
   value?: unknown;
   choices?: Choice[];
@@ -131,6 +141,10 @@ export interface Input {
   maxLength?: number;
   /** An I-Regexp (RFC 9485). Never a security check; must not block the UI. */
   pattern?: string;
+  /** For `relation`: the path of the page that lists the choices (spec 6.5.2). */
+  source?: string;
+  /** For `longtext`: the kind of text, such as `markdown` (spec 6.5.2). Unknown formats are ignored. */
+  format?: "markdown" | (string & {});
 }
 
 /** One option of a choice input. */
@@ -166,6 +180,8 @@ export interface Submit {
   preconditions?: Record<string, string>;
   /** The client's stack, oldest first; the last entry is this screen (spec 10.1). */
   stack?: Screen[];
+  /** The block ids of a bulk submit, instead of `subject` (spec 6.8). */
+  subjects?: string[];
 }
 
 /** The answer to a submit (spec 7.2). */
@@ -229,6 +245,8 @@ export interface Shell {
   title: string;
   home?: string;
   nav: NavItem[];
+  /** The side page of screens whose page names none (spec 10.2). Sent only when the caps hold `side@1`. */
+  side?: string;
 }
 
 /** One navigation entry. */

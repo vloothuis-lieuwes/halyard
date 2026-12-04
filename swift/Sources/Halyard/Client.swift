@@ -1,0 +1,279 @@
+import Foundation
+
+/// A non-2xx answer from the server.
+public struct ProblemError: Error, Equatable, Sendable {
+    public let status: Int
+    public let problem: Problem
+
+    public init(status: Int, problem: Problem) {
+        self.status = status
+        self.problem = problem
+    }
+}
+
+/// Why a client cannot be built.
+public enum ClientError: Error, Equatable {
+    /// The base URL is not `https`, or `http` to a loopback host.
+    case insecureBase
+}
+
+/// How a stream ended without an error.
+public enum StreamEnd: Sendable {
+    /// The server closed it, a `gone` frame arrived, or the task was cancelled.
+    case closed
+    /// The page has no live updates; do not reconnect.
+    case `static`
+}
+
+/// What `PageSession` needs from a client. `HalyardClient` fits.
+public protocol SessionClient: Sendable {
+    func page(_ path: String) async throws -> Page
+    func submit(_ s: Submit) async throws -> Outcome
+    /// Calls `onFrame` for each frame of path. `onOpen` runs once the server has accepted the stream.
+    func stream(
+        path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void
+    ) async throws -> StreamEnd
+}
+
+private struct Origin: Equatable {
+    let scheme: String
+    let host: String
+    let port: Int
+
+    init(_ url: URL) {
+        scheme = url.scheme?.lowercased() ?? ""
+        host = url.host?.lowercased() ?? ""
+        port = url.port ?? (scheme == "https" ? 443 : 80)
+    }
+}
+
+/// Refuses redirects to another origin, so the token stays with the server.
+private final class SameOrigin: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let from = task.originalRequest?.url, let to = request.url, Origin(from) == Origin(to) else {
+            return completionHandler(nil)
+        }
+        var next = request
+        next.setValue(task.originalRequest?.value(forHTTPHeaderField: "Authorization"),
+            forHTTPHeaderField: "Authorization")
+        completionHandler(next)
+    }
+}
+
+/// A client that uploads files (spec 11.1) and fetches downloads.
+public protocol FileClient: Sendable {
+    /// Uploads a file for a `file` input and returns its upload id.
+    func upload(_ data: Data, filename: String, mimeType: String) async throws -> String
+    /// Fetches a path under the server base with the user's credentials. The
+    /// name is the file name the server suggests, if any.
+    func download(_ path: String) async throws -> (data: Data, name: String?)
+}
+
+/// Talks to a Halyard server over the HTTP binding (spec 11).
+public final class HalyardClient: SessionClient, FileClient {
+    private let base: String
+    /// The server's own origin, such as `https://rela.example.com`, sent as `Origin` (see `init`).
+    public let origin: String
+    private let caps: String
+    private let token: (@Sendable () async -> String?)?
+    private let session: URLSession
+
+    /// - Parameters:
+    ///   - base: Base URL of the server.
+    ///   - caps: The types the client renders. The baseline is implied.
+    ///   - allowInsecure: Allow plain `http` to hosts other than loopback.
+    ///   - token: Sent as a bearer token when it returns a value.
+    public init(
+        base: URL, caps: [String] = [], allowInsecure: Bool = false,
+        token: (@Sendable () async -> String?)? = nil
+    ) throws {
+        let origin = Origin(base)
+        let loopback = ["localhost", "127.0.0.1", "::1"].contains(origin.host)
+        guard origin.scheme == "https" || (origin.scheme == "http" && (loopback || allowInsecure)) else {
+            throw ClientError.insecureBase
+        }
+        var text = base.absoluteString
+        while text.hasSuffix("/") { text.removeLast() }
+        self.base = text
+        // A native client is not a web page of another site. It names the
+        // server's own origin, as a same-origin page would, so servers that
+        // refuse requests without Origin (a CSRF check) accept it.
+        let defaultPort = origin.scheme == "https" ? 443 : 80
+        self.origin = "\(origin.scheme)://\(origin.host.contains(":") ? "[\(origin.host)]" : origin.host)"
+            + (origin.port == defaultPort ? "" : ":\(origin.port)")
+        self.caps = Caps.format(caps)
+        self.token = token
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        session = URLSession(configuration: config, delegate: SameOrigin(), delegateQueue: nil)
+    }
+
+    deinit { session.finishTasksAndInvalidate() }
+
+    private func request(_ route: String, _ query: [(String, String)], accept: String, body: Data? = nil)
+        async throws -> URLRequest
+    {
+        var query = query
+        if !caps.isEmpty, route != "/catalog", route != "/manifests", route != "/upload" {
+            query.append(("caps", caps))
+        }
+        var text = base + route
+        if !query.isEmpty { text += "?" + query.map { "\($0)=\(escape($1))" }.joined(separator: "&") }
+        guard let url = URL(string: text) else { throw URLError(.badURL) }
+        var r = URLRequest(url: url)
+        r.setValue(accept, forHTTPHeaderField: "Accept")
+        r.setValue(origin, forHTTPHeaderField: "Origin")
+        if let body {
+            r.httpMethod = "POST"
+            r.httpBody = body
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if let t = await token?() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        return r
+    }
+
+    private func read(_ bytes: URLSession.AsyncBytes) async throws -> Data {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > Limits.bytes { throw DataError.tooLarge }
+        }
+        return data
+    }
+
+    private func failure(_ status: Int, _ bytes: URLSession.AsyncBytes) async -> ProblemError {
+        let problem = try? decodeJSON(Problem.self, from: await read(bytes))
+        return ProblemError(status: status, problem: problem ?? Problem(code: "unavailable"))
+    }
+
+    private func json<T: Decodable>(_ type: T.Type, _ request: URLRequest) async throws -> T {
+        let (bytes, response) = try await session.bytes(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw await failure(status, bytes) }
+        return try decodeJSON(type, from: await read(bytes))
+    }
+
+    public func shell() async throws -> Shell {
+        try await json(Shell.self, request("/shell", [], accept: "application/json"))
+    }
+
+    /// Every type the server knows (spec 18.1).
+    public func catalog() async throws -> [TypeRef] {
+        struct Answer: Decodable { let types: [TypeRef] }
+        return try await json(Answer.self, request("/catalog", [], accept: "application/json")).types
+    }
+
+    /// The manifests the server uses, the baseline first.
+    public func manifests() async throws -> [Manifest] {
+        struct Answer: Decodable { let manifests: [Manifest] }
+        return try await json(Answer.self, request("/manifests", [], accept: "application/json")).manifests
+    }
+
+    public func page(_ path: String) async throws -> Page {
+        try await json(Page.self, request("/page", [("path", path)], accept: "application/json"))
+    }
+
+    /// Sends a submit. A refusal is an `Outcome`, not an error.
+    public func submit(_ s: Submit) async throws -> Outcome {
+        let body = try JSONEncoder().encode(s)
+        return try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
+    }
+
+    public func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
+        struct Answer: Decodable { let id: String }
+        let boundary = "halyard-" + UUID().uuidString
+        let safeName = multipartName(filename)
+        let safeType = mimeType.contains(where: { $0.isNewline }) ? "application/octet-stream" : mimeType
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(safeType)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        var r = try await request("/upload", [], accept: "application/json", body: body)
+        r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        r.setValue("1", forHTTPHeaderField: "Halyard-Upload")
+        return try await json(Answer.self, r).id
+    }
+
+    /// Fetches path, which must pass the path rules of spec 10.1, relative to the base.
+    public func download(_ path: String) async throws -> (data: Data, name: String?) {
+        guard validPath(path), !path.contains("#"), let url = URL(string: base + path) else {
+            throw URLError(.badURL)
+        }
+        var r = URLRequest(url: url)
+        r.setValue(origin, forHTTPHeaderField: "Origin")
+        if let t = await token?() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let (bytes, response) = try await session.bytes(for: r)
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw await failure(status, bytes) }
+        let data = try await read(bytes)
+        return (data, http.flatMap { filename(fromDisposition: $0.value(forHTTPHeaderField: "Content-Disposition")) })
+    }
+
+    public func stream(
+        path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void
+    ) async throws -> StreamEnd {
+        do {
+            var r = try await request("/stream", [("path", path), ("position", position)], accept: "text/event-stream")
+            // The spec requires no heartbeat, so a quiet stream must not time out.
+            r.timeoutInterval = 24 * 60 * 60
+            let (bytes, response) = try await session.bytes(for: r)
+            defer { bytes.task.cancel() }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            switch StreamAnswer(status: status) {
+            case .static: return .static
+            case .frames: break
+            case .gone, .retry: throw await failure(status, bytes)
+            }
+            await onOpen()
+            var parser = SSEParser()
+            var line: [UInt8] = []
+            for try await byte in bytes {
+                line.append(byte)
+                if byte != UInt8(ascii: "\n"), byte != UInt8(ascii: "\r"), line.count < 65536 { continue }
+                for frame in try parser.push(line) {
+                    try await onFrame(frame)
+                    if frame.gone != nil { return .closed }
+                }
+                line.removeAll(keepingCapacity: true)
+            }
+            return .closed
+        } catch {
+            if Task.isCancelled { return .closed }
+            throw error
+        }
+    }
+}
+
+/// The file name of a Content-Disposition header, without any directory part.
+func filename(fromDisposition header: String?) -> String? {
+    guard let header else { return nil }
+    for part in header.split(separator: ";") {
+        let kv = part.trimmingCharacters(in: .whitespaces)
+        guard kv.lowercased().hasPrefix("filename=") else { continue }
+        var name = String(kv.dropFirst("filename=".count))
+        if name.hasPrefix("\""), name.hasSuffix("\""), name.count >= 2 { name = String(name.dropFirst().dropLast()) }
+        name = name.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? ""
+        name = String(name.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f }.map(Character.init))
+        if name.isEmpty || name == "." || name == ".." { return nil }
+        return name
+    }
+    return nil
+}
+
+/// name without control characters, quotes and backslashes, safe in a multipart header.
+func multipartName(_ name: String) -> String {
+    let kept = name.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f && $0 != "\"" && $0 != "\\" }
+    let out = String(String.UnicodeScalarView(kept))
+    return out.isEmpty ? "file" : out
+}

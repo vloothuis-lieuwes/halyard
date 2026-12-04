@@ -12,6 +12,7 @@ defmodule Halyard.VectorsTest do
     Manifest,
     Nav,
     Optimistic,
+    Order,
     Outcome,
     Outline,
     Page,
@@ -35,7 +36,7 @@ defmodule Halyard.VectorsTest do
   end
 
   test "every vector file is run" do
-    assert length(@files) >= 15
+    assert length(@files) >= 19
   end
 
   defp run(%{"op" => "tree"} = c) do
@@ -176,6 +177,19 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "refresh_preconditions"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    answers =
+      for a <- c["answers"] do
+        {:ok, sub} = Submit.from_map(a["submit"])
+        {:ok, out} = Outcome.from_map(a["outcome"])
+        %{submit: sub, touches: a["touches"], outcome: out}
+      end
+
+    Order.refresh_preconditions(s, answers)
+  end
+
   defp run(%{"op" => "display"} = c) do
     pending =
       for s <- c["pending"] || [] do
@@ -227,6 +241,9 @@ defmodule Halyard.VectorsTest do
     frames
   end
 
+  defp run(%{"op" => "pair"} = c),
+    do: Halyard.Pair.pair(page(c), page(%{"page" => c["new"]}), c["same"] == true)
+
   defp run(%{"op" => "stream_status"} = c),
     do: c["status"] |> SSE.stream_status() |> Atom.to_string()
 
@@ -255,6 +272,45 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "nav_fallback_action"} = c) do
     {:ok, a} = Action.from_map(c["item"])
     Nav.fallback_action(a)
+  end
+
+  defp run(%{"op" => "side_path"} = c) do
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.Side.path(page(c), shell)
+  end
+
+  defp run(%{"op" => "side_navigate"} = c), do: Halyard.Side.navigate(c["stack"], c["nav"])
+
+  defp run(%{"op" => "caps_fallback"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+    Halyard.CapsFallback.page(page(c), caps)
+  end
+
+  defp run(%{"op" => "caps_fallback_shell"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.CapsFallback.shell(shell, caps)
+  end
+
+  defp run(%{"op" => "relation_path"} = c),
+    do: Halyard.Upload.relation_path(c["source"], c["text"])
+
+  defp run(%{"op" => "check"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    case Halyard.Server.check(page(c), s) do
+      {:ok, a} -> %{"action" => a.id}
+      {:error, p} -> %{p | detail: ""}
+    end
+  end
+
+  defp run(%{"op" => "fallback"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+
+    case Halyard.Fallback.page(catalog(c), caps, page(c), strict: c["strict"] == true) do
+      {:ok, p} -> p
+      {:error, :fallback} -> "error"
+    end
   end
 
   defp page(c) do

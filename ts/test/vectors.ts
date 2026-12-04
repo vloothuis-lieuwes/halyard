@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Decoration, Frame, Manifest, Nav, Page, Screen, Submit } from "../src/index.js";
+import type { Decoration, Frame, Manifest, Nav, OwnAnswer, Page, Screen, Shell, Submit } from "../src/index.js";
 
 export interface VectorCase {
   name: string;
   op: string;
   page: Page;
   new?: Page;
+  same?: boolean;
   frame?: Frame;
   edit?: boolean;
   id?: string;
@@ -17,6 +18,7 @@ export interface VectorCase {
   value?: string;
   submit?: Submit;
   pending?: Submit[];
+  answers?: OwnAnswer[];
   chunks?: string[];
   status?: number;
   values?: Record<string, unknown>;
@@ -32,6 +34,10 @@ export interface VectorCase {
   nav?: Nav;
   home?: string;
   item?: unknown;
+  shell?: Shell;
+  source?: string;
+  text?: string;
+  strict?: boolean;
   expect: unknown;
 }
 

@@ -41,6 +41,9 @@ func NewCatalog(ms ...*Manifest) (*Catalog, error) {
 	if err := c.checkTargets(); err != nil {
 		return nil, err
 	}
+	if err := c.checkFallbacks(); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 

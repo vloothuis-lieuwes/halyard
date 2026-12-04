@@ -2,22 +2,12 @@ import { ProblemError } from "./client.js";
 import { streamStatus } from "./sse.js";
 import { applyFrame, display, GONE, RELOAD, type OptimisticKinds } from "./frame.js";
 import type { PropTypes } from "./manifest.js";
+import { QueuedSubmit, SubmitDropped, type SessionClient, type SubmitQueue, type SubmitResult } from "./queue.js";
 import { Resolver } from "./resolver.js";
 import type { Action, Frame, Outcome, Page, Problem, Screen, Submit } from "./types.js";
 import { stackToSend } from "./nav.js";
 
-/** What {@link PageSession} needs from a client. {@link HalyardClient} fits. */
-export interface SessionClient {
-  page(path: string, signal?: AbortSignal): Promise<Page>;
-  submit(s: Submit, signal?: AbortSignal): Promise<Outcome>;
-  stream?(
-    path: string,
-    position: string,
-    onFrame: (f: Frame) => void | Promise<void>,
-    signal?: AbortSignal,
-    onOpen?: () => void,
-  ): Promise<"static" | void>;
-}
+export type { SessionClient } from "./queue.js";
 
 /** Where an action is performed and with which form values. */
 export interface Performance {
@@ -25,8 +15,10 @@ export interface Performance {
   target?: string;
   field?: string;
   values?: Record<string, unknown>;
-  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. */
+  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a side page (spec 10.2). */
   stack?: readonly Screen[];
+  /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
+  subjects?: readonly string[];
 }
 
 /** Options for {@link PageSession}. */
@@ -37,23 +29,24 @@ export interface SessionOptions {
   types?: PropTypes;
   /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
   backoff?: (attempt: number) => number;
-  /** Milliseconds to wait for a submit's outcome before giving up on it. Default: 30 s. 0 waits forever. */
-  submitTimeout?: number;
 }
 
 /** State of the stream in {@link PageSession.watch}. */
 export type StreamState = "idle" | "connecting" | "live" | "reconnecting";
 
-const defaultSubmitTimeout = 30_000;
-
 const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
+
+/** A step's follow-up: a fetch it requested, awaited outside the serial order. */
+type Step = { wait: Promise<void> } | null;
 
 /**
  * Holds one page and keeps it fresh (spec 7.3). It keeps the confirmed page
- * and the submits that have no outcome yet; `page` is the confirmed page
- * with their optimistic changes applied in order. `watch` follows the
+ * and the submits that are not confirmed yet; `page` is the confirmed page
+ * with their optimistic changes applied in the order made. Submits go
+ * through the client's {@link SubmitQueue}, in order. `watch` follows the
  * stream and reconnects with backoff until the page is `gone` or the
- * server says it has no live updates.
+ * server says it has no live updates. Frames and fetches run one at a
+ * time, in the order they arrive.
  * Framework-agnostic: subscribe to be told about every change.
  */
 export class PageSession {
@@ -61,42 +54,56 @@ export class PageSession {
   confirmed: Page | null = null;
   /** The page to show: {@link PageSession.confirmed} with the pending changes. */
   page: Page | null = null;
-  /** Problems of the last refused submit. */
-  problems: Problem[] = [];
-  /** Warnings of the last stored submit. */
-  warnings: Problem[] = [];
   /** Set when the page is no longer available (spec 9); the session then neither streams nor submits. */
   gone: Problem | null = null;
   /** The id the last outcome asked to select, while it is on the page. See {@link PageSession.takeFocus}. */
   focus: string | null = null;
   /** State of the stream. */
   stream: StreamState = "idle";
-  /** The last stream or reload error, cleared when the stream opens. */
+  /** The last stream or fetch error, cleared when the stream opens. */
   streamError: unknown = null;
-  private readonly sent: Submit[] = [];
+  private entries: QueuedSubmit[] = [];
+  private readonly problemsBy = new Map<string, Problem[]>();
+  private readonly warningsBy = new Map<string, Problem[]>();
   private readonly listeners = new Set<(s: PageSession) => void>();
+  private readonly client: SessionClient;
   private readonly kinds: OptimisticKinds;
   private readonly types: PropTypes | undefined;
   private readonly backoff: (attempt: number) => number;
-  private readonly submitTimeout: number;
-  private closing = new AbortController();
-  private queue: Promise<void> = Promise.resolve();
+  private chain: Promise<unknown> = Promise.resolve();
+  private fetchWaiting: { settle: QueuedSubmit[]; forPage: boolean; promise: Promise<void> } | null = null;
+  /** A {@link SubmitQueue.tick} no later than the data of the confirmed page: see {@link PageSession.install}. */
+  private readSeq = 0;
+  /** The latest {@link SubmitQueue.tick} of what the confirmed page holds: a stream frame or fetch when installed, an outcome when answered. */
+  private newestSeq = 0;
+  private made = 0;
+  private readonly madeOf = new WeakMap<QueuedSubmit, number>();
   private watching: AbortController | null = null;
 
   constructor(
-    private readonly client: SessionClient,
+    private readonly queue: SubmitQueue,
     readonly path: string,
     opts: SessionOptions = {},
   ) {
+    this.client = queue.client;
     this.kinds = opts.kinds ?? {};
     this.types = opts.types;
     this.backoff = opts.backoff ?? defaultBackoff;
-    this.submitTimeout = opts.submitTimeout ?? defaultSubmitTimeout;
   }
 
-  /** The submits sent without an outcome yet, in the order sent. */
+  /** The submits of this page that are not confirmed yet, in the order made. */
   get pending(): readonly Submit[] {
-    return [...this.sent];
+    return this.entries.map((e) => e.submit);
+  }
+
+  /** Problems of refused submits, per subject, until a new submit on that subject (spec 7.3). */
+  get problems(): Problem[] {
+    return [...this.problemsBy.values()].flat();
+  }
+
+  /** Warnings of stored submits, per subject, until a new submit on that subject. */
+  get warnings(): Problem[] {
+    return [...this.warningsBy.values()].flat();
   }
 
   /** Calls fn after every change; returns an unsubscribe function. */
@@ -113,52 +120,133 @@ export class PageSession {
   }
 
   private changed(): void {
-    this.page = this.confirmed && display(this.confirmed, this.sent, { kinds: this.kinds, types: this.types });
+    this.page = this.confirmed && display(this.confirmed, this.pending, { kinds: this.kinds, types: this.types });
     for (const fn of this.listeners) fn(this);
   }
 
-  /** Fetches the page and replaces the confirmed page. */
-  async load(signal?: AbortSignal): Promise<Page> {
-    const p = await this.client.page(this.path, signal);
-    this.confirmed = p;
-    this.changed();
-    return p;
-  }
-
-  /**
-   * Applies a frame to the confirmed page. A reload frame or a patch the page
-   * cannot take fetches the page again; a gone frame sets `gone`. Frames
-   * apply one at a time, in the order given.
-   */
-  apply(frame: Frame): Promise<void> {
-    const run = this.queue.then(() => this.applyNow(frame));
-    this.queue = run.catch(() => {});
+  /** Runs fn after every earlier frame, fetch and outcome of this page. */
+  private serial<T>(fn: () => T | Promise<T>): Promise<T> {
+    const run = this.chain.then(fn);
+    this.chain = run.catch(() => {});
     return run;
   }
 
-  private async applyNow(frame: Frame): Promise<void> {
-    if (this.gone) return;
-    const next = this.confirmed ? applyFrame(this.confirmed, frame) : RELOAD;
-    if (next === GONE) {
-      this.setGone(frame.gone ?? { code: "not_found" });
-      return;
+  /**
+   * Installs a new confirmed page and drops the changes it confirms, in one
+   * step. src says where the page came from: a fetch requested at a tick,
+   * the outcome frame of a submit, or the stream. The read point moves only
+   * to a tick no later than the page's data (spec 7.3, rule 10): a fetch's
+   * request, a submit's sending. A stream frame may show the page from
+   * before an answer that arrived first, so it does not move it.
+   */
+  private install(p: Page, settle: readonly QueuedSubmit[], src: { fetched: number } | { from: QueuedSubmit } | "stream"): void {
+    this.confirmed = p;
+    const now = this.queue.tick();
+    if (src === "stream") this.newestSeq = Math.max(this.newestSeq, now);
+    else if ("fetched" in src) {
+      this.readSeq = Math.max(this.readSeq, src.fetched);
+      this.newestSeq = Math.max(this.newestSeq, now);
+    } else {
+      this.readSeq = Math.max(this.readSeq, src.from.sentSeq);
+      this.newestSeq = Math.max(this.newestSeq, src.from.answerSeq);
     }
-    if (next === RELOAD) {
+    this.remove(settle);
+    const ids = new Set([...p.blocks.map((b) => b.id), ...(p.markup ?? []).map((m) => m.id), p.subject ?? ""]);
+    for (const m of [this.problemsBy, this.warningsBy]) for (const k of m.keys()) if (!ids.has(k)) m.delete(k);
+    this.changed();
+  }
+
+  private remove(settle: readonly QueuedSubmit[]): void {
+    if (settle.length) this.entries = this.entries.filter((e) => !settle.includes(e));
+  }
+
+  /** Fetches the page and replaces the confirmed page. */
+  load(signal?: AbortSignal): Promise<Page> {
+    return this.serial(async () => {
+      const fetched = this.queue.tick();
+      const p = await this.client.page(this.path, signal);
+      this.install(p, [], { fetched });
+      return p;
+    });
+  }
+
+  /**
+   * Fetches the page after the steps already in order (spec 7.3). At most
+   * one fetch waits: a request while one waits joins it. A fetch that
+   * already runs is never joined, because it may miss a write. settle are
+   * submits whose changes the fetched page confirms; a failed fetch drops
+   * them too.
+   */
+  private requestFetch(settle: readonly QueuedSubmit[] = []): Promise<void> {
+    const w = this.fetchWaiting;
+    if (w) {
+      if (!settle.length) w.forPage = true;
+      w.settle.push(...settle);
+      return w.promise;
+    }
+    const nw = { settle: [...settle], forPage: settle.length === 0, promise: Promise.resolve() };
+    this.fetchWaiting = nw;
+    nw.promise = this.serial(async () => {
+      if (this.fetchWaiting === nw) this.fetchWaiting = null;
+      // A fetch only for the outcomes of a closed page is not made (spec 7.3).
+      const onlyDetached = !nw.forPage && nw.settle.every((e) => e.detached);
+      if (this.gone || onlyDetached) {
+        this.remove(nw.settle);
+        this.changed();
+        return;
+      }
+      const fetched = this.queue.tick();
+      let p: Page;
       try {
-        await this.load();
-      } catch (e) {
+        p = await this.client.page(this.path);
+      } catch (err) {
+        this.remove(nw.settle);
         // A page that is no longer there is gone, as on a stream (spec 9, 11).
         // A submit that deletes its own page then still returns its outcome.
-        if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
-          this.setGone(e.problem ?? { code: "not_found" });
+        if (err instanceof ProblemError && streamStatus(err.status) === "gone") {
+          this.setGone(err.problem ?? { code: "not_found" });
           return;
         }
-        throw e;
+        this.changed();
+        throw err;
       }
-      return;
+      this.install(p, nw.settle, { fetched });
+    });
+    return nw.promise;
+  }
+
+  /**
+   * Applies a stream frame to the confirmed page (spec 9). A frame at the
+   * confirmed position changes nothing. A reload frame or a frame the page
+   * cannot take fetches the page again; a gone frame sets `gone`. A frame
+   * that arrives while a fetch waits is covered by that fetch.
+   */
+  async apply(frame: Frame): Promise<void> {
+    const step = await this.serial((): Step => {
+      if (this.gone) return null;
+      const conf = this.confirmed;
+      if (!conf || frame.reload) return { wait: this.requestFetch() };
+      if (frame.gone) {
+        this.setGone(frame.gone);
+        return null;
+      }
+      if (this.fetchWaiting || frame.position === conf.position) return null;
+      return this.take(conf, frame, []);
+    });
+    if (step) await step.wait;
+  }
+
+  /** Applies frame to conf, or fetches when it does not apply. */
+  private take(conf: Page, frame: Frame, settle: readonly QueuedSubmit[], from?: QueuedSubmit): Step {
+    const next = applyFrame(conf, frame);
+    if (next === GONE) {
+      this.remove(settle);
+      this.setGone(frame.gone ?? { code: "not_found" });
+      return null;
     }
-    this.confirmed = next;
-    this.changed();
+    if (next === RELOAD) return { wait: this.requestFetch(settle) };
+    this.install(next, settle, from ? { from } : "stream");
+    return null;
   }
 
   private setGone(p: Problem): void {
@@ -166,6 +254,7 @@ export class PageSession {
     this.focus = null;
     this.watching?.abort();
     this.stream = "idle";
+    this.queue.dropPath(this.path, "gone");
     this.changed();
   }
 
@@ -226,31 +315,40 @@ export class PageSession {
   }
 
   /**
-   * Stops {@link PageSession.watch} and gives up on the pending submits:
-   * their changes are dropped and their {@link PageSession.submit} calls
-   * throw. Unlike a timeout this does not fetch the page again. The session
-   * can be used again afterwards.
+   * Stops {@link PageSession.watch}, clears problems and warnings, and
+   * detaches the page from its submits. The queue still sends them and
+   * reports their answers (spec 7.3); their changes are no longer shown and
+   * their frames are not applied. The session can be used again afterwards.
    */
   close(): void {
     this.watching?.abort();
-    this.closing.abort(new Error("halyard session: closed"));
-    this.closing = new AbortController();
+    for (const e of this.entries) e.detached = true;
+    this.entries = [];
+    this.problemsBy.clear();
+    this.warningsBy.clear();
+    this.changed();
   }
 
   /**
-   * Submits action and shows its optimistic change while it is pending
-   * (spec 7.3). Several submits may be pending at once. When the outcome
-   * arrives its change is dropped and its frame applies to the confirmed
-   * page; a stored outcome without a frame fetches the page. Then `focus`
-   * is set when the outcome names an id on the page. A failed request
-   * drops the change and rethrows.
+   * Submits action and shows its optimistic change until the server
+   * confirms or refuses it (spec 7.3). The submit goes through the queue:
+   * it is sent after every queued submit made before it, unless the action
+   * has `order: "any"` and no `touches`. The call resolves to the outcome
+   * once it is handled: its frame applied, or the page fetched again. Then
+   * `focus` is set when the outcome names an id on the page and this was
+   * the page's latest submit. A refused outcome's problems are kept with
+   * its subject until a new submit on that subject.
    *
-   * When no outcome arrives within the `submitTimeout` option, or signal
-   * aborts first, the change is dropped and the call throws the abort
-   * reason (a `TimeoutError` DOMException on timeout). The server may have
-   * stored the submit anyway, so the page is fetched again in the
-   * background; a failed fetch is kept in {@link PageSession.streamError}.
-   * {@link PageSession.close} also gives up on pending submits.
+   * It throws {@link SubmitDropped} when the submit is not sent: an earlier
+   * queued submit on the same subject was refused or cancelled, an earlier
+   * result was unknown, the page is gone, or the queue was closed. signal
+   * cancels the submit, with the later queued submits on the same subject,
+   * while it is not sent; the call then throws signal's reason. Once sent,
+   * signal is ignored. When the result is unknown (a timeout, network
+   * failure or server error), the call throws that error and the page is
+   * fetched again in the background; a failed fetch is kept in
+   * {@link PageSession.streamError}. An answer of 403, 404 or 410 sets
+   * `gone` and throws a {@link ProblemError}.
    */
   async submit(action: Action, perf: Performance = {}, signal?: AbortSignal): Promise<Outcome> {
     if (this.gone) throw new Error("halyard session: page is gone");
@@ -258,88 +356,126 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (!action.submit) throw new Error(`halyard session: action ${action.id} is not a submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
-    if (perf.subject) s.subject = perf.subject;
-    if (perf.target) s.target = perf.target;
-    if (perf.field) s.field = perf.field;
+    if (perf.subjects?.length) s.subjects = [...perf.subjects];
+    else {
+      if (perf.subject) s.subject = perf.subject;
+      if (perf.target) s.target = perf.target;
+      if (perf.field) s.field = perf.field;
+    }
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
-    if (perf.subject && action.touches?.length) {
+    if (!s.subjects && perf.subject && action.touches?.length) {
       const pre = new Resolver(page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
-    const closing = this.closing.signal;
-    const signals = [closing];
-    if (signal) signals.push(signal);
-    if (this.submitTimeout > 0) signals.push(AbortSignal.timeout(this.submitTimeout));
-    const sig = AbortSignal.any(signals);
-    sig.throwIfAborted();
-    this.sent.push(s);
-    this.problems = [];
+    const touches = action.touches ?? [];
+    // A bulk submit has no subject; it counts as having the page's (spec 7.3).
+    const subject = (s.subjects ? undefined : perf.subject) ?? page.subject ?? "";
+    const e = this.queue.add({
+      submit: s,
+      touches,
+      queued: touches.length > 0 || action.order !== "any",
+      key: `${page.path}\n${subject}`,
+      readSeq: this.readSeq,
+      ...(signal ? { signal } : {}),
+    });
+    this.madeOf.set(e, ++this.made);
+    this.entries.push(e);
+    this.problemsBy.delete(subject);
+    this.warningsBy.delete(subject);
     this.focus = null;
     this.changed();
-    let out: Outcome;
-    try {
-      out = await abortable(this.client.submit(s, sig), sig);
-    } catch (e) {
-      this.settle(s);
-      this.changed();
-      if (sig.aborted && !closing.aborted) this.refetch(page.position);
-      throw e;
+    const r = await e.result;
+    return this.handle(e, r, subject, signal);
+  }
+
+  /** Handles a submit's result (spec 7.3). */
+  private async handle(e: QueuedSubmit, r: SubmitResult, subject: string, signal?: AbortSignal): Promise<Outcome> {
+    if (r.kind === "dropped") {
+      this.remove([e]);
+      if (!e.detached) this.changed();
+      if (r.reason === "cancelled" && signal?.aborted) throw signal.reason;
+      throw new SubmitDropped(r.reason, e.submit);
     }
-    this.settle(s);
-    let frame = out.frame;
+    if (r.kind === "gone") {
+      this.remove([e]);
+      if (e.detached) {
+        // nothing to show
+      } else if (this.gone) this.changed();
+      else this.setGone(r.problem);
+      throw new ProblemError(r.status, r.problem);
+    }
+    if (r.kind === "unknown") {
+      if (!e.detached) {
+        this.requestFetch([e]).catch((err) => {
+          this.streamError = err;
+          this.changed();
+        });
+      }
+      throw r.error;
+    }
+    const out = r.outcome;
+    if (e.detached) return out;
+    // An outcome comes from the server: keep only well-formed problems.
+    const warnings = problemList(out.warnings);
+    const refused = problemList(out.refused);
     if (out.outcome === "stored") {
-      this.warnings = problemList(out.warnings);
-      frame ??= { position: page.position, reload: true };
-    } else {
-      this.problems = problemList(out.refused);
-      this.warnings = [];
+      if (warnings.length) this.warningsBy.set(subject, warnings);
+    } else if (refused.length) {
+      this.problemsBy.set(subject, refused);
     }
-    if (frame) await this.apply(frame);
-    else this.changed();
-    if (typeof out.focus === "string" && out.focus && !this.gone && this.onPage(out.focus)) {
+    let frame = out.frame;
+    if (out.outcome === "stored") frame ??= { position: e.submit.position, reload: true };
+    if (!frame) {
+      this.remove([e]);
+      this.changed();
+    } else {
+      const f = frame;
+      const step = await this.serial((): Step => {
+        if (this.gone || e.detached) {
+          this.remove([e]);
+          this.changed();
+          return null;
+        }
+        const conf = this.confirmed;
+        if (!conf || f.reload) return { wait: this.requestFetch([e]) };
+        if (f.gone) {
+          this.remove([e]);
+          this.setGone(f.gone);
+          return null;
+        }
+        if (f.position === conf.position) {
+          this.remove([e]);
+          this.changed();
+          return null;
+        }
+        // The frame may be older than the page when the page took a stream
+        // frame, a fetch or a later answer after this submit was sent.
+        if (this.fetchWaiting || this.newestSeq > e.sentSeq) return { wait: this.requestFetch([e]) };
+        return this.take(conf, f, [e], e);
+      });
+      if (step) {
+        // The write is stored even when the fetch after it fails; keep the
+        // error where stream errors go, so a caller does not send it again.
+        try {
+          await step.wait;
+        } catch (err) {
+          this.streamError = err;
+          this.changed();
+        }
+      }
+    }
+    if (typeof out.focus === "string" && out.focus && !this.gone && !e.detached && this.madeOf.get(e) === this.made && this.onPage(out.focus)) {
       this.focus = out.focus;
       this.changed();
     }
     return out;
   }
 
-  /** Fetches the page again after a submit whose outcome is unknown. */
-  private refetch(position: string): void {
-    this.apply({ position, reload: true }).catch((e) => {
-      this.streamError = e;
-      this.changed();
-    });
-  }
-
-  private settle(s: Submit): void {
-    const i = this.sent.indexOf(s);
-    if (i >= 0) this.sent.splice(i, 1);
-  }
-
   private onPage(id: string): boolean {
     const p = this.page;
     return !!p && (p.blocks.some((b) => b.id === id) || (p.markup ?? []).some((m) => m.id === id));
   }
-}
-
-/**
- * Returns the problems in v that have a string code, dropping anything else.
- * An outcome comes from the server, so a field of the wrong type must not
- * reach a UI that iterates it.
- */
-export function problemList(v: unknown): Problem[] {
-  if (!Array.isArray(v)) return [];
-  return v.filter((p): p is Problem => typeof p === "object" && p !== null && typeof (p as Problem).code === "string");
-}
-
-/** Settles like p, or rejects with signal's reason once it aborts, whichever comes first. */
-function abortable<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = (): void => reject(signal.reason);
-    signal.addEventListener("abort", abort, { once: true });
-    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
-  });
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -353,4 +489,14 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     const t = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
   });
+}
+
+/**
+ * Returns the problems in v that have a string code, dropping anything else.
+ * An outcome comes from the server, so a field of the wrong type must not
+ * reach a UI that iterates it.
+ */
+export function problemList(v: unknown): Problem[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((p): p is Problem => typeof p === "object" && p !== null && typeof (p as Problem).code === "string");
 }

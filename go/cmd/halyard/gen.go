@@ -14,6 +14,8 @@ import (
 
 type genFlags struct {
 	goOut, pkg, tsOut, tsImport string
+	swiftOut, swiftName         string
+	tuiOut, tuiPkg, tuiTypes    string
 	litOut, litTypes, litImport string
 	check                       bool
 }
@@ -26,12 +28,17 @@ func runGen(args []string, stderr io.Writer) int {
 	fs.StringVar(&f.pkg, "package", "", "Go package `NAME`")
 	fs.StringVar(&f.tsOut, "ts", "", "write TypeScript code to `FILE`")
 	fs.StringVar(&f.tsImport, "ts-import", "@sourcehaven/halyard", "module `PATH` of the halyard TypeScript runtime")
+	fs.StringVar(&f.swiftOut, "swift", "", "write Swift code to `FILE`")
+	fs.StringVar(&f.swiftName, "swift-name", "", "Swift type `NAME`; default: the vocabulary name")
+	fs.StringVar(&f.tuiOut, "tui", "", "write a terminal renderer scaffold to `FILE`; never overwrites")
+	fs.StringVar(&f.tuiPkg, "tui-package", "main", "Go package `NAME` of the scaffold")
+	fs.StringVar(&f.tuiTypes, "tui-types", "", "import `PATH` of the package -go wrote for the manifest")
 	fs.StringVar(&f.litOut, "lit", "", "write a web renderer scaffold to `FILE`; never overwrites")
 	fs.StringVar(&f.litTypes, "lit-types", "", "module `PATH` of the code -ts wrote, as the scaffold imports it")
 	fs.StringVar(&f.litImport, "lit-import", gen.LitImport, "module `PATH` of the halyard web client")
 	fs.BoolVar(&f.check, "check", false, "fail when a file differs from the generated code instead of writing it")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.litOut == "") ||
-		(f.goOut != "" && f.pkg == "") || (f.litOut != "" && f.litTypes == "") {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.swiftOut == "" && f.tuiOut == "" && f.litOut == "") ||
+		(f.goOut != "" && f.pkg == "") || (f.tuiOut != "" && f.tuiTypes == "") || (f.litOut != "" && f.litTypes == "") {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -56,32 +63,19 @@ func generate(path string, f genFlags) error {
 		code, err := gen.TS(m, f.tsImport)
 		errs = append(errs, emit(f.tsOut, code, err, f.check))
 	}
+	if f.swiftOut != "" {
+		code, err := gen.Swift(m, f.swiftName)
+		errs = append(errs, emit(f.swiftOut, code, err, f.check))
+	}
+	if f.tuiOut != "" && !f.check {
+		code, err := gen.TUI(m, f.tuiPkg, f.tuiTypes)
+		errs = append(errs, create(f.tuiOut, code, err))
+	}
 	if f.litOut != "" && !f.check {
 		code, err := gen.Lit(m, f.litTypes, f.litImport)
-		errs = append(errs, scaffold(f.litOut, code, err))
+		errs = append(errs, create(f.litOut, code, err))
 	}
 	return errors.Join(errs...)
-}
-
-// scaffold writes a file the developer edits afterwards. It refuses to
-// overwrite one.
-func scaffold(path string, code []byte, err error) error {
-	if err != nil {
-		return err
-	}
-	fh, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("%s exists: a scaffold is never overwritten", path)
-		}
-		return err
-	}
-	if _, err := fh.Write(code); err != nil {
-		fh.Close()
-		os.Remove(path)
-		return err
-	}
-	return fh.Close()
 }
 
 func emit(path string, code []byte, err error, check bool) error {
@@ -104,4 +98,26 @@ func readManifest(path string) (*manifest.Manifest, error) {
 		return nil, err
 	}
 	return manifest.Parse(data)
+}
+
+// create writes a new file. The scaffold is the developer's code once
+// written, so it never replaces one.
+func create(path string, code []byte, err error) error {
+	if err != nil {
+		return err
+	}
+	fh, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("%s exists; the scaffold is yours to edit, so halyard gen leaves it", path)
+		}
+		return err
+	}
+	if _, err := fh.Write(code); err != nil {
+		fh.Close()
+		// A partial scaffold would block every later run.
+		os.Remove(path)
+		return err
+	}
+	return fh.Close()
 }

@@ -4,11 +4,13 @@
 package gen
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
@@ -190,6 +192,11 @@ func (b *builder) member(name string, mem *manifest.Member) (memberModel, error)
 		mm.GoType, mm.TSType = base.goType, base.tsType
 		mm.From = base.fromFunc + "(%s)"
 		mm.To = base.toExpr
+		var def string
+		if len(mem.Values) > 0 && !mem.Core() && json.Unmarshal(mem.Default, &def) == nil && def != "" {
+			// An unset optional enum encodes as its default, not as "".
+			mm.To = "manifest.EnumOr(" + base.toExpr + ", " + strconv.Quote(def) + ")"
+		}
 	}
 	return mm, nil
 }
@@ -272,10 +279,20 @@ func lowerFirst(s string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToLower(s[:1]) + s[1:]
+	r, size := utf8.DecodeRuneInString(s)
+	return string(unicode.ToLower(r)) + s[size:]
 }
 
+// oneLine makes s safe for a one-line comment in Go, TypeScript or Elixir.
+// strings.Fields splits on all Unicode white space, which includes U+0085
+// and the separators U+2028 and U+2029 that end a line in JavaScript.
 func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
 	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "*/", "* /")
 }
 

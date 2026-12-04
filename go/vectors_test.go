@@ -27,6 +27,7 @@ type vectorCase struct {
 	New       *Page             `json:"new"`
 	Frame     *Frame            `json:"frame"`
 	Edit      bool              `json:"edit"`
+	Same      bool              `json:"same"`
 	ID        string            `json:"id"`
 	Field     string            `json:"field"`
 	Action    string            `json:"action"`
@@ -36,6 +37,7 @@ type vectorCase struct {
 	Value     string            `json:"value"`
 	Submit    *Submit           `json:"submit"`
 	Pending   []Submit          `json:"pending"`
+	Answers   []OwnAnswer       `json:"answers"`
 	Chunks    []string          `json:"chunks"`
 	Manifests []json.RawMessage `json:"manifests"`
 	Kind      string            `json:"kind"`
@@ -50,6 +52,10 @@ type vectorCase struct {
 	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
 	Path      string            `json:"path"`
+	Shell     *Shell            `json:"shell"`
+	Source    string            `json:"source"`
+	Text      string            `json:"text"`
+	Strict    bool              `json:"strict"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -195,6 +201,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "display":
 		got = Display(c.Page, c.Pending, c.catalog(t).PropTypes)
+	case "refresh_preconditions":
+		got = RefreshPreconditions(c.Submit, c.Answers)
 	case "decode":
 		if r, ok := c.catalog(t).Decode(manifest.Kind(c.Kind), c.Type, c.Props); ok {
 			got = r
@@ -214,6 +222,10 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = manifest.FormatCaps(c.Names)
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
+	case "pair":
+		out := [][2]string{}
+		out = append(out, Pair(c.Page, c.New, c.Same)...)
+		got = out
 	case "stream_status":
 		got = StreamStatus(c.Status)
 	case "fill_until":
@@ -238,6 +250,39 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
+	case "side_path":
+		if s := SidePath(c.Page, c.Shell); s != "" {
+			got = s
+		}
+	case "side_navigate":
+		got = SideNavigate(c.Stack, c.Nav)
+	case "caps_fallback", "caps_fallback_shell":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Op == "caps_fallback" {
+			got = CapsFallbackPage(c.Page, caps)
+		} else {
+			got = CapsFallbackShell(c.Shell, caps)
+		}
+	case "relation_path":
+		if s, ok := RelationPath(c.Source, c.Text); ok {
+			got = s
+		}
+	case "check":
+		t.Skip("run by package server")
+	case "fallback":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fb := &Fallback{Catalog: c.catalog(t), Strict: c.Strict}
+		if p, err := fb.Page(t.Context(), caps, c.Page); err != nil {
+			got = "error"
+		} else {
+			got = p
+		}
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

@@ -1,0 +1,154 @@
+{
+  "name": "stream-gone-frame",
+  "title": "A gone frame ends the stream for good",
+  "covers": [
+    "9",
+    "11"
+  ],
+  "shell": {
+    "halyard": "2.1",
+    "title": "Board",
+    "home": "/board",
+    "nav": [
+      {
+        "label": "Board",
+        "path": "/board"
+      }
+    ]
+  },
+  "pages": {
+    "board#1": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p1",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ]
+    },
+    "board#2": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p2",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Doing"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "on": "page /board",
+      "answer": {
+        "page": "board#1"
+      }
+    },
+    {
+      "on": "stream /board position=p1",
+      "answer": {
+        "frames": [
+          {
+            "page": "board#2"
+          },
+          {
+            "frame": {
+              "position": "p2",
+              "gone": {
+                "code": "forbidden",
+                "detail": "You no longer have access."
+              }
+            }
+          }
+        ],
+        "then": "close"
+      },
+      "never": [
+        "stream /board"
+      ],
+      "note": "The client must not open the stream again after the gone frame."
+    },
+    {
+      "checkpoint": "c1",
+      "gone": "forbidden",
+      "note": "The client shows 'You no longer have access.'"
+    }
+  ],
+  "expect": {
+    "requests": [
+      "page /board",
+      "stream /board"
+    ]
+  }
+}

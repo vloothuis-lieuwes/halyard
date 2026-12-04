@@ -1,0 +1,205 @@
+import Halyard
+import SwiftUI
+
+/// A whole Halyard client: the side page or the shell's navigation beside a
+/// stack of live screens.
+///
+///     HalyardApp(server: url, renderers: Renderers(vocabularies: [Tasks.self]))
+///
+/// On a wide screen the side page is the sidebar of a split view. On a
+/// phone the sidebar is a list that pushes screens. A `task` screen shows
+/// as a sheet. Pages stop their streams while the app is in the background
+/// and reconnect when it returns.
+public struct HalyardApp: View {
+    private let client: HalyardClient?
+    /// One submit queue for the client (spec 7.3).
+    /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
+    @Namespace private var moves
+    @State private var queue: SubmitQueue?
+    /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
+    @State private var notice: String?
+    private let renderers: Renderers
+    private let settings: (() -> Void)?
+    private let start: String?
+    @State private var navigator = Navigator()
+    @State private var shell: Shell?
+    @State private var failed = false
+    @State private var column = NavigationSplitViewColumn.sidebar
+    /// The sidebar stays visible on wide screens, as in the web layout.
+    @State private var visibility = NavigationSplitViewVisibility.all
+    @State private var epoch = 0
+    @Environment(\.scenePhase) private var phase
+
+    /// - Parameters:
+    ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
+    ///   - token: Sent as a bearer token when it returns a value.
+    ///   - settings: When set, the sidebar offers a settings button that calls it.
+    ///   - start: The first screen instead of the shell's home, such as a restored path.
+    @MainActor
+    public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
+        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil)
+    {
+        self.renderers = renderers
+        self.settings = settings
+        self.start = start
+        // PageSession applies every frame through applyFrame, so it takes edit frames too.
+        client = try? HalyardClient(base: server,
+            caps: renderers.caps + [editCap, navCap, sideCap, manyCap, uploadCap],
+            allowInsecure: allowInsecure, token: token)
+        _queue = State(initialValue: client.map { SubmitQueue(client: $0) })
+    }
+
+    public var body: some View {
+        if let client, let queue {
+            let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
+                moves: moves)
+            NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
+                sidebar(host)
+                    #if os(macOS)
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
+                    #endif
+                    .toolbar {
+                        if let settings {
+                            ToolbarItem {
+                                Button(action: settings) { Label("Settings", systemImage: "gearshape") }
+                            }
+                        }
+                    }
+            } detail: {
+                if !navigator.stack.isEmpty {
+                    ScreenStack(host: host, start: 0)
+                } else if failed {
+                    ContentUnavailableView {
+                        Label("Cannot reach the server", systemImage: "wifi.exclamationmark")
+                    } actions: {
+                        Button("Try again") { Task { await load(client) } }
+                        if let settings { Button("Settings", action: settings) }
+                    }
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+            .environment(\.halyardMoves, moves)
+            .task {
+                // Report results while this view lives; stop when it goes away,
+                // so a view that appears again does not report twice.
+                let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
+                defer { unsubscribe() }
+                await load(client)
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3600))
+                }
+            }
+            .alert(Text("Not saved"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            } message: {
+                Text(verbatim: notice ?? "")
+            }
+            .onChange(of: navigator.resets) { column = .detail }
+            .onChange(of: phase) { _, now in
+                // Streams close in the background; returning bumps the epoch so they reconnect.
+                if now == .active { epoch += 1 }
+            }
+            .environment(\.halyardActive, phase != .background)
+            .confirmationDialog("Discard unsaved changes?",
+                isPresented: Binding(get: { navigator.pendingReset != nil }, set: { if !$0 { navigator.pendingReset = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Discard", role: .destructive) {
+                    if let p = navigator.pendingReset { navigator.reset(p, force: true) }
+                }
+                Button("Keep editing", role: .cancel) { navigator.pendingReset = nil }
+            }
+        } else {
+            ContentUnavailableView {
+                Label("The server address must use HTTPS", systemImage: "lock.slash")
+            } actions: {
+                if let settings { Button("Settings", action: settings) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sidebar(_ host: Host) -> some View {
+        if let side = navigator.side, navigator.sideGone != side {
+            SidePane(host: host, path: side)
+        } else {
+            ShellNav(shell: shell, navigator: navigator)
+        }
+    }
+
+    /// Reports refusals, unknown results and dropped submits of pages the user has left.
+    /// The top screen shows its own.
+    private func report(_ submit: Submit, _ result: SubmitResult) {
+        guard navigator.stack.last?.path != submit.path else { return }
+        switch result {
+        case .outcome(let o) where o.outcome == "refused":
+            notice = o.refused?.first?.detail ?? "A change on a page you left was refused."
+        case .unknown:
+            notice = "A change on a page you left may not have been saved."
+        case .dropped(let reason) where reason != .cancelled:
+            notice = "A change on a page you left was not sent."
+        default:
+            break
+        }
+    }
+
+    private func load(_ client: HalyardClient) async {
+        failed = false
+        do {
+            let s = try await client.shell()
+            shell = s
+            navigator.start(s)
+            if let start, validPath(start), navigator.stack == [Screen(path: navigator.home)] {
+                navigator.reset(start, force: true)
+            }
+        } catch {
+            failed = true
+        }
+    }
+}
+
+/// The shell's static navigation, for servers without side pages.
+struct ShellNav: View {
+    let shell: Shell?
+    let navigator: Navigator
+
+    var body: some View {
+        List {
+            ForEach(groups, id: \.name) { group in
+                Section {
+                    ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                        Button { navigator.reset(item.path) } label: {
+                            Text(verbatim: item.label)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
+                    }
+                } header: {
+                    if !group.name.isEmpty { Text(verbatim: group.name) }
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: shell?.title ?? ""))
+    }
+
+    private var groups: [(name: String, items: [NavItem])] {
+        var out: [(name: String, items: [NavItem])] = []
+        for item in shell?.nav ?? [] where validPath(item.path) {
+            let name = item.group ?? ""
+            if let i = out.firstIndex(where: { $0.name == name }) {
+                out[i].items.append(item)
+            } else {
+                out.append((name, [item]))
+            }
+        }
+        return out
+    }
+}
+
+extension EnvironmentValues {
+    /// False while the app is in the background: pages close their streams.
+    @Entry var halyardActive: Bool = true
+}

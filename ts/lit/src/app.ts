@@ -1,4 +1,4 @@
-import { HalyardClient, PageSession, ProblemError, streamStatus, type Nav, type NavItem, type Problem, type Shell } from "@sourcehaven/halyard";
+import { HalyardClient, PageSession, ProblemError, streamStatus, SubmitQueue, type Nav, type NavItem, type Problem, type Shell } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { PageContext, type ScreenHost } from "./context.js";
@@ -61,6 +61,8 @@ export class HalyardAppElement extends LitElement {
   token: string | undefined = undefined;
 
   private client: HalyardClient | null = null;
+  /** One queue for every screen, so submits go in order (spec 7.3). */
+  private queue: SubmitQueue | null = null;
   private shell: Shell | null = null;
   private failure: string | null = null;
   private nav: Navigator | null = null;
@@ -118,6 +120,8 @@ export class HalyardAppElement extends LitElement {
       s.ctx.session.close();
     }
     this.screens.clear();
+    this.queue?.close();
+    this.queue = null;
     this.client = null;
     this.shell = null;
     this.failure = null;
@@ -135,6 +139,7 @@ export class HalyardAppElement extends LitElement {
     }
     const client = new HalyardClient({ base, caps: this.renderers.caps, fetch: boundedFetch(), token: () => this.token });
     this.client = client;
+    this.queue = new SubmitQueue(client);
     this.failure = null;
     this.requestUpdate();
     let shell: Shell;
@@ -173,12 +178,13 @@ export class HalyardAppElement extends LitElement {
   /** Brings the screens in line with the stack. */
   private sync(): void {
     const nav = this.nav;
-    if (!nav || !this.client) return;
+    if (!nav || !this.queue) return;
     const keys = new Set(nav.stack.map((e) => e.key));
     for (const [key, s] of this.screens) {
       if (keys.has(key)) continue;
-      // Pending submits still end; their outcome no longer moves the user.
+      // Its submits are still sent and answered; their outcome no longer moves the user (spec 7.3).
       s.watch?.abort();
+      s.ctx.session.close();
       this.screens.delete(key);
     }
     const visible = new Set(this.visible());
@@ -187,6 +193,7 @@ export class HalyardAppElement extends LitElement {
       if (deep) {
         const s = this.screens.get(e.key);
         s?.watch?.abort();
+        s?.ctx.session.close();
         this.screens.delete(e.key);
         return;
       }
@@ -207,7 +214,7 @@ export class HalyardAppElement extends LitElement {
   }
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
-    const session = new PageSession(this.client!, e.path, { types: this.renderers.catalog.propTypes, kinds: this.renderers.kinds });
+    const session = new PageSession(this.queue!, e.path, { types: this.renderers.catalog.propTypes, kinds: this.renderers.kinds });
     session.subscribe(() => this.requestUpdate());
     return { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown };
   }
@@ -260,7 +267,10 @@ export class HalyardAppElement extends LitElement {
     if (!cur) return;
     // A reload that answers 403, 404 or 410 makes the page gone (spec 9).
     if (res === "reload") void cur.ctx.session.apply({ position: cur.ctx.session.confirmed?.position ?? "", reload: true }).catch(() => {});
-    if (warnings?.length) cur.ctx.session.warnings = warnings;
+    if (warnings?.length) {
+      cur.ctx.carried = warnings;
+      this.requestUpdate();
+    }
   }
 
   private notice(text: string, problems: Problem[]): void {

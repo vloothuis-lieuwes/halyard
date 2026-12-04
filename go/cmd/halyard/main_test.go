@@ -69,3 +69,27 @@ func TestGenCheck(t *testing.T) {
 		t.Fatalf("gen without package: %d", code)
 	}
 }
+
+func TestGenTUINeverOverwrites(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "r.go")
+	m := filepath.Join("..", "..", "gen", "testdata", "demo.json")
+	var stdout, stderr bytes.Buffer
+	args := []string{"gen", "-tui", out, "-tui-types", "example.com/app/demo", m}
+	if code := run(args, &stdout, &stderr); code != 0 {
+		t.Fatalf("gen: %d %q", code, stderr.String())
+	}
+	if err := os.WriteFile(out, []byte("edited"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	if code := run(args, &stdout, &stderr); code == 0 || !strings.Contains(stderr.String(), "exists") {
+		t.Fatalf("second gen: %d %q", code, stderr.String())
+	}
+	if b, _ := os.ReadFile(out); string(b) != "edited" {
+		t.Fatal("scaffold overwritten")
+	}
+	if code := run([]string{"gen", "-tui", out, m}, &stdout, &stderr); code != 2 {
+		t.Fatalf("missing -tui-types: %d", code)
+	}
+}

@@ -23,6 +23,24 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+      - run: go run ./cmd/halyard gen -check -swift ../swift/Example/App/Tasks.swift cmd/halyard-demo/tasks.json
+
+  tui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go/tui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/tui/go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)"
+      - run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   ts:
     runs-on: ubuntu-latest
@@ -86,6 +104,18 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix test
 
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift build -Xswiftc -warnings-as-errors
+      - run: swift test
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: swift/Example
+      - run: xcodebuild -project HalyardExample.xcodeproj -scheme HalyardExample -destination 'generic/platform=iOS Simulator' build
+        working-directory: swift/Example
   conform-elixir:
     runs-on: ubuntu-latest
     env:
@@ -113,3 +143,25 @@ jobs:
           (cd elixir && mix run test/conform/server.exs) &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/shell >/dev/null && break; sleep 1; done
           cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100
+
+  scenarios-ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+      - run: npm ci
+        working-directory: ts
+      - name: Run the TypeScript session against halyard scenarios
+        run: |
+          (cd go && go build -o "$RUNNER_TEMP/halyard" ./cmd/halyard)
+          "$RUNNER_TEMP/halyard" scenarios -addr 127.0.0.1:8790 -quiet 1s &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8790/ >/dev/null && break; sleep 1; done
+          cd ts && HALYARD_SCENARIOS=http://127.0.0.1:8790 npx vitest run test/scenarios.test.ts

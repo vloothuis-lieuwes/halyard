@@ -695,6 +695,191 @@ def decor_vectors():
     ]})
 
 
+FB = {
+    "halyardManifest": 1,
+    "vocabulary": "fb",
+    "doc": "A vocabulary for the fallback vectors.",
+    "structs": {
+        "owner": {"doc": "A person.", "members": {
+            "name": {"type": "string", "role": "core", "doc": "Name."},
+            "role": {"type": "string", "default": "Owner", "doc": "Role."},
+        }},
+    },
+    "blocks": {
+        "task@1": {"doc": "A task.", "props": {
+            "status": {"type": "enum", "values": ["open", "blocked"], "default": "open", "doc": "Status."},
+            "facts": {"type": "list<halyard.field>", "default": [], "doc": "Facts."},
+            "slug": {"type": "string", "default": "", "doc": "Slug."},
+        }},
+        "task@2": {"doc": "A task.", "props": {
+            "status": {"type": "enum", "values": ["open", "blocked", "late", "done"], "default": "open", "doc": "Status."},
+            "owners": {"type": "list<owner>", "default": [], "doc": "Owners."},
+            "due": {"type": "string", "default": "", "doc": "Due."},
+            "points": {"type": "number", "default": 0, "doc": "Points."},
+            "done": {"type": "boolean", "default": False, "doc": "Done."},
+            "slug": {"type": "string", "default": "", "doc": "Slug."},
+        }, "fallback": [
+            {"to": "task@1", "props": {
+                "status": {"from": "/props/status", "map": {"open": "open", "blocked": "blocked", "late": "blocked"}},
+                "facts": {"each": "/props/owners", "to": {"object": {
+                    "field": {"value": "owner"}, "label": {"from": "/role"}, "value": {"from": "/name"}}}},
+                "slug": {"from": "/props/slug"},
+            }},
+            {"to": "entry@1", "props": {
+                "text": {"template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"},
+                "fields": {"each": "/props/owners", "to": {"object": {"label": {"from": "/role"}, "value": {"from": "/name"}}}},
+            }},
+        ]},
+        "task@3": {"doc": "A task.", "props": {
+            "title": {"type": "string", "role": "core", "doc": "Title."},
+        }, "fallback": [
+            {"to": "task@2", "label": {"template": "{/label}: {/props/title}"}, "props": {"status": {"value": "late"}}},
+        ]},
+        "need@1": {"doc": "Needs an owner.", "props": {"owner": {"type": "string", "role": "core", "doc": "Owner."}}},
+        "bad@1": {"doc": "Falls through.", "props": {
+            "kind": {"type": "string", "default": "x", "doc": "Kind."},
+        }, "fallback": [
+            {"to": "need@1", "props": {"owner": {"from": "/props/missing"}}},
+            {"to": "entry@1", "label": {"value": 5}},
+            {"to": "task@1", "props": {"status": {"from": "/props/kind", "map": {"b": "blocked"}, "else": "open"}}},
+        ]},
+        "lonely@1": {"doc": "No fallback.", "props": {}},
+    },
+    "markup": {
+        "col@2": {"doc": "A column.", "props": {
+            "count": {"type": "integer", "default": 0, "doc": "Count."},
+            "ratio": {"type": "number", "default": 0.5, "doc": "Ratio."},
+        }, "fallback": [{"to": "section@1", "label": {"template": "{/label} ({/props/count}, {/props/ratio})"}}]},
+    },
+    "links": {"blocks@2": {"doc": "Blocks.", "props": {}, "fallback": [{"to": "related@1"}]}},
+    "decorations": {
+        "hl@1": {"doc": "Highlight.", "appliesTo": ["task@2"], "props": {}},
+        "glow@1": {"doc": "Glow.", "props": {}},
+    },
+}
+
+
+def fallback_vectors():
+    def c(name, caps, blocks, expect_blocks=None, markup=None, links=None, actions=None,
+          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False):
+        pg = page("/f", blocks, markup)
+        if links:
+            pg["links"] = links
+        if actions:
+            pg["actions"] = actions
+        out = {"name": name, "op": "fallback", "manifests": [FB], "caps": caps, "page": pg}
+        if strict:
+            out["strict"] = True
+        if error:
+            out["expect"] = "error"
+            return out
+        exp = copy.deepcopy(pg)
+        exp["blocks"] = expect_blocks if expect_blocks is not None else exp["blocks"]
+        if expect_markup is not None:
+            exp["markup"] = expect_markup
+        if expect_links is not None:
+            exp["links"] = expect_links
+        if expect_actions is not None:
+            exp["actions"] = expect_actions
+        out["expect"] = exp
+        return out
+
+    t1 = {"id": "T1", "type": "task@2", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+          "props": {"status": "late", "owners": [{"name": "Ann"}, {"name": "Bo", "role": "Reviewer"}, {"role": "x"}],
+                    "slug": "fix-login", "due": "2026-12-24", "points": 2.0, "done": True},
+          "decor": [{"name": "hl@1"}, {"name": "glow@1"}]}
+    t1_v1 = {"id": "T1", "type": "task@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+             "props": {"status": "blocked", "slug": "fix-login", "facts": [
+                 {"field": "owner", "label": "Owner", "value": "Ann"},
+                 {"field": "owner", "label": "Reviewer", "value": "Bo"}]},
+             "decor": [{"name": "glow@1"}]}
+    t1_entry = {"id": "T1", "type": "entry@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
+                "props": {"text": "late {due} 2026-12-24: 2 pts, done true",
+                          "fields": [{"field": "", "label": "Owner", "value": "Ann"},
+                                     {"field": "", "label": "Reviewer", "value": "Bo"}]},
+                "decor": [{"name": "glow@1"}]}
+    entry = {"id": "E1", "type": "entry@1", "label": "Plain"}
+    num = lambda id, points, text: (
+        {"id": id, "type": "task@2", "props": {"points": points}},
+        {"id": id, "type": "entry@1", "props": {"text": text, "fields": []}})
+    nums = [num("N1", 1e21, "open {due} : 1e+21 pts, done false"),
+            num("N2", -0.0, "open {due} : 0 pts, done false"),
+            num("N3", 1.5e-7, "open {due} : 1.5e-7 pts, done false"),
+            num("N4", 0.1, "open {due} : 0.1 pts, done false"),
+            num("N5", 123456789012, "open {due} : 123456789012 pts, done false"),
+            num("N6", 1e-6, "open {due} : 0.000001 pts, done false")]
+    ab = [{"id": "A", "type": "entry@1"}, {"id": "B", "type": "entry@1"}]
+    sel = lambda id, target, **kw: dict({"id": id, "label": id, "scope": {"level": "block", "target": target}}, **kw)
+    write("fallback", {"name": "fallback", "description": "Type fallback on a server (manifest.md 6).", "cases": [
+        c("renderable types are kept", "task@2", [t1, entry]),
+        c("one step to an older version", "task@1,glow@1", [t1, entry], [t1_v1, entry]),
+        c("a map without else gives nothing, so the default", "task@1",
+          [{"id": "T2", "type": "task@2", "props": {"status": "done"}}],
+          [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}]),
+        c("to the baseline with a template and each", "", [t1], [t1_entry]),
+        c("numbers in templates", "", [n[0] for n in nums], [n[1] for n in nums]),
+        c("two steps with a label template", "task@1", [{"id": "T3", "type": "task@3", "props": {"title": "Ship"}}],
+          [{"id": "T3", "type": "task@1", "label": "T3: Ship", "props": {"status": "blocked", "facts": [], "slug": ""}}]),
+        c("the first renderable target wins", "task@1,task@2", [{"id": "T3", "type": "task@3", "props": {"title": "Ship"}}],
+          [{"id": "T3", "type": "task@2", "label": "T3: Ship", "props": {
+              "status": "late", "owners": [], "due": "", "points": 0, "done": False, "slug": ""}}]),
+        c("a failed entry falls to the next candidate", "need@1,task@1",
+          [{"id": "B1", "type": "bad@1", "props": {"kind": "b"}}, {"id": "B2", "type": "bad@1"}],
+          [{"id": "B1", "type": "task@1", "props": {"status": "blocked", "facts": [], "slug": ""}},
+           {"id": "B2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}]),
+        c("source props that do not decode give the last resort", "task@1",
+          [{"id": "T4", "type": "task@3", "label": "Broken", "props": {"title": 7}}],
+          [{"id": "T4", "type": "entry@1", "label": "Broken"}]),
+        c("no candidate succeeds: the last resort", "",
+          [{"id": "B3", "type": "bad@1", "label": "Bad"}, {"id": "L1", "type": "lonely@1"}, {"id": "X1", "type": "mystery@4"}],
+          [{"id": "B3", "type": "entry@1", "label": "Bad"}, {"id": "L1", "type": "entry@1"}, {"id": "X1", "type": "entry@1"}]),
+        c("the last resort is an error under strict checking", "", [{"id": "L1", "type": "lonely@1"}], strict=True, error=True),
+        c("markup and links", "", ab,
+          markup=[{"id": "m1", "kind": "col@2", "label": "Doing", "start": "A", "end": "B", "props": {"count": 3, "ratio": 0.1}},
+                  {"id": "m2", "kind": "col@2", "at": "B"}],
+          links=[{"id": "l1", "kind": "blocks@2", "from": "A", "to": "B"},
+                 {"id": "l2", "kind": "blocks@2", "label": "waits", "from": "B", "to": "A"}],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "Doing (3, 0.1)", "start": "A", "end": "B"},
+                         {"id": "m2", "kind": "section@1", "label": "m2 (0, 0.5)", "at": "B"}],
+          expect_links=[{"id": "l1", "kind": "related@1", "label": "blocks", "from": "A", "to": "B"},
+                        {"id": "l2", "kind": "related@1", "label": "waits", "from": "B", "to": "A"}]),
+        c("selectors follow the rewritten type", "task@1",
+          [{"id": "T2", "type": "task@2"}], [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}],
+          markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"kind": "col@2"}), sel("a3", {"class": "c1"}),
+                   sel("a4", {"type": "task"})],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
+          expect_actions=[sel("a1", {"type": "task@1"}), sel("a2", {"kind": "section@1"}), sel("a3", {"class": "c1"}),
+                          sel("a4", {"type": "task", "unmatched": "fallback"})]),
+        c("a selector that would widen never matches", "",
+          [{"id": "T2", "type": "task@2"}, entry],
+          [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry"}), sel("a3", {"type": "lonely@1"}),
+                   sel("a4", {"parent": ""})],
+          expect_actions=[sel("a1", {"type": "entry@1", "unmatched": "fallback"}),
+                          sel("a2", {"type": "entry", "unmatched": "fallback"}),
+                          sel("a3", {"type": "lonely@1"}), sel("a4", {"parent": ""})]),
+        c("both selector members are checked", "",
+          [{"id": "T2", "type": "task@2"}, entry],
+          [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
+          markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
+          actions=[sel("a1", {"type": "task@2", "kind": "col@2"})],
+          expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
+          expect_actions=[sel("a1", {"type": "entry@1", "kind": "section@1", "unmatched": "fallback"})]),
+        c("a widening selector is an error under strict checking", "",
+          [{"id": "T2", "type": "task@2"}, entry], actions=[sel("a1", {"type": "task@2"})], strict=True, error=True),
+        c("placeholders that read a changed prop are unmatched", "task@1",
+          [{"id": "T2", "type": "task@2", "props": {"slug": "s", "due": "d"}}],
+          [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": "s"}}],
+          actions=[sel("a1", {"type": "task@2"}, to="/t/{props.slug}"),
+                   sel("a2", {"type": "task@2"}, to="/t/{id}/{props.due}", until="/u/{props.due}"),
+                   {"id": "a3", "label": "a3", "scope": {"level": "page"}, "to": "/p/{props.due}"}],
+          expect_actions=[sel("a1", {"type": "task@1"}, to="/t/{props.slug}"),
+                          sel("a2", {"type": "task@1"}, to="/t/{id}/{unmatched}", until="/u/{unmatched}"),
+                          {"id": "a3", "label": "a3", "scope": {"level": "page"}, "to": "/p/{unmatched}"}]),
+    ]})
+
+
 def caps_vectors():
     c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect}
     f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect}
@@ -991,14 +1176,267 @@ def query_vectors():
     ]})
 
 
+def side_vectors():
+    sp = lambda name, side, shell, expect: {
+        "name": name, "op": "side_path",
+        "page": page("/x", [], [], **({} if side is None else {"side": side})),
+        "shell": dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if shell is None else {"side": shell})),
+        "expect": expect}
+    S = lambda *ps: [{"path": x} if isinstance(x, str) else {"path": x[0], "intent": x[1]} for x in ps]
+    n = lambda name, stack, nav, expect: {"name": name, "op": "side_navigate", "stack": stack, "nav": nav,
+                                          "home": "/home", "expect": expect}
+    write("side", {"name": "side", "description": "The side page: which path a screen uses, and navigation from the side page (spec 10.2).", "cases": [
+        sp("the page's side wins", "/s/x/_side", "/_side", "/s/x/_side"),
+        sp("the shell's side is the default", None, "/_side", "/_side"),
+        sp("an empty side is absent", "", "/_side", "/_side"),
+        sp("no side anywhere", None, None, None),
+        sp("a page side with two slashes is dropped", "//evil.example/x", "/_side", None),
+        sp("a page side with a scheme is dropped", "https://evil.example/", None, None),
+        sp("a relative shell side is dropped", None, "side", None),
+        sp("a control character is dropped", "/s/\n/x", "/_side", None),
+        n("to replaces the whole stack", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
+        n("intent is ignored", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
+        n("replace intent is ignored too", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
+        n("to the current path still resets", S("/a", "/b"), {"to": "/b"}, S("/b")),
+        n("dismiss has no effect", S("/a", "/b"), {"dismiss": True}, S("/a", "/b")),
+        n("dismiss until has no effect", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b")),
+        n("dismiss with to only opens to", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c")),
+        n("an empty stack gets to", [], {"to": "/c"}, S("/c")),
+        n("no navigation", S("/a"), {}, S("/a")),
+        n("a bad to is ignored", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
+        n("a tab in to is ignored", S("/a"), {"to": "/\t/evil.example"}, S("/a")),
+    ]})
+
+
+def check_vectors():
+    blocks = [card("A", "Alpha", "c1"), card("B", "Beta", "c1"), card("C", "Gamma", "c2")]
+    p = page("/list", blocks, [lane("lane:all", "All", "A", "C")])
+    p["actions"] = [
+        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "archive", "label": "Archive", "scope": {"level": "block"}, "submit": True},
+        {"id": "tag", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True,
+         "form": [{"name": "tag", "label": "Tag", "type": "text"}]},
+        {"id": "peek", "label": "Peek", "scope": {"level": "block"}, "to": "/item/{id}", "many": True},
+        {"id": "export", "label": "Export", "scope": {"level": "page"}, "submit": True, "many": True},
+        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "many": True},
+    ]
+    p["classes"] = {"c1": {"actions": ["close", "archive", "tag"], "edit": ["priority"]}, "c2": {"actions": ["archive"]}}
+    big = page("/big", [card("b%d" % i, "B%d" % i, "c1") for i in range(500)], [])
+    big["actions"] = p["actions"][:1]
+    big["classes"] = {"c1": {"actions": ["close"]}}
+    opt = page("/list", [card("A", "Alpha", "c1", [("status", "Status", "open")])], [])
+    opt["actions"] = [{"id": "done", "label": "Done", "scope": {"level": "block"}, "submit": True, "many": True, "optimistic": "set"}]
+    opt["classes"] = {"c1": {"actions": ["done"]}}
+    opt_done = copy.deepcopy(opt)
+    opt_done["blocks"][0]["props"]["fields"][0]["value"] = "done"
+    sub = lambda **kw: dict({"path": "/list", "position": "p1"}, **kw)
+    c = lambda name, s, expect, pg=None: {"name": name, "op": "check", "page": pg or p, "submit": s, "expect": expect}
+    ok = lambda a: {"action": a}
+    unk = lambda subj=None: dict({"code": "unknown_action"}, **({"subject": subj} if subj else {}))
+    inv = {"code": "invalid"}
+    write("check", {"name": "check", "description": "Re-resolving a submit on the server, with bulk subjects (spec 7.1, 6.8).", "cases": [
+        c("one subject", sub(action="close", subject="A"), ok("close")),
+        c("a bulk action for one subject", sub(action="close", subject="B"), ok("close")),
+        c("subjects", sub(action="close", subjects=["A", "B"]), ok("close")),
+        c("subjects with values", sub(action="tag", subjects=["B", "A"], values={"tag": "x"}), ok("tag")),
+        c("one subject in subjects", sub(action="close", subjects=["A"]), ok("close")),
+        c("a subject outside the scope is named", sub(action="close", subjects=["A", "C"]), unk("C")),
+        c("an unknown subject is named", sub(action="close", subjects=["A", "Z"]), unk("Z")),
+        c("a markup id is not a block", sub(action="close", subjects=["lane:all"]), unk("lane:all")),
+        c("an action without many", sub(action="archive", subjects=["A", "B"]), unk("A")),
+        c("a navigation action is not a bulk action", sub(action="peek", subjects=["A"]), unk("A")),
+        c("many on a page action has no effect", sub(action="export", subjects=["A"]), unk("A")),
+        c("many on a field action has no effect", sub(action="prio", subjects=["A"]), unk("A")),
+        c("an unknown action", sub(action="nope", subjects=["A"]), unk("A")),
+        c("duplicates are invalid", sub(action="close", subjects=["A", "B", "A"]), inv),
+        c("an empty id is invalid", sub(action="close", subjects=["A", ""]), inv),
+        c("subjects and subject are invalid", sub(action="close", subject="A", subjects=["B"]), inv),
+        c("subjects and field are invalid", sub(action="close", field="priority", subjects=["A"]), inv),
+        c("subjects and target are invalid", sub(action="close", target="lane:all", subjects=["A"]), inv),
+        c("subjects and preconditions are invalid", sub(action="close", subjects=["A"], preconditions={"status": "s1"}), inv),
+        c("more than 500 is invalid", sub(action="close", subjects=["b%d" % i for i in range(501)]), inv),
+        c("500 is allowed", dict(sub(action="close", subjects=["b%d" % i for i in range(500)]), path="/big"), ok("close"), big),
+        c("an empty list is absent", sub(action="close", subjects=[]), unk()),
+        c("one subject outside the scope", sub(action="close", subject="C"), unk("C")),
+        {"name": "a bulk submit applies no optimistic change", "op": "optimistic", "page": opt,
+         "submit": sub(action="done", subjects=["A"], values={"status": "done"}), "expect": None},
+        {"name": "the same action for one subject does", "op": "optimistic", "page": opt,
+         "submit": sub(action="done", subject="A", values={"status": "done"}), "expect": opt_done},
+    ]})
+
+
+def caps_fallback_vectors():
+    acts = [
+        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "single", "label": "Single", "scope": {"level": "block"}, "submit": True},
+        {"id": "attach", "label": "Attach", "scope": {"level": "page"}, "submit": True,
+         "form": [{"name": "note", "label": "Note", "type": "text"}, {"name": "file", "label": "File", "type": "file"}]},
+        {"id": "link", "label": "Link", "scope": {"level": "page"}, "submit": True,
+         "form": [{"name": "to", "label": "Project", "type": "relation", "source": "/projects"},
+                  {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
+        {"id": "new", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
+    ]
+    p = page("/list", [card("A", "Alpha")], [], side="/s/x/_side", actions=acts)
+    def strip(side=False, many=False, upload=False, nav=False):
+        q = copy.deepcopy(p)
+        if not side:
+            del q["side"]
+        out = []
+        for a in q["actions"]:
+            if not many:
+                a.pop("many", None)
+            if not upload and any(i["type"] == "file" for i in a.get("form", [])):
+                continue
+            if not nav:
+                a.pop("intent", None)
+            out.append(a)
+        q["actions"] = out
+        return q
+    c = lambda name, caps, expect: {"name": name, "op": "caps_fallback", "page": p, "caps": caps, "expect": expect}
+    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "side": "/_side"}
+    plain = {k: v for k, v in shell.items() if k != "side"}
+    cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
+    write("caps-fallback", {"name": "caps-fallback", "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
+        c("baseline only", "", strip()),
+        c("side@1 keeps side", "side@1", strip(side=True)),
+        c("many@1 keeps many", "many@1", strip(many=True)),
+        c("upload@1 keeps file inputs", "upload@1", strip(upload=True)),
+        c("nav@1 keeps intents", "nav@1", strip(nav=True)),
+        c("all caps keep everything", "many@1,nav@1,side@1,upload@1", p),
+        cs("the shell without side@1", "", plain),
+        cs("the shell with side@1", "side@1", shell),
+        cs("other caps do not keep side", "nav@1,many@1", plain),
+    ]})
+
+
+def relation_vectors():
+    r = lambda name, source, text, expect: {"name": name, "op": "relation_path", "source": source, "text": text, "expect": expect}
+    write("relation", {"name": "relation", "description": "The path a relation input fetches its choices from (spec 6.5.2).", "cases": [
+        r("text becomes q", "/people", "ann", "/people?q=ann"),
+        r("a query in source is kept", "/people?team=7", "ann b", "/people?team=7&q=ann%20b"),
+        r("empty text adds nothing", "/people", "", "/people"),
+        r("text is percent-encoded", "/p", "é&=?#", "/p?q=%C3%A9%26%3D%3F%23"),
+        r("a source with two slashes is ignored", "//evil.example/p", "a", None),
+        r("a relative source is ignored", "people", "a", None),
+        r("an empty source is ignored", "", "a", None),
+        r("a source with # is ignored", "/p#x", "a", None),
+        r("a control character in source is ignored", "/p\t", "a", None),
+        r("a path over 2048 bytes is ignored", "/p", "a" * 2044, None),
+        r("a path of 2048 bytes is allowed", "/p", "a" * 2043, "/p?q=" + "a" * 2043),
+    ]})
+
+
+def order_vectors():
+    sub = lambda subject="A", path="/board", **kw: dict({"path": path, "position": "p1", "action": "prio", "subject": subject}, **kw)
+    s = sub(preconditions={"priority": "t1", "status": "s1"})
+    blk = lambda id="A", **v: {"id": id, "type": "entry@1", "v": v}
+    pg = lambda *blocks: {"position": "p2", "page": page("/board", list(blocks), [])}
+    patch = lambda *blocks: {"position": "p2", "base": "p1", "patch": {"blocks": list(blocks)}}
+    stored = lambda frame=None: {"outcome": "stored", "frame": frame} if frame else {"outcome": "stored"}
+    ans = lambda outcome, touches=("priority",), submit=None: {"submit": submit or sub(), "touches": list(touches), "outcome": outcome}
+    r = lambda name, answers, expect, submit=s: {"name": name, "op": "refresh_preconditions", "submit": submit, "answers": answers, "expect": expect}
+    rec = {"priority": "t1", "status": "s1"}
+    write("order", {"name": "order", "description": "Updating a queued submit's preconditions from own answers (spec 7.3).", "cases": [
+        r("no answers keeps the recorded tokens", [], rec),
+        r("a page frame gives the token", [ans(stored(pg(blk(priority="t2", status="s2"))))], {"priority": "t2", "status": "s1"}),
+        r("a patch frame gives the token", [ans(stored(patch(blk(priority="t2"))))], {"priority": "t2", "status": "s1"}),
+        r("an edit frame's blocks give the token",
+          [ans(stored({"position": "p2", "base": "p1", "edit": {"ops": [], "blocks": [blk(priority="t2")]}}))], {"priority": "t2", "status": "s1"}),
+        r("an inserted block gives the token",
+          [ans(stored({"position": "p2", "base": "p1", "edit": {"ops": [{"op": "insert", "block": blk(priority="t2")}]}}))], {"priority": "t2", "status": "s1"}),
+        r("only touched fields change", [ans(stored(patch(blk(priority="t2", status="s2"))), touches=["priority"])], {"priority": "t2", "status": "s1"}),
+        r("every touched field changes", [ans(stored(patch(blk(priority="t2", status="s2"))), touches=["priority", "status"])], {"priority": "t2", "status": "s2"}),
+        r("the last answer wins", [ans(stored(patch(blk(priority="t2")))), ans(stored(patch(blk(priority="t3"))))], {"priority": "t3", "status": "s1"}),
+        r("a last answer without a token keeps the recorded token",
+          [ans(stored(patch(blk(priority="t2")))), ans(stored())], rec),
+        r("an answer that touches another field does not hide an earlier one",
+          [ans(stored(patch(blk(priority="t2")))), ans(stored(), touches=["status"])], {"priority": "t2", "status": "s1"}),
+        r("a refused answer is skipped",
+          [ans(stored(patch(blk(priority="t2")))), ans({"outcome": "refused", "refused": [{"code": "stale"}], "frame": patch(blk(priority="t9"))})],
+          {"priority": "t2", "status": "s1"}),
+        r("another subject is skipped", [ans(stored(patch(blk("B", priority="t2"))), submit=sub("B"))], rec),
+        r("another path is skipped", [ans(stored(patch(blk(priority="t2"))), submit=sub(path="/item/A"))], rec),
+        r("a frame without the subject keeps the recorded token", [ans(stored(patch(blk("B", priority="t2"))))], rec),
+        r("a block without the token keeps the recorded token", [ans(stored(patch(blk(status="s2"))))], rec),
+        r("a reload frame keeps the recorded token", [ans(stored({"position": "p2", "reload": True}))], rec),
+        r("a gone frame keeps the recorded token", [ans(stored({"position": "p2", "gone": {"code": "not_found"}}))], rec),
+        r("no preconditions stay none", [ans(stored(patch(blk(priority="t2"))))], {}, submit=sub()),
+    ]})
+
+
+def pair_vectors():
+    def b(id, match=None, **kw):
+        x = card(id, id)
+        if match is not None or kw.get("null"):
+            x["match"] = match
+        return x
+
+    def m(id, match=None):
+        x = {"id": id, "kind": "section@1", "label": id}
+        if match is not None:
+            x["match"] = match
+        return x
+
+    def c(name, old_blocks, new_blocks, same, expect, old_markup=None, new_markup=None):
+        return {"name": name, "op": "pair", "page": page("/a", old_blocks, old_markup),
+                "new": page("/a" if same else "/b", new_blocks, new_markup), "same": same, "expect": expect}
+
+    k128, k129 = "k" * 128, "k" * 129
+    write("pair", {"name": "pair", "description": "Pairing items of an old and a new page by match key and, within one page, by id (match.md).", "cases": [
+        c("across pages equal keys pair and equal ids do not",
+          [b("A", "ticket:1"), b("B")], [b("X", "ticket:1"), b("B")], False, [["A", "X"]]),
+        c("a block pairs with markup",
+          [b("A", "ticket:1")], [b("C")], False, [["A", "L"]], new_markup=[m("L", "ticket:1")]),
+        c("one page pairs ids in new block order",
+          [b("A"), b("B")], [b("B"), b("A")], True, [["B", "B"], ["A", "A"]]),
+        c("one page pairs markup by id",
+          [b("A")], [b("A")], True, [["A", "A"], ["L", "L"]], old_markup=[m("L")], new_markup=[m("L")]),
+        c("one page pairs keys across an id change",
+          [b("A", "ticket:1")], [b("Z", "ticket:1")], True, [["A", "Z"]]),
+        c("one page does not pair ids when the keys differ",
+          [b("A", "ticket:1")], [b("A", "ticket:2")], True, []),
+        c("one page does not pair ids when one side has no key",
+          [b("A", "ticket:1")], [b("A")], True, []),
+        c("an item pairs once, by key first",
+          [b("A", "ticket:1")], [b("A"), b("X", "ticket:1")], True, [["A", "X"]]),
+        c("a key used twice is ignored",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("X", "ticket:1")], False, []),
+        c("a key used twice on both sides still allows id pairs",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("A", "ticket:1"), b("B", "ticket:1")], True, [["A", "A"], ["B", "B"]]),
+        c("an id pair is refused when the keys differ and one is used twice",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("A", "ticket:2")], True, []),
+        c("an empty key is ignored and blocks id pairing",
+          [b("A", "")], [b("A", "")], True, []),
+        c("a key of 128 characters pairs and one of 129 does not",
+          [b("A", k128), b("B", k129)], [b("X", k128), b("Y", k129)], False, [["A", "X"]]),
+        c("a key with a non-ASCII character is ignored",
+          [b("A", "caf\u00e9")], [b("X", "caf\u00e9")], False, []),
+        c("a key with a control character is ignored",
+          [b("A", "a\tb")], [b("X", "a\tb")], False, []),
+        c("a number reads as absent",
+          [b("A", 5)], [b("A", 5)], True, [["A", "A"]]),
+        c("a number never pairs across pages",
+          [b("A", 5)], [b("X", 5)], False, []),
+        c("null reads as absent",
+          [b("A", null=True)], [b("A")], True, [["A", "A"]]),
+        c("an invalid page gives no pairs",
+          [b("A", "ticket:1"), b("A")], [b("X", "ticket:1")], False, []),
+    ]})
+
+
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
     decor_vectors()
+    fallback_vectors()
     pending_vectors()
     sse_vectors()
     stream_vectors()
     nav_vectors()
+    side_vectors()
+    check_vectors()
+    caps_fallback_vectors()
+    relation_vectors()
     tree_vectors()
     validate_vectors()
     outline_vectors()
@@ -1007,4 +1445,6 @@ if __name__ == "__main__":
     query_vectors()
     frame_vectors()
     optimistic_vectors()
+    order_vectors()
+    pair_vectors()
     print("wrote", sorted(os.listdir(OUT)))

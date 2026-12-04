@@ -1,0 +1,190 @@
+# Halyard for Swift: design
+
+This document describes the Swift implementation of the Halyard client. It
+follows `spec/core.md` 2.0 and `spec/manifest.md` 1. The TypeScript runtime
+in `ts/` is the reference for behaviour and API shape. Where Swift differs,
+section 6 lists it.
+
+## 1. Goal
+
+A developer provides a vocabulary manifest and a server URL, and gets a
+working app with very little code. They then replace generic views with
+their own, one type at a time.
+
+## 2. Products
+
+| Product | Contents |
+|---|---|
+| `Halyard` | Protocol types, core functions, manifests, HTTP client, page session. Foundation only. |
+| `HalyardUI` | Renderer registry, app shell, baseline and generic renderers. SwiftUI. |
+
+The minimum versions are iOS 17 and macOS 14. `Package.swift` is at the
+repository root, because SwiftPM needs it there for Git installs. The
+sources are in `swift/`.
+
+## 3. Code generation
+
+`halyard gen -swift FILE [-swift-name NAME] MANIFEST` writes one enum per
+vocabulary, named after the vocabulary by default. It holds the embedded
+manifest and a struct per struct and type version. A type struct conforms to
+`BlockProps`, `MarkupProps`, `LinkProps`, `LensProps` or `DecorationProps`,
+and `decode(_:)` returns nil when a core member is missing or bad. Each enum
+member gets a Swift enum. Running the generator needs the `halyard` binary
+only. `Baseline.swift` in the runtime is generated the same way.
+
+## 4. UI
+
+```swift
+var renderers = Renderers(vocabularies: [Tasks.self])
+renderers.block(Tasks.TaskV1.self) { TaskView(item: $0) }
+
+HalyardApp(server: url, renderers: renderers)
+```
+
+- `HalyardApp` loads the shell, shows its navigation in a split view and
+  opens pages in a navigation stack. `PageView` shows one page and can be
+  used on its own.
+- A `PageView` owns a `PageSession`. It watches the stream while it is on
+  screen and stops when it goes away.
+- Caps come from the registry: every block type, markup kind and link kind
+  of a registered vocabulary, plus registered lenses and decorations.
+- The generic view draws a block from its manifest: the label, `text`, the
+  other props by name, then field lists with their field actions. A
+  registered view replaces it.
+- A block whose type is not in the catalog, or whose props fail to decode,
+  shows as unsupported with its label and actions.
+- A page without a registered lens is drawn as a list: loose blocks, then a
+  section per top-level markup, nested markup as indented headers, then
+  links. A markup renderer draws only the header.
+- Every block row adds the action menu, the context menu, and a tap on the
+  first navigation action. The row is keyed by block id; transitions would
+  attach there.
+- A drop gesture's twin is a submenu or dialog of its targets. A field
+  action without a form asks for `value`, starting from the current value.
+- A renderer gets typed props, the block, its actions, `perform` and
+  `open`. It never gets the client or the token.
+- After a stored outcome with `to`, the app opens `to`. When the outcome
+  made its own page gone, `to` replaces that page in the history.
+- `HalyardApp` follows nav@1 (spec 10.1) with a `Navigator`: a stack of
+  screens, oldest first. `drill` pushes, `replace` swaps the top, `task`
+  and what follows it show in a sheet, `dismiss` and `until` pop. Only the
+  top screen's navigation acts. A revealed screen that answers 404 is
+  dismissed. Submits send the stack.
+- The side page (spec 10.2) is the sidebar. It is kept while the top
+  screen names the same side path and swapped when the path changes. Its
+  navigation replaces the stack, after a confirmation when a screen holds
+  unsaved edits. Without a side path the sidebar is the shell `nav`.
+- Query forms show as a filter bar under the title. A query on the same
+  page replaces the screen, so filters do not grow the history.
+- Bulk actions (spec 6.8) add a Select button; the list takes a multiple
+  selection (edit mode on iOS) and a bar shows the actions that apply to
+  every selected block.
+- Inputs: `relation` opens a searchable list over `source?q=`, `file`
+  picks a file or photo and uploads it, `longtext` with `format:
+  markdown` has a preview.
+- Submits go through one `SubmitQueue` per client (spec 7.3): queued
+  submits are sent one at a time, preconditions are refreshed from the
+  client's own answers, a refusal drops later submits on the same path and
+  subject, an unknown result drops all unsent ones and is never resent.
+  The app reports results of pages the user has left.
+- Pages close their streams in the background and reconnect when the app
+  returns.
+- `MarkdownView` draws Markdown: raw HTML stays text, relative links open
+  as pages, `http(s)` links open after the user confirms, images are not
+  loaded.
+
+The example app in `swift/Example` uses the Go demo server
+`go/cmd/halyard-demo`, which serves the `tasks` vocabulary.
+
+## 5. Threat model
+
+The app trusts the configured server to supply content. It does not trust it
+to run code, to crash the app, or to choose where the token goes. The network
+is untrusted.
+
+| Threat | Mitigation |
+|---|---|
+| Server text becomes a link or formatting. | Views show server text verbatim, never as Markdown or a localisation key. The documentation says custom renderers must do the same. |
+| A `to` value opens another site or app. | It is only ever a Halyard page path, sent as the `path` query value. It is never opened as a URL. |
+| A side path or Markdown link leads off the server. | Side paths and relative links must pass the spec 10.1 path rules. Other schemes are dropped. `http(s)` links open in the browser only after the user confirms the shown URL. Remote images are never fetched. |
+| A download writes outside its folder or opens as a page. | A download path must pass the path rules and is fetched under the base only. The file name loses directory parts and control characters. It is saved or shared, never shown in a web view. |
+| An upload goes to another site. | Uploads go to `{base}/upload` with `Halyard-Upload: 1`; the file name loses quotes and control characters. |
+| A server refuses requests without `Origin` (a CSRF check). | The client sends the server's own origin, as a same-origin page would. It never sends another origin. |
+| Navigation from the side page discards a half-filled form. | A screen with unsaved edits makes the reset ask first. |
+| A query value changes the request. | Every value is percent-encoded except unreserved characters. |
+| The token is sent to another host. | Redirects to another origin (scheme, host, port) are refused. |
+| The token or pages are read on the network. | The client refuses `http` except for loopback hosts, unless the caller opts out. |
+| Pages or tokens stay on the device. | Ephemeral URL session without cache, cookies or credential store. The unified log gets only the type names of unsupported types and "invalid page", never page content or the token. |
+| Malformed data crashes the app. | No forced unwraps on server data. Duplicate ids give `InvalidPage`, never a trap. |
+| Large or deeply nested data exhausts memory or the stack. | Limits: 8 MiB per response body and per stream event, 64 levels of JSON nesting, 64 levels of markup nesting. A test decodes and resolves the worst flat page within the limit: 105,000 blocks in 1.6 s in a release build on an M-series Mac. It runs on the main actor, so such a page freezes the UI for that long (residual risk). |
+| A hostile edit frame (spec 9.1) crashes or freezes the app. | An edit with more ops than blocks + markup + 64 reloads. Ids are indexed, siblings are linked lists and each markup node keeps the heights of its markup children, so an op costs O(depth), at most 64 steps. Replacements are matched through one index. An op that would nest markup deeper than 64 levels, or put an item into itself, makes the edit reload, as does a malformed edit. Tested: 1,000 nested inserts reload; in a debug build, 5,064 moves on 5,000 blocks, moves of a markup entry over 5,000 blocks, and replacing all 5,000 blocks each finish well under 10 s. Measured in release, the slowest edit within 8 MiB found so far replaces all 100,000 blocks of a page (4.7 MB): 1.3 s, on the main actor (residual risk). |
+| A query form builds a path that leaves the server or breaks it. | The path is the filled `to` plus percent-encoded pairs, at most 2,048 bytes; work stops once that is passed. It is opened only as a page path of the same server. A `#` in `to`, duplicate or empty names, or bad initial values mean the form is not offered. Tested by the spec vectors. |
+| A submit never answers and its change stays shown. | After 30 s the change is dropped, the call fails and the page is fetched again, since the server may have stored it. Tested. |
+| Two ids that look alike are treated as one. | Ids compare byte for byte (`ID`), as in Go and TypeScript. Object keys are an exception (section 6). |
+| A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
+| A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 sets `gone`. The UI then replaces the content with the problem. |
+| A prop with no custom view is assumed hidden. | The generic renderer shows every declared prop. The documentation says props are visible to the user. |
+| Manifest names or docs inject code through the generator. | Names pass the manifest grammar first. Swift keywords get backticks, and names that clash with types the generated code uses are refused. A vocabulary named like another standard type, such as `date`, gives a type that shadows it in the app's module (residual risk; rename with `-swift-name`). Strings are escaped literals, docs are single lines, and the manifest is a raw string with enough `#` signs that its text cannot end it. |
+
+Other inputs and outputs, with what they do not cover:
+
+| Path | Notes |
+|---|---|
+| `allowInsecure` | Lets the client use plain `http` to any host. For development only; with it, the token and pages cross the network in clear text. |
+| `HALYARD_URL` (example app) | Read from the environment at launch. The example allows plain `http` only to local addresses (ATS `NSAllowsLocalNetworking`). |
+| Demo server (`go/cmd/halyard-demo`) | No authentication. Listens on `127.0.0.1:7730` unless `-addr` says otherwise. Refuses a foreign `Host` (DNS rebinding), a foreign `Origin`, and submits that are not JSON, so a web page cannot read or change it; tested. Its task list is in memory and grows with every add; restart it to reset. Never expose it on a network. |
+| Generated code | Written by `halyard gen -swift` from a manifest the developer chooses. |
+
+Authentication is out of scope, as in the other runtimes. The caller supplies
+a bearer token.
+
+## 6. Differences from TypeScript
+
+None changes a vector result.
+
+- Ids are the type `ID`, which compares bytes.
+- The limits of section 5. Markup nested deeper than 64 levels is invalid
+  with code `too_deep`.
+- The client refuses plain `http` and cross-origin redirects.
+- Cancelling the Swift task replaces `AbortSignal`.
+- `PageSession` runs on the main actor.
+- A custom optimistic kind returns a page or nil, and cannot throw.
+- `URLSession` delivers a response only with its first body byte. A stream
+  therefore counts as open at the first frame or heartbeat, 15 seconds by
+  default in the Go and Elixir servers. A server that sends a comment when it
+  opens the stream would remove the delay. 
+- A reload that the server answers with 403, 404 or 410 sets `gone`, as a
+  stream does. TypeScript throws. So a submit that deletes its own page
+  returns its outcome, and the app can open the outcome's `to`.
+- When the reload after a stored outcome fails, `submit` still returns the
+  outcome and sets `streamError`. TypeScript throws, which reads as a write
+  that was not sent.
+- `close()` stops the stream but does not give up pending submits; they end
+  by outcome, error or the submit timeout (30 s by default).
+- An edit frame's `edit` is kept as raw JSON and decoded when applied. A
+  malformed edit reloads, as in TypeScript, but an op's block must also have
+  a `type`.
+- Encoding a decoded page drops members the types do not declare.
+- Foundation merges object keys that Unicode treats as equal, and keeps the
+  first of two equal keys. TypeScript and Go keep them apart and keep the
+  last. This affects the keys of `classes`, `v` and `props`. Ids in values
+  compare byte for byte.
+- Decoding is stricter below the page: a field of the wrong JSON type, such
+  as a numeric choice value or an input without a label, fails the whole page
+  or frame. A stream then reconnects with backoff. TypeScript accepts these.
+- A `default` on a struct member is ignored, as the manifest spec forbids one.
+- Optimistic `set` can write a non-string value differently: very large
+  numbers, and the key order of objects.
+
+## 7. Design review
+
+Reviewed with Jeroen on 2026-12-03.
+
+| Question | Decision |
+|---|---|
+| Where does the SwiftUI renderer live? | Here, as `HalyardUI`. Every client must render the baseline. Renderers for other vocabularies belong in `halyard-components`. |
+| Hand-written or generated block types? | Generated, by `halyard gen -swift`. |
+| Port of the demo server? | 7730. 7710 is often taken by other local servers. |
+| Registry in the first build? | Yes, with codegen and the generic renderer. |
+| Scaffolding a new Xcode project from a schema? | Left out for now. |
+| Match keys and transitions? | Out of scope. The block wrapper of section 4 is where they would attach. |

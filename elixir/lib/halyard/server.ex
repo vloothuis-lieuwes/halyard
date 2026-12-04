@@ -11,8 +11,20 @@ defmodule Halyard.Server do
   returns the action, or a refusal. It does not check preconditions: see
   `check_preconditions/2` and `require_preconditions/3`, and compare them
   again in the data source's write.
+
+  A submit with `subjects` is a bulk submit (spec 6.8). It is refused with
+  `invalid` when it breaks the shape rules, and with `unknown_action`
+  naming the first subject the bulk action does not apply to. Authorize
+  each subject in the data source as well.
   """
   @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
+  def check(%Page{} = p, %Submit{subjects: [_ | _]} = s) do
+    case Resolver.new(p) do
+      {:ok, r} -> check_bulk(r, p, s)
+      {:error, _} -> {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
+    end
+  end
+
   def check(%Page{} = p, %Submit{} = s) do
     case Resolver.new(p) do
       {:ok, r} ->
@@ -95,6 +107,43 @@ defmodule Halyard.Server do
     end
   end
 
+  defp check_bulk(r, p, %Submit{subjects: ids} = s) do
+    with :ok <- bulk_shape(s) do
+      a = Enum.find(p.actions, &(&1.id == s.action and Halyard.Bulk.bulk?(&1)))
+
+      case Enum.find(ids, fn id ->
+             a == nil or not Enum.any?(Resolver.block_actions(r, id), &(&1.id == a.id))
+           end) do
+        nil ->
+          {:ok, a}
+
+        id ->
+          {:error,
+           %Problem{code: "unknown_action", subject: id, detail: "This action is not available."}}
+      end
+    end
+  end
+
+  defp bulk_shape(%Submit{subjects: ids} = s) do
+    cond do
+      length(ids) > Halyard.Bulk.max_subjects() ->
+        {:error, %Problem{code: "invalid", detail: "Too many subjects."}}
+
+      s.subject != "" or s.target != "" or s.field != "" or map_size(s.preconditions) > 0 ->
+        {:error,
+         %Problem{
+           code: "invalid",
+           detail: "Subjects go without subject, target, field and preconditions."
+         }}
+
+      "" in ids or length(Enum.uniq(ids)) != length(ids) ->
+        {:error, %Problem{code: "invalid", detail: "Subjects must be distinct block ids."}}
+
+      true ->
+        :ok
+    end
+  end
+
   defp result([]), do: :ok
   defp result(problems), do: {:error, problems}
 
@@ -148,7 +197,46 @@ defmodule Halyard.Server do
     invalid ++
       lens ++
       blocks(cat, caps, p.blocks) ++
-      markup(cat, caps, p.markup) ++ links ++ Enum.flat_map(p.actions, &query_form/1)
+      markup(cat, caps, p.markup) ++
+      links ++
+      side(p) ++ Enum.flat_map(p.actions, &(query_form(&1) ++ inputs(&1)))
+  end
+
+  defp side(%Page{side: ""}), do: []
+
+  defp side(%Page{side: s}),
+    do: if(Halyard.Nav.valid_path?(s), do: [], else: ["page: side breaks the path rules"])
+
+  # A bulk flag on an action that cannot be a bulk action (spec 6.8) and a
+  # relation input whose source a client ignores (spec 6.5.2).
+  defp inputs(%Action{} = a) do
+    at = "action " <> a.id <> ": "
+
+    many =
+      if a.many and not Halyard.Bulk.bulk?(a),
+        do: [at <> "many on an action that is not a block-level submit"],
+        else: []
+
+    relations =
+      for %{type: "relation"} = i <- a.form,
+          msg <- relation(i.source),
+          do: at <> "input " <> q(i.name) <> msg
+
+    many ++ relations
+  end
+
+  defp relation(source) do
+    bad =
+      if Halyard.Upload.relation_path(source, "") == nil,
+        do: [" has a source a client ignores"],
+        else: []
+
+    q =
+      if Enum.any?(Halyard.parse_query(source), &(elem(&1, 0) == "q")),
+        do: [" has a source with the query key q"],
+        else: []
+
+    bad ++ q
   end
 
   defp query_form(%Action{} = a) do

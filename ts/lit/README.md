@@ -45,7 +45,8 @@ example does.
 
 ## Example
 
-The example uses the shared demo server `go/cmd/halyard-demo`.
+The example uses the shared demo server `go/cmd/halyard-demo`. Its types
+come from `go/cmd/halyard-demo/tasks.json`.
 
 ```bash
 cd go && go run ./cmd/halyard-demo
