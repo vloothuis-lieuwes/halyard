@@ -111,7 +111,7 @@ func newMulti(t *testing.T, s *server, r *Renderers) *harness {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	h := &harness{t: t, msgs: make(chan tea.Msg, 100)}
-	h.m = &model{ctx: ctx, c: c, r: r, send: func(m tea.Msg) { h.msgs <- m },
+	h.m = &model{ctx: ctx, c: c, r: r, send: h.send,
 		xfer: &transfer{base: base, hc: srv.Client()}}
 	h.m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	h.run(h.m.Init())

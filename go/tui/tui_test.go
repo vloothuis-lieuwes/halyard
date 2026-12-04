@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -193,6 +194,17 @@ type harness struct {
 	msgs  chan tea.Msg
 	mu    sync.Mutex
 	paths []string
+	// stall makes send block forever, as Bubble Tea's Send does when
+	// nothing reads messages. Session goroutines call send at any time,
+	// so the switch is atomic rather than a swap of model.send.
+	stall atomic.Bool
+}
+
+func (h *harness) send(m tea.Msg) {
+	if h.stall.Load() {
+		select {}
+	}
+	h.msgs <- m
 }
 
 func (h *harness) pagePaths() []string {
@@ -241,7 +253,7 @@ func newHarnessStatus(t *testing.T, page *halyard.Page, onSubmit func(*halyard.S
 	c, _ := client.New(srv.URL, nil, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	h.m = &model{ctx: ctx, c: c, r: NewRenderers(), send: func(m tea.Msg) { h.msgs <- m }}
+	h.m = &model{ctx: ctx, c: c, r: NewRenderers(), send: h.send}
 	h.m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	h.run(h.m.Init())
 	return h
@@ -618,8 +630,8 @@ func TestLeavingAPageNeverBlocks(t *testing.T) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	h.m.send = func(tea.Msg) { select {} } // an unread, unbuffered channel
-	h.m.top().notified.Store(false)        // no notice already on its way
+	h.stall.Store(true)             // nothing reads messages any more
+	h.m.top().notified.Store(false) // no notice already on its way
 	done := make(chan struct{})
 	go func() {
 		h.m.back()
