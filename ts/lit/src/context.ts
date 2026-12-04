@@ -361,6 +361,19 @@ export class PageContext {
     bump(this.running, action.id, 1);
     bump(this.busy, subject, 1);
     this.carried = [];
+    if (perf.subjects) {
+      // Blocks that left the page while a bulk form was open are not sent (spec 6.8).
+      const ids = new Set(this.session.page?.blocks.map((b) => b.id) ?? []);
+      perf = { ...perf, subjects: perf.subjects.filter((id) => ids.has(id)) };
+      if (perf.subjects!.length === 0) {
+        this.sending--;
+        bump(this.running, action.id, -1);
+        bump(this.busy, subject, -1);
+        this.closeForm(form, false);
+        this.fail("The chosen items are no longer on the page.");
+        return null;
+      }
+    }
     let out: Outcome;
     try {
       const stack = this.host.stackFor(this.key);

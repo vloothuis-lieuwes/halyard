@@ -46,9 +46,11 @@ It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 
 A renderer gets an item with the typed props, the block, its actions,
-`perform`, `open`, `field` and `generic`. Show server text only through Lit
-text bindings: never `unsafeHTML` or `innerHTML`, and never a server value
-in an `href`, `src`, `style` or `on*` attribute.
+`perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
+Show server text only through Lit text bindings: never `unsafeHTML` or
+`innerHTML`, and never a server value in a `src`, `style` or `on*`
+attribute. Link to a page path only with `host.link` or `host.href`, and
+load an image only from `host.asset`.
 
 Serve the app with a Content Security Policy that enforces Trusted Types
 (`require-trusted-types-for 'script'; trusted-types lit-html`), as the

@@ -52,11 +52,13 @@ function containing(ctx: PageContext, id: string): string {
   return "";
 }
 
-/** first and its parents, nearest first. */
-function ancestors(markup: readonly { id: string; parent?: string }[], first: string): string[] {
+/** first and its parents, nearest first. The parent map is built once, so deep markup costs linear time. */
+export function ancestors(markup: readonly { id: string; parent?: string }[], first: string): string[] {
+  const parent = new Map<string, string>();
+  for (const m of markup) if (!parent.has(m.id)) parent.set(m.id, m.parent ?? "");
   const out: string[] = [];
   const seen = new Set<string>();
-  for (let m = first; m && !seen.has(m); m = markup.find((x) => x.id === m)?.parent ?? "") {
+  for (let m = first; m && !seen.has(m); m = parent.get(m) ?? "") {
     seen.add(m);
     out.push(m);
   }

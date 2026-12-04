@@ -23,13 +23,34 @@ export function fileTransport(
   return {
     upload,
     async download(path, name) {
-      if (!validPath(path)) throw new Error("halyard: bad download path");
-      const res = await fetchFn(root + path, { headers: { ...headers(), Accept: "*/*" } });
+      const url = downloadURL(root, path);
+      if (!url) throw new Error("halyard: bad download path");
+      const res = await fetchFn(url, { headers: { ...headers(), Accept: "*/*" } });
       if (!res.ok) throw new Error(`halyard: download failed: ${res.status}`);
       const blob = await res.blob();
       saveBlob(blob, name || dispositionName(res.headers.get("Content-Disposition")) || path.split("/").pop() || "download");
     },
   };
+}
+
+/**
+ * Returns the URL of a download path on root, or null when the path is not
+ * one the client may follow or the URL would leave root: browsers resolve
+ * `.` and `..` segments, also as `%2e`, so such a path is refused.
+ */
+export function downloadURL(root: string, path: string): string | null {
+  if (!validPath(path) || /\\|%5c/i.test(path)) return null;
+  const segments = path.split("?")[0]!.split("/");
+  if (segments.some((s) => /^(\.|%2e){1,2}$/i.test(s))) return null;
+  let u: URL;
+  let base: URL;
+  try {
+    u = new URL(root + path);
+    base = new URL(root + "/");
+  } catch {
+    return null;
+  }
+  return u.href.startsWith(base.href) ? u.href : null;
 }
 
 /** Returns the file name of a Content-Disposition header, cleaned, or "". */
@@ -47,9 +68,11 @@ export function dispositionName(h: string | null): string {
   return plain ? sanitizeName((plain[2] ?? plain[1] ?? "").trim()) : "";
 }
 
-/** Replaces path separators and control and format characters, and cuts the name at 200 characters. */
+/** Replaces path separators and control and format characters, and cuts the name at 200 code points. */
 export function sanitizeName(n: string): string {
-  return n.replace(/[\\/\p{Cc}\p{Cf}\u2028\u2029]/gu, "_").slice(0, 200);
+  return Array.from(n.replace(/[\\/\p{Cc}\p{Cf}\u2028\u2029]/gu, "_"))
+    .slice(0, 200)
+    .join("");
 }
 
 function saveBlob(blob: Blob, name: string): void {

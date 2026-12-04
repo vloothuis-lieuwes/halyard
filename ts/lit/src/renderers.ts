@@ -235,7 +235,9 @@ export interface LensOptions<P> {
  * so the server sends its baseline fallback.
  *
  * Server text must reach the DOM only through Lit text bindings: never
- * `unsafeHTML`, `innerHTML`, or an `href`, `src`, `style` or `on*` attribute.
+ * `unsafeHTML`, `innerHTML`, or a `src`, `style` or `on*` attribute. A page
+ * path becomes a link only through `host.link` or `host.href`, and an image
+ * source only through `host.asset`.
  * Every declared prop is visible to the user in the generic view.
  */
 export class Renderers {

@@ -446,4 +446,25 @@ describe("<halyard-app> shell", () => {
     expect(el.textContent).toContain("Wait a moment.");
     el.remove();
   });
+
+  it("sends only chosen blocks that are still on the page", async () => {
+    server.pages["/list"]!.actions![1]!.form = [{ name: "why", label: "Why", type: "text" }];
+    await mount();
+    for (const id of ["a", "b"]) {
+      const box = app.querySelector<HTMLInputElement>(`[data-hy-id="${id}"] .hy-choose`)!;
+      box.checked = true;
+      box.dispatchEvent(new Event("change"));
+    }
+    await settle(app);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
+    await settle(app);
+    // Block a leaves the page while the form is open.
+    server.pages["/list"]!.blocks = server.pages["/list"]!.blocks.filter((b) => b.id !== "a");
+    const screens = (app as unknown as { screens: Map<string, { ctx: { session: { load(): Promise<unknown> } } }> }).screens;
+    await [...screens.values()][0]!.ctx.session.load();
+    await settle(app);
+    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ subjects: ["b"] });
+  });
 });

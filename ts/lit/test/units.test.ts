@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { baseline, EDIT_CAP, NAV_CAP, type Input, type Manifest } from "@sourcehaven/halyard";
-import { boundedFetch, checkBase, hashFor, MAX_BODY, Navigator, pathFromHash, readForm, Renderers, TooLarge } from "../src/index.js";
+import { ancestors, boundedFetch, checkBase, dispositionName, downloadURL, hashFor, sanitizeName, MAX_BODY, Navigator, pathFromHash, readForm, Renderers, TooLarge } from "../src/index.js";
 
 const tasks: Manifest = {
   halyardManifest: 1,
@@ -276,5 +276,34 @@ describe("readForm", () => {
     e.value = "3";
     f.append(e);
     expect(readForm(f, [{ name: "n", label: "N", type: "number" }], true)).toEqual({ values: { n: "3" } });
+  });
+});
+
+describe("downloads", () => {
+  it("stay on the base", () => {
+    const root = "https://h.test/halyard";
+    expect(downloadURL(root, "/files/a")).toBe("https://h.test/halyard/files/a");
+    for (const p of ["/../x", "/%2e%2e/x", "/a/%2E/b", "/a/./b", "/a\\b", "/a%5cb", "//evil.test/x", "x", "/a\u0000"]) expect(downloadURL(root, p), p).toBeNull();
+    expect(downloadURL("https://H.TEST/halyard", "/f")).toBe("https://h.test/halyard/f");
+  });
+
+  it("clean the file name", () => {
+    expect(dispositionName('attachment; filename="../a\u0007b.txt"')).toBe(".._a_b.txt");
+    expect(dispositionName("attachment; filename*=UTF-8''r%C3%A9sum%C3%A9%E2%80%AE.txt; filename=\"x\"")).toBe("r\u00e9sum\u00e9_.txt");
+    expect(sanitizeName("a\u2028b\u202ec/d\\e")).toBe("a_b_c_d_e");
+    const long = "\u{1F600}".repeat(250);
+    expect(Array.from(sanitizeName(long))).toHaveLength(200);
+    expect(sanitizeName(long).endsWith("\u{1F600}")).toBe(true);
+  });
+});
+
+describe("keys", () => {
+  it("find the parents of deep markup in linear time", () => {
+    const n = 60_000;
+    const markup = Array.from({ length: n }, (_, i) => ({ id: `m${i}`, ...(i ? { parent: `m${i - 1}` } : {}) }));
+    const t0 = performance.now();
+    const out = ancestors(markup, `m${n - 1}`);
+    expect(out).toHaveLength(n);
+    expect(performance.now() - t0).toBeLessThan(500);
   });
 });
