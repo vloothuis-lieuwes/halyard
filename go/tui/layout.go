@@ -58,7 +58,7 @@ func (m *model) render() string {
 	if m.menu != nil {
 		body = m.menu.view(mainW)
 	} else if m.form != nil {
-		body = m.form.view(mainW)
+		body = m.form.view(mainW, pageH)
 	}
 	rule := Styles.Dim.Render(strings.Repeat("─", mainW))
 	main := head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)

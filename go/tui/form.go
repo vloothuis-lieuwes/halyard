@@ -479,10 +479,16 @@ func (fd *field) value(query bool) (any, string) {
 	return s, ""
 }
 
-func (f *form) view(width int) string {
+// view draws the form in at most height lines: when it is taller, it
+// shows the inputs around the focused one.
+func (f *form) view(width, height int) string {
 	var sb strings.Builder
 	sb.WriteString(Styles.Title.Render(Line(f.title)) + "\n")
+	focusLine := 0
 	for i, fd := range f.fields {
+		if i == f.focus {
+			focusLine = strings.Count(sb.String(), "\n")
+		}
 		label := Line(fd.in.Label)
 		if fd.in.Required {
 			label += " *"
@@ -547,8 +553,20 @@ func (f *form) view(width int) string {
 			sb.WriteString("  " + Styles.Problem.Render(fd.err) + "\n")
 		}
 	}
-	sb.WriteString("\n" + Styles.Dim.Render("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel"))
-	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(sb.String())
+	hint := Styles.Dim.Render("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel")
+	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
+	// The box takes 2 lines, the hint 2.
+	if room := max(3, height-4); len(lines) > room {
+		top := min(max(0, focusLine-room/3), len(lines)-room)
+		lines = lines[top : top+room]
+		if top > 0 {
+			lines[0] = Styles.Dim.Render("  ↑ more")
+		}
+		if top+room < strings.Count(sb.String(), "\n") {
+			lines[len(lines)-1] = Styles.Dim.Render("  ↓ more")
+		}
+	}
+	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n") + "\n\n" + hint)
 }
 
 func indent(s, pre string) string {
