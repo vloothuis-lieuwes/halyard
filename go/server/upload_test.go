@@ -1,0 +1,374 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+)
+
+// refProvider is a reference provider with a real access check. Ann may
+// close A and B; Bob may close only A and may not upload. Submits resolve
+// the action with Check, authorize each subject and claim upload ids.
+type refProvider struct {
+	tokens *UploadTokens[string]
+	mu     *sync.Mutex
+	stored *[]string
+	calls  *int
+}
+
+func newRef() refProvider {
+	return refProvider{tokens: &UploadTokens[string]{}, mu: &sync.Mutex{}, stored: &[]string{}, calls: new(int)}
+}
+
+func (refProvider) Shell(context.Context) (*halyard.Shell, error) {
+	return &halyard.Shell{Halyard: "2.1", Title: "App"}, nil
+}
+
+func (refProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
+	block := halyard.Scope{Level: halyard.LevelBlock}
+	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1",
+		Blocks: []halyard.Block{
+			{ID: "A", Type: "entry@1", Class: "c"},
+			{ID: "B", Type: "entry@1", Class: "c"},
+		},
+		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach"}}},
+		Actions: []halyard.Action{
+			{ID: "close", Label: "Close", Scope: block, Submit: true, Many: true},
+			{ID: "attach", Label: "Attach", Scope: block, Submit: true, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
+		}}, nil
+}
+
+func mayClose(user, id string) bool { return user == "Bearer ann" || id == "A" }
+
+func (p refProvider) Submit(ctx context.Context, s *halyard.Submit, caps manifest.Caps) (*halyard.Outcome, error) {
+	pg, _ := p.Page(ctx, s.Path, caps)
+	a, prob := Check(pg, s)
+	if prob != nil {
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{*prob}}, nil
+	}
+	user := Authorization(ctx)
+	switch a.ID {
+	case "close":
+		subjects := s.Subjects
+		if len(subjects) == 0 {
+			subjects = []string{s.Subject}
+		}
+		// Authorize every subject before storing any (spec 6.8).
+		for _, id := range subjects {
+			if !mayClose(user, id) {
+				return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeForbidden, Subject: id, Detail: "You may not close this."}}}, nil
+			}
+		}
+		p.mu.Lock()
+		*p.stored = append(*p.stored, subjects...)
+		p.mu.Unlock()
+	case "attach":
+		v, prob := p.tokens.Claim(user, s, "f")
+		if prob != nil {
+			return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{*prob}}, nil
+		}
+		p.mu.Lock()
+		*p.stored = append(*p.stored, s.Subject+"<-"+v)
+		p.mu.Unlock()
+	}
+	return &halyard.Outcome{Outcome: halyard.Stored}, nil
+}
+
+func (p refProvider) AuthorizeUpload(ctx context.Context, _ *http.Request) error {
+	user := Authorization(ctx)
+	if user != "Bearer ann" {
+		return ErrForbidden
+	}
+	return p.tokens.Room(user)
+}
+
+func (p refProvider) Upload(ctx context.Context, name, _ string, body io.Reader, _ int64) (string, error) {
+	*p.calls++
+	b, err := io.ReadAll(body)
+	if err != nil {
+		return "", err
+	}
+	return p.tokens.Store(Authorization(ctx), name+":"+string(b))
+}
+
+func submitAs(t *testing.T, p Provider, user, body string) halyard.Outcome {
+	t.Helper()
+	req := httptest.NewRequest("POST", "/submit?caps=many@1,upload@1", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", user)
+	w := serve(t, p, Options{}, req)
+	var out halyard.Outcome
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	return out
+}
+
+func TestBulkSubmitRefusesOneSubject(t *testing.T) {
+	p := newRef()
+	out := submitAs(t, p, "Bearer bob", `{"path":"/x","action":"close","subjects":["A","B"]}`)
+	if out.Outcome != halyard.Refused || len(out.Refused) != 1 || out.Refused[0].Code != halyard.CodeForbidden || out.Refused[0].Subject != "B" {
+		t.Errorf("outcome %+v", out)
+	}
+	if len(*p.stored) != 0 {
+		t.Errorf("stored %v after a refusal", *p.stored)
+	}
+	out = submitAs(t, p, "Bearer bob", `{"path":"/x","action":"close","subjects":["A","Z"]}`)
+	if out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeUnknownAction || out.Refused[0].Subject != "Z" {
+		t.Errorf("missing subject: %+v", out)
+	}
+	out = submitAs(t, p, "Bearer ann", `{"path":"/x","action":"close","subjects":["A","B"]}`)
+	if out.Outcome != halyard.Stored || strings.Join(*p.stored, ",") != "A,B" {
+		t.Errorf("ann: %+v, stored %v", out, *p.stored)
+	}
+}
+
+func TestUploadRefusedBeforeBody(t *testing.T) {
+	p := newRef()
+	req := uploadRequest(t, "a.txt", "x")
+	req.Header.Set("Authorization", "Bearer bob")
+	body := &countingReader{r: req.Body}
+	req.Body = body
+	w := serve(t, p, Options{}, req)
+	if w.Code != 403 || !strings.Contains(w.Body.String(), `"forbidden"`) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if body.n != 0 || *p.calls != 0 {
+		t.Errorf("read %d bytes, %d Upload calls before refusing", body.n, *p.calls)
+	}
+}
+
+type countingReader struct {
+	r io.ReadCloser
+	n int
+}
+
+func (c *countingReader) Read(b []byte) (int, error) {
+	n, err := c.r.Read(b)
+	c.n += n
+	return n, err
+}
+
+func (c *countingReader) Close() error { return c.r.Close() }
+
+func TestUploadContentLengthBeforeRead(t *testing.T) {
+	p := newRef()
+	req := uploadRequest(t, "a.txt", "x")
+	req.ContentLength = 1 << 40
+	body := &countingReader{r: req.Body}
+	req.Body = body
+	if w := serve(t, p, Options{MaxUpload: 10}, req); w.Code != 413 || body.n != 0 {
+		t.Errorf("%d, read %d", w.Code, body.n)
+	}
+}
+
+func TestUploadHeaderOnce(t *testing.T) {
+	p := newRef()
+	req := uploadRequest(t, "a.txt", "x")
+	req.Header.Add(halyard.UploadHeader, "1")
+	if w := serve(t, p, Options{}, req); w.Code != 400 {
+		t.Errorf("repeated header: %d", w.Code)
+	}
+	req = uploadRequest(t, "a.txt", "x")
+	req.Header.Set(halyard.UploadHeader, "1, 1")
+	if w := serve(t, p, Options{}, req); w.Code != 400 {
+		t.Errorf("joined header: %d", w.Code)
+	}
+}
+
+func TestUploadTooMany(t *testing.T) {
+	p := newRef()
+	p.tokens.PerOwner = 1
+	if w := serve(t, p, Options{}, uploadRequest(t, "a.txt", "x")); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	w := serve(t, p, Options{}, uploadRequest(t, "b.txt", "y"))
+	if w.Code != 429 || !strings.Contains(w.Body.String(), `"unavailable"`) || *p.calls != 1 {
+		t.Errorf("%d %s, %d calls", w.Code, w.Body, *p.calls)
+	}
+}
+
+func TestSubmitClaimsUpload(t *testing.T) {
+	now := time.Unix(0, 0)
+	p := newRef()
+	p.tokens.now = func() time.Time { return now }
+	upload := func() string {
+		w := serve(t, p, Options{}, uploadRequest(t, "a.txt", "hi"))
+		var up halyard.Upload
+		if err := json.Unmarshal(w.Body.Bytes(), &up); err != nil || w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return up.ID
+	}
+	attach := func(user, id string) halyard.Outcome {
+		b, _ := json.Marshal(map[string]any{"path": "/x", "action": "attach", "subject": "A", "values": map[string]any{"f": id}})
+		return submitAs(t, p, user, string(b))
+	}
+	refusedAtF := func(name string, out halyard.Outcome) {
+		t.Helper()
+		if out.Outcome != halyard.Refused || len(out.Refused) != 1 || out.Refused[0].Code != halyard.CodeInvalid || out.Refused[0].Path != "/values/f" {
+			t.Errorf("%s: %+v", name, out)
+		}
+	}
+	id := upload()
+	refusedAtF("foreign", attach("Bearer bob", id))
+	refusedAtF("unknown", attach("Bearer ann", NewUploadID()))
+	refusedAtF("not a string", submitAs(t, p, "Bearer ann", `{"path":"/x","action":"attach","subject":"A","values":{"f":7}}`))
+	if out := attach("Bearer ann", id); out.Outcome != halyard.Stored {
+		t.Errorf("owner: %+v", out)
+	}
+	refusedAtF("used twice", attach("Bearer ann", id))
+	id = upload()
+	now = now.Add(UploadTTL)
+	refusedAtF("expired", attach("Bearer ann", id))
+	if strings.Join(*p.stored, ",") != "A<-a.txt:hi" {
+		t.Errorf("stored %v", *p.stored)
+	}
+}
+
+func TestUploadTokensCaps(t *testing.T) {
+	now := time.Unix(0, 0)
+	tk := &UploadTokens[int]{PerOwner: 2, Total: 3, now: func() time.Time { return now }}
+	a1, _ := tk.Store("ann", 1)
+	if _, err := tk.Store("ann", 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tk.Store("ann", 3); !errors.Is(err, ErrTooManyUploads) || tk.Room("ann") == nil {
+		t.Errorf("per owner: %v", err)
+	}
+	if tk.Put("ann", 3) != "" {
+		t.Error("Put went over the cap")
+	}
+	if _, err := tk.Store("bob", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tk.Store("cat", 1); !errors.Is(err, ErrTooManyUploads) {
+		t.Errorf("total: %v", err)
+	}
+	if _, ok := tk.Take("ann", a1); !ok {
+		t.Fatal("take")
+	}
+	if err := tk.Room("ann"); err != nil {
+		t.Errorf("a take frees room: %v", err)
+	}
+	now = now.Add(UploadTTL)
+	if _, err := tk.Store("cat", 1); err != nil || len(tk.m) != 1 || len(tk.owners) != 1 {
+		t.Errorf("expiry frees room: %v, %d ids, %d owners", err, len(tk.m), len(tk.owners))
+	}
+}
+
+func TestUploadTokensOnExpire(t *testing.T) {
+	now := time.Unix(0, 0)
+	var gone []string
+	tk := &UploadTokens[string]{now: func() time.Time { return now },
+		OnExpire: func(owner, v string) { gone = append(gone, owner+":"+v) }}
+	taken, _ := tk.Store("ann", "taken")
+	_, _ = tk.Store("ann", "left")
+	now = now.Add(time.Minute)
+	_, _ = tk.Store("bob", "later")
+	tk.Take("ann", taken)
+	now = now.Add(UploadTTL - time.Minute)
+	tk.Sweep()
+	if strings.Join(gone, ",") != "ann:left" {
+		t.Errorf("after the first hour: %v", gone)
+	}
+	now = now.Add(time.Minute)
+	tk.Sweep()
+	tk.Sweep()
+	if strings.Join(gone, ",") != "ann:left,bob:later" {
+		t.Errorf("each once: %v", gone)
+	}
+}
+
+func TestUploadTokensRun(t *testing.T) {
+	now := time.Unix(0, 0)
+	var mu sync.Mutex
+	done := make(chan string, 1)
+	tk := &UploadTokens[string]{
+		now:      func() time.Time { mu.Lock(); defer mu.Unlock(); return now },
+		OnExpire: func(_, v string) { done <- v }}
+	_, _ = tk.Store("ann", "x")
+	mu.Lock()
+	now = now.Add(UploadTTL)
+	mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go tk.Run(ctx, time.Millisecond)
+	select {
+	case v := <-done:
+		if v != "x" {
+			t.Error(v)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("Run did not sweep")
+	}
+}
+
+func TestUploadTokensQueueBounded(t *testing.T) {
+	tk := &UploadTokens[int]{}
+	for i := range 100000 {
+		id, err := tk.Store("ann", i)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tk.Take("ann", id)
+	}
+	if len(tk.queue)-tk.head > 2*len(tk.m)+64 {
+		t.Errorf("queue holds %d taken ids", len(tk.queue)-tk.head)
+	}
+}
+
+func TestSubmitHostileTypes(t *testing.T) {
+	for _, body := range []string{
+		`{"path":"/x","action":"close","subjects":"A"}`,
+		`{"path":"/x","action":"close","subjects":[1]}`,
+		`{"path":"/x","action":"close","subjects":{"0":"A"}}`,
+	} {
+		req := httptest.NewRequest("POST", "/submit", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if w := serve(t, newRef(), Options{}, req); w.Code != 400 {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+	for _, body := range []string{
+		`{"path":"/x","action":"close","subjects":["A","A"]}`,
+		`{"path":"/x","action":"close","subjects":[""]}`,
+		`{"path":"/x","action":"close","subjects":[null]}`,
+		`{"path":"/x","action":"close","subject":"A","subjects":["B"]}`,
+	} {
+		if out := submitAs(t, newRef(), "Bearer ann", body); out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeInvalid {
+			t.Errorf("%s: %+v", body, out)
+		}
+	}
+}
+
+func TestCheckBulkTime(t *testing.T) {
+	block := halyard.Scope{Level: halyard.LevelBlock}
+	p := &halyard.Page{Halyard: "2.1", Path: "/x", Position: "1",
+		Classes: map[string]halyard.Class{"c": {Actions: []string{"close"}}},
+		Actions: []halyard.Action{{ID: "close", Label: "Close", Scope: block, Submit: true, Many: true}}}
+	s := &halyard.Submit{Action: "close"}
+	for i := range halyard.MaxSubjects {
+		id := fmt.Sprintf("B%d", i)
+		p.Blocks = append(p.Blocks, halyard.Block{ID: id, Type: "entry@1", Class: "c"})
+		s.Subjects = append(s.Subjects, id)
+	}
+	start := time.Now()
+	if _, prob := Check(p, s); prob != nil {
+		t.Fatal(prob)
+	}
+	if d := time.Since(start); d > 50*time.Millisecond {
+		t.Errorf("Check of %d subjects took %v", halyard.MaxSubjects, d)
+	}
+}

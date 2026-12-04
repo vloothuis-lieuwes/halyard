@@ -132,7 +132,11 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
 	if up, ok := p.(Uploader); ok {
-		mux.Handle("POST /upload", &uploadHandler{up: up, max: o.MaxUpload, log: o.Logger})
+		auth, _ := p.(UploadAuthorizer)
+		if auth == nil {
+			o.Logger.Warn("halyard server: the Uploader has no AuthorizeUpload, so uploads are read before they are authorized")
+		}
+		mux.Handle("POST /upload", &uploadHandler{up: up, auth: auth, max: o.MaxUpload, log: o.Logger})
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
