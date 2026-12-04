@@ -19,8 +19,8 @@ if Code.ensure_loaded?(Plug) do
       with `c:Halyard.Provider.upload/5`. Default: 10 MiB. A request whose
       `Content-Length` is over it (plus 1 MiB for the form) is refused
       before the body is read. The plug calls
-      `c:Halyard.Provider.authorize_upload/1`, when the provider has it,
-      before it reads the body; init/1 logs a warning when it is missing.
+      `c:Halyard.Provider.authorize_upload/1` before it reads the body. A
+      provider with `upload/5` must have it; init/1 raises without it.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
       For development and tests. It also makes every type fallback problem
@@ -529,7 +529,8 @@ if Code.ensure_loaded?(Plug) do
     end
 
     # A declared length over the limit is refused before any read. A
-    # missing length (chunked) is capped by the parser's :length.
+    # missing length (chunked) is capped while streaming: by the part
+    # header length limit and by the :max_upload check on the file part.
     defp upload_length(conn, o) do
       with [v] <- get_req_header(conn, "content-length"),
            {n, ""} <- Integer.parse(v),
