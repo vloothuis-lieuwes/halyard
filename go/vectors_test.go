@@ -16,6 +16,29 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
+func TestActionSubmitLabelWire(t *testing.T) {
+	for _, kind := range []string{KindOpen, KindSubmit} {
+		for _, label := range []string{"", "Apply"} {
+			a := Action{ID: "a", Kind: kind, Label: "Open", Scope: Scope{Level: "page"}, SubmitLabel: label}
+			data, err := json.Marshal(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]any
+			if err := json.Unmarshal(data, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if got, present := wire["submitLabel"]; (label == "" && present) || (label != "" && got != label) {
+				t.Fatalf("submitLabel = %v, present %v", got, present)
+			}
+			var decoded Action
+			if err := json.Unmarshal(data, &decoded); err != nil || decoded.SubmitLabel != label {
+				t.Fatalf("decoded submit label %q, error %v", decoded.SubmitLabel, err)
+			}
+		}
+	}
+}
+
 type vectorFile struct {
 	Name  string            `json:"name"`
 	Cases []json.RawMessage `json:"cases"`

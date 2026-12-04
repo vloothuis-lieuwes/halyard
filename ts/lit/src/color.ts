@@ -49,10 +49,13 @@ export class HyColorElement extends LitElement {
             const text = this.text.value;
             const picker = this.picker.value;
             if (!text || !picker) return;
-            this.value = picker.value;
-            text.value = picker.value;
+            const selected = picker.value;
             this.dismiss();
-            text.dispatchEvent(new Event("input", { bubbles: true }));
+            if (text.value !== selected) {
+              this.value = selected;
+              text.value = selected;
+              text.dispatchEvent(new Event("input", { bubbles: true }));
+            }
           }}>Use color</button>
         </div>
       </dialog>` : nothing}

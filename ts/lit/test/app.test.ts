@@ -118,6 +118,29 @@ describe("<halyard-app>", () => {
     const text = app.querySelector(".hy-text bdi");
     expect(text?.textContent).toBe("‮evil");
   });
+
+  it.each([
+    ["custom", "Create", "Create"],
+    ["absent", undefined, "Name"],
+    ["empty", "", "Name"],
+  ])("uses the %s submit label in a dialog without changing its opener or title", async (_case, submitLabel, expected) => {
+    server.pages["/new"]!.actions![1]!.submitLabel = submitLabel;
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!;
+    const form = dialog.querySelector<HTMLFormElement>("form")!;
+    const title = form.querySelector("h2")!;
+    expect(title.textContent?.trim()).toBe("Name");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.textContent?.trim()).toBe(expected);
+    form.querySelector<HTMLInputElement>("input")!.value = "Ada";
+    button.click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "name", values: { name: "Ada" } });
+  });
   it("keeps core text inputs when a custom text renderer is registered", async () => {
     app.renderers.input("text", colorInput);
     server.pages["/new"]!.actions![1]!.form = [{ name: "name", label: "Name", type: "text", value: "hello" }];
@@ -142,6 +165,41 @@ describe("<halyard-app>", () => {
     await settle(app);
     expect(app.querySelector('dialog.hy-form-dialog input[type="text"]')).not.toBeNull();
     expect(app.querySelector('dialog.hy-form-dialog input[type="color"]')).toBeNull();
+  });
+  it.each([
+    ["preview and cancel", "#123456", "#abcdef", false, false, "#123456"],
+    ["unchanged apply", "#123456", "#123456", true, false, "#123456"],
+    ["changed apply", "#123456", "#abcdef", true, true, "#abcdef"],
+    ["padded text apply", " #123456 ", "#123456", true, true, "#123456"],
+  ] as const)("%s protects only actual text edits", async (_case, initial, preview, apply, dirty, expected) => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", value: initial }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
+    const colorDialog = form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!;
+    const picker = colorDialog.querySelector<HTMLInputElement>('input[type="color"]')!;
+    picker.value = preview;
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(text.value).toBe(initial);
+    const button = apply
+      ? colorDialog.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!
+      : colorDialog.querySelector<HTMLButtonElement>(".hy-buttons button")!;
+    button.click();
+    await settle(app);
+    expect(text.value).toBe(expected);
+    form.querySelector<HTMLButtonElement>(':scope > .hy-buttons > button[type="button"]')!.click();
+    await settle(app);
+    expect(confirm).toHaveBeenCalledTimes(dirty ? 1 : 0);
+    expect(app.querySelector("dialog.hy-form-dialog") !== null).toBe(dirty);
   });
   it("submits an optional blank color as blank, not the native picker default", async () => {
     app.renderers.input("spectra.color", colorInput);

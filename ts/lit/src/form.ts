@@ -207,7 +207,7 @@ function submitForm(ctx: PageContext, req: FormRequest, form: HTMLFormElement, i
 function buttons(ctx: PageContext, req: FormRequest, cancel: TemplateResult | typeof nothing): TemplateResult {
   return html`<div class="hy-buttons">
     ${cancel}
-    <button type="submit" class="hy-main" ?disabled=${req.busy === true}>${req.saving ? "Saving…" : t(req.action.label)}</button>
+    <button type="submit" class="hy-main" ?disabled=${req.busy === true}>${req.saving ? "Saving…" : t(req.action.submitLabel || req.action.label)}</button>
   </div>`;
 }
 

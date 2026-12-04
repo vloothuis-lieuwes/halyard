@@ -203,6 +203,51 @@ describe("<halyard-app> shell", () => {
     expect(location.pathname + location.search).toBe("/list?q=x%20y");
   });
 
+  it("uses a query action's submit label in its dialog and opens the query", async () => {
+    server.pages["/list"]!.actions!.push({
+      id: "search", kind: "open", label: "Search", submitLabel: "Find results",
+      scope: { level: "block" }, to: "/other", form: [{ name: "q", label: "Query", type: "text" }],
+    });
+    server.pages["/list"]!.classes!.c!.actions!.push("search");
+    await mount();
+    const opener = [...app.querySelectorAll<HTMLButtonElement>('[data-hy-id="a"] .hy-menu-item')].find((b) => b.textContent?.trim() === "Search")!;
+    opener.click();
+    await settle(app);
+    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!;
+    const title = dialog.querySelector("h2")!;
+    expect(title.textContent?.trim()).toBe("Search");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
+    dialog.querySelector<HTMLInputElement>("input")!.value = "hello";
+    const button = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.textContent?.trim()).toBe("Find results");
+    button.click();
+    await settle(app);
+    expect(server.fetched.at(-1)).toBe("/other?q=hello");
+    expect(server.submits).toHaveLength(0);
+  });
+
+  it.each([
+    ["custom", "Create", "Create"],
+    ["absent", undefined, "Save"],
+    ["empty", "", "Save"],
+  ])("uses the %s submit label on an inline form", async (_case, submitLabel, expected) => {
+    server.pages["/new"] = page("/new", {
+      actions: [{ id: "save", kind: "submit", label: "Save", submitLabel, weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
+    });
+    history.replaceState(null, "", "/new");
+    await mount();
+    const form = app.querySelector<HTMLFormElement>(".hy-inline-form")!;
+    const title = form.querySelector("h2")!;
+    expect(title.textContent?.trim()).toBe("Save");
+    expect(form.getAttribute("aria-labelledby")).toBe(title.id);
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.textContent?.trim()).toBe(expected);
+    form.querySelector<HTMLInputElement>("input")!.value = "value";
+    button.click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "save", values: { t: "value" } });
+  });
+
   it("draws a form page inline, uploads a file and sends its id", async () => {
     const uploads: string[] = [];
     const files: FileTransport = {

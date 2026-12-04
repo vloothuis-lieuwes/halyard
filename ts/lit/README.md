@@ -59,6 +59,7 @@ const r = new Renderers().input("example.color", colorInput);
 native picker previews a color: **Use color** applies its current value to the
 text, including black when the text was blank. Cancel or Escape dismisses the
 color dialog without changing the text or canceling its parent form.
+Applying an identical text value does not mark the parent form edited.
 Surrounding whitespace is ignored when synchronizing a valid HEX value to the
 picker, but is left intact in the text and submitted value. Blank and invalid
 guidance is associated with the text input as its accessible description.

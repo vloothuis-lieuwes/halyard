@@ -319,6 +319,10 @@
           },
           "description": "Kinds open and submit."
         },
+        "submitLabel": {
+          "type": "string",
+          "description": "Kinds open and submit: form submission label; absent or empty uses label."
+        },
         "touches": {
           "type": "array",
           "items": {
