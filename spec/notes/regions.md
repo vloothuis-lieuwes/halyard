@@ -145,7 +145,7 @@ of a region:
 ### 4.4 Lifetime
 
 Every page in a region is an ordinary page with its own stream. A client
-MAY close the stream of a page it does not show, and fetch the page again
+SHOULD close the stream of a page it does not show, and fetch the page again
 when it shows it.
 
 When the current screen changes:
@@ -234,7 +234,7 @@ shared stream for several paths is a separate, later topic.
 - A submit from a region sends no stack.
 - Only the user's activation of an `open` action fills a region; an
   outcome cannot.
-- A client closes the streams of region pages it does not show (4.4), so
+- A client should close the streams of region pages it does not show (4.4), so
   a deep region stack holds no extra streams.
 
 The design doc's threat rows T12 to T14 become region rows. A new row:
