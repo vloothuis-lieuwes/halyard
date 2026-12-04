@@ -1,0 +1,127 @@
+// Package tui is a terminal client for Halyard, built with Bubble Tea. See
+// DESIGN.md.
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+)
+
+// Config configures [Run].
+type Config struct {
+	// Server is the base URL of the Halyard HTTP binding.
+	Server string
+	// Token, when set, is sent as a bearer token. Read it from the
+	// environment, never from a command-line flag.
+	Token string
+	// Renderers are the types the app draws. Nil draws the baseline only.
+	Renderers *Renderers
+	// Insecure allows plain http to a host that is not loopback.
+	Insecure bool
+	// HTTP is the HTTP client. Nil uses a client that refuses redirects to
+	// another origin.
+	HTTP *http.Client
+	// Options are passed to Bubble Tea, for example for tests.
+	Options []tea.ProgramOption
+}
+
+// Run runs the app until the user quits or ctx ends.
+func Run(ctx context.Context, cfg Config) error {
+	base, err := checkServer(cfg.Server, cfg.Insecure)
+	if err != nil {
+		return err
+	}
+	if cfg.Renderers == nil {
+		cfg.Renderers = NewRenderers()
+	}
+	hc := cfg.HTTP
+	if hc == nil {
+		hc = HTTPClient()
+	}
+	c, err := client.New(base.String(), hc, cfg.Token)
+	if err != nil {
+		return err
+	}
+	c.SetCaps(cfg.Renderers.Caps())
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	m := &model{ctx: ctx, c: c, r: cfg.Renderers}
+	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
+	m.send = p.Send
+	_, err = p.Run()
+	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
+		return nil
+	}
+	return err
+}
+
+// checkServer parses the server URL. Plain http is allowed only for a
+// loopback host, unless insecure is set.
+func checkServer(raw string, insecure bool) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil {
+		return nil, fmt.Errorf("tui: bad server URL %q", raw)
+	}
+	switch u.Scheme {
+	case "https":
+	case "http":
+		if !insecure && !isLoopback(u.Hostname()) {
+			return nil, errors.New("tui: plain http is allowed for loopback hosts only; use https or -insecure")
+		}
+	default:
+		return nil, fmt.Errorf("tui: server URL must be http or https, not %q", u.Scheme)
+	}
+	u.RawQuery, u.Fragment = "", ""
+	return u, nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// HTTPClient returns the HTTP client [Run] uses by default. It refuses
+// redirects to another origin, so the token never goes to another host.
+// It has no overall timeout, as streams stay open; it bounds connecting
+// and waiting for headers instead.
+func HTTPClient() *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
+	return &http.Client{
+		Transport: t,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("tui: too many redirects")
+			}
+			if !sameOrigin(req.URL, via[0].URL) {
+				return errors.New("tui: redirect to another origin refused")
+			}
+			return nil
+		},
+	}
+}
+
+func sameOrigin(a, b *url.URL) bool {
+	return a.Scheme == b.Scheme && a.Hostname() == b.Hostname() && port(a) == port(b)
+}
+
+func port(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
+}

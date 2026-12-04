@@ -92,8 +92,12 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
 		return pe
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, MaxBody)).Decode(out)
 }
+
+// MaxBody is the most bytes of a response body the client reads. A longer
+// body fails to decode, so a server cannot exhaust the client's memory.
+const MaxBody = 8 << 20
 
 // Shell fetches the shell.
 func (c *Client) Shell(ctx context.Context) (*halyard.Shell, error) {
@@ -206,6 +210,12 @@ var ErrStatic = errors.New("halyard: page has no live updates")
 // or fn returns an error. fn must not keep or change the frame after it
 // returns. It returns nil after a gone frame and ErrStatic on a 204.
 func (c *Client) Stream(ctx context.Context, path, position string, fn func(*halyard.Frame) error) error {
+	return c.StreamOpened(ctx, path, position, nil, fn)
+}
+
+// StreamOpened is [Client.Stream] that also calls opened, when not nil,
+// once the server has accepted the stream, before the first frame.
+func (c *Client) StreamOpened(ctx context.Context, path, position string, opened func(), fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+c.query(q), nil)
 	if err != nil {
@@ -222,6 +232,9 @@ func (c *Client) Stream(ctx context.Context, path, position string, fn func(*hal
 	defer res.Body.Close()
 	switch halyard.StreamStatus(res.StatusCode) {
 	case halyard.StreamFrames:
+		if opened != nil {
+			opened()
+		}
 	case halyard.StreamStatic:
 		return ErrStatic
 	default:
