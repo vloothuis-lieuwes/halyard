@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,10 +44,13 @@ type submittedMsg struct {
 
 // pageView is one open page.
 type pageView struct {
-	sess *session.Session
-	snap session.Snapshot
-	page *halyard.Page // cleaned
-	res  *halyard.Resolver
+	// notified is set while a change notice is on its way to Update, so
+	// changes coalesce into one notice.
+	notified atomic.Bool
+	sess     *session.Session
+	snap     session.Snapshot
+	page     *halyard.Page // cleaned
+	res      *halyard.Resolver
 	// raw resolves the page as the server sent it. Paths are built from it,
 	// so cleaning text for display never changes where the app goes.
 	raw  *halyard.Resolver
@@ -107,8 +111,11 @@ func (r row) id() string {
 func (r row) selectable() bool { return r.block != nil || r.markup != nil }
 
 type model struct {
-	ctx    context.Context
-	c      *client.Client
+	ctx context.Context
+	c   *client.Client
+	// q sends the submits of every page in order (spec 7.3); made on first
+	// use.
+	q      *session.Queue
 	r      *Renderers
 	send   func(tea.Msg)
 	width  int
@@ -160,7 +167,7 @@ func (m *model) open(path string, replace bool) {
 	}
 	pv := m.newPageView(path, false)
 	if replace && len(m.stack) > 0 {
-		m.top().cancel()
+		m.top().close()
 		m.stack[len(m.stack)-1] = pv
 	} else {
 		m.stack = append(m.stack, pv)
@@ -169,13 +176,36 @@ func (m *model) open(path string, replace bool) {
 	m.status = ""
 }
 
+// queue returns the client's submit queue, making it on first use. Results
+// of submits from pages the user has left are reported in the status line.
+func (m *model) queue() *session.Queue {
+	if m.q == nil {
+		m.q = session.NewQueue(m.c, session.QueueOptions{})
+	}
+	return m.q
+}
+
+// close stops a page view and detaches its submits: the queue still sends
+// them and reports their results.
+func (pv *pageView) close() {
+	pv.cancel()
+	pv.sess.Close()
+}
+
 // newPageView starts a page view and its stream.
 func (m *model) newPageView(path string, side bool) *pageView {
 	ctx, cancel := context.WithCancel(m.ctx)
 	pv := &pageView{cancel: cancel, side: side}
-	pv.sess = session.New(m.c, path, session.Options{
-		Types:    m.r.PropTypes,
-		OnChange: func() { m.send(changedMsg{pv}) },
+	pv.sess = session.New(m.queue(), path, session.Options{
+		Types: m.r.PropTypes,
+		// The session calls this from any goroutine, including Update's own
+		// (Close). Bubble Tea's Send blocks until Update reads the message,
+		// so send from a goroutine, never inline.
+		OnChange: func() {
+			if pv.notified.CompareAndSwap(false, true) {
+				go m.send(changedMsg{pv})
+			}
+		},
 	})
 	go func() {
 		// A panic here would leave the terminal in raw mode: report it
@@ -193,7 +223,7 @@ func (m *model) newPageView(path string, side bool) *pageView {
 // openNav opens a navigation entry as a new history.
 func (m *model) openNav(path string) {
 	for _, pv := range m.stack {
-		pv.cancel()
+		pv.close()
 	}
 	m.stack = nil
 	m.open(path, false)
@@ -204,7 +234,7 @@ func (m *model) back() {
 		m.navFocus = true
 		return
 	}
-	m.top().cancel()
+	m.top().close()
 	m.stack = m.stack[:len(m.stack)-1]
 	m.status = ""
 }
@@ -332,6 +362,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case changedMsg:
+		msg.pv.notified.Store(false)
 		switch {
 		case msg.pv == m.side:
 			m.refresh(msg.pv)
@@ -870,6 +901,9 @@ func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance
 
 func (m *model) submitted(msg submittedMsg) tea.Cmd {
 	if msg.pv != m.side && !slices.Contains(m.stack, msg.pv) {
+		// Every submit of the app ends here, so the result of one from a
+		// page the user has left is never lost silently (spec 7.3).
+		m.leftSubmit(msg)
 		return nil
 	}
 	m.refresh(msg.pv)
@@ -904,7 +938,7 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		// history, go back to it. Otherwise the new page replaces a gone one.
 		if i := slices.IndexFunc(m.stack, func(p *pageView) bool { return p.sess.Path() == msg.out.To }); gone && i >= 0 {
 			for _, p := range m.stack[i+1:] {
-				p.cancel()
+				p.close()
 			}
 			m.stack = m.stack[:i+1]
 		} else {
@@ -930,6 +964,26 @@ func errText(err error) string {
 	switch {
 	case errors.Is(err, session.ErrGone):
 		return "This page is gone."
+	case errors.Is(err, session.ErrQueueFull):
+		return "Too many changes are waiting. Try again shortly."
+	}
+	if d, ok := errors.AsType[*session.Dropped](err); ok {
+		switch d.Reason {
+		case session.DropRefused:
+			return "Not sent: an earlier change to the same item was refused."
+		case session.DropUnknown:
+			return "Not sent: an earlier change has an unknown result."
+		case session.DropGone:
+			return "Not sent: the page is gone."
+		case session.DropCancelled:
+			return "Cancelled."
+		}
+		return "Not sent."
+	}
+	if _, ok := errors.AsType[*session.Unknown](err); ok {
+		return "No answer from the server: the change may or may not be saved. The page is reloaded."
+	}
+	switch {
 	case errors.Is(err, context.Canceled):
 		return ""
 	}
@@ -1186,3 +1240,25 @@ An action's own key runs it on the selection.
 Any key closes this help.`
 
 var _ tea.Model = (*model)(nil)
+
+// leftSubmit reports the result of a submit from a page the user has left
+// (spec 7.3), so a refused save is never lost silently.
+func (m *model) leftSubmit(msg submittedMsg) {
+	switch {
+	case msg.err != nil:
+		if pe, ok := errors.AsType[*client.ProblemError](msg.err); ok && halyard.StreamStatus(pe.Status) == halyard.StreamGone {
+			m.setError("A change on a page you left was not saved: the page is gone.")
+		} else if _, ok := errors.AsType[*session.Unknown](msg.err); ok {
+			m.setError("A change on a page you left got no answer: it may or may not be saved.")
+		} else {
+			m.setError("A change on a page you left was not sent.")
+		}
+	case msg.out != nil && msg.out.Outcome != halyard.Stored:
+		text := "A change on a page you left was refused."
+		// Only a problem with a code is shown, as on an open page.
+		if i := slices.IndexFunc(msg.out.Refused, func(p halyard.Problem) bool { return p.Code != "" }); i >= 0 {
+			text += " " + Line(clip(problemText(cleanProblems(msg.out.Refused[i : i+1])[0]), 512))
+		}
+		m.setError(text)
+	}
+}

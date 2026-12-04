@@ -1,11 +1,11 @@
 package tui
 
 import (
-	"context"
 	"fmt"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
 // findBulk reports whether the page has a bulk action (spec 6.8).
@@ -109,17 +109,9 @@ func (m *model) bulkSubmit(pv *pageView, a *halyard.Action, ids []string, values
 	}
 	m.setInfo(fmt.Sprintf("%s (%d)…", a.Label, len(ids)))
 	return func() tea.Msg {
-		sub := halyard.Submit{Path: from.Path, Position: from.Position, Action: raw.ID, Subjects: ids, Values: values}
-		out, err := m.c.Submit(m.ctx, &sub)
-		if err == nil && out.Outcome == halyard.Stored {
-			f := out.Frame
-			if f == nil {
-				f = &halyard.Frame{Position: from.Position, Reload: true}
-			}
-			if aerr := pv.sess.Apply(context.WithoutCancel(m.ctx), f); aerr != nil {
-				err = aerr
-			}
-		}
+		// Through the page's session, so the bulk submit takes its turn in
+		// the client's queue (spec 7.3).
+		out, err := pv.sess.Submit(m.ctx, raw, session.Performance{Subjects: ids, Values: values})
 		return submittedMsg{pv: pv, action: raw, out: out, err: err, bulk: true}
 	}
 }
