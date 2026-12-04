@@ -381,7 +381,8 @@ export class Renderers {
   /** Reports whether the client draws type name of kind k. */
   draws(k: Kind, name: string): boolean {
     const n = canonical(name);
-    return this.views[k].has(n) && this.cat.kind(n) === k;
+    // This client runs no vocabulary action kinds (spec 6.1.3).
+    return k !== "action" && this.views[k].has(n) && this.cat.kind(n) === k;
   }
 
   /** Wraps content in the decorations the client draws, outermost first (spec 20.3). */

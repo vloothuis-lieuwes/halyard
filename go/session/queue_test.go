@@ -68,8 +68,8 @@ func queuePage(pos string) *halyard.Page {
 	p := board(pos, "Ann")
 	p.Subject = "page"
 	p.Actions = append(p.Actions,
-		halyard.Action{ID: "note", Label: "Note", Submit: true, Scope: halyard.Scope{Level: halyard.LevelBlock}},
-		halyard.Action{ID: "ping", Label: "Ping", Submit: true, Order: "any", Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		halyard.Action{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		halyard.Action{ID: "ping", Label: "Ping", Kind: halyard.KindSubmit, Order: "any", Scope: halyard.Scope{Level: halyard.LevelBlock}},
 	)
 	return p
 }

@@ -277,12 +277,25 @@
       "type": "object",
       "required": [
         "id",
+        "kind",
         "label",
         "scope"
       ],
       "properties": {
         "id": {
           "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "description": "A core word, such as open, submit or dismiss, or a vocabulary kind: a type name (6.1.1).",
+          "type": "string",
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            {
+              "$ref": "#/$defs/typeName"
+            }
+          ]
         },
         "label": {
           "type": "string"
@@ -303,29 +316,34 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/input"
-          }
+          },
+          "description": "Kinds open and submit."
         },
         "touches": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Kind submit."
         },
         "optimistic": {
-          "type": "string"
+          "type": "string",
+          "description": "Kind submit."
         },
         "order": {
           "description": "queue (default) or any. Unknown values read as queue.",
           "type": "string"
         },
         "to": {
+          "description": "Kinds open (required) and dismiss.",
           "type": "string"
         },
         "submit": {
+          "description": "Not read. Servers of libraries v0.2 also write true on actions of kind submit, for v0.1 readers (6.1).",
           "type": "boolean"
         },
         "intent": {
-          "description": "How to open `to` (10.1). Unknown values read as drill.",
+          "description": "Kinds open and dismiss: how to open `to` (10.1). Unknown values read as drill.",
           "type": "string",
           "examples": [
             "drill",
@@ -333,10 +351,8 @@
             "replace"
           ]
         },
-        "dismiss": {
-          "type": "boolean"
-        },
         "until": {
+          "description": "Kind dismiss: the path to go back to (10.1).",
           "type": "string"
         },
         "many": {
@@ -344,10 +360,29 @@
           "type": "boolean"
         },
         "props": {
-          "description": "Free-form vocabulary data.",
+          "description": "Free-form vocabulary data for a core kind; for a vocabulary kind, declared by its manifest (6.1.3).",
           "type": "object"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "open"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "to"
+            ]
+          }
+        }
+      ]
     },
     "class": {
       "type": "object",
@@ -969,7 +1004,8 @@
                   "markup",
                   "link",
                   "lens",
-                  "decoration"
+                  "decoration",
+                  "action"
                 ]
               },
               "name": {

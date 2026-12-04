@@ -639,7 +639,7 @@ func (s *Session) Close() {
 // submits on the same subject, while it is not sent; the call then returns
 // ctx's error. Once sent, ctx is ignored.
 func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performance) (*halyard.Outcome, error) {
-	if !a.Submit {
+	if a.Kind != halyard.KindSubmit {
 		return nil, ErrNoSubmit
 	}
 	s.mu.Lock()

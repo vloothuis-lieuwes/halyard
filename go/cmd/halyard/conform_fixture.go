@@ -508,22 +508,22 @@ func navActions(p *halyard.Page, caps string) error {
 	back, hasBack := byID["back"]
 	if caps == "" {
 		for _, a := range p.Actions {
-			if a.Intent != "" || a.Dismiss || a.Until != "" {
+			if a.Kind == halyard.KindDismiss || a.Intent != "" || a.Until != "" {
 				return fmt.Errorf("action %q has navigation members without nav@1", a.ID)
 			}
 		}
 		switch {
 		case hasClose:
 			return errors.New("action close, a dismiss with nowhere to go, is sent without nav@1")
-		case !hasBack || back.To != fixtureLive:
+		case !hasBack || back.Kind != halyard.KindOpen || back.To != fixtureLive:
 			return fmt.Errorf("action back %+v, want to %s without nav@1", back, fixtureLive)
 		}
 		return nil
 	}
 	switch {
-	case !hasClose || !closeA.Dismiss:
+	case !hasClose || closeA.Kind != halyard.KindDismiss:
 		return fmt.Errorf("action close %+v, want dismiss with nav@1", closeA)
-	case !hasBack || !back.Dismiss || back.Until != fixtureLive:
+	case !hasBack || back.Kind != halyard.KindDismiss || back.Until != fixtureLive:
 		return fmt.Errorf("action back %+v, want dismiss until %s with nav@1", back, fixtureLive)
 	}
 	return nil

@@ -10,9 +10,9 @@ public enum QueryFailure: String, Error, Sendable {
     case tooLong = "too_long"
 }
 
-/// Reports whether a is a query form: it has `to`, a form and no submit (spec 6.5.1).
+/// Reports whether a is a query form: kind `open` with `to` and a form (spec 6.5.1).
 public func isQueryForm(_ a: Action) -> Bool {
-    !(a.to ?? "").isEmpty && !(a.form ?? []).isEmpty && a.submit != true
+    a.kind == "open" && !(a.to ?? "").isEmpty && !(a.form ?? []).isEmpty
 }
 
 /// The values an input gives, or nil when v has the wrong shape for the input type (spec 6.5.1).

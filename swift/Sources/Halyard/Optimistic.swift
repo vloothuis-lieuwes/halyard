@@ -81,7 +81,8 @@ public struct OptimisticOptions: Sendable {
 public func optimistic(_ page: Page, _ s: Submit, _ options: OptimisticOptions = .init()) -> Page? {
     // A bulk submit waits for its outcome (spec 6.8).
     guard s.subjects?.isEmpty ?? true,
-        let a = page.actions?.first(where: { $0.id == s.action }), let kind = a.optimistic, !kind.isEmpty
+        let a = page.actions?.first(where: { $0.id == s.action && $0.kind == "submit" }), let kind = a.optimistic,
+        !kind.isEmpty
     else {
         return nil
     }

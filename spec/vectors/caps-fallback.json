@@ -21,6 +21,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -30,6 +31,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -38,6 +40,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -58,6 +61,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -80,6 +84,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -105,6 +110,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -113,6 +119,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -121,6 +128,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -143,6 +151,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -171,6 +180,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -180,6 +190,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -188,6 +199,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -208,6 +220,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -230,6 +243,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -256,6 +270,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -264,6 +279,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -272,6 +288,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -294,6 +311,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -322,6 +340,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -331,6 +350,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -339,6 +359,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -359,6 +380,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -381,6 +403,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -406,6 +429,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -415,6 +439,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -423,6 +448,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -445,6 +471,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -473,6 +500,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -482,6 +510,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -490,6 +519,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -510,6 +540,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -532,6 +563,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -557,6 +589,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -565,6 +598,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -573,6 +607,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -593,6 +628,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -615,6 +651,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -643,6 +680,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -652,6 +690,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -660,6 +699,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -680,6 +720,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -702,6 +743,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -727,6 +769,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -735,6 +778,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -743,6 +787,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -765,6 +810,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -794,6 +840,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -803,6 +850,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -811,6 +859,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -831,6 +880,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -853,6 +903,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"
@@ -879,6 +930,7 @@
         "actions": [
           {
             "id": "close",
+            "kind": "submit",
             "label": "Close",
             "scope": {
               "level": "block"
@@ -888,6 +940,7 @@
           },
           {
             "id": "single",
+            "kind": "submit",
             "label": "Single",
             "scope": {
               "level": "block"
@@ -896,6 +949,7 @@
           },
           {
             "id": "attach",
+            "kind": "submit",
             "label": "Attach",
             "scope": {
               "level": "page"
@@ -916,6 +970,7 @@
           },
           {
             "id": "link",
+            "kind": "submit",
             "label": "Link",
             "scope": {
               "level": "page"
@@ -938,6 +993,7 @@
           },
           {
             "id": "new",
+            "kind": "open",
             "label": "New",
             "scope": {
               "level": "page"

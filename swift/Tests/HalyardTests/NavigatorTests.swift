@@ -107,7 +107,7 @@ import Testing
 
 @Test func actionsWithOneMenuGatherAtTheFirst() {
     func action(_ id: String, menu: String? = nil) -> Action {
-        var a = Action(id: ID(id), label: id, scope: Scope(level: "page"))
+        var a = Action(id: ID(id), kind: "submit", label: id, scope: Scope(level: "page"))
         if let menu { a.props = ["menu": .string(menu)] }
         return a
     }

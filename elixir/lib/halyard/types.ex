@@ -183,10 +183,20 @@ defmodule Halyard.Input do
 end
 
 defmodule Halyard.Action do
-  @moduledoc "Something the user may do (spec 6.1)."
+  @moduledoc """
+  Something the user may do (spec 6.1). `kind` says what it does: a core
+  kind (`"open"`, `"submit"`, `"dismiss"`) or a vocabulary kind, a type
+  name such as `"permission@1"` (spec 6.1.1). Members that do not belong
+  to the kind are ignored.
+
+  For readers of libraries v0.1, the encoder also writes `"submit": true`
+  on an action of kind `"submit"`. The decoder ignores `submit`.
+  """
   use Halyard.Wire,
     fields: [
       id: {"id", :string, :always},
+      kind: {"kind", :string, :omitempty},
+      submit: {"submit", :bool, {:derived, :legacy_submit}},
       label: {"label", :string, :always},
       help: {"help", :string, :omitempty},
       weight: {"weight", :string, :omitempty},
@@ -197,9 +207,7 @@ defmodule Halyard.Action do
       optimistic: {"optimistic", :string, :omitempty},
       order: {"order", :string, :omitempty},
       to: {"to", :string, :omitempty},
-      submit: {"submit", :bool, :omitempty},
       intent: {"intent", :string, :omitempty},
-      dismiss: {"dismiss", :bool, :omitempty},
       until: {"until", :string, :omitempty},
       many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
@@ -207,6 +215,7 @@ defmodule Halyard.Action do
 
   @type t :: %__MODULE__{
           id: String.t(),
+          kind: String.t(),
           label: String.t(),
           help: String.t(),
           weight: String.t(),
@@ -217,13 +226,24 @@ defmodule Halyard.Action do
           optimistic: String.t(),
           order: String.t(),
           to: String.t(),
-          submit: boolean(),
           intent: String.t(),
-          dismiss: boolean(),
           until: String.t(),
           many: boolean(),
           props: map()
         }
+
+  @core_kinds ["open", "submit", "dismiss"]
+
+  @doc "The core kinds (spec 6.1.1)."
+  @spec core_kinds() :: [String.t()]
+  def core_kinds, do: @core_kinds
+
+  @doc "Reports whether `kind` is a vocabulary kind: a value that contains `@` (spec 6.1.1)."
+  @spec vocabulary_kind?(term()) :: boolean()
+  def vocabulary_kind?(kind), do: is_binary(kind) and String.contains?(kind, "@")
+
+  @doc false
+  def legacy_submit(%__MODULE__{kind: kind}), do: kind == "submit"
 end
 
 defmodule Halyard.Class do

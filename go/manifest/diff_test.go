@@ -78,6 +78,28 @@ func decorDoc(decorations string) string {
 	  "decorations": {` + decorations + `}}`
 }
 
+func TestDiffActions(t *testing.T) {
+	doc := func(actions string) string {
+		return `{"halyardManifest": 1, "vocabulary": "d", "actions": {` + actions + `}}`
+	}
+	cases := []struct{ name, old, new, want string }{
+		{"add kind", doc(""), doc(`"x@1": {}`), "ok action x@1: type added"},
+		{"remove kind", doc(`"x@1": {}, "x@2": {}`), doc(`"x@2": {}`), "breaking action x@1: type removed"},
+		{"add core prop", doc(`"x@1": {}`), doc(`"x@1": {"props": {"a": {"type": "string", "role": "core"}}}`), "breaking action x@1 a: core member added"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var lines []string
+			for _, f := range Diff(parseT(t, tc.old), parseT(t, tc.new)) {
+				lines = append(lines, f.String())
+			}
+			if got := strings.Join(lines, "\n"); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDiffDecorations(t *testing.T) {
 	cases := []struct {
 		name     string

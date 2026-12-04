@@ -9,7 +9,7 @@ const MaxSubjects = 500
 // IsBulk reports whether a is a bulk action: block level, submit and many
 // (spec 6.8). many on any other action has no effect.
 func IsBulk(a *Action) bool {
-	return a.Many && a.Submit && a.Scope.Level == LevelBlock
+	return a.Many && a.Kind == KindSubmit && a.Scope.Level == LevelBlock
 }
 
 // BulkActions returns the bulk actions that apply to every block in ids,

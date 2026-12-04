@@ -127,7 +127,7 @@ func entry(id, label string) halyard.Block {
 }
 
 func nav(id, to string) halyard.Action {
-	return halyard.Action{ID: id, Label: "Open", To: to, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}
+	return halyard.Action{ID: id, Kind: halyard.KindOpen, Label: "Open", To: to, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}
 }
 
 // testLens draws blocks as "[label]" in a row; left and right move.
@@ -361,7 +361,7 @@ func TestRelationSourceMustBeAServerPath(t *testing.T) {
 
 func TestSideNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 		Form: []halyard.Input{{Name: "t", Label: "Text", Type: "text"}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": page("/s1", "Bugs page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Side: "/_side"}
@@ -399,7 +399,7 @@ func TestBulkSelection(t *testing.T) {
 		p.Blocks[i].Class = "c"
 	}
 	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"close"}}}
-	p.Actions = []halyard.Action{{ID: "close", Label: "Close", Submit: true, Many: true,
+	p.Actions = []halyard.Action{{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Many: true,
 		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -425,7 +425,7 @@ func TestBulkSelection(t *testing.T) {
 
 func TestRelationInput(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 		Form: []halyard.Input{{Name: "to", Label: "Project", Type: "relation", Source: "/_choices/project"}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p,
 		"/_choices/project": page("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
@@ -460,7 +460,7 @@ func TestFileInputUploads(t *testing.T) {
 	path := filepath.Join(dir, "a.txt")
 	os.WriteFile(path, []byte("hello"), 0o600)
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 		Form: []halyard.Input{{Name: "f", Label: "File", Type: "file", Required: true}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -555,7 +555,7 @@ func TestLensWorstCaseFrame(t *testing.T) {
 		p.Blocks = append(p.Blocks, entry(fmt.Sprintf("b%d", i), "B"))
 	}
 	for i := range 2000 {
-		p.Actions = append(p.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "A", Key: "x", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}})
+		p.Actions = append(p.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "A", Key: "x", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}})
 	}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -601,7 +601,7 @@ func TestKeyName(t *testing.T) {
 
 func TestEnterRunsEnterKeyedPageAction(t *testing.T) {
 	p := page("/p", "P")
-	p.Actions = []halyard.Action{{ID: "save", Label: "Create", Key: "Enter", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}}}
+	p.Actions = []halyard.Action{{ID: "save", Label: "Create", Key: "Enter", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
@@ -619,9 +619,9 @@ func TestEnterRunsEnterKeyedPageAction(t *testing.T) {
 func TestActionMenus(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
 	mk := func(id, label, key string) halyard.Action {
-		return halyard.Action{ID: id, Label: label, Key: key, To: "/" + id, Scope: halyard.Scope{Level: halyard.LevelPage}, Props: map[string]any{"menu": "Create" + evil}}
+		return halyard.Action{ID: id, Kind: halyard.KindOpen, Label: label, Key: key, To: "/" + id, Scope: halyard.Scope{Level: halyard.LevelPage}, Props: map[string]any{"menu": "Create" + evil}}
 	}
-	p.Actions = []halyard.Action{mk("ticket", "Ticket", "t"), {ID: "x", Label: "Export", To: "/x", Scope: halyard.Scope{Level: halyard.LevelPage}}, mk("bug", "Bug", "b")}
+	p.Actions = []halyard.Action{mk("ticket", "Ticket", "t"), {ID: "x", Kind: halyard.KindOpen, Label: "Export", To: "/x", Scope: halyard.Scope{Level: halyard.LevelPage}}, mk("bug", "Bug", "b")}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/bug": page("/bug", "Bug page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)

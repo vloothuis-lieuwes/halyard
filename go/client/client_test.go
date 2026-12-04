@@ -55,7 +55,7 @@ func (f *fake) Page(ctx context.Context, path string, caps manifest.Caps) (*haly
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "B", Position: string(rune('a' + f.pos)),
 		Blocks:  f.blocks(caps),
-		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Scope: halyard.Scope{Level: halyard.LevelBlock}, Submit: true}},
+		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Scope: halyard.Scope{Level: halyard.LevelBlock}, Kind: halyard.KindSubmit}},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"rename"}}},
 	}, nil
 }

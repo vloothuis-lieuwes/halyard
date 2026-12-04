@@ -107,19 +107,19 @@ defmodule Halyard.AccessTest do
       ],
       classes: %{"c" => %Class{actions: ["close", "attach", "link"]}},
       actions: [
-        %Action{id: "close", label: "Close", scope: block, submit: true, many: true},
+        %Action{id: "close", label: "Close", scope: block, kind: "submit", many: true},
         %Action{
           id: "link",
           label: "Project",
           scope: block,
-          submit: true,
+          kind: "submit",
           form: [%Input{name: "p", label: "Project", type: "relation", source: "/projects"}]
         },
         %Action{
           id: "attach",
           label: "Attach",
           scope: block,
-          submit: true,
+          kind: "submit",
           form: [%Input{name: "f", label: "File", type: "file"}]
         }
       ]
@@ -316,7 +316,7 @@ defmodule Halyard.AccessTest do
       position: "1",
       blocks: Enum.map(ids, &%Block{id: &1, type: "entry@1", class: "c"}),
       classes: %{"c" => %Class{actions: ["close"]}},
-      actions: [%Action{id: "close", label: "Close", scope: block, submit: true, many: true}]
+      actions: [%Action{id: "close", label: "Close", scope: block, kind: "submit", many: true}]
     }
 
     s = %Submit{action: "close", subjects: ids}

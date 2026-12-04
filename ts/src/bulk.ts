@@ -9,7 +9,7 @@ export const MAX_SUBJECTS = 500;
 
 /** Whether a is a bulk action: block level, submit and many (spec 6.8). */
 export function isBulk(a: Action): boolean {
-  return a.many === true && a.submit === true && a.scope.level === "block";
+  return a.many === true && a.kind === "submit" && a.scope.level === "block";
 }
 
 /** The bulk actions that apply to every block in ids, in page order (spec 6.8). Empty for no ids. */
@@ -58,7 +58,7 @@ export function check(page: Page, s: Submit): CheckResult {
     candidates = [...r.blockActions(subject), ...r.markupActions(subject)];
     if (subject === "" || subject === page.subject) candidates.push(...r.pageActions());
   }
-  const a = candidates.find((x) => x.id === s.action && x.submit === true);
+  const a = candidates.find((x) => x.id === s.action && x.kind === "submit");
   return a ? { action: a } : unknown(s.subject);
 }
 

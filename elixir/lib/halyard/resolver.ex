@@ -1,28 +1,71 @@
 defmodule Halyard.Resolver do
   @moduledoc """
   Answers which actions apply where on one page (spec 6). Build it once
-  per page with `new/1`. Action lists hold `%Halyard.Action{}` values in
+  per page with `new/2`. Action lists hold `%Halyard.Action{}` values in
   page order.
+
+  An action is offered only when the client runs its kind (spec 6.1.1):
+  see `runs?/2`.
   """
 
-  alias Halyard.{Action, Block, Class, InvalidPage, Markup, Page, Query, Tree, TypeName}
+  alias Halyard.{
+    Action,
+    Block,
+    Caps,
+    Catalog,
+    Class,
+    InvalidPage,
+    Markup,
+    Page,
+    Query,
+    Tree,
+    TypeName
+  }
+
   alias Halyard.Tree.Node
 
-  defstruct page: nil, root: nil, parent: %{}, blocks: %{}, markup: %{}
+  defstruct page: nil,
+            root: nil,
+            parent: %{},
+            blocks: %{},
+            markup: %{},
+            catalog: nil,
+            caps: %Caps{}
 
   @type t :: %__MODULE__{
           page: Page.t(),
           root: Node.t(),
           parent: %{optional(String.t()) => String.t()},
           blocks: %{optional(String.t()) => Block.t()},
-          markup: %{optional(String.t()) => Markup.t()}
+          markup: %{optional(String.t()) => Markup.t()},
+          catalog: Catalog.t(),
+          caps: Caps.t()
         }
 
-  @doc "Resolves the page's tree. It fails on an invalid page."
-  @spec new(Page.t()) :: {:ok, t()} | {:error, InvalidPage.t()}
-  def new(%Page{} = p) do
+  @type option :: {:catalog, Catalog.t()} | {:caps, Caps.t()}
+
+  @doc """
+  Resolves the page's tree. It fails on an invalid page.
+
+  Options:
+
+    * `:catalog` - the manifests the client knows. Default: the baseline.
+    * `:caps` - the client's caps. Default: none.
+
+  The client runs a vocabulary action kind only when the catalog has it
+  as an action kind and the caps hold it. Without options it runs none.
+  """
+  @spec new(Page.t(), [option()]) :: {:ok, t()} | {:error, InvalidPage.t()}
+  def new(%Page{} = p, opts \\ []) do
     with :ok <- Tree.validate(p), {:ok, root} <- Tree.build(p) do
-      {:ok, index(root.children, "", %__MODULE__{page: p, root: root})}
+      r = %__MODULE__{
+        page: p,
+        root: root,
+        catalog: Keyword.get_lazy(opts, :catalog, &Catalog.baseline/0),
+        caps: Keyword.get(opts, :caps, %Caps{})
+      }
+
+      {:ok, index(root.children, "", r)}
     end
   end
 
@@ -70,20 +113,42 @@ defmodule Halyard.Resolver do
   defp class_has?(nil, _key, _x), do: false
   defp class_has?(%Class{} = c, key, x), do: x in Map.fetch!(c, key)
 
-  defp usable?(r, a, subject, target) do
-    to_ok? =
-      case a.to do
-        "" ->
-          true
+  @doc """
+  Reports whether the client runs the action's kind (spec 6.1.1): `open`
+  with a `to`, `submit` and `dismiss` always, and a vocabulary kind when
+  the catalog has it as an action kind, the caps hold it and its props
+  decode. A missing or unknown kind never runs.
+  """
+  @spec runs?(t(), Action.t()) :: boolean()
+  def runs?(%__MODULE__{}, %Action{kind: "open", to: to}), do: to != ""
+  def runs?(%__MODULE__{}, %Action{kind: k}) when k in ["submit", "dismiss"], do: true
 
-        _ ->
+  def runs?(%__MODULE__{} = r, %Action{kind: k} = a) do
+    Action.vocabulary_kind?(k) and TypeName.parse(k) != :error and
+      Caps.has?(r.caps, k) and
+      match?({:ok, %{ok: true}}, Catalog.decode(r.catalog, :action, k, a.props))
+  end
+
+  defp gesture_kind?(%Action{kind: k}), do: k in ["open", "submit"]
+
+  # Placeholders are filled only in the members of the action's kind
+  # (spec 6.6): `to` of open and dismiss, `until` of dismiss.
+  defp usable?(r, a, subject, target) do
+    runs?(r, a) and
+      case a.kind do
+        "open" ->
           case fill(r, a, subject, target) do
             {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
             :error -> false
           end
-      end
 
-    to_ok? and (a.until == "" or match?({:ok, _}, fill_until(r, a, subject, target)))
+        "dismiss" ->
+          (a.to == "" or match?({:ok, _}, fill(r, a, subject, target))) and
+            (a.until == "" or match?({:ok, _}, fill_until(r, a, subject, target)))
+
+        _ ->
+          true
+      end
   end
 
   @doc "Returns the page-level actions."
@@ -124,8 +189,8 @@ defmodule Halyard.Resolver do
   end
 
   defp block_action?(r, %Action{scope: %{level: "block"}} = a, b, cls) do
-    match_block(r, a.scope.target, b) and (not a.submit or class_has?(cls, :actions, a.id)) and
-      usable?(r, a, b.id, "")
+    match_block(r, a.scope.target, b) and
+      (a.kind != "submit" or class_has?(cls, :actions, a.id)) and usable?(r, a, b.id, "")
   end
 
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drop"}} = a, b, _cls),
@@ -133,8 +198,8 @@ defmodule Halyard.Resolver do
 
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drag"}} = a, b, cls),
     do:
-      match_block(r, a.scope.target, b) and class_has?(cls, :actions, a.id) and
-        not Query.query_form?(a)
+      gesture_kind?(a) and runs?(r, a) and match_block(r, a.scope.target, b) and
+        class_has?(cls, :actions, a.id) and not Query.query_form?(a)
 
   defp block_action?(_r, _a, _b, _cls), do: false
 
@@ -148,7 +213,7 @@ defmodule Halyard.Resolver do
         Enum.filter(r.page.actions, fn a ->
           a.scope.level == "field" and a.scope.field == field and
             match_block(r, a.scope.target, b) and
-            (not a.submit or class_has?(cls, :edit, field)) and usable?(r, a, id, "")
+            (a.kind != "submit" or class_has?(cls, :edit, field)) and usable?(r, a, id, "")
         end)
 
       :error ->
@@ -157,8 +222,8 @@ defmodule Halyard.Resolver do
   end
 
   defp drop_targets_of(r, a, b) do
-    case class(r, b) do
-      nil ->
+    case gesture_kind?(a) and class(r, b) do
+      x when x in [false, nil] ->
         []
 
       cls ->
@@ -306,12 +371,17 @@ defmodule Halyard.Resolver do
   @spec escape(String.t()) :: String.t()
   def escape(s), do: URI.encode(s, &URI.char_unreserved?/1)
 
-  @doc "Returns the subject block's version tokens for the fields the action touches, or nil."
+  @doc """
+  Returns the subject block's version tokens for the fields the action
+  touches, or nil. Only an action of kind `submit` touches fields.
+  """
   @spec preconditions(t(), Action.t(), String.t()) :: %{optional(String.t()) => String.t()} | nil
-  def preconditions(%__MODULE__{} = r, %Action{touches: touches}, subject) do
+  def preconditions(%__MODULE__{} = r, %Action{kind: "submit", touches: touches}, subject) do
     case Map.fetch(r.blocks, subject) do
       {:ok, b} when touches != [] -> Map.take(b.v, touches)
       _ -> nil
     end
   end
+
+  def preconditions(%__MODULE__{}, %Action{}, _subject), do: nil
 end

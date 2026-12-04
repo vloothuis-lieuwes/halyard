@@ -640,7 +640,7 @@ export class HalyardAppElement extends LitElement {
     if (e.key === "Enter") {
       if (target?.closest("button,a,summary")) return;
       const id = s.ctx.selection;
-      const nav = id ? s.ctx.blockActions(id).find((a) => !a.submit && !!a.to) : undefined;
+      const nav = id ? s.ctx.blockActions(id).find((a) => a.kind === "open" && !!a.to) : undefined;
       if (nav) {
         e.preventDefault();
         s.ctx.perform(nav, id);
@@ -661,7 +661,7 @@ export class HalyardAppElement extends LitElement {
     const side = this.side?.ctx;
     if (side?.session.page && !side.session.gone) {
       for (const b of side.session.page.blocks) {
-        const a = side.blockActions(b.id).find((x) => !x.submit && !!x.to && !isQueryForm(x));
+        const a = side.blockActions(b.id).find((x) => x.kind === "open" && !!x.to && !isQueryForm(x));
         if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => side.perform(a, b.id) });
       }
     }

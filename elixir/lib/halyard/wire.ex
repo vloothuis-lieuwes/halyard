@@ -32,6 +32,10 @@ defmodule Halyard.Wire do
   #
   # `local: [key: default]` adds struct keys that are never encoded or
   # decoded, as a Go field tagged `json:"-"`.
+  #
+  # Mode `{:derived, fun}` is a member that is written but never read and
+  # has no struct key: the encoder writes `fun.(struct)` unless it is
+  # empty, and the decoder ignores the member.
 
   defmacro __using__(opts) do
     quote bind_quoted: [
@@ -42,9 +46,11 @@ defmodule Halyard.Wire do
       @wire_fields fields
       @wire_strict strict
 
-      defstruct Enum.map(fields, fn {key, {_name, type, _mode}} ->
-                  {key, Halyard.Wire.zero(type)}
-                end) ++ local
+      defstruct for(
+                  {key, {_name, type, mode}} <- fields,
+                  not match?({:derived, _}, mode),
+                  do: {key, Halyard.Wire.zero(type)}
+                ) ++ local
 
       @doc """
       Reads the struct from a decoded JSON object. Members it does not know
@@ -80,7 +86,9 @@ defmodule Halyard.Wire do
   @doc false
   def decode(mod, fields, strict, map) when is_map(map) and not is_struct(map) do
     with :ok <- check_known(strict, fields, map) do
-      Enum.reduce_while(fields, {:ok, %{}}, fn {key, {name, type, _}}, {:ok, acc} ->
+      fields
+      |> Enum.reject(fn {_, {_, _, mode}} -> match?({:derived, _}, mode) end)
+      |> Enum.reduce_while({:ok, %{}}, fn {key, {name, type, _}}, {:ok, acc} ->
         case read(type, Map.fetch(map, name)) do
           {:ok, v} -> {:cont, {:ok, Map.put(acc, key, v)}}
           {:error, path} -> {:halt, {:error, "/" <> escape(name) <> path}}
@@ -161,9 +169,9 @@ defmodule Halyard.Wire do
   @doc false
   def encode(fields, v) do
     Enum.reduce(fields, %{}, fn {key, {name, type, mode}}, acc ->
-      x = Map.fetch!(v, key)
+      x = fetch(v, key, mode)
 
-      if mode == :omitempty and empty?(type, x),
+      if mode != :always and empty?(type, x),
         do: acc,
         else: Map.put(acc, name, out(type, x))
     end)
@@ -175,13 +183,16 @@ defmodule Halyard.Wire do
   def encode_json(fields, v, encoder) do
     members =
       for {key, {name, type, mode}} <- fields,
-          x = Map.fetch!(v, key),
-          mode != :omitempty or not empty?(type, x) do
+          x = fetch(v, key, mode),
+          mode == :always or not empty?(type, x) do
         [encoder.(name, encoder), ?:, encoder.(json_value(type, x), encoder)]
       end
 
     [?{, Enum.intersperse(members, ?,), ?}]
   end
+
+  defp fetch(v, _key, {:derived, fun}), do: apply(v.__struct__, fun, [v])
+  defp fetch(v, key, _mode), do: Map.fetch!(v, key)
 
   defp json_value({:value, mod}, nil), do: struct(mod)
   defp json_value({:nil_list, _}, nil), do: []

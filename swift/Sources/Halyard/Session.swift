@@ -250,7 +250,7 @@ public final class PageSession {
     public func submit(_ action: Action, _ perf: Performance = .init()) async throws -> Outcome {
         if gone != nil { throw SessionError.gone }
         guard let from = confirmed else { throw SessionError.noPage }
-        guard action.submit == true else { throw SessionError.notASubmit(action.id) }
+        guard action.kind == "submit" else { throw SessionError.notASubmit(action.id) }
         var s = Submit(path: from.path, position: from.position, action: action.id)
         s.subject = perf.subject
         s.target = perf.target

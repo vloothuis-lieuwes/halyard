@@ -55,8 +55,8 @@ func evilPage() *halyard.Page {
 			{ID: "i" + evil, Type: "entry@1"}},
 		Markup: []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "section@1", Start: "i" + evil, End: "i" + evil}},
 		Links:  []halyard.Link{{ID: "l", Kind: "related@1", From: "b", To: "i" + evil}},
-		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Submit: true, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
-			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Submit: true, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
+		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
+			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
 		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
 	}
@@ -352,7 +352,7 @@ func TestAppSubmitAndFocus(t *testing.T) {
 		},
 		Markup: []halyard.Markup{{ID: "todo", Kind: "section@1", Label: "To do", Start: "a", End: "a"}, {ID: "done", Kind: "section@1", Label: "Done", Start: "b", End: "b"}},
 		Actions: []halyard.Action{
-			{ID: "move", Label: "Move to", Submit: true, Optimistic: "move", Key: "m",
+			{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Key: "m",
 				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
 		},
 		Classes: map[string]halyard.Class{"c": {Drop: []string{"*"}}},
@@ -380,7 +380,7 @@ func TestAppQueryForm(t *testing.T) {
 	page := &halyard.Page{
 		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: "1",
 		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
-		Actions: []halyard.Action{{ID: "search", Label: "Search", To: "/search", Scope: halyard.Scope{Level: halyard.LevelPage},
+		Actions: []halyard.Action{{ID: "search", Kind: halyard.KindOpen, Label: "Search", To: "/search", Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{
 				{Name: "q", Label: "Text", Type: "text"},
 				{Name: "n", Label: "Count", Type: "number"},
@@ -474,7 +474,7 @@ func TestWorstCaseRender(t *testing.T) {
 		many.Blocks = append(many.Blocks, halyard.Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1", Label: fmt.Sprintf("B%d", i)})
 	}
 	for i := range 2000 {
-		many.Actions = append(many.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "Action", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}})
+		many.Actions = append(many.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "Action", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}})
 		many.Warnings = append(many.Warnings, halyard.Problem{Code: "w", Detail: "Warning"})
 	}
 	fields := make([]any, 20000)
@@ -520,7 +520,7 @@ func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
 	page := &halyard.Page{
 		Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
 		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
-		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{
 				{Name: "t", Label: "Title", Type: "text", Value: "t" + evil},
 				{Name: "n", Label: "Note", Type: "longtext", Value: "n\tx" + evil},
@@ -560,7 +560,7 @@ func TestOpenRefusesInvalidPath(t *testing.T) {
 func TestRefusalOfALeftPageIsReported(t *testing.T) {
 	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
 		Blocks:  []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
-		Actions: []halyard.Action{{ID: "save", Label: "Save", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}}}}
+		Actions: []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}}}}
 	release, arrived := make(chan struct{}), make(chan struct{})
 	h := newHarness(t, page, func(*halyard.Submit) *halyard.Outcome {
 		close(arrived)

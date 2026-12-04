@@ -288,6 +288,7 @@ A link whose end is not on the page is ignored. A link has no decorations.
 ```json
 {
   "id": "move",
+  "kind": "submit",
   "label": "Move",
   "help": "Move to another column",
   "weight": "main",
@@ -295,40 +296,51 @@ A link whose end is not on the page is ignored. A link has no decorations.
   "key": "m",
   "form": [{"name": "note", "label": "Note", "type": "text", "required": false}],
   "touches": ["status"],
-  "optimistic": "move",
-  "to": "/item/{id}"
+  "optimistic": "move"
 }
 ```
+
+Every action has the **shared members**:
 
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Unique among the page's actions. |
+| `kind` | yes | What the action does (6.1.1). |
 | `label` | yes | Short text. |
 | `help` | no | Longer text. |
 | `weight` | no | `main`, `other` (default) or `decline`. A hint for emphasis. |
 | `scope` | yes | Where the action applies (6.2). |
-| `key` | no | A keyboard hint. |
-| `form` | no | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
-| `touches` | no | Fields of the subject block this action changes. Drives preconditions. |
-| `optimistic` | no | `move`, `set`, a vocabulary kind, or absent (6.7). |
-| `order` | no | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
-| `to` | no | A path to open. With no `submit`, the action is navigation only. With no `submit` and a `form`, it is a query form (6.5.1). |
-| `submit` | no | `true` when the action is sent to the server. Default `false`. |
-| `intent` | no | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
-| `dismiss` | no | `true`: the action dismisses the current screen (10.1). |
-| `until` | no | With `dismiss`: the path to go back to (10.1). |
-| `many` | no | `true`: the action may be submitted for several blocks at once (6.8). |
-| `props` | no | Vocabulary data, such as how a drag maps to form values. Free-form: no manifest declares it. The core does not interpret it. |
+| `key` | no | A keyboard hint. It does not apply to vocabulary kinds (6.1.4). |
+| `props` | no | Vocabulary data. For a core kind they are free-form: no manifest declares them, and the core does not interpret them, such as how a drag maps to form values. For a vocabulary kind, the kind's manifest declares them (6.1.3). |
 
-An action with `submit: true` is sent as a submit (section 7). An action
-with `to` and no `submit` opens `to`. "No `submit`" means `submit` is
-absent or `false`. An action with both opens the `to` of
-the outcome, if any, after a stored submit.
+The other members belong to kinds:
 
-An action with `submit: true` ignores its own `intent`, `dismiss` and
-`until`: its outcome decides. An action without `submit` and with `to` or
-`dismiss` is navigation only. A server sends `intent`, `dismiss` and
-`until` only when the caps hold `nav@1` (10.1).
+| Kind | Members | Effect |
+|---|---|---|
+| `open` | `to` (required), `form`, `intent` | Opens `to` (10.1). With a `form`, it is a query form (6.5.1). |
+| `submit` | `form`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
+| a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
+
+| Member | Meaning |
+|---|---|
+| `to` | A path to open. |
+| `form` | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
+| `touches` | Fields of the subject block this action changes. Drives preconditions. |
+| `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
+| `order` | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
+| `many` | `true`: the action may be submitted for several blocks at once (6.8). |
+| `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
+| `until` | The path to go back to (10.1). |
+
+A client ignores a member that does not belong to the action's kind. A
+library's strict check (`manifest.md` 4.4) reports it to developers. So
+`to` on a submit opens nothing and fills no placeholders.
+
+Libraries v0.1 read a member `submit: true` instead of `kind`. A server
+built on libraries v0.2 also writes `submit: true` on every action of kind
+`submit`, so that v0.1 readers still see the submit. A client ignores
+`submit`.
 
 `order` says whether a submit waits for the client's earlier submits.
 `queue` submits are sent one at a time, in the order made (7.3). An `any`
@@ -336,6 +348,95 @@ submit is sent at once; it suits only an action whose effect does not
 depend on the order of other submits, such as adding one to a count. An
 action with `touches` is always queued, whatever `order` says. A client
 treats an unknown value as `queue`. Like `optimistic`, `order` is a hint.
+
+#### 6.1.1 Kinds
+
+There are two families of kinds:
+
+- **Core kinds** are words that match `[a-z][a-z0-9-]*`: `open`, `submit`
+  and `dismiss`. A value that contains no `@` is read as a core word.
+- **Vocabulary kinds** are type names (2.1) in canonical form, such as
+  `permission@1`. A value that contains `@` is read as a vocabulary kind. A
+  vocabulary declares them in its manifest (`manifest.md` 2.1). A client
+  lists the ones it runs in its caps (18.2). They run on the client only,
+  and never reach the server.
+
+The rule that `name` alone means `name@1` (2.1) does not apply to `kind`:
+`permission` is an unknown core word. A core word MUST NOT be used as the
+name part of a vocabulary type, so no manifest declares `open@1`.
+
+A client cannot say which core words it knows, so a core word added after
+`open` and `submit` is gated by a cap the core reserves (18.2). A server
+sends an action of that kind only when the caps of the request hold the
+cap. Otherwise it applies the fallback the core defines for that kind, or
+leaves the action out. `dismiss` is gated by `nav@1` (10.1).
+
+A client does not offer an action whose kind it does not run: a missing
+`kind`, an unknown core word, a vocabulary kind not in its caps, or a value
+that matches neither grammar. It reports it to developers. Unlike other
+enums (section 14), an unknown kind does not degrade to a default: the
+default would be a button that does nothing, or one that does the wrong
+thing.
+
+#### 6.1.2 After a submit
+
+A submit action has no member that says what follows. The outcome decides
+(7.2):
+
+| Outcome | Screen |
+|---|---|
+| `stored` | Stays, and applies `frame`. |
+| `stored` with `to` | Opens `to`. |
+| `stored` with `intent`, `dismiss` or `until` | As 10.1 says. |
+| `refused` | Stays and shows the problems. The client ignores `to` and any navigation member. |
+
+Only the server knows the result, such as the id of a created item. A
+client cannot tell in advance whether the screen will change. It MAY show
+that a submit is in progress.
+
+#### 6.1.3 Vocabulary kinds
+
+The manifest of a vocabulary kind declares its props. The client decodes
+them as for any type (section 19). When they fail to decode, the client
+does not offer the action and reports it.
+
+When the user activates an action of a vocabulary kind, the client gives
+the kind's code:
+
+- the decoded `props`;
+- the subject: the block or markup id for a block, field or markup action,
+  or `Page.subject` for a page action;
+- for a field action, the field key.
+
+Nothing else. A kind that needs a value from the subject block reads it
+from the props the server sent, not from the page. The core fills no
+placeholders in a vocabulary kind's props.
+
+A manifest that declares a kind MUST say in its `doc` what the kind does
+and what data, if any, leaves the client.
+
+#### 6.1.4 Client rules for vocabulary kinds
+
+A vocabulary kind can make the client do something outside the page: show
+an OS prompt, open settings, write the clipboard, hand data to another
+app. So:
+
+1. A client runs one only when the user activates the action's own
+   control: a click or tap on it, or a choice of it from a list. The
+   action's `key` hint does not apply.
+2. Nothing the server sends can start one other than such an activation.
+   It never runs on page load, on a frame, on an outcome, or on a timer.
+   An outcome cannot name one.
+3. The client runs at most one per activation.
+4. A client SHOULD ignore an activation that comes within a short time,
+   such as 500 ms, after the action's kind or props changed, or after the
+   action appeared under the pointer.
+5. Where the effect leaves the client, such as opening a web address in
+   another app, the client shows where it goes before it goes, unless the
+   platform already does, as an OS permission prompt does. Where it writes
+   the clipboard, the client shows what it wrote.
+6. A client MAY refuse a vocabulary kind by its own policy. It then does
+   not list it in its caps.
 
 ### 6.2 Scope
 
@@ -381,17 +482,19 @@ newer selector.
 
 Capabilities **fail closed**:
 
-- A block-level action with `submit: true` applies to a block only when the
+- A block-level action of kind `submit` applies to a block only when the
   block's class lists the action id in `actions`.
 - A `drag` gesture action applies to a block only when the block's class
   lists the action id in `actions`.
-- A field action applies only when the class lists the field in `edit`.
+- A field action of kind `submit` applies only when the class lists the
+  field in `edit`.
 - A drop applies only when the class's `drop` lists the target markup id or
   `*`.
 - A block without a class has none of these.
 
-Navigation actions (no `submit`) need no class. Page and markup actions need
-no class. The server re-checks every submit (section 7); classes are hints
+The gesture rules apply to every kind. Other actions of kind `open` or
+`dismiss`, and actions of vocabulary kinds, need no class. Page and markup
+actions need no class. The server re-checks every submit (section 7); classes are hints
 that keep the client from offering what will be refused.
 
 ### 6.4 Gestures
@@ -411,6 +514,9 @@ choice of the allowed drop zones, each shown by its `label` (default the
 id). For `drag`, the twin shows the action's `form`. A keyboard or terminal
 client therefore loses no capability.
 
+A gesture action has kind `open` or `submit`. A client skips a gesture
+action of any other kind.
+
 ### 6.5 Form
 
 ```json
@@ -426,21 +532,21 @@ as the query of a query form (6.5.1).
 ### 6.5.1 Query forms
 
 ```json
-{"id": "search", "label": "Search", "scope": {"level": "page"},
+{"id": "search", "kind": "open", "label": "Search", "scope": {"level": "page"},
  "form": [{"name": "q", "label": "Text", "type": "text"},
           {"name": "status", "label": "Status", "type": "multichoice"},
           {"name": "mine", "label": "Only mine", "type": "boolean"}],
  "to": "/search"}
 ```
 
-An action with `to`, a non-empty `form` and no `submit`, at any scope level
+An action of kind `open` with a non-empty `form`, at any scope level
 except `gesture`, is a **query form**. It works like an HTML form with
 `method="get"`: the client asks for the values, then opens `to` with the
 values added as a query. With `q` = `login bug`, `status` = `["open",
 "blocked"]` and `mine` = `false`, the client opens
 `/search?q=login%20bug&status=open&status=blocked`.
 
-A gesture action with a form, `to` and no `submit` is not offered. A query
+A gesture action of kind `open` with a form is not offered. A query
 form is not offered when:
 
 - a placeholder in `to` has no value (6.6);
@@ -570,7 +676,8 @@ renders raw HTML from Markdown.
 
 ### 6.6 Placeholders
 
-`to` and `until` MAY contain placeholders:
+The `to` of kinds `open` and `dismiss` and the `until` of kind `dismiss`
+MAY contain placeholders:
 
 | Placeholder | Value |
 |---|---|
@@ -610,13 +717,13 @@ the outcome. Optimism is a hint and is not negotiated.
 
 ### 6.8 Bulk actions
 
-A **bulk action** is a block-level action with `submit: true` and
+A **bulk action** is a block-level action of kind `submit` with
 `many: true`. The client MAY submit it for several blocks at once: it sends
 `subjects`, a list of block ids, instead of `subject` (7). A client offers a
 way to select blocks when the page has bulk actions. The action applies to
 a selection when it applies to every selected block (6.2, 6.3). A bulk
 action may still be submitted for one block with `subject`. `many` on an
-action at another level, or without `submit`, has no effect.
+action at another level, or of another kind, has no effect.
 
 A submit with a non-empty `subjects`:
 
@@ -676,8 +783,9 @@ offers it for one block.
 The server:
 
 1. MUST re-check authority and capability. Classes are never trusted.
-2. MUST resolve the action by id against the page as it now is for this
-   user. An unknown action is refused with `unknown_action`.
+2. MUST resolve the action by id against the actions of kind `submit` on
+   the page as it now is for this user. An unknown action, or one of
+   another kind, is refused with `unknown_action`.
 3. MUST compare each precondition with the field's current token and refuse
    with `stale` on a mismatch. A field that no longer has a token has
    changed. Fields not named are not checked, unless the server requires
@@ -962,13 +1070,14 @@ phone may push a drill and show a task as a sheet, a desktop may show a
 task as a dialog, a terminal may treat every step alike.
 
 **Negotiation.** A client that follows this section lists `nav@1` in its
-caps (18.2). A server sends `intent`, `dismiss` and `until`, on actions and
-outcomes, only when the caps of the request hold `nav@1`. Without it, the
-server falls back:
+caps (18.2). A server sends actions of kind `dismiss`, `intent` on actions,
+and `intent`, `dismiss` and `until` on outcomes, only when the caps of the
+request hold `nav@1`. Without it, the server falls back:
 
 - An outcome with `dismiss` and `until` and no `to` gets `to` = `until`.
-- An action with `dismiss`, no `to` and no `submit` gets `to` = `until`.
-  Without `until`, the action is left out.
+- An action of kind `dismiss` becomes an action of kind `open` whose `to`
+  is the action's `to`, else its `until`. Without either, the action is
+  left out.
 - `intent`, `dismiss` and `until` are then removed.
 
 **The stack.** A client keeps a stack of screens per window and server,
@@ -985,10 +1094,10 @@ so `/`, a tab and `/x` would become `//x`. Otherwise it ignores the whole
 navigation of that action or outcome, and reports it to developers. Paths
 compare as strings, exactly.
 
-**Steps.** A client applies an action's or outcome's navigation in this
-order:
+**Steps.** A client applies the navigation of an action of kind `open` or
+`dismiss`, or of an outcome, in this order:
 
-1. If `dismiss` is `true`:
+1. If the action has kind `dismiss`, or the outcome has `dismiss: true`:
    - Without `until`: remove the last entry.
    - With `until`: search the entries below the last one, nearest first,
      for path `until`. If one is found, remove every entry above it.
@@ -1264,12 +1373,14 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   client does not render shows as unsupported (section 18.4); a decoration
   the client does not render is left out (section 20.3); an edit op the
   client does not know makes it reload (9.1); an unknown `intent` is
-  `drill` (10.1).
+  `drill` (10.1). An action kind is the exception: an action of a kind the
+  client does not run is not offered (6.1.1).
 - A client that receives a page with a higher **major** version renders the
   outline and says that the page is newer than it understands.
 - Vocabularies extend pages only through `props` (page, block, markup, link,
-  action, decoration) and their own type names. A vocabulary declares the props of each
-  type in its manifest; action props are free-form.
+  action, decoration) and their own type names. A vocabulary declares the
+  props of each type in its manifest, including action kinds. The props of
+  an action of a core kind are free-form.
 - Types version by major version. A change that breaks a type's readers is
   a new major version of the type, such as `card@2`. `manifest.md` lists
   which changes break. There are no feature flags: versions are the only
@@ -1295,6 +1406,11 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
 `side`, `many` and `file` inputs only to clients whose caps hold `side@1`,
 `many@1` and `upload@1`. A 2.0 client sees a `relation` input as `text`.
 
+Core 2.0 as a draft replaced the action member `submit: true` with `kind`
+(6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
+and with vocabulary kinds (6.1.3). Libraries v0.1 read `submit`; servers of
+libraries v0.2 still write `submit: true` on actions of kind `submit`.
+
 ## 15. Security considerations
 
 - Classes, `touches`, `optimistic` and form input hints are hints. The
@@ -1308,6 +1424,16 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
   read.
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
+- A server resolves a submit only against actions of kind `submit` (7.1),
+  so a client cannot submit an action the page offers as navigation or as
+  a client-local kind.
+- An action of a vocabulary kind runs on the client only, and only on the
+  user's activation of its own control (6.1.4). A server cannot start one
+  from a frame, an outcome or a key binding. A client shows where data goes
+  before it leaves the client, and what it wrote to the clipboard. A client
+  MAY refuse any vocabulary kind.
+- A client does not run an action of a kind it does not know, and ignores
+  members that do not belong to an action's kind (6.1).
 - `order` and the client queue (7.3) are hints. A server MUST NOT depend
   on the order in which submits arrive for authority or validity. A client
   that ignores the queue gains nothing that 7.1 does not already check.
@@ -1454,7 +1580,7 @@ The baseline has no lens. The outline (section 13) draws it.
            {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
 ```
 
-`kind` is `block`, `markup`, `link`, `lens` or `decoration`. Types are
+`kind` is `block`, `markup`, `link`, `lens`, `decoration` or `action`. Types are
 listed by manifest, the baseline first; within a manifest by kind in that
 order, then by name. The catalog is informative. A client does not need it to build its
 caps. It is the same for every user and carries no data.
@@ -1487,12 +1613,22 @@ edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
 lists `nav@1`. They are not vocabulary types: they are not in the catalog,
 and no manifest uses the names `edit` or `nav`. The core also reserves
 `side@1` (10.2), `many@1` (6.8) and `upload@1` (11.1) in the same way; no
-manifest uses the names `side`, `many` or `upload`.
+manifest uses the names `side`, `many` or `upload`. Nor does a manifest use
+a core action kind (`open`, `submit`, `dismiss`) as a name (6.1.1).
+
+A client lists the vocabulary action kinds it runs (6.1.3) in its caps,
+like any other type name.
 
 ### 18.3 Server rules
 
 - A page MUST contain only types that are in the caps or in the baseline:
-  block types, markup kinds, link kinds, the lens and decorations.
+  block types, markup kinds, link kinds, the lens, decorations and action
+  kinds. A server leaves out an action of a vocabulary kind that is not in
+  the caps. There is no fallback, as for decorations.
+- What the user must be able to do MUST NOT depend on a vocabulary kind,
+  or on a gated core kind, alone. When a step needs a client-local effect,
+  such as a permission, the page also says in baseline types what the
+  user must do and how to do it elsewhere.
 - When the server has several major versions of a type, it sends the
   highest one in the caps. A server MAY build a page in newer types and
   derive the types it sends from the manifests' `fallback` entries
@@ -1513,7 +1649,7 @@ manifest uses the names `side`, `many` or `upload`.
 ### 18.4 Client rules
 
 - A client sends the names of the types it renders, including any lens and
-  any decoration.
+  any decoration, and the action kinds it runs.
 - A block type, markup kind or link kind the client does not render is
   drawn as an unsupported placeholder that shows its label. The client
   reports it, for example in a console or log. With caps in use, this
@@ -1522,8 +1658,8 @@ manifest uses the names `side`, `many` or `upload`.
 
 ## 19. Tolerant reading
 
-A client decodes the props of each type against the type's manifest
-(`manifest.md`, section 4):
+A client decodes the props of each type, including those of an action of a
+vocabulary kind, against the type's manifest (`manifest.md`, section 4):
 
 - Props the manifest does not declare are ignored.
 - An optional prop that is missing reads as its default. One that has the
@@ -1531,7 +1667,8 @@ A client decodes the props of each type against the type's manifest
   its default and is reported.
 - A list element with the wrong type is dropped and reported.
 - A core prop that is missing or has the wrong type makes the props fail to
-  decode. The client draws the item as unsupported and reports it.
+  decode. The client draws the item as unsupported and reports it. An
+  action whose props fail to decode is not offered.
 
 Reports are for developers. A client does not show them to the user.
 

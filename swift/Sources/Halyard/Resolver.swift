@@ -22,10 +22,16 @@ public struct Resolver: Sendable {
     private var parent: [ID: ID] = [:]
     private var blocks: [ID: Block] = [:]
     private var markup: [ID: Markup] = [:]
+    private let catalog: Catalog
+    private let caps: Set<String>
 
     /// Resolves the page's tree. Throws `InvalidPage` on an invalid page.
-    public init(_ page: Page) throws {
+    /// The client runs the vocabulary action kinds in caps that catalog
+    /// declares (spec 6.1.1); by default none.
+    public init(_ page: Page, catalog: Catalog = .baseline, caps: [String] = []) throws {
         self.page = page
+        self.catalog = catalog
+        self.caps = Set(caps.map(TypeName.canonical))
         root = try tree(page)
         var seen: Set<ID> = []
         for a in page.actions ?? [] where !seen.insert(a.id).inserted { throw InvalidPage(.duplicateID, a.id) }
@@ -73,9 +79,29 @@ public struct Resolver: Sendable {
         b.class.flatMap { page.classes?[$0] }
     }
 
+    /// Reports whether the client runs a's kind at its level (spec 6.1.1, 6.4):
+    /// `open` needs `to`, `submit` and `dismiss` always run, a vocabulary kind
+    /// runs when the caps hold it and its props decode, anything else never.
+    /// A gesture action runs only with kind `open` or `submit`.
+    public func runs(_ a: Action) -> Bool {
+        let gesture = a.scope.level == "gesture"
+        switch a.kind {
+        case "open"?: return !(a.to ?? "").isEmpty
+        case "submit"?: return true
+        case "dismiss"?: return !gesture
+        case let k? where k.contains("@") && !gesture:
+            guard TypeName(k) != nil, caps.contains(TypeName.canonical(k)) else { return false }
+            return catalog.decode(.action, k, a.props.map { .object($0) })?.ok ?? false
+        default: return false
+        }
+    }
+
     private func usable(_ a: Action, _ subject: ID, _ target: ID = "") -> Bool {
-        if !(a.until ?? "").isEmpty, fillUntil(a, subject: subject, target: target) == nil { return false }
-        if (a.to ?? "").isEmpty { return true }
+        guard runs(a) else { return false }
+        if a.kind == "dismiss", !(a.until ?? "").isEmpty, fillUntil(a, subject: subject, target: target) == nil {
+            return false
+        }
+        if a.kind != "open" && a.kind != "dismiss" || (a.to ?? "").isEmpty { return true }
         guard let filled = fill(a, subject: subject, target: target) else { return false }
         return !isQueryForm(a) || queryOK(a, filled)
     }
@@ -99,11 +125,11 @@ public struct Resolver: Sendable {
         return actions.filter { a in
             switch a.scope.level {
             case "block":
-                matches(a.scope.target, block: b) && (a.submit != true || allowed(a)) && usable(a, id)
+                matches(a.scope.target, block: b) && (a.kind != "submit" || allowed(a)) && usable(a, id)
             case "gesture" where a.scope.gesture == "drop":
                 !targets(a, b).isEmpty
             case "gesture" where a.scope.gesture == "drag":
-                matches(a.scope.target, block: b) && allowed(a) && !isQueryForm(a)
+                matches(a.scope.target, block: b) && allowed(a) && runs(a) && !isQueryForm(a)
             default: false
             }
         }
@@ -114,7 +140,7 @@ public struct Resolver: Sendable {
         let editable = classOf(b)?.edit?.contains(field) ?? false
         return actions.filter { a in
             a.scope.level == "field" && a.scope.field == field && matches(a.scope.target, block: b)
-                && (a.submit != true || editable) && usable(a, id)
+                && (a.kind != "submit" || editable) && usable(a, id)
         }
     }
 
@@ -188,10 +214,11 @@ public struct Resolver: Sendable {
         (blocks[id]?.props ?? markup[id]?.props)?[prop]?.stringValue ?? ""
     }
 
-    /// The subject block's version tokens for the fields the action touches.
+    /// The subject block's version tokens for the fields an action of kind `submit` touches.
     public func preconditions(_ a: Action, subject: ID) -> [ID: String] {
         let v = blocks[subject]?.v
         var out: [ID: String] = [:]
+        guard a.kind == "submit" else { return out }
         for field in a.touches ?? [] { out[field] = v?[field] }
         return out
     }

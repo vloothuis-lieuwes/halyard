@@ -46,9 +46,9 @@ func (refProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halya
 		},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach", "link"}}},
 		Actions: []halyard.Action{
-			{ID: "close", Label: "Close", Scope: block, Submit: true, Many: true},
-			{ID: "attach", Label: "Attach", Scope: block, Submit: true, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
-			{ID: "link", Label: "Project", Scope: block, Submit: true, Form: []halyard.Input{{Name: "p", Label: "Project", Type: halyard.InputRelation, Source: "/projects"}}},
+			{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true},
+			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: block, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
+			{ID: "link", Label: "Project", Kind: halyard.KindSubmit, Scope: block, Form: []halyard.Input{{Name: "p", Label: "Project", Type: halyard.InputRelation, Source: "/projects"}}},
 		}}, nil
 }
 
@@ -403,7 +403,7 @@ func TestCheckBulkTime(t *testing.T) {
 	block := halyard.Scope{Level: halyard.LevelBlock}
 	p := &halyard.Page{Halyard: "2.1", Path: "/x", Position: "1",
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close"}}},
-		Actions: []halyard.Action{{ID: "close", Label: "Close", Scope: block, Submit: true, Many: true}}}
+		Actions: []halyard.Action{{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true}}}
 	s := &halyard.Submit{Action: "close"}
 	for i := range halyard.MaxSubjects {
 		id := fmt.Sprintf("B%d", i)

@@ -618,7 +618,7 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 	r, ok := pv.selected()
 	if ok {
 		for _, a := range pv.actionsOf(r) {
-			if !a.Submit && a.To != "" && a.Scope.Level != halyard.LevelGesture {
+			if a.Kind == halyard.KindOpen && a.Scope.Level != halyard.LevelGesture {
 				return m.perform(pv, a, r.id())
 			}
 		}
@@ -792,7 +792,7 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 		// Opened after the current menu closes.
 		return func() tea.Msg { return openMenuMsg{&menu{title: a.Label, items: items}} }
 	}
-	if !a.Submit {
+	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
 	return m.ask(pv, a, session.Performance{Subject: subject})
@@ -806,7 +806,7 @@ type openFormMsg struct{ form *form }
 // starting from the current value.
 func (m *model) performField(pv *pageView, a *halyard.Action, subject, field string) tea.Cmd {
 	perf := session.Performance{Subject: subject, Field: field}
-	if !a.Submit {
+	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
 	if len(a.Form) > 0 {

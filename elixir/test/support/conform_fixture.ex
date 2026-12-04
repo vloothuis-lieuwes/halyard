@@ -92,7 +92,7 @@ defmodule Halyard.ConformFixture do
           id: "bump",
           label: "Bump",
           scope: %Scope{level: "block"},
-          submit: true,
+          kind: "submit",
           touches: ["count"]
         }
       ],
@@ -160,9 +160,9 @@ defmodule Halyard.ConformFixture do
     %{
       fixture_page("/conform/nav", "1", "")
       | actions: [
-          %Action{id: "finish", label: "Finish", scope: page, submit: true},
-          %Action{id: "close", label: "Close", scope: page, dismiss: true},
-          %Action{id: "back", label: "Back", scope: page, dismiss: true, until: @live}
+          %Action{id: "finish", kind: "submit", label: "Finish", scope: page},
+          %Action{id: "close", kind: "dismiss", label: "Close", scope: page},
+          %Action{id: "back", kind: "dismiss", label: "Back", scope: page, until: @live}
         ]
     }
   end

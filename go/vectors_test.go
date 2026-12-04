@@ -310,7 +310,11 @@ func runCase(t *testing.T, c *vectorCase) {
 
 func runActions(t *testing.T, c *vectorCase) any {
 	t.Helper()
-	r := mustResolver(t, c.Page)
+	caps, err := manifest.ParseCaps(c.Caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := mustResolver(t, c.Page).WithKinds(Kinds{Catalog: c.catalog(t), Caps: caps})
 	var acts []*Action
 	switch c.Op {
 	case "page_actions":

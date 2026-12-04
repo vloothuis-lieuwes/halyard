@@ -9,7 +9,7 @@ struct BlockRow: View {
 
     var body: some View {
         let actions = context.blockActions(block.id)
-        let primary = actions.first { $0.submit != true && !($0.to ?? "").isEmpty }
+        let primary = actions.first { $0.kind == "open" && !($0.to ?? "").isEmpty }
         HStack(alignment: .top) {
             BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)

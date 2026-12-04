@@ -1,5 +1,6 @@
 import { tree, validate, type TreeNode } from "./tree.js";
-import { canonical } from "./typename.js";
+import { baselineCatalog, type Catalog } from "./manifest.js";
+import { canonical, parseTypeName } from "./typename.js";
 import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
 import type { Action, Block, Class, Markup, Page, Target } from "./types.js";
 
@@ -18,17 +19,44 @@ export function escape(s: string): string {
 
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 
+/** Options of a {@link Resolver}: what the client knows of action kinds (spec 6.1.1). */
+export interface ResolverOptions {
+  /** The manifests the client has. Default: the baseline only. */
+  catalog?: Catalog;
+  /**
+   * The vocabulary action kinds the client runs: its caps as a list of type
+   * names, or a predicate on a canonical type name. Default: none.
+   */
+  caps?: readonly string[] | ((name: string) => boolean);
+}
+
 /** Answers which actions apply where on one page. Build it once per page. */
 export class Resolver {
   readonly root: TreeNode;
   private readonly parent = new Map<string, string>();
   private readonly blocks = new Map<string, Block>();
   private readonly markup = new Map<string, Markup>();
+  private readonly catalog: Catalog;
+  private readonly hasCap: (name: string) => boolean;
+  private readonly decoded = new WeakMap<Action, boolean>();
 
-  /** Resolves the page's tree. Throws InvalidPage on an invalid page. */
-  constructor(readonly page: Page) {
+  /**
+   * Resolves the page's tree. Throws InvalidPage on an invalid page. Without
+   * opts, the client runs no vocabulary action kind.
+   */
+  constructor(
+    readonly page: Page,
+    opts: ResolverOptions = {},
+  ) {
     const err = validate(page);
     if (err) throw err;
+    this.catalog = opts.catalog ?? baselineCatalog();
+    const caps = opts.caps;
+    if (typeof caps === "function") this.hasCap = caps;
+    else {
+      const set = new Set((caps ?? []).map(canonical));
+      this.hasCap = (n) => set.has(n);
+    }
     this.root = tree(page);
     const walk = (n: TreeNode, parent: string): void => {
       for (const c of n.children) {
@@ -69,9 +97,34 @@ export class Resolver {
     return b.class ? this.page.classes?.[b.class] : undefined;
   }
 
+  /**
+   * Reports whether the client runs action a (spec 6.1.1): kind `open` with
+   * a `to`, kind `submit` or `dismiss`, or a vocabulary kind in the caps and
+   * the catalog whose props decode. A gesture action runs only with kind
+   * `open` or `submit` (spec 6.4).
+   */
+  runs(a: Action): boolean {
+    const k: unknown = a.kind;
+    if (typeof k !== "string") return false;
+    if (a.scope.level === "gesture" && k !== "open" && k !== "submit") return false;
+    if (k === "open") return !!a.to;
+    if (k === "submit" || k === "dismiss") return true;
+    if (!k.includes("@")) return false;
+    if (!parseTypeName(k)) return false;
+    const name = canonical(k);
+    if (!this.hasCap(name) || this.catalog.kind(name) !== "action") return false;
+    let ok = this.decoded.get(a);
+    if (ok === undefined) {
+      ok = this.catalog.decode("action", name, a.props)?.ok ?? false;
+      this.decoded.set(a, ok);
+    }
+    return ok;
+  }
+
   private usable(a: Action, subject: string, target: string): boolean {
-    if (a.until && this.fillUntil(a, subject, target) === null) return false;
-    if (!a.to) return true;
+    if (!this.runs(a)) return false;
+    if (a.kind === "dismiss" && a.until && this.fillUntil(a, subject, target) === null) return false;
+    if ((a.kind !== "open" && a.kind !== "dismiss") || !a.to) return true;
     const filled = this.fill(a, subject, target);
     return filled !== null && (!isQueryForm(a) || queryOK(a, filled));
   }
@@ -98,13 +151,15 @@ export class Resolver {
     return this.actions.filter((a) => {
       if (a.scope.level === "block") {
         if (!this.matchBlock(a.scope.target, b)) return false;
-        if (a.submit && !cls?.actions?.includes(a.id)) return false;
+        if (a.kind === "submit" && !cls?.actions?.includes(a.id)) return false;
         return this.usable(a, id, "");
       }
       if (a.scope.level !== "gesture") return false;
       if (a.scope.gesture === "drop") return this.targetsFor(a, b).length > 0;
       if (a.scope.gesture === "drag")
-        return this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && !isQueryForm(a);
+        return (
+          this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a) && !isQueryForm(a)
+        );
       return false;
     });
   }
@@ -116,7 +171,7 @@ export class Resolver {
     const cls = this.classOf(b);
     return this.actions.filter((a) => {
       if (a.scope.level !== "field" || a.scope.field !== field || !this.matchBlock(a.scope.target, b)) return false;
-      if (a.submit && !cls?.edit?.includes(field)) return false;
+      if (a.kind === "submit" && !cls?.edit?.includes(field)) return false;
       return this.usable(a, id, "");
     });
   }
@@ -154,7 +209,10 @@ export class Resolver {
     );
   }
 
-  /** Resolves the placeholders of `a.to` (spec 6.6). Returns null when a placeholder has no value. */
+  /**
+   * Resolves the placeholders of `a.to` (spec 6.6). Returns null when a
+   * placeholder has no value. It does not look at `a.kind`.
+   */
   fill(a: Action, subject: string, target = ""): string | null {
     return this.fillPath(a.to ?? "", subject, target);
   }
@@ -223,8 +281,9 @@ export class Resolver {
     return typeof v === "string" ? v : "";
   }
 
-  /** Returns the subject block's version tokens for the fields the action touches. */
+  /** Returns the subject block's version tokens for the fields a submit action touches. */
   preconditions(a: Action, subject: string): Record<string, string> {
+    if (a.kind !== "submit") return {};
     const b = this.blocks.get(subject);
     const out: Record<string, string> = {};
     for (const f of a.touches ?? []) {

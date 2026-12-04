@@ -93,6 +93,8 @@ public struct Renderers {
             case .block, .markup, .link: true
             case .lens: lenses[ref.name] != nil
             case .decoration: decorations[ref.name] != nil
+            // This client runs no vocabulary action kinds (spec 6.1.3).
+            case .action: false
             }
         }.map(\.name).filter { catalog.caps.contains($0) }
     }

@@ -143,7 +143,7 @@ export function buildScale(g: ScaleGen): ScaleInput {
     case "actions": {
       const p = flatPage(1);
       p.actions = [];
-      for (let i = 0; i < g.n!; i++) p.actions.push({ id: `a${i}`, label: `Action ${i}`, scope: { level: "page" }, submit: true });
+      for (let i = 0; i < g.n!; i++) p.actions.push({ id: `a${i}`, kind: "submit", label: `Action ${i}`, scope: { level: "page" } });
       return { page: p };
     }
     case "stream": {

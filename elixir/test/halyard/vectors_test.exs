@@ -59,7 +59,7 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => op} = c)
        when op in ~w(page_actions markup_actions block_actions field_actions) do
-    {:ok, r} = Resolver.new(page(c))
+    r = resolver(c)
 
     acts =
       case op do
@@ -73,7 +73,7 @@ defmodule Halyard.VectorsTest do
   end
 
   defp run(%{"op" => "drop_targets"} = c) do
-    {:ok, r} = Resolver.new(page(c))
+    r = resolver(c)
     Resolver.drop_targets(r, c["action"], c["id"])
   end
 
@@ -322,6 +322,14 @@ defmodule Halyard.VectorsTest do
     p
   end
 
+  # The client of the action ops runs the vocabulary kinds in `caps` whose
+  # manifest is in `manifests`.
+  defp resolver(c) do
+    {:ok, caps} = Caps.parse(c["caps"] || "")
+    {:ok, r} = Resolver.new(page(c), catalog: catalog(c), caps: caps)
+    r
+  end
+
   defp action(p, id), do: Enum.find(p.actions, &(&1.id == id)) || flunk("no action #{id}")
 
   defp catalog(c) do
@@ -463,7 +471,7 @@ defmodule Halyard.ScaleVectorsTest do
   defp build(%{"kind" => "actions", "n" => n}) do
     actions =
       for i <- 0..(n - 1)//1 do
-        %Action{id: "a#{i}", label: "Action #{i}", scope: %Scope{level: "page"}, submit: true}
+        %Action{id: "a#{i}", label: "Action #{i}", scope: %Scope{level: "page"}, kind: "submit"}
       end
 
     {:page, %{flat_page(1) | actions: actions}}

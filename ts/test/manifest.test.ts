@@ -4,11 +4,13 @@ import {
   canonical,
   Catalog,
   decodeProps,
+  filterActionKinds,
   formatCaps,
   optimistic,
   PageSession,
   SubmitQueue,
   parseCaps,
+  Resolver,
   sameType,
   type Page,
 } from "../src/index.js";
@@ -98,7 +100,7 @@ describe("set with a types lookup", () => {
     title: "P",
     position: "1",
     blocks: [{ id: "K", type: "card@1", props: { owner: "a", facts: [{ field: "f", label: "F", value: "old" }] } }],
-    actions: [{ id: "set", label: "Set", scope: { level: "field", field: "f" }, optimistic: "set", submit: true }],
+    actions: [{ id: "set", kind: "submit", label: "Set", scope: { level: "field", field: "f" }, optimistic: "set" }],
   });
   const submit = { path: "/p", position: "1", action: "set", subject: "K", values: { value: "new" } };
   const factOf = (p: Page | null): unknown => (p?.blocks[0]?.props?.["facts"] as { value: string }[] | undefined)?.[0]?.value;
@@ -118,5 +120,45 @@ describe("set with a types lookup", () => {
     void s.submit(page().actions![0]!, { subject: "K", values: { value: "new" } });
     expect(factOf(s.page)).toBe("new");
     expect(factOf(s.confirmed)).toBe("old");
+  });
+});
+
+describe("action kinds", () => {
+  const device = {
+    halyardManifest: 1,
+    vocabulary: "device",
+    actions: { "settings@1": { doc: "Opens settings." } },
+    decorations: { "dot@1": {} },
+  };
+  const page: Page = {
+    halyard: "2.1",
+    path: "/k",
+    title: "K",
+    position: "1",
+    blocks: [],
+    actions: [
+      { id: "go", kind: "open", label: "Go", scope: { level: "page" }, to: "/go" },
+      { id: "set", kind: "settings@1", label: "Settings", scope: { level: "page" } },
+      { id: "share", kind: "share@1", label: "Share", scope: { level: "page" } },
+    ],
+  };
+
+  it("lists action kinds after decorations", () => {
+    const types = new Catalog([device]).types();
+    expect(types.slice(-2)).toEqual([
+      { kind: "decoration", name: "dot@1" },
+      { kind: "action", name: "settings@1" },
+    ]);
+  });
+
+  it("takes caps as a predicate", () => {
+    const r = new Resolver(page, { catalog: new Catalog([device]), caps: (n) => n === "settings@1" });
+    expect(r.pageActions().map((a) => a.id)).toEqual(["go", "set"]);
+    expect(new Resolver(page).pageActions().map((a) => a.id)).toEqual(["go"]);
+  });
+
+  it("leaves out vocabulary kinds outside the caps", () => {
+    expect(filterActionKinds(page, ["settings"]).actions!.map((a) => a.id)).toEqual(["go", "set"]);
+    expect(filterActionKinds(page, ["settings@1", "share@1"])).toBe(page);
   });
 });

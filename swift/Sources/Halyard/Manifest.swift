@@ -1,6 +1,6 @@
 /// The kinds of type a manifest declares, in catalog order.
 public enum Kind: String, Codable, Sendable, CaseIterable {
-    case block, markup, link, lens, decoration
+    case block, markup, link, lens, decoration, action
 }
 
 /// One member of a type or struct (spec/manifest.md 2.4).
@@ -19,7 +19,7 @@ public struct StructDef: Codable, Equatable, Sendable {
     public var reserved: [String]?
 }
 
-/// A block type, markup kind, link kind, lens or decoration (spec/manifest.md 2.2).
+/// A block type, markup kind, link kind, lens, decoration or action kind (spec/manifest.md 2.2).
 public struct TypeDef: Codable, Equatable, Sendable {
     public var doc: String?
     public var props: [String: Member]?
@@ -42,6 +42,7 @@ public struct Manifest: Codable, Equatable, Sendable {
     public var links: [String: TypeDef]?
     public var lenses: [String: TypeDef]?
     public var decorations: [String: TypeDef]?
+    public var actions: [String: TypeDef]?
 
     public func types(_ kind: Kind) -> [String: TypeDef] {
         switch kind {
@@ -50,6 +51,7 @@ public struct Manifest: Codable, Equatable, Sendable {
         case .link: links ?? [:]
         case .lens: lenses ?? [:]
         case .decoration: decorations ?? [:]
+        case .action: actions ?? [:]
         }
     }
 

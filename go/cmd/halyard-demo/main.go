@@ -152,7 +152,7 @@ func (t *task) block(caps manifest.Caps) halyard.Block {
 var taskClasses = map[string]halyard.Class{"task": {Actions: []string{"move", "done", "remove"}, Edit: []string{"owner"}, Drop: []string{"*"}}}
 
 func ownerAction() halyard.Action {
-	return halyard.Action{ID: "owner", Label: "Change owner", Submit: true, Optimistic: "set", Touches: []string{"owner"},
+	return halyard.Action{ID: "owner", Label: "Change owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},
 		Scope: halyard.Scope{Level: halyard.LevelField, Field: "owner"},
 		Form:  []halyard.Input{{Name: "value", Label: "Owner", Type: "choice", Required: true, Choices: choices(people)}}}
 }
@@ -190,13 +190,13 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 		}
 	}
 	p.Actions = []halyard.Action{
-		{ID: "open", Label: "Open", To: "/task/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}},
-		{ID: "move", Label: "Move to", Submit: true, Optimistic: "move", Touches: []string{"status"},
+		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": "section"}}}},
 		ownerAction(),
-		{ID: "remove", Label: "Delete", Weight: "decline", Submit: true, Scope: halyard.Scope{Level: halyard.LevelBlock}},
-		{ID: "add", Label: "Add task", Weight: "main", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		{ID: "remove", Label: "Delete", Weight: "decline", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{
 				{Name: "title", Label: "Title", Type: "text", Required: true},
 				{Name: "priority", Label: "Priority", Type: "choice", Value: "normal", Choices: choices([]string{"low", "normal", "high"})},
@@ -235,12 +235,12 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 		}
 	}
 	p.Actions = []halyard.Action{
-		{ID: "done", Label: "Mark done", Weight: "main", Submit: true, Touches: []string{"status"},
+		{ID: "done", Label: "Mark done", Weight: "main", Kind: halyard.KindSubmit, Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: t.id}}},
 		ownerAction(),
-		{ID: "note", Label: "Add note", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage},
+		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{{Name: "text", Label: "Note", Type: "longtext", Required: true}}},
-		{ID: "delete", Label: "Delete task", Weight: "decline", Submit: true, To: "/board",
+		{ID: "delete", Label: "Delete task", Weight: "decline", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
 	if t.status == "done" {

@@ -130,16 +130,20 @@ defmodule Halyard.Nav do
 
   @doc """
   Returns the action as a server sends it to a client whose caps lack
-  `nav@1`, or nil when it must be left out: a navigation-only dismiss with
-  no `until`.
+  `nav@1`, or nil when it must be left out. An action of kind `dismiss`
+  becomes one of kind `open` whose `to` is the action's `to`, else its
+  `until`; without either it is left out. `intent` and `until` are
+  removed from every action.
   """
   @spec fallback_action(Action.t()) :: Action.t() | nil
-  def fallback_action(%Action{submit: false, dismiss: true, to: "", until: ""}), do: nil
+  def fallback_action(%Action{kind: "dismiss", to: "", until: ""}), do: nil
 
-  def fallback_action(%Action{} = a) do
-    to = if not a.submit and a.dismiss and a.to == "", do: a.until, else: a.to
-    %{a | to: to, intent: "", dismiss: false, until: ""}
+  def fallback_action(%Action{kind: "dismiss"} = a) do
+    to = if a.to == "", do: a.until, else: a.to
+    %{a | kind: "open", to: to, intent: "", until: ""}
   end
+
+  def fallback_action(%Action{} = a), do: %{a | intent: "", until: ""}
 
   @doc "Applies `fallback_action/1` to every action of the page."
   @spec fallback_page(Page.t()) :: Page.t()

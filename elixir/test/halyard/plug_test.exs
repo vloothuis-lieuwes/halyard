@@ -75,9 +75,24 @@ defmodule Halyard.PlugTest do
       %{
         page("1", "entry@1")
         | actions: [
-            %Halyard.Action{id: "done", label: "Done", scope: scope, dismiss: true},
-            %Halyard.Action{id: "back", label: "Back", scope: scope, dismiss: true, until: "/p"},
-            %Halyard.Action{id: "new", label: "New", scope: scope, to: "/n", intent: "task"}
+            %Halyard.Action{id: "done", kind: "dismiss", label: "Done", scope: scope},
+            %Halyard.Action{
+              id: "back",
+              kind: "dismiss",
+              label: "Back",
+              scope: scope,
+              until: "/p"
+            },
+            %Halyard.Action{
+              id: "new",
+              kind: "open",
+              label: "New",
+              scope: scope,
+              to: "/n",
+              intent: "task"
+            },
+            %Halyard.Action{id: "save", kind: "submit", label: "Save", scope: scope},
+            %Halyard.Action{id: "notify", kind: "permission@1", label: "Notify", scope: scope}
           ]
       }
     end
@@ -249,9 +264,24 @@ defmodule Halyard.PlugTest do
   test "navigation falls back without nav@1" do
     p = get("/page?path=/nav") |> assert_json(200) |> JSON.decode!()
 
+    page = %{"level" => "page"}
+
     assert p["actions"] == [
-             %{"id" => "back", "label" => "Back", "scope" => %{"level" => "page"}, "to" => "/p"},
-             %{"id" => "new", "label" => "New", "scope" => %{"level" => "page"}, "to" => "/n"}
+             %{
+               "id" => "back",
+               "kind" => "open",
+               "label" => "Back",
+               "scope" => page,
+               "to" => "/p"
+             },
+             %{"id" => "new", "kind" => "open", "label" => "New", "scope" => page, "to" => "/n"},
+             %{
+               "id" => "save",
+               "kind" => "submit",
+               "submit" => true,
+               "label" => "Save",
+               "scope" => page
+             }
            ]
 
     out = post("/submit", ~s({"path":"/x","action":"nav"})) |> assert_json(200) |> JSON.decode!()
@@ -261,8 +291,11 @@ defmodule Halyard.PlugTest do
 
   test "navigation with nav@1, and a bad stack does not fail the submit" do
     p = get("/page?path=/nav&caps=nav@1") |> assert_json(200) |> JSON.decode!()
-    assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new"]
+    assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new", "save"]
     assert Enum.at(p["actions"], 2)["intent"] == "task"
+
+    p = get("/page?path=/nav&caps=nav@1,permission@1") |> assert_json(200) |> JSON.decode!()
+    assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new", "save", "notify"]
 
     body = ~s({"path":"/x","action":"nav","stack":[{"path":"/p"},{"path":"/x","intent":"task"}]})
     out = post("/submit?caps=nav@1", body) |> assert_json(200) |> JSON.decode!()

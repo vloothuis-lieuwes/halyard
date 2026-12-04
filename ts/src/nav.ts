@@ -94,22 +94,25 @@ export function navFallbackOutcome(o: Outcome): Outcome {
 
 /**
  * Returns a as a server sends it to a client whose caps lack `nav@1`
- * (spec 10.1), or null when the action must be left out: a navigation-only
- * dismiss with no `until`. a is not changed.
+ * (spec 10.1), or null when the action must be left out. An action of kind
+ * `dismiss` becomes kind `open` with its `to`, else its `until`; without
+ * either it is left out. `intent` and `until` are removed from every
+ * action. a is not changed.
  */
 export function navFallbackAction(a: Action): Action | null {
-  if (a.intent === undefined && a.dismiss === undefined && a.until === undefined) return a;
-  const { intent: _i, dismiss: d, until, ...rest } = a;
-  if (!rest.submit && d === true && !rest.to) {
-    if (!until) return null;
-    rest.to = until;
+  if (a.kind !== "dismiss" && a.intent === undefined && a.until === undefined) return a;
+  const { intent: _i, until, ...rest } = a;
+  if (a.kind === "dismiss") {
+    const to = rest.to || until;
+    if (!to) return null;
+    return { ...rest, kind: "open", to };
   }
   return rest;
 }
 
 /** Returns p with {@link navFallbackAction} applied to every action. */
 export function navFallbackPage(p: Page): Page {
-  if (!p.actions?.some((a) => a.intent !== undefined || a.dismiss !== undefined || a.until !== undefined)) return p;
+  if (!p.actions?.some((a) => a.kind === "dismiss" || a.intent !== undefined || a.until !== undefined)) return p;
   const actions: Action[] = [];
   for (const a of p.actions) {
     const c = navFallbackAction(a);

@@ -13,10 +13,10 @@ defmodule Halyard.Query do
   @spec max_path() :: pos_integer()
   def max_path, do: @max_path
 
-  @doc "Reports whether the action has `to`, a form and no submit."
+  @doc "Reports whether the action is a query form: kind `open` with a `to` and a form."
   @spec query_form?(Action.t()) :: boolean()
-  def query_form?(%Action{to: to, form: form, submit: submit}),
-    do: to != "" and form != [] and not submit
+  def query_form?(%Action{kind: kind, to: to, form: form}),
+    do: kind == "open" and to != "" and form != []
 
   @doc """
   Checks the parts of a query form that do not depend on the user's

@@ -181,7 +181,7 @@ describe("applyFallback", () => {
   it("keeps its input", () => {
     const page: Page = {
       ...onePage("card@2"),
-      actions: [{ id: "a", label: "a", scope: { level: "block", target: { type: "card@2" } } }],
+      actions: [{ id: "a", kind: "submit", label: "a", scope: { level: "block", target: { type: "card@2" } } }],
     };
     const out = applyFallback(new Catalog([cardManifest]), ["card@1"], page);
     expect(page.blocks[0]!.type).toBe("card@2");

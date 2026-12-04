@@ -34,12 +34,12 @@ defmodule Halyard.Core21Test do
       blocks: [%Block{id: "A", type: "entry@1", class: "c"}],
       classes: %{"c" => %Class{actions: ["close", "attach"]}},
       actions: [
-        %Action{id: "close", label: "Close", scope: block, submit: true, many: true},
+        %Action{id: "close", label: "Close", scope: block, kind: "submit", many: true},
         %Action{
           id: "attach",
           label: "Attach",
           scope: block,
-          submit: true,
+          kind: "submit",
           form: [%Input{name: "f", label: "File", type: "file"}]
         }
       ]
@@ -98,12 +98,12 @@ defmodule Halyard.Core21Test do
       list()
       | side: "//x",
         actions: [
-          %Action{id: "x", label: "X", scope: scope, submit: true, many: true},
+          %Action{id: "x", label: "X", scope: scope, kind: "submit", many: true},
           %Action{
             id: "r",
             label: "R",
             scope: scope,
-            submit: true,
+            kind: "submit",
             form: [%Input{name: "p", label: "P", type: "relation", source: "/p?q=1"}]
           }
         ]

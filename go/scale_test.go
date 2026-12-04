@@ -83,7 +83,7 @@ func buildScale(t *testing.T, g scaleGen) scaleInput {
 		p := flatPage(1)
 		for i := range g.N {
 			p.Actions = append(p.Actions, Action{ID: fmt.Sprint("a", i), Label: fmt.Sprint("Action ", i),
-				Scope: Scope{Level: LevelPage}, Submit: true})
+				Scope: Scope{Level: LevelPage}, Kind: KindSubmit})
 		}
 		return scaleInput{page: p}
 	case "stream":

@@ -21,10 +21,10 @@ var (
 	ErrTooLong = errors.New("halyard: path too long")
 )
 
-// IsQueryForm reports whether a is a query form: it has `to`, a form and no
-// submit (spec 6.5.1).
+// IsQueryForm reports whether a is a query form: kind open with `to` and a
+// form (spec 6.5.1).
 func IsQueryForm(a *Action) bool {
-	return a.To != "" && len(a.Form) > 0 && !a.Submit
+	return a.Kind == KindOpen && a.To != "" && len(a.Form) > 0
 }
 
 // queryOK checks the parts of a query form that do not depend on the

@@ -241,7 +241,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
 /** One block: its view inside its decorations, with its actions. */
 export function blockRow(ctx: PageContext, b: Block): TemplateResult {
   const actions = ctx.blockActions(b.id);
-  const primary = actions.find((a) => !a.submit && !!a.to);
+  const primary = actions.find((a) => a.kind === "open" && !!a.to);
   const drag = actions.some((a) => isDrop(a));
   const problem = ctx.session.problems.some((p) => p.subject === b.id);
   const selected = ctx.selection === b.id;

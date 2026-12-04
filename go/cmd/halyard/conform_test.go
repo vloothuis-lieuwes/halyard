@@ -47,8 +47,8 @@ func counterPage(path string, n int) *halyard.Page {
 			Props: halyard.Props{"fields": []any{map[string]any{"field": "count", "label": "Count", "value": c}}},
 			V:     map[string]string{"count": c}},
 			{ID: "locked", Type: "entry@1", Label: "Locked", V: map[string]string{"count": c}}},
-		Actions: []halyard.Action{{ID: "bump", Label: "Bump", Scope: halyard.Scope{Level: halyard.LevelBlock},
-			Submit: true, Touches: []string{"count"}}},
+		Actions: []halyard.Action{{ID: "bump", Kind: halyard.KindSubmit, Label: "Bump", Scope: halyard.Scope{Level: halyard.LevelBlock},
+			Touches: []string{"count"}}},
 		Classes: map[string]halyard.Class{"counter": {Actions: []string{"bump"}}},
 	}
 }
@@ -88,9 +88,9 @@ func navPage() *halyard.Page {
 	p := fixturePage(fixtureNav, "1", "")
 	page := halyard.Scope{Level: halyard.LevelPage}
 	p.Actions = []halyard.Action{
-		{ID: "finish", Label: "Finish", Scope: page, Submit: true},
-		{ID: "close", Label: "Close", Scope: page, Dismiss: true},
-		{ID: "back", Label: "Back", Scope: page, Dismiss: true, Until: fixtureLive},
+		{ID: "finish", Kind: halyard.KindSubmit, Label: "Finish", Scope: page},
+		{ID: "close", Kind: halyard.KindDismiss, Label: "Close", Scope: page},
+		{ID: "back", Kind: halyard.KindDismiss, Label: "Back", Scope: page, Until: fixtureLive},
 	}
 	return p
 }

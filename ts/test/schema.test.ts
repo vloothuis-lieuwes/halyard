@@ -42,7 +42,10 @@ const knownRejected = new Set([
 for (const file of loadVectors()) {
   describe(`schema ${file.name}`, () => {
     for (const c of file.cases) {
-      const test = knownRejected.has(`${file.name}/${c.name}`) ? it.fails : it;
+      // The kinds page holds actions with a missing, unknown or malformed kind on purpose.
+      const rejected =
+        knownRejected.has(`${file.name}/${c.name}`) || (file.name === "actions" && c.name.startsWith("kinds: "));
+      const test = rejected ? it.fails : it;
       test(c.name, () => {
         const docs: [string, unknown, typeof page][] = [];
         if (c.page) docs.push(["page", c.page, page]);

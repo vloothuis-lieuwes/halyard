@@ -72,9 +72,9 @@ func board(pos string, owner string) *halyard.Page {
 			{ID: "done", Kind: "section@1", Start: "b", End: "b"},
 		},
 		Actions: []halyard.Action{
-			{ID: "owner", Label: "Owner", Submit: true, Optimistic: "set", Touches: []string{"owner"},
+			{ID: "owner", Label: "Owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},
 				Scope: halyard.Scope{Level: halyard.LevelField, Field: "owner"}},
-			{ID: "move", Label: "Move", Submit: true, Optimistic: "move",
+			{ID: "move", Label: "Move", Kind: halyard.KindSubmit, Optimistic: "move",
 				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
 		},
 		Classes: map[string]halyard.Class{"c": {Edit: []string{"owner"}, Drop: []string{"*"}}},

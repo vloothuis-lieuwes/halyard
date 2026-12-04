@@ -4,7 +4,7 @@ private func has(_ caps: [String], _ name: String) -> Bool {
 
 /// p as a server sends it to a client whose caps lack `nav@1` (spec 10.1).
 public func navFallbackPage(_ p: Page) -> Page {
-    guard (p.actions ?? []).contains(where: { $0.intent != nil || $0.dismiss != nil || $0.until != nil }) else { return p }
+    guard (p.actions ?? []).contains(where: { $0.kind == "dismiss" || $0.intent != nil || $0.until != nil }) else { return p }
     var out = p
     out.actions = p.actions?.compactMap(navFallbackAction)
     return out

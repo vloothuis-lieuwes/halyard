@@ -61,7 +61,7 @@ func TestCheckPreconditions(t *testing.T) {
 }
 
 func TestRequirePreconditions(t *testing.T) {
-	a := &halyard.Action{ID: "move", Touches: []string{"status", "owner", "priority", "status"}}
+	a := &halyard.Action{ID: "move", Kind: halyard.KindSubmit, Touches: []string{"status", "owner", "priority", "status"}}
 	cases := []struct {
 		name    string
 		subject string

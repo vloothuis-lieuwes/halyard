@@ -108,16 +108,19 @@ public func navFallbackOutcome(_ o: Outcome) -> Outcome {
 }
 
 /// a as a server sends it to a client whose caps lack `nav@1` (spec 10.1),
-/// or nil when it must be left out: a navigation-only dismiss with no `until`.
+/// or nil when it must be left out. An action of kind `dismiss` becomes kind
+/// `open` with its `to`, else its `until`; without either it is left out.
+/// `intent` and `until` are removed.
 public func navFallbackAction(_ a: Action) -> Action? {
-    if a.intent == nil && a.dismiss == nil && a.until == nil { return a }
+    if a.kind != "dismiss" && a.intent == nil && a.until == nil { return a }
     var out = a
     out.intent = nil
-    out.dismiss = nil
     out.until = nil
-    if a.submit != true, a.dismiss == true, (a.to ?? "").isEmpty {
-        guard let until = a.until, !until.isEmpty else { return nil }
-        out.to = until
+    if a.kind == "dismiss" {
+        let to = (a.to ?? "").isEmpty ? (a.until ?? "") : (a.to ?? "")
+        if to.isEmpty { return nil }
+        out.kind = "open"
+        out.to = to
     }
     return out
 }

@@ -19,9 +19,10 @@ func (navProvider) Shell(context.Context) (*halyard.Shell, error) { return &haly
 func (navProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
 	page := halyard.Scope{Level: halyard.LevelPage}
 	return &halyard.Page{Halyard: "2.0", Path: path, Position: "1", Actions: []halyard.Action{
-		{ID: "done", Label: "Done", Scope: page, Dismiss: true},
-		{ID: "back", Label: "Back", Scope: page, Dismiss: true, Until: "/p"},
-		{ID: "new", Label: "New", Scope: page, To: "/n", Intent: halyard.IntentTask},
+		{ID: "done", Kind: halyard.KindDismiss, Label: "Done", Scope: page},
+		{ID: "back", Kind: halyard.KindDismiss, Label: "Back", Scope: page, Until: "/p"},
+		{ID: "new", Kind: halyard.KindOpen, Label: "New", Scope: page, To: "/n", Intent: halyard.IntentTask},
+		{ID: "notify", Kind: "permission@1", Label: "Notify", Scope: page},
 	}}, nil
 }
 
@@ -63,7 +64,7 @@ func actionsJSON(p map[string]any) string {
 
 func TestNavFallbackWithoutCap(t *testing.T) {
 	p, _ := navServe(t, httptest.NewRequest("GET", "/page?path=/x", nil))
-	want := `[{"id":"back","label":"Back","scope":{"level":"page"},"to":"/p"},{"id":"new","label":"New","scope":{"level":"page"},"to":"/n"}]`
+	want := `[{"id":"back","kind":"open","label":"Back","scope":{"level":"page"},"to":"/p"},{"id":"new","kind":"open","label":"New","scope":{"level":"page"},"to":"/n"}]`
 	if got := actionsJSON(p); got != want {
 		t.Fatalf("actions without nav@1:\n got %s\nwant %s", got, want)
 	}
@@ -78,8 +79,12 @@ func TestNavFallbackWithoutCap(t *testing.T) {
 
 func TestNavWithCap(t *testing.T) {
 	p, _ := navServe(t, httptest.NewRequest("GET", "/page?path=/x&caps=nav@1", nil))
-	if got := actionsJSON(p); !strings.Contains(got, `"id":"done"`) || !strings.Contains(got, `"intent":"task"`) {
+	if got := actionsJSON(p); !strings.Contains(got, `"id":"done"`) || !strings.Contains(got, `"intent":"task"`) || strings.Contains(got, "notify") {
 		t.Fatalf("actions with nav@1: %s", got)
+	}
+	p, _ = navServe(t, httptest.NewRequest("GET", "/page?path=/x&caps=nav@1,permission@1", nil))
+	if got := actionsJSON(p); !strings.Contains(got, `"id":"notify"`) {
+		t.Fatalf("a vocabulary kind in the caps is left out: %s", got)
 	}
 	out, screens := navSubmit(t, "?caps=nav@1", `{"path":"/x","action":"save","stack":[{"path":"/p"},{"path":"/x","intent":"task"}]}`)
 	if out["dismiss"] != true || out["until"] != "/p" || out["to"] != nil {

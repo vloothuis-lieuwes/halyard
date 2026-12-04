@@ -41,7 +41,9 @@ private func ids(_ list: [ID]) -> JSONValue { .array(list.map { .string($0.strin
 
 private func run(_ c: VectorCase) throws -> JSONValue {
     func page(_ key: String = "page") throws -> Page { try c.get(key) }
-    func resolver() throws -> Resolver { try Resolver(page()) }
+    func resolver() throws -> Resolver {
+        try Resolver(page(), catalog: catalog(), caps: Caps.parse(c.input["caps"] == nil ? "" : c.text("caps")) ?? [])
+    }
     func catalog() throws -> Catalog { try Catalog(c.input["manifests"] == nil ? [] : c.get("manifests")) }
     func action() throws -> Action { try #require(page().actions?.first { $0.id == c.id("action") }) }
     func options() throws -> OptimisticOptions { try OptimisticOptions(types: catalog().propTypes) }

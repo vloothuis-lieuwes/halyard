@@ -37,7 +37,7 @@ public let uploadHeader = "Halyard-Upload"
 
 /// Whether a is a bulk action: block level, submit and many (spec 6.8).
 public func isBulk(_ a: Action) -> Bool {
-    a.many == true && a.submit == true && a.scope.level == "block"
+    a.many == true && a.kind == "submit" && a.scope.level == "block"
 }
 
 extension Resolver {

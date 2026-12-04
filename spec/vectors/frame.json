@@ -1537,6 +1537,7 @@
           "actions": [
             {
               "id": "order",
+              "kind": "submit",
               "label": "Order",
               "scope": {
                 "level": "page"
@@ -1579,6 +1580,7 @@
         "actions": [
           {
             "id": "order",
+            "kind": "submit",
             "label": "Order",
             "scope": {
               "level": "page"

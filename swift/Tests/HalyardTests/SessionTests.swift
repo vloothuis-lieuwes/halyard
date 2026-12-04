@@ -56,10 +56,10 @@ private func board(_ position: String = "p1") -> Page {
     todo.start = "A"
     todo.end = "B"
     p.markup = [todo, Markup(id: "done", kind: "section")]
-    var move = Action(id: "move", label: "Move", scope: Scope(level: "gesture", gesture: "drop"), submit: true)
+    var move = Action(id: "move", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
     move.optimistic = "move"
     move.touches = ["status"]
-    var prio = Action(id: "prio", label: "Priority", scope: Scope(level: "field", field: "priority"), submit: true)
+    var prio = Action(id: "prio", kind: "submit", label: "Priority", scope: Scope(level: "field", field: "priority"))
     prio.optimistic = "set"
     prio.order = "any"
     p.actions = [move, prio]
@@ -205,7 +205,7 @@ private actor GoneOnReload: SessionClient {
 @MainActor @Test func aSubmitThatDeletesItsPageReturnsItsOutcome() async throws {
     let s = PageSession(client: GoneOnReload(), path: "/board")
     try await s.load()
-    var delete = Action(id: "delete", label: "Delete", scope: Scope(level: "page"), submit: true)
+    var delete = Action(id: "delete", kind: "submit", label: "Delete", scope: Scope(level: "page"))
     delete.to = "/board"
     let out = try await s.submit(delete)
     #expect(out.to == "/board")
@@ -227,7 +227,7 @@ private actor ReloadFails: SessionClient {
 @MainActor @Test func aStoredSubmitIsReportedWhenTheReloadFails() async throws {
     let s = PageSession(client: ReloadFails(), path: "/board")
     try await s.load()
-    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    let add = Action(id: "add", kind: "submit", label: "Add", scope: Scope(level: "page"))
     #expect(try await s.submit(add).outcome == "stored")
     #expect(s.streamError is Offline)
 }
@@ -250,7 +250,7 @@ private actor Slow: SessionClient {
     let client = Slow()
     let s = PageSession(client: client, path: "/board", submitTimeout: .milliseconds(50))
     try await s.load()
-    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    let add = Action(id: "add", kind: "submit", label: "Add", scope: Scope(level: "page"))
     await #expect(throws: SessionError.timedOut) { try await s.submit(add) }
     #expect(s.pending.isEmpty)
     try await until { await client.fetches == 2 }
@@ -258,7 +258,7 @@ private actor Slow: SessionClient {
 
 @MainActor @Test func sendsABulkSubmitWithoutOptimism() async throws {
     var page = board()
-    var close = Action(id: "close", label: "Close", scope: Scope(level: "block"), submit: true)
+    var close = Action(id: "close", kind: "submit", label: "Close", scope: Scope(level: "block"))
     close.many = true
     close.optimistic = "set"
     close.touches = ["status"]
@@ -285,7 +285,7 @@ private actor Slow: SessionClient {
     let s = try await loaded(client)
     let prio = try #require(s.page?.actions?[1])
     await #expect(throws: SessionError.badSubjects) { try await s.submit(prio, .init(subjects: ["A"])) }
-    var bulk = Action(id: "x", label: "X", scope: Scope(level: "block"), submit: true)
+    var bulk = Action(id: "x", kind: "submit", label: "X", scope: Scope(level: "block"))
     bulk.many = true
     await #expect(throws: SessionError.badSubjects) { try await s.submit(bulk, .init(subjects: ["A", "A"])) }
     await #expect(throws: SessionError.badSubjects) {
@@ -295,7 +295,7 @@ private actor Slow: SessionClient {
 
 @MainActor @Test func queuedSubmitsGoOneAtATimeAndARefusalDropsTheRest() async throws {
     var page = board()
-    var note = Action(id: "note", label: "Note", scope: Scope(level: "block"), submit: true)
+    var note = Action(id: "note", kind: "submit", label: "Note", scope: Scope(level: "block"))
     note.touches = ["status"]
     page.actions?.append(note)
     page.classes?["c"]?.actions = ["note"]

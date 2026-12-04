@@ -126,9 +126,13 @@ public struct Scope: Codable, Equatable, Sendable {
     }
 }
 
-/// Something the user may do (spec 6.1).
+/// Something the user may do (spec 6.1). `kind` says what it does; the
+/// members after `key` belong to kinds, and a reader ignores those that do
+/// not belong to the action's kind.
 public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
+    /// `open`, `submit`, `dismiss` or a vocabulary kind (spec 6.1.1). Absent: not offered.
+    public var kind: String?
     public var label: String
     public var help: String?
     public var weight: String?
@@ -137,25 +141,26 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var form: [Input]?
     public var touches: [ID]?
     public var optimistic: String?
-    /// `queue` (default) waits for the client's earlier submits; `any` is sent at once (spec 6.1).
+    /// Kind `submit`: `queue` (default) waits for the client's earlier submits; `any` is sent at once (spec 6.1).
     public var order: String?
+    /// Kinds `open` (required) and `dismiss`. Takes placeholders (spec 6.6).
     public var to: String?
-    /// How to open `to` (spec 10.1). Absent or unknown: `drill`.
+    /// Kinds `open` and `dismiss`: how to open `to` (spec 10.1). Absent or unknown: `drill`.
     public var intent: String?
-    /// The action dismisses the current screen (spec 10.1).
-    public var dismiss: Bool?
-    /// With `dismiss`: the path to go back to. Takes placeholders.
+    /// Kind `dismiss`: the path to go back to. Takes placeholders.
     public var until: String?
+    /// The member libraries v0.1 read instead of `kind`. Servers v0.2 still
+    /// write it on actions of kind `submit` (spec 6.1). Kept as read, never used.
     public var submit: Bool?
     /// A bulk action: it may be submitted with `subjects` (spec 6.8). Needs `many@1`.
     public var many: Bool?
     public var props: Props?
 
-    public init(id: ID, label: String, scope: Scope, submit: Bool? = nil, to: String? = nil) {
+    public init(id: ID, kind: String, label: String, scope: Scope, to: String? = nil) {
         self.id = id
+        self.kind = kind
         self.label = label
         self.scope = scope
-        self.submit = submit
         self.to = to
     }
 }

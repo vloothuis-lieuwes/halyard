@@ -18,8 +18,8 @@ import { loadVectors } from "./vectors.js";
 const board = (): Page => {
   const p = clone(loadVectors().find((f) => f.name === "optimistic")!.cases[0]!.page);
   p.actions = [
-    { id: "move", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "section" } }, submit: true, optimistic: "move", touches: ["status"] },
-    { id: "prio", label: "Priority", scope: { level: "field", field: "priority" }, submit: true, optimistic: "set", touches: ["priority"] },
+    { id: "move", kind: "submit", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "section" } }, optimistic: "move", touches: ["status"] },
+    { id: "prio", kind: "submit", label: "Priority", scope: { level: "field", field: "priority" }, optimistic: "set", touches: ["priority"] },
   ];
   p.classes = { c1: { edit: ["priority"], drop: ["*"] }, c2: { drop: ["*"] } };
   return p;
@@ -240,7 +240,7 @@ describe("PageSession", () => {
     const c = new FakeClient();
     c.pages = [board()];
     const s = await session(c);
-    await expect(s.submit({ id: "open", label: "Open", scope: { level: "block" }, to: "/x" })).rejects.toThrow();
+    await expect(s.submit({ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/x" })).rejects.toThrow();
   });
 
   it("shows queued submits and applies each outcome to the confirmed page", async () => {
@@ -277,7 +277,7 @@ describe("PageSession", () => {
   it("uses vocabulary optimistic kinds", async () => {
     const c = new FakeClient();
     const p = board();
-    p.actions!.push({ id: "retitle", label: "Retitle", scope: { level: "block" }, submit: true, optimistic: "title" });
+    p.actions!.push({ id: "retitle", kind: "submit", label: "Retitle", scope: { level: "block" }, optimistic: "title" });
     c.pages = [p];
     const answer = deferred<Outcome>();
     c.answer = () => answer.promise;
@@ -715,8 +715,8 @@ describe("submits in order", () => {
     const c = new FakeClient();
     const p = board();
     p.actions!.push(
-      { id: "like", label: "+1", scope: { level: "block" }, submit: true, order: "any" },
-      { id: "fake", label: "Fake", scope: { level: "block" }, submit: true, order: "any", touches: ["priority"] },
+      { id: "like", kind: "submit", label: "+1", scope: { level: "block" }, order: "any" },
+      { id: "fake", kind: "submit", label: "Fake", scope: { level: "block" }, order: "any", touches: ["priority"] },
     );
     c.pages = [p];
     const answers = held(c);
@@ -865,7 +865,7 @@ describe("submits in order", () => {
   it("drops queued submits when an any submit has an unknown result", async () => {
     const c = new FakeClient();
     const p = board();
-    p.actions!.push({ id: "like", label: "+1", scope: { level: "block" }, submit: true, order: "any" });
+    p.actions!.push({ id: "like", kind: "submit", label: "+1", scope: { level: "block" }, order: "any" });
     c.pages = [p, p];
     const answers = held(c);
     const s = await session(c);
@@ -896,7 +896,7 @@ describe("submits in order", () => {
   it("queues an action with an unknown order value", async () => {
     const c = new FakeClient();
     const p = board();
-    p.actions!.push({ id: "odd", label: "Odd", scope: { level: "block" }, submit: true, order: 7 as unknown as string });
+    p.actions!.push({ id: "odd", kind: "submit", label: "Odd", scope: { level: "block" }, order: 7 as unknown as string });
     c.pages = [p];
     const answers = held(c);
     const s = await session(c);

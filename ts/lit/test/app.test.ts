@@ -15,10 +15,10 @@ function pages(): Record<string, Page> {
       position: "1",
       blocks: [{ id: "a", type: "entry@1", label: '<img src=x onerror="alert(1)">', props: { text: "‮evil" } }],
       actions: [
-        { id: "add", label: "Add", scope: { level: "page" }, to: "/new", intent: "task" },
-        { id: "evil", label: "Evil", scope: { level: "page" }, to: "//evil.test/x" },
-        { id: "filter", label: "Filter", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
-        { id: "open", label: "Open", scope: { level: "page" }, to: "/item" },
+        { id: "add", kind: "open", label: "Add", scope: { level: "page" }, to: "/new", intent: "task" },
+        { id: "evil", kind: "open", label: "Evil", scope: { level: "page" }, to: "//evil.test/x" },
+        { id: "filter", kind: "open", label: "Filter", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
+        { id: "open", kind: "open", label: "Open", scope: { level: "page" }, to: "/item" },
       ],
     },
     "/item": { halyard: "2.1", path: "/item", title: "Item", position: "1", blocks: [] },
@@ -29,9 +29,9 @@ function pages(): Record<string, Page> {
       position: "1",
       blocks: [],
       actions: [
-        { id: "save", label: "Save", scope: { level: "page" }, submit: true },
-        { id: "name", label: "Name", scope: { level: "page" }, submit: true, form: [{ name: "name", label: "Name", type: "text" }] },
-        { id: "cancel", label: "Cancel", scope: { level: "page" }, dismiss: true },
+        { id: "save", kind: "submit", label: "Save", scope: { level: "page" } },
+        { id: "name", kind: "submit", label: "Name", scope: { level: "page" }, form: [{ name: "name", label: "Name", type: "text" }] },
+        { id: "cancel", kind: "dismiss", label: "Cancel", scope: { level: "page" } },
       ],
     },
   };
@@ -193,7 +193,7 @@ describe("<halyard-app>", () => {
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     server.pages["/list?q=x"] = { ...server.pages["/list"]!, path: "/list?q=x", title: "Filtered" };
-    server.pages["/item"]!.actions = [{ id: "f", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Q", type: "text" }] }];
+    server.pages["/item"]!.actions = [{ id: "f", kind: "open", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Q", type: "text" }] }];
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
     const form = app.querySelector<HTMLFormElement>(".hy-filters form")!;

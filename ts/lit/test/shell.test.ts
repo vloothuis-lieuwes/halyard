@@ -85,9 +85,9 @@ describe("<halyard-app> shell", () => {
         { id: "b", type: "entry@1", label: "B", class: "c" },
       ],
       actions: [
-        { id: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
-        { id: "archive", label: "Archive", scope: { level: "block" }, submit: true, many: true },
-        { id: "find", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
+        { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
+        { id: "archive", kind: "submit", label: "Archive", scope: { level: "block" }, many: true },
+        { id: "find", kind: "open", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
       ],
       classes: { c: { actions: ["archive"] } },
     });
@@ -155,8 +155,8 @@ describe("<halyard-app> shell", () => {
     server.pages["/menu"] = page("/menu", {
       blocks: [{ id: "go", type: "entry@1", label: "Go other", class: "m" }],
       actions: [
-        { id: "nav", label: "Go", scope: { level: "block" }, to: "/other" },
-        { id: "ping", label: "Ping", scope: { level: "block" }, submit: true, to: "/other" },
+        { id: "nav", kind: "open", label: "Go", scope: { level: "block" }, to: "/other" },
+        { id: "ping", kind: "submit", label: "Ping", scope: { level: "block" }, to: "/other" },
       ],
       classes: { m: { actions: ["ping"] } },
     });
@@ -211,8 +211,8 @@ describe("<halyard-app> shell", () => {
     };
     server.pages["/new"] = page("/new", {
       actions: [
-        { id: "save", label: "Save", weight: "main", scope: { level: "page" }, submit: true, form: [{ name: "doc", label: "Document", type: "file", required: true }] },
-        { id: "cancel", label: "Back", weight: "decline", scope: { level: "page" }, to: "/list" },
+        { id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "doc", label: "Document", type: "file", required: true }] },
+        { id: "cancel", kind: "open", label: "Back", weight: "decline", scope: { level: "page" }, to: "/list" },
       ],
     });
     history.replaceState(null, "", "/new");
@@ -236,7 +236,7 @@ describe("<halyard-app> shell", () => {
       id: "assign",
       label: "Assign",
       scope: { level: "page" },
-      submit: true,
+      kind: "submit",
       form: [{ name: "who", label: "Who", type: "relation", source: "/people" }],
     });
     await mount();
@@ -262,7 +262,7 @@ describe("<halyard-app> shell", () => {
       id: "note",
       label: "Note",
       scope: { level: "page" },
-      submit: true,
+      kind: "submit",
       form: [{ name: "text", label: "Text", type: "text" }],
     });
     await mount((a) => (a.routing = "memory"));
@@ -357,7 +357,7 @@ describe("<halyard-app> shell", () => {
   it("shows the forms of side page actions", async () => {
     server.pages["/list"]!.side = "/menu";
     server.pages["/menu"] = page("/menu", {
-      actions: [{ id: "new", label: "New", scope: { level: "page" }, submit: true, form: [{ name: "n", label: "Name", type: "text" }] }],
+      actions: [{ id: "new", kind: "submit", label: "New", scope: { level: "page" }, form: [{ name: "n", label: "Name", type: "text" }] }],
     });
     await mount();
     const side = (app as unknown as { side: { ctx: { perform(a: unknown): void; session: { page: Page } } } }).side;
@@ -367,7 +367,7 @@ describe("<halyard-app> shell", () => {
   });
 
   it("forgets unsaved edits of a screen that goes away", async () => {
-    server.pages["/item/a"]!.actions = [{ id: "n", label: "Note", scope: { level: "page" }, submit: true, form: [{ name: "t", label: "T", type: "text" }] }];
+    server.pages["/item/a"]!.actions = [{ id: "n", kind: "submit", label: "Note", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }];
     await mount((a) => (a.routing = "memory"));
     app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
     await settle(app);
@@ -385,7 +385,7 @@ describe("<halyard-app> shell", () => {
 
   it("starts a form page again empty after a stored submit", async () => {
     server.pages["/new"] = page("/new", {
-      actions: [{ id: "save", label: "Save", weight: "main", scope: { level: "page" }, submit: true, form: [{ name: "t", label: "T", type: "text" }] }],
+      actions: [{ id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
     });
     history.replaceState(null, "", "/new");
     await mount();

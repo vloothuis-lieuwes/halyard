@@ -26,8 +26,8 @@ const list = (): Page => ({
     { id: "C", type: "entry@1", class: "c2" },
   ],
   actions: [
-    { id: "close", label: "Close", scope: { level: "block" }, submit: true, many: true, touches: ["status"] },
-    { id: "archive", label: "Archive", scope: { level: "block" }, submit: true },
+    { id: "close", kind: "submit", label: "Close", scope: { level: "block" }, many: true, touches: ["status"] },
+    { id: "archive", kind: "submit", label: "Archive", scope: { level: "block" } },
   ],
   classes: { c1: { actions: ["close", "archive"] }, c2: { actions: ["archive"] } },
 });

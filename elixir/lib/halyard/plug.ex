@@ -247,7 +247,7 @@ if Code.ensure_loaded?(Plug) do
     defp submit(conn, o, s, caps) do
       with {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
            {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
-        out = nav_fallback(%{out | frame: frame}, caps)
+        out = fit_outcome(%{out | frame: frame}, caps)
 
         out =
           if out.frame == nil and out.outcome == "stored",
@@ -430,12 +430,13 @@ if Code.ensure_loaded?(Plug) do
 
     # Gets a page from the provider, applies the type fallback
     # (manifest.md 6) and then the caps fallback: it leaves out what the
-    # caps do not allow, such as navigation (spec 10.1), side (10.2), bulk
-    # actions (6.8) and file inputs (6.5.2).
+    # caps do not allow, such as vocabulary action kinds (spec 18.3),
+    # navigation (10.1), side (10.2), bulk actions (6.8) and file inputs
+    # (6.5.2).
     defp build(conn, o, path, caps) do
       with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
            {:ok, p} <- Halyard.Fallback.page(o.catalog, caps, p, fallback(conn, o)) do
-        {:ok, Halyard.CapsFallback.page(p, caps)}
+        {:ok, fit_page(p, caps)}
       end
     end
 
@@ -448,11 +449,19 @@ if Code.ensure_loaded?(Plug) do
       )
     end
 
-    defp nav_fallback(out, caps) do
+    defp fit_page(p, caps), do: Halyard.CapsFallback.page(Server.trim_actions(p, caps), caps)
+
+    defp fit_outcome(out, caps) do
       out =
         if Caps.has?(caps, Halyard.Nav.cap()), do: out, else: Halyard.Nav.fallback_outcome(out)
 
-      %{out | frame: Halyard.CapsFallback.frame(out.frame, caps)}
+      frame =
+        case out.frame do
+          %Frame{page: %Page{} = p} = f -> %{f | page: Server.trim_actions(p, caps)}
+          f -> f
+        end
+
+      %{out | frame: Halyard.CapsFallback.frame(frame, caps)}
     end
 
     defp call_provider(o, fun, args) do

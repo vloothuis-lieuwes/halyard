@@ -137,10 +137,13 @@ public final class PageContext {
                 performance: Performance(subject: subject.isEmpty ? nil : subject, target: target))
             return
         }
-        if action.submit != true {
+        if action.kind == "open" || action.kind == "dismiss" {
             follow(action, resolver, subject: subject, target: target ?? "")
             return
         }
+        // This client runs no vocabulary kinds, so the resolver offers no
+        // other kind.
+        guard action.kind == "submit" else { return }
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil {
             let list = resolver.dropTargets(action.id, subject).map { id in
                 (id, resolver.page.markup?.first { $0.id == id }?.name ?? id.string)
@@ -179,19 +182,20 @@ public final class PageContext {
             guard let filled = resolver.fill(action, subject: subject, target: target) else { return }
             to = filled
         }
+        let dismiss = action.kind == "dismiss"
         var until: String?
-        if let u = action.until, !u.isEmpty {
+        if dismiss, let u = action.until, !u.isEmpty {
             guard let filled = resolver.fillUntil(action, subject: subject, target: target) else { return }
             until = filled
         }
-        guard to != nil || action.dismiss == true else { return }
+        guard to != nil || dismiss else { return }
         // Opening a path from an item with a match key zooms from that item.
-        if to != nil, action.dismiss != true, action.intent != "replace",
+        if to != nil, !dismiss, action.intent != "replace",
             let key = keys.blocks[subject] ?? keys.markup[subject]
         {
             hooks.move(moveSourceID(path: session.path, key: key))
         }
-        hooks.navigate(Nav(to: to, intent: action.intent, dismiss: action.dismiss, until: until), false)
+        hooks.navigate(Nav(to: to, intent: action.intent, dismiss: dismiss ? true : nil, until: until), false)
     }
 
     /// Opens the path of a query form with the user's values. A path on the

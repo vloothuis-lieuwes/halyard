@@ -13,6 +13,6 @@ defmodule Halyard.Bulk do
 
   @doc "Reports whether the action is a bulk action: block level, submit and many."
   @spec bulk?(Action.t()) :: boolean()
-  def bulk?(%Action{many: true, submit: true, scope: %{level: "block"}}), do: true
+  def bulk?(%Action{many: true, kind: "submit", scope: %{level: "block"}}), do: true
   def bulk?(%Action{}), do: false
 end

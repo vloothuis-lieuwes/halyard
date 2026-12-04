@@ -4,7 +4,8 @@ Version: 1 (`"halyardManifest": 1`). Status: draft. Used by core 2.0 and 2.1.
 Tools of v0.1.x do not read the `fallback` member (section 6).
 
 A manifest describes one vocabulary: its structs, block types, markup
-kinds, link kinds, lenses and decorations, and the props each one takes.
+kinds, link kinds, lenses, decorations and action kinds, and the props
+each one takes.
 Tools read manifests to build the catalog, to check that a page is well
 formed, to generate code, and to check that a new version of a vocabulary
 does not break its readers.
@@ -62,12 +63,15 @@ is the baseline vocabulary (core section 17).
 | `links` | no | Type name to link kind. |
 | `lenses` | no | Type name to lens. |
 | `decorations` | no | Type name to decoration (core section 20). |
+| `actions` | no | Type name to action kind (core 6.1.3). |
 
 ### 2.2 Types
 
-The keys of `blocks`, `markup`, `links`, `lenses` and `decorations` are
-type names in canonical form, such as `card@1` (core 2.1). A name MUST
-appear once in a manifest, across all five maps.
+The keys of `blocks`, `markup`, `links`, `lenses`, `decorations` and
+`actions` are type names in canonical form, such as `card@1` (core 2.1). A
+name MUST appear once in a manifest, across all six maps. The name part of
+a type name MUST NOT be a core action kind (`open`, `submit`, `dismiss`)
+or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
 
 | Member | Meaning |
 |---|---|
@@ -79,7 +83,10 @@ appear once in a manifest, across all five maps.
 | `fallback` | Block types, markup kinds and link kinds only. How the type becomes an older type (section 6). |
 
 A lens's `props` are the page's `props` (core section 2). A decoration's
-`props` are the `props` of each entry in `decor` (core section 20.1).
+`props` are the `props` of each entry in `decor` (core section 20.1). An
+action kind's `props` are the `props` of each action of that kind (core
+6.1.3). The `doc` of an action kind MUST say what the kind does and what
+data, if any, leaves the client.
 
 #### 2.2.1 appliesTo
 
@@ -237,7 +244,10 @@ still read the raw props.
 A server MAY check every page it sends against its manifests and the
 request's caps, for development and tests. Then these are errors: a type
 outside the caps and the baseline, a type not in the catalog, a prop that
-is not declared, and any decoding problem. The same holds for each
+is not declared, and any decoding problem. For actions, these are errors
+too: a missing or unknown `kind`, a member that does not belong to the
+action's kind (core 6.1), an action of kind `open` without `to`, and a
+gesture action of a kind other than `open` or `submit`. The same holds for each
 decoration, and a decoration on an item it does not apply to is an error
 too. A server MUST NOT send the list of errors to the client. It logs them
 and answers a generic error.
@@ -262,6 +272,7 @@ Docs never break: changes to `doc` are not findings.
 | Core to optional (the member gains a default) | ok |
 | Change the types a lens lists | ok |
 | Add a decoration or a new major version of a decoration | ok |
+| Add an action kind or a new major version of an action kind | ok |
 | Widen a decoration's `appliesTo`: add a target, or remove `appliesTo` | ok |
 | Add, change or remove `fallback` | ok |
 | Remove an optional member without reserving its name | breaking |
@@ -275,13 +286,15 @@ Docs never break: changes to `doc` are not findings.
 | Optional to core | breaking |
 | Remove a type | breaking |
 | Remove a decoration version | breaking |
+| Remove an action kind version | breaking |
 | Narrow a decoration's `appliesTo`: remove a target, or add `appliesTo` where it was absent | breaking |
 | Remove a struct | breaking |
 | Use a reserved name as a member | breaking |
 | Remove a name from `reserved` | breaking |
 | Change the vocabulary name or the manifest format version | breaking |
 
-A decoration's props follow the same rules as any type's members. A
+A decoration's props, and an action kind's props, follow the same rules as
+any type's members. A
 target that is removed from `appliesTo` does not narrow it when a category
 that is still listed covers it, such as `lane@1` replaced by `markup`.
 

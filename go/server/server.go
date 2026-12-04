@@ -297,6 +297,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	out.Frame = halyard.FitFrame(out.Frame, caps)
 	if !caps.Has(halyard.NavCap) {
 		out = halyard.NavFallbackOutcome(out)
 	}
@@ -316,8 +317,8 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 
 // build gets a page from the provider, applies the type fallback
 // (spec/manifest.md 6) and then the caps fallback: it leaves out what the
-// caps do not allow, such as navigation (spec 10.1), side (10.2), bulk
-// actions (6.8) and file inputs (6.5.2).
+// caps do not allow, such as vocabulary action kinds (18.3), navigation
+// (10.1), side (10.2), bulk actions (6.8) and file inputs (6.5.2).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {
@@ -326,6 +327,7 @@ func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*
 	if p, err = h.fb.Page(ctx, caps, p); err != nil {
 		return p, err
 	}
+	p = halyard.FitKinds(p, caps)
 	return halyard.CapsFallbackPage(p, caps), nil
 }
 
@@ -585,7 +587,7 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		}
 	}
 	for _, a := range candidates {
-		if a.ID == s.Action && a.Submit {
+		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
 			return a, nil
 		}
 	}

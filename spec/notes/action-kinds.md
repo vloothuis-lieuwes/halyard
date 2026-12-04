@@ -1,7 +1,7 @@
 # Action kinds
 
-Status: draft after one design review (see the end). Target: core 2.0,
-which is still a draft. Breaking for libraries v0.1.x.
+Status: implemented in core 2.0 (draft), libraries v0.2.0. One design
+review (see the end). Breaking for libraries v0.1.x.
 
 ## Problem
 

@@ -53,17 +53,17 @@ def M(id, *children):
 
 
 ACTIONS = [
-    {"id": "new", "label": "New", "scope": {"level": "page"}, "submit": True},
-    {"id": "needs-subject", "label": "Mine", "scope": {"level": "page"}, "to": "/item/{subject}"},
-    {"id": "open", "label": "Open", "scope": {"level": "block"}, "to": "/item/{id}"},
-    {"id": "start", "label": "Start", "scope": {"level": "block", "target": {"type": "entry"}}, "submit": True, "touches": ["status"]},
-    {"id": "archive", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-    {"id": "add-here", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section"}}, "submit": True},
-    {"id": "clear", "label": "Clear", "scope": {"level": "markup", "target": "lane:done"}, "submit": True},
-    {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
-    {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
-    {"id": "odd", "label": "Odd", "scope": {"level": "block", "target": {"color": "red"}}},
-    {"id": "doing-only", "label": "Doing only", "scope": {"level": "block", "target": {"parent": "lane:doing"}}, "to": "/x/{id}"},
+    {"id": "new", "kind": "submit", "label": "New", "scope": {"level": "page"}, "submit": True},
+    {"id": "needs-subject", "kind": "open", "label": "Mine", "scope": {"level": "page"}, "to": "/item/{subject}"},
+    {"id": "open", "kind": "open", "label": "Open", "scope": {"level": "block"}, "to": "/item/{id}"},
+    {"id": "start", "kind": "submit", "label": "Start", "scope": {"level": "block", "target": {"type": "entry"}}, "submit": True, "touches": ["status"]},
+    {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True},
+    {"id": "add-here", "kind": "submit", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section"}}, "submit": True},
+    {"id": "clear", "kind": "submit", "label": "Clear", "scope": {"level": "markup", "target": "lane:done"}, "submit": True},
+    {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
+    {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
+    {"id": "odd", "kind": "open", "label": "Odd", "to": "/odd", "scope": {"level": "block", "target": {"color": "red"}}},
+    {"id": "doing-only", "kind": "open", "label": "Doing only", "scope": {"level": "block", "target": {"parent": "lane:doing"}}, "to": "/x/{id}"},
 ]
 CLASSES = {
     "c1": {"actions": ["start"], "edit": ["priority"], "drop": ["lane:doing", "lane:done"]},
@@ -137,7 +137,7 @@ def validate_vectors():
         invalid("duplicate block", "duplicate_id", [A, copy.deepcopy(A)], []),
         invalid("markup reuses block id", "duplicate_id", [A], [lane("A", "x", "A")]),
         invalid("duplicate action", "duplicate_id", [A], [], [
-            {"id": "x", "label": "x", "scope": {"level": "page"}}, {"id": "x", "label": "y", "scope": {"level": "page"}}]),
+            {"id": "x", "kind": "submit", "label": "x", "scope": {"level": "page"}}, {"id": "x", "kind": "submit", "label": "y", "scope": {"level": "page"}}]),
         invalid("unknown start", "unknown_block", [A], [lane("l", "L", "Z")]),
         invalid("unknown at", "unknown_block", [A], [lane("l", "L", at="Z")]),
         invalid("unknown parent", "unknown_parent", [A], [lane("l", "L", "A", parent="nope")]),
@@ -210,8 +210,8 @@ def actions_vectors():
     p["classes"] = CLASSES
     q = lambda op, expect, **kw: dict({"op": op, "page": p, "expect": expect}, **kw)
     future = copy.deepcopy(p)
-    future["actions"].append({"id": "hover", "label": "Hover", "scope": {"level": "hover"}})
-    future["actions"].append({"id": "pinch", "label": "Pinch", "scope": {"level": "gesture", "gesture": "pinch"}})
+    future["actions"].append({"id": "hover", "kind": "submit", "label": "Hover", "scope": {"level": "hover"}})
+    future["actions"].append({"id": "pinch", "kind": "submit", "label": "Pinch", "scope": {"level": "gesture", "gesture": "pinch"}})
     write("actions", {"name": "actions", "description": "Which actions apply where (spec 6.2 to 6.4).", "cases": [
         dict(q("page_actions", ["new"]), name="page: unfillable subject hides the action"),
         dict(q("markup_actions", ["add-here"], id="lane:todo"), name="markup selector"),
@@ -228,7 +228,75 @@ def actions_vectors():
         {"name": "unknown level at page level", "op": "page_actions", "page": future, "expect": ["new"]},
         dict(q("preconditions", {"status": "s1"}, id="A", action="move"), name="preconditions from touches"),
         dict(q("preconditions", {}, id="B", action="move"), name="no tokens, no preconditions"),
-    ]})
+    ] + kind_vectors()})
+
+
+DEVICE = {
+    "halyardManifest": 1,
+    "vocabulary": "device",
+    "doc": "Client-local actions for the vectors.",
+    "actions": {
+        "permission@1": {"doc": "Asks the OS for a permission. Nothing leaves the client.", "props": {
+            "permission": {"type": "enum", "values": ["notifications", "camera"], "role": "core", "doc": "Which permission."},
+        }},
+        "settings@1": {"doc": "Opens the device settings for this app. Nothing leaves the client."},
+    },
+}
+
+
+def kind_vectors():
+    """Action kinds (spec 6.1). The client runs the vocabulary kinds in its
+    caps whose manifest it has."""
+    a = card("A", "Alpha", "c1", v={"status": "s1"})
+    n = card("N", "None")
+    p = page("/k", [a, n], [lane("lane:x", "X", "A", "N")], subject="S1")
+    p["classes"] = {"c1": {"drop": ["*"], "actions": ["drag-local"]}}
+    act = lambda id, kind=None, level="page", **kw: dict(
+        {"id": id}, **({"kind": kind} if kind is not None else {}), label=id, scope=dict({"level": level}, **kw.pop("scope", {})), **kw)
+    p["actions"] = [
+        act("go", "open", to="/go"),
+        act("teleport", "teleport"),
+        act("bare-word", "permission", props={"permission": "camera"}),
+        act("no-kind", to="/nowhere"),
+        act("bad-kind", "Not A Kind", to="/bad"),
+        act("legacy", submit=True),
+        act("notify", "permission@1", props={"permission": "notifications"}),
+        act("settings", "settings@1"),
+        act("broken", "permission@1", props={"permission": "location"}),
+        act("missing", "permission@1"),
+        act("other-vocab", "share@1"),
+        act("open-no-to", "open"),
+        act("submit-to", "submit", submit=True, to="/x/{id}"),
+        act("open-until", "open", to="/o", until="/u/{target}"),
+        act("open-legacy", "open", submit=True, to="/item/{id}", level="block"),
+        act("block-local", "settings@1", level="block"),
+        act("block-submit", "submit", submit=True, level="block", touches=["status"]),
+        act("block-open", "open", to="/o/{id}", level="block", touches=["status"], optimistic="set"),
+        act("field-open", "open", level="field", to="/f/{id}", scope={"field": "due"}),
+        act("field-local", "settings@1", level="field", scope={"field": "due"}),
+        act("drop-local", "settings@1", level="gesture", scope={"gesture": "drop"}),
+        act("drop-open", "open", level="gesture", to="/m/{id}/{target}", scope={"gesture": "drop"}),
+        act("drag-local", "settings@1", level="gesture", scope={"gesture": "drag"}),
+        act("drop-dismiss", "dismiss", level="gesture", scope={"gesture": "drop"}),
+    ]
+    caps = "permission@1,settings@1"
+    c = lambda name, op, expect, caps=caps, manifests=True, **kw: dict(
+        {"name": name, "op": op, "page": p, "caps": caps}, **({"manifests": [DEVICE]} if manifests else {}), **kw, expect=expect)
+    return [
+        c("kinds: page actions by kind", "page_actions", ["go", "notify", "settings", "submit-to", "open-until"]),
+        c("kinds: vocabulary kinds not in caps are not offered", "page_actions", ["go", "submit-to", "open-until"], caps=""),
+        c("kinds: vocabulary kinds without their manifest are not offered", "page_actions", ["go", "submit-to", "open-until"], manifests=False),
+        c("kinds: block actions; gestures only of kind open or submit", "block_actions",
+          ["open-legacy", "block-local", "block-open", "drop-open"], id="A"),
+        c("kinds: a drop of kind open needs a class", "block_actions", ["open-legacy", "block-local", "block-open"], id="N"),
+        c("kinds: preconditions of a submit", "preconditions", {"status": "s1"}, id="A", action="block-submit"),
+        c("kinds: touches on another kind are ignored", "preconditions", {}, id="A", action="block-open"),
+        c("kinds: drop targets of an open drop", "drop_targets", ["lane:x"], id="A", action="drop-open"),
+        c("kinds: no drop targets without a class", "drop_targets", [], id="N", action="drop-open"),
+        c("kinds: no drop targets for a vocabulary kind", "drop_targets", [], id="A", action="drop-local"),
+        c("kinds: field actions of kind open and vocabulary kinds need no class", "field_actions",
+          ["field-open", "field-local"], id="N", field="due"),
+    ]
 
 
 def fill_vectors():
@@ -238,14 +306,14 @@ def fill_vectors():
     done["props"] = {"code": "Done"}
     p = page("/item/TKT 1", [a], [done], subject="TKT 1/ü")
     p["actions"] = [
-        {"id": "open", "label": "o", "scope": {"level": "block"}, "to": "/item/{id}"},
-        {"id": "subj", "label": "s", "scope": {"level": "page"}, "to": "/item/{subject}"},
-        {"id": "tgt", "label": "t", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/move/{id}/{target}"},
-        {"id": "prop", "label": "p", "scope": {"level": "block"}, "to": "/by/{props.code}"},
-        {"id": "unknown", "label": "u", "scope": {"level": "block"}, "to": "/u/{nope}"},
-        {"id": "back", "label": "b", "scope": {"level": "page"}, "dismiss": True, "until": "/item/{subject}"},
-        {"id": "lost", "label": "l", "scope": {"level": "page"}, "dismiss": True, "until": "/x/{target}"},
-        {"id": "up", "label": "u", "scope": {"level": "block"}, "dismiss": True, "until": "/by/{props.code}"},
+        {"id": "open", "kind": "open", "label": "o", "scope": {"level": "block"}, "to": "/item/{id}"},
+        {"id": "subj", "kind": "open", "label": "s", "scope": {"level": "page"}, "to": "/item/{subject}"},
+        {"id": "tgt", "kind": "open", "label": "t", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/move/{id}/{target}"},
+        {"id": "prop", "kind": "open", "label": "p", "scope": {"level": "block"}, "to": "/by/{props.code}"},
+        {"id": "unknown", "kind": "open", "label": "u", "scope": {"level": "block"}, "to": "/u/{nope}"},
+        {"id": "back", "kind": "dismiss", "label": "b", "scope": {"level": "page"}, "until": "/item/{subject}"},
+        {"id": "lost", "kind": "dismiss", "label": "l", "scope": {"level": "page"}, "until": "/x/{target}"},
+        {"id": "up", "kind": "dismiss", "label": "u", "scope": {"level": "block"}, "until": "/by/{props.code}"},
     ]
     c = lambda name, action, expect, subject="", target="": {
         "name": name, "op": "fill", "page": p, "action": action, "subject": subject, "target": target, "expect": expect}
@@ -290,7 +358,7 @@ def frame_vectors():
     alpha_decor["decor"] = [{"name": "glow@1"}]
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
     hinted = page("/board", [card("Z", "Zed")], [], position="p9", actions=[
-        {"id": "order", "label": "Order", "scope": {"level": "page"}, "submit": True, "form": [
+        {"id": "order", "kind": "submit", "label": "Order", "scope": {"level": "page"}, "submit": True, "form": [
             {"name": "qty", "label": "Quantity", "type": "number", "min": 0, "max": 99, "step": 0.5},
             {"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
              "pattern": "[A-Z]{3}[0-9]*"},
@@ -527,11 +595,12 @@ def op_page():
         {"field": "flag", "label": "Flag", "value": "false"},
     ]
     p["actions"] = [
-        {"id": "move", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move"},
-        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
-        {"id": "edit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
-        {"id": "span", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
-        {"id": "plain", "label": "Plain", "scope": {"level": "block"}, "submit": True},
+        {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move"},
+        {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
+        {"id": "edit", "kind": "submit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
+        {"id": "span", "kind": "submit", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
+        {"id": "plain", "kind": "submit", "label": "Plain", "scope": {"level": "block"}, "submit": True},
+        {"id": "look", "kind": "open", "label": "Look", "scope": {"level": "block"}, "to": "/look", "optimistic": "set"},
     ]
     p["classes"] = {"c1": {"actions": ["edit", "span", "plain"], "edit": ["priority"], "drop": ["*"]}, "c2": {"drop": ["*"]}}
     return p
@@ -561,6 +630,7 @@ def pending_vectors():
           with_fields(p, "A", priority="low", effort="3", flag="true")),
         o("unknown kind is not optimistic", sub("span", "A", values={"start": "2026-12-01"}), None),
         o("no kind is not optimistic", sub("plain", "A"), None),
+        o("optimistic on another action kind is ignored", sub("look", "A", values={"priority": "low"}), None),
         o("unknown target is not optimistic", sub("move", "A", target="lane:nope"), None),
         o("unknown action is not optimistic", sub("nope", "A"), None),
         {"name": "pending changes apply in order", "op": "display", "page": p, "pending": [move_b, move_a],
@@ -662,6 +732,11 @@ def decode_vectors():
         d("decoration", {"tone": "loud"}, ok({"tone": "neutral"}, [{"path": "/tone", "code": "value"}]),
           type="glow@1", kind="decoration"),
         d("decoration with the wrong kind", {}, None, type="glow@1", kind="block"),
+        dict(d("action kind", {"permission": "camera"}, ok({"permission": "camera"}), type="permission@1", kind="action",
+               manifests=False), manifests=[DEVICE]),
+        dict(d("action kind with a bad core prop", {"permission": "location"},
+               ok({}, [{"path": "/permission", "code": "value"}], False), type="permission@1", kind="action",
+               manifests=False), manifests=[DEVICE]),
     ]})
 
 
@@ -809,7 +884,12 @@ def fallback_vectors():
             num("N5", 123456789012, "open {due} : 123456789012 pts, done false"),
             num("N6", 1e-6, "open {due} : 0.000001 pts, done false")]
     ab = [{"id": "A", "type": "entry@1"}, {"id": "B", "type": "entry@1"}]
-    sel = lambda id, target, **kw: dict({"id": id, "label": id, "scope": {"level": "block", "target": target}}, **kw)
+    def sel(id, target, kind=None, **kw):
+        kind = kind or ("open" if "to" in kw else "submit")
+        a = dict({"id": id, "kind": kind, "label": id, "scope": {"level": "block", "target": target}}, **kw)
+        if kind == "submit":
+            a["submit"] = True
+        return a
     write("fallback", {"name": "fallback", "description": "Type fallback on a server (manifest.md 6).", "cases": [
         c("renderable types are kept", "task@2", [t1, entry]),
         c("one step to an older version", "task@1,glow@1", [t1, entry], [t1_v1, entry]),
@@ -872,11 +952,11 @@ def fallback_vectors():
           [{"id": "T2", "type": "task@2", "props": {"slug": "s", "due": "d"}}],
           [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": "s"}}],
           actions=[sel("a1", {"type": "task@2"}, to="/t/{props.slug}"),
-                   sel("a2", {"type": "task@2"}, to="/t/{id}/{props.due}", until="/u/{props.due}"),
-                   {"id": "a3", "label": "a3", "scope": {"level": "page"}, "to": "/p/{props.due}"}],
+                   sel("a2", {"type": "task@2"}, "dismiss", to="/t/{id}/{props.due}", until="/u/{props.due}"),
+                   {"id": "a3", "kind": "open", "label": "a3", "scope": {"level": "page"}, "to": "/p/{props.due}"}],
           expect_actions=[sel("a1", {"type": "task@1"}, to="/t/{props.slug}"),
-                          sel("a2", {"type": "task@1"}, to="/t/{id}/{unmatched}", until="/u/{unmatched}"),
-                          {"id": "a3", "label": "a3", "scope": {"level": "page"}, "to": "/p/{unmatched}"}]),
+                          sel("a2", {"type": "task@1"}, "dismiss", to="/t/{id}/{unmatched}", until="/u/{unmatched}"),
+                          {"id": "a3", "kind": "open", "label": "a3", "scope": {"level": "page"}, "to": "/p/{unmatched}"}]),
     ]})
 
 
@@ -917,7 +997,7 @@ def set_vectors():
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
     ], [])
     demo_page["actions"] = [
-        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
+        {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
     ]
     demo_page["classes"] = {"c": {"edit": ["priority"]}}
 
@@ -999,11 +1079,12 @@ def nav_vectors():
         fo("dismiss with to keeps to", st(dismiss=True, until="/p", to="/t/1", intent="replace"), st(to="/t/1")),
         fo("dismiss alone is removed", st(dismiss=True), st()),
         fo("no navigation is unchanged", st(to="/x", focus="A"), st(to="/x", focus="A")),
-        fa("done with until opens until", act(dismiss=True, until="/p/{subject}"), act(to="/p/{subject}")),
-        fa("done without until is left out", act(dismiss=True), None),
-        fa("a submit loses its navigation", act(submit=True, dismiss=True, until="/p"), act(submit=True)),
-        fa("intent is removed", act(to="/t", intent="task"), act(to="/t")),
-        fa("plain action is unchanged", act(to="/t"), act(to="/t")),
+        fa("done with until opens until", act(kind="dismiss", until="/p/{subject}"), act(kind="open", to="/p/{subject}")),
+        fa("dismiss then open opens to", act(kind="dismiss", until="/p", to="/t/1", intent="task"), act(kind="open", to="/t/1")),
+        fa("done without until is left out", act(kind="dismiss"), None),
+        fa("intent is removed", act(kind="open", to="/t", intent="task"), act(kind="open", to="/t")),
+        fa("plain action is unchanged", act(kind="open", to="/t"), act(kind="open", to="/t")),
+        fa("a submit is unchanged", act(kind="submit", submit=True), act(kind="submit", submit=True)),
     ]})
 
 
@@ -1046,7 +1127,7 @@ def query_vectors():
     a = card("A", "Alpha", "c")
     x = lane("lane:x", "X", "A")
     t = lambda name, type="text", **kw: dict({"name": name, "label": name, "type": type}, **kw)
-    nav = lambda id, to, form, level="page": {"id": id, "label": id, "scope": {"level": level}, "to": to, "form": form}
+    nav = lambda id, to, form, level="page": {"id": id, "kind": "open", "label": id, "scope": {"level": level}, "to": to, "form": form}
     p = page("/search", [a], [x])
     p["classes"] = {"c": {"drop": ["lane:x"], "actions": ["dragq"]}}
     p["actions"] = [
@@ -1066,15 +1147,15 @@ def query_vectors():
         nav("prefilled", "/p", [t("q", value="x"), t("tags", "multichoice", value=["a", "b"]), t("on", "boolean", value=True)]),
         nav("odd", "/o", [t("a b")]),
         nav("long", "/s", [t("q")]),
-        {"id": "drag", "label": "drag", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/m/{id}/{target}", "form": [t("q")]},
-        {"id": "new", "label": "new", "scope": {"level": "page"}, "submit": True, "to": "/n", "form": [t("q")]},
-        {"id": "plain", "label": "plain", "scope": {"level": "page"}, "to": "/plain"},
-        {"id": "dragq", "label": "dragq", "scope": {"level": "gesture", "gesture": "drag"}, "to": "/d", "form": [t("q")]},
+        {"id": "drag", "kind": "open", "label": "drag", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/m/{id}/{target}", "form": [t("q")]},
+        {"id": "new", "kind": "submit", "label": "new", "scope": {"level": "page"}, "submit": True, "to": "/n", "form": [t("q")]},
+        {"id": "plain", "kind": "open", "label": "plain", "scope": {"level": "page"}, "to": "/plain"},
+        {"id": "dragq", "kind": "open", "label": "dragq", "scope": {"level": "gesture", "gesture": "drag"}, "to": "/d", "form": [t("q")]},
         nav("reqmulti", "/rm", [t("s", "multichoice", required=True)]),
         nav("reqlong", "/rl", [t("q", required=True), t("z")]),
         nav("qmark", "/s?", [t("q")]),
         nav("uni", "/é", [t("q")]),
-        {"id": "fieldq", "label": "fieldq", "scope": {"level": "field", "field": "priority"}, "to": "/f/{id}", "form": [t("q")]},
+        {"id": "fieldq", "kind": "open", "label": "fieldq", "scope": {"level": "field", "field": "priority"}, "to": "/f/{id}", "form": [t("q")]},
         nav("markq", "/m/{id}", [t("q")], level="markup"),
         nav("oddname", "/on", [t("a&b=c?d#e/f%g")]),
         nav("lsep", "/ls", [t("x\u2028y")]),
@@ -1212,20 +1293,20 @@ def check_vectors():
     blocks = [card("A", "Alpha", "c1"), card("B", "Beta", "c1"), card("C", "Gamma", "c2")]
     p = page("/list", blocks, [lane("lane:all", "All", "A", "C")])
     p["actions"] = [
-        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
-        {"id": "archive", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-        {"id": "tag", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True,
+        {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True},
+        {"id": "tag", "kind": "submit", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True,
          "form": [{"name": "tag", "label": "Tag", "type": "text"}]},
-        {"id": "peek", "label": "Peek", "scope": {"level": "block"}, "to": "/item/{id}", "many": True},
-        {"id": "export", "label": "Export", "scope": {"level": "page"}, "submit": True, "many": True},
-        {"id": "prio", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "many": True},
+        {"id": "peek", "kind": "open", "label": "Peek", "scope": {"level": "block"}, "to": "/item/{id}", "many": True},
+        {"id": "export", "kind": "submit", "label": "Export", "scope": {"level": "page"}, "submit": True, "many": True},
+        {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "many": True},
     ]
     p["classes"] = {"c1": {"actions": ["close", "archive", "tag"], "edit": ["priority"]}, "c2": {"actions": ["archive"]}}
     big = page("/big", [card("b%d" % i, "B%d" % i, "c1") for i in range(500)], [])
     big["actions"] = p["actions"][:1]
     big["classes"] = {"c1": {"actions": ["close"]}}
     opt = page("/list", [card("A", "Alpha", "c1", [("status", "Status", "open")])], [])
-    opt["actions"] = [{"id": "done", "label": "Done", "scope": {"level": "block"}, "submit": True, "many": True, "optimistic": "set"}]
+    opt["actions"] = [{"id": "done", "kind": "submit", "label": "Done", "scope": {"level": "block"}, "submit": True, "many": True, "optimistic": "set"}]
     opt["classes"] = {"c1": {"actions": ["done"]}}
     opt_done = copy.deepcopy(opt)
     opt_done["blocks"][0]["props"]["fields"][0]["value"] = "done"
@@ -1267,14 +1348,14 @@ def check_vectors():
 
 def caps_fallback_vectors():
     acts = [
-        {"id": "close", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
-        {"id": "single", "label": "Single", "scope": {"level": "block"}, "submit": True},
-        {"id": "attach", "label": "Attach", "scope": {"level": "page"}, "submit": True,
+        {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
+        {"id": "single", "kind": "submit", "label": "Single", "scope": {"level": "block"}, "submit": True},
+        {"id": "attach", "kind": "submit", "label": "Attach", "scope": {"level": "page"}, "submit": True,
          "form": [{"name": "note", "label": "Note", "type": "text"}, {"name": "file", "label": "File", "type": "file"}]},
-        {"id": "link", "label": "Link", "scope": {"level": "page"}, "submit": True,
+        {"id": "link", "kind": "submit", "label": "Link", "scope": {"level": "page"}, "submit": True,
          "form": [{"name": "to", "label": "Project", "type": "relation", "source": "/projects"},
                   {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
-        {"id": "new", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
+        {"id": "new", "kind": "open", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
     ]
     p = page("/list", [card("A", "Alpha")], [], side="/s/x/_side", actions=acts)
     def strip(side=False, many=False, upload=False, nav=False):

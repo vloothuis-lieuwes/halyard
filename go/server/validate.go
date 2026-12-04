@@ -13,11 +13,12 @@ import (
 // (spec/manifest.md 4.4). It returns one line per problem, for logs only:
 // a type outside the caps and the baseline, a type not in the catalog, an
 // undeclared prop, and any decoding problem. Decorations are checked the
-// same way, and also fail when they do not apply to their item. A query
-// form on a gesture, or one whose input name is already a query key in its
-// `to`, is reported too (spec 6.5.1), as are a side that breaks the path
-// rules (10.2), many on an action that is not a bulk action (6.8) and a
-// relation input with a bad source (6.5.2).
+// same way, and also fail when they do not apply to their item. Actions
+// are checked by kind (halyard.KindProblems), and actions of a vocabulary
+// kind like any type. A query form on a gesture, or one whose input name is
+// already a query key in its `to`, is reported too (spec 6.5.1), as are a
+// side that breaks the path rules (10.2), many on an action that is not a
+// bulk action (6.8) and a relation input with a bad source (6.5.2).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := halyard.Validate(p); err != nil {
@@ -38,8 +39,13 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 		out = append(out, "page: side breaks the path rules")
 	}
 	for i := range p.Actions {
-		out = append(out, checkQueryForm(&p.Actions[i])...)
-		out = append(out, checkInputs(&p.Actions[i])...)
+		a := &p.Actions[i]
+		out = append(out, halyard.KindProblems(a)...)
+		if halyard.IsVocabularyKind(a.Kind) {
+			out = append(out, checkItem(cat, caps, manifest.KindAction, "action "+a.ID, a.Kind, a.Props)...)
+		}
+		out = append(out, checkQueryForm(a)...)
+		out = append(out, checkInputs(a)...)
 	}
 	return out
 }

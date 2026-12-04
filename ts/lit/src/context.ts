@@ -152,7 +152,7 @@ export class PageContext {
 
   /** The URL a navigation action leads to, for a real link, or null when it has none or is not plain navigation. */
   actionHref(action: Action, subject: string): string | null {
-    if (action.submit || !action.to || isQueryForm(action) || action.dismiss) return null;
+    if (action.kind !== "open" || !action.to || isQueryForm(action)) return null;
     const to = this.resolver?.fill(action, subject);
     return to ? this.host.href(to) : null;
   }
@@ -250,12 +250,14 @@ export class PageContext {
       this.ask(action, action.form ?? [], { ...(subj ? { subject: subj } : {}), ...(target ? { target } : {}) });
       return;
     }
-    if (!action.submit) {
+    if (action.kind === "open" || action.kind === "dismiss") {
       const to = action.to ? r.fill(action, subj, target ?? "") : undefined;
       if (to === null) return;
       this.go(action, to, subj, target);
       return;
     }
+    // This client runs no vocabulary kinds, so the resolver offers no other kind.
+    if (action.kind !== "submit") return;
     if (action.scope.level === "gesture" && action.scope.gesture === "drop" && !target) {
       const markup = r.page.markup ?? [];
       const targets = r.dropTargets(action.id, subj).map((id) => {
@@ -287,14 +289,15 @@ export class PageContext {
     else this.ask(action, inputs, perf);
   }
 
-  /** Follows a navigation-only action to `to`, with its intent, dismiss and until (spec 6.1, 10.1). */
+  /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
   private go(action: Action, to: string | undefined, subject: string, target: string | undefined): void {
-    const until = action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
+    const dismiss = action.kind === "dismiss";
+    const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
     const n: Nav = {};
     if (to) n.to = to;
     if (action.intent) n.intent = action.intent;
-    if (action.dismiss === true) n.dismiss = true;
+    if (dismiss) n.dismiss = true;
     if (until) n.until = until;
     this.host.navigate(n, this.key);
   }

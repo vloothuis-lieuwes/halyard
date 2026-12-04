@@ -13,9 +13,10 @@ func TestCheckPage(t *testing.T) {
 	  "blocks": {"card@1": {"props": {"owner": {"type": "string", "role": "core"}}}},
 	  "lenses": {"board@1": {"props": {"n": {"type": "integer", "default": 0}}}},
 	  "decorations": {"glow@1": {"props": {"tone": {"type": "enum", "values": ["a", "b"], "default": "a"}}},
-	    "edge@1": {"appliesTo": ["markup"]}}}`))
+	    "edge@1": {"appliesTo": ["markup"]}},
+	  "actions": {"permission@1": {"doc": "Asks for a permission.", "props": {"permission": {"type": "string", "role": "core"}}}}}`))
 	cat := manifest.MustCatalog(m)
-	full, _ := manifest.NewCaps("card@1", "board@1", "glow@1", "edge@1")
+	full, _ := manifest.NewCaps("card@1", "board@1", "glow@1", "edge@1", "permission@1")
 	noGlow, _ := manifest.NewCaps("card@1")
 	decorated := func(ds ...halyard.Decoration) halyard.Block {
 		return halyard.Block{ID: "a", Type: "entry@1", Decor: ds}
@@ -49,20 +50,36 @@ func TestCheckPage(t *testing.T) {
 		{"markup decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{{ID: "a", Type: "entry@1"}},
 			Markup: []halyard.Markup{{ID: "s", Kind: "section@1", Start: "a", End: "a", Decor: []halyard.Decoration{{Name: "edge@1"}}}}}, ""},
 		{"lens props", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Lens: "board@1", Props: halyard.Props{"n": "x"}}, "prop /n: type"},
-		{"query form", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?view=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
-		{"query form reuses a key", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), `input "q" is already a query key`},
-		{"query form on a gesture", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "query form on a gesture"},
-		{"query form with #", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s#x", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "with # in to"},
-		{"query form without a name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Type: "text"}}}), "without a name"},
-		{"query form duplicate name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}, {Name: "q", Type: "text"}}}), `input "q" is used twice`},
-		{"query form wrong shape", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "on", Type: "boolean", Value: "true"}}}), `wrong shape for "boolean"`},
+		{"query form", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s?view=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
+		{"query form reuses a key", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), `input "q" is already a query key`},
+		{"query form on a gesture", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "query form on a gesture"},
+		{"query form with #", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s#x", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "with # in to"},
+		{"query form without a name", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Type: "text"}}}), "without a name"},
+		{"query form duplicate name", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}, {Name: "q", Type: "text"}}}), `input "q" is used twice`},
+		{"query form wrong shape", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "on", Type: "boolean", Value: "true"}}}), `wrong shape for "boolean"`},
+		{"submit ignores to", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), `to does not belong to kind "submit"`},
+		{"submit", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "page"}, Touches: []string{"x"}}), ""},
+		{"no kind", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}}), "no kind"},
+		{"unknown kind", full, acting(halyard.Action{ID: "s", Kind: "teleport", Scope: halyard.Scope{Level: "page"}}), `unknown kind "teleport"`},
+		{"open without to", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}}), "kind open without to"},
+		{"touches on open", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, To: "/x", Touches: []string{"a"}, Scope: halyard.Scope{Level: "page"}}), `touches does not belong to kind "open"`},
+		{"until on open", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, To: "/x", Until: "/y", Scope: halyard.Scope{Level: "page"}}), `until does not belong`},
+		{"dismiss", full, acting(halyard.Action{ID: "s", Kind: halyard.KindDismiss, Until: "/y", To: "/x", Intent: "task", Scope: halyard.Scope{Level: "page"}}), ""},
+		{"dismiss on a gesture", full, acting(halyard.Action{ID: "s", Kind: halyard.KindDismiss, Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}}), `a gesture of kind "dismiss"`},
+		{"vocabulary kind", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), ""},
+		{"vocabulary kind outside caps", noGlow, acting(halyard.Action{ID: "s", Kind: "permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `action "permission@1" is not in the caps`},
+		{"vocabulary kind bad props", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Scope: halyard.Scope{Level: "page"}}), "prop /permission: missing"},
+		{"vocabulary kind not in catalog", full, acting(halyard.Action{ID: "s", Kind: "share@1", Scope: halyard.Scope{Level: "page"}}), `action "share@1" is not in the catalog`},
+		{"vocabulary kind with key", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Key: "Enter", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), "key does not apply"},
+		{"vocabulary kind with to", full, acting(halyard.Action{ID: "s", Kind: "permission@1", To: "/x", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `to does not belong to kind "permission@1"`},
 		{"bad side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "//x"}, "side breaks"},
 		{"good side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "/_side"}, ""},
-		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Many: true}), "not a block-level submit"},
-		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
-		{"relation without source", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation"}}}), "a source a client ignores"},
-		{"relation source with q", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?q=x"}}}), "query key q"},
-		{"submit may reuse a key", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Submit: true, Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
+		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Many: true}), "not a block-level submit"},
+		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
+		{"relation without source", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation"}}}), "a source a client ignores"},
+		{"relation source with q", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?q=x"}}}), "query key q"},
+		{"many on a bulk action", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "block"}, Many: true}), ""},
+		{"many on an open action", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: "block"}, Many: true}), `many does not belong to kind "open"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -82,5 +99,24 @@ func TestCheckFrame(t *testing.T) {
 	}
 	if got := CheckFrame(cat, manifest.Caps{}, &halyard.Frame{Reload: true}); got != nil {
 		t.Fatalf("reload: %v", got)
+	}
+}
+
+func TestCheckResolvesOnlySubmits(t *testing.T) {
+	page := halyard.Scope{Level: halyard.LevelPage}
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Actions: []halyard.Action{
+		{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Scope: page},
+		{ID: "go", Kind: halyard.KindOpen, Label: "Go", Scope: page, To: "/go"},
+		{ID: "done", Kind: halyard.KindDismiss, Label: "Done", Scope: page},
+		{ID: "notify", Kind: "permission@1", Label: "Notify", Scope: page},
+		{ID: "legacy", Label: "Legacy", Scope: page},
+	}}
+	if a, prob := Check(p, &halyard.Submit{Path: "/p", Action: "save"}); prob != nil || a.ID != "save" {
+		t.Fatalf("save: %v %v", a, prob)
+	}
+	for _, id := range []string{"go", "done", "notify", "legacy"} {
+		if _, prob := Check(p, &halyard.Submit{Path: "/p", Action: id}); prob == nil || prob.Code != halyard.CodeUnknownAction {
+			t.Fatalf("%s: want unknown_action, got %v", id, prob)
+		}
 	}
 }

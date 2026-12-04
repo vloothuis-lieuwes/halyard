@@ -30,6 +30,9 @@ defmodule Halyard.Manifest.Validator do
     end
   end
 
+  # Core action kinds and reserved cap names (spec 6.1.1, 18.2).
+  @reserved ~w(open submit dismiss edit nav side many upload)
+
   def errors(%Manifest{} = m) do
     for p <- problems(m), do: "manifest #{m.vocabulary}: #{p.where}: #{p.message}"
   end
@@ -104,6 +107,15 @@ defmodule Halyard.Manifest.Validator do
             "type name must be name@major",
             "Write it as #{inspect(major_hint(name))}."
           )
+
+    errs =
+      case TypeName.parse(name) do
+        {:ok, {base, _}} when base in @reserved ->
+          fail(errs, m, where, "the name #{inspect(base)} is reserved by the core")
+
+        _ ->
+          errs
+      end
 
     errs =
       case Map.fetch(seen, name) do
