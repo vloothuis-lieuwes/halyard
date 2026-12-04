@@ -94,6 +94,9 @@ app.server = "/halyard";
   that returns the outcome, pending state, the selection, the bulk choice,
   `link` and `href` for real links, the current path, `files` and `asset`.
   It never gets the client, the session or the token.
+- A layout (`Renderers.layout`) may draw a page that no lens draws, such
+  as a tabbed page; it returns null to leave the page to the next layout
+  and finally to the list.
 - A lens may have a shape check; a page it cannot draw uses the list
   (vocabulary 6). A lens may claim page actions it draws itself, such as
   a composer; the header and the filter bar leave those out.

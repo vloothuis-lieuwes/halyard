@@ -218,6 +218,9 @@ export class LensItem<P> {
 
 type Draw<T> = (x: T, host: Host) => View | null;
 
+/** A layout for pages no lens draws. See {@link Renderers.layout}. */
+export type Layout = (page: Page, root: TreeNode, host: Host, list: (root: TreeNode) => View) => View | null;
+
 /** Options of {@link Renderers.lens}. */
 export interface LensOptions<P> {
   /** Whether the lens can draw this page's shape. When it cannot, the page uses the list layout (vocabulary 6). */
@@ -255,6 +258,8 @@ export class Renderers {
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
+  /** @internal Layouts tried, in order, for a page no lens draws. */
+  readonly layouts: Layout[] = [];
 
   constructor() {
     this.views.block.set("entry@1", (b, host) => host.generic(b));
@@ -334,6 +339,16 @@ export class Renderers {
       const r = decode(props);
       return r.ok ? wrap(content, r.value) : content;
     });
+    return this;
+  }
+
+  /**
+   * Adds a layout for pages that no registered lens draws, such as tabbed
+   * pages. It returns null to leave the page to the next layout, and in the
+   * end to the list. `list(root)` draws the list layout of a subtree.
+   */
+  layout(fn: Layout): this {
+    this.layouts.push(fn);
     return this;
   }
 

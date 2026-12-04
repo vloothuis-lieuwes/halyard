@@ -536,6 +536,14 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
       }
     }
   }
+  for (const layout of ctx.renderers.layouts) {
+    try {
+      const v = layout(page, r.root, hostFor(ctx), (root) => listLayout(ctx, page, root));
+      if (v !== null) return v;
+    } catch (e) {
+      console.warn(`halyard: layout failed: ${errorName(e)}`);
+    }
+  }
   return listLayout(ctx, page, r.root);
 }
 
