@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyFallback,
   applyFrame,
   Catalog,
   canonical,
@@ -10,6 +11,7 @@ import {
   diff,
   diffEdit,
   display,
+  FallbackError,
   flatten,
   optimistic,
   optimisticMove,
@@ -18,6 +20,12 @@ import {
   navigate,
   navFallbackAction,
   navFallbackOutcome,
+  capsFallbackPage,
+  capsFallbackShell,
+  check,
+  relationPath,
+  sideNavigate,
+  sidePath,
   parseQuery,
   refreshPreconditions,
   Resolver,
@@ -135,6 +143,32 @@ function run(c: VectorCase): unknown {
       return navFallbackOutcome(c.item as Outcome);
     case "nav_fallback_action":
       return navFallbackAction(c.item as Action);
+    case "side_path":
+      return sidePath(c.page, c.shell);
+    case "side_navigate":
+      return sideNavigate(c.stack!, c.nav!);
+    case "caps_fallback":
+      return capsFallbackPage(c.page, parseCaps(c.caps!)!);
+    case "caps_fallback_shell":
+      return capsFallbackShell(c.shell!, parseCaps(c.caps!)!);
+    case "relation_path":
+      return relationPath(c.source, c.text!);
+    case "check": {
+      const res = check(c.page, c.submit!);
+      if (res.action) return { action: res.action.id };
+      const { detail: _d, ...p } = res.problem!;
+      return p;
+    }
+    case "fallback": {
+      const caps = parseCaps(c.caps ?? "");
+      if (!caps) throw new Error(`bad caps ${c.caps}`);
+      try {
+        return applyFallback(new Catalog(c.manifests), caps, c.page, { strict: c.strict ?? false });
+      } catch (e) {
+        if (e instanceof FallbackError) return "error";
+        throw e;
+      }
+    }
     default:
       throw new Error(`unknown op ${c.op}`);
   }

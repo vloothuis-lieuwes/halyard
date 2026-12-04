@@ -56,6 +56,12 @@ func TestCheckPage(t *testing.T) {
 		{"query form without a name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Type: "text"}}}), "without a name"},
 		{"query form duplicate name", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}, {Name: "q", Type: "text"}}}), `input "q" is used twice`},
 		{"query form wrong shape", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s", Form: []halyard.Input{{Name: "on", Type: "boolean", Value: "true"}}}), `wrong shape for "boolean"`},
+		{"bad side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "//x"}, "side breaks"},
+		{"good side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "/_side"}, ""},
+		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Many: true}), "not a block-level submit"},
+		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
+		{"relation without source", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation"}}}), "a source a client ignores"},
+		{"relation source with q", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Submit: true, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?q=x"}}}), "query key q"},
 		{"submit may reuse a key", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Submit: true, Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
 	}
 	for _, tc := range cases {

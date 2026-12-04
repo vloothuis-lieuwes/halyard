@@ -82,6 +82,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `actions` | no | Actions on this page. |
 | `classes` | no | Class id to class. |
 | `warnings` | no | Problems the user should see (section 8). |
+| `side` | no | A path: the page the client shows beside this one, such as a sidebar (10.2). |
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
@@ -252,6 +253,7 @@ A link whose end is not on the page is ignored. A link has no decorations.
 | `intent` | no | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `dismiss` | no | `true`: the action dismisses the current screen (10.1). |
 | `until` | no | With `dismiss`: the path to go back to (10.1). |
+| `many` | no | `true`: the action may be submitted for several blocks at once (6.8). |
 | `props` | no | Vocabulary data, such as how a drag maps to form values. Free-form: no manifest declares it. The core does not interpret it. |
 
 An action with `submit: true` is sent as a submit (section 7). An action
@@ -353,8 +355,8 @@ client therefore loses no capability.
 ```
 
 `type` is `text`, `longtext`, `choice`, `multichoice`, `date`, `number` or
-`boolean`. A client that does not know a type uses `text`. `value` is the
-initial value. The client sends the values as `values` in the submit, or
+`boolean`, and since core 2.1 also `relation` and `file` (6.5.2). A client
+that does not know a type uses `text`. `value` is the initial value. The client sends the values as `values` in the submit, or
 as the query of a query form (6.5.1).
 
 ### 6.5.1 Query forms
@@ -462,6 +464,46 @@ evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
 `pattern` block its interface: it SHOULD match with a linear-time engine or
 a time limit, and otherwise ignores the pattern.
 
+### 6.5.2 Relation, file and Markdown inputs
+
+Core 2.1 adds two input types and one hint:
+
+| Field | Meaning |
+|---|---|
+| `type: "relation"` | The value is the id of a block on another page, such as the project a ticket belongs to. |
+| `source` | For `relation`: the path of the page that lists the choices. |
+| `type: "file"` | The value is an upload id (11.1). |
+| `format` | For `longtext`: the kind of text. `markdown` is the only format the core defines. |
+
+**Relation.** The client asks the user for some text and fetches the page
+at `source` with that text as query `q`. It builds the path as for a query
+form (6.5.1) with one `text` input named `q`, so empty text adds no query.
+It offers the blocks of the fetched page as choices: the block id is the
+value, and the block label (default the id) is the text shown. `choices`
+MAY hold the current value with its label, so the client can show it
+before it fetches. The client treats the input as `text` when `source` is
+absent, breaks the path rules of 10.1 or contains `#`, or when the built
+path is longer than 2048 bytes. A client that does not know `relation` uses
+`text` too. A server MUST NOT use a `source` that already has the query key
+`q`.
+
+The source page is an ordinary page. The server builds it for the user, so
+it lists only blocks the user may see. The server checks the submitted id
+like any other value (15).
+
+**File.** The client lets the user pick a file, uploads it (11.1) and sends
+the upload id as the value. A `file` input has no initial `value`. A query
+form with a `file` input is not offered. A client that uploads lists
+`upload@1` in its caps (18.2). A server sends an action with a `file` input
+only when the caps hold `upload@1`. Without it, the server leaves the
+action out, because `text` cannot stand in for a file.
+
+**Markdown.** `format: "markdown"` says the text of a `longtext` input is
+Markdown. The client MAY offer a Markdown editor or a preview. A client
+ignores a format it does not know, and any format on another type: the
+value stays plain `longtext` and keeps its line breaks. A client never
+renders raw HTML from Markdown.
+
 ### 6.6 Placeholders
 
 `to` and `until` MAY contain placeholders:
@@ -502,6 +544,41 @@ A vocabulary MAY define more kinds, such as a kind that changes a span. A
 client that does not know a kind, or does not support optimism, waits for
 the outcome. Optimism is a hint and is not negotiated.
 
+### 6.8 Bulk actions
+
+A **bulk action** is a block-level action with `submit: true` and
+`many: true`. The client MAY submit it for several blocks at once: it sends
+`subjects`, a list of block ids, instead of `subject` (7). A client offers a
+way to select blocks when the page has bulk actions. The action applies to
+a selection when it applies to every selected block (6.2, 6.3). A bulk
+action may still be submitted for one block with `subject`. `many` on an
+action at another level, or without `submit`, has no effect.
+
+A submit with a non-empty `subjects`:
+
+- holds at most 500 ids, none twice;
+- has no `subject`, `target`, `field` or `preconditions`;
+- applies its `values` to every subject.
+
+The server refuses a submit that breaks these rules with `invalid`. It
+resolves the action for each subject as in 7.1. When the action is not a
+bulk action, or does not apply to one of the subjects, it refuses with
+`unknown_action` and names that subject. It checks authority for each
+subject; this is a provider obligation (15).
+
+In the outcome, a problem about one subject names it in `subject` (8).
+`refused` means that nothing was stored. A server that stores the action
+for some subjects only answers `stored`, with a warning for each subject it
+skipped.
+
+A bulk submit has no preconditions, so rule 5 of 7.1 does not apply to it.
+The client applies no optimistic change for it and waits for the outcome.
+
+**Negotiation.** A client that offers bulk actions lists `many@1` in its
+caps (18.2). A server sends `many` only when the caps hold `many@1`.
+Without it, the server removes `many` from the action, so the client still
+offers it for one block.
+
 ## 7. Submit
 
 ```json
@@ -528,6 +605,7 @@ the outcome. Optimism is a hint and is not negotiated.
 | `values` | no | Form values. |
 | `preconditions` | no | For each field in the action's `touches`, the subject block's `v` token. |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
+| `subjects` | no | For a bulk action: the block ids, instead of `subject` (6.8). |
 
 ### 7.1 Server rules
 
@@ -810,7 +888,8 @@ user, like every frame (section 15).
 ```
 
 The shell is what a client loads first. `nav` entries are in display order;
-`group` is a heading.
+`group` is a heading. The shell MAY carry `side`, the side page of screens
+whose page names none (10.2).
 
 ### 10.1 Navigation
 
@@ -893,18 +972,55 @@ navigation. It MUST NOT use it for authority or validation, and MUST NOT
 assume the user saw or may see the pages it names. A page never depends
 on the stack.
 
+### 10.2 Side page
+
+A **side page** is a page the client shows beside the current screen, such
+as a sidebar with live counts. It is an ordinary page with its own stream.
+
+**Negotiation.** A client that shows side pages lists `side@1` in its caps
+(18.2). A server sends `side`, on pages and on the shell, only when the
+caps of the request hold `side@1`. A client without it uses the shell
+`nav`, so a server SHOULD keep `nav` useful.
+
+**Which page.** The side path of a screen is the `side` of its page, or
+else the `side` of the shell. So a page in space `x` can name the side page
+of that space, and the side page follows the space. A side path that
+breaks the path rules of 10.1 is dropped: the client shows no side page and
+reports it to developers.
+
+**Keeping it.** The client keeps one side page and its stream while
+consecutive screens have the same side path. When the path changes, it
+fetches the new side page and closes the old stream. When a screen has no
+side path, the client shows no side page. While the current screen's page
+loads, the client keeps the side page it has.
+
+**Acting on it.** The side page is not a stack entry.
+
+- A submit from the side page sends no `stack`.
+- Navigation from the side page, of an action or of an outcome, replaces
+  the whole stack with one entry `{to}`, intent `drill`, as a shell `nav`
+  entry does. `intent`, `dismiss` and `until` have no effect there. A `to`
+  that breaks the path rules of 10.1 is ignored.
+- An outcome's `frame` and `focus` apply to the side page only.
+- Before navigation from the side page replaces a stack that holds a form
+  with unsaved edits, the client asks the user.
+- When the side page answers 403, 404 or 410, or its stream sends `gone`,
+  the client shows no side page until the side path changes. The current
+  screen stays.
+
 ## 11. HTTP binding
 
 A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 
 | Request | Answer |
 |---|---|
-| `GET {base}/shell` | Shell |
+| `GET {base}/shell?caps=<caps>` | Shell |
 | `GET {base}/catalog` | Catalog (18.1) |
 | `GET {base}/manifests` | `{"manifests": [...]}`: every manifest the server uses, the baseline first |
 | `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
 | `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
+| `POST {base}/upload` with `multipart/form-data` | 200 with `{"id": "..."}` (11.1) |
 
 `<path>` and the other query values are percent-encoded as query values,
 so a `?`, `&`, `=` or `#` inside a path reaches the server intact. The
@@ -912,7 +1028,8 @@ server decodes each value once. A `path` longer than 2048 bytes, after
 decoding in a query or in a submit body, gives 400 with a Problem of code
 `invalid`. The answer MUST NOT echo the value. A page request and a stream request MUST NOT change data.
 
-`caps` is optional on every request that takes it (section 18). A `caps`
+`caps` is optional on every request that takes it (section 18). The shell
+takes `caps` since core 2.1, for `side` (10.2). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
 `invalid`. The answer MUST NOT echo the value.
 
@@ -967,6 +1084,57 @@ Authentication is out of scope. A server SHOULD take a bearer token in
 A server MUST answer a submit whose media type is not `application/json`
 with 415 and a Problem of code `invalid`. Parameters such as
 `; charset=utf-8` are allowed. A missing Content-Type is refused too.
+
+### 11.1 Uploads
+
+A server that takes files for `file` inputs (6.5.2) serves
+`POST {base}/upload`. The request:
+
+- has the media type `multipart/form-data` with exactly one part: the
+  file, in the part named `file`, with a file name;
+- carries the header `Halyard-Upload: 1`;
+- carries the user's credentials, like every other request.
+
+The server answers 400 with a Problem of code `invalid` when the header is
+missing, appears more than once or is not `1`, when the first part is
+not the `file` part, or when another part follows it. A server reads the
+body as a stream and stops at the first part it refuses, so a body of many
+small parts costs no more than one. A browser sends a cross-origin request with a custom header only
+after a CORS preflight, so the header keeps other sites from uploading with
+the user's cookies (15). The server answers 413 with a Problem of code
+`invalid` when the file is larger than it takes, and 403 with a Problem of
+code `forbidden` when the user may not upload.
+
+The server MUST authorize the request before it reads the body. It checks
+the header, the media type, a declared `Content-Length` against its limit
+and the user's right to upload, in any order, and only then parses the
+body. So a user who may not upload cannot make the server read, parse or
+store a large body. A body without a declared length is cut off at the
+limit while it is read.
+
+The server limits the upload ids that wait for a submit, per user and in
+total. When the user or the server is at its limit, it answers 429 with a
+Problem of code `unavailable`. The client shows the problem. The user can
+submit a form that uses an upload, or wait until ids expire.
+
+On success the server answers 200 with `{"id": "<id>"}`. The **upload id**:
+
+- is random, with at least 128 bits from a secure random source;
+- is bound to the user who uploaded the file; a request without a user
+  gets no upload id (403);
+- expires when no submit has used it within one hour of the upload.
+
+The client sends the id as the value of the `file` input. The server checks
+it on the submit like any other value: an id that is unknown, expired or
+bound to another user gets `invalid` with path `/values/<name>`. The same
+problem for all three keeps the id from revealing anything. A submit uses
+an id at most once. What a submit does with the file, and how long the
+server keeps it after that, is up to the server.
+
+When an id expires unused, the server deletes the stored file. It also
+deletes stored files that no submit claimed and that are older than one
+hour, such as files whose ids were lost in a restart. So unclaimed uploads
+do not fill the server's storage.
 
 ## 12. Validation
 
@@ -1053,7 +1221,11 @@ client queue (7.3) and read-your-writes outcome frames (7.2). A 2.0 client
 opens a query form's `to` without the query, which shows the unfiltered
 page. It ignores `order` and sends every submit at once. Core 2.1 also adds
 navigation (10.1): `intent`, `dismiss`, `until` and the submit `stack`. A
-server sends them only to clients whose caps hold `nav@1`.
+server sends them only to clients whose caps hold `nav@1`. Core 2.1 also
+adds the side page (10.2), bulk actions (6.8), the `relation` and `file`
+inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
+`side`, `many` and `file` inputs only to clients whose caps hold `side@1`,
+`many@1` and `upload@1`. A 2.0 client sees a `relation` input as `text`.
 
 ## 15. Security considerations
 
@@ -1114,6 +1286,50 @@ server sends them only to clients whose caps hold `nav@1`.
   attached. Only `application/json` submits are accepted (11), so a
   browser sends a CORS preflight first. Such a server MUST NOT allow
   credentialed cross-origin requests from origins it does not trust.
+- Uploads need the header `Halyard-Upload: 1` (11.1) for the same reason:
+  a plain HTML form cannot send it, so a browser sends a preflight first.
+- A server MUST authorize an upload before it reads the body (11.1), and
+  MUST cap the upload ids that wait for a submit, per user and in total.
+  Some risk remains: a user who may upload can still send files up to the
+  limit until the caps stop them, and a server behind a proxy that buffers
+  whole bodies reads the body before the server sees the request.
+- Upload ids are random, bound to the user and short-lived (11.1). A server
+  MUST refuse an id of another user, MUST apply its own limits on file
+  size and type, and MUST NOT trust the file name or media type the client
+  sends. It deletes files whose ids expired unused.
+- A server that offers files for download, such as uploaded attachments,
+  serves them under its base URL with `Content-Disposition: attachment`,
+  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+  So a file cannot run as a page of the server's origin. A client fetches
+  a download with the user's credentials and saves it. It never opens one
+  as a navigation.
+- A bulk submit (6.8) is checked for each subject. A server MUST authorize
+  each one, and gives a missing and a hidden block the same
+  `unknown_action`, so the problems do not reveal which ids exist. The
+  limit of 500 subjects bounds the work of one submit.
+- A relation input's source page is built for the user like any page. On
+  the submit, the server checks the id again: a missing, hidden or
+  forbidden target gets the same `invalid` problem, so the input does not
+  reveal which ids exist.
+- **Provider obligations.** A library that serves this binding knows the
+  page and the submit, but not who may see or change a record. These
+  checks are therefore the duty of the application code that builds pages
+  and handles submits:
+  - authorize each subject of a bulk submit, and authorize all of them
+    before it stores any, unless it reports the skipped ones as warnings
+    (6.8);
+  - check a relation value again on the submit, with the same problem for
+    a missing, hidden and forbidden target (6.5.2);
+  - check an upload id on the submit, with the same problem for an
+    unknown, expired and foreign id (11.1);
+  - authorize an upload before the body is read (11.1).
+  A library SHOULD offer the hooks and helpers for these checks, and its
+  tests SHOULD include a reference application that does them.
+- A `side` path follows the path rules of 10.1, like `to`. Navigation from
+  the side page can only replace the stack with a path on the same server,
+  and a side page submit sends no stack.
+- Markdown in a `longtext` value is text. A client renders it without raw
+  HTML.
 
 ## 16. Vocabularies and manifests
 
@@ -1196,14 +1412,18 @@ A value that breaks a rule gives 400 (section 11).
 The core reserves the names `edit@1` and `nav@1`. A client that applies
 edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
 lists `nav@1`. They are not vocabulary types: they are not in the catalog,
-and no manifest uses the names `edit` or `nav`.
+and no manifest uses the names `edit` or `nav`. The core also reserves
+`side@1` (10.2), `many@1` (6.8) and `upload@1` (11.1) in the same way; no
+manifest uses the names `side`, `many` or `upload`.
 
 ### 18.3 Server rules
 
 - A page MUST contain only types that are in the caps or in the baseline:
   block types, markup kinds, link kinds, the lens and decorations.
 - When the server has several major versions of a type, it sends the
-  highest one in the caps.
+  highest one in the caps. A server MAY build a page in newer types and
+  derive the types it sends from the manifests' `fallback` entries
+  (`manifest.md` section 6). The type a fallback route reaches conforms.
 - Every lens draws the baseline types too. A server MAY mix baseline types
   into a page with any lens.
 - A server that falls back to the baseline for a type MUST carry anything
@@ -1211,6 +1431,11 @@ and no manifest uses the names `edit` or `nav`.
   fields or text.
 - The server parses caps once per stream and uses them for every frame of
   that stream.
+- A server applies the type fallback first. It then leaves out or removes
+  what the caps do not allow: navigation members without `nav@1` (10.1),
+  `side` without `side@1` (10.2), `many` without `many@1` (6.8) and actions
+  with a `file` input without `upload@1` (6.5.2). This second pass is the
+  caps fallback. It does the same to the frame of an outcome.
 
 ### 18.4 Client rules
 

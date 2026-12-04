@@ -28,6 +28,12 @@ public struct TreeNode: Sendable {
     public var markup: Markup?
     public var block: Block?
     public var children: [TreeNode] = []
+
+    public init(markup: Markup? = nil, block: Block? = nil, children: [TreeNode] = []) {
+        self.markup = markup
+        self.block = block
+        self.children = children
+    }
 }
 
 private func isSet(_ id: ID?) -> Bool { !(id?.isEmpty ?? true) }

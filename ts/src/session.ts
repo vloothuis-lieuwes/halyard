@@ -15,8 +15,10 @@ export interface Performance {
   target?: string;
   field?: string;
   values?: Record<string, unknown>;
-  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. */
+  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a side page (spec 10.2). */
   stack?: readonly Screen[];
+  /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
+  subjects?: readonly string[];
 }
 
 /** Options for {@link PageSession}. */
@@ -348,17 +350,21 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (!action.submit) throw new Error(`halyard session: action ${action.id} is not a submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
-    if (perf.subject) s.subject = perf.subject;
-    if (perf.target) s.target = perf.target;
-    if (perf.field) s.field = perf.field;
+    if (perf.subjects?.length) s.subjects = [...perf.subjects];
+    else {
+      if (perf.subject) s.subject = perf.subject;
+      if (perf.target) s.target = perf.target;
+      if (perf.field) s.field = perf.field;
+    }
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
-    if (perf.subject && action.touches?.length) {
+    if (!s.subjects && perf.subject && action.touches?.length) {
       const pre = new Resolver(page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
     const touches = action.touches ?? [];
-    const subject = perf.subject ?? page.subject ?? "";
+    // A bulk submit has no subject; it counts as having the page's (spec 7.3).
+    const subject = (s.subjects ? undefined : perf.subject) ?? page.subject ?? "";
     const e = this.queue.add({
       submit: s,
       touches,

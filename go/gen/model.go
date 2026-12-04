@@ -4,6 +4,7 @@
 package gen
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -191,6 +192,11 @@ func (b *builder) member(name string, mem *manifest.Member) (memberModel, error)
 		mm.GoType, mm.TSType = base.goType, base.tsType
 		mm.From = base.fromFunc + "(%s)"
 		mm.To = base.toExpr
+		var def string
+		if len(mem.Values) > 0 && !mem.Core() && json.Unmarshal(mem.Default, &def) == nil && def != "" {
+			// An unset optional enum encodes as its default, not as "".
+			mm.To = "manifest.EnumOr(" + base.toExpr + ", " + strconv.Quote(def) + ")"
+		}
 	}
 	return mm, nil
 }

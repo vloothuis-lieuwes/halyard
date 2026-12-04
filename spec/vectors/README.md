@@ -21,6 +21,12 @@ list or map equals an empty one.
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
+| `side_path` | `page`, `shell` | The side path the client uses for the page (spec 10.2), or `null` when there is none or it is dropped. |
+| `side_navigate` | `stack`, `nav`, `home` | The stack after a navigation from the side page (spec 10.2). |
+| `check` | `page`, `submit` | What the server's re-check gives (spec 7.1, 6.8): `{"action": id}`, or the refusal as `{"code", "subject"}` without `detail`. |
+| `caps_fallback` | `page`, `caps` | The page as a server sends it for the caps (spec 6.5.2, 6.8, 10.1, 10.2). |
+| `caps_fallback_shell` | `shell`, `caps` | The shell as a server sends it for the caps (spec 10.2). |
+| `relation_path` | `source`, `text` | The path a relation input fetches (spec 6.5.2), or `null` when the client treats the input as `text`. |
 | `query` | `page`, `action`, `subject`, `target`, `values` | The path a query form opens (spec 6.5.1); `null` when the action is not a query form or is not offered; `"required"` when a required input has no value; `"too_long"` when the path is over 2048 bytes. A name absent from `values` takes the input's `value`; `null` clears it. |
 | `parse_query` | `path` | The query of `path` as ordered `[name, value]` pairs. The query starts after the first `?`. Pairs split on `&`, empty parts are skipped, the name ends at the first `=`, `+` is a space, and both are percent-decoded once. A pair with a bad escape or invalid UTF-8 is left out. |
 | `apply_frame` | `page`, `frame` | The new page, `"reload"` or `"gone"`. |
@@ -37,10 +43,11 @@ list or map equals an empty one.
 | `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |
 | `refresh_preconditions` | `submit`, `answers` (`[{"submit", "touches", "outcome"}]`, in the order received) | The submit's preconditions just before it is sent (spec 7.3): for each field, the token from the frame of the last stored answer on the same path and subject whose `touches` hold the field, or the recorded token when that frame has none. |
+| `fallback` | `caps` (the client's caps string), `page`, optional `strict` (`true`: strict checking) | The page after the server's type fallback (manifest.md 6), or `"error"` when strict checking fails. A server op: a library without a server, such as Swift, may skip it. |
 
 Some cases also carry `manifests`: manifests to use besides the baseline.
 The client knows exactly the baseline and these manifests. Ops `set`,
-`optimistic`, `display`, `decode` and `decor` use them; without
+`optimistic`, `display`, `decode`, `decor` and `fallback` use them; without
 `manifests` they use the baseline only.
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

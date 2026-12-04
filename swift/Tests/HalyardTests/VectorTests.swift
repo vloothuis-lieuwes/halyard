@@ -130,6 +130,25 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "screens": return .of(screens(try c.get("submit")))
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
+    case "side_path":
+        let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")
+        let p: Page? = c.input["page"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try page()
+        return sidePath(p, shell).map { .string($0) } ?? .null
+    case "side_navigate": return .of(sideNavigate(try c.get("stack"), try c.get("nav")))
+    case "relation_path":
+        return relationPath(c.input["source"]?.stringValue, query: c.text("text")).map { .string($0) } ?? .null
+    case "check":
+        switch check(try page(), try c.get("submit")) {
+        case .action(let a): return .object(["action": .string(a.id.string)])
+        case .problem(let p):
+            var o: [String: JSONValue] = ["code": .string(p.code)]
+            if let s = p.subject { o["subject"] = .string(s.string) }
+            return .object(o)
+        }
+    case "caps_fallback": return .of(capsFallbackPage(try page(), Caps.parse(c.text("caps")) ?? []))
+    case "caps_fallback_shell": return .of(capsFallbackShell(try c.get("shell"), Caps.parse(c.text("caps")) ?? []))
+    case "refresh_preconditions":
+        return .of(refreshPreconditions(try c.get("submit"), try c.get("answers")) ?? [:])
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:
@@ -138,7 +157,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     }
 }
 
-@Test(arguments: vectors())
+/// Ops that only a server runs. The Swift package is a client.
+let serverOnlyOps: Set<String> = ["fallback"]
+
+@Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) })
 func vector(_ c: VectorCase) throws {
     let got = try run(c)
     let want = c.input["expect"] ?? .null
