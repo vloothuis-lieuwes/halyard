@@ -74,6 +74,8 @@ export function hostFor(ctx: PageContext): Host {
     chosen: () => ctx.chosen,
     choose: (id, on) => ctx.choose(id, on),
     manyActions: () => ctx.manyActions(),
+    bulkBar: () => bulkBar(ctx),
+    notices: () => (ctx.session.page ? pageNotices(ctx, ctx.session.page) : nothing),
     current: () => ctx.current(),
     files: () => ctx.files,
     asset: (p) => ctx.asset(p),
@@ -82,6 +84,7 @@ export function hostFor(ctx: PageContext): Host {
     generic: (b) => genericBlock(ctx, b),
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
+    block: (b) => drawBlock(ctx, b),
     problems: () => ctx.session.problems,
     warnings: () => [...ctx.carried, ...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
     takeFocus: () => ctx.session.takeFocus(),
@@ -411,7 +414,7 @@ function links(ctx: PageContext, page: Page): View {
         let v: View | null = null;
         if (custom) {
           try {
-            v = custom(l, from, to);
+            v = custom(l, from, to, hostFor(ctx));
           } catch (e) {
             console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
           }
@@ -534,6 +537,14 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
       } catch (e) {
         console.warn(`halyard: lens ${name} failed: ${errorName(e)}`);
       }
+    }
+  }
+  for (const layout of ctx.renderers.layouts) {
+    try {
+      const v = layout(page, r.root, hostFor(ctx), (root) => listLayout(ctx, page, root));
+      if (v !== null) return v;
+    } catch (e) {
+      console.warn(`halyard: layout failed: ${errorName(e)}`);
     }
   }
   return listLayout(ctx, page, r.root);

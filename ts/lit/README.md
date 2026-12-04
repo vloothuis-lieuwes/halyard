@@ -40,6 +40,8 @@ app.server = "/halyard";
   client. `null` turns uploads off, and the client then does not list
   `upload@1`.
 - `asset` maps a server path to an image URL. Default: no images.
+- `footer` returns extra content for the foot of the sidebar, such as a
+  theme switch. It is the app's own content, never server text.
 
 With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with

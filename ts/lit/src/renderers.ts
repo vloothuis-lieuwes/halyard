@@ -68,6 +68,10 @@ export interface Host {
   chosen(): readonly string[];
   choose(id: string, on: boolean): void;
   manyActions(): Action[];
+  /** The bar of the bulk choice: the count, the bulk actions that apply to all chosen blocks, and a way to clear. Nothing when none is chosen. */
+  bulkBar(): View;
+  /** Refusals and warnings of the page, as the list layout draws them. */
+  notices(): View;
   /** The path of the current screen, for active menu entries. */
   current(): string;
   /** How files move, or null when the app has none. */
@@ -82,6 +86,8 @@ export interface Host {
   field(id: string, f: baseline.Field): View;
   /** The row of a block as the list layout draws it, for lenses. */
   row(block: Block): View;
+  /** A block drawn with its registered view inside its decorations, without the list row; unsupported when no view draws it. For lenses that place blocks themselves. */
+  block(block: Block): View;
   problems(): Problem[];
   warnings(): Problem[];
   takeFocus(): string | null;
@@ -169,6 +175,7 @@ export class LinkItem<P> {
     readonly props: P,
     readonly from: string,
     readonly to: string,
+    readonly host: Host,
   ) {}
 }
 
@@ -217,6 +224,9 @@ export class LensItem<P> {
 
 type Draw<T> = (x: T, host: Host) => View | null;
 
+/** A layout for pages no lens draws. See {@link Renderers.layout}. */
+export type Layout = (page: Page, root: TreeNode, host: Host, list: (root: TreeNode) => View) => View | null;
+
 /** Options of {@link Renderers.lens}. */
 export interface LensOptions<P> {
   /** Whether the lens can draw this page's shape. When it cannot, the page uses the list layout (vocabulary 6). */
@@ -247,13 +257,15 @@ export class Renderers {
   readonly views = {
     block: new Map<string, Draw<Block>>(),
     markup: new Map<string, Draw<Markup>>(),
-    link: new Map<string, ((l: Link, from: string, to: string) => View | null) | null>(),
+    link: new Map<string, ((l: Link, from: string, to: string, host: Host) => View | null) | null>(),
     lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
     decoration: new Map<string, (content: View, props: Props) => View>(),
   };
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
+  /** @internal Layouts tried, in order, for a page no lens draws. */
+  readonly layouts: Layout[] = [];
 
   constructor() {
     this.views.block.set("entry@1", (b, host) => host.generic(b));
@@ -304,9 +316,9 @@ export class Renderers {
     this.views.link.set(
       this.need("link", name),
       view
-        ? (l, from, to) => {
+        ? (l, from, to, host) => {
             const r = decode(l.props ?? {});
-            return r.ok ? view(new LinkItem(l, r.value, from, to)) : null;
+            return r.ok ? view(new LinkItem(l, r.value, from, to, host)) : null;
           }
         : null,
     );
@@ -333,6 +345,16 @@ export class Renderers {
       const r = decode(props);
       return r.ok ? wrap(content, r.value) : content;
     });
+    return this;
+  }
+
+  /**
+   * Adds a layout for pages that no registered lens draws, such as tabbed
+   * pages. It returns null to leave the page to the next layout, and in the
+   * end to the list. `list(root)` draws the list layout of a subtree.
+   */
+  layout(fn: Layout): this {
+    this.layouts.push(fn);
     return this;
   }
 

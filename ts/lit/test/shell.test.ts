@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
+import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import type { HyRelationElement } from "../src/controls.js";
@@ -348,7 +349,7 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-page")?.textContent).toContain("DECK");
     expect(app.querySelector(".hy-filters")).toBeNull();
     server.pages["/other"]!.lens = "deck@1";
-    app.querySelector<HTMLAnchorElement>('.hy-nav-item[href="/other"]')?.click();
+    [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
     await settle(app);
     expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
   });
@@ -466,5 +467,40 @@ describe("<halyard-app> shell", () => {
     app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
     await settle(app);
     expect(server.submits[0]).toMatchObject({ subjects: ["b"] });
+  });
+
+  it("draws a page no lens draws with the first layout that takes it", async () => {
+    const r = new Renderers();
+    r.layout((p) => (p.path === "/other" ? "LAYOUT" : null));
+    r.layout((_p, root, _h, list) => html`<div class="wrapped">${list(root)}</div>`);
+    await mount((a) => (a.renderers = r));
+    expect(app.querySelector(".wrapped .hy-row")).not.toBeNull();
+    [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-page")?.textContent).toContain("LAYOUT");
+  });
+
+  it("never carries a lens element's state from one screen to another", async () => {
+    class Keep extends HTMLElement {
+      draft = "";
+    }
+    if (!customElements.get("keep-state")) customElements.define("keep-state", Keep);
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
+    r.lens("deck@1", (p) => ({ value: p, problems: [], ok: true }), () => html`<keep-state></keep-state>`);
+    server.pages["/list"]!.lens = "deck@1";
+    server.pages["/item/a"]!.lens = "deck@1";
+    server.pages["/item/a"]!.blocks = [{ id: "z", type: "entry@1", label: "Z" }];
+    await mount((a) => {
+      a.renderers = r;
+      a.routing = "memory";
+    });
+    const screens = (app as unknown as { screens: Map<string, { ctx: { open(p: string): void } }> }).screens;
+    [...screens.values()][0]!.ctx.open("/item/a");
+    await settle(app);
+    (app.querySelector("keep-state") as Keep).draft = "typed on the item";
+    // Back to the cached list screen: no loading state in between.
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    expect((app.querySelector("keep-state") as Keep).draft).toBe("");
   });
 });

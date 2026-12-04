@@ -1,7 +1,7 @@
 {
   "name": "@sourcehaven/halyard",
-  "version": "0.1.1",
-  "description": "TypeScript runtime for Halyard, a server-driven UI protocol.",
+  "version": "0.2.0",
+  "description": "TypeScript runtime and Lit web client for Halyard, a server-driven UI protocol.",
   "type": "module",
   "license": "MIT",
   "repository": "github:vloothuis-lieuwes/halyard",
@@ -9,15 +9,38 @@
     ".": {
       "types": "./ts/dist/index.d.ts",
       "import": "./ts/dist/index.js"
-    }
+    },
+    "./lit": {
+      "types": "./ts/lit/dist/index.d.ts",
+      "import": "./ts/lit/dist/index.js"
+    },
+    "./lit/app": {
+      "types": "./ts/lit/dist/app.d.ts",
+      "import": "./ts/lit/dist/app.js"
+    },
+    "./lit/style.css": "./ts/lit/style.css"
   },
   "main": "./ts/dist/index.js",
   "types": "./ts/dist/index.d.ts",
   "files": [
-    "ts/dist"
+    "ts/dist",
+    "ts/lit/dist",
+    "ts/lit/style.css"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./ts/lit/dist/app.js",
+    "./ts/lit/dist/controls.js",
+    "./ts/lit/style.css"
+  ],
   "scripts": {
-    "prepare": "npm --prefix ts ci --ignore-scripts && npm --prefix ts run build"
+    "prepare": "npm --prefix ts ci --ignore-scripts && npm --prefix ts run build && npm --prefix ts/lit ci --ignore-scripts && npm --prefix ts/lit run build"
+  },
+  "peerDependencies": {
+    "lit": "^3.3.3"
+  },
+  "peerDependenciesMeta": {
+    "lit": {
+      "optional": true
+    }
   }
 }

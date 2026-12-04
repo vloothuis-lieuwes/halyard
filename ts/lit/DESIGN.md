@@ -94,6 +94,9 @@ app.server = "/halyard";
   that returns the outcome, pending state, the selection, the bulk choice,
   `link` and `href` for real links, the current path, `files` and `asset`.
   It never gets the client, the session or the token.
+- A layout (`Renderers.layout`) may draw a page that no lens draws, such
+  as a tabbed page; it returns null to leave the page to the next layout
+  and finally to the list.
 - A lens may have a shape check; a page it cannot draw uses the list
   (vocabulary 6). A lens may claim page actions it draws itself, such as
   a composer; the header and the filter bar leave those out.
@@ -171,7 +174,9 @@ The client follows spec 10.1 and lists `nav@1` and `edit@1` in its caps.
   screen never comes back through back or forward. After a reload of the
   document, older history entries can still restore it (residual risk).
 - Sessions of screens still on the stack are kept, so going back is
-  instant. Only the visible screens watch their stream.
+  instant. Only the visible screens watch their stream. Each screen is
+  rendered keyed by its entry, so an element that holds state (a draft, an
+  open tab) never carries it to another screen.
 
 ## 5. Threat model
 
