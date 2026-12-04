@@ -1499,8 +1499,10 @@ def scale_vectors():
     sib = {"kind": "sections", "s": 20000, "k": 2}
     case("20000 sibling sections", sib, {"kind": "sections", "s": 2500, "k": 2},
          ["validate", "outline"], {"validate": None, "outline": digest(scale_outline(sib))})
-    deep = {"kind": "deep", "d": 300}
-    case("300 nested sections", deep, {"kind": "deep", "d": 40}, ["validate", "outline"],
+    # Core sets no depth limit; Swift refuses more than 64 levels (spec gap,
+    # spec/design/conformance.md section 8), so stay under it.
+    deep = {"kind": "deep", "d": 60}
+    case("60 nested sections", deep, {"kind": "deep", "d": 8}, ["validate", "outline"],
          {"validate": None, "outline": digest(scale_outline(deep))}, ratio=None)
     acts = {"kind": "actions", "n": 20000}
     case("20000 page actions", acts, {"kind": "actions", "n": 2500}, ["validate", "outline"],

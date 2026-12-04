@@ -190,7 +190,9 @@ warns for now. Each gap deserves its own proposal.
 4. Whether `+` in a binding query value is a space (`parse_query` says yes
    for paths a client opens).
 5. Unknown members in a submit: spec 14 only binds clients.
-6. A limit on markup depth and on JSON nesting.
+6. A limit on markup depth and on JSON nesting. Swift refuses markup nested
+   deeper than 64 levels; the other libraries have no limit. The scale
+   vectors nest 60 levels.
 7. A frame with both `page` and `patch`, or with neither.
 8. A Problem body on a 5xx answer.
 

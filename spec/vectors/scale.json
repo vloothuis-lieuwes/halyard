@@ -122,15 +122,15 @@
       "ratio": 32
     },
     {
-      "name": "300 nested sections",
+      "name": "60 nested sections",
       "op": "scale",
       "gen": {
         "kind": "deep",
-        "d": 300
+        "d": 60
       },
       "small": {
         "kind": "deep",
-        "d": 40
+        "d": 8
       },
       "run": [
         "validate",
@@ -139,8 +139,8 @@
       "expect": {
         "validate": null,
         "outline": {
-          "sha256": "f9186e51a7ea94fb4065f06619ad53a1cb35879063dd81210d56a82a73913dc9",
-          "bytes": 93799
+          "sha256": "b89532254ebacdcd3de6c667d2074009ac190d8bb9a82aec072579b10220d893",
+          "bytes": 4319
         }
       }
     },
