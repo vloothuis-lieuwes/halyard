@@ -112,6 +112,7 @@ func KindProblems(a *Action) []string {
 	}
 	wrong("to", a.To != "", KindOpen, KindDismiss)
 	wrong("form", len(a.Form) > 0, KindOpen, KindSubmit)
+	wrong("submitLabel", a.SubmitLabel != "", KindOpen, KindSubmit)
 	wrong("touches", len(a.Touches) > 0, KindSubmit)
 	wrong("optimistic", a.Optimistic != "", KindSubmit)
 	wrong("order", a.Order != "", KindSubmit)
