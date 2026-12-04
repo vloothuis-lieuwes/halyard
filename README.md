@@ -28,9 +28,10 @@ never carry information.
 | `spec/core.md` | The core specification. |
 | `spec/manifest.md` | Vocabulary manifests: format, decoding, compatibility. |
 | `spec/manifests/halyard.json` | The baseline vocabulary's manifest. |
-| `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell and manifests. |
+| `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell, manifests and scenarios. |
 | `spec/vectors/` | Test vectors every implementation runs. |
-| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
+| `spec/scenarios/` | Client scenarios that `halyard scenarios` plays. |
+| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool (gen, diff, conform, scenarios). |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
 | `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session, and a SwiftUI renderer. An iOS example app. |
@@ -181,6 +182,36 @@ The fixture providers are `go/cmd/halyard/conform_test.go` and
 cd elixir && MIX_ENV=test mix run test/conform/server.exs
 cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100
 ```
+
+## Client scenarios
+
+`halyard scenarios` tests a client. It plays the scripts in
+`spec/scenarios/` and judges what the client does
+(`spec/proposals/client-scenarios.md`):
+
+```bash
+cd go && go run ./cmd/halyard scenarios
+```
+
+Each run has its own base URL, `http://127.0.0.1:8790/s/<scenario>/<run>/`,
+where `<run>` is any name of up to 32 characters `a-z`, `0-9` and `-`. The
+first request of the HTTP binding starts the run. It may set
+`variant=<name>` and `backoff=<ms>`, the client's longest reconnect wait.
+`GET /` lists the scenarios.
+
+Point the client at the base URL. The server checks the requests it makes,
+such as no reconnect after a `gone` frame. `GET {base}report` gives the
+verdict and the open step. At a checkpoint, a client with a test hook posts
+the outline of the page it shows to `POST {base}observe`; without one the
+checkpoint is skipped. `ts/test/scenarios.test.ts` does this for
+`PageSession`:
+
+```bash
+cd ts && HALYARD_SCENARIOS=http://127.0.0.1:8790 npx vitest run test/scenarios.test.ts
+```
+
+`go/cmd/halyard/scenarios/` holds a copy of `spec/scenarios/`; a test
+keeps them equal.
 
 ## Test
 
