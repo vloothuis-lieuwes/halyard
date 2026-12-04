@@ -52,8 +52,13 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
 - The app loads the shell and shows its navigation on the left, grouped.
   The page shows on the right. `tab` moves focus between them.
 - A page is drawn as a list: blocks in tree order, a header per markup,
-  nested markup indented, then links. A lens is never claimed, so the
-  server never sends one the client cannot draw.
+  nested markup indented, then links. A page whose lens is registered and
+  whose shape passes the lens's check is drawn by the lens instead
+  (section 4.1). An unknown lens or a failed check draws the list.
+- Layout: the side page (or the shell nav) on the left; on the right the
+  screens of the stack, the key hints of page actions that have a key
+  (the toolbar), the filter line (the first query form among the page
+  actions, with the page's current query; `/` opens it), then the page.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected block, `a` opens the action menu of the
   selection, `p` the page actions, `e` the field actions, `esc` or
@@ -79,6 +84,67 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   made its own page gone, `to` replaces that page in the history.
 - A renderer gets the typed props, the block and its width. It returns a
   string. It never gets the client, the session or the token.
+- `Config.Start` opens a page other than the shell's home first.
+
+### 4.1 Lenses
+
+`tui.Lens(r, name, check, open)` registers a lens. Registered lenses are
+claimed in the caps. `open` makes a `LensView` per page view; the app keeps
+it while the page has the same lens.
+
+- A lens gets a `LensPage`: the cleaned page and its resolver, the raw page
+  for building paths only, and the subjects of the last refusal. It gets a
+  `LensEnv` to act: `Perform` an action on a subject, `Open` a path,
+  `Reset` the stack, `Save` a file. It gets no session, client or token.
+- The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
+  and `q`, and the selection's actions. The lens gets the other keys
+  first, such as arrows, and reports the selected block or markup id.
+  Optional `LensActivator` handles enter on a row that is not a block or
+  markup, such as a download.
+- `SetPage` keeps the selection on the same id, so an edit frame does not
+  move the user. A lens draws only what is on screen and caches per change.
+- A panic in a lens is recovered and the page falls back to the list.
+
+### 4.2 Key hints, menus and addresses
+
+- Action `key` hints are written for the web (`KeyboardEvent.key`). The
+  app maps them to Bubble Tea's key names: `Enter` → `enter`, `Delete` →
+  `delete`, `Escape` → `esc`, `Backspace`, `Tab`, `Space`, arrows
+  (`ArrowUp` → `up`), `PageUp`/`PageDown` → `pgup`/`pgdown`, `F1`–`F12` →
+  `f1`–`f12`. A letter keeps its case. Modifiers `Ctrl`, `Alt`, `Shift`
+  and `Mod` become `ctrl+`, `alt+` and `shift+`; `Mod` and `Cmd` are
+  `ctrl`, as a terminal has no command key (`Mod+k` → `ctrl+k`). A hint it
+  cannot map stays as it is and never matches. Keys the app reserves are
+  shown, not bound, except that enter runs a page action keyed `enter`
+  when the selection has no navigation action (a form page's Create).
+- Actions that share `props.menu` (vocabulary 15) show as one menu item
+  that opens a menu of them; the toolbar shows the menu name once with the
+  members' keys.
+- `LensEnv.OpenURL` opens an `http` or `https` address, or an absolute
+  path under the server's origin, in the system browser (`open`,
+  `xdg-open`), after showing the full address and asking. The address is
+  one argument to the opener, never passed through a shell. User info,
+  other schemes, and any byte that is not printable ASCII (spaces, quotes,
+  control, bidi and other non-ASCII characters) are refused, as are
+  addresses over 2048 bytes (tested).
+  `LensEnv.Choose` shows a menu, such as the links of a text.
+
+### 4.3 Side page, bulk actions, inputs
+
+- Side page (core 10.2, `side@1`): the left pane shows the side page of
+  the top screen with its own stream, kept while the path stays the same.
+  Its navigation replaces the stack; its outcome `to` does too. When an
+  open form has unsaved edits the app asks first. `ctrl+b` moves to the
+  side pane even with a form open. A side page that is gone or fails to
+  load is not shown; the shell nav shows instead.
+- Bulk actions (core 6.8, `many@1`): when the page has bulk actions, space
+  marks blocks, `a` offers the bulk actions that apply to every marked
+  block, and the submit sends `subjects`. No optimistic change.
+- Inputs (core 6.5.2, `upload@1`): `relation` searches its source page
+  with `q` as the user types and offers its blocks; `longtext` with
+  `format: markdown` gets a taller editor; `file` takes a local path and
+  uploads it before the submit. Downloads ask for a local path and never
+  overwrite a file.
 
 ## 5. Threat model
 
@@ -91,12 +157,17 @@ where the token goes. The network is untrusted.
 | Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is cleaned before it is drawn: C0 and C1 control characters (including `ESC`, U+0085 and `DEL`) become U+FFFD, tabs and the separators U+2028 and U+2029 become spaces, and bidi overrides, embeddings and isolates are removed. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Forms clean their labels, choices and starting values where they draw them. Generated and custom renderers get cleaned props; the documentation says they must not print server text they get another way. A test drives the page, the page menu, a form, a refusal, the field editor and a gone page with text holding OSC 52, CSI, C1 CSI, BEL, a bidi override and U+2028, and checks that none reaches the screen. |
 | Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; tests cover the field editor and an action form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Nothing is read as Markdown. |
-| A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. A path that `halyard.ValidPath` rejects (not starting with one `/`, or holding a control character) is not opened (tested). The app never opens a URL. It runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
+| A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. A path that `halyard.ValidPath` rejects (not starting with one `/`, or holding a control character) is not opened (tested). A `to` never opens a URL; only `LensEnv.OpenURL` does, under the address row below. Besides that opener, the app runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
 | A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |
 | The token is sent to another host. | Redirects to another origin are refused. |
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
-| Pages or tokens stay on disk. | Nothing is written to disk. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
+| A lens prints server text it got another way, or builds a path from cleaned text. | Lenses get the cleaned page for drawing and the raw page only to build paths; `LensEnv` holds no session, client or token. Tests drive every vocabulary lens with hostile text in labels, text and values. |
+| A side page or relation source leads off-server. | Side paths, relation sources and download paths must pass `halyard.ValidPath` and hold no `#`; downloads must stay on the base's origin (tested). |
+| A download overwrites or plants a file, or never ends. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL`, at most 1 GiB, and removed when the limit is passed. A download that receives no bytes for a minute ends. All tested. Residual: a slow but steady download runs until it ends or the app quits; there is no cancel key. |
+| A server makes the app open a harmful address. | Only `http`, `https` or a server path open, at most 2048 bytes of printable ASCII without spaces or quotes, so no control, bidi or other non-ASCII character can make the shown address differ from the opened one. The user sees the whole address, wrapped, and confirms. The opener gets one argument; no shell. Tested. |
+| An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The size and regular-file checks are tested. |
+| Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
 | A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn, and each drawn row is kept until the page changes, so a costly row is decoded once per change, width and selection. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test loads a page of 60 000 blocks, 2 000 actions and 2 000 warnings, and a page with one block of 5 MB of text and 20 000 fields. It moves through each page and opens the page menu, and asserts that every frame takes under 200 ms and fits the screen; measured frames take under 3 ms. Residual: each change of a page costs time that grows with its size, about 1 s for these pages (the test asserts under 20 s, for slow runners with the race detector), and the screen does not respond during it. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |
@@ -120,5 +191,5 @@ Reviewed with Jeroen on 2026-12-03.
 | Which types are claimed? | The ones the developer registers. `halyard gen -tui` writes a scaffold that registers every type of a vocabulary; the developer edits or deletes renderers and compiles their app. |
 | Where does the page session live? | A new core package, `go/session`, reusable by other Go clients. |
 | Which server do clients test against? | One shared demo server for every client implementation, `go/cmd/halyard-demo`. It is being added in the Swift branch. |
-| Lenses and decorations? | Not claimed in the first build. |
+| Lenses and decorations? | Lenses through the lens hook (4.1), registered by vocabulary packages. Decorations not claimed. |
 | Navigation intents (core 10.1)? | Not claimed in the first build: servers send the fallback actions. |

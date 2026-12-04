@@ -29,6 +29,9 @@ type Config struct {
 	// HTTP is the HTTP client. Nil uses a client that refuses redirects to
 	// another origin.
 	HTTP *http.Client
+	// Start, when set, is the page opened first instead of the shell's
+	// home. It must pass the core path rules.
+	Start string
 	// Options are passed to Bubble Tea, for example for tests.
 	Options []tea.ProgramOption
 }
@@ -53,7 +56,7 @@ func Run(ctx context.Context, cfg Config) error {
 	c.SetCaps(cfg.Renderers.Caps())
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &model{ctx: ctx, c: c, r: cfg.Renderers}
+	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
 	_, err = p.Run()

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"maps"
+
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -29,6 +31,18 @@ type field struct {
 	// copy. A text left as shown is sent back as raw, so cleaning for the
 	// screen never changes a value.
 	raw, shown string
+	// The starting state, to tell unsaved edits.
+	initChoice int
+	initOn     bool
+	initMulti  map[int]bool
+	// relation: the choices of the last fetch, the one under the cursor,
+	// the fetch sequence, and the chosen block id (raw) and its label.
+	rel      []halyard.Choice
+	relCur   int
+	relSeq   int
+	relID    string
+	relLabel string
+	relQuery string
 }
 
 // form asks for an action's inputs, then calls submit with the values.
@@ -44,18 +58,26 @@ type form struct {
 	submit func(m *model, values map[string]any) tea.Cmd
 }
 
-func knownType(t string) string {
-	switch t {
-	case "longtext", "choice", "multichoice", "boolean", "number", "date":
-		return t
+func knownType(in halyard.Input) string {
+	switch in.Type {
+	case "longtext", "choice", "multichoice", "boolean", "number", "date", "file":
+		return in.Type
+	case "relation":
+		// Without a usable source, a relation input is text (spec 6.5.2).
+		if in.Source != "" && halyard.ValidPath(in.Source) && !strings.Contains(in.Source, "#") && len(in.Source) < halyard.MaxPath {
+			return in.Type
+		}
 	}
 	return "text"
 }
 
+// markdown reports whether a longtext input holds Markdown.
+func (fd *field) markdown() bool { return fd.in.Type == "longtext" && fd.in.Format == "markdown" }
+
 func newForm(title string, inputs []halyard.Input, width int, submit func(*model, map[string]any) tea.Cmd) *form {
 	f := &form{title: title, submit: submit}
 	for _, in := range inputs {
-		in.Type = knownType(in.Type)
+		in.Type = knownType(in)
 		fd := &field{in: in, choice: -1, multi: map[int]bool{}}
 		initial := ""
 		switch v := in.Value.(type) {
@@ -81,12 +103,30 @@ func newForm(title string, inputs []halyard.Input, width int, submit func(*model
 			fd.area.ShowLineNumbers = false
 			fd.area.SetWidth(max(20, width-8))
 			fd.area.SetHeight(4)
+			if in.Format == "markdown" {
+				fd.area.SetHeight(10)
+			}
 			fd.area.SetValue(fd.shown)
 			// The input may change text as it takes it; compare with what it holds.
 			fd.shown = fd.area.Value()
 		case "choice":
 			fd.choice = choiceIndex(in.Choices, initial)
 		case "multichoice", "boolean":
+		case "relation":
+			fd.text = textinput.New()
+			fd.text.SetWidth(max(20, width-8))
+			fd.text.Placeholder = "type to search"
+			fd.raw = initial
+			if initial != "" {
+				fd.relID, fd.relLabel = initial, Line(initial)
+				if i := choiceIndex(in.Choices, initial); i >= 0 && in.Choices[i].Label != "" {
+					fd.relLabel = Line(in.Choices[i].Label)
+				}
+			}
+		case "file":
+			fd.text = textinput.New()
+			fd.text.SetWidth(max(20, width-8))
+			fd.text.Placeholder = "path of a file"
 		default:
 			fd.raw, fd.shown = initial, Line(initial)
 			fd.text = textinput.New()
@@ -100,9 +140,50 @@ func newForm(title string, inputs []halyard.Input, width int, submit func(*model
 				fd.text.CharLimit = in.MaxLength
 			}
 		}
+		fd.initChoice, fd.initOn = fd.choice, fd.on
+		fd.initMulti = maps.Clone(fd.multi)
 		f.fields = append(f.fields, fd)
 	}
 	return f
+}
+
+// dirty reports whether the user changed any input.
+func (f *form) dirty() bool {
+	for _, fd := range f.fields {
+		switch fd.in.Type {
+		case "longtext":
+			if fd.area.Value() != fd.shown {
+				return true
+			}
+		case "choice":
+			if fd.choice != fd.initChoice {
+				return true
+			}
+		case "multichoice":
+			for i := range fd.in.Choices {
+				if fd.multi[i] != fd.initMulti[i] {
+					return true
+				}
+			}
+		case "boolean":
+			if fd.on != fd.initOn {
+				return true
+			}
+		case "relation":
+			if fd.relID != fd.raw || fd.text.Value() != "" {
+				return true
+			}
+		case "file":
+			if fd.text.Value() != "" {
+				return true
+			}
+		default:
+			if fd.text.Value() != fd.shown {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func choiceIndex(cs []halyard.Choice, v string) int {
@@ -149,13 +230,13 @@ func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 		case "esc":
 			return true, nil
 		case "tab", "down":
-			if k.String() == "down" && (fd.in.Type == "longtext" || fd.in.Type == "multichoice") {
+			if k.String() == "down" && (fd.in.Type == "longtext" || fd.in.Type == "multichoice" || len(fd.rel) > 0) {
 				break
 			}
 			f.focus = (f.focus + 1) % len(f.fields)
 			return false, f.focusCmd()
 		case "shift+tab", "up":
-			if k.String() == "up" && (fd.in.Type == "longtext" || fd.in.Type == "multichoice") {
+			if k.String() == "up" && (fd.in.Type == "longtext" || fd.in.Type == "multichoice" || len(fd.rel) > 0) {
 				break
 			}
 			f.focus = (f.focus - 1 + len(f.fields)) % len(f.fields)
@@ -163,6 +244,14 @@ func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 		case "ctrl+s":
 			return f.trySubmit(m)
 		case "enter":
+			if fd.in.Type == "relation" && len(fd.rel) > 0 {
+				c := fd.rel[min(fd.relCur, len(fd.rel)-1)]
+				fd.relID, fd.relLabel = c.Value, c.Label
+				fd.rel, fd.relQuery = nil, ""
+				fd.relSeq++
+				fd.text.SetValue("")
+				return false, nil
+			}
 			if fd.in.Type != "longtext" && fd.in.Type != "multichoice" {
 				return f.trySubmit(m)
 			}
@@ -209,7 +298,25 @@ func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 				fd.on = !fd.on
 			}
 			return false, nil
+		case "relation":
+			switch k.String() {
+			case "up":
+				fd.relCur = max(0, fd.relCur-1)
+				return false, nil
+			case "down":
+				fd.relCur = min(len(fd.rel)-1, fd.relCur+1)
+				return false, nil
+			}
 		}
+	}
+	if fd.in.Type == "relation" {
+		fd.text, cmd = fd.text.Update(msg)
+		if q := fd.text.Value(); q != fd.relQuery {
+			fd.relQuery = q
+			fd.relSeq++
+			return false, tea.Batch(cmd, m.fetchRelation(fd, q, fd.relSeq))
+		}
+		return false, cmd
 	}
 	switch fd.in.Type {
 	case "longtext":
@@ -241,7 +348,27 @@ func (f *form) trySubmit(m *model) (bool, tea.Cmd) {
 		f.focus = bad
 		return false, f.focusCmd()
 	}
+	if f.query && slices.ContainsFunc(f.fields, func(fd *field) bool { return fd.in.Type == "file" }) {
+		// A query form with a file input is not offered (spec 6.5.2).
+		return true, nil
+	}
+	if files := f.files(values); len(files) > 0 {
+		return false, m.uploadAll(f, files, values)
+	}
 	return true, f.submit(m, values)
+}
+
+// files returns the file inputs that have a path, by name.
+func (f *form) files(values map[string]any) map[string]string {
+	out := map[string]string{}
+	for _, fd := range f.fields {
+		if fd.in.Type == "file" {
+			if p, _ := values[fd.in.Name].(string); p != "" {
+				out[fd.in.Name] = p
+			}
+		}
+	}
+	return out
 }
 
 // emptyQueryValue is the empty value of a query form input of type typ.
@@ -271,6 +398,14 @@ func (fd *field) value(query bool) (any, string) {
 			return nil, ""
 		}
 		return in.Choices[fd.choice].Value, ""
+	case "relation":
+		if fd.relID == "" {
+			if in.Required {
+				return nil, "Choose one."
+			}
+			return nil, ""
+		}
+		return fd.relID, ""
 	case "multichoice":
 		var out []any
 		for i, c := range in.Choices {
@@ -344,13 +479,22 @@ func (fd *field) value(query bool) (any, string) {
 	return s, ""
 }
 
-func (f *form) view(width int) string {
+// view draws the form in at most height lines: when it is taller, it
+// shows the inputs around the focused one.
+func (f *form) view(width, height int) string {
 	var sb strings.Builder
 	sb.WriteString(Styles.Title.Render(Line(f.title)) + "\n")
+	focusLine := 0
 	for i, fd := range f.fields {
+		if i == f.focus {
+			focusLine = strings.Count(sb.String(), "\n")
+		}
 		label := Line(fd.in.Label)
 		if fd.in.Required {
 			label += " *"
+		}
+		if fd.markdown() {
+			label += Styles.Dim.Render(" (Markdown · enter new line)")
 		}
 		if i == f.focus {
 			label = Styles.Marker.Render("› ") + Styles.Label.Render(label)
@@ -383,6 +527,19 @@ func (f *form) view(width int) string {
 				}
 				sb.WriteString("  " + line + "\n")
 			}
+		case "relation":
+			cur := Styles.Dim.Render("none")
+			if fd.relID != "" {
+				cur = Styles.Selected.Render(fd.relLabel)
+			}
+			sb.WriteString("  " + cur + "\n  " + fd.text.View() + "\n")
+			for j, c := range fd.rel {
+				line := "    " + c.Label
+				if j == fd.relCur {
+					line = Styles.Marker.Render("  › ") + Styles.Selected.Render(c.Label)
+				}
+				sb.WriteString(line + "\n")
+			}
 		case "boolean":
 			box := "[ ] no"
 			if fd.on {
@@ -396,8 +553,20 @@ func (f *form) view(width int) string {
 			sb.WriteString("  " + Styles.Problem.Render(fd.err) + "\n")
 		}
 	}
-	sb.WriteString("\n" + Styles.Dim.Render("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel"))
-	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(sb.String())
+	hint := Styles.Dim.Render("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel")
+	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
+	// The box takes 2 lines, the hint 2.
+	if room := max(3, height-4); len(lines) > room {
+		top := min(max(0, focusLine-room/3), len(lines)-room)
+		lines = lines[top : top+room]
+		if top > 0 {
+			lines[0] = Styles.Dim.Render("  ↑ more")
+		}
+		if top+room < strings.Count(sb.String(), "\n") {
+			lines[len(lines)-1] = Styles.Dim.Render("  ↓ more")
+		}
+	}
+	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n") + "\n\n" + hint)
 }
 
 func indent(s, pre string) string {

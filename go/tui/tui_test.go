@@ -251,7 +251,15 @@ func (h *harness) run(cmd tea.Cmd) {
 		return
 	}
 	go func() {
-		if msg := cmd(); msg != nil {
+		msg := cmd()
+		// Bubble Tea runs the commands of a batch; so does the harness.
+		if b, ok := msg.(tea.BatchMsg); ok {
+			for _, c := range b {
+				h.run(c)
+			}
+			return
+		}
+		if msg != nil {
 			h.msgs <- msg
 		}
 	}()

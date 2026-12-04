@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -117,6 +118,7 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 		if !isKeyName(a.Key) {
 			a.Key = ""
 		}
+		a.Key = keyName(a.Key)
 		// Forms are built from the action as sent and clean their own
 		// text where they draw it (form.go).
 	}
@@ -130,6 +132,62 @@ func cleanProblems(ps []halyard.Problem) []halyard.Problem {
 		out[i] = halyard.Problem{Code: Line(p.Code), Path: Line(p.Path), Subject: p.Subject, Detail: Clean(p.Detail)}
 	}
 	return out
+}
+
+// keyNames maps web key names (KeyboardEvent.key) to the names Bubble Tea
+// gives the same keys.
+var keyNames = map[string]string{
+	"enter": "enter", "return": "enter", "delete": "delete", "del": "delete",
+	"backspace": "backspace", "escape": "esc", "esc": "esc", "tab": "tab",
+	"space": "space", " ": "space", "arrowup": "up", "arrowdown": "down",
+	"arrowleft": "left", "arrowright": "right", "up": "up", "down": "down",
+	"left": "left", "right": "right", "home": "home", "end": "end",
+	"pageup": "pgup", "pagedown": "pgdown", "insert": "insert",
+}
+
+// keyName turns a key hint into the name Bubble Tea gives the key, so
+// that hints written for the web bind in the terminal: named keys such as
+// Enter, Delete and Escape become enter, delete and esc; a letter keeps
+// its case; F1 to F12 become f1 to f12; modifiers Ctrl, Alt, Shift and Mod
+// (Mod is ctrl: a terminal has no command key) become ctrl+, alt+ and
+// shift+. A hint it cannot map is kept as it is.
+func keyName(k string) string {
+	if k == "" {
+		return ""
+	}
+	parts := strings.Split(k, "+")
+	if len(parts) > 1 && parts[len(parts)-1] == "" {
+		parts = append(parts[:len(parts)-2], "+") // "Ctrl++"
+	}
+	last := parts[len(parts)-1]
+	var mods []string
+	for _, m := range parts[:len(parts)-1] {
+		switch strings.ToLower(m) {
+		case "mod", "ctrl", "control", "cmd", "meta":
+			mods = append(mods, "ctrl")
+		case "alt", "option":
+			mods = append(mods, "alt")
+		case "shift":
+			mods = append(mods, "shift")
+		default:
+			return k
+		}
+	}
+	name := last
+	if n, ok := keyNames[strings.ToLower(last)]; ok {
+		name = n
+	} else if len(last) > 1 && (last[0] == 'F' || last[0] == 'f') {
+		name = strings.ToLower(last)
+	} else if len(mods) > 0 && len(last) == 1 {
+		// Bubble Tea names ctrl+x and alt+x with a lower-case letter.
+		name = strings.ToLower(last)
+	}
+	slices.Sort(mods)
+	mods = slices.Compact(mods)
+	// Bubble Tea's order is ctrl, alt, shift.
+	order := map[string]int{"ctrl": 0, "alt": 1, "shift": 2}
+	slices.SortFunc(mods, func(a, b string) int { return order[a] - order[b] })
+	return strings.Join(append(mods, name), "+")
 }
 
 // isKeyName reports whether a key hint is a short key name of printable
