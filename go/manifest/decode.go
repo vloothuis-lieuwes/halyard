@@ -214,8 +214,15 @@ func asNumber(v any) (float64, bool) {
 	return 0, false
 }
 
+// pointerEscaper is built once: building a Replacer per call dominated
+// decoding large pages.
+var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
+
 func escapePointer(s string) string {
-	return strings.NewReplacer("~", "~0", "/", "~1").Replace(s)
+	if !strings.ContainsAny(s, "~/") {
+		return s
+	}
+	return pointerEscaper.Replace(s)
 }
 
 // normalize turns any Go value into plain JSON values: string, bool, nil,
