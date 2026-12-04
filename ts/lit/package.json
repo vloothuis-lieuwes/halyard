@@ -1,6 +1,6 @@
 {
   "name": "@sourcehaven/halyard-lit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Web client for Halyard, a server-driven UI protocol, built with Lit.",
   "type": "module",
   "license": "MIT",

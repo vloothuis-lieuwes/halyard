@@ -174,7 +174,9 @@ The client follows spec 10.1 and lists `nav@1` and `edit@1` in its caps.
   screen never comes back through back or forward. After a reload of the
   document, older history entries can still restore it (residual risk).
 - Sessions of screens still on the stack are kept, so going back is
-  instant. Only the visible screens watch their stream.
+  instant. Only the visible screens watch their stream. Each screen is
+  rendered keyed by its entry, so an element that holds state (a draft, an
+  open tab) never carries it to another screen.
 
 ## 5. Threat model
 

@@ -19,6 +19,7 @@ import {
   type Shell,
 } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { openModal } from "./modal.js";
 import { PageContext, type ScreenHost } from "./context.js";
@@ -742,17 +743,21 @@ export class HalyardAppElement extends LitElement {
     </header>`;
   }
 
-  private screen(s: ScreenState, task: boolean): TemplateResult {
+  private screen(s: ScreenState, task: boolean): TemplateResult | ReturnType<typeof keyed> {
     const nav = this.nav!;
     const leave = task
       ? html`<button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => nav.dismissEntry(s.entry.key)}>✕</button>`
       : nav.isCurrent(s.entry.key) && nav.stack.length > 1
         ? html`<button type="button" class="hy-icon-button hy-back" aria-label="Back" @click=${() => nav.back()}>‹</button>`
         : nothing;
-    return html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
-      ${this.header(s, leave)}
-      <div class="hy-page">${pageBody(s.ctx)}</div>
-    </div>`;
+    // Keyed by screen, so elements that hold state never carry it from one screen to another.
+    return keyed(
+      s.entry.key,
+      html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
+        ${this.header(s, leave)}
+        <div class="hy-page">${pageBody(s.ctx)}</div>
+      </div>`,
+    );
   }
 
   private dialogs(ctx: PageContext): TemplateResult {

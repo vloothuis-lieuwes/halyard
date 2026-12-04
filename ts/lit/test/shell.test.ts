@@ -479,4 +479,28 @@ describe("<halyard-app> shell", () => {
     await settle(app);
     expect(app.querySelector(".hy-page")?.textContent).toContain("LAYOUT");
   });
+
+  it("never carries a lens element's state from one screen to another", async () => {
+    class Keep extends HTMLElement {
+      draft = "";
+    }
+    if (!customElements.get("keep-state")) customElements.define("keep-state", Keep);
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
+    r.lens("deck@1", (p) => ({ value: p, problems: [], ok: true }), () => html`<keep-state></keep-state>`);
+    server.pages["/list"]!.lens = "deck@1";
+    server.pages["/item/a"]!.lens = "deck@1";
+    server.pages["/item/a"]!.blocks = [{ id: "z", type: "entry@1", label: "Z" }];
+    await mount((a) => {
+      a.renderers = r;
+      a.routing = "memory";
+    });
+    const screens = (app as unknown as { screens: Map<string, { ctx: { open(p: string): void } }> }).screens;
+    [...screens.values()][0]!.ctx.open("/item/a");
+    await settle(app);
+    (app.querySelector("keep-state") as Keep).draft = "typed on the item";
+    // Back to the cached list screen: no loading state in between.
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    expect((app.querySelector("keep-state") as Keep).draft).toBe("");
+  });
 });
