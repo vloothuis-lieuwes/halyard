@@ -68,6 +68,10 @@ export interface Host {
   chosen(): readonly string[];
   choose(id: string, on: boolean): void;
   manyActions(): Action[];
+  /** The bar of the bulk choice: the count, the bulk actions that apply to all chosen blocks, and a way to clear. Nothing when none is chosen. */
+  bulkBar(): View;
+  /** Refusals and warnings of the page, as the list layout draws them. */
+  notices(): View;
   /** The path of the current screen, for active menu entries. */
   current(): string;
   /** How files move, or null when the app has none. */

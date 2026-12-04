@@ -74,6 +74,8 @@ export function hostFor(ctx: PageContext): Host {
     chosen: () => ctx.chosen,
     choose: (id, on) => ctx.choose(id, on),
     manyActions: () => ctx.manyActions(),
+    bulkBar: () => bulkBar(ctx),
+    notices: () => (ctx.session.page ? pageNotices(ctx, ctx.session.page) : nothing),
     current: () => ctx.current(),
     files: () => ctx.files,
     asset: (p) => ctx.asset(p),
