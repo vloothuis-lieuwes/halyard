@@ -477,12 +477,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	case "enter":
 		if act, ok := pv.lens.(LensActivator); ok {
-			if _, sel := pv.selected(); !sel {
-				var done bool
-				var cmd tea.Cmd
-				if m.guard(pv, func() { done, cmd = act.Activate() }) && done {
-					return cmd
-				}
+			var done bool
+			var cmd tea.Cmd
+			if m.guard(pv, func() { done, cmd = act.Activate() }) && done {
+				return cmd
 			}
 		}
 		return m.activate(pv)
@@ -582,18 +580,28 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	return nil
 }
 
-// activate runs the first navigation action of the selection.
+// activate runs the first navigation action of the selection. Without
+// one, a page action whose key is enter runs, such as a form's Create;
+// else the action menu opens.
 func (m *model) activate(pv *pageView) tea.Cmd {
 	r, ok := pv.selected()
-	if !ok {
-		return nil
-	}
-	for _, a := range pv.actionsOf(r) {
-		if !a.Submit && a.To != "" && a.Scope.Level != halyard.LevelGesture {
-			return m.perform(pv, a, r.id())
+	if ok {
+		for _, a := range pv.actionsOf(r) {
+			if !a.Submit && a.To != "" && a.Scope.Level != halyard.LevelGesture {
+				return m.perform(pv, a, r.id())
+			}
 		}
 	}
-	m.actionMenu(pv)
+	if pv.res != nil {
+		for _, a := range pv.res.PageActions() {
+			if a.Key == "enter" {
+				return m.perform(pv, a, pv.page.Subject)
+			}
+		}
+	}
+	if ok {
+		m.actionMenu(pv)
+	}
 	return nil
 }
 
@@ -639,10 +647,7 @@ func (m *model) actionMenu(pv *pageView) {
 		m.pageMenu(pv)
 		return
 	}
-	var items []menuItem
-	for _, a := range pv.actionsOf(r) {
-		items = append(items, m.itemFor(pv, a, r.id()))
-	}
+	items := m.grouped(pv, pv.actionsOf(r), r.id())
 	if r.block != nil {
 		items = append(items, m.fieldItems(pv, r.block)...)
 	}
@@ -663,10 +668,7 @@ func (m *model) pageMenu(pv *pageView) {
 	if pv.res == nil {
 		return
 	}
-	var items []menuItem
-	for _, a := range pv.res.PageActions() {
-		items = append(items, m.itemFor(pv, a, pv.page.Subject))
-	}
+	items := m.grouped(pv, pv.res.PageActions(), pv.page.Subject)
 	if len(items) == 0 {
 		m.setInfo("This page has no actions.")
 		return

@@ -105,7 +105,29 @@ it while the page has the same lens.
   move the user. A lens draws only what is on screen and caches per change.
 - A panic in a lens is recovered and the page falls back to the list.
 
-### 4.2 Side page, bulk actions, inputs
+### 4.2 Key hints, menus and addresses
+
+- Action `key` hints are written for the web (`KeyboardEvent.key`). The
+  app maps them to Bubble Tea's key names: `Enter` → `enter`, `Delete` →
+  `delete`, `Escape` → `esc`, `Backspace`, `Tab`, `Space`, arrows
+  (`ArrowUp` → `up`), `PageUp`/`PageDown` → `pgup`/`pgdown`, `F1`–`F12` →
+  `f1`–`f12`. A letter keeps its case. Modifiers `Ctrl`, `Alt`, `Shift`
+  and `Mod` become `ctrl+`, `alt+` and `shift+`; `Mod` and `Cmd` are
+  `ctrl`, as a terminal has no command key (`Mod+k` → `ctrl+k`). A hint it
+  cannot map stays as it is and never matches. Keys the app reserves are
+  shown, not bound, except that enter runs a page action keyed `enter`
+  when the selection has no navigation action (a form page's Create).
+- Actions that share `props.menu` (vocabulary 15) show as one menu item
+  that opens a menu of them; the toolbar shows the menu name once with the
+  members' keys.
+- `LensEnv.OpenURL` opens an `http` or `https` address, or an absolute
+  path under the server's origin, in the system browser (`open`,
+  `xdg-open`), after showing the full address and asking. The address is
+  one argument to the opener, never passed through a shell. User info,
+  spaces, control characters and other schemes are refused (tested).
+  `LensEnv.Choose` shows a menu, such as the links of a text.
+
+### 4.3 Side page, bulk actions, inputs
 
 - Side page (core 10.2, `side@1`): the left pane shows the side page of
   the top screen with its own stream, kept while the path stays the same.
@@ -141,6 +163,7 @@ where the token goes. The network is untrusted.
 | A lens prints server text it got another way, or builds a path from cleaned text. | Lenses get the cleaned page for drawing and the raw page only to build paths; `LensEnv` holds no session, client or token. Tests drive every vocabulary lens with hostile text in labels, text and values. |
 | A side page or relation source leads off-server. | Side paths, relation sources and download paths must pass `halyard.ValidPath` and hold no `#`; downloads must stay on the base's origin (tested). |
 | A download overwrites or plants a file. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL` (tested), at most 1 GiB. |
+| A server makes the app open a harmful address. | Only `http`, `https` or a server path open, and only after the user saw the full address and confirmed. The opener gets one argument; no shell. |
 | An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. |
 | Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |

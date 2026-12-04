@@ -158,6 +158,8 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 		Open:      func(path string) tea.Cmd { return m.goTo(pv, path) },
 		Reset:     m.reset,
 		Save:      m.save,
+		OpenURL:   m.openURL,
+		Choose:    m.choose,
 	}
 }
 

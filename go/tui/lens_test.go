@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -518,3 +519,95 @@ func (l *cheapLens) View(int, int, LensState) string { return "CHEAP" }
 func (l *cheapLens) Key(string) (bool, tea.Cmd)      { return false, nil }
 func (l *cheapLens) Selected() string                { return l.p.Page.Blocks[0].ID }
 func (l *cheapLens) Select(string) bool              { return false }
+
+var sgr = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// plain removes colours from a screen.
+func plain(s string) string { return sgr.ReplaceAllString(s, "") }
+
+func TestKeyName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Enter": "enter", "Delete": "delete", "Escape": "esc", "n": "n", "N": "N",
+		"Mod+k": "ctrl+k", "Ctrl+Shift+K": "ctrl+shift+k", "Alt+x": "alt+x", "ArrowUp": "up",
+		"F2": "f2", "Shift+Tab": "shift+tab", "Hyper+x": "Hyper+x", "": "",
+	} {
+		if got := keyName(in); got != want {
+			t.Errorf("keyName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestEnterRunsEnterKeyedPageAction(t *testing.T) {
+	p := page("/p", "P")
+	p.Actions = []halyard.Action{{ID: "save", Label: "Create", Key: "Enter", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Create")
+	if !strings.Contains(plain(h.m.render()), "enter Create") {
+		t.Fatal("no toolbar hint for the enter key")
+	}
+	h.key("enter")
+	h.until("Create: done.")
+	if got := s.lastSubmit(); got.Action != "save" {
+		t.Fatalf("submit %+v", got)
+	}
+}
+
+func TestActionMenus(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	mk := func(id, label, key string) halyard.Action {
+		return halyard.Action{ID: id, Label: label, Key: key, To: "/" + id, Scope: halyard.Scope{Level: halyard.LevelPage}, Props: map[string]any{"menu": "Create" + evil}}
+	}
+	p.Actions = []halyard.Action{mk("ticket", "Ticket", "t"), {ID: "x", Label: "Export", To: "/x", Scope: halyard.Scope{Level: halyard.LevelPage}}, mk("bug", "Bug", "b")}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/bug": page("/bug", "Bug page")}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	screen := plain(h.until("Create"))
+	if !strings.Contains(screen, "t/b") {
+		t.Fatalf("toolbar not grouped:\n%s", screen)
+	}
+	if strings.Contains(h.m.render(), "\x1b]52") {
+		t.Fatal("hostile menu name reached the screen")
+	}
+	h.key("p")
+	screen = h.until("Export")
+	if strings.Count(screen, "Ticket") != 0 || !strings.Contains(screen, "▸") {
+		t.Fatalf("menu not grouped:\n%s", screen)
+	}
+	h.key("enter") // Create ▸
+	h.until("Ticket")
+	h.key("j")
+	h.key("enter")
+	h.until("Bug page")
+}
+
+func TestOpenURLAsksAndRefuses(t *testing.T) {
+	var opened []string
+	old := openBrowser
+	openBrowser = func(u string) error { opened = append(opened, u); return nil }
+	t.Cleanup(func() { openBrowser = old })
+	s := &server{pages: map[string]*halyard.Page{"/p": page("/p", "P", entry("a", "Alpha"))}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	for _, bad := range []string{"javascript:alert(1)", "file:///etc/passwd", "//evil.example/x", "https://u:p@x.example/", "https://x.example/a b", "data:text/html,x"} {
+		if cmd := h.m.openURL(bad); cmd != nil || !h.m.isError {
+			t.Errorf("%q not refused", bad)
+		}
+	}
+	h.run(h.m.openURL("https://example.com/a?b=c"))
+	h.until("Open in the browser?")
+	h.key("enter") // Cancel
+	if len(opened) != 0 {
+		t.Fatal("opened without asking")
+	}
+	h.run(h.m.openURL("/files/x"))
+	h.until("Open in the browser?")
+	h.key("j")
+	h.key("enter")
+	if len(opened) != 1 || !strings.HasSuffix(opened[0], "/files/x") || !strings.HasPrefix(opened[0], "http://127.0.0.1") {
+		t.Fatalf("opened %v", opened)
+	}
+}

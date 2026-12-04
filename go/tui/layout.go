@@ -119,8 +119,19 @@ func (m *model) header(width int) string {
 // toolbar lists the page actions that have a key, as key hints.
 func toolbar(pv *pageView) string {
 	var parts []string
+	menus := map[string]int{} // menu name → index in parts
 	for _, a := range pv.res.PageActions() {
-		if a.Key == "" || slices.Contains(reserved, a.Key) || halyard.IsQueryForm(a) {
+		if a.Key == "" || (a.Key != "enter" && slices.Contains(reserved, a.Key)) || halyard.IsQueryForm(a) {
+			continue
+		}
+		if name := menuOf(a); name != "" {
+			// One hint per menu: its name and its members' keys.
+			if i, ok := menus[name]; ok {
+				parts[i] += Styles.Dim.Render("/") + Styles.Key.Render(a.Key)
+				continue
+			}
+			menus[name] = len(parts)
+			parts = append(parts, name+" ▸ "+Styles.Key.Render(a.Key))
 			continue
 		}
 		label := Line(clip(a.Label, 40))

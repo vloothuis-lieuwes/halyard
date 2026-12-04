@@ -49,6 +49,12 @@ type LensEnv struct {
 	// LensPage.Raw, with the user's credentials, and saves it to a file
 	// the user names. name is the suggested file name.
 	Save func(path, name string) tea.Cmd
+	// OpenURL opens an http or https address, or an absolute path under
+	// the server's origin, in the system browser after showing it and
+	// asking. Other addresses are refused.
+	OpenURL func(address string) tea.Cmd
+	// Choose shows a menu of choices, such as the links of a text.
+	Choose func(title string, items []Choice) tea.Cmd
 }
 
 // LensView draws one page with a lens. The app makes one per page view and
@@ -123,9 +129,10 @@ func (r *Renderers) DrawMarkup(m *halyard.Markup, width, depth int) string {
 // Clip cuts s to at most n bytes on a rune boundary, marking the cut.
 func Clip(s string, n int) string { return clip(s, n) }
 
-// LensActivator is a lens that handles enter itself when its selection is
-// not a block or markup, such as a download link. Activate reports whether
-// it used the key.
+// LensActivator is a lens that handles enter itself, before the app runs
+// the selection's navigation action: for a row that is not a block or
+// markup, such as a download link, or an entry with an external address.
+// Activate reports whether it used the key.
 type LensActivator interface {
 	Activate() (handled bool, cmd tea.Cmd)
 }
