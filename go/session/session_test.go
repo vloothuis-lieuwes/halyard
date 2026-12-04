@@ -19,12 +19,25 @@ type fake struct {
 	stream  func(ctx context.Context, fn func(*halyard.Frame) error) error
 	sent    []halyard.Submit
 	loads   int
+	// pageGate, when set, holds page fetches until it is closed or the
+	// fetch's context ends.
+	pageGate chan struct{}
 }
 
-func (f *fake) Page(context.Context, string) (*halyard.Page, error) {
+func (f *fake) Page(ctx context.Context, _ string) (*halyard.Page, error) {
+	f.mu.Lock()
+	gate := f.pageGate
+	f.loads++
+	f.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.loads++
 	if f.pageErr != nil {
 		return nil, f.pageErr
 	}
@@ -82,7 +95,7 @@ func TestSubmitOptimisticThenReload(t *testing.T) {
 		<-release
 		return &halyard.Outcome{Outcome: halyard.Stored, Focus: "a"}, nil
 	}
-	s := New(f, "/board", Options{})
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
 	ctx := context.Background()
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -119,7 +132,7 @@ func TestRefusedShowsProblemsAndDropsChange(t *testing.T) {
 	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) {
 		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeStale}}}, nil
 	}
-	s := New(f, "/board", Options{})
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
 	ctx := context.Background()
 	_ = s.Load(ctx)
 	p := s.Snapshot().Page
@@ -135,18 +148,22 @@ func TestRefusedShowsProblemsAndDropsChange(t *testing.T) {
 	}
 }
 
-func TestFailedSubmitDropsChange(t *testing.T) {
+func TestUnknownResultRefetchesAndNeverResends(t *testing.T) {
 	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
 	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) { return nil, errors.New("down") }
-	s := New(f, "/board", Options{})
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
 	ctx := context.Background()
 	_ = s.Load(ctx)
 	p := s.Snapshot().Page
-	if _, err := s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Values: map[string]any{"value": "X"}}); err == nil {
-		t.Fatal("want error")
+	_, err := s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Values: map[string]any{"value": "X"}})
+	if _, ok := errors.AsType[*Unknown](err); !ok {
+		t.Fatalf("want *Unknown, got %v", err)
 	}
-	if snap := s.Snapshot(); snap.Pending != 0 || owner(snap.Page) != "Ann" {
-		t.Fatalf("change kept: %+v", snap)
+	waitFor(t, func() bool { snap := s.Snapshot(); return snap.Pending == 0 && owner(snap.Page) == "Ann" })
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sent) != 1 || f.loads != 2 {
+		t.Fatalf("sent %d times, loaded %d times", len(f.sent), f.loads)
 	}
 }
 
@@ -166,7 +183,7 @@ func TestWatchAppliesFramesAndGone(t *testing.T) {
 	var mu sync.Mutex
 	var owners []string
 	var s *Session
-	s = New(f, "/board", Options{OnChange: func() {
+	s = New(NewQueue(f, QueueOptions{}), "/board", Options{OnChange: func() {
 		if p := s.Snapshot().Page; p != nil {
 			mu.Lock()
 			owners = append(owners, owner(p))
@@ -191,7 +208,7 @@ func TestWatchAppliesFramesAndGone(t *testing.T) {
 func TestWatchStaticStops(t *testing.T) {
 	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
 	f.stream = func(context.Context, func(*halyard.Frame) error) error { return client.ErrStatic }
-	s := New(f, "/board", Options{})
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
 	s.Watch(context.Background())
 	if st := s.Snapshot().Stream; st != Static {
 		t.Fatalf("state %q", st)
@@ -208,7 +225,7 @@ func TestWatchReconnectsThenGoneOn404(t *testing.T) {
 		}
 		return &client.ProblemError{Status: 404}
 	}
-	s := New(f, "/board", Options{Backoff: func(int) time.Duration { return time.Millisecond }})
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{Backoff: func(int) time.Duration { return time.Millisecond }})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	s.Watch(ctx)
@@ -220,7 +237,7 @@ func TestWatchReconnectsThenGoneOn404(t *testing.T) {
 func TestLoadGone(t *testing.T) {
 	for _, status := range []int{403, 404, 410} {
 		f := &fake{pageErr: &client.ProblemError{Status: status, Problem: halyard.Problem{Code: "gone_away"}}}
-		s := New(f, "/x", Options{})
+		s := New(NewQueue(f, QueueOptions{}), "/x", Options{})
 		if err := s.Load(context.Background()); err == nil {
 			t.Fatal("want error")
 		}
@@ -229,7 +246,7 @@ func TestLoadGone(t *testing.T) {
 		}
 	}
 	f := &fake{pageErr: &client.ProblemError{Status: 500}}
-	s := New(f, "/x", Options{})
+	s := New(NewQueue(f, QueueOptions{}), "/x", Options{})
 	_ = s.Load(context.Background())
 	if s.Snapshot().Gone != nil {
 		t.Fatal("500 made the page gone")

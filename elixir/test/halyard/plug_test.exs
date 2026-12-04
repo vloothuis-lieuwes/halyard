@@ -329,6 +329,49 @@ defmodule Halyard.PlugTest do
     assert post("/submit", big, opts(max_body: 1000)) |> assert_json(200)
   end
 
+  # A refused submit must answer with the conn that read the body. Otherwise
+  # Bandit reads the next request on the connection as the rest of the body.
+  test "a kept-alive connection serves the next request after a bad submit" do
+    pid =
+      start_supervised!(
+        {Bandit, plug: {Halyard.Plug, provider: Provider}, port: 0, ip: :loopback}
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(pid)
+    {:ok, s} = :gen_tcp.connect(~c"127.0.0.1", port, [:binary, active: false])
+
+    for body <- [
+          ~s({"path":"/x","values":{"a":") <> String.duplicate("x", 300_000) <> ~s("}}),
+          ~s({"path":"/x","action":"raise","values":{"a":") <>
+            String.duplicate("x", 300_000) <> ~s("}})
+        ] do
+      :ok =
+        :gen_tcp.send(s, [
+          "POST /submit HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\n",
+          "content-length: #{byte_size(body)}\r\n\r\n",
+          body
+        ])
+
+      capture_log(fn ->
+        assert recv_until(s, "\"code\":") =~ ~r/^HTTP\/1.1 (400|500)/
+      end)
+
+      :ok = :gen_tcp.send(s, "GET /shell HTTP/1.1\r\nhost: x\r\n\r\n")
+      assert recv_until(s, "\"title\":\"T\"") =~ ~r/^HTTP\/1.1 200/
+    end
+  end
+
+  defp recv_until(s, want, got \\ "") do
+    if String.contains?(got, want) do
+      got
+    else
+      case :gen_tcp.recv(s, 0, 2000) do
+        {:ok, data} -> recv_until(s, want, got <> data)
+        {:error, reason} -> flunk("no answer: #{inspect(reason)} after #{inspect(got)}")
+      end
+    end
+  end
+
   test "submit needs application/json" do
     body = ~s({"path":"/x","action":"store"})
     bad = ~s({"code":"invalid","detail":"Submit needs application/json."}\n)

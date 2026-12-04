@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -275,7 +276,15 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	var s halyard.Submit
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, h.o.MaxBody))
-	if err := dec.Decode(&s); err != nil || s.Path == "" || s.Action == "" || len(s.Path) > halyard.MaxPath {
+	err := dec.Decode(&s)
+	if err == nil {
+		// Only white space may follow the value.
+		var rest json.RawMessage
+		if dec.Decode(&rest) != io.EOF {
+			err = errors.New("data after the submit")
+		}
+	}
+	if err != nil || s.Path == "" || s.Action == "" || len(s.Path) > halyard.MaxPath {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed submit."})
 		return
 	}

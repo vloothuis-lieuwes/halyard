@@ -204,25 +204,16 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    # Every answer after the body is read uses the conn read_body returned.
+    # With the conn from before, Bandit thinks the body is unread and reads
+    # the next request on a kept-alive connection as the rest of it.
     defp handle(:submit, conn, o) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
-           :ok <- json_type(conn),
-           {:ok, s, conn} <- read_submit(conn, o),
-           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
-           {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
-        out = fit_outcome(%{out | frame: frame}, caps)
-
-        out =
-          if out.frame == nil and out.outcome == "stored",
-            do: %{out | frame: frame_after(conn, o, s.path, caps)},
-            else: out
-
-        if out.outcome == "stored" and o.hub != nil, do: notify(o.hub, out.topics)
-
-        case check(o, &Server.check_frame(&1, caps, out.frame)) do
-          :ok -> json(conn, 200, out)
-          err -> fail(conn, err)
+           :ok <- json_type(conn) do
+        case read_submit(conn, o) do
+          {:ok, s, conn} -> submit(conn, o, s, caps)
+          {:error, reason, conn} -> fail(conn, {:error, reason})
         end
       else
         err -> fail(conn, err)
@@ -249,6 +240,27 @@ if Code.ensure_loaded?(Plug) do
       else
         {:reloaded, conn} -> conn
         :static -> send_resp(conn, 204, "")
+        err -> fail(conn, err)
+      end
+    end
+
+    defp submit(conn, o, s, caps) do
+      with {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
+           {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
+        out = fit_outcome(%{out | frame: frame}, caps)
+
+        out =
+          if out.frame == nil and out.outcome == "stored",
+            do: %{out | frame: frame_after(conn, o, s.path, caps)},
+            else: out
+
+        if out.outcome == "stored" and o.hub != nil, do: notify(o.hub, out.topics)
+
+        case check(o, &Server.check_frame(&1, caps, out.frame)) do
+          :ok -> json(conn, 200, out)
+          err -> fail(conn, err)
+        end
+      else
         err -> fail(conn, err)
       end
     end
@@ -536,7 +548,8 @@ if Code.ensure_loaded?(Plug) do
     defp read_submit(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
       case read_body(conn, length: o.max_body, read_length: min(o.max_body, 1_000_000)) do
         {:ok, body, conn} -> decode_submit(body, conn)
-        _ -> {:error, :bad_submit}
+        {:more, _, conn} -> {:error, :bad_submit, conn}
+        {:error, _} -> {:error, :bad_submit, conn}
       end
     end
 
@@ -549,7 +562,7 @@ if Code.ensure_loaded?(Plug) do
           {:ok, s, conn}
 
         _ ->
-          {:error, :bad_submit}
+          {:error, :bad_submit, conn}
       end
     end
 

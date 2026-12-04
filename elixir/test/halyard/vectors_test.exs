@@ -28,7 +28,8 @@ defmodule Halyard.VectorsTest do
   for file <- @files,
       @external_resource(file),
       vf = JSON.decode!(File.read!(file)),
-      c <- vf["cases"] do
+      c <- vf["cases"],
+      c["op"] != "scale" do
     @case c
     test "#{vf["name"]}/#{c["name"]}" do
       assert_json(run(@case), @case["expect"])
@@ -244,6 +245,9 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "pair"} = c),
     do: Halyard.Pair.pair(page(c), page(%{"page" => c["new"]}), c["same"] == true)
 
+  defp run(%{"op" => "sse_bytes"} = c),
+    do: run(%{"op" => "sse", "chunks" => Enum.map(c["chunks_b64"], &Base.decode64!/1)})
+
   defp run(%{"op" => "stream_status"} = c),
     do: c["status"] |> SSE.stream_status() |> Atom.to_string()
 
@@ -347,4 +351,226 @@ defmodule Halyard.VectorsTest do
   defp assert_json(got, want) do
     assert got |> JSON.encode!() |> JSON.decode!() == want
   end
+end
+
+defmodule Halyard.ScaleVectorsTest do
+  # The scale vectors (spec/vectors/README.md, "Scale"), as go/scale_test.go
+  # runs them. Not async, so other tests do not skew the timings.
+  use ExUnit.Case, async: false
+
+  alias Halyard.{Action, Block, Edit, Frame, Frames, Markup, Op, Outline, Page, Scope, SSE, Tree}
+
+  @file_path Path.expand("../../../spec/vectors/scale.json", __DIR__)
+  @external_resource @file_path
+
+  for c <- @file_path |> File.read!() |> JSON.decode!() |> Map.fetch!("cases") do
+    @case c
+    @tag timeout: 300_000
+    test "scale/#{c["name"]}" do
+      run_scale(@case)
+    end
+  end
+
+  defp run_scale(c) do
+    big = build(c["gen"])
+    small = build(c["small"])
+
+    for task <- c["run"] do
+      assert json(task(big, task)) == c["expect"][task], task
+    end
+
+    if ratio = c["ratio"] do
+      time_all(c, small)
+      ts = time_all(c, small)
+      tb = time_all(c, big)
+
+      IO.puts(
+        "scale/#{c["name"]}: small #{ms(ts)}, big #{ms(tb)}, ratio #{Float.round(tb / ts, 1)}"
+      )
+
+      if tb >= 200_000 and tb > ratio * ts do
+        flunk(
+          "8 times the input took #{Float.round(tb / ts, 1)} times as long " <>
+            "(#{ms(tb)} against #{ms(ts)}), over #{ratio}: the work grows faster than linear"
+        )
+      end
+    end
+  end
+
+  # The best of three runs of all tasks, in microseconds. Each run starts
+  # with a collected heap, so garbage of the run before is not charged to it.
+  defp time_all(c, input) do
+    for _ <- 1..3, reduce: nil do
+      best ->
+        :erlang.garbage_collect()
+        {t, _} = :timer.tc(fn -> Enum.each(c["run"], &task(input, &1)) end)
+        if best == nil, do: t, else: min(best, t)
+    end
+  end
+
+  defp ms(us), do: "#{Float.round(us / 1000, 1)} ms"
+
+  defp scale_page(blocks) do
+    %Page{
+      halyard: "2.1",
+      path: "/scale",
+      title: "Scale",
+      position: "1",
+      blocks:
+        for(i <- 0..(blocks - 1)//1, do: %Block{id: "b#{i}", type: "entry@1", label: "Item #{i}"})
+    }
+  end
+
+  defp flat_page(n) do
+    %{
+      scale_page(n)
+      | markup: [%Markup{id: "s", kind: "section@1", label: "All", start: "b0", end: "b#{n - 1}"}]
+    }
+  end
+
+  defp cut(text, size) when byte_size(text) > size do
+    <<chunk::binary-size(^size), rest::binary>> = text
+    [chunk | cut(rest, size)]
+  end
+
+  defp cut(text, _size), do: [text]
+
+  defp build(%{"kind" => "flat", "n" => n}), do: {:page, flat_page(n)}
+
+  defp build(%{"kind" => "sections", "s" => s, "k" => k}) do
+    markup =
+      for j <- 0..(s - 1)//1 do
+        %Markup{
+          id: "s#{j}",
+          kind: "section@1",
+          label: "Section #{j}",
+          start: "b#{j * k}",
+          end: "b#{j * k + k - 1}"
+        }
+      end
+
+    {:page, %{scale_page(s * k) | markup: markup}}
+  end
+
+  defp build(%{"kind" => "deep", "d" => d}) do
+    markup =
+      for j <- 0..(d - 1)//1 do
+        %Markup{
+          id: "m#{j}",
+          kind: "section@1",
+          label: "Level #{j}",
+          start: "b0",
+          end: "b0",
+          parent: if(j > 0, do: "m#{j - 1}", else: "")
+        }
+      end
+
+    {:page, %{scale_page(1) | markup: markup}}
+  end
+
+  defp build(%{"kind" => "actions", "n" => n}) do
+    actions =
+      for i <- 0..(n - 1)//1 do
+        %Action{id: "a#{i}", label: "Action #{i}", scope: %Scope{level: "page"}, kind: "submit"}
+      end
+
+    {:page, %{flat_page(1) | actions: actions}}
+  end
+
+  defp build(%{"kind" => "stream", "frames" => frames, "chunk" => chunk}) do
+    text =
+      Enum.map_join(0..(frames - 1)//1, fn i ->
+        ~s(event: frame\ndata: {"position": "#{i}", "reload": true}\n\n)
+      end)
+
+    {:chunks, cut(text, chunk)}
+  end
+
+  defp build(%{"kind" => "bigframe", "n" => n, "chunk" => chunk}) do
+    data = JSON.encode!(%Frame{position: "1", page: flat_page(n)})
+    {:chunks, cut("event: frame\ndata: " <> data <> "\n\n", chunk)}
+  end
+
+  defp build(%{"kind" => "query", "pairs" => pairs}),
+    do: {:path, "/b?" <> Enum.map_join(0..(pairs - 1)//1, "&", &"a#{&1}=v#{&1}")}
+
+  defp digest(s),
+    do: %{
+      "sha256" => :crypto.hash(:sha256, s) |> Base.encode16(case: :lower),
+      "bytes" => byte_size(s)
+    }
+
+  defp task({:page, p}, "validate") do
+    case Tree.validate(p) do
+      :ok -> nil
+      {:error, e} -> e.code
+    end
+  end
+
+  defp task({:page, p}, "outline") do
+    {:ok, s} = Outline.render(p)
+    digest(s)
+  end
+
+  defp task({:page, p}, "diff_patch") do
+    {last, rest} = List.pop_at(p.blocks, -1)
+    next = %{p | position: "2", blocks: rest ++ [%{last | label: "Changed"}]}
+    diff_applied(p, next, Frames.diff(p, next))
+  end
+
+  defp task({:page, p}, "diff_edit") do
+    {moved, rest} = List.pop_at(p.blocks, -1)
+    first = hd(p.blocks).id
+    before = List.last(rest).id
+
+    markup =
+      Enum.map(p.markup, fn m ->
+        m = if m.start == first, do: %{m | start: moved.id}, else: m
+        if m.end == moved.id, do: %{m | end: before}, else: m
+      end)
+
+    next = %{p | position: "2", blocks: [moved | rest], markup: markup}
+    diff_applied(p, next, Frames.diff_edit(p, next))
+  end
+
+  defp task({:page, p}, "apply_reverse") do
+    ops = for i <- 1..(length(p.blocks) - 1)//1, do: %Op{op: "move", id: "b#{i}", into: "s"}
+    {:ok, out} = Frames.apply_frame(p, %Frame{position: "2", base: "1", edit: %Edit{ops: ops}})
+    {:ok, s} = Outline.render(out)
+    digest(s)
+  end
+
+  defp task({:chunks, chunks}, "sse") do
+    {count, last, _} =
+      Enum.reduce(chunks, {0, "", SSE.new()}, fn chunk, {count, last, s} ->
+        {:ok, fs, s} = SSE.feed(s, chunk)
+
+        case List.last(fs) do
+          nil -> {count, last, s}
+          f -> {count + length(fs), f.position, s}
+        end
+      end)
+
+    %{"count" => count, "last" => last}
+  end
+
+  defp task({:path, path}, "parse_query") do
+    case Halyard.parse_query(path) do
+      [] -> %{"count" => 0}
+      pairs -> %{"count" => length(pairs), "last" => pairs |> List.last() |> Tuple.to_list()}
+    end
+  end
+
+  defp diff_applied(old, next, f) do
+    {:ok, out} = Frames.apply_frame(old, f)
+    assert Frames.json_equal?(out, next), "applying the diff does not give the new page"
+
+    case f do
+      %Frame{page: %Page{}} -> %{"kind" => "page"}
+      %Frame{edit: %Edit{}} -> %{"kind" => "edit"}
+      %Frame{patch: patch} -> %{"kind" => "patch", "blocks" => Enum.map(patch.blocks, & &1.id)}
+    end
+  end
+
+  defp json(v), do: v |> JSON.encode!() |> JSON.decode!()
 end

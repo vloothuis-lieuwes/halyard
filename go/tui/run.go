@@ -59,6 +59,12 @@ func Run(ctx context.Context, cfg Config) error {
 	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
+	// Unsent submits are dropped on exit; one in flight still gets its answer.
+	defer func() {
+		if m.q != nil {
+			m.q.Close()
+		}
+	}()
 	_, err = p.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		return nil

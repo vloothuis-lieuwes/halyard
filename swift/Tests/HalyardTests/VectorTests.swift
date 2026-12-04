@@ -116,6 +116,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         var parser = SSEParser()
         let chunks: [String] = try c.get("chunks")
         return .of(try chunks.flatMap { try parser.push($0) })
+    case "sse_bytes":
+        var parser = SSEParser()
+        let chunks: [String] = try c.get("chunks_b64")
+        return .of(try chunks.flatMap { try parser.push(Array(try #require(Data(base64Encoded: $0)))) })
     case "query":
         let values: [String: JSONValue] = c.input["values"]?.objectValue ?? [:]
         switch try resolver().query(action(), subject: c.id("subject"), target: c.id("target"), values: values) {
@@ -165,7 +169,8 @@ private func run(_ c: VectorCase) throws -> JSONValue {
 /// Ops that only a server runs. The Swift package is a client.
 let serverOnlyOps: Set<String> = ["fallback"]
 
-@Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) })
+/// Scale vectors run in ScaleTests.swift, with their timing.
+@Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) && $0.text("op") != "scale" })
 func vector(_ c: VectorCase) throws {
     let got = try run(c)
     let want = c.input["expect"] ?? .null

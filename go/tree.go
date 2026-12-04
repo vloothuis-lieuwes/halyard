@@ -37,15 +37,17 @@ type Node struct {
 type span struct{ lo, hi int }
 
 type resolver struct {
-	p       *Page
-	blockAt map[string]int
-	markup  map[string]*Markup
-	ranges  map[string]span
+	p        *Page
+	blockAt  map[string]int
+	markup   map[string]*Markup
+	ranges   map[string]span
+	children map[string][]*Markup // by parent id, in markup order
 }
 
 // Tree resolves the page's blocks and markup into one tree (spec 4.3).
 func Tree(p *Page) (*Node, error) {
-	r := &resolver{p: p, blockAt: map[string]int{}, markup: map[string]*Markup{}, ranges: map[string]span{}}
+	r := &resolver{p: p, blockAt: map[string]int{}, markup: map[string]*Markup{}, ranges: map[string]span{},
+		children: map[string][]*Markup{}}
 	if err := r.index(); err != nil {
 		return nil, err
 	}
@@ -88,6 +90,7 @@ func (r *resolver) index() error {
 			return &InvalidPage{ErrDuplicateID, m.ID}
 		}
 		r.markup[m.ID] = m
+		r.children[m.Parent] = append(r.children[m.Parent], m)
 	}
 	for i := range r.p.Markup {
 		m := &r.p.Markup[i]
@@ -150,11 +153,7 @@ func (r *resolver) build(id string, rng span) (*Node, error) {
 		node.Markup = r.markup[id]
 	}
 	var ranged, empty []*Markup
-	for i := range r.p.Markup {
-		m := &r.p.Markup[i]
-		if m.Parent != id {
-			continue
-		}
+	for _, m := range r.children[id] {
 		if m.Empty() {
 			if m.At != "" {
 				at := r.blockAt[m.At]
@@ -201,17 +200,12 @@ func (r *resolver) build(id string, rng span) (*Node, error) {
 			tail = append(tail, m)
 			continue
 		}
+		// Items are in block order and cover rng, so the item holding at is
+		// the last one that starts at or before it.
 		at := r.blockAt[m.At]
-		idx := len(items) - 1
-		for i, it := range items {
-			last := it.first
-			if it.node.Markup != nil {
-				last = r.ranges[it.node.Markup.ID].hi
-			}
-			if at >= it.first && at <= last {
-				idx = i
-				break
-			}
+		idx := sort.Search(len(items), func(i int) bool { return items[i].first > at }) - 1
+		if idx < 0 {
+			idx = len(items) - 1
 		}
 		before[idx] = append(before[idx], m)
 	}

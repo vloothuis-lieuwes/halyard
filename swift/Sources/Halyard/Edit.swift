@@ -32,24 +32,6 @@ private struct OpError: Error {}
 
 private func nodeID(_ n: TreeNode) -> ID { n.block?.id ?? n.markup?.id ?? "" }
 
-/// The path of child indexes to the node with id, or nil.
-private func path(_ n: TreeNode, _ id: ID) -> [Int]? {
-    for (i, c) in n.children.enumerated() {
-        if nodeID(c) == id { return [i] }
-        if let p = path(c, id) { return [i] + p }
-    }
-    return nil
-}
-
-private func node(_ root: TreeNode, _ p: [Int]) -> TreeNode {
-    p.reduce(root) { $0.children[$1] }
-}
-
-private func mutate(_ root: inout TreeNode, _ p: ArraySlice<Int>, _ f: (inout TreeNode) throws -> Void) rethrows {
-    guard let first = p.first else { return try f(&root) }
-    try mutate(&root.children[first], p.dropFirst(), f)
-}
-
 private func stripStructure(_ m: Markup) -> Markup {
     var m = m
     m.parent = nil
@@ -57,36 +39,6 @@ private func stripStructure(_ m: Markup) -> Markup {
     m.end = nil
     m.at = nil
     return m
-}
-
-/// Applies one op to the tree (spec 9.1). Throws when it does not apply.
-private func applyOp(_ root: inout TreeNode, _ op: Op) throws {
-    var moving: TreeNode
-    switch op.op {
-    case "insert":
-        guard (op.block == nil) != (op.markup == nil) else { throw OpError() }
-        moving = op.block.map { TreeNode(block: $0) } ?? TreeNode(markup: stripStructure(op.markup!))
-        if path(root, nodeID(moving)) != nil { throw OpError() }
-    case "remove", "move":
-        guard let id = op.id, !id.isEmpty, let p = path(root, id) else { throw OpError() }
-        moving = node(root, p)
-        mutate(&root, p.dropLast()) { $0.children.remove(at: p.last!) }
-        if op.op == "remove" { return }
-    default:
-        throw OpError()
-    }
-    var into: [Int] = []
-    if let target = op.into, !target.isEmpty {
-        guard let p = path(root, target), node(root, p).markup != nil else { throw OpError() }
-        into = p
-    }
-    let parent = node(root, into)
-    var at = 0
-    if let after = op.after, !after.isEmpty {
-        guard let i = parent.children.firstIndex(where: { nodeID($0) == after }) else { throw OpError() }
-        at = i + 1
-    }
-    mutate(&root, into[...]) { $0.children.insert(moving, at: at) }
 }
 
 /// Applies replacements as a patch does (spec 9). False when one does not apply.
@@ -235,7 +187,7 @@ private final class EditTree {
     }
 
     let root = Node(block: nil, markup: nil)
-    private var byID: [ID: Node] = [:]
+    private(set) var byID: [ID: Node] = [:]
     /// Every node, so the sibling chains can be cut before release: a long
     /// chain of strong links would otherwise be released recursively.
     private var all: [Node] = []
@@ -319,39 +271,34 @@ private final class EditTree {
     }
 }
 
-func jsonEqual(_ a: some Encodable, _ b: some Encodable) -> Bool {
-    JSONValue.of(a).canonical == JSONValue.of(b).canonical
+/// Whether a and b have the same JSON form, with an absent member equal to an
+/// empty one. Equal values need no encoding.
+func jsonEqual<T: Encodable & Equatable>(_ a: T, _ b: T) -> Bool {
+    a == b || JSONValue.of(a).canonical == JSONValue.of(b).canonical
 }
 
 /// The edit that turns old into next (spec 9.1; spec/notes/structural-patches.md),
 /// or nil when the pages need a page frame. The caller has checked that
 /// everything outside blocks, markup and classes is equal and no class was removed.
 public func findEdit(_ old: Page, _ next: Page) -> Edit? {
-    guard var work = try? tree(old), let target = try? tree(next) else { return nil }
+    guard let root = try? tree(old), let work = EditTree(root), let target = try? tree(next) else { return nil }
     var isBlock: [ID: Bool] = [:]
     for b in next.blocks { isBlock[b.id] = true }
     for m in next.markup ?? [] { isBlock[m.id] = false }
     if old.blocks.contains(where: { isBlock[$0.id] == false }) { return nil }
     if (old.markup ?? []).contains(where: { isBlock[$0.id] == true }) { return nil }
-    func keep(_ n: TreeNode) -> Bool { isBlock[nodeID(n)] != nil }
-    func holdsAny(_ n: TreeNode) -> Bool { n.children.contains { keep($0) || holdsAny($0) } }
+    func keep(_ n: EditTree.Node) -> Bool { isBlock[n.id] != nil }
+    func holdsAny(_ n: EditTree.Node) -> Bool { n.children.contains { keep($0) || holdsAny($0) } }
 
     var ops: [Op] = []
     func emit(_ op: Op) throws {
         ops.append(op)
-        try applyOp(&work, op)
+        try work.apply(op)
     }
-    func removes(_ n: TreeNode, _ skip: (TreeNode) -> Bool, _ out: inout [ID]) {
+    func removes(_ n: EditTree.Node, _ skip: (EditTree.Node) -> Bool, _ out: inout [ID]) {
         for c in n.children {
-            if skip(c) { out.append(nodeID(c)) } else { removes(c, skip, &out) }
+            if skip(c) { out.append(c.id) } else { removes(c, skip, &out) }
         }
-    }
-    var placed: Set<ID> = []
-    func placedBefore(_ parent: TreeNode, _ index: Int) -> ID {
-        for j in stride(from: index - 1, through: 0, by: -1) where placed.contains(nodeID(parent.children[j])) {
-            return nodeID(parent.children[j])
-        }
-        return ""
     }
     func withPlace(_ op: Op, _ into: ID, _ after: ID) -> Op {
         var op = op
@@ -359,13 +306,22 @@ public func findEdit(_ old: Page, _ next: Page) -> Edit? {
         if !after.isEmpty { op.after = after }
         return op
     }
+    // Placement in new tree order. Under each markup node, the children that
+    // are already there in the right relative order (a longest increasing
+    // subsequence of their current indexes) stay; the rest are moved or
+    // inserted after their new predecessor. One moved block gives one op.
     func place(_ n: TreeNode, _ into: ID) throws {
+        guard let intoNode = into.isEmpty ? work.root : work.byID[into] else { throw OpError() }
+        var at: [ObjectIdentifier: Int] = [:]
+        for (i, c) in intoNode.children.enumerated() { at[ObjectIdentifier(c)] = i }
+        let seq = n.children.compactMap { c in work.byID[nodeID(c)].flatMap { at[ObjectIdentifier($0)] } }
+        let stay = Set(longestIncreasing(seq))
         var after: ID = ""
         for c in n.children {
             let id = nodeID(c)
-            if let p = path(work, id) {
-                let parent = node(work, Array(p.dropLast()))
-                if nodeID(parent) != into || placedBefore(parent, p.last!) != after {
+            if let w = work.byID[id] {
+                let i = w.parent === intoNode ? at[ObjectIdentifier(w)] : nil
+                if !(i.map(stay.contains) ?? false) {
                     try emit(withPlace(Op(op: "move", id: id), into, after))
                 }
             } else {
@@ -373,18 +329,17 @@ public func findEdit(_ old: Page, _ next: Page) -> Edit? {
                 if let b = c.block { op.block = b } else { op.markup = c.markup.map(stripStructure) }
                 try emit(withPlace(op, into, after))
             }
-            placed.insert(id)
             if c.markup != nil { try place(c, id) }
             after = id
         }
     }
     do {
         var first: [ID] = []
-        removes(work, { !keep($0) && !holdsAny($0) }, &first)
+        removes(work.root, { !keep($0) && !holdsAny($0) }, &first)
         for id in first { try emit(Op(op: "remove", id: id)) }
         try place(target, "")
         var rest: [ID] = []
-        removes(work, { !keep($0) }, &rest)
+        removes(work.root, { !keep($0) }, &rest)
         for id in rest { try emit(Op(op: "remove", id: id)) }
     } catch {
         return nil
@@ -392,7 +347,7 @@ public func findEdit(_ old: Page, _ next: Page) -> Edit? {
 
     var e = Edit()
     if !ops.isEmpty { e.ops = ops }
-    let flat = flatten(work)
+    let flat = flatten(work.treeNode())
     let blockByID = Dictionary(flat.blocks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let markupByID = Dictionary(flat.markup.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let blocks = next.blocks.filter { b in blockByID[b.id].map { !jsonEqual($0, b) } ?? true }
@@ -406,4 +361,27 @@ public func findEdit(_ old: Page, _ next: Page) -> Edit? {
         jsonEqual(got.markup ?? [], next.markup ?? []), jsonEqual(got.classes ?? [:], next.classes ?? [:])
     else { return nil }
     return e
+}
+
+/// The values of a longest strictly increasing subsequence of seq, in O(n log n).
+func longestIncreasing(_ seq: [Int]) -> [Int] {
+    var tails: [Int] = []  // tails[k]: index in seq of the smallest tail of a run of length k + 1
+    var prev = [Int](repeating: -1, count: seq.count)
+    for (i, v) in seq.enumerated() {
+        var lo = 0
+        var hi = tails.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if seq[tails[mid]] < v { lo = mid + 1 } else { hi = mid }
+        }
+        if lo > 0 { prev[i] = tails[lo - 1] }
+        if lo == tails.count { tails.append(i) } else { tails[lo] = i }
+    }
+    var out = [Int](repeating: 0, count: tails.count)
+    var i = tails.last ?? -1
+    for k in stride(from: tails.count - 1, through: 0, by: -1) {
+        out[k] = seq[i]
+        i = prev[i]
+    }
+    return out
 }

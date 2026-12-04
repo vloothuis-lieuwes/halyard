@@ -15,7 +15,7 @@ app. With no edits, the scaffold already gives a working app.
 
 | Package | Module | Contents |
 |---|---|---|
-| `go/session` | core | A page session: the confirmed page, pending submits, the stream with backoff, `gone`. No UI. It does not yet have the submit queue of core 2.1 (7.3): it sends every submit at once, as a 2.0 client does. |
+| `go/session` | core | The client's submit queue (core 7.3) and a page session per page: the confirmed page, pending submits, the stream with backoff, `gone`. No UI. Section 6 describes the queue. |
 | `go/tui` | `go/tui` | Renderer registry, generic renderers, the app shell, forms and menus. Bubble Tea v2 and Lip Gloss v2. |
 | `go/tui/example` | `go/tui` | An example app for the `tasks` vocabulary of the shared demo server. |
 
@@ -181,7 +181,64 @@ where the token goes. The network is untrusted.
 Authentication is out of scope, as in the other runtimes. The caller
 supplies a bearer token.
 
-## 6. Design review
+## 6. Submit queue
+
+`go/session` follows core 7.3 as the TypeScript `SubmitQueue` and
+`PageSession` do; their tests are the model for the Go tests.
+
+- **One queue per client.** `session.NewQueue(client, opts)` makes it;
+  `session.New(queue, path, opts)` makes a page session on it. The app
+  makes one queue for its one client and closes it when it quits.
+- **Order.** A queued submit is sent when every queued submit before it
+  has its answer. A submit whose action has `order: "any"` and no
+  `touches` is sent at once and holds nothing up.
+- **Tokens.** Just before a queued submit is sent, its preconditions are
+  refreshed from the queue's own stored answers received after the read
+  point of the page it was made on, with `halyard.RefreshPreconditions`.
+  Tokens never come from a stream frame or a fetch.
+- **Answers.** A refusal drops the unsent submits on the same path and
+  subject. A timeout, network failure or server error is an unknown result:
+  the submit is never sent again, every unsent submit is dropped, and the
+  page is fetched again. An answer of 403, 404 or 410 makes the page gone
+  and drops its unsent submits. Any other 4xx is a refusal.
+- **Page steps.** Frames, fetches and outcome frames of one page run one
+  at a time in the order they arrive. At most one fetch runs and one waits;
+  a request joins the waiting one. An outcome frame that may be older than
+  the page (the page took a stream frame, a fetch or a later answer after
+  the submit was sent) fetches the page instead.
+- **Closed pages.** Closing a page session detaches its submits: they are
+  still sent and their answers update tokens, but no frame is applied and
+  no fetch is made. A running fetch is cancelled. A closed session takes no
+  new submit, frame or load.
+- **Fetches** run on the session's life and the queue's timeout, so a
+  server that never finishes a page cannot hold a submit's result or the
+  page's later steps. A step whose caller's context ends stops waiting; the
+  order of the remaining steps holds.
+- **The app** never blocks on the session's change notices: they go to
+  Bubble Tea from their own goroutine and coalesce, because the session may
+  notify from Update itself (when a page is closed).
+- **Results.** `Session.Submit` returns the outcome, a `*session.Dropped`
+  (not sent, with the reason), the caller's context error for a submit it
+  cancelled, a `*session.Unknown` (result unknown), or a
+  `*client.ProblemError` for a gone page. The queue reports every result to
+  its subscribers, so the app can say what happened to a submit of a page
+  the user has left.
+- **Bulk submits** (core 6.8) go through the same queue, with `Subjects`
+  instead of a subject. They show no optimistic change and send no
+  preconditions, and count as having the page's subject.
+
+Threats:
+
+| Threat | Mitigation |
+|---|---|
+| A write is stored twice. | A submit with an unknown result is never sent again, and the unsent submits behind it are dropped (tested). |
+| A queued submit overwrites another user's change without `stale`. | Tokens are refreshed only from the client's own stored answers after the page's read point, never from a stream frame or a fetch (core vectors; session tests for both). |
+| A slow or silent server stalls every later submit, or the app. | Each sent submit waits at most the timeout, 30 s by default; then its result is unknown (tested). The fetch after an outcome is bounded the same way (tested). A zero or negative timeout gets the default (tested); only `session.NoTimeout` waits forever. The app uses the defaults. Leaving a page never blocks the app (tested). |
+| A client queues submits without bound. | At most 100 unsent queued submits by default; a submit beyond that is refused at once, before it is shown (tested). The list of own answers keeps the newest 100, as in TypeScript. Residual: a submit made on a page older than those answers keeps its recorded token, so it may be refused as `stale`; no write is lost. |
+| A refused save is lost silently. | Every dropped submit returns `*session.Dropped`, or the caller's context error when the caller cancelled it, and the queue reports every result, including those of closed pages. The app shows the result of a submit from a page the user has left in the status line (tested). |
+| A malformed outcome reaches the UI. | An outcome other than `stored` or `refused` is an unknown result (tested). Problems without a code are left out of the page's problems and of the report for a left page (tested). A 4xx answer whose Problem has no code becomes a refusal with code `invalid`, keeping its detail (tested). |
+
+## 7. Design review
 
 Reviewed with Jeroen on 2026-12-03.
 
@@ -193,3 +250,4 @@ Reviewed with Jeroen on 2026-12-03.
 | Which server do clients test against? | One shared demo server for every client implementation, `go/cmd/halyard-demo`. It is being added in the Swift branch. |
 | Lenses and decorations? | Lenses through the lens hook (4.1), registered by vocabulary packages. Decorations not claimed. |
 | Navigation intents (core 10.1)? | Not claimed in the first build: servers send the fallback actions. |
+| Submit queue (core 7.3)? | Decided 2026-12-04, after Jeroen asked for it: the queue follows the TypeScript one, with the same defaults (30 s, 100). `session.New` takes the queue, a breaking change to an untagged package. |

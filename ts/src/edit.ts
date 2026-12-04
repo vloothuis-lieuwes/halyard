@@ -10,14 +10,46 @@ function nodeId(n: TreeNode): string {
   return n.block?.id ?? n.markup?.id ?? "";
 }
 
-/** Returns the node holding id and its parent, or null. */
-function find(root: TreeNode, id: string): { node: TreeNode; parent: TreeNode } | null {
-  for (const c of root.children) {
-    if (nodeId(c) === id) return { node: c, parent: root };
-    const f = find(c, id);
-    if (f) return f;
+/**
+ * Finds nodes by id and their parents without a walk of the tree, so each
+ * op costs O(siblings), not O(page).
+ */
+class TreeIndex {
+  private readonly byId = new Map<string, TreeNode>();
+  readonly parent = new Map<TreeNode, TreeNode>();
+
+  constructor(root: TreeNode) {
+    this.add(root);
   }
-  return null;
+
+  /** Indexes the children of n and their subtrees. */
+  add(n: TreeNode): void {
+    for (const c of n.children) {
+      this.byId.set(nodeId(c), c);
+      this.parent.set(c, n);
+      this.add(c);
+    }
+  }
+
+  /** Removes n and its subtree from the index. */
+  drop(n: TreeNode): void {
+    this.byId.delete(nodeId(n));
+    this.parent.delete(n);
+    for (const c of n.children) this.drop(c);
+  }
+
+  /** Records that node now sits under parent. */
+  set(node: TreeNode, parent: TreeNode): void {
+    this.byId.set(nodeId(node), node);
+    this.parent.set(node, parent);
+  }
+
+  /** Returns the node holding id and its parent, or null. */
+  find(id: string): { node: TreeNode; parent: TreeNode } | null {
+    const node = this.byId.get(id);
+    if (!node) return null;
+    return { node, parent: this.parent.get(node)! };
+  }
 }
 
 const isString = (v: unknown): v is string => typeof v === "string";
@@ -41,8 +73,8 @@ function stripStructure(m: Markup): Markup {
   return rest;
 }
 
-/** Applies one op to the tree (spec 9.1). Throws OpError when it does not apply. */
-function applyOp(root: TreeNode, op: Op): void {
+/** Applies one op to the tree (spec 9.1) and keeps x up to date. Throws OpError when it does not apply. */
+function applyOp(root: TreeNode, x: TreeIndex, op: Op): void {
   if (!isObject(op) || !optString(op.id) || !optString(op.into) || !optString(op.after)) throw new OpError();
   let node: TreeNode;
   switch (op.op) {
@@ -53,15 +85,18 @@ function applyOp(root: TreeNode, op: Op): void {
       if (hasBlock && !(isObject(op.block) && isString(op.block.id))) throw new OpError();
       if (hasMarkup && !(isObject(op.markup) && isString(op.markup.id))) throw new OpError();
       node = hasBlock ? { block: clone(op.block!), children: [] } : { markup: stripStructure(clone(op.markup!)), children: [] };
-      if (find(root, nodeId(node))) throw new OpError();
+      if (x.find(nodeId(node))) throw new OpError();
       break;
     }
     case "remove":
     case "move": {
-      const f = find(root, op.id ?? "");
-      if (!op.id || !f) throw new OpError();
-      f.parent.children = f.parent.children.filter((c) => c !== f.node);
-      if (op.op === "remove") return;
+      const f = op.id ? x.find(op.id) : null;
+      if (!f) throw new OpError();
+      if (op.op === "remove") {
+        f.parent.children = f.parent.children.filter((c) => c !== f.node);
+        x.drop(f.node);
+        return;
+      }
       node = f.node;
       break;
     }
@@ -70,9 +105,15 @@ function applyOp(root: TreeNode, op: Op): void {
   }
   let into = root;
   if (op.into) {
-    const f = find(root, op.into);
+    const f = x.find(op.into);
     if (!f?.node.markup) throw new OpError();
     into = f.node;
+  }
+  if (op.op === "move") {
+    // A move into the node itself or its own subtree does not apply.
+    for (let a: TreeNode | undefined = into; a; a = x.parent.get(a)) if (a === node) throw new OpError();
+    const old = x.parent.get(node)!;
+    old.children = old.children.filter((c) => c !== node);
   }
   let at = 0;
   if (op.after) {
@@ -81,6 +122,7 @@ function applyOp(root: TreeNode, op: Op): void {
     at = i + 1;
   }
   into.children.splice(at, 0, node);
+  x.set(node, into);
 }
 
 /** Applies replacements as a patch does (spec 9). Returns false when one does not apply. */
@@ -120,7 +162,8 @@ export function applyEdit(page: Page, e: unknown, base: string | undefined, posi
   let root: TreeNode;
   try {
     root = tree(out);
-    for (const op of e.ops ?? []) applyOp(root, op);
+    const x = new TreeIndex(root);
+    for (const op of e.ops ?? []) applyOp(root, x, op);
   } catch {
     return null;
   }
@@ -179,9 +222,10 @@ export function findEdit(old: Page, next: Page): Edit | null {
   const holdsAny = (n: TreeNode): boolean => n.children.some((c) => keep(c) || holdsAny(c));
 
   const ops: Op[] = [];
+  const x = new TreeIndex(work);
   const emit = (op: Op): void => {
     ops.push(op);
-    applyOp(work, op);
+    applyOp(work, x, op);
   };
   const removes = (n: TreeNode, skip: (c: TreeNode) => boolean, out: string[]): string[] => {
     for (const c of n.children) {
@@ -190,33 +234,37 @@ export function findEdit(old: Page, next: Page): Edit | null {
     }
     return out;
   };
-  const placed = new Set<string>();
-  const placedBefore = (parent: TreeNode, n: TreeNode): string => {
-    for (let j = parent.children.indexOf(n) - 1; j >= 0; j--) {
-      const id = nodeId(parent.children[j]!);
-      if (placed.has(id)) return id;
-    }
-    return "";
-  };
   const withPlace = (op: Op, into: string, after: string): Op => {
     if (into) op.into = into;
     if (after) op.after = after;
     return op;
   };
+  // Placement in new tree order. Under each markup node, the children that
+  // are already there in the right relative order (a longest increasing
+  // subsequence of their current indices) stay; the rest are moved or
+  // inserted after their new predecessor. One moved block gives one op.
   const place = (n: TreeNode, into: string): void => {
+    const intoNode = into ? x.find(into)!.node : work;
+    const at = new Map<TreeNode, number>();
+    intoNode.children.forEach((c, i) => at.set(c, i));
+    const seq: number[] = [];
+    for (const c of n.children) {
+      const w = x.find(nodeId(c));
+      if (w && w.parent === intoNode) seq.push(at.get(w.node)!);
+    }
+    const stay = new Set(longestIncreasing(seq));
     let after = "";
     for (const c of n.children) {
       const id = nodeId(c);
-      const w = find(work, id);
+      const w = x.find(id);
       if (!w) {
         const op: Op = { op: "insert" };
         if (c.block) op.block = clone(c.block);
         else op.markup = stripStructure(clone(c.markup!));
         emit(withPlace(op, into, after));
-      } else if (nodeId(w.parent) !== into || placedBefore(w.parent, w.node) !== after) {
+      } else if (w.parent !== intoNode || !stay.has(at.get(w.node)!)) {
         emit(withPlace({ op: "move", id }, into, after));
       }
-      placed.add(id);
       if (c.markup) place(c, id);
       after = id;
     }
@@ -253,4 +301,28 @@ export function findEdit(old: Page, next: Page): Edit | null {
   )
     return null;
   return e;
+}
+
+/** Returns the values of a longest strictly increasing subsequence of seq, in O(n log n). */
+function longestIncreasing(seq: readonly number[]): number[] {
+  const tails: number[] = []; // tails[k]: index in seq of the smallest tail of a run of length k+1
+  const prev: number[] = new Array<number>(seq.length);
+  seq.forEach((v, i) => {
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (seq[tails[mid]!]! < v) lo = mid + 1;
+      else hi = mid;
+    }
+    prev[i] = lo > 0 ? tails[lo - 1]! : -1;
+    if (lo === tails.length) tails.push(i);
+    else tails[lo] = i;
+  });
+  const out: number[] = new Array<number>(tails.length);
+  for (let k = tails.length - 1, i = tails[k] ?? -1; k >= 0; k--) {
+    out[k] = seq[i]!;
+    i = prev[i]!;
+  }
+  return out;
 }

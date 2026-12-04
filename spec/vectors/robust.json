@@ -1,0 +1,1405 @@
+{
+  "name": "robust",
+  "description": "Edge cases across ops: odd text, stream framing, frame and edit limits.",
+  "cases": [
+    {
+      "name": "outline keeps odd text as sent",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/odd",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "emoji",
+            "type": "entry@1",
+            "label": "👩🏽‍💻 done"
+          },
+          {
+            "id": "rtl",
+            "type": "entry@1",
+            "label": "שלום مرحبا"
+          },
+          {
+            "id": "combining",
+            "type": "entry@1",
+            "label": "é ä"
+          },
+          {
+            "id": "invisible",
+            "type": "entry@1",
+            "label": "a​b﻿c"
+          },
+          {
+            "id": "script",
+            "type": "entry@1",
+            "label": "</script><b>x</b>"
+          },
+          {
+            "id": "empty",
+            "type": "entry@1",
+            "label": ""
+          }
+        ],
+        "markup": [
+          {
+            "id": "s",
+            "kind": "section@1",
+            "label": "Été 🌞",
+            "axis": "column",
+            "start": "emoji",
+            "end": "empty"
+          }
+        ]
+      },
+      "expect": "# Été 🌞\n  - 👩🏽‍💻 done\n  - שלום مرحبا\n  - é ä\n  - a​b﻿c\n  - </script><b>x</b>\n  - empty\n"
+    },
+    {
+      "name": "outline of deep nesting",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/nested",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m0",
+            "kind": "section@1",
+            "label": "L0",
+            "start": "A",
+            "end": "A"
+          },
+          {
+            "id": "m1",
+            "kind": "section@1",
+            "label": "L1",
+            "start": "A",
+            "end": "A",
+            "parent": "m0"
+          },
+          {
+            "id": "m2",
+            "kind": "section@1",
+            "label": "L2",
+            "start": "A",
+            "end": "A",
+            "parent": "m1"
+          },
+          {
+            "id": "m3",
+            "kind": "section@1",
+            "label": "L3",
+            "start": "A",
+            "end": "A",
+            "parent": "m2"
+          },
+          {
+            "id": "m4",
+            "kind": "section@1",
+            "label": "L4",
+            "start": "A",
+            "end": "A",
+            "parent": "m3"
+          },
+          {
+            "id": "m5",
+            "kind": "section@1",
+            "label": "L5",
+            "start": "A",
+            "end": "A",
+            "parent": "m4"
+          }
+        ]
+      },
+      "expect": "# L0\n  # L1\n    # L2\n      # L3\n        # L4\n          # L5\n            - Alpha\n"
+    },
+    {
+      "name": "sse: one character per chunk",
+      "op": "sse",
+      "chunks": [
+        ":",
+        " ",
+        "h",
+        "b",
+        "\n",
+        "\n",
+        "e",
+        "v",
+        "e",
+        "n",
+        "t",
+        ":",
+        " ",
+        "f",
+        "r",
+        "a",
+        "m",
+        "e",
+        "\n",
+        "d",
+        "a",
+        "t",
+        "a",
+        ":",
+        " ",
+        "{",
+        "\"",
+        "p",
+        "o",
+        "s",
+        "i",
+        "t",
+        "i",
+        "o",
+        "n",
+        "\"",
+        ":",
+        " ",
+        "\"",
+        "p",
+        "2",
+        "\"",
+        ",",
+        " ",
+        "\"",
+        "r",
+        "e",
+        "l",
+        "o",
+        "a",
+        "d",
+        "\"",
+        ":",
+        " ",
+        "t",
+        "r",
+        "u",
+        "e",
+        "}",
+        "\n",
+        "\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: a line without a colon is a field with an empty value",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\": \"p2\", \"reload\": true}\ndata\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: event names are case-sensitive",
+      "op": "sse",
+      "chunks": [
+        "event: Frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": []
+    },
+    {
+      "name": "sse: trailing white space is part of the event name",
+      "op": "sse",
+      "chunks": [
+        "event: frame \ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": []
+    },
+    {
+      "name": "sse: only one leading space is removed",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata:  {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: a comment that looks like a field",
+      "op": "sse",
+      "chunks": [
+        ": event: frame\n: data: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": []
+    },
+    {
+      "name": "sse: an event with only empty data is ignored",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata:\n\n"
+      ],
+      "expect": []
+    },
+    {
+      "name": "sse: the event name does not carry over",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: data before the event name",
+      "op": "sse",
+      "chunks": [
+        "data: {\"position\": \"p2\", \"reload\": true}\nevent: frame\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: a field name with a space is unknown",
+      "op": "sse",
+      "chunks": [
+        "event: frame\ndata : x\ndata: {\"position\": \"p2\", \"reload\": true}\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: blank lines between events",
+      "op": "sse",
+      "chunks": [
+        "\n\n\r\n\revent: frame\ndata: {\"position\": \"p2\", \"reload\": true}\n\n\n\n"
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: UTF-8 characters split across chunks",
+      "op": "sse_bytes",
+      "chunks_b64": [
+        "ZXZlbnQ6IGZyYW1lCmRhdGE6IHsicG9zaXRpb24iOiAiww==",
+        "qfCf",
+        "kQ==",
+        "qfCfj73igI3wn5K7IiwgInJlbG9hZCI6IHRydWV9Cgo="
+      ],
+      "expect": [
+        {
+          "position": "é👩🏽‍💻",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "sse: bytes split between CR and LF",
+      "op": "sse_bytes",
+      "chunks_b64": [
+        "ZXZlbnQ6IGZyYW1lDQ==",
+        "CmRhdGE6IHsicG9zaXRpb24iOiAicDIiLCAicmVsb2FkIjogdHJ1ZX0NCg0=",
+        "Cg=="
+      ],
+      "expect": [
+        {
+          "position": "p2",
+          "reload": true
+        }
+      ]
+    },
+    {
+      "name": "apply_frame: unknown members of a frame and a patch are ignored",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "halyard-future": {
+          "x": 1
+        },
+        "patch": {
+          "blocks": [
+            {
+              "id": "A",
+              "type": "entry@1",
+              "label": "Alpha 2"
+            }
+          ],
+          "halyard-future": [
+            1
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha 2"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an empty patch moves the position",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "patch": {}
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: a patch with no base reloads",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "patch": {}
+      },
+      "expect": "reload"
+    },
+    {
+      "name": "apply_frame: an edit inserts at the root first",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            {
+              "op": "insert",
+              "block": {
+                "id": "Z",
+                "type": "entry@1",
+                "label": "Zed"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "Z",
+            "type": "entry@1",
+            "label": "Zed"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an edit removes and inserts the same id",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            {
+              "op": "remove",
+              "id": "A"
+            },
+            {
+              "op": "insert",
+              "block": {
+                "id": "A",
+                "type": "entry@1",
+                "label": "Alpha 2"
+              },
+              "after": "B"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha 2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an edit moving into the root with an empty into",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            {
+              "op": "move",
+              "id": "B",
+              "into": "",
+              "after": ""
+            }
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an edit with exactly the op limit applies",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an edit one op over the limit reloads",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A",
+              "after": "B"
+            },
+            {
+              "op": "move",
+              "id": "A"
+            }
+          ]
+        }
+      },
+      "expect": "reload"
+    },
+    {
+      "name": "apply_frame: an edit with an empty op list moves the position",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": []
+        }
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      }
+    },
+    {
+      "name": "apply_frame: an edit op that is not an object reloads",
+      "op": "apply_frame",
+      "page": {
+        "halyard": "2.0",
+        "path": "/two",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta"
+          }
+        ]
+      },
+      "frame": {
+        "position": "p2",
+        "base": "p1",
+        "edit": {
+          "ops": [
+            "move"
+          ]
+        }
+      },
+      "expect": "reload"
+    }
+  ]
+}

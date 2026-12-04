@@ -72,8 +72,9 @@ func applyEdit(p *Page, f *Frame) (*Page, error) {
 	if err != nil {
 		return nil, ErrReload
 	}
+	x := newTreeIndex(root)
 	for i := range e.Ops {
-		if applyOp(root, &e.Ops[i]) != nil {
+		if applyOp(root, x, &e.Ops[i]) != nil {
 			return nil, ErrReload
 		}
 	}
@@ -95,8 +96,47 @@ func nodeID(n *Node) string {
 	return ""
 }
 
-// applyOp applies one op to the tree (spec 9.1).
-func applyOp(root *Node, op *Op) error {
+// treeIndex finds nodes by id and their parents without a walk of the
+// tree, so each op costs O(siblings), not O(page).
+type treeIndex struct {
+	byID   map[string]*Node
+	parent map[*Node]*Node
+}
+
+func newTreeIndex(root *Node) *treeIndex {
+	x := &treeIndex{byID: map[string]*Node{}, parent: map[*Node]*Node{}}
+	x.add(root)
+	return x
+}
+
+// add indexes the children of n and their subtrees.
+func (x *treeIndex) add(n *Node) {
+	for _, c := range n.Children {
+		x.byID[nodeID(c)] = c
+		x.parent[c] = n
+		x.add(c)
+	}
+}
+
+// drop removes n and its subtree from the index.
+func (x *treeIndex) drop(n *Node) {
+	delete(x.byID, nodeID(n))
+	delete(x.parent, n)
+	for _, c := range n.Children {
+		x.drop(c)
+	}
+}
+
+func (x *treeIndex) find(id string) (node, parent *Node) {
+	n := x.byID[id]
+	if n == nil {
+		return nil, nil
+	}
+	return n, x.parent[n]
+}
+
+// applyOp applies one op to the tree (spec 9.1) and keeps x up to date.
+func applyOp(root *Node, x *treeIndex, op *Op) error {
 	var node *Node
 	switch op.Op {
 	case OpInsert:
@@ -111,16 +151,17 @@ func applyOp(root *Node, op *Op) error {
 		default:
 			return errOp
 		}
-		if n, _ := root.Find(nodeID(node)); n != nil {
+		if n, _ := x.find(nodeID(node)); n != nil {
 			return errOp
 		}
 	case OpRemove, OpMove:
-		n, parent := root.Find(op.ID)
+		n, parent := x.find(op.ID)
 		if n == nil {
 			return errOp
 		}
-		parent.Children = slices.DeleteFunc(parent.Children, func(c *Node) bool { return c == n })
 		if op.Op == OpRemove {
+			parent.Children = slices.DeleteFunc(parent.Children, func(c *Node) bool { return c == n })
+			x.drop(n)
 			return nil
 		}
 		node = n
@@ -129,11 +170,21 @@ func applyOp(root *Node, op *Op) error {
 	}
 	into := root
 	if op.Into != "" {
-		n, _ := root.Find(op.Into)
+		n, _ := x.find(op.Into)
 		if n == nil || n.Markup == nil {
 			return errOp
 		}
 		into = n
+	}
+	// A move into the node itself or its own subtree does not apply.
+	if op.Op == OpMove {
+		for a := into; a != nil; a = x.parent[a] {
+			if a == node {
+				return errOp
+			}
+		}
+		old := x.parent[node]
+		old.Children = slices.DeleteFunc(old.Children, func(c *Node) bool { return c == node })
 	}
 	at := 0
 	if op.After != "" {
@@ -144,6 +195,8 @@ func applyOp(root *Node, op *Op) error {
 		at = i + 1
 	}
 	into.Children = slices.Insert(into.Children, at, node)
+	x.byID[nodeID(node)] = node
+	x.parent[node] = into
 	return nil
 }
 
@@ -213,9 +266,10 @@ func findEdit(old, new *Page) *Edit {
 	keep := func(n *Node) bool { _, ok := isBlock[nodeID(n)]; return ok }
 
 	e := &Edit{}
+	x := newTreeIndex(work)
 	emit := func(op Op) bool {
 		e.Ops = append(e.Ops, op)
-		return applyOp(work, &op) == nil
+		return applyOp(work, x, &op) == nil
 	}
 	// Early removes: nodes not kept whose subtree holds nothing kept.
 	var early []string
@@ -235,14 +289,34 @@ func findEdit(old, new *Page) *Edit {
 			return nil
 		}
 	}
-	// Placement in new tree order.
-	placed := map[string]bool{}
+	// Placement in new tree order. Under each markup node, the children that
+	// are already there in the right relative order (a longest increasing
+	// subsequence of their current indices) stay; the rest are moved or
+	// inserted after their new predecessor. One moved block gives one op.
 	var place func(n *Node, into string) bool
 	place = func(n *Node, into string) bool {
+		intoNode := work
+		if into != "" {
+			intoNode, _ = x.find(into)
+		}
+		at := make(map[*Node]int, len(intoNode.Children))
+		for i, c := range intoNode.Children {
+			at[c] = i
+		}
+		var seq []int // current indices of children already under into
+		for _, c := range n.Children {
+			if w, wp := x.find(nodeID(c)); w != nil && wp == intoNode {
+				seq = append(seq, at[w])
+			}
+		}
+		stay := map[int]bool{}
+		for _, i := range longestIncreasing(seq) {
+			stay[i] = true
+		}
 		after := ""
 		for _, c := range n.Children {
 			id := nodeID(c)
-			w, wp := work.Find(id)
+			w, wp := x.find(id)
 			switch {
 			case w == nil:
 				op := Op{Op: OpInsert, Into: into, After: after}
@@ -257,12 +331,11 @@ func findEdit(old, new *Page) *Edit {
 				if !emit(op) {
 					return false
 				}
-			case nodeID(wp) != into || placedBefore(wp, w, placed) != after:
+			case wp != intoNode || !stay[at[w]]:
 				if !emit(Op{Op: OpMove, ID: id, Into: into, After: after}) {
 					return false
 				}
 			}
-			placed[id] = true
 			if c.Markup != nil && !place(c, id) {
 				return false
 			}
@@ -337,16 +410,33 @@ func holdsAny(n *Node, keep func(*Node) bool) bool {
 	return false
 }
 
-// placedBefore returns the id of the nearest sibling before n in parent that
-// is placed, or "".
-func placedBefore(parent, n *Node, placed map[string]bool) string {
-	i := slices.Index(parent.Children, n)
-	for j := i - 1; j >= 0; j-- {
-		if id := nodeID(parent.Children[j]); placed[id] {
-			return id
+// longestIncreasing returns the values of a longest strictly increasing
+// subsequence of seq, in O(n log n).
+func longestIncreasing(seq []int) []int {
+	tails := []int{} // tails[k]: index in seq of the smallest tail of a run of length k+1
+	prev := make([]int, len(seq))
+	for i, v := range seq {
+		k, _ := slices.BinarySearchFunc(tails, v, func(j, v int) int { return seq[j] - v })
+		if k > 0 {
+			prev[i] = tails[k-1]
+		} else {
+			prev[i] = -1
+		}
+		if k == len(tails) {
+			tails = append(tails, i)
+		} else {
+			tails[k] = i
 		}
 	}
-	return ""
+	out := make([]int, len(tails))
+	for k, i := len(tails)-1, -1; k >= 0; k-- {
+		if k == len(tails)-1 {
+			i = tails[k]
+		}
+		out[k] = seq[i]
+		i = prev[i]
+	}
+	return out
 }
 
 // canonEqual compares JSON values with an absent member equal to an empty

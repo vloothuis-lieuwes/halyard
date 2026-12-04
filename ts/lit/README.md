@@ -56,6 +56,12 @@ Serve the app with a Content Security Policy that enforces Trusted Types
 (`require-trusted-types-for 'script'; trusted-types lit-html`), as the
 example does.
 
+Serve the Halyard server over HTTP/2 or HTTP/3. Each screen has its own
+stream, and a navigation ends one stream and opens the next. Over HTTP/1.1
+that closes the connection, so every navigation opens a new TCP and TLS
+connection, and each open tab holds one of the browser's few connections
+to the origin.
+
 ## Example
 
 The example uses the shared demo server `go/cmd/halyard-demo`. Its types
