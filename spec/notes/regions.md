@@ -95,7 +95,9 @@ display order:
 | `path` | no | The page the region opens with. It follows the path rules of 10.1. Absent: the region starts empty. |
 | `props` | no | Decoded against the region type's manifest (19). |
 
-At most 8 entries. A page that carries `regions` replaces the shell's
+At most 32 entries, the same bound as the screen stack a submit sends
+(10.1). It guards against a runaway provider, not against normal use: how
+many regions an app uses is between the app and its clients. A page that carries `regions` replaces the shell's
 list. A page without `regions` uses the shell's. An empty list means no
 regions on this screen.
 
@@ -131,8 +133,9 @@ of a region:
 - When the current screen has no region with that id, the client ignores
   `region` and opens `to` by `intent` (10.1). So when the server removed
   a region for lack of caps, the action still works as a screen.
-- A region stack holds at most 4 pages. A push onto a full stack drops the
-  oldest.
+- A client keeps at least 2 pages in a region stack, and MAY keep more.
+  When it keeps no more, a push drops the oldest. The region type says
+  how many pages it shows.
 - The client offers a way to close the top page of a region stack. When
   the last page closes, the region is empty again, or shows its declared
   `path`.
@@ -231,13 +234,12 @@ shared stream for several paths is a separate, later topic.
 - A submit from a region sends no stack.
 - Only the user's activation of an `open` action fills a region; an
   outcome cannot.
-- The region stack is capped at 4 pages, so a region cannot hold
-  unbounded streams.
+- A client closes the streams of region pages it does not show (4.4), so
+  a deep region stack holds no extra streams.
 
 The design doc's threat rows T12 to T14 become region rows. A new row:
-connection exhaustion on HTTP/1.1 (T20), mitigated by the caps of 8
-regions and 4 pages per region, closing hidden streams, static pages and
-HTTP/2.
+connection exhaustion on HTTP/1.1 (T20), mitigated by the bound of 32
+regions, closing hidden streams, static pages and HTTP/2.
 
 **Interop.** The same region may draw or navigate differently on two
 clients. This is acceptable because the stack is a hint.
@@ -253,11 +255,10 @@ opens `to` as a screen. This note lands after PR halyard#8.
 
 ## 8. Open points
 
-1. The limits: 8 regions per screen, 4 pages per region stack.
-2. Whether a selected row should show as selected while its page is open
+1. Whether a selected row should show as selected while its page is open
    in a region. rela shows this. It needs the client to know which action
    filled the region.
-3. Names of the first types.
+2. Names of the first types.
 
 ## 9. Changes once accepted
 
