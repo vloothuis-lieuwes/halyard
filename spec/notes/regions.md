@@ -1,8 +1,8 @@
 # Regions: live pages beside the screen
 
-Status: direction agreed in discussion; open points in section 8. Nothing
-in the spec or the runtimes changes until this note is accepted. Target:
-core 2.x, after the action kinds of PR halyard#8. Halyard is pre-v1, so
+Status: accepted as the direction (2026-12-04); open points in section 8.
+A design review comes before the spec text. Target: core 2.x, after the
+action kinds of PR halyard#8. Halyard is pre-v1, so
 `side` is replaced without a compatibility path.
 
 ## 1. Problem
