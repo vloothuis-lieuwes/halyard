@@ -260,14 +260,15 @@ defmodule Halyard.Server do
   # The members each kind takes besides the shared ones (spec 6.1). A
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
-    "open" => [:to, :form, :intent],
-    "submit" => [:form, :touches, :optimistic, :order, :many],
+    "open" => [:to, :form, :submit_label, :intent],
+    "submit" => [:form, :submit_label, :touches, :optimistic, :order, :many],
     "dismiss" => [:until, :to, :intent]
   }
-  @kind_only [:to, :form, :touches, :optimistic, :order, :many, :intent, :until]
+  @kind_only [:to, :form, :submit_label, :touches, :optimistic, :order, :many, :intent, :until]
   @member_names %{
     to: "to",
     form: "form",
+    submit_label: "submitLabel",
     touches: "touches",
     optimistic: "optimistic",
     order: "order",

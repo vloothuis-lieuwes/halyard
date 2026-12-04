@@ -32,7 +32,7 @@ struct FormSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { submit() } label: { Text(verbatim: request.action.label) }.disabled(!complete)
+                    Button { submit() } label: { Text(verbatim: request.action.submitLabel.flatMap { $0.isEmpty ? nil : $0 } ?? request.action.label) }.disabled(!complete)
                 }
             }
         }
