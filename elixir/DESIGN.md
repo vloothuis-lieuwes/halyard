@@ -196,7 +196,9 @@ the next request.
 The adapter reads the request body itself with `Plug.Conn.read_body/2` and
 a length limit. It must run before `Plug.Parsers`, or on a path that the
 parsers skip. When a parser has already read the body, the adapter uses
-`conn.body_params` instead, and the parser's own limit applies.
+`conn.body_params` instead, and the parser's own limit applies. The
+upload route does not: it answers 500 and logs an error, because the
+body was read before authorization.
 
 ## 6. Threat model
 
@@ -220,7 +222,9 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | A placeholder value changes the shape of a path. | `Halyard.Resolver.fill/4` percent-encodes every byte outside the unreserved set and refuses `.` and `..`. |
 | A query form value changes the shape of a path. | `Halyard.Resolver.query/5` percent-encodes names and values with the same rule. |
 | A long `path` costs memory or CPU in the provider. | The page and stream endpoints refuse a `path` over 2048 bytes with 400 and a fixed body. |
-| A user who may not upload makes the server read and store a large body. | The upload route checks exactly one `Halyard-Upload: 1` header, the media type and a declared `Content-Length` over `:max_upload` plus 1 MiB, then calls `authorize_upload/1`, and only then parses the body with a length limit. `init/1` logs a warning for a provider with `upload/5` but no `authorize_upload/1`. Residual: a parser mounted before the plug, or a proxy that buffers bodies, reads the body first. |
+| A user who may not upload makes the server read and store a large body. | The upload route checks exactly one `Halyard-Upload: 1` header, the media type and a declared `Content-Length` over `:max_upload` plus 1 MiB, then calls `authorize_upload/1`, and only then reads the body. `init/1` raises for a provider with `upload/5` but no `authorize_upload/1`. A body that a parser already read gets 500 and a log line. Residual: a proxy that buffers bodies reads the body first. |
+| A body of many small parts costs time, memory or temporary files. | The body is streamed with `Plug.Conn.read_part_headers/2`: the first part must be the `file` part, it is written to one temporary file cut off at `:max_upload`, and any further part is refused. The temporary file is removed when `upload/5` returns. A worst-case test sends about 1 MiB of tiny parts. |
+| Anonymous requests share upload ids. | `Halyard.UploadTokens` refuses an empty or nil owner. |
 | Uploads that no submit uses fill memory or disk. | `Halyard.UploadTokens` caps pending ids per owner (50) and in total (10000); over a cap the route answers 429 `unavailable`. Ids expire after an hour; `:on_expire` lets the application delete the file. Sweeps pop expired ids from the front of a queue, so the cost is amortized constant, and a timer sweeps every minute. Residual: ids live in one process; after a restart or on another node they are lost, and the application deletes unclaimed files older than an hour itself. `:on_expire` runs in the store's process, so a slow callback delays it. |
 | An upload id of another user is guessed or used up. | Ids have 128 random bits and are bound to the owner. `take/3` keeps a foreign id. `claim/4` gives the same `invalid` problem at `/values/<name>` for an unknown, expired, foreign or reused id. |
 | A bulk submit or a relation value reveals which records exist, or acts on forbidden ones. | `Halyard.Server.check/2` checks the bulk shape (at most 500 distinct ids) and that the action applies to each subject, in linear time. Authorizing each subject and re-checking a relation value are provider obligations (spec 15); `test/halyard/access_test.exs` holds a reference provider that does both. |

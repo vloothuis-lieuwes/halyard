@@ -1090,14 +1090,16 @@ with 415 and a Problem of code `invalid`. Parameters such as
 A server that takes files for `file` inputs (6.5.2) serves
 `POST {base}/upload`. The request:
 
-- has the media type `multipart/form-data`, with the file in the part
-  named `file`;
+- has the media type `multipart/form-data` with exactly one part: the
+  file, in the part named `file`, with a file name;
 - carries the header `Halyard-Upload: 1`;
 - carries the user's credentials, like every other request.
 
 The server answers 400 with a Problem of code `invalid` when the header is
-missing, appears more than once or is not `1`, or when there is no `file`
-part. A browser sends a cross-origin request with a custom header only
+missing, appears more than once or is not `1`, when the first part is
+not the `file` part, or when another part follows it. A server reads the
+body as a stream and stops at the first part it refuses, so a body of many
+small parts costs no more than one. A browser sends a cross-origin request with a custom header only
 after a CORS preflight, so the header keeps other sites from uploading with
 the user's cookies (15). The server answers 413 with a Problem of code
 `invalid` when the file is larger than it takes, and 403 with a Problem of
@@ -1118,7 +1120,8 @@ submit a form that uses an upload, or wait until ids expire.
 On success the server answers 200 with `{"id": "<id>"}`. The **upload id**:
 
 - is random, with at least 128 bits from a secure random source;
-- is bound to the user who uploaded the file;
+- is bound to the user who uploaded the file; a request without a user
+  gets no upload id (403);
 - expires when no submit has used it within one hour of the upload.
 
 The client sends the id as the value of the `file` input. The server checks
