@@ -4,7 +4,7 @@
 //
 //	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
 //	halyard diff RELEASED CURRENT
-//	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
+//	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
 //	halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
 package main
 
@@ -21,7 +21,7 @@ func main() {
 const usage = `usage:
   halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
   halyard diff RELEASED CURRENT
-  halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
+  halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
   halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
 `
 

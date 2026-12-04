@@ -29,6 +29,7 @@ import {
   sidePath,
   parseQuery,
   refreshPreconditions,
+  readFrames,
   Resolver,
   screens,
   SSEParser,
@@ -41,7 +42,7 @@ import {
   type Page,
   type TreeNode,
 } from "../src/index.js";
-import { loadVectors, type VectorCase } from "./vectors.js";
+import { buildScale, loadVectors, scaleTask, type ScaleInput, type VectorCase } from "./vectors.js";
 
 function treeJSON(n: TreeNode): unknown[] {
   return n.children.map((c) => (c.block ? c.block.id : { m: c.markup!.id, c: treeJSON(c) }));
@@ -51,6 +52,48 @@ function findAction(p: Page, id: string | undefined): Action {
   const a = p.actions?.find((x) => x.id === id);
   if (!a) throw new Error(`no action ${id}`);
   return a;
+}
+
+/** Feeds base64 chunks as raw bytes through readFrames, as a fetch body arrives. */
+async function sseBytes(chunks: string[]): Promise<Frame[]> {
+  const body = new ReadableStream<Uint8Array>({
+    start(ctl) {
+      for (const ch of chunks) ctl.enqueue(new Uint8Array(Buffer.from(ch, "base64")));
+      ctl.close();
+    },
+  });
+  const out: Frame[] = [];
+  for await (const f of readFrames(body)) out.push(f);
+  return out;
+}
+
+function runScale(c: VectorCase): void {
+  const want = c.expect as Record<string, unknown>;
+  const big = buildScale(c.gen!);
+  const small = buildScale(c.small!);
+  for (const task of c.run!) {
+    expect(JSON.parse(JSON.stringify(scaleTask(big, task)) ?? "null"), task).toStrictEqual(want[task]);
+  }
+  if (!c.ratio) return;
+  const timeAll = (input: ScaleInput): number => {
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const start = performance.now();
+      for (const task of c.run!) scaleTask(input, task);
+      best = Math.min(best, performance.now() - start);
+    }
+    return best;
+  };
+  timeAll(small); // warm-up
+  const ts = timeAll(small);
+  const tb = timeAll(big);
+  const ratio = tb / ts;
+  console.log(`scale ${c.name}: small ${ts.toFixed(1)} ms, big ${tb.toFixed(1)} ms, ratio ${ratio.toFixed(1)}`);
+  if (tb >= 200 && ratio > c.ratio) {
+    expect.fail(
+      `8 times the input took ${ratio.toFixed(1)} times as long (${tb.toFixed(1)} ms against ${ts.toFixed(1)} ms), over ${c.ratio}: the work grows faster than linear`,
+    );
+  }
 }
 
 function run(c: VectorCase): unknown {
@@ -134,6 +177,8 @@ function run(c: VectorCase): unknown {
     }
     case "pair":
       return pair(c.page, c.new!, c.same ?? false);
+    case "sse_bytes":
+      return sseBytes(c.chunks_b64!);
     case "stream_status":
       return streamStatus(c.status!);
     case "fill_until":
@@ -180,8 +225,12 @@ function run(c: VectorCase): unknown {
 for (const file of loadVectors()) {
   describe(file.name, () => {
     for (const c of file.cases) {
-      it(c.name, () => {
-        expect(JSON.parse(JSON.stringify(run(c)) ?? "null")).toStrictEqual(c.expect);
+      if (c.op === "scale") {
+        it(c.name, () => runScale(c), 120_000);
+        continue;
+      }
+      it(c.name, async () => {
+        expect(JSON.parse(JSON.stringify(await run(c)) ?? "null")).toStrictEqual(c.expect);
       });
     }
   });

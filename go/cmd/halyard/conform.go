@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -12,10 +13,12 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -33,7 +36,18 @@ const (
 	fixtureRace      = "/conform/race"
 	fixtureReload    = "/conform/reload"
 	fixtureGone      = "/conform/gone"
+	fixtureEcho      = "/conform/echo"
+	fixtureCounter   = "/conform/counter"
+	fixtureNav       = "/conform/nav"
+	fixtureBig       = "/conform/big"
+	fixtureWeird     = "/conform/weird"
+	fixtureGrow      = "/conform/grow"
+	fixtureBroken    = "/conform/broken"
 )
+
+// maxEvent bounds a stream line and event, so a hostile server cannot
+// exhaust the runner's memory.
+const maxEvent = 32 << 20
 
 // echoMarker is in every bad caps value; an answer must not contain it.
 const echoMarker = "conform-echo"
@@ -48,7 +62,14 @@ func runConform(args []string, stdout, stderr io.Writer) int {
 	fixture := fs.Bool("fixture", false, "the server serves the conformance fixture under /conform/")
 	token := fs.String("token", "", "bearer token sent in Authorization")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long to wait for each answer and frame")
+	strict := fs.Bool("strict", false, "warnings fail the run")
+	load := fs.Int("load", 0, "run the load checks, with this many times the base number of parallel requests; 0: skip them")
+	budget := fs.Duration("budget", time.Second, "p95 latency above this is a warning")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *load < 0 || *load > 100 {
+		fmt.Fprintf(stderr, "halyard conform: -load must be 0 to 100\n")
 		return 2
 	}
 	if fs.NArg() != 1 {
@@ -60,28 +81,38 @@ func runConform(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "halyard conform: base URL must be http or https\n")
 		return 2
 	}
+	if *token != "" && base.Scheme == "http" && !loopback(base.Hostname()) {
+		fmt.Fprintf(stderr, "halyard conform: warning: sending the token over plain http\n")
+	}
 	sc, err := loadSchemas()
 	if err != nil {
 		fmt.Fprintf(stderr, "halyard conform: %v\n", err)
 		return 2
 	}
 	r := &conformer{
-		base:    strings.TrimSuffix(base.String(), "/"),
-		hc:      &http.Client{},
+		base: strings.TrimSuffix(base.String(), "/"),
+		hc: &http.Client{
+			// A redirect is never a valid answer, and following one could
+			// send the token elsewhere.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		runID:   randomID(),
 		token:   *token,
 		timeout: *timeout,
 		fixture: *fixture,
 		path:    *path,
 		schemas: sc,
 		out:     stdout,
+		load:    *load,
+		budget:  *budget,
 	}
 	if _, err := r.do("GET", "/shell", nil); err != nil {
 		fmt.Fprintf(stderr, "halyard conform: %v\n", err)
 		return 2
 	}
 	r.run()
-	fmt.Fprintf(stdout, "%d passed, %d failed, %d skipped\n", r.passed, r.failed, r.skipped)
-	if r.failed > 0 {
+	fmt.Fprintf(stdout, "%d passed, %d failed, %d warnings, %d skipped\n", r.passed, r.failed, r.warned, r.skipped)
+	if r.failed > 0 || *strict && r.warned > 0 {
 		return 1
 	}
 	return 0
@@ -94,10 +125,16 @@ type conformer struct {
 	timeout time.Duration
 	fixture bool
 	path    string
+	runID   string // this run's id, for fixture state
 	schemas *schemas
 	out     io.Writer
+	load    int
+	budget  time.Duration
 
-	passed, failed, skipped int
+	passed, failed, warned, skipped int
+
+	mu    sync.Mutex
+	leaks []string // 5xx answers that show internals
 
 	shell   *halyard.Shell
 	catalog *manifest.Catalog
@@ -108,9 +145,18 @@ type skip string
 
 func (s skip) Error() string { return string(s) }
 
+// warning is a broken SHOULD, or a production concern the spec does not
+// fix. It fails the run only with -strict.
+type warning string
+
+func (w warning) Error() string { return string(w) }
+
+func warnf(format string, args ...any) error { return warning(fmt.Sprintf(format, args...)) }
+
 func (r *conformer) check(name string, fn func() error) bool {
 	err := fn()
 	var s skip
+	var w warning
 	switch {
 	case err == nil:
 		r.passed++
@@ -119,6 +165,9 @@ func (r *conformer) check(name string, fn func() error) bool {
 	case errors.As(err, &s):
 		r.skipped++
 		fmt.Fprintf(r.out, "skip %s: %s\n", name, s)
+	case errors.As(err, &w):
+		r.warned++
+		fmt.Fprintf(r.out, "warn %s: %s\n", name, w)
 	default:
 		r.failed++
 		fmt.Fprintf(r.out, "FAIL %s: %v\n", name, err)
@@ -145,6 +194,8 @@ func (r *conformer) run() {
 	r.check("stream: 404 for a missing page", func() error {
 		return r.checkStreamStatus(r.missingPath(), http.StatusNotFound)
 	})
+	r.runHostile()
+	defer r.check("server errors: no internals in the body", r.checkLeaks)
 	if !r.fixture {
 		r.check("fixture checks", func() error { return skip("run with -fixture against a fixture server") })
 		return
@@ -160,6 +211,7 @@ func (r *conformer) run() {
 	r.check("fixture: change during stream open", r.checkRace)
 	r.check("fixture: reload frame ends the stream", r.checkReload)
 	r.check("fixture: gone frame ends the stream", r.checkGone)
+	r.runFixture()
 }
 
 // --- plain JSON endpoints ---
@@ -171,6 +223,15 @@ type answer struct {
 }
 
 func (r *conformer) do(method, rel string, body []byte) (*answer, error) {
+	var hdr http.Header
+	if body != nil {
+		hdr = http.Header{"Content-Type": {"application/json"}}
+	}
+	return r.raw(method, rel, hdr, body)
+}
+
+// raw sends a request with exactly the headers in hdr, plus the token.
+func (r *conformer) raw(method, rel string, hdr http.Header, body []byte) (*answer, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
 	defer cancel()
 	var rd io.Reader
@@ -181,8 +242,8 @@ func (r *conformer) do(method, rel string, body []byte) (*answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	for k, v := range hdr {
+		req.Header[k] = v
 	}
 	r.auth(req)
 	res, err := r.hc.Do(req)
@@ -193,6 +254,13 @@ func (r *conformer) do(method, rel string, body []byte) (*answer, error) {
 	b, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 	if err != nil {
 		return nil, err
+	}
+	if res.StatusCode >= 500 {
+		if s := leaksInternals(b); s != "" {
+			r.mu.Lock()
+			r.leaks = append(r.leaks, fmt.Sprintf("%s %s: %d holds %q", method, strings.SplitN(rel, "?", 2)[0], res.StatusCode, s))
+			r.mu.Unlock()
+		}
 	}
 	return &answer{status: res.StatusCode, header: res.Header, body: b}, nil
 }
@@ -397,6 +465,20 @@ func (r *conformer) checkNav() error {
 	return nil
 }
 
+func randomID() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func (r *conformer) missingPath() string {
 	if r.fixture {
 		return fixtureMissing
@@ -553,11 +635,20 @@ type sseItem struct {
 }
 
 func (r *conformer) openStream(path, position string) (*stream, error) {
+	return r.openStreamRel("/stream?"+query(path, position, ""), nil)
+}
+
+// openStreamRel opens a stream at rel with the extra headers in hdr. With
+// Accept-Encoding set it decompresses gzip itself.
+func (r *conformer) openStreamRel(rel string, hdr http.Header) (*stream, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	req, err := http.NewRequestWithContext(ctx, "GET", r.base+"/stream?"+query(path, position, ""), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", r.base+rel, nil)
 	if err != nil {
 		cancel()
 		return nil, err
+	}
+	for k, v := range hdr {
+		req.Header[k] = v
 	}
 	r.auth(req)
 	timer := time.AfterFunc(r.timeout, cancel)
@@ -568,7 +659,22 @@ func (r *conformer) openStream(path, position string) (*stream, error) {
 		return nil, err
 	}
 	s := &stream{r: r, cancel: cancel, res: res, items: make(chan sseItem)}
-	go readSSE(ctx, res.Body, s.items)
+	go func() {
+		var body io.Reader = res.Body
+		if strings.EqualFold(res.Header.Get("Content-Encoding"), "gzip") {
+			zr, err := gzip.NewReader(res.Body)
+			if err != nil {
+				select {
+				case s.items <- sseItem{err: fmt.Errorf("gzip: %v", err)}:
+				case <-ctx.Done():
+				}
+				close(s.items)
+				return
+			}
+			body = zr
+		}
+		readSSE(ctx, body, s.items)
+	}()
 	return s, nil
 }
 
@@ -594,6 +700,7 @@ func readSSE(ctx context.Context, body io.Reader, items chan<- sseItem) {
 	var line []byte
 	var event string
 	var data [][]byte
+	size := 0
 	lastCR := false
 	for {
 		c, err := br.ReadByte()
@@ -610,6 +717,10 @@ func readSSE(ctx context.Context, body io.Reader, items chan<- sseItem) {
 			}
 		}
 		if c != '\r' && c != '\n' {
+			if len(line) >= maxEvent {
+				send(sseItem{err: fmt.Errorf("a stream line over %d bytes", maxEvent)})
+				return
+			}
 			line = append(line, c)
 			continue
 		}
@@ -621,7 +732,7 @@ func readSSE(ctx context.Context, body io.Reader, items chan<- sseItem) {
 					return
 				}
 			}
-			event, data = "", nil
+			event, data, size = "", nil, 0
 		case line[0] == ':':
 			if !send(sseItem{comment: true}) {
 				return
@@ -633,6 +744,11 @@ func readSSE(ctx context.Context, body io.Reader, items chan<- sseItem) {
 			case "event":
 				event = string(value)
 			case "data":
+				size += len(value)
+				if size > maxEvent {
+					send(sseItem{err: fmt.Errorf("a stream event over %d bytes", maxEvent)})
+					return
+				}
 				data = append(data, slices.Clone(value))
 			}
 		}
@@ -746,7 +862,8 @@ func (r *conformer) checkStreamStatus(path string, status int) error {
 
 // checkRace: every build of the race page has a new position, so the
 // rebuild right after subscribing must send a second frame (spec 11). The
-// stream then idles and must send a heartbeat comment.
+// stream then idles and should send a heartbeat comment; the spec does not
+// require one, so a missing heartbeat is a warning.
 func (r *conformer) checkRace() error {
 	s, err := r.openStream(fixtureRace, "")
 	if err != nil {
@@ -778,7 +895,7 @@ func (r *conformer) checkRace() error {
 	for {
 		f, err := s.next(true)
 		if err != nil {
-			return fmt.Errorf("heartbeat: %v", err)
+			return warnf("no heartbeat comment within %v: %v; proxies may close an idle stream", r.timeout, err)
 		}
 		if f == nil {
 			return nil

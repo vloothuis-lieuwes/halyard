@@ -155,84 +155,129 @@ defmodule Halyard.Edits do
     keep? = &Map.has_key?(kinds, Tree.node_id(&1))
     early = removes(work, &(not keep?.(&1) and not holds_any?(&1, keep?)))
 
-    steps =
-      Enum.map(early, &{:op, %Op{op: "remove", id: &1}}) ++
-        Enum.map(placements(target, ""), &{:place, &1})
+    with {:ok, work, ops} <- emit_all(work, [], Enum.map(early, &%Op{op: "remove", id: &1})),
+         {:ok, work, ops, _} <- place(target, "", work, ops, index(work)),
+         late = removes(work, &(not keep?.(&1))),
+         {:ok, work, ops} <- emit_all(work, ops, Enum.map(late, &%Op{op: "remove", id: &1})) do
+      {:ok, work, Enum.reverse(ops)}
+    end
+  end
 
-    result =
-      Enum.reduce_while(steps, {:ok, work, [], MapSet.new()}, fn step, {:ok, work, ops, placed} ->
-        case step(step, work, placed) do
-          {nil, placed} -> {:cont, {:ok, work, ops, placed}}
-          {op, placed} -> emit(work, op, ops, placed)
-        end
-      end)
-
-    with {:ok, work, ops, _} <- result do
-      Enum.reduce_while(removes(work, &(not keep?.(&1))), {:ok, work, ops}, fn id,
-                                                                               {:ok, work, ops} ->
-        case apply_op(work, %Op{op: "remove", id: id}) do
-          {:ok, work} -> {:cont, {:ok, work, [%Op{op: "remove", id: id} | ops]}}
-          :error -> {:halt, :error}
-        end
-      end)
-      |> case do
-        {:ok, work, ops} -> {:ok, work, Enum.reverse(ops)}
-        :error -> :error
+  defp emit_all(work, ops, new_ops) do
+    Enum.reduce_while(new_ops, {:ok, work, ops}, fn op, {:ok, work, ops} ->
+      case apply_op(work, op) do
+        {:ok, work} -> {:cont, {:ok, work, [op | ops]}}
+        :error -> {:halt, :error}
       end
+    end)
+  end
+
+  # Places the children of target node n under into, in order. The children
+  # already under into in the right relative order (a longest increasing
+  # subsequence of their current indices) stay; the rest are moved or
+  # inserted after their new predecessor, so one moved block gives one op.
+  # ops is in reverse order. ix is index(work), rebuilt only after an op.
+  defp place(%Node{children: cs}, into, work, ops, {_, siblings} = ix) do
+    start =
+      siblings |> Map.get(into, {}) |> Tuple.to_list() |> Enum.with_index() |> Map.new()
+
+    stay =
+      cs
+      |> Enum.flat_map(&List.wrap(start[Tree.node_id(&1)]))
+      |> longest_increasing()
+      |> MapSet.new()
+
+    Enum.reduce_while(cs, {:ok, work, ops, ix, ""}, fn c,
+                                                       {:ok, work, ops, {at, _} = ix, after_id} ->
+      id = Tree.node_id(c)
+
+      op =
+        case Map.fetch(at, id) do
+          :error ->
+            if c.block,
+              do: %Op{op: "insert", block: c.block, into: into, after: after_id},
+              else: %Op{op: "insert", markup: strip(c.markup), into: into, after: after_id}
+
+          {:ok, {p, _}} ->
+            if p != into or not MapSet.member?(stay, Map.get(start, id, 0)),
+              do: %Op{op: "move", id: id, into: into, after: after_id}
+        end
+
+      with {:ok, work, ops, ix} <- emit(work, ops, ix, op),
+           {:ok, work, ops, ix} <- place_inside(c, id, work, ops, ix) do
+        {:cont, {:ok, work, ops, ix, id}}
+      else
+        :error -> {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, work, ops, ix, _} -> {:ok, work, ops, ix}
+      :error -> :error
     end
   end
 
-  defp emit(work, op, ops, placed) do
+  defp place_inside(%Node{markup: nil}, _id, work, ops, ix), do: {:ok, work, ops, ix}
+  defp place_inside(c, id, work, ops, ix), do: place(c, id, work, ops, ix)
+
+  defp emit(work, ops, ix, nil), do: {:ok, work, ops, ix}
+
+  defp emit(work, ops, _ix, op) do
     case apply_op(work, op) do
-      {:ok, work} -> {:cont, {:ok, work, [op | ops], placed}}
-      :error -> {:halt, :error}
-    end
-  end
-
-  defp step({:op, op}, _work, placed), do: {op, placed}
-
-  defp step({:place, {%Node{} = c, into, after_id}}, work, placed) do
-    id = Tree.node_id(c)
-    placed2 = MapSet.put(placed, id)
-
-    case Tree.find(work, id) do
-      nil ->
-        op =
-          if c.block,
-            do: %Op{op: "insert", block: c.block, into: into, after: after_id},
-            else: %Op{op: "insert", markup: strip(c.markup), into: into, after: after_id}
-
-        {op, placed2}
-
-      {w, wp} ->
-        if (Tree.node_id(wp) || "") != into or placed_before(wp, w, placed) != after_id,
-          do: {%Op{op: "move", id: id, into: into, after: after_id}, placed2},
-          else: {nil, placed2}
+      {:ok, work} -> {:ok, work, [op | ops], index(work)}
+      :error -> :error
     end
   end
 
   defp strip(%Markup{} = m), do: %{m | parent: "", start: "", end: "", at: ""}
 
-  # The new tree in depth-first order, as {node, into, after}.
-  defp placements(%Node{children: cs}, into) do
-    {list, _} =
-      Enum.flat_map_reduce(cs, "", fn c, after_id ->
-        id = Tree.node_id(c)
-        sub = if c.markup, do: placements(c, id), else: []
-        {[{c, into, after_id} | sub], id}
+  # The values of a longest strictly increasing subsequence of seq, in
+  # O(n log n).
+  defp longest_increasing([]), do: []
+
+  defp longest_increasing(seq) do
+    s = List.to_tuple(seq)
+
+    {tails, len, prev} =
+      Enum.reduce(0..(tuple_size(s) - 1), {%{}, 0, %{}}, fn i, {tails, len, prev} ->
+        k = lower_bound(tails, s, elem(s, i), 0, len)
+        prev = Map.put(prev, i, if(k > 0, do: tails[k - 1], else: -1))
+        {Map.put(tails, k, i), max(len, k + 1), prev}
       end)
 
-    list
+    Stream.iterate(tails[len - 1], &prev[&1])
+    |> Enum.take(len)
+    |> Enum.reverse()
+    |> Enum.map(&elem(s, &1))
   end
 
-  defp placed_before(%Node{children: cs}, node, placed) do
+  # The first k in lo..hi-1 whose tail is at least v, or hi.
+  defp lower_bound(_tails, _s, _v, lo, hi) when lo >= hi, do: lo
+
+  defp lower_bound(tails, s, v, lo, hi) do
+    mid = div(lo + hi, 2)
+
+    if elem(s, tails[mid]) < v,
+      do: lower_bound(tails, s, v, mid + 1, hi),
+      else: lower_bound(tails, s, v, lo, mid)
+  end
+
+  # Where each node of the work tree is: {%{id => {parent id, index}},
+  # %{parent id => tuple of child ids}}. The root's id is "".
+  defp index(work), do: index(work, "", {%{}, %{}})
+
+  defp index(%Node{children: cs}, parent, {at, siblings}) do
+    ids = Enum.map(cs, &Tree.node_id/1)
+
+    at =
+      ids
+      |> Enum.with_index()
+      |> Enum.reduce(at, fn {id, i}, at -> Map.put(at, id, {parent, i}) end)
+
+    acc = {at, Map.put(siblings, parent, List.to_tuple(ids))}
+
     cs
-    |> Enum.take_while(&(&1 != node))
-    |> Enum.reverse()
-    |> Enum.find_value("", fn c ->
-      id = Tree.node_id(c)
-      if MapSet.member?(placed, id), do: id
-    end)
+    |> Enum.filter(& &1.markup)
+    |> Enum.reduce(acc, fn c, acc -> index(c, Tree.node_id(c), acc) end)
   end
 
   # Ids of the topmost nodes, depth first, for which skip? holds.

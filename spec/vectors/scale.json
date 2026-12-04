@@ -1,0 +1,245 @@
+{
+  "name": "scale",
+  "description": "Large generated inputs, with a check that work grows about linearly. See README.",
+  "cases": [
+    {
+      "name": "one section of 40000 entries",
+      "op": "scale",
+      "gen": {
+        "kind": "flat",
+        "n": 40000
+      },
+      "small": {
+        "kind": "flat",
+        "n": 5000
+      },
+      "run": [
+        "validate",
+        "outline",
+        "diff_patch",
+        "diff_edit"
+      ],
+      "expect": {
+        "validate": null,
+        "outline": {
+          "sha256": "4bf5dc8258edef41624597471ac642210687e15cb90f16ddf5836db5dae623bb",
+          "bytes": 588896
+        },
+        "diff_patch": {
+          "kind": "patch",
+          "blocks": [
+            "b39999"
+          ]
+        },
+        "diff_edit": {
+          "kind": "edit"
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "an edit of 4999 moves",
+      "op": "scale",
+      "gen": {
+        "kind": "flat",
+        "n": 5000
+      },
+      "small": {
+        "kind": "flat",
+        "n": 625
+      },
+      "run": [
+        "apply_reverse"
+      ],
+      "expect": {
+        "apply_reverse": {
+          "sha256": "328ee07146ea6e19f98cd4aec6a95254f83fa08675e8381c8336d8c61013d4fa",
+          "bytes": 68896
+        }
+      }
+    },
+    {
+      "name": "400 sections of 100 entries",
+      "op": "scale",
+      "gen": {
+        "kind": "sections",
+        "s": 400,
+        "k": 100
+      },
+      "small": {
+        "kind": "sections",
+        "s": 50,
+        "k": 100
+      },
+      "run": [
+        "validate",
+        "outline",
+        "diff_patch",
+        "diff_edit"
+      ],
+      "expect": {
+        "validate": null,
+        "outline": {
+          "sha256": "343812273c6a94cd7706f1ec30d811d3763ad88ab5f446aedb03b5a93aa7d11f",
+          "bytes": 594380
+        },
+        "diff_patch": {
+          "kind": "patch",
+          "blocks": [
+            "b39999"
+          ]
+        },
+        "diff_edit": {
+          "kind": "edit"
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "20000 sibling sections",
+      "op": "scale",
+      "gen": {
+        "kind": "sections",
+        "s": 20000,
+        "k": 2
+      },
+      "small": {
+        "kind": "sections",
+        "s": 2500,
+        "k": 2
+      },
+      "run": [
+        "validate",
+        "outline"
+      ],
+      "expect": {
+        "validate": null,
+        "outline": {
+          "sha256": "82c34273749837ed7b4d686d63b103eacd9258468a4fde04a46a19cd29350f7e",
+          "bytes": 897780
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "300 nested sections",
+      "op": "scale",
+      "gen": {
+        "kind": "deep",
+        "d": 300
+      },
+      "small": {
+        "kind": "deep",
+        "d": 40
+      },
+      "run": [
+        "validate",
+        "outline"
+      ],
+      "expect": {
+        "validate": null,
+        "outline": {
+          "sha256": "f9186e51a7ea94fb4065f06619ad53a1cb35879063dd81210d56a82a73913dc9",
+          "bytes": 93799
+        }
+      }
+    },
+    {
+      "name": "20000 page actions",
+      "op": "scale",
+      "gen": {
+        "kind": "actions",
+        "n": 20000
+      },
+      "small": {
+        "kind": "actions",
+        "n": 2500
+      },
+      "run": [
+        "validate",
+        "outline"
+      ],
+      "expect": {
+        "validate": null,
+        "outline": {
+          "sha256": "70c454eb9de73c62ec3912c2b3d17f9a8bc6c6fb97fe4dafd3041dbf61b1469e",
+          "bytes": 17
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "20000 frames in chunks of 7 bytes",
+      "op": "scale",
+      "gen": {
+        "kind": "stream",
+        "frames": 20000,
+        "chunk": 7
+      },
+      "small": {
+        "kind": "stream",
+        "frames": 2500,
+        "chunk": 7
+      },
+      "run": [
+        "sse"
+      ],
+      "expect": {
+        "sse": {
+          "count": 20000,
+          "last": "19999"
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "one page frame of 40000 entries",
+      "op": "scale",
+      "gen": {
+        "kind": "bigframe",
+        "n": 40000,
+        "chunk": 65536
+      },
+      "small": {
+        "kind": "bigframe",
+        "n": 5000,
+        "chunk": 65536
+      },
+      "run": [
+        "sse"
+      ],
+      "expect": {
+        "sse": {
+          "count": 1,
+          "last": "1"
+        }
+      },
+      "ratio": 32
+    },
+    {
+      "name": "a query of 50000 pairs",
+      "op": "scale",
+      "gen": {
+        "kind": "query",
+        "pairs": 50000
+      },
+      "small": {
+        "kind": "query",
+        "pairs": 6250
+      },
+      "run": [
+        "parse_query"
+      ],
+      "expect": {
+        "parse_query": {
+          "count": 50000,
+          "last": [
+            "a49999",
+            "v49999"
+          ]
+        }
+      },
+      "ratio": 32
+    }
+  ]
+}

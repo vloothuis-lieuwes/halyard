@@ -36,6 +36,7 @@ const knownRejected = new Set([
   "pair/a number reads as absent",
   "pair/a number never pairs across pages",
   "pair/null reads as absent",
+  "robust/apply_frame: an edit op that is not an object reloads",
 ]);
 
 for (const file of loadVectors()) {
@@ -52,7 +53,7 @@ for (const file of loadVectors()) {
         if (c.shell) docs.push(["shell", c.shell, shell]);
         for (const [i, s] of (c.pending ?? []).entries()) docs.push([`pending ${i}`, s, submit]);
         if (c.manifests) docs.push(["manifests", { manifests: c.manifests }, manifests]);
-        if (c.op === "sse") for (const [i, f] of (c.expect as unknown[]).entries()) docs.push([`frame ${i}`, f, frame]);
+        if (c.op === "sse" || c.op === "sse_bytes") for (const [i, f] of (c.expect as unknown[]).entries()) docs.push([`frame ${i}`, f, frame]);
         for (const [name, doc, validate] of docs) {
           expect(validate(doc) ? null : { name, errors: validate.errors }).toBeNull();
         }
