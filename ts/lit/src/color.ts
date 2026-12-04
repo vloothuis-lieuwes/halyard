@@ -14,6 +14,7 @@ export class HyColorElement extends LitElement {
   required = false;
   value = "";
   private readonly text = createRef<HTMLInputElement>();
+  private readonly picker = createRef<HTMLInputElement>();
 
   protected override createRenderRoot(): HTMLElement { return this; }
 
@@ -23,14 +24,19 @@ export class HyColorElement extends LitElement {
     return html`<input ${ref(this.text)} id=${this.fieldId} type="text" data-hy-input=${this.index}
         ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
-      <label>Choose a color
-        <input type="color" aria-label=${`Choose ${this.label} color`} .value=${valid ? color : "#000000"}
-          @input=${(e: Event) => {
-            this.value = (e.target as HTMLInputElement).value;
-            // Make the authoritative input current before this event reaches the form.
-            if (this.text.value) this.text.value.value = this.value;
-          }} />
+      <label>Preview a color
+        <input ${ref(this.picker)} type="color" aria-label=${`Choose ${this.label} color`} .value=${valid ? color : "#000000"}
+          @input=${(e: Event) => e.stopPropagation()} @change=${(e: Event) => e.stopPropagation()} />
       </label>
+      <button type="button" aria-label=${`Use ${this.label} color`} @click=${() => {
+        const text = this.text.value;
+        const picker = this.picker.value;
+        if (!text || !picker) return;
+        this.value = picker.value;
+        text.value = picker.value;
+        text.dispatchEvent(new Event("input", { bubbles: true }));
+      }}>Use color</button>
+      <span class="hy-caption">Choose a color, then select Use color to apply it.</span>
       ${valid ? nothing : html`<span id=${`${this.fieldId}-guidance`} class="hy-caption">${this.value ? "Enter a six-digit HEX color or choose a color." : "No color selected."}</span>`}`;
   }
 }

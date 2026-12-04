@@ -150,9 +150,32 @@ describe("<halyard-app>", () => {
     await settle(app);
     menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
     await settle(app);
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    picker.value = "#abcdef";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(text.value).toBe("");
+    form.requestSubmit();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: "" });
+  });
+  it("applies the unchanged black picker value to an empty field only on confirmation", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(text.value).toBe("");
+    form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
+    expect(text.value).toBe("#000000");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "#000000" });
   });
   it("shows a whitespace-padded HEX in the picker without changing submitted text", async () => {
     app.renderers.input("spectra.color", colorInput);
@@ -210,6 +233,8 @@ describe("<halyard-app>", () => {
     expect(form.querySelector(`#${guidanceId}`)).toBeNull();
     picker.value = "#abcdef";
     picker.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(text.value).toBe("#123456");
+    form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
     expect(text.value).toBe("#abcdef");
     form.requestSubmit();
     await settle(app);
