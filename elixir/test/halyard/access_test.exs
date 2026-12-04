@@ -54,7 +54,24 @@ defmodule Halyard.AccessTest do
            do: {:ok, [s.subject <> "<-" <> v]}
     end
 
+    # The relation re-check: the same problem for a missing, hidden and
+    # forbidden target (spec 6.5.2, 15).
+    defp act(_conn, user, "link", %Submit{values: values} = s) do
+      id = values["p"]
+
+      if may_link?(user, id),
+        do: {:ok, [s.subject <> "->" <> id]},
+        else:
+          {:error,
+           %Problem{code: "invalid", path: "/values/p", detail: "Pick a project from the list."}}
+    end
+
     defp may_close?(user, id), do: user == "Bearer ann" or id == "A"
+
+    # Bob cannot see P2 and may see but not link P4; P9 does not exist.
+    defp may_link?(_user, "P1"), do: true
+    defp may_link?("Bearer ann", id), do: id in ["P2", "P4"]
+    defp may_link?(_user, _id), do: false
 
     @impl true
     def authorize_upload(conn) do
@@ -88,9 +105,16 @@ defmodule Halyard.AccessTest do
         %Block{id: "A", type: "entry@1", class: "c"},
         %Block{id: "B", type: "entry@1", class: "c"}
       ],
-      classes: %{"c" => %Class{actions: ["close", "attach"]}},
+      classes: %{"c" => %Class{actions: ["close", "attach", "link"]}},
       actions: [
         %Action{id: "close", label: "Close", scope: block, submit: true, many: true},
+        %Action{
+          id: "link",
+          label: "Project",
+          scope: block,
+          submit: true,
+          form: [%Input{name: "p", label: "Project", type: "relation", source: "/projects"}]
+        },
         %Action{
           id: "attach",
           label: "Attach",
@@ -155,6 +179,24 @@ defmodule Halyard.AccessTest do
              submit(t, "Bearer ann", ~s({"path":"/x","action":"close","subjects":["A","B"]}))
 
     assert_received {:stored, ["A", "B"]}
+  end
+
+  test "a relation value is checked again, with one problem for missing, hidden and forbidden",
+       %{tokens: t} do
+    bodies =
+      for id <- ["P2", "P4", "P9"] do
+        body = ~s({"path":"/x","action":"link","subject":"A","values":{"p":"#{id}"}})
+        assert {200, out} = submit(t, "Bearer bob", body)
+        out
+      end
+
+    assert [%{"refused" => [%{"code" => "invalid", "path" => "/values/p"}]} = first | _] = bodies
+    assert Enum.all?(bodies, &(&1 == first))
+    refute_received {:stored, _}
+
+    body = ~s({"path":"/x","action":"link","subject":"A","values":{"p":"P1"}})
+    assert {200, %{"outcome" => "stored"}} = submit(t, "Bearer bob", body)
+    assert_received {:stored, ["A->P1"]}
   end
 
   test "an upload the provider refuses gets 403 before the body is read", %{tokens: t} do

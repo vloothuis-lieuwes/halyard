@@ -564,7 +564,7 @@ The server refuses a submit that breaks these rules with `invalid`. It
 resolves the action for each subject as in 7.1. When the action is not a
 bulk action, or does not apply to one of the subjects, it refuses with
 `unknown_action` and names that subject. It checks authority for each
-subject.
+subject; this is a provider obligation (15).
 
 In the outcome, a problem about one subject names it in `subject` (8).
 `refused` means that nothing was stored. A server that stores the action
@@ -1096,12 +1096,24 @@ A server that takes files for `file` inputs (6.5.2) serves
 - carries the user's credentials, like every other request.
 
 The server answers 400 with a Problem of code `invalid` when the header is
-missing or is not `1`, or when there is no `file` part. A browser sends a
-cross-origin request with a custom header only after a CORS preflight, so
-the header keeps other sites from uploading with the user's cookies (15).
-The server answers 413 with a Problem of code `invalid` when the file is
-larger than it takes, and 403 with a Problem of code `forbidden` when the
-user may not upload.
+missing, appears more than once or is not `1`, or when there is no `file`
+part. A browser sends a cross-origin request with a custom header only
+after a CORS preflight, so the header keeps other sites from uploading with
+the user's cookies (15). The server answers 413 with a Problem of code
+`invalid` when the file is larger than it takes, and 403 with a Problem of
+code `forbidden` when the user may not upload.
+
+The server MUST authorize the request before it reads the body. It checks
+the header, the media type, a declared `Content-Length` against its limit
+and the user's right to upload, in any order, and only then parses the
+body. So a user who may not upload cannot make the server read, parse or
+store a large body. A body without a declared length is cut off at the
+limit while it is read.
+
+The server limits the upload ids that wait for a submit, per user and in
+total. When the user or the server is at its limit, it answers 429 with a
+Problem of code `unavailable`. The client shows the problem. The user can
+submit a form that uses an upload, or wait until ids expire.
 
 On success the server answers 200 with `{"id": "<id>"}`. The **upload id**:
 
@@ -1112,8 +1124,14 @@ On success the server answers 200 with `{"id": "<id>"}`. The **upload id**:
 The client sends the id as the value of the `file` input. The server checks
 it on the submit like any other value: an id that is unknown, expired or
 bound to another user gets `invalid` with path `/values/<name>`. The same
-problem for all three keeps the id from revealing anything. What a submit
-does with the file, and how long the server keeps it, is up to the server.
+problem for all three keeps the id from revealing anything. A submit uses
+an id at most once. What a submit does with the file, and how long the
+server keeps it after that, is up to the server.
+
+When an id expires unused, the server deletes the stored file. It also
+deletes stored files that no submit claimed and that are older than one
+hour, such as files whose ids were lost in a restart. So unclaimed uploads
+do not fill the server's storage.
 
 ## 12. Validation
 
@@ -1267,10 +1285,15 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
   credentialed cross-origin requests from origins it does not trust.
 - Uploads need the header `Halyard-Upload: 1` (11.1) for the same reason:
   a plain HTML form cannot send it, so a browser sends a preflight first.
+- A server MUST authorize an upload before it reads the body (11.1), and
+  MUST cap the upload ids that wait for a submit, per user and in total.
+  Some risk remains: a user who may upload can still send files up to the
+  limit until the caps stop them, and a server behind a proxy that buffers
+  whole bodies reads the body before the server sees the request.
 - Upload ids are random, bound to the user and short-lived (11.1). A server
   MUST refuse an id of another user, MUST apply its own limits on file
   size and type, and MUST NOT trust the file name or media type the client
-  sends.
+  sends. It deletes files whose ids expired unused.
 - A server that offers files for download, such as uploaded attachments,
   serves them under its base URL with `Content-Disposition: attachment`,
   `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
@@ -1285,6 +1308,20 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
   the submit, the server checks the id again: a missing, hidden or
   forbidden target gets the same `invalid` problem, so the input does not
   reveal which ids exist.
+- **Provider obligations.** A library that serves this binding knows the
+  page and the submit, but not who may see or change a record. These
+  checks are therefore the duty of the application code that builds pages
+  and handles submits:
+  - authorize each subject of a bulk submit, and authorize all of them
+    before it stores any, unless it reports the skipped ones as warnings
+    (6.8);
+  - check a relation value again on the submit, with the same problem for
+    a missing, hidden and forbidden target (6.5.2);
+  - check an upload id on the submit, with the same problem for an
+    unknown, expired and foreign id (11.1);
+  - authorize an upload before the body is read (11.1).
+  A library SHOULD offer the hooks and helpers for these checks, and its
+  tests SHOULD include a reference application that does them.
 - A `side` path follows the path rules of 10.1, like `to`. Navigation from
   the side page can only replace the stack with a path on the same server,
   and a side page submit sends no stack.

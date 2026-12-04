@@ -70,9 +70,13 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Fallback` | `check/2`, `page/4`, `frame/4`. `Halyard.Fallback.Item` and `Halyard.Fallback.Problem`. | `fallback.go` |
 | `Halyard.CapsFallback` | `page/2`, `shell/2`, `frame/2`: what a server leaves out for the caps, after the type fallback (spec 18.3). | `capsfallback.go` |
 | `Halyard.Baseline` | The baseline manifest and typed structs for it, from `priv/halyard.json` by `Halyard.Vocabulary`. | `baseline` |
+| `Halyard.Side` | `cap/0`, `path/2` (the side path of a screen), `navigate/2` (navigation from the side page) (spec 10.2). | `side.go` |
+| `Halyard.Bulk` | `cap/0`, `max_subjects/0`, `bulk?/1` (spec 6.8). `Halyard.Server.check/2` checks bulk submits. | `bulk.go` |
+| `Halyard.Upload` | `cap/0`, `header/0`, `relation_path/2` (spec 6.5.2, 11.1). | `upload.go` |
+| `Halyard.UploadTokens` | A GenServer for upload ids: `store/3`, `put/3`, `room/2`, `take/3`, `claim/4`, `sweep/1`; options `:per_owner`, `:total`, `:on_expire`, `:sweep_every` (spec 11.1). | `server.UploadTokens` |
 | `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`. | `server/server.go` `Check`, `server/validate.go` |
 | `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/2`, `notify/2`. | `server.Hub` |
-| `Halyard.Provider` | The behaviour an application implements. | `server.Provider`, `server.Topics` |
+| `Halyard.Provider` | The behaviour an application implements. Optional callbacks `topics/2`, `upload/5` and `authorize_upload/1`. | `server.Provider`, `server.Topics`, `server.Uploader`, `server.UploadAuthorizer` |
 | `Halyard.Plug` | The routes of spec 11. | `server.Handler` |
 
 ## 4. Mapping to the Go API
@@ -141,6 +145,7 @@ into strings before it reads them.
 | `GET /page?path=&caps=` | 200 with the page. |
 | `POST /submit?caps=` | 200 with the outcome, also when refused. |
 | `GET /stream?path=&position=&caps=` | 200 `text/event-stream`, or 204 for a static page. |
+| `POST /upload` | 200 with `{"id": ...}`, only for a provider with `upload/5` (spec 11.1). |
 
 The status codes and Problem bodies are the Go server's:
 
@@ -215,6 +220,11 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | A placeholder value changes the shape of a path. | `Halyard.Resolver.fill/4` percent-encodes every byte outside the unreserved set and refuses `.` and `..`. |
 | A query form value changes the shape of a path. | `Halyard.Resolver.query/5` percent-encodes names and values with the same rule. |
 | A long `path` costs memory or CPU in the provider. | The page and stream endpoints refuse a `path` over 2048 bytes with 400 and a fixed body. |
+| A user who may not upload makes the server read and store a large body. | The upload route checks exactly one `Halyard-Upload: 1` header, the media type and a declared `Content-Length` over `:max_upload` plus 1 MiB, then calls `authorize_upload/1`, and only then parses the body with a length limit. `init/1` logs a warning for a provider with `upload/5` but no `authorize_upload/1`. Residual: a parser mounted before the plug, or a proxy that buffers bodies, reads the body first. |
+| Uploads that no submit uses fill memory or disk. | `Halyard.UploadTokens` caps pending ids per owner (50) and in total (10000); over a cap the route answers 429 `unavailable`. Ids expire after an hour; `:on_expire` lets the application delete the file. Sweeps pop expired ids from the front of a queue, so the cost is amortized constant, and a timer sweeps every minute. Residual: ids live in one process; after a restart or on another node they are lost, and the application deletes unclaimed files older than an hour itself. `:on_expire` runs in the store's process, so a slow callback delays it. |
+| An upload id of another user is guessed or used up. | Ids have 128 random bits and are bound to the owner. `take/3` keeps a foreign id. `claim/4` gives the same `invalid` problem at `/values/<name>` for an unknown, expired, foreign or reused id. |
+| A bulk submit or a relation value reveals which records exist, or acts on forbidden ones. | `Halyard.Server.check/2` checks the bulk shape (at most 500 distinct ids) and that the action applies to each subject, in linear time. Authorizing each subject and re-checking a relation value are provider obligations (spec 15); `test/halyard/access_test.exs` holds a reference provider that does both. |
+| A `side` path leads off the server. | `Halyard.Side.path/2` drops a side path that breaks the path rules of spec 10.1; `navigate/2` replaces the stack only with a valid path. |
 | A provider reads repeated query names wrongly. | `Halyard.parse_query/1` keeps every pair in order. `Plug.Conn.Query.decode/1` keeps only the last. |
 
 Authentication is out of scope, as in Go. The provider reads the token from

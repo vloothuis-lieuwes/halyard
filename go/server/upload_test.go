@@ -42,11 +42,18 @@ func (refProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halya
 			{ID: "A", Type: "entry@1", Class: "c"},
 			{ID: "B", Type: "entry@1", Class: "c"},
 		},
-		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach"}}},
+		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach", "link"}}},
 		Actions: []halyard.Action{
 			{ID: "close", Label: "Close", Scope: block, Submit: true, Many: true},
 			{ID: "attach", Label: "Attach", Scope: block, Submit: true, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
+			{ID: "link", Label: "Project", Scope: block, Submit: true, Form: []halyard.Input{{Name: "p", Label: "Project", Type: halyard.InputRelation, Source: "/projects"}}},
 		}}, nil
+}
+
+// mayLink is the relation re-check: Bob cannot see P2 and may see but not
+// link P4; P9 does not exist.
+func mayLink(user, id string) bool {
+	return id == "P1" || user == "Bearer ann" && (id == "P2" || id == "P4")
 }
 
 func mayClose(user, id string) bool { return user == "Bearer ann" || id == "A" }
@@ -80,6 +87,16 @@ func (p refProvider) Submit(ctx context.Context, s *halyard.Submit, caps manifes
 		}
 		p.mu.Lock()
 		*p.stored = append(*p.stored, s.Subject+"<-"+v)
+		p.mu.Unlock()
+	case "link":
+		// The same problem for a missing, hidden and forbidden target
+		// (spec 6.5.2, 15).
+		id, _ := s.Values["p"].(string)
+		if !mayLink(user, id) {
+			return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeInvalid, Path: "/values/p", Detail: "Pick a project from the list."}}}, nil
+		}
+		p.mu.Lock()
+		*p.stored = append(*p.stored, s.Subject+"->"+id)
 		p.mu.Unlock()
 	}
 	return &halyard.Outcome{Outcome: halyard.Stored}, nil
@@ -131,6 +148,33 @@ func TestBulkSubmitRefusesOneSubject(t *testing.T) {
 	out = submitAs(t, p, "Bearer ann", `{"path":"/x","action":"close","subjects":["A","B"]}`)
 	if out.Outcome != halyard.Stored || strings.Join(*p.stored, ",") != "A,B" {
 		t.Errorf("ann: %+v, stored %v", out, *p.stored)
+	}
+}
+
+func TestRelationRecheck(t *testing.T) {
+	p := newRef()
+	var first []byte
+	for _, id := range []string{"P2", "P4", "P9"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/submit", strings.NewReader(`{"path":"/x","action":"link","subject":"A","values":{"p":"`+id+`"}}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer bob")
+		h, _ := Handler(p, Options{})
+		h.ServeHTTP(w, req)
+		if first == nil {
+			first = w.Body.Bytes()
+			if !strings.Contains(string(first), `"path":"/values/p"`) || !strings.Contains(string(first), `"refused"`) {
+				t.Fatalf("%s", first)
+			}
+		} else if string(first) != w.Body.String() {
+			t.Errorf("%s answers differently: %s vs %s", id, w.Body, first)
+		}
+	}
+	if out := submitAs(t, p, "Bearer bob", `{"path":"/x","action":"link","subject":"A","values":{"p":"P1"}}`); out.Outcome != halyard.Stored {
+		t.Errorf("P1: %+v", out)
+	}
+	if strings.Join(*p.stored, ",") != "A->P1" {
+		t.Errorf("stored %v", *p.stored)
 	}
 }
 
