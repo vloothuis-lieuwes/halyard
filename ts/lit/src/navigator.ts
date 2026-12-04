@@ -63,6 +63,8 @@ function readState(s: unknown): HistoryState | null {
   if (typeof s !== "object" || s === null || (s as HistoryState).halyard !== 1) return null;
   const { stack, from } = s as HistoryState;
   if (!Array.isArray(stack) || stack.length === 0 || !stack.every(isEntry)) return null;
+  // Two entries with one key would share a screen.
+  if (new Set(stack.map((e: Entry) => e.key)).size !== stack.length) return null;
   const out: HistoryState = { halyard: 1, stack: stack.map((e) => entry(e.key, e)) };
   if (Array.isArray(from) && from.every((k) => typeof k === "string")) out.from = from;
   return out;
@@ -215,9 +217,9 @@ export class Navigator {
       this.stack = kept.length ? kept : [{ key: newKey(), path: this.home }];
       if (kept.length !== st.stack.length) this.write("replace");
     } else {
-      const p = this.fromLocation();
-      if (!p) return;
-      this.stack = [{ key: newKey(), path: p }];
+      // An entry without our state, such as a fragment link of the host page.
+      const p = this.fromLocation() ?? this.home;
+      if (p !== this.current?.path) this.stack = [{ key: newKey(), path: p }];
       this.write("replace");
     }
     this.restored = true;

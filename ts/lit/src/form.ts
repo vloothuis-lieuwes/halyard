@@ -1,5 +1,6 @@
 import { isQueryForm, relationPath, type Action, type Input, type Performance } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { openModal } from "./modal.js";
 import type { FormRequest, PageContext } from "./context.js";
@@ -223,7 +224,7 @@ export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
   return html`<dialog class="hy-dialog hy-form-dialog" aria-labelledby=${`${req.id}-title`}
     ${ref(openModal)}
     @cancel=${(e: Event) => (e.preventDefault(), closeForm(ctx, req))}>
-    <form novalidate @input=${mark} @change=${mark} @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, req, e.target as HTMLFormElement, false))}
+    ${keyed(req.id, html`<form novalidate @input=${mark} @change=${mark} @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, req, e.target as HTMLFormElement, false))}
       @keydown=${(e: KeyboardEvent) => {
         // Cmd or Ctrl Enter sends the form, also from a text area.
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -235,12 +236,12 @@ export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
       ${req.action.help ? html`<p class="hy-help">${t(req.action.help)}</p>` : nothing}
       ${fields(ctx, req)}
       ${buttons(ctx, req, html`<button type="button" @click=${() => closeForm(ctx, req)}>Cancel</button>`)}
-    </form>
+    </form>`)}
   </dialog>`;
 }
 
 /** The form of a form page, drawn in the page. A decline page action without a form is its Cancel button. */
-export function inlineFormView(ctx: PageContext, action: Action): TemplateResult {
+export function inlineFormView(ctx: PageContext, action: Action): TemplateResult | ReturnType<typeof keyed> {
   const page = ctx.session.page!;
   let req = ctx.inline;
   if (!req || req.action.id !== action.id) {
@@ -254,13 +255,25 @@ export function inlineFormView(ctx: PageContext, action: Action): TemplateResult
       ctx.dirty(r.id, true);
     }
   };
-  return html`<form class="hy-inline-form" novalidate aria-labelledby=${`${r.id}-title`} @input=${mark} @change=${mark}
+  // A new request is a new form, so a form that starts again starts empty.
+  return keyed(r.id, html`<form class="hy-inline-form" novalidate aria-labelledby=${`${r.id}-title`} @input=${mark} @change=${mark}
     @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, r, e.target as HTMLFormElement, true))}>
     <h2 id=${`${r.id}-title`}>${t(action.label)}</h2>
     ${action.help ? html`<p class="hy-help">${t(action.help)}</p>` : nothing}
     ${fields(ctx, r)}
-    ${buttons(ctx, r, cancel ? html`<button type="button" @click=${() => ctx.perform(cancel)}>${t(cancel.label)}</button>` : nothing)}
-  </form>`;
+    ${buttons(
+      ctx,
+      r,
+      cancel
+        ? html`<button type="button" @click=${() => {
+            // Cancel discards the edits on purpose.
+            ctx.dirty(r.id, false);
+            r.edited = false;
+            ctx.perform(cancel);
+          }}>${t(cancel.label)}</button>`
+        : nothing,
+    )}
+  </form>`);
 }
 
 /** Milliseconds a filter's text waits after typing before it applies. */
@@ -272,24 +285,32 @@ const FILTER_DEBOUNCE_MS = 350;
  * claims are left out.
  */
 export function filterBar(ctx: PageContext, claimed: ReadonlySet<string>): TemplateResult | typeof nothing {
-  const forms = ctx.pageActions().filter((a) => isQueryForm(a) && !claimed.has(a.id));
+  // A query form with a file input is not offered (spec 6.5.2).
+  const forms = ctx.pageActions().filter((a) => isQueryForm(a) && !claimed.has(a.id) && !a.form?.some((i) => i.type === "file"));
   if (forms.length === 0) return nothing;
+  const typing = !!document.activeElement?.closest(".hy-filters");
   return html`<div class="hy-filters" role="search">
     ${forms.map((a) => {
-      const req = ctx.filterRequest(a);
-      let timer: ReturnType<typeof setTimeout> | null = null;
+      const req = ctx.filterRequest(a, typing);
       const apply = (form: HTMLFormElement): void => submitForm(ctx, req, form, true);
-      return html`<form class="hy-filter" novalidate aria-label=${a.label}
-        @submit=${(e: SubmitEvent) => (e.preventDefault(), apply(e.target as HTMLFormElement))}
-        @input=${(e: Event) => {
-          const el = e.target as HTMLElement;
-          const form = e.currentTarget as HTMLFormElement;
-          if (timer) clearTimeout(timer);
-          if (el instanceof HTMLInputElement && el.type === "text") timer = setTimeout(() => apply(form), FILTER_DEBOUNCE_MS);
-          else apply(form);
-        }}>
-        ${fields(ctx, req)}
-      </form>`;
+      return keyed(
+        req.id,
+        html`<form class="hy-filter" novalidate aria-label=${a.label}
+          @submit=${(e: SubmitEvent) => (e.preventDefault(), apply(e.target as HTMLFormElement))}
+          @input=${(e: Event) => {
+            const el = e.target as HTMLElement;
+            // Typing inside a relation input searches its source; its choice arrives as an input event of the element itself.
+            if (el.closest("hy-relation") && el.localName !== "hy-relation") return;
+            const form = e.currentTarget as HTMLFormElement;
+            // The timer lives on the request, so a redraw between keys does not lose it.
+            if (req.timer) clearTimeout(req.timer);
+            req.timer = undefined;
+            if (el instanceof HTMLInputElement && el.type === "text") req.timer = setTimeout(() => apply(form), FILTER_DEBOUNCE_MS);
+            else apply(form);
+          }}>
+          ${fields(ctx, req)}
+        </form>`,
+      );
     })}
   </div>`;
 }

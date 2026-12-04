@@ -230,7 +230,15 @@ export class HalyardAppElement extends LitElement {
     }
     this.screens.clear();
     this.side?.watch.abort();
+    this.side?.ctx.session.close();
     this.side = null;
+    this.dirtyForms.clear();
+    if (this.progressTimer) clearTimeout(this.progressTimer);
+    this.progressTimer = null;
+    this.progress = false;
+    this.palette = null;
+    this.shortcuts = false;
+    this.transport = null;
     this.tracker?.close();
     this.tracker = null;
     this.queue?.close();
@@ -255,7 +263,10 @@ export class HalyardAppElement extends LitElement {
     if (this.files !== null) caps.push(UPLOAD_CAP);
     const client = new HalyardClient({ base, caps, fetch: fetchFn, token: () => this.token });
     this.client = client;
-    this.transport = this.files === null ? null : (this.files ?? fileTransport(base, fetchFn, (file, signal) => client.upload(file, file.name, signal)));
+    // Downloads may be larger than a page, so they have no body cap; they still follow no redirect.
+    const auth = (): Record<string, string> => (this.token ? { Authorization: `Bearer ${this.token}` } : {});
+    this.transport =
+      this.files === null ? null : (this.files ?? fileTransport(base, boundedFetch(this.fetch, Infinity), (file, signal) => client.upload(file, file.name, signal), auth));
     this.queue = new SubmitQueue(client);
     this.tracker = new SideTracker(this.queue, this.sessionOptions());
     this.failure = null;
@@ -303,6 +314,7 @@ export class HalyardAppElement extends LitElement {
       // Its submits are still sent and answered; their outcome no longer moves the user (spec 7.3).
       s.watch?.abort();
       s.ctx.session.close();
+      this.forget(s.ctx);
       this.screens.delete(key);
     }
     const visible = new Set(this.visible());
@@ -312,6 +324,7 @@ export class HalyardAppElement extends LitElement {
         const s = this.screens.get(e.key);
         s?.watch?.abort();
         s?.ctx.session.close();
+        if (s) this.forget(s.ctx);
         this.screens.delete(e.key);
         return;
       }
@@ -335,6 +348,13 @@ export class HalyardAppElement extends LitElement {
     return { types: this.renderers.catalog.propTypes, kinds: this.renderers.kinds };
   }
 
+  /** Drops the unsaved-edit marks of a screen that goes away: its forms go with it. */
+  private forget(ctx: PageContext): void {
+    for (const f of [ctx.form, ctx.inline]) if (f) this.dirtyForms.delete(f.id);
+    ctx.form = null;
+    ctx.inline = null;
+  }
+
   private newScreen(e: Entry, shown: boolean): ScreenState {
     const session = new PageSession(this.queue!, e.path, this.sessionOptions());
     session.subscribe(() => this.requestUpdate());
@@ -353,6 +373,7 @@ export class HalyardAppElement extends LitElement {
       }
       // Another problem, such as forbidden, may have passed: start again with a fresh session.
       const fresh = this.newScreen(s.entry, true);
+      s.ctx.session.close();
       fresh.watch = s.watch;
       this.screens.set(s.entry.key, fresh);
       s = fresh;
@@ -407,6 +428,13 @@ export class HalyardAppElement extends LitElement {
   /** Starts a new stack at path, as a shell or side entry does (spec 10.2). */
   private resetTo(path: string): void {
     if (!this.nav || !validPath(path) || !this.mayDiscard()) return;
+    const cur = this.nav.current;
+    // Choosing the screen that is already the only one fetches it again instead of adding history.
+    if (cur && this.nav.stack.length === 1 && cur.path === path) {
+      const s = this.screens.get(cur.key);
+      if (s) void s.ctx.session.apply({ position: s.ctx.session.confirmed?.position ?? "", reload: true }).catch(() => {});
+      return;
+    }
     this.nav.reset(path);
   }
 
@@ -481,20 +509,36 @@ export class HalyardAppElement extends LitElement {
     if (!s) return;
     this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
     if (s.ctx.session.page) this.followSide(s.ctx.session.page);
-    s.ctx.pruneChosen();
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;
     }
+    this.applyFocus(this.side?.ctx, SIDE_KEY);
     const focus = s.ctx.session.focus;
     // While a submit waits, its navigation may still drop the focus (spec 10.1).
     if (!focus || s.ctx.sending > 0) return;
     s.ctx.session.takeFocus();
     s.ctx.highlighted = focus;
-    const el = this.querySelector(`[data-hy-screen="${cur.key}"] [data-hy-id="${CSS.escape(focus)}"]`);
+    const el = this.querySelector(`[data-hy-screen="${CSS.escape(cur.key)}"] [data-hy-id="${CSS.escape(focus)}"]`);
     el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
     setTimeout(() => {
       if (s.ctx.highlighted === focus) {
         s.ctx.highlighted = null;
+        this.requestUpdate();
+      }
+    }, 1500);
+    this.requestUpdate();
+  }
+
+  /** Selects and shows the side page's `focus` (spec 10.2). */
+  private applyFocus(ctx: PageContext | undefined, key: string): void {
+    const focus = ctx?.session.focus;
+    if (!ctx || !focus || ctx.sending > 0) return;
+    ctx.session.takeFocus();
+    ctx.highlighted = focus;
+    this.querySelector(`[data-hy-screen="${CSS.escape(key)}"] [data-hy-id="${CSS.escape(focus)}"]`)?.scrollIntoView?.({ block: "nearest" });
+    setTimeout(() => {
+      if (ctx.highlighted === focus) {
+        ctx.highlighted = null;
         this.requestUpdate();
       }
     }, 1500);
@@ -557,6 +601,9 @@ export class HalyardAppElement extends LitElement {
     const target = e.target as HTMLElement | null;
     const typing = !!target?.closest("input,textarea,select,[contenteditable]");
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      const busy = this.keyScreen()?.ctx;
+      // A palette over an open form could replace it and lose its edits.
+      if (busy?.form || busy?.targets || this.side?.ctx.form || this.side?.ctx.targets) return;
       e.preventDefault();
       this.palette = this.palette ? null : { query: "", at: 0 };
       this.requestUpdate();
@@ -704,8 +751,7 @@ export class HalyardAppElement extends LitElement {
     </div>`;
   }
 
-  private dialogs(s: ScreenState): TemplateResult {
-    const ctx = s.ctx;
+  private dialogs(ctx: PageContext): TemplateResult {
     const req = ctx.targets;
     return html`
       ${ctx.form ? formDialog(ctx, ctx.form) : nothing}
@@ -750,8 +796,9 @@ export class HalyardAppElement extends LitElement {
         ${base && baseIsTask ? this.taskDialog(base) : nothing}
         ${task ? this.taskDialog(task) : nothing}
       </main>
-      ${base ? this.dialogs(base) : nothing}
-      ${task ? this.dialogs(task) : nothing}
+      ${base ? this.dialogs(base.ctx) : nothing}
+      ${task ? this.dialogs(task.ctx) : nothing}
+      ${this.side ? this.dialogs(this.side.ctx) : nothing}
       <div class="hy-toasts" role="status" aria-live="polite">
         ${this.notes.map(
           (n) => html`<div class="hy-toast">

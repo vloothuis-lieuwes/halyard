@@ -1,5 +1,6 @@
 import { canonical, FIELD_LIST, isBulk, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
@@ -271,7 +272,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     @dragend=${drag ? () => ((ctx.dragging = null), ctx.update()) : nothing}
     @click=${click}>
     ${bulk
-      ? html`<input type="checkbox" class="hy-choose" aria-label=${`Choose ${name}`} .checked=${chosen}
+      ? html`<input type="checkbox" class="hy-choose" aria-label=${`Choose ${name}`} .checked=${live(chosen)}
           @change=${(e: Event) => ctx.choose(b.id, (e.target as HTMLInputElement).checked)} />`
       : nothing}
     <div class="hy-content">${drawBlock(ctx, b)}</div>
@@ -494,8 +495,10 @@ export function pageBody(ctx: PageContext): View {
       ? html`<div class="hy-unavailable" role="alert"><div class="hy-label">Cannot load the page</div><p>Trying again.</p></div>`
       : html`<div class="hy-loading" role="status">Loading…</div>`;
   }
+  // Chosen blocks that left the page are no longer chosen (spec 6.8).
+  ctx.pruneChosen();
   // A page with a newer major version is drawn as its outline (spec 14).
-  if (Number(page.halyard.split(".")[0]) > Number(VERSION.split(".")[0])) {
+  if (typeof page.halyard === "string" && Number(page.halyard.split(".")[0]) > Number(VERSION.split(".")[0])) {
     return html`<p class="hy-notices hy-warnings" role="status">This page is newer than this app understands. It is shown in a simple form.</p>
       <pre class="hy-outline">${outline(page)}</pre>`;
   }

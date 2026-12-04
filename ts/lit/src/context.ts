@@ -65,6 +65,8 @@ export interface FormRequest {
   saving?: boolean;
   /** Set once the user changed an input. */
   edited?: boolean;
+  /** The pending apply of a filter, while the user types. */
+  timer?: ReturnType<typeof setTimeout> | undefined;
 }
 
 let formCounter = 0;
@@ -242,6 +244,8 @@ export class PageContext {
     const subj = subject ?? r.page.subject ?? "";
     const target = opts.target;
     if (isQueryForm(action)) {
+      // A query form with a file input is not offered (spec 6.5.2).
+      if (action.form?.some((i) => i.type === "file")) return;
       // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
       this.ask(action, action.form ?? [], { ...(subj ? { subject: subj } : {}), ...(target ? { target } : {}) });
       return;
@@ -309,10 +313,15 @@ export class PageContext {
   inline: FormRequest | null = null;
   private filters: { page: Page; byAction: Map<string, FormRequest> } | null = null;
 
-  /** The request of a query form in the filter bar. Its inputs start from the page, which shows the current filter (spec 6.5.1). */
-  filterRequest(action: Action): FormRequest {
+  /**
+   * The request of a query form in the filter bar. Its inputs start from the
+   * page, which shows the current filter (spec 6.5.1). keep holds the
+   * requests while the user types in the bar, so text typed while a filter
+   * loads is not overwritten.
+   */
+  filterRequest(action: Action, keep = false): FormRequest {
     const page = this.session.page;
-    if (!this.filters || this.filters.page !== page) this.filters = { page: page!, byAction: new Map() };
+    if (!this.filters || (this.filters.page.path !== page?.path && !keep)) this.filters = { page: page!, byAction: new Map() };
     let req = this.filters.byAction.get(action.id);
     if (!req || req.action !== action) {
       const subject = page?.subject;
@@ -378,6 +387,11 @@ export class PageContext {
       return out;
     }
     this.closeForm(form);
+    // A stored bulk action is done with its choice, with or without a form.
+    if (perf.subjects?.length && this.chosen.length) {
+      this.chosen = [];
+      this.update();
+    }
     if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);
     const n = outcomeNav(out);
     if (!n.to && n.dismiss !== true) return out;

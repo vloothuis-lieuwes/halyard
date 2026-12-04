@@ -17,13 +17,14 @@ export function fileTransport(
   base: string,
   fetchFn: typeof fetch,
   upload: (file: File, signal?: AbortSignal) => Promise<string>,
+  headers: () => Record<string, string> = () => ({}),
 ): FileTransport {
   const root = base.replace(/\/+$/, "");
   return {
     upload,
     async download(path, name) {
       if (!validPath(path)) throw new Error("halyard: bad download path");
-      const res = await fetchFn(root + path, { headers: { Accept: "*/*" } });
+      const res = await fetchFn(root + path, { headers: { ...headers(), Accept: "*/*" } });
       if (!res.ok) throw new Error(`halyard: download failed: ${res.status}`);
       const blob = await res.blob();
       saveBlob(blob, name || dispositionName(res.headers.get("Content-Disposition")) || path.split("/").pop() || "download");

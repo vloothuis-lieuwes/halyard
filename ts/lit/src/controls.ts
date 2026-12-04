@@ -1,4 +1,4 @@
-import { relationChoices, relationPath, type Choice, type Page } from "@sourcehaven/halyard";
+import { ProblemError, relationChoices, relationPath, type Choice, type Page } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import type { FileTransport } from "./files.js";
 
@@ -49,9 +49,11 @@ export class HyFileElement extends LitElement {
     this.uploading = true;
     this.requestUpdate();
     try {
-      this.value = await this.transport.upload(file, ctl.signal);
-    } catch {
-      if (!ctl.signal.aborted) this.error = "The file could not be uploaded.";
+      const id = await this.transport.upload(file, ctl.signal);
+      // A later pick replaces this one; its id must not win.
+      if (this.abort === ctl) this.value = id;
+    } catch (e) {
+      if (!ctl.signal.aborted && this.abort === ctl) this.error = uploadError(e);
     } finally {
       if (this.abort === ctl) {
         this.uploading = false;
@@ -67,6 +69,16 @@ export class HyFileElement extends LitElement {
       ${this.uploading ? html`<span class="hy-caption" role="status">Uploading <bdi>${this.name}</bdi>…</span>` : nothing}
       ${this.error ? html`<span class="hy-error" role="alert">${this.error}</span>` : nothing}`;
   }
+}
+
+/** The message for a failed upload: the server's problem, which says what to do (spec 11.1). */
+function uploadError(e: unknown): string {
+  if (!(e instanceof ProblemError)) return "The file could not be uploaded.";
+  if (e.problem.detail) return e.problem.detail;
+  if (e.status === 413) return "The file is too large.";
+  if (e.status === 429) return "Too many files wait to be sent. Submit the form, or wait and try again.";
+  if (e.status === 403) return "You may not upload this file.";
+  return "The file could not be uploaded.";
 }
 
 /**
@@ -131,6 +143,10 @@ export class HyRelationElement extends LitElement {
 
   private choose(c: Choice | undefined): void {
     if (!c) return;
+    // A search still waiting would reopen the list.
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.abort?.abort();
     this.value = c.value;
     this.text = c.label;
     this.open = false;
@@ -159,7 +175,13 @@ export class HyRelationElement extends LitElement {
     return html`<input type="text" role="combobox" aria-label=${this.label} aria-expanded=${this.open ? "true" : "false"}
         aria-controls=${this.listId} aria-autocomplete="list" .value=${this.text}
         @input=${(e: Event) => this.typed((e.target as HTMLInputElement).value)}
-        @focus=${() => !this.choices.length && void this.search(this.text)}
+        @focus=${() => !this.value && !this.choices.length && void this.search(this.text)}
+        @blur=${() => {
+          if (this.open) {
+            this.open = false;
+            this.requestUpdate();
+          }
+        }}
         @keydown=${(e: KeyboardEvent) => this.key(e)} />
       ${this.failed ? html`<span class="hy-error" role="alert">The choices could not be loaded.</span>` : nothing}
       ${this.open
