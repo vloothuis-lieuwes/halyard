@@ -14,11 +14,16 @@ import {
   type Markup,
   type OptimisticKind,
   type Page,
+  type Outcome,
+  type Performance,
   type Problem,
   type Props,
+  type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
 import type { TemplateResult } from "lit";
+import type { OpenMode } from "./context.js";
+import type { FileTransport } from "./files.js";
 
 /** What a renderer returns: a Lit template, a string, or nothing. */
 export type View = TemplateResult | string | typeof import("lit").nothing;
@@ -41,7 +46,36 @@ export interface Host {
   fieldActions(id: string, field: string): Action[];
   pageActions(): Action[];
   perform(action: Action, subject: string | undefined, opts?: PerformOptions): void;
-  open(path: string): void;
+  /** Opens a page path: on top (default), in place of the current screen, or as a new stack. */
+  open(path: string, mode?: OpenMode): void;
+  /** The URL of a page path for a real link, or null. Use it only through {@link Host.link}. */
+  href(path: string): string | null;
+  /** A real link to a page path: a plain click opens it in place, a modified click is left to the browser. Text only when there is no URL. */
+  link(path: string, content: View, mode?: OpenMode, cls?: string): View;
+  /** The URL a navigation action leads to from subject, or null. */
+  actionHref(action: Action, subject: string): string | null;
+  /** The resolver of the shown page, for drop targets, fill and query. Null when the page is invalid. */
+  resolver(): Resolver | null;
+  /** Submits an action and resolves to its outcome, or null when it could not be sent. */
+  submit(action: Action, perf: Performance): Promise<Outcome | null>;
+  /** Whether a submit of the action, or for the subject ("" is the page), waits for its outcome. */
+  running(actionId: string): boolean;
+  busy(subject: string): boolean;
+  /** The selected id, or "". Setting it selects a block or markup (vocabulary selection rules). */
+  selection(): string;
+  select(id: string): void;
+  /** The blocks chosen for a bulk action, and the bulk actions of the page (spec 6.8). */
+  chosen(): readonly string[];
+  choose(id: string, on: boolean): void;
+  manyActions(): Action[];
+  /** The path of the current screen, for active menu entries. */
+  current(): string;
+  /** How files move, or null when the app has none. */
+  files(): FileTransport | null;
+  /** The URL of a server path for an image, or null. */
+  asset(path: string): string | null;
+  /** Marks form id as having unsaved edits, or not. */
+  dirty(id: string, on: boolean): void;
   /** The generic view of a block: label, then every declared prop. */
   generic(block: Block): View;
   /** One field line of block id, with its field actions. */
@@ -51,6 +85,8 @@ export interface Host {
   problems(): Problem[];
   warnings(): Problem[];
   takeFocus(): string | null;
+  /** Redraws the screen, for renderers that keep their own state. */
+  update(): void;
 }
 
 /** A block as a renderer sees it. Show server text only through Lit text bindings. */
@@ -58,7 +94,7 @@ export class BlockItem<P> {
   constructor(
     readonly block: Block,
     readonly props: P,
-    private readonly host: Host,
+    readonly host: Host,
   ) {}
 
   get id(): string {
@@ -106,7 +142,7 @@ export class MarkupItem<P> {
   constructor(
     readonly markup: Markup,
     readonly props: P,
-    private readonly host: Host,
+    readonly host: Host,
   ) {}
 
   get id(): string {
@@ -143,7 +179,7 @@ export class LensItem<P> {
     readonly props: P,
     /** The resolved tree of blocks and markup. */
     readonly root: TreeNode,
-    private readonly host: Host,
+    readonly host: Host,
   ) {}
 
   /** The row the registry draws for a block, with its actions and decorations. */
@@ -181,6 +217,14 @@ export class LensItem<P> {
 
 type Draw<T> = (x: T, host: Host) => View | null;
 
+/** Options of {@link Renderers.lens}. */
+export interface LensOptions<P> {
+  /** Whether the lens can draw this page's shape. When it cannot, the page uses the list layout (vocabulary 6). */
+  check?: (page: Page, root: TreeNode, props: P) => boolean;
+  /** The ids of the page actions the lens draws itself, such as a composer or period controls. The header and filter bar leave them out. */
+  claims?: (page: Page) => ReadonlySet<string>;
+}
+
 /**
  * The types a client draws and how. Caps come from here, so a client never
  * claims a type it cannot draw.
@@ -206,6 +250,8 @@ export class Renderers {
     decoration: new Map<string, (content: View, props: Props) => View>(),
   };
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
+  /** @internal The page actions each lens draws itself. */
+  readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
 
   constructor() {
     this.views.block.set("entry@1", (b, host) => host.generic(b));
@@ -265,12 +311,17 @@ export class Renderers {
     return this;
   }
 
-  /** Draws whole pages whose lens is name. Other pages use the list layout. */
-  lens<P>(name: string, decode: Decode<P>, view: (it: LensItem<P>) => View): this {
-    this.views.lens.set(this.need("lens", name), (page, root, host) => {
+  /** Draws whole pages whose lens is name. Other pages, and pages that fail check, use the list layout. */
+  lens<P>(name: string, decode: Decode<P>, view: (it: LensItem<P>) => View, opts: LensOptions<P> = {}): this {
+    const n = this.need("lens", name);
+    this.views.lens.set(n, (page, root, host) => {
       const r = decode(page.props ?? {});
-      return r.ok ? view(new LensItem(page, r.value, root, host)) : null;
+      // A page whose shape the lens cannot draw falls back to the list (vocabulary 6).
+      if (!r.ok || (opts.check && !opts.check(page, root, r.value))) return null;
+      return view(new LensItem(page, r.value, root, host));
     });
+    if (opts.claims) this.claims.set(n, opts.claims);
+    else this.claims.delete(n);
     return this;
   }
 

@@ -196,9 +196,7 @@ describe("<halyard-app>", () => {
     server.pages["/item"]!.actions = [{ id: "f", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Q", type: "text" }] }];
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
-    menuItem(app, app.querySelector(".hy-header")!, "Filter").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const form = app.querySelector<HTMLFormElement>(".hy-filters form")!;
     form.querySelector<HTMLInputElement>("input")!.value = "x";
     form.requestSubmit();
     await settle(app);
@@ -245,6 +243,7 @@ describe("<halyard-app>", () => {
     app.remove();
     history.replaceState(null, "", "/#/list");
     app = document.createElement("halyard-app");
+    app.routing = "hash";
     app.renderers = new Renderers();
     app.server = "http://127.0.0.1:1/h";
     document.body.append(app);

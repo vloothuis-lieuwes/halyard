@@ -28,10 +28,15 @@ describe("checkBase", () => {
 describe("boundedFetch", () => {
   const respond = (body: BodyInit | null, init: ResponseInit = {}): typeof fetch => vi.fn(async () => new Response(body, init));
 
-  it("follows no redirect and sends no credentials", async () => {
+  it("follows no redirect, and sends no cookies unless the app passes its own fetch", async () => {
+    const global = respond("{}");
+    vi.stubGlobal("fetch", global);
+    await boundedFetch()("https://x.test/a");
+    expect(vi.mocked(global).mock.calls[0]![1]).toMatchObject({ redirect: "error", credentials: "omit" });
+    vi.unstubAllGlobals();
     const inner = respond("{}");
-    await boundedFetch(inner)("https://x.test/a");
-    expect(vi.mocked(inner).mock.calls[0]![1]).toMatchObject({ redirect: "error", credentials: "omit" });
+    await boundedFetch(inner)("https://x.test/a", { credentials: "same-origin" });
+    expect(vi.mocked(inner).mock.calls[0]![1]).toMatchObject({ redirect: "error", credentials: "same-origin" });
   });
 
   it("passes a 204 through", async () => {

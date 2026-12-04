@@ -29,8 +29,19 @@ app.token = token; // a property, never an attribute
 app.server = "/halyard";
 ```
 
-`<halyard-app>` takes `server`, `routing` (`hash` or `memory`) and
-`allow-insecure` as attributes, and `renderers` and `token` as properties.
+`<halyard-app>` takes `server`, `routing` (`path`, the default, `hash` or
+`memory`) and `allow-insecure` as attributes. It takes `renderers`,
+`token`, `fetch`, `files` and `asset` as properties:
+
+- `fetch` replaces the request function, for an app with a cookie session.
+  Without it, no cookies are sent. Its server must check the origin of
+  every state-changing request.
+- `files` moves uploads and downloads. Default: uploads through the
+  client. `null` turns uploads off, and the client then does not list
+  `upload@1`.
+- `asset` maps a server path to an image URL. Default: no images.
+
+With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 

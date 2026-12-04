@@ -1,7 +1,10 @@
-import { isQueryForm, type Input } from "@sourcehaven/halyard";
+import { isQueryForm, relationPath, type Action, type Input, type Performance } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
+import { openModal } from "./modal.js";
 import type { FormRequest, PageContext } from "./context.js";
+import "./controls.js";
+import type { HyFileElement, HyRelationElement } from "./controls.js";
 import { describe, t } from "./views.js";
 
 /** Today as `YYYY-MM-DD` in the user's time zone. */
@@ -72,6 +75,23 @@ export function readForm(
         values[input.name] = query ? text : n;
         return;
       }
+      case "file": {
+        const f = el as unknown as HyFileElement;
+        if (f.uploading) errors[i] = "Wait for the upload to finish.";
+        else if (input.required && !f.value) errors[i] = "Choose a file.";
+        else if (f.value) values[input.name] = f.value;
+        return;
+      }
+      case "relation": {
+        const r = el as unknown as HyRelationElement;
+        if (r.localName !== "hy-relation") break;
+        if (r.text && !r.value) errors[i] = "Choose one from the list.";
+        else if (input.required && !r.value) errors[i] = "Choose one.";
+        else values[input.name] = r.value;
+        return;
+      }
+    }
+    switch (input.type) {
       default: {
         const text = el.value;
         if (input.required && text.trim() === "") errors[i] = input.type === "choice" ? "Choose one." : "Fill this in.";
@@ -87,7 +107,7 @@ export function readForm(
   return Object.keys(errors).length ? { errors } : { values };
 }
 
-function control(input: Input, i: number, id: string): TemplateResult {
+function control(ctx: PageContext, input: Input, i: number, id: string): TemplateResult {
   const required = input.required === true;
   switch (input.type) {
     case "longtext":
@@ -114,61 +134,162 @@ function control(input: Input, i: number, id: string): TemplateResult {
       return html`<input id=${id} type="date" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
     case "number":
       return html`<input id=${id} type="text" inputmode="decimal" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
-    default:
-      return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
+    case "file":
+      return html`<hy-file id=${id} data-hy-input=${i} .label=${input.label} .transport=${ctx.files}></hy-file>`;
+    case "relation": {
+      // Without a usable source, a relation input is text (spec 6.5.2).
+      if (relationPath(input.source, "") === null) break;
+      const v = typeof input.value === "string" ? input.value : "";
+      const known = (input.choices ?? []).find((c) => c.value === v);
+      return html`<hy-relation id=${id} data-hy-input=${i} .label=${input.label} .source=${input.source ?? ""}
+        .fetchPage=${(p: string, sig?: AbortSignal) => ctx.fetchPage(p, sig)} .value=${v} .text=${known?.label ?? v}></hy-relation>`;
+    }
   }
+  return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
+}
+
+/** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
+const SAVING_MS = 400;
+
+/** The inputs of a form, with their messages. */
+function fields(ctx: PageContext, req: FormRequest): TemplateResult {
+  return html`${req.inputs.map((input, i) => {
+    const id = `${req.id}-${i}`;
+    const err = req.errors[i];
+    const text = html`${t(input.label)}${input.required ? html`<span aria-hidden="true"> *</span>` : nothing}`;
+    const label =
+      input.type === "multichoice"
+        ? html`<span class="hy-input-label" id=${id}>${text}</span>`
+        : html`<label for=${id}>${text}</label>`;
+    return html`<div class="hy-input ${input.type === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
+      ${input.type === "boolean" ? html`${control(ctx, input, i, id)}${label}` : html`${label}${control(ctx, input, i, id)}`}
+      ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
+    </div>`;
+  })}`;
+}
+
+/** Checks and sends a form: a query form opens its path, any other form submits. Returns false when the form has errors. */
+function submitForm(ctx: PageContext, req: FormRequest, form: HTMLFormElement, inline: boolean): void {
+  if (req.busy) return;
+  const query = isQueryForm(req.action);
+  const res = readForm(form, req.inputs, query);
+  if ("errors" in res) {
+    req.errors = res.errors;
+    ctx.update();
+    return;
+  }
+  const perf: Performance = { ...req.perf, values: res.values };
+  req.errors = {};
+  if (query) {
+    if (!inline) ctx.form = null;
+    ctx.dirty(req.id, false);
+    ctx.update();
+    ctx.openQuery(req.action, perf);
+    return;
+  }
+  req.saving = false;
+  setTimeout(() => {
+    if (req.busy) {
+      req.saving = true;
+      ctx.update();
+    }
+  }, SAVING_MS);
+  void ctx.send(req.action, perf, req);
+}
+
+function buttons(ctx: PageContext, req: FormRequest, cancel: TemplateResult | typeof nothing): TemplateResult {
+  return html`<div class="hy-buttons">
+    ${cancel}
+    <button type="submit" class="hy-main" ?disabled=${req.busy === true}>${req.saving ? "Saving…" : t(req.action.label)}</button>
+  </div>`;
+}
+
+/** Closes a form, asking first when it has unsaved edits. */
+function closeForm(ctx: PageContext, req: FormRequest): void {
+  if (req.edited && !window.confirm("Discard unsaved changes?")) return;
+  ctx.dirty(req.id, false);
+  ctx.form = null;
+  ctx.update();
 }
 
 /** The modal dialog of a form request. */
 export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
-  const prefix = req.id;
-  const query = isQueryForm(req.action);
-  const close = (): void => {
-    ctx.form = null;
-    ctx.update();
-  };
-  const submit = (e: SubmitEvent): void => {
-    e.preventDefault();
-    if (req.busy) return;
-    const res = readForm(e.target as HTMLFormElement, req.inputs, query);
-    if ("errors" in res) {
-      req.errors = res.errors;
-      ctx.update();
-      return;
-    }
-    const perf = { ...req.perf, values: res.values };
-    req.errors = {};
-    if (query) {
-      ctx.form = null;
-      ctx.update();
-      ctx.openQuery(req.action, perf);
-    } else {
-      void ctx.send(req.action, perf, req);
+  const mark = (): void => {
+    if (!req.edited) {
+      req.edited = true;
+      ctx.dirty(req.id, true);
     }
   };
-  return html`<dialog class="hy-dialog hy-form-dialog" aria-labelledby=${`${prefix}-title`}
-    ${ref((el) => el instanceof HTMLDialogElement && !el.open && el.isConnected && el.showModal())}
-    @cancel=${(e: Event) => (e.preventDefault(), close())}>
-    <form novalidate @submit=${submit}>
-      <h2 id=${`${prefix}-title`}>${t(req.action.label)}</h2>
+  return html`<dialog class="hy-dialog hy-form-dialog" aria-labelledby=${`${req.id}-title`}
+    ${ref(openModal)}
+    @cancel=${(e: Event) => (e.preventDefault(), closeForm(ctx, req))}>
+    <form novalidate @input=${mark} @change=${mark} @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, req, e.target as HTMLFormElement, false))}
+      @keydown=${(e: KeyboardEvent) => {
+        // Cmd or Ctrl Enter sends the form, also from a text area.
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          (e.currentTarget as HTMLFormElement).requestSubmit();
+        }
+      }}>
+      <h2 id=${`${req.id}-title`}>${t(req.action.label)}</h2>
       ${req.action.help ? html`<p class="hy-help">${t(req.action.help)}</p>` : nothing}
-      ${req.inputs.map((input, i) => {
-        const id = `${prefix}-${i}`;
-        const err = req.errors[i];
-        const text = html`${t(input.label)}${input.required ? html`<span aria-hidden="true"> *</span>` : nothing}`;
-        const label =
-          input.type === "multichoice"
-            ? html`<span class="hy-input-label" id=${id}>${text}</span>`
-            : html`<label for=${id}>${text}</label>`;
-        return html`<div class="hy-input ${input.type === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
-          ${input.type === "boolean" ? html`${control(input, i, id)}${label}` : html`${label}${control(input, i, id)}`}
-          ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
-        </div>`;
-      })}
-      <div class="hy-buttons">
-        <button type="button" @click=${close}>Cancel</button>
-        <button type="submit" class="hy-main" ?disabled=${req.busy === true}>${t(req.action.label)}</button>
-      </div>
+      ${fields(ctx, req)}
+      ${buttons(ctx, req, html`<button type="button" @click=${() => closeForm(ctx, req)}>Cancel</button>`)}
     </form>
   </dialog>`;
+}
+
+/** The form of a form page, drawn in the page. A decline page action without a form is its Cancel button. */
+export function inlineFormView(ctx: PageContext, action: Action): TemplateResult {
+  const page = ctx.session.page!;
+  let req = ctx.inline;
+  if (!req || req.action.id !== action.id) {
+    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), page.subject ? { subject: page.subject } : {});
+  }
+  const r = req;
+  const cancel = ctx.pageActions().find((a) => a.weight === "decline" && !a.form?.length);
+  const mark = (): void => {
+    if (!r.edited) {
+      r.edited = true;
+      ctx.dirty(r.id, true);
+    }
+  };
+  return html`<form class="hy-inline-form" novalidate aria-labelledby=${`${r.id}-title`} @input=${mark} @change=${mark}
+    @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, r, e.target as HTMLFormElement, true))}>
+    <h2 id=${`${r.id}-title`}>${t(action.label)}</h2>
+    ${action.help ? html`<p class="hy-help">${t(action.help)}</p>` : nothing}
+    ${fields(ctx, r)}
+    ${buttons(ctx, r, cancel ? html`<button type="button" @click=${() => ctx.perform(cancel)}>${t(cancel.label)}</button>` : nothing)}
+  </form>`;
+}
+
+/** Milliseconds a filter's text waits after typing before it applies. */
+const FILTER_DEBOUNCE_MS = 350;
+
+/**
+ * The page's query forms as a bar above the page (spec 6.5.1): text applies
+ * after a pause in typing, the other inputs at once. Query forms the lens
+ * claims are left out.
+ */
+export function filterBar(ctx: PageContext, claimed: ReadonlySet<string>): TemplateResult | typeof nothing {
+  const forms = ctx.pageActions().filter((a) => isQueryForm(a) && !claimed.has(a.id));
+  if (forms.length === 0) return nothing;
+  return html`<div class="hy-filters" role="search">
+    ${forms.map((a) => {
+      const req = ctx.filterRequest(a);
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const apply = (form: HTMLFormElement): void => submitForm(ctx, req, form, true);
+      return html`<form class="hy-filter" novalidate aria-label=${a.label}
+        @submit=${(e: SubmitEvent) => (e.preventDefault(), apply(e.target as HTMLFormElement))}
+        @input=${(e: Event) => {
+          const el = e.target as HTMLElement;
+          const form = e.currentTarget as HTMLFormElement;
+          if (timer) clearTimeout(timer);
+          if (el instanceof HTMLInputElement && el.type === "text") timer = setTimeout(() => apply(form), FILTER_DEBOUNCE_MS);
+          else apply(form);
+        }}>
+        ${fields(ctx, req)}
+      </form>`;
+    })}
+  </div>`;
 }

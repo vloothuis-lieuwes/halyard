@@ -90,16 +90,68 @@ app.server = "/halyard";
 - A status badge shows the stream state: live, connecting, reconnecting,
   static or gone.
 - A renderer gets the typed props, the block, its actions, `perform` and
-  `open`. It never gets the client, the session or the token.
+  `open`. Through `item.host` a lens also gets the resolver, a `submit`
+  that returns the outcome, pending state, the selection, the bulk choice,
+  `link` and `href` for real links, the current path, `files` and `asset`.
+  It never gets the client, the session or the token.
+- A lens may have a shape check; a page it cannot draw uses the list
+  (vocabulary 6). A lens may claim page actions it draws itself, such as
+  a composer; the header and the filter bar leave those out.
+
+### 4.0 Shell
+
+- **Side page (spec 10.2).** The client lists `side@1`. The side page of
+  the current screen shows in the sidebar instead of the shell's `nav`.
+  It keeps its stream while the side path stays. Its submits send no
+  stack; its navigation starts a new stack. When it is gone, the sidebar
+  shows the shell's `nav` until the side path changes.
+- **Bulk actions (spec 6.8).** The client lists `many@1`. A block with a
+  bulk action gets a checkbox. A bar shows how many are chosen and the
+  bulk actions that apply to all of them; it sends `subjects`, at most
+  500, and clears the choice after a stored outcome. Escape clears it.
+- **Files (spec 6.5.2, 11.1).** The client lists `upload@1` unless the app
+  sets `files` to null. A `file` input uploads the picked file at once and
+  sends the upload id; the form waits while it uploads. Downloads go
+  through the same transport, which saves the answer under a cleaned name.
+- **Relation inputs (spec 6.5.2).** The user types; after 200 ms the client
+  fetches `source` with `q` and offers at most 50 blocks of that page.
+  Without a usable source the input is text.
+- **Query forms (spec 6.5.1)** show as a filter bar above the page. Text
+  applies 350 ms after typing stops, the other inputs at once. The path
+  opens with the action's intent.
+- **Form pages.** A page with no lens, no markup, at most one block
+  without field lists and exactly one main page action with a form draws
+  that form in the page. A decline page action without a form is its
+  Cancel button.
+- **Unsaved edits.** A form with a changed input is dirty. Closing it, a
+  shell or side entry, and leaving the document ask first.
+- **Hidden tabs.** When the tab is hidden, the streams close. When it is
+  shown again, the visible pages are fetched again and their streams
+  reopen.
+- **Keyboard.** Arrow keys move between items, Enter opens the selected
+  one, Escape clears the bulk choice, and an action's `key` runs it, for
+  the selected block first, then its fields, its markup and the page.
+  Cmd-K or Ctrl-K opens a palette of shell entries, side entries and page
+  actions. `?` lists the keys.
+- **Links.** Plain navigation is a real `<a href>`: in a block row, in a
+  menu, and in the shell's `nav`. A plain click opens it in place; a click
+  with a modifier is left to the browser, so it can open a new tab.
+- **Feedback.** A progress bar shows when a page or submit takes more than
+  250 ms. A form's button says "Saving…" after 400 ms.
+- **Newer pages.** A page with a higher major version is drawn as its
+  outline, with a notice (spec 14).
 
 ### 4.1 Navigation
 
 The client follows spec 10.1 and lists `nav@1` and `edit@1` in its caps.
 
 - The app keeps the stack of screens. Each entry has a key, a path and an
-  intent. Each history entry stores the whole stack in `history.state`;
-  the URL fragment holds the current path (`#/board`), so reload, back,
-  forward and deep links work. A fragment is never sent to a server.
+  intent. Each history entry stores the whole stack in `history.state`.
+  With `routing = "path"` (the default) the URL path is the current page
+  path, for an app that owns its origin and serves itself for every path,
+  as rela does. With `routing = "hash"` the URL fragment holds it
+  (`#/board`), for any static host; a fragment is never sent to a server.
+  Either way reload, back, forward and deep links work.
 - A `drill` pushes a history entry. A `replace` and a `dismiss` replace
   the current history entry, as spec 10.1 asks, so forward does not
   re-enter a dismissed task. A shell navigation item starts a new stack
@@ -135,16 +187,21 @@ where the token goes. The network is untrusted.
 | A `to` or `until` sends the user to another site or runs `javascript:`. | A path is followed only when `validPath` accepts it (spec 10.1): one leading `/`, no control characters. It is used only as the `path` query value of a request to the configured server and as the URL fragment. The app never sets `location` from a path and never renders a server value as a link target. |
 | A query value changes the request. | `URLSearchParams` encodes every value. Placeholders are percent-encoded by the core (spec 6.6). |
 | The token is sent to another host. | Every request uses `redirect: "error"`, so no redirect is followed. Requests go only to the configured base URL. |
-| Cookies of the server's site are sent along (CSRF). | Every request uses `credentials: "omit"`. Authentication is the bearer token only. |
+| Cookies of the server's site are sent along (CSRF). | Without an app `fetch`, every request uses `credentials: "omit"`. An app with a cookie session passes its own `fetch`, which decides about cookies; its server must check the origin of every state-changing request (rela requires JSON submits and an allowed `Origin`). The app `fetch` is still wrapped: no redirects, capped bodies. Tested. |
 | The token or pages are read on the network. | The base URL must be `https`, except for loopback hosts, unless `allowInsecure` is set. |
 | The token leaks through the DOM, storage or logs. | `token` is a property, never an attribute or URL part. Nothing is written to `localStorage`, `sessionStorage`, IndexedDB or cookies. The console gets only fixed messages, type names, and the error name (never the message) of a renderer that fails. A refused path is reported without the path. |
-| Paths with search terms or ids stay in browser history. | Paths are in the fragment and in `history.state`, which the browser keeps per tab and may restore after a restart. This is the user's own history, as for any web app; page content is never stored. A server that puts secrets in paths breaks spec 15 already. `routing = "memory"` keeps paths out of history. |
+| Paths with search terms or ids stay in browser history. | Paths are in the URL (path or fragment) and in `history.state`, which the browser keeps per tab and may restore after a restart. This is the user's own history, as for any web app; page content is never stored. A server that puts secrets in paths breaks spec 15 already. `routing = "memory"` keeps paths out of history. |
 | Large data exhausts memory. | 8 MiB per response body and per stream event; a larger one fails the request. |
 | A large page freezes the UI. | Residual risk. Resolving and rendering run on the main thread. |
 | A server that drills forever grows memory. | Only the top 8 screens keep their session and page; deeper screens fetch their page again when revealed. Each history entry stores the stack's paths, so history state grows with the square of the depth (residual risk). |
 | Deep nesting exhausts the stack. | Markup deeper than 64 levels is drawn flat from that level; tested. Resolving the tree runs inside a `try`, so a page the resolver cannot handle shows "This page cannot be shown". `JSON.parse` in browsers does not limit nesting, so an 8 MiB body nested millions of levels deep is parsed (residual risk: time and memory). |
 | Malformed data crashes the app. | An invalid page shows "This page cannot be shown". A block, markup, link or lens renderer that throws is caught and the item shows as unsupported; a decoration renderer that throws is left out. Tested. Outcome problems and warnings of the wrong type are dropped by the session; tested. |
 | A pattern hangs the UI. | `pattern` is ignored (section 4). |
+| A page path becomes a URL that leaves the origin (open redirect). | A path becomes a URL only through the app's routing: `validPath`, then a same-origin check that also refuses backslashes (also as `%5c`) and control characters. A URL path read at start passes the same checks, else the app opens home. Plain-navigation links get only such URLs. Tested. |
+| An upload goes to another host, or a download saves under a hostile name. | Uploads go through the app's transport to the configured base. Downloads accept only a valid path on the base, fetch with the app's fetch, and save through a blob URL; the name from `Content-Disposition` is cleaned of separators and control and format characters and cut at 200 characters. |
+| A relation source lists blocks the user may not see. | The source is an ordinary page that the server builds for the user (spec 6.5.2). The client shows at most 50 choices and sends the chosen id, which the server checks. |
+| A side page acts on the main screen. | A side page's submits send no stack, and its navigation only starts a new stack, after asking when a form has unsaved edits (spec 10.2). |
+| Bulk actions act on more than the user chose. | `subjects` holds only the chosen ids that are still on the page, at most 500. The server resolves the action for each subject (spec 6.8). |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame, or a 403, 404 or 410 on the stream, on a reload or when a screen is revealed, replaces the content with the problem. A static page that is on view and not reloaded keeps its content until the next fetch (residual risk). |
 | A server traps the user in a task. | Every screen above the bottom has a back or close button, and the shell navigation is always shown (spec 10.1). |
@@ -174,7 +231,7 @@ Reviewed with Jeroen on 2026-12-03.
 | Where does the package live? | `ts/lit`, its own npm package. The core stays free of dependencies. |
 | Which types are claimed? | The ones the developer registers, as in the terminal client. `halyard gen -lit` writes a scaffold that registers every block, markup and link type. |
 | Which server do clients test against? | The shared demo server `go/cmd/halyard-demo`. |
-| Routing? | The URL fragment by default, so the app works on any static host. `memory` for embedding. |
+| Routing? | Revised on 2026-12-04 for the Vue port: `path` by default, as rela serves itself for every path; `hash` for static hosts; `memory` for embedding. |
 | Task screens? | A modal dialog over the screen below. |
 | Lenses and decorations? | Supported in the registry. The scaffold does not register them. |
 | Drag and drop? | Native drag and drop for `drop` gestures, with the menu twin for keyboard and touch. |

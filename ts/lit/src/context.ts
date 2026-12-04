@@ -1,5 +1,8 @@
 import {
+  bulkActions,
   FIELD_LIST,
+  isBulk,
+  MAX_SUBJECTS,
   isQueryForm,
   outcomeNav,
   PageSession,
@@ -10,12 +13,17 @@ import {
   type Block,
   type Input,
   type Nav,
+  type Outcome,
   type Page,
   type Performance,
   type Problem,
   type Screen,
 } from "@sourcehaven/halyard";
+import type { FileTransport } from "./files.js";
 import type { PerformOptions, Renderers } from "./renderers.js";
+
+/** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell or side entry does. */
+export type OpenMode = "drill" | "replace" | "reset";
 
 /** What a page context needs from the app. */
 export interface ScreenHost {
@@ -26,6 +34,20 @@ export interface ScreenHost {
   /** Shows a notice outside the page, such as a refusal of a screen the user left. */
   notice(text: string, problems?: Problem[]): void;
   update(): void;
+  /** Starts a new stack at path, as a shell or side entry does. Asks first when a form has unsaved edits. */
+  reset(path: string): void;
+  /** The URL of a page path for a real link, or null when there is none. */
+  href(path: string): string | null;
+  /** The path of the current screen. */
+  current(): string;
+  /** How files move, or null when the app has no uploads or downloads. */
+  files: FileTransport | null;
+  /** The URL of a server path for an image, or null. */
+  asset(path: string): string | null;
+  /** Fetches a page without showing it, for relation inputs. */
+  fetchPage(path: string, signal?: AbortSignal): Promise<Page>;
+  /** Marks form id as having unsaved edits, or not. */
+  dirty(id: string, on: boolean): void;
 }
 
 /** A form the user fills before a submit or a query. */
@@ -39,6 +61,10 @@ export interface FormRequest {
   id: string;
   /** Set while the submit of this form waits for its outcome. */
   busy?: boolean;
+  /** Set when the submit has waited long enough to say "Saving…". */
+  saving?: boolean;
+  /** Set once the user changed an input. */
+  edited?: boolean;
 }
 
 let formCounter = 0;
@@ -61,6 +87,14 @@ export class PageContext {
   carried: Problem[] = [];
   /** Submits waiting for their outcome. The app selects `focus` only when none is left, so navigation can drop it first. */
   sending = 0;
+  /** The selected block or markup id (vocabulary selection rules), or "". */
+  selection = "";
+  /** The blocks chosen for a bulk action (spec 6.8), in the order chosen. */
+  chosen: string[] = [];
+  /** Ids of the actions whose submit waits for its outcome. */
+  readonly running = new Map<string, number>();
+  /** Subjects whose submit waits for its outcome; "" is the page. */
+  readonly busy = new Map<string, number>();
   private cached: { page: Page; resolver: Resolver | null } | null = null;
 
   constructor(
@@ -103,9 +137,102 @@ export class PageContext {
     return this.resolver?.fieldActions(id, field) ?? [];
   }
 
-  /** Opens path on top of this screen. */
-  open(path: string): void {
-    this.host.navigate({ to: path }, this.key);
+  /** Opens path: on top of this screen, in its place, or as a new stack. */
+  open(path: string, mode: OpenMode = "drill"): void {
+    if (mode === "reset") this.host.reset(path);
+    else this.host.navigate(mode === "replace" ? { to: path, intent: "replace" } : { to: path }, this.key);
+  }
+
+  /** The URL of a page path for a real link, or null. */
+  href(path: string): string | null {
+    return this.host.href(path);
+  }
+
+  /** The URL a navigation action leads to, for a real link, or null when it has none or is not plain navigation. */
+  actionHref(action: Action, subject: string): string | null {
+    if (action.submit || !action.to || isQueryForm(action) || action.dismiss) return null;
+    const to = this.resolver?.fill(action, subject);
+    return to ? this.host.href(to) : null;
+  }
+
+  /** The bulk actions of the page (spec 6.8). */
+  manyActions(): Action[] {
+    return (this.session.page?.actions ?? []).filter(isBulk);
+  }
+
+  /** The bulk actions that apply to every chosen block. */
+  chosenActions(): Action[] {
+    const r = this.resolver;
+    return r ? bulkActions(r, this.chosen) : [];
+  }
+
+  /** Adds id to the bulk choice, or removes it. */
+  choose(id: string, on: boolean): void {
+    const has = this.chosen.includes(id);
+    if (on && !has && this.chosen.length < MAX_SUBJECTS) this.chosen = [...this.chosen, id];
+    else if (!on && has) this.chosen = this.chosen.filter((x) => x !== id);
+    this.update();
+  }
+
+  /** Drops chosen ids that left the page. */
+  pruneChosen(): void {
+    const ids = new Set(this.session.page?.blocks.map((b) => b.id) ?? []);
+    if (this.chosen.some((id) => !ids.has(id))) this.chosen = this.chosen.filter((id) => ids.has(id));
+  }
+
+  /** Runs a bulk action for the chosen blocks. No optimistic change is shown; it waits for the outcome (spec 6.8). */
+  performMany(action: Action): void {
+    const ids = this.chosen.slice(0, MAX_SUBJECTS);
+    if (!ids.length || !isBulk(action)) return;
+    const perf: Performance = { subjects: ids };
+    if (action.form?.length) {
+      this.ask(action, action.form.map((i) => ({ ...i })), perf);
+      return;
+    }
+    void this.send(action, perf).then((out) => {
+      if (out?.outcome === "stored") {
+        this.chosen = [];
+        this.update();
+      }
+    });
+  }
+
+  /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
+  submit(action: Action, perf: Performance): Promise<Outcome | null> {
+    return this.send(action, perf);
+  }
+
+  /** Whether a submit of the action, or for the subject, waits for its outcome. */
+  isRunning(actionId: string): boolean {
+    return (this.running.get(actionId) ?? 0) > 0;
+  }
+  isBusy(subject: string): boolean {
+    return (this.busy.get(subject) ?? 0) > 0;
+  }
+
+  /** The path of the current screen, for active menu entries. */
+  current(): string {
+    return this.host.current();
+  }
+
+  /** How files move, or null. */
+  get files(): FileTransport | null {
+    return this.host.files;
+  }
+
+  /** The URL of a server path for an image, or null. */
+  asset(path: string): string | null {
+    return this.host.asset(path);
+  }
+
+  /** Fetches a page without showing it, for relation inputs. */
+  fetchPage(path: string, signal?: AbortSignal): Promise<Page> {
+    return this.host.fetchPage(path, signal);
+  }
+
+  /** Marks form id as having unsaved edits, or not. */
+  dirty(id: string, on: boolean): void {
+    this.host.dirty(id, on);
   }
 
   /** Runs an action: opens it, asks for its target or form, or submits it. */
@@ -169,8 +296,30 @@ export class PageContext {
   }
 
   private ask(action: Action, inputs: Input[], perf: Performance): void {
-    this.form = { action, inputs, perf, errors: {}, id: `hy-f${++formCounter}` };
+    this.form = this.request(action, inputs, perf);
     this.update();
+  }
+
+  /** A new form request with its own element ids. */
+  request(action: Action, inputs: Input[], perf: Performance): FormRequest {
+    return { action, inputs, perf, errors: {}, id: `hy-f${++formCounter}` };
+  }
+
+  /** The form of a form page, kept while the page shows it. */
+  inline: FormRequest | null = null;
+  private filters: { page: Page; byAction: Map<string, FormRequest> } | null = null;
+
+  /** The request of a query form in the filter bar. Its inputs start from the page, which shows the current filter (spec 6.5.1). */
+  filterRequest(action: Action): FormRequest {
+    const page = this.session.page;
+    if (!this.filters || this.filters.page !== page) this.filters = { page: page!, byAction: new Map() };
+    let req = this.filters.byAction.get(action.id);
+    if (!req || req.action !== action) {
+      const subject = page?.subject;
+      req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
+      this.filters.byAction.set(action.id, req);
+    }
+    return req;
   }
 
   /** Opens the path of a query form with the user's values. */
@@ -188,23 +337,34 @@ export class PageContext {
    * its inputs (`/values/<name>`) shows next to them, and anything else
    * closes it.
    */
-  async send(action: Action, perf: Performance, form?: FormRequest): Promise<void> {
+  async send(action: Action, perf: Performance, form?: FormRequest): Promise<Outcome | null> {
     if (form) {
       form.busy = true;
       this.update();
     }
+    const subject = perf.subject ?? "";
+    const bump = (m: Map<string, number>, k: string, d: number): void => {
+      const n = (m.get(k) ?? 0) + d;
+      if (n > 0) m.set(k, n);
+      else m.delete(k);
+    };
     this.sending++;
+    bump(this.running, action.id, 1);
+    bump(this.busy, subject, 1);
     this.carried = [];
-    let out;
+    let out: Outcome;
     try {
-      out = await this.session.submit(action, { ...perf, stack: this.host.stackFor(this.key) });
+      const stack = this.host.stackFor(this.key);
+      out = await this.session.submit(action, stack.length ? { ...perf, stack } : perf);
     } catch (e) {
       const timeout = e instanceof DOMException && e.name === "TimeoutError";
       this.fail(timeout ? "The server did not answer. The page was fetched again." : "The action could not be sent. Try again.");
-      if (form) form.busy = false;
-      return;
+      if (form) form.busy = form.saving = false;
+      return null;
     } finally {
       this.sending--;
+      bump(this.running, action.id, -1);
+      bump(this.busy, subject, -1);
       this.update();
     }
     const current = this.host.isCurrent(this.key);
@@ -212,20 +372,21 @@ export class PageContext {
     const refused = problemList(out.refused);
     const warnings = problemList(out.warnings);
     if (out.outcome !== "stored") {
-      if (form && current && this.keepForm(form, refused)) return;
-      this.closeForm(form);
+      if (form && current && this.keepForm(form, refused)) return out;
+      this.closeForm(form, false);
       if (!current) this.host.notice("An action on a page you left was refused.", refused);
-      return;
+      return out;
     }
     this.closeForm(form);
     if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);
     const n = outcomeNav(out);
-    if (!n.to && n.dismiss !== true) return;
+    if (!n.to && n.dismiss !== true) return out;
     // A late outcome does not move a user who has moved on.
-    if (!current) return;
+    if (!current) return out;
     this.session.takeFocus();
     const leaves = n.dismiss === true || (n.intent === "replace" && !!n.to);
     this.host.navigate(n, this.key, leaves ? warnings : undefined);
+    return out;
   }
 
   /** Shows problems on the inputs they name. Returns false when none names an input (spec 8). */
@@ -236,18 +397,26 @@ export class PageContext {
       const i = m ? form.inputs.findIndex((x) => x.name === m[1]!.replace(/~1/g, "/").replace(/~0/g, "~")) : -1;
       if (i >= 0) errors[i] = p.detail || p.code;
     }
-    if (Object.keys(errors).length === 0 || this.form !== form) return false;
+    if (Object.keys(errors).length === 0 || (this.form !== form && this.inline !== form)) return false;
     form.errors = errors;
     form.busy = false;
     this.update();
     return true;
   }
 
-  private closeForm(form: FormRequest | undefined): void {
-    if (form && this.form === form) {
-      this.form = null;
+  /** Ends a form after its outcome: a dialog closes; the form of a form page starts again, empty, after a stored submit. */
+  private closeForm(form: FormRequest | undefined, stored = true): void {
+    if (!form) return;
+    form.busy = false;
+    form.saving = false;
+    if (this.form === form) this.form = null;
+    else if (this.inline === form && stored) this.inline = null;
+    else {
       this.update();
+      return;
     }
+    this.host.dirty(form.id, false);
+    this.update();
   }
 
   /** Tells the user that something went wrong. */
