@@ -85,6 +85,7 @@ export class HalyardAppElement extends LitElement {
     fetch: { attribute: false },
     files: { attribute: false },
     asset: { attribute: false },
+    footer: { attribute: false },
   };
 
   /** Base URL of the server, absolute or relative to the document. */
@@ -112,6 +113,8 @@ export class HalyardAppElement extends LitElement {
   files: FileTransport | null | undefined = undefined;
   /** The URL of a server path for an image, or null. Default: no images. */
   asset: ((path: string) => string | null) | undefined = undefined;
+  /** Extra content at the foot of the sidebar, such as a theme switch. The app's own, never server text. */
+  footer: (() => unknown) | undefined = undefined;
 
   private client: HalyardClient | null = null;
   /** One queue for every screen, so submits go in order (spec 7.3). */
@@ -562,6 +565,7 @@ export class HalyardAppElement extends LitElement {
     return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
       ${showSide ? html`<div class="hy-side" data-hy-screen=${SIDE_KEY}>${pageBody(side!)}</div>` : this.shellNav()}
+      ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </nav>`;
   }
 

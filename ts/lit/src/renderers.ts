@@ -169,6 +169,7 @@ export class LinkItem<P> {
     readonly props: P,
     readonly from: string,
     readonly to: string,
+    readonly host: Host,
   ) {}
 }
 
@@ -247,7 +248,7 @@ export class Renderers {
   readonly views = {
     block: new Map<string, Draw<Block>>(),
     markup: new Map<string, Draw<Markup>>(),
-    link: new Map<string, ((l: Link, from: string, to: string) => View | null) | null>(),
+    link: new Map<string, ((l: Link, from: string, to: string, host: Host) => View | null) | null>(),
     lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
     decoration: new Map<string, (content: View, props: Props) => View>(),
   };
@@ -304,9 +305,9 @@ export class Renderers {
     this.views.link.set(
       this.need("link", name),
       view
-        ? (l, from, to) => {
+        ? (l, from, to, host) => {
             const r = decode(l.props ?? {});
-            return r.ok ? view(new LinkItem(l, r.value, from, to)) : null;
+            return r.ok ? view(new LinkItem(l, r.value, from, to, host)) : null;
           }
         : null,
     );

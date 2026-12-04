@@ -703,3 +703,9 @@ halyard-app kbd {
   white-space: pre-wrap;
   font-size: 0.85rem;
 }
+
+.hy-sidebar-footer {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hy-border);
+}

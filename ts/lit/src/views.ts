@@ -411,7 +411,7 @@ function links(ctx: PageContext, page: Page): View {
         let v: View | null = null;
         if (custom) {
           try {
-            v = custom(l, from, to);
+            v = custom(l, from, to, hostFor(ctx));
           } catch (e) {
             console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
           }
