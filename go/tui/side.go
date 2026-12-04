@@ -28,7 +28,7 @@ func (m *model) syncSide() {
 		return
 	}
 	if m.side != nil {
-		m.side.cancel()
+		m.side.close()
 		m.side = nil
 	}
 	m.sidePath = path

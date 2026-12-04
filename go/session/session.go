@@ -1,7 +1,9 @@
-// Package session holds one Halyard page and keeps it fresh (spec 7.3, 9).
-// It keeps the confirmed page and the submits that have no outcome yet. The
-// page to show is the confirmed page with their optimistic changes applied
-// in order. It has no UI: a client reads a [Snapshot] after each change.
+// Package session holds Halyard pages and keeps them fresh (spec 7.3, 9).
+// A [Queue] sends the submits of one client in order; a [Session] holds one
+// page on that queue. A session keeps the confirmed page and the submits
+// the confirmed page does not yet reflect. The page to show is the
+// confirmed page with their optimistic changes applied in the order made.
+// It has no UI: a client reads a [Snapshot] after each change.
 package session
 
 import (
@@ -15,7 +17,8 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 )
 
-// Client is what a session needs from the server. [*client.Client] has it.
+// Client is what a queue and its sessions need from the server.
+// [*client.Client] has it.
 type Client interface {
 	Page(ctx context.Context, path string) (*halyard.Page, error)
 	Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error)
@@ -61,6 +64,10 @@ type Options struct {
 type Performance struct {
 	Subject, Target, Field string
 	Values                 map[string]any
+	// Subjects are the selected block ids of a bulk action, instead of
+	// Subject (spec 6.8). No optimistic change and no preconditions are
+	// sent.
+	Subjects []string
 }
 
 // Snapshot is the state of a session at one moment. Its pages are copies
@@ -71,11 +78,14 @@ type Snapshot struct {
 	Page *halyard.Page
 	// Confirmed is the page as the server last confirmed it.
 	Confirmed *halyard.Page
-	// Pending is the number of submits without an outcome.
+	// Pending is the number of submits the confirmed page does not yet
+	// reflect.
 	Pending int
-	// Problems of the last refused submit.
+	// Problems of refused submits, per subject, until a new submit on that
+	// subject (spec 7.3).
 	Problems []halyard.Problem
-	// Warnings of the last stored submit.
+	// Warnings of stored submits, per subject, until a new submit on that
+	// subject.
 	Warnings []halyard.Problem
 	// Gone is set when the page is no longer available (spec 9).
 	Gone *halyard.Problem
@@ -83,46 +93,85 @@ type Snapshot struct {
 	// page. See [Session.TakeFocus].
 	Focus  string
 	Stream State
-	// Err is the last stream or reload error, cleared when the stream opens.
+	// Err is the last stream or fetch error, cleared when the stream opens.
 	Err error
 }
 
-type pending struct {
-	key int
-	s   halyard.Submit
+// bySubject holds problems per subject, in the order the subjects came.
+type bySubject []struct {
+	subject  string
+	problems []halyard.Problem
+}
+
+func (b *bySubject) set(subject string, ps []halyard.Problem) {
+	b.del(subject)
+	*b = append(*b, struct {
+		subject  string
+		problems []halyard.Problem
+	}{subject, ps})
+}
+
+func (b *bySubject) del(subject string) {
+	*b = slices.DeleteFunc(*b, func(x struct {
+		subject  string
+		problems []halyard.Problem
+	}) bool {
+		return x.subject == subject
+	})
+}
+
+func (b bySubject) all() []halyard.Problem {
+	var out []halyard.Problem
+	for _, x := range b {
+		out = append(out, x.problems...)
+	}
+	return out
+}
+
+// fetchWait is a fetch that waits its turn (spec 7.3, rule 15).
+type fetchWait struct {
+	settle  []*Entry
+	forPage bool
+	done    chan struct{}
+	err     error
 }
 
 // Session holds one page. Its methods are safe for concurrent use.
 type Session struct {
+	q    *Queue
 	c    Client
 	path string
 	opts Options
 
-	// seq runs the changes of the confirmed page one at a time, in order.
-	seq sync.Mutex
-
-	mu        sync.Mutex
+	mu sync.Mutex
+	// tail is closed when the last step in order is done.
+	tail      chan struct{}
 	confirmed *halyard.Page
 	page      *halyard.Page
-	sent      []pending
-	nextKey   int
-	problems  []halyard.Problem
-	warnings  []halyard.Problem
+	entries   []*Entry
+	problems  bySubject
+	warnings  bySubject
 	gone      *halyard.Problem
 	focus     string
 	state     State
 	err       error
 	stop      context.CancelFunc
+	waiting   *fetchWait
+	// readSeq is a tick no later than the data of the confirmed page;
+	// newestSeq the latest tick of what the confirmed page holds.
+	readSeq, newestSeq uint64
+	made               int
+	madeOf             map[*Entry]int
 }
 
-// New returns a session for the page at path.
-func New(c Client, path string, opts Options) *Session {
+// New returns a session for the page at path, sending submits through q.
+func New(q *Queue, path string, opts Options) *Session {
 	if opts.Backoff == nil {
 		opts.Backoff = func(n int) time.Duration {
 			return min(30*time.Second, 500*time.Millisecond<<min(n, 16))
 		}
 	}
-	return &Session{c: c, path: path, opts: opts, state: Idle}
+	return &Session{q: q, c: q.Client(), path: path, opts: opts, state: Idle, madeOf: map[*Entry]int{}}
 }
 
 // Path returns the page path.
@@ -133,7 +182,7 @@ func (s *Session) Snapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := Snapshot{
-		Path: s.path, Pending: len(s.sent), Problems: slices.Clone(s.problems), Warnings: slices.Clone(s.warnings),
+		Path: s.path, Pending: len(s.entries), Problems: s.problems.all(), Warnings: s.warnings.all(),
 		Focus: s.focus, Stream: s.state, Err: s.err,
 	}
 	if s.page != nil {
@@ -165,9 +214,9 @@ func (s *Session) update(fn func()) {
 	if s.confirmed == nil {
 		s.page = nil
 	} else {
-		subs := make([]halyard.Submit, len(s.sent))
-		for i, p := range s.sent {
-			subs[i] = p.s
+		subs := make([]halyard.Submit, len(s.entries))
+		for i, e := range s.entries {
+			subs[i] = e.Submit()
 		}
 		s.page = halyard.Display(s.confirmed, subs, s.opts.Types)
 	}
@@ -177,32 +226,114 @@ func (s *Session) update(fn func()) {
 	}
 }
 
-// Load fetches the page and replaces the confirmed page.
-func (s *Session) Load(ctx context.Context) error {
-	s.seq.Lock()
-	defer s.seq.Unlock()
-	return s.fetch(ctx)
+// reserve takes the next place in the order of this page's steps. The step
+// waits for prev, then closes done.
+func (s *Session) reserve() (prev, done chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev, done = s.tail, make(chan struct{})
+	s.tail = done
+	return prev, done
 }
 
-func (s *Session) fetch(ctx context.Context) error {
+// serial runs fn after every earlier frame, fetch and outcome of this page.
+// fn must not call serial.
+func (s *Session) serial(fn func()) {
+	prev, done := s.reserve()
+	defer close(done)
+	if prev != nil {
+		<-prev
+	}
+	fn()
+}
+
+// remove drops settled entries. Call it with mu held.
+func (s *Session) remove(settle []*Entry) {
+	if len(settle) > 0 {
+		s.entries = slices.DeleteFunc(s.entries, func(e *Entry) bool { return slices.Contains(settle, e) })
+	}
+}
+
+type source struct {
+	fetched uint64 // a fetch requested at this tick
+	from    *Entry // the outcome frame of this submit
+}
+
+// install installs a new confirmed page and drops the changes it confirms,
+// in one step (spec 7.3, rule 16). src says where the page came from. The
+// read point moves only to a tick no later than the page's data: a fetch's
+// request, a submit's sending. A stream frame (zero src) may show the page
+// from before an answer that arrived first, so it does not move it.
+func (s *Session) install(p *halyard.Page, settle []*Entry, src source) {
+	now := s.q.Tick()
+	var sent, answer uint64
+	if src.from != nil {
+		sent, answer = s.q.seqs(src.from)
+	}
+	s.update(func() {
+		s.confirmed = p
+		switch {
+		case src.from != nil:
+			s.readSeq = max(s.readSeq, sent)
+			s.newestSeq = max(s.newestSeq, answer)
+		case src.fetched != 0:
+			s.readSeq = max(s.readSeq, src.fetched)
+			s.newestSeq = max(s.newestSeq, now)
+		default:
+			s.newestSeq = max(s.newestSeq, now)
+		}
+		s.remove(settle)
+		ids := map[string]bool{p.Subject: true}
+		for i := range p.Blocks {
+			ids[p.Blocks[i].ID] = true
+		}
+		for i := range p.Markup {
+			ids[p.Markup[i].ID] = true
+		}
+		for _, b := range []*bySubject{&s.problems, &s.warnings} {
+			*b = slices.DeleteFunc(*b, func(x struct {
+				subject  string
+				problems []halyard.Problem
+			}) bool {
+				return !ids[x.subject]
+			})
+		}
+	})
+}
+
+// Load fetches the page and replaces the confirmed page.
+func (s *Session) Load(ctx context.Context) error {
+	var err error
+	s.serial(func() {
+		fetched := s.q.Tick()
+		var p *halyard.Page
+		if p, err = s.fetch(ctx); err == nil {
+			s.install(p, nil, source{fetched: fetched})
+		}
+	})
+	return err
+}
+
+// fetch gets and checks the page. An answer that makes the page gone sets
+// gone.
+func (s *Session) fetch(ctx context.Context) (*halyard.Page, error) {
 	p, err := s.c.Page(ctx, s.path)
 	if err != nil {
 		if pe := goneProblem(err); pe != nil {
 			s.setGone(*pe)
 		}
-		return err
+		return nil, err
 	}
 	if err := halyard.Validate(p); err != nil {
-		return err
+		return nil, err
 	}
-	s.update(func() { s.confirmed = p })
-	return nil
+	return p, nil
 }
 
 // goneProblem returns the problem of an answer that makes the page gone.
 func goneProblem(err error) *halyard.Problem {
-	var pe *client.ProblemError
-	if !errors.As(err, &pe) || halyard.StreamStatus(pe.Status) != halyard.StreamGone {
+	pe, ok := errors.AsType[*client.ProblemError](err)
+	if !ok || halyard.StreamStatus(pe.Status) != halyard.StreamGone {
 		return nil
 	}
 	p := pe.Problem
@@ -212,37 +343,119 @@ func goneProblem(err error) *halyard.Problem {
 	return &p
 }
 
-// Apply applies a frame to the confirmed page. Frames apply one at a time,
-// in the order given.
-func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
-	s.seq.Lock()
-	defer s.seq.Unlock()
-	return s.apply(ctx, f)
+// requestFetch fetches the page after the steps already in order (spec
+// 7.3, rule 15). At most one fetch waits: a request while one waits joins
+// it. A fetch that already runs is never joined, because it may miss a
+// write. settle are submits whose changes the fetched page confirms; a
+// failed fetch drops them too.
+func (s *Session) requestFetch(settle []*Entry) *fetchWait {
+	s.mu.Lock()
+	if w := s.waiting; w != nil {
+		if len(settle) == 0 {
+			w.forPage = true
+		}
+		w.settle = append(w.settle, settle...)
+		s.mu.Unlock()
+		return w
+	}
+	w := &fetchWait{settle: slices.Clone(settle), forPage: len(settle) == 0, done: make(chan struct{})}
+	s.waiting = w
+	prev, done := s.tail, make(chan struct{})
+	s.tail = done
+	s.mu.Unlock()
+	go func() {
+		defer close(done)
+		defer close(w.done)
+		if prev != nil {
+			<-prev
+		}
+		s.runFetch(w)
+	}()
+	return w
 }
 
-func (s *Session) apply(ctx context.Context, f *halyard.Frame) error {
+func (s *Session) runFetch(w *fetchWait) {
 	s.mu.Lock()
-	cur, gone := s.confirmed, s.gone != nil
+	if s.waiting == w {
+		s.waiting = nil
+	}
+	settle, forPage, gone := w.settle, w.forPage, s.gone != nil
 	s.mu.Unlock()
-	if gone {
+	// A fetch only for the outcomes of a closed page is not made (spec 7.3).
+	onlyDetached := !forPage
+	for _, e := range settle {
+		if !s.q.isDetached(e) {
+			onlyDetached = false
+		}
+	}
+	if gone || onlyDetached {
+		s.update(func() { s.remove(settle) })
+		return
+	}
+	fetched := s.q.Tick()
+	p, err := s.fetch(context.Background())
+	if err != nil {
+		s.update(func() { s.remove(settle) })
+		if goneProblem(err) == nil {
+			w.err = err
+		}
+		return
+	}
+	s.install(p, settle, source{fetched: fetched})
+}
+
+// Apply applies a stream frame to the confirmed page (spec 9). A frame at
+// the confirmed position changes nothing. A reload frame or a frame the
+// page cannot take fetches the page again; a gone frame sets gone. A frame
+// that arrives while a fetch waits is covered by that fetch.
+func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
+	var w *fetchWait
+	s.serial(func() {
+		s.mu.Lock()
+		conf, gone, waiting := s.confirmed, s.gone != nil, s.waiting != nil
+		s.mu.Unlock()
+		switch {
+		case gone:
+		case conf == nil || f.Reload:
+			w = s.requestFetch(nil)
+		case f.Gone != nil:
+			s.setGone(*f.Gone)
+		case waiting || f.Position == conf.Position:
+		default:
+			w = s.take(conf, f, nil, nil)
+		}
+	})
+	if w == nil {
 		return nil
 	}
-	if f.Gone != nil {
-		s.setGone(*f.Gone)
+	select {
+	case <-w.done:
+		return w.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// take applies frame f to conf, or fetches when it does not apply.
+func (s *Session) take(conf *halyard.Page, f *halyard.Frame, settle []*Entry, from *Entry) *fetchWait {
+	next, err := halyard.ApplyFrame(conf, f)
+	if errors.Is(err, halyard.ErrGone) {
+		s.update(func() { s.remove(settle) })
+		g := halyard.Problem{Code: halyard.CodeNotFound}
+		if f.Gone != nil {
+			g = *f.Gone
+		}
+		s.setGone(g)
 		return nil
 	}
-	if cur == nil {
-		return s.fetch(ctx)
-	}
-	next, err := halyard.ApplyFrame(cur, f)
 	if err == nil {
 		err = halyard.Validate(next)
 	}
 	if err != nil {
-		// A frame the page cannot take, or one that makes it invalid, reloads.
-		return s.fetch(ctx)
+		// A frame the page cannot take, or one that makes it invalid, fetches.
+		return s.requestFetch(settle)
 	}
-	s.update(func() { s.confirmed = next })
+	s.install(next, settle, source{from: from})
 	return nil
 }
 
@@ -255,6 +468,7 @@ func (s *Session) setGone(p halyard.Problem) {
 			s.stop()
 		}
 	})
+	s.q.DropPath(s.path, DropGone)
 }
 
 func (s *Session) setState(st State, err error, clearErr bool) {
@@ -345,25 +559,41 @@ func (s *Session) isGone() bool {
 	return s.gone != nil
 }
 
-// Close stops [Session.Watch].
+// Close stops [Session.Watch], clears problems and warnings, and detaches
+// the page from its submits. The queue still sends them and reports their
+// answers (spec 7.3); their changes are no longer shown and their frames
+// are not applied.
 func (s *Session) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.stop != nil {
-		s.stop()
-	}
+	var es []*Entry
+	s.update(func() {
+		if s.stop != nil {
+			s.stop()
+		}
+		es, s.entries = s.entries, nil
+		s.problems, s.warnings = nil, nil
+	})
+	s.q.detach(es)
 }
 
-// Submit sends action and shows its optimistic change while it is pending
-// (spec 7.3). A failed request drops the change and returns the error.
-// The submit runs on its own context derived from ctx without its
-// cancellation, so a UI that moves on does not cancel a submit in flight.
+// Submit sends action through the queue and shows its optimistic change
+// until the server confirms or refuses it (spec 7.3). A queued submit is
+// sent after every queued submit made before it, unless the action has
+// order "any" and no touches. It returns the outcome once it is handled:
+// its frame applied, or the page fetched again. Then focus is set when the
+// outcome names an id on the page and this was the page's latest submit.
+//
+// It returns a [*Dropped] when the submit was not sent, a [*Unknown] when
+// its result is unknown (the page is then fetched again in the background),
+// and a [*client.ProblemError] for an answer of 403, 404 or 410, which also
+// makes the page gone. ctx cancels the submit, with the later queued
+// submits on the same subject, while it is not sent; the call then returns
+// ctx's error. Once sent, ctx is ignored.
 func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performance) (*halyard.Outcome, error) {
 	if !a.Submit {
 		return nil, ErrNoSubmit
 	}
 	s.mu.Lock()
-	from, gone := s.confirmed, s.gone != nil
+	from, gone, readSeq := s.confirmed, s.gone != nil, s.readSeq
 	s.mu.Unlock()
 	if gone {
 		return nil, ErrGone
@@ -371,62 +601,147 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	if from == nil {
 		return nil, ErrNoPage
 	}
-	sub := halyard.Submit{
-		Path: from.Path, Position: from.Position, Action: a.ID,
-		Subject: perf.Subject, Target: perf.Target, Field: perf.Field, Values: perf.Values,
-	}
-	if perf.Subject != "" && len(a.Touches) > 0 {
-		if r, err := halyard.NewResolver(from); err == nil {
-			if pre := r.Preconditions(a, perf.Subject); len(pre) > 0 {
-				sub.Preconditions = pre
+	sub := halyard.Submit{Path: from.Path, Position: from.Position, Action: a.ID, Values: perf.Values}
+	if len(perf.Subjects) > 0 {
+		sub.Subjects = slices.Clone(perf.Subjects)
+	} else {
+		sub.Subject, sub.Target, sub.Field = perf.Subject, perf.Target, perf.Field
+		if perf.Subject != "" && len(a.Touches) > 0 {
+			if r, err := halyard.NewResolver(from); err == nil {
+				if pre := r.Preconditions(a, perf.Subject); len(pre) > 0 {
+					sub.Preconditions = pre
+				}
 			}
 		}
 	}
-	var key int
-	s.update(func() {
-		s.nextKey++
-		key = s.nextKey
-		s.sent = append(s.sent, pending{key, sub})
-		s.problems = nil
-		s.focus = ""
-	})
-	drop := func() {
-		s.sent = slices.DeleteFunc(s.sent, func(p pending) bool { return p.key == key })
+	// A bulk submit has no subject; it counts as having the page's (spec 7.3).
+	subject := sub.Subject
+	if subject == "" {
+		subject = from.Subject
 	}
-	out, err := s.c.Submit(context.WithoutCancel(ctx), &sub)
+	e, err := s.q.Add(Request{
+		Submit: sub, Touches: a.Touches, Queued: len(a.Touches) > 0 || a.Order != "any",
+		Key: from.Path + "\n" + subject, ReadSeq: readSeq, Ctx: ctx,
+	})
 	if err != nil {
-		s.update(drop)
 		return nil, err
 	}
-
-	s.seq.Lock()
-	defer s.seq.Unlock()
-	frame := out.Frame
 	s.update(func() {
-		drop()
-		if out.Outcome == halyard.Stored {
-			s.warnings = out.Warnings
+		s.made++
+		s.madeOf[e] = s.made
+		s.entries = append(s.entries, e)
+		s.problems.del(subject)
+		s.warnings.del(subject)
+		s.focus = ""
+	})
+	return s.handle(ctx, e, e.Wait(), subject)
+}
+
+// handle handles a submit's result (spec 7.3).
+func (s *Session) handle(ctx context.Context, e *Entry, r Result, subject string) (*halyard.Outcome, error) {
+	defer s.update(func() { delete(s.madeOf, e) })
+	detached := s.q.isDetached(e)
+	switch r.Kind {
+	case ResultDropped:
+		s.update(func() { s.remove([]*Entry{e}) })
+		if r.Reason == DropCancelled && ctx != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Dropped{Reason: r.Reason, Submit: e.Submit()}
+	case ResultGone:
+		s.update(func() { s.remove([]*Entry{e}) })
+		if !detached && !s.isGone() {
+			s.setGone(goneOf(r.Problem))
+		}
+		return nil, &client.ProblemError{Status: r.Status, Problem: r.Problem}
+	case ResultUnknown:
+		if detached {
+			s.update(func() { s.remove([]*Entry{e}) })
 		} else {
-			s.problems = out.Refused
-			s.warnings = nil
+			w := s.requestFetch([]*Entry{e})
+			go func() {
+				<-w.done
+				if w.err != nil {
+					s.update(func() { s.err = w.err })
+				}
+			}()
+		}
+		return nil, &Unknown{Err: r.Err}
+	}
+	out := r.Outcome
+	if detached {
+		return out, nil
+	}
+	// An outcome comes from the server: keep only problems with a code.
+	warnings, refused := withCode(out.Warnings), withCode(out.Refused)
+	s.update(func() {
+		if out.Outcome == halyard.Stored {
+			if len(warnings) > 0 {
+				s.warnings.set(subject, warnings)
+			}
+		} else if len(refused) > 0 {
+			s.problems.set(subject, refused)
 		}
 	})
-	if out.Outcome == halyard.Stored && frame == nil {
-		frame = &halyard.Frame{Position: from.Position, Reload: true}
+	f := out.Frame
+	if f == nil && out.Outcome == halyard.Stored {
+		f = &halyard.Frame{Position: e.Submit().Position, Reload: true}
 	}
-	if frame != nil {
-		if err := s.apply(context.WithoutCancel(ctx), frame); err != nil && !s.isGone() {
-			return out, err
+	if f == nil {
+		s.update(func() { s.remove([]*Entry{e}) })
+	} else {
+		var w *fetchWait
+		sent, _ := s.q.seqs(e)
+		s.serial(func() {
+			s.mu.Lock()
+			conf, gone, waiting, newest := s.confirmed, s.gone != nil, s.waiting != nil, s.newestSeq
+			s.mu.Unlock()
+			switch {
+			case gone || s.q.isDetached(e):
+				s.update(func() { s.remove([]*Entry{e}) })
+			case conf == nil || f.Reload:
+				w = s.requestFetch([]*Entry{e})
+			case f.Gone != nil:
+				s.update(func() { s.remove([]*Entry{e}) })
+				s.setGone(*f.Gone)
+			case f.Position == conf.Position:
+				s.update(func() { s.remove([]*Entry{e}) })
+			case waiting || newest > sent:
+				// The frame may be older than the page: the page took a stream
+				// frame, a fetch or a later answer after this submit was sent.
+				w = s.requestFetch([]*Entry{e})
+			default:
+				w = s.take(conf, f, []*Entry{e}, e)
+			}
+		})
+		if w != nil {
+			// The write is stored even when the fetch after it fails; keep the
+			// error where stream errors go, so a caller does not send it again.
+			<-w.done
+			if w.err != nil {
+				s.update(func() { s.err = w.err })
+			}
 		}
 	}
 	if out.Focus != "" {
 		s.update(func() {
-			if s.gone == nil && s.page != nil && onPage(s.page, out.Focus) {
+			if s.gone == nil && !s.q.isDetached(e) && s.madeOf[e] == s.made && s.page != nil && onPage(s.page, out.Focus) {
 				s.focus = out.Focus
 			}
 		})
 	}
 	return out, nil
+}
+
+func goneOf(p halyard.Problem) halyard.Problem {
+	if p.Code == "" {
+		p.Code = halyard.CodeNotFound
+	}
+	return p
+}
+
+func withCode(ps []halyard.Problem) []halyard.Problem {
+	return slices.DeleteFunc(slices.Clone(ps), func(p halyard.Problem) bool { return p.Code == "" })
 }
 
 func onPage(p *halyard.Page, id string) bool {

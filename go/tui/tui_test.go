@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
 func TestClean(t *testing.T) {
@@ -539,6 +541,53 @@ func TestOpenRefusesInvalidPath(t *testing.T) {
 		h.m.open(bad, false)
 		if len(h.m.stack) != n || !h.m.isError {
 			t.Errorf("opened %q", bad)
+		}
+	}
+}
+
+func TestRefusalOfALeftPageIsReported(t *testing.T) {
+	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
+		Blocks:  []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
+		Actions: []halyard.Action{{ID: "save", Label: "Save", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}}}}
+	release := make(chan struct{})
+	h := newHarness(t, page, func(*halyard.Submit) *halyard.Outcome {
+		<-release
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: "invalid", Detail: "Too late" + evil}}}
+	})
+	h.until("Alpha")
+	h.m.open("/q", false)
+	deadline := time.Now().Add(10 * time.Second)
+	for len(h.m.stack) != 2 || h.m.top().page == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("second page never loaded")
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	h.key("p")
+	h.until("Save")
+	h.key("enter")
+	h.until("Save…")
+	h.key("esc") // leaves /q: its submit is detached but still sent
+	close(release)
+	s := h.until("page you left was refused")
+	if !strings.Contains(s, "Too late") || strings.Contains(s, "\x1b]52") {
+		t.Fatalf("status %q", s)
+	}
+}
+
+func TestQueueErrorsHaveText(t *testing.T) {
+	for _, err := range []error{
+		&session.Dropped{Reason: session.DropRefused}, &session.Dropped{Reason: session.DropUnknown},
+		&session.Dropped{Reason: session.DropGone}, &session.Dropped{Reason: session.DropClosed},
+		&session.Unknown{Err: errors.New("x")}, session.ErrQueueFull,
+	} {
+		if s := errText(err); s == "The request failed." || s == "" {
+			t.Errorf("%v: %q", err, s)
 		}
 	}
 }
