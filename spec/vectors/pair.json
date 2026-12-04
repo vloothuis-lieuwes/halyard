@@ -1,0 +1,795 @@
+{
+  "name": "pair",
+  "description": "Pairing items of an old and a new page by match key and, within one page, by id (match.md).",
+  "cases": [
+    {
+      "name": "across pages equal keys pair and equal ids do not",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B"
+          }
+        ]
+      },
+      "same": false,
+      "expect": [
+        [
+          "A",
+          "X"
+        ]
+      ]
+    },
+    {
+      "name": "a block pairs with markup",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "C"
+          }
+        ],
+        "markup": [
+          {
+            "id": "L",
+            "kind": "section@1",
+            "label": "L",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": false,
+      "expect": [
+        [
+          "A",
+          "L"
+        ]
+      ]
+    },
+    {
+      "name": "one page pairs ids in new block order",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "name": "one page pairs markup by id",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ],
+        "markup": [
+          {
+            "id": "L",
+            "kind": "section@1",
+            "label": "L"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ],
+        "markup": [
+          {
+            "id": "L",
+            "kind": "section@1",
+            "label": "L"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "L",
+          "L"
+        ]
+      ]
+    },
+    {
+      "name": "one page pairs keys across an id change",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "Z",
+            "type": "entry@1",
+            "label": "Z",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "Z"
+        ]
+      ]
+    },
+    {
+      "name": "one page does not pair ids when the keys differ",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:2"
+          }
+        ]
+      },
+      "same": true,
+      "expect": []
+    },
+    {
+      "name": "one page does not pair ids when one side has no key",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ]
+      },
+      "same": true,
+      "expect": []
+    },
+    {
+      "name": "an item pairs once, by key first",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          },
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "X"
+        ]
+      ]
+    },
+    {
+      "name": "a key used twice is ignored",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": false,
+      "expect": []
+    },
+    {
+      "name": "a key used twice on both sides still allows id pairs",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "B",
+          "B"
+        ]
+      ]
+    },
+    {
+      "name": "an id pair is refused when the keys differ and one is used twice",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:2"
+          }
+        ]
+      },
+      "same": true,
+      "expect": []
+    },
+    {
+      "name": "an empty key is ignored and blocks id pairing",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": ""
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": ""
+          }
+        ]
+      },
+      "same": true,
+      "expect": []
+    },
+    {
+      "name": "a key of 128 characters pairs and one of 129 does not",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "B",
+            "match": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+          },
+          {
+            "id": "Y",
+            "type": "entry@1",
+            "label": "Y",
+            "match": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+          }
+        ]
+      },
+      "same": false,
+      "expect": [
+        [
+          "A",
+          "X"
+        ]
+      ]
+    },
+    {
+      "name": "a key with a non-ASCII character is ignored",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "café"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "café"
+          }
+        ]
+      },
+      "same": false,
+      "expect": []
+    },
+    {
+      "name": "a key with a control character is ignored",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "a\tb"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "a\tb"
+          }
+        ]
+      },
+      "same": false,
+      "expect": []
+    },
+    {
+      "name": "a number reads as absent",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": 5
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": 5
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "name": "a number never pairs across pages",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": 5
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": 5
+          }
+        ]
+      },
+      "same": false,
+      "expect": []
+    },
+    {
+      "name": "null reads as absent",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": null
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ]
+      },
+      "same": true,
+      "expect": [
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "name": "an invalid page gives no pairs",
+      "op": "pair",
+      "page": {
+        "halyard": "2.0",
+        "path": "/a",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A",
+            "match": "ticket:1"
+          },
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "A"
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.0",
+        "path": "/b",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "X",
+            "type": "entry@1",
+            "label": "X",
+            "match": "ticket:1"
+          }
+        ]
+      },
+      "same": false,
+      "expect": []
+    }
+  ]
+}

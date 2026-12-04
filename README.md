@@ -141,6 +141,12 @@ renderers.block(Tasks.TaskV1.self) { TaskView(item: $0) }
 HalyardApp(server: url, renderers: renderers, token: { await auth.token() })
 ```
 
+A block or markup entry with a `match` key (spec 4.5) zooms into the page it
+opens on iOS 18, and back. Live changes to a list animate in place.
+`swift/MATCH.md` has the design and the spike's findings. An app that
+changes user or server creates a new `HalyardApp`, so no pairing state
+carries over.
+
 Show labels, details and props as plain text, with `Text(verbatim:)`. The
 generic view shows every declared prop, so a prop is never hidden from the
 user.

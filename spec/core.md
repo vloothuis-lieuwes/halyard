@@ -130,6 +130,7 @@ as an unsupported type.
 | `id` | yes | Unique among the page's blocks and markup. |
 | `type` | yes | A type name (2.1). |
 | `label` | no | Plain text. The block's accessible name. Default: the id. |
+| `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
 | `props` | no | Data for the type, as its manifest declares. |
 | `class` | no | A key of `Page.classes`. |
 | `v` | no | Version token per field, for preconditions (section 7). |
@@ -155,6 +156,7 @@ focus and problems all name a block by its label.
 | `id` | yes | Unique among the page's blocks and markup. |
 | `kind` | yes | A type name (2.1). |
 | `label` | no | Plain text. The markup's accessible name. Default: the id. |
+| `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
 | `parent` | no | The enclosing markup's id. Absent: the page root. |
 | `start`, `end` | no | First and last block covered, inclusive, in block order. Both or neither. |
 | `at` | no | For empty markup only: the block id it sits before. |
@@ -200,6 +202,68 @@ and flatten it.
 A page is **invalid** when the tree cannot be built. Section 12 lists the
 error codes. A client MUST NOT render an invalid page; it shows the error and
 the page title.
+
+### 4.5 Match keys and pairing
+
+A `match` on a block or markup entry says which thing the item stands for,
+across pages. Only the server knows that two items on two pages are the same
+thing: ids are unique within one page only (3).
+
+A `match` is **well formed** when it is 1 to 128 characters of printable
+ASCII (U+0020 to U+007E). It is **usable** on a page when it is well formed
+and exactly one block or markup entry on that page carries it. A client
+ignores a `match` that is not usable; the page stays valid. A `match` that
+is not a string reads as absent, so libraries MUST decode it tolerantly.
+Clients compare keys byte for byte and read nothing else from them.
+
+A pairing takes an old page, a new page, and whether they are two states of
+**one page**: the same screen of one client, with equal `path` strings.
+
+1. Pair each old item with the new item that has the same usable `match`. A
+   block may pair with a markup entry.
+2. For one page only: pair each remaining old block with the remaining new
+   block of the same `id`, and likewise for markup, when both have no
+   `match`, or both have the same well-formed `match`.
+
+Each item is in at most one pair. Across two pages, ids never pair. The
+result lists pairs of old id and new id: first those whose new item is a
+block, in block order, then markup, in markup order. An invalid page (12)
+gives no pairs. A client pairs the pages it displays, including optimistic
+changes (6.7), once per navigation step.
+
+Server rules:
+
+- A server MUST NOT give two different things the same key, on one page or
+  across pages. It SHOULD build a key from a kind and an id that never
+  changes, such as `ticket:1042`, and SHOULD give one thing the same key on
+  every page it appears on.
+- A server MUST NOT build a key from text a user can edit, MUST build it
+  only from data the user may read on that page, and SHOULD NOT put
+  personal data in it.
+- A server that falls back to a baseline type (18.3) keeps the item's
+  `match`.
+
+Client rules:
+
+- A client MAY ignore `match`, and MAY ignore any pair. Anything the user
+  must see MUST NOT depend on it, or on motion.
+- A client MUST pair only pages from one server, and drops what it kept for
+  pairing when its credentials or server change.
+- A client shows content of a held page during motion only when it would
+  show that page without motion. On `gone`, or 403, it stops any motion and
+  drops what it kept of that page.
+- Motion MUST NOT redirect input: moving copies take no input, and input
+  acts on the item the user saw when they started it, or is ignored. Focus,
+  an open form or a confirmation never moves to an item with another `id`
+  because of a pair.
+- A client SHOULD NOT log, persist or send keys, and MUST NOT interpret a
+  key as markup, style or code.
+
+Motion is not specified: the wire carries no durations or easing. Guidance
+for renderers, not a rule: honour the platform's reduced motion setting, and
+switch without motion when the paired item is not on screen. A changed `match` is a change to the
+item: the diff rule (9) puts it in a patch; it is not a structural member.
+Tree and flatten (4.3, 4.4) keep it. The outline (13) ignores it.
 
 ## 5. Link
 
@@ -1330,6 +1394,11 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
   and a side page submit sends no stack.
 - Markdown in a `longtext` value is text. A client renders it without raw
   HTML.
+- A `match` (4.5) is built only from data the user may read on that page,
+  never from editable text, and never names two things. Clients never send
+  it back; submits name ids (7).
+- Motion from a pair never shows content the user could not see without
+  it, and never changes what input acts on (4.5).
 
 ## 16. Vocabularies and manifests
 
