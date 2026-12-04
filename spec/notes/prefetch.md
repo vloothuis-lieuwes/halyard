@@ -79,7 +79,7 @@ Holding the answer:
 Opening a held page:
 
 1. The client may show it.
-2. It fetches the page. Input meanwhile acts on the item the user saw, or is
+2. It fetches the page, with a time limit. A timeout counts as a failure. Input meanwhile acts on the item the user saw, or is
    ignored.
 3. It then opens the stream with the fetched `position`. The two do not run
    together, so an older answer cannot replace a newer frame.
@@ -132,30 +132,23 @@ left out of the partial page too.
 - `partial: true` is an error anywhere but in the answer to a request with
   `limit`, including in frames.
 
-### Relation to large pages
-
-A window (from the large pages design note, not yet merged) is a complete, usable page with its own path,
-that the user asks for. A partial page is a short-lived preview of the same
-path. A server may window a page and still answer a partial page for it.
-
-That note rejected a core member that marks a range partial. Its
-main reason, that older clients would ignore it, does not apply before v1.
-`partial` marks a whole preview and is no substitute for window labels.
-
 ## Threat model
 
 | Threat | Mitigation |
 |---|---|
 | Prefetch multiplies server load. | Off unless the server allows it. Intent signals and in-flight limits in the client. The server may refuse with 429 or 503. |
-| A hostile client skips the marker or fetches what is not marked. | `prefetch` is no control. Authorization and rate limits apply to every page request. |
+| A hostile client skips the marker or fetches what is not marked. | `prefetch` is no control. Authorization applies to every page request. The core requires no rate limit on page requests, so this load risk remains. |
 | Access records show views that never happened. | The `prefetch=1` marker. |
 | A prefetch reveals the user's interest, such as a hover, to the server. | Only for navigation the server marked. A client may turn prefetch off, for example to save data. |
 | A held page is shown after access was withdrawn, or to another user. | 30 seconds at most, memory only, and fetched again on open. A 401, 403, 404 or 410 removes it. Content up to 30 seconds old may be seen before that answer. |
 | A request in flight answers after a sign-out or a submit. | Dropping also cancels requests in flight and discards late answers. |
-| Hover or focus keeps an idle session alive. | The server does not extend a session on `prefetch=1`. |
-| Prefetches use up the rate limit, so the real tap is refused. | A separate budget, and clients back off on 429 or 503. |
+| Hover or focus keeps an idle session alive. | The server SHOULD NOT extend a session on `prefetch=1`. A server that does, or a client that omits the marker, still can. |
+| Prefetches use up the rate limit, so the real tap is refused. | The server SHOULD use a separate budget, and clients back off on 429 or 503. With a shared budget the risk remains. |
 | A prefetched path leaves the server's origin. | The client checks the path and the origin before a request. |
 | A shared cache serves one user's page to another. | Core 15 already forbids it. |
+| Anonymous users of an open server share one rate bucket, so one can block the others' prefetches. | A refused prefetch only costs speed. The budget MUST be separate from that of ordinary requests to keep it so. |
+| Prefetches occupy a shared connection pool. | The client's in-flight limit. Servers SHOULD refuse prefetches first under load. |
+| Several instances count separately, or a shared limit store is slow. | Remaining risk: limits may be higher than set. A server SHOULD refuse the prefetch rather than wait for the store. |
 | A huge or odd `limit`. | Values outside 1 to 200 give 400. |
 | Acting on a partial page targets the wrong state. | No actions, no submits and no frames on a partial page. |
 

@@ -136,10 +136,11 @@ may see and a responsive client.
 | One key for two things, by mistake or through user-chosen text, makes one item turn into another. | The server rules on uniqueness: a kind and a fixed id, never editable text. Duplicates on one page are ignored. |
 | A move changes what a tap or key press acts on. | The client rules on input and focus. |
 | A key reaches logs or third parties. | A client SHOULD NOT log, persist or send keys. |
-| A key injects code or style, for example into a CSS name. | A client MUST NOT interpret a key as markup, style or code. A web client maps each key to a name it generates. |
-| Long or repeated keys cost memory or time. | The 128 character limit, ignored duplicates, and one dictionary lookup per item. Page size limits bound the number of items. |
+| A key injects code or style, for example into a CSS name. | A client MUST NOT interpret a key as markup, style or code. A web client, when one is built, MUST map each key to a name it generates. |
+| Long or repeated keys cost memory or time. | The 128 character limit, ignored duplicates, and one dictionary lookup per item. The core does not limit the number of items, so pairing a very large page can take seconds. This risk remains. |
 | Kept snapshots of old pages grow without bound, or outlive the user's session. | A client keeps them only for screens it can return to, and drops them on sign-out or a server change. |
 | Content the user lost access to is shown during a move. | Motion shows only what would be shown without it, and stops on `gone` or 403. A held page may still be out of date, as it is today. |
+| The SwiftUI renderer cannot see a token change, so it does not drop pairing state itself. | Remaining risk: the application creates a new app object when the user or server changes (`swift/MATCH.md`). |
 | A move suggests two items are the same when they are not. | Only the server sets keys, and it already controls both pages. |
 | A client treats a key as proof of identity for a submit. | Submits name ids and actions (7). The server re-checks them (7.1). A key is never sent back. |
 
@@ -204,5 +205,4 @@ above.
 6. Nested and undrawn pairs were undefined.
 7. Non-strings and Unicode keys behave differently between libraries.
 
-Still unproven: nested moves on web, and tolerant decoding of `match` in the
-typed Go, Elixir and Swift decoders.
+Still unproven: nested moves on web.
