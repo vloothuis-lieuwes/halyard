@@ -111,3 +111,49 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+const litCmd = "go run ./cmd/halyard gen -lit gen/testdata/demo_lit.ts.txt -lit-types ./demo.gen.js gen/testdata/demo.json"
+
+func TestGoldenLit(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	code, err := Lit(m, "./demo.gen.js", LitImport)
+	compare(t, "testdata/demo_lit.ts.txt", code, err, "rm gen/testdata/demo_lit.ts.txt && "+litCmd)
+}
+
+func TestLitRefusesBadModules(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	for _, mod := range []string{"", "./x\".js", "./x'.js", "./x`.js", "./a b.js", "./x\n.js", `.\x.js`} {
+		if _, err := Lit(m, mod, LitImport); err == nil {
+			t.Errorf("types module %q accepted", mod)
+		}
+		if _, err := Lit(m, "./ok.js", mod); err == nil {
+			t.Errorf("lit module %q accepted", mod)
+		}
+	}
+}
+
+func TestLitAliasAvoidsReservedWords(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	for _, voc := range []string{"class", "html", "it"} {
+		m.Vocabulary = voc
+		code, err := Lit(m, "./x.js", LitImport)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(code, []byte(`import * as vocab from "./x.js";`)) {
+			t.Errorf("vocabulary %s: alias not replaced:\n%s", voc, code)
+		}
+	}
+}
+
+func TestLitEscapesDocs(t *testing.T) {
+	m := readManifest(t, "testdata/demo.json")
+	m.Doc = "end */ alert(1) /*   next line"
+	code, err := Lit(m, "./x.js", LitImport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(code, []byte("*/ alert")) || bytes.ContainsRune(code, ' ') {
+		t.Errorf("doc not escaped:\n%s", code)
+	}
+}

@@ -2,7 +2,7 @@
 // new manifest version keeps its readers working, and tests a live server
 // against the HTTP binding.
 //
-//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-check] MANIFEST
+//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-lit FILE -lit-types PATH] [-check] MANIFEST
 //	halyard diff RELEASED CURRENT
 //	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
 package main
@@ -18,7 +18,7 @@ func main() {
 }
 
 const usage = `usage:
-  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-check] MANIFEST
+  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-lit FILE -lit-types PATH] [-check] MANIFEST
   halyard diff RELEASED CURRENT
   halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
 `

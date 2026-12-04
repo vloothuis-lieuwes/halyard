@@ -1,0 +1,49 @@
+{
+  "name": "@sourcehaven/halyard-lit",
+  "version": "0.1.0",
+  "description": "Web client for Halyard, a server-driven UI protocol, built with Lit.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./app": {
+      "types": "./dist/app.d.ts",
+      "import": "./dist/app.js"
+    },
+    "./style.css": "./style.css"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "style.css"
+  ],
+  "sideEffects": [
+    "./dist/app.js",
+    "./src/app.ts",
+    "./style.css",
+    "./example/*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p example/tsconfig.json",
+    "test": "vitest run",
+    "example": "vite --config example/vite.config.ts",
+    "example:build": "vite build --config example/vite.config.ts",
+    "example:preview": "vite preview --config example/vite.config.ts"
+  },
+  "dependencies": {
+    "@sourcehaven/halyard": "file:..",
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

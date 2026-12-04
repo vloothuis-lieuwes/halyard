@@ -32,6 +32,7 @@ never carry information.
 | `spec/vectors/` | Test vectors every implementation runs. |
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, the `halyard` tool. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
+| `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
 

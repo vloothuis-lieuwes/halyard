@@ -334,6 +334,17 @@ describe("PageSession", () => {
     expect(s.stream).toBe("idle");
   });
 
+  it("returns the outcome of a submit that deletes its own page", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    c.page = async () => Promise.reject(new ProblemError(404, { code: "not_found" }));
+    c.answer = async () => ({ outcome: "stored", to: "/board" });
+    const out = await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(out.to).toBe("/board");
+    expect(s.gone).toEqual({ code: "not_found" });
+  });
+
   it("treats a refused stream as gone", async () => {
     const c = new FakeClient();
     c.pages = [board()];

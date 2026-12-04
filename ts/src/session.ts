@@ -144,7 +144,17 @@ export class PageSession {
       return;
     }
     if (next === RELOAD) {
-      await this.load();
+      try {
+        await this.load();
+      } catch (e) {
+        // A page that is no longer there is gone, as on a stream (spec 9, 11).
+        // A submit that deletes its own page then still returns its outcome.
+        if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
+          this.setGone(e.problem ?? { code: "not_found" });
+          return;
+        }
+        throw e;
+      }
       return;
     }
     this.confirmed = next;
@@ -198,7 +208,7 @@ export class PageSession {
         } catch (e) {
           if (sig.aborted) break;
           if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
-            this.setGone(e.problem);
+            this.setGone(e.problem ?? { code: "not_found" });
             break;
           }
           this.streamError = e;
