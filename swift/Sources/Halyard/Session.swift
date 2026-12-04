@@ -33,6 +33,8 @@ public enum SessionError: Error, Equatable {
     case notASubmit(ID)
     /// A bulk submit that breaks spec 6.8: not a bulk action, too many or repeated subjects.
     case badSubjects
+    /// The submit queue is full or closed (spec 7.3, rule 9); nothing was shown.
+    case queueFull
 }
 
 /// State of the stream in `PageSession.watch`.
@@ -70,15 +72,22 @@ public final class PageSession {
     private let client: any SessionClient
     private let options: OptimisticOptions
     private let backoff: @Sendable (Int) -> Duration
-    private let submitTimeout: Duration?
+    /// The client's submit queue (spec 7.3), shared by its pages.
+    public let submits: SubmitQueue
+    /// The tick no later than the confirmed page's data (spec 7.3, rule 10).
+    private var readSeq = 0
+    /// The tick when the confirmed page last changed (rule 14).
+    private var installSeq = 0
 
-    /// - Parameter submitTimeout: How long to wait for a submit's outcome. Nil waits forever.
+    /// - Parameters:
+    ///   - queue: The client's submit queue. Nil makes one for this page alone.
+    ///   - submitTimeout: For a queue made here: how long to wait for a submit's outcome. Nil waits forever.
     public init(
         client: any SessionClient, path: String, options: OptimisticOptions = .init(),
         backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) },
-        submitTimeout: Duration? = .seconds(30)
+        queue: SubmitQueue? = nil, submitTimeout: Duration? = .seconds(30)
     ) {
-        self.submitTimeout = submitTimeout
+        self.submits = queue ?? SubmitQueue(client: client, timeout: submitTimeout)
         self.client = client
         self.path = path
         self.options = options
@@ -117,8 +126,11 @@ public final class PageSession {
 
     @discardableResult
     private func fetch() async throws -> Page {
+        let read = submits.tick()
         let p = try await client.page(path)
         confirmed = p
+        readSeq = read
+        installSeq = submits.tick()
         changed()
         return p
     }
@@ -152,6 +164,7 @@ public final class PageSession {
             }
         case .page(let next):
             confirmed = next
+            installSeq = submits.tick()
             changed()
         }
     }
@@ -226,31 +239,6 @@ public final class PageSession {
         }
     }
 
-    /// Sends a submit in its own task, so a view that goes away does not cancel
-    /// it, and gives up after the submit timeout.
-    private func send(_ s: Submit) async throws -> Outcome {
-        let work = Task { [client] in try await client.submit(s) }
-        guard let limit = submitTimeout else { return try await work.value }
-        let timer = Task { () -> Bool in
-            do {
-                try await Task.sleep(for: limit)
-            } catch {
-                return false
-            }
-            work.cancel()
-            return true
-        }
-        do {
-            let out = try await work.value
-            timer.cancel()
-            return out
-        } catch {
-            timer.cancel()
-            if await timer.value { throw SessionError.timedOut }
-            throw error
-        }
-    }
-
     /// Stops `watch`.
     public func close() {
         watching?.cancel()
@@ -288,27 +276,40 @@ public final class PageSession {
             let pre = try Resolver(from).preconditions(action, subject: subject)
             if !pre.isEmpty { s.preconditions = pre }
         }
+        let subject = s.subject ?? from.subject ?? ""
+        let entry: SubmitQueue.Entry
+        do {
+            entry = try submits.add(s, touches: action.touches ?? [], queued: isQueued(action),
+                key: from.path + "\u{0}" + subject.string, readSeq: readSeq)
+        } catch {
+            throw SessionError.queueFull
+        }
         nextKey += 1
         let key = nextKey
         sent.append((key, s))
         problems = []
         focus = nil
         changed()
+        let result = await submits.result(entry)
+        sent.removeAll { $0.key == key }
         let out: Outcome
-        do {
-            out = try await send(s)
-        } catch {
-            sent.removeAll { $0.key == key }
+        switch result {
+        case .outcome(let o):
+            out = o
+        case .gone(_, let problem):
+            setGone(problem)
+            throw SessionError.gone
+        case .unknown(let error):
             changed()
-            if error as? SessionError == .timedOut {
-                // The server may have stored it: fetch the page again in the background.
-                Task {
-                    do { try await apply(Frame(position: from.position, reload: true)) } catch { streamError = error }
-                }
+            // Rule 5: the server may have stored it; fetch the page again in the background.
+            Task {
+                do { try await apply(Frame(position: from.position, reload: true)) } catch { streamError = error }
             }
             throw error
+        case .dropped(let reason):
+            changed()
+            throw SubmitDropped(reason: reason, submit: entry.submit)
         }
-        sent.removeAll { $0.key == key }
         var frame = out.frame
         if out.outcome == "stored" {
             warnings = out.warnings ?? []
@@ -317,9 +318,14 @@ public final class PageSession {
             problems = out.refused ?? []
             warnings = []
         }
+        // Rule 14: a frame older than the page now shown would undo newer data; fetch instead.
+        if let f = frame, f.reload != true, installSeq > entry.sentSeq {
+            frame = Frame(position: f.position, reload: true)
+        }
         if let frame {
             do {
                 try await apply(frame)
+                if frame.reload != true { readSeq = max(readSeq, entry.sentSeq) }
             } catch where out.outcome == "stored" {
                 // The write is stored: report the outcome, not the failed reload. The stream catches up.
                 streamError = error

@@ -82,6 +82,11 @@ HalyardApp(server: url, renderers: renderers)
 - Inputs: `relation` opens a searchable list over `source?q=`, `file`
   picks a file or photo and uploads it, `longtext` with `format:
   markdown` has a preview.
+- Submits go through one `SubmitQueue` per client (spec 7.3): queued
+  submits are sent one at a time, preconditions are refreshed from the
+  client's own answers, a refusal drops later submits on the same path and
+  subject, an unknown result drops all unsent ones and is never resent.
+  The app reports results of pages the user has left.
 - Pages close their streams in the background and reconnect when the app
   returns.
 - `MarkdownView` draws Markdown: raw HTML stays text, relative links open

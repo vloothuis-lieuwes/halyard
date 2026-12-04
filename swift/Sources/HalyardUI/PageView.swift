@@ -22,9 +22,10 @@ public struct PageView: View {
 
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, isSide: Bool = false,
-        hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+        queue: SubmitQueue? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
-        let session = PageSession(client: client, path: path, options: renderers.optimisticOptions)
+        // All pages of one client share its submit queue (spec 7.3).
+        let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             isSide: isSide, hooks: hooks))
         self.epoch = epoch

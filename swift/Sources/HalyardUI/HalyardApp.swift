@@ -12,6 +12,10 @@ import SwiftUI
 /// and reconnect when it returns.
 public struct HalyardApp: View {
     private let client: HalyardClient?
+    /// One submit queue for the client (spec 7.3).
+    @State private var queue: SubmitQueue?
+    /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
+    @State private var notice: String?
     private let renderers: Renderers
     private let settings: (() -> Void)?
     private let start: String?
@@ -40,11 +44,12 @@ public struct HalyardApp: View {
         client = try? HalyardClient(base: server,
             caps: renderers.caps + [editCap, navCap, sideCap, manyCap, uploadCap],
             allowInsecure: allowInsecure, token: token)
+        _queue = State(initialValue: client.map { SubmitQueue(client: $0) })
     }
 
     public var body: some View {
-        if let client {
-            let host = Host(client: client, renderers: renderers, navigator: navigator, epoch: epoch)
+        if let client, let queue {
+            let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch)
             NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
@@ -72,7 +77,14 @@ public struct HalyardApp: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            .task { await load(client) }
+            .task {
+                queue.subscribe { submit, result in report(submit, result) }
+                await load(client)
+            }
+            .alert(Text("Not saved"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            } message: {
+                Text(verbatim: notice ?? "")
+            }
             .onChange(of: navigator.resets) { column = .detail }
             .onChange(of: phase) { _, now in
                 // Streams close in the background; returning bumps the epoch so they reconnect.
@@ -103,6 +115,22 @@ public struct HalyardApp: View {
             SidePane(host: host, path: side)
         } else {
             ShellNav(shell: shell, navigator: navigator)
+        }
+    }
+
+    /// Reports refusals, unknown results and dropped submits of pages the user has left.
+    /// The top screen shows its own.
+    private func report(_ submit: Submit, _ result: SubmitResult) {
+        guard navigator.stack.last?.path != submit.path else { return }
+        switch result {
+        case .outcome(let o) where o.outcome == "refused":
+            notice = o.refused?.first?.detail ?? "A change on a page you left was refused."
+        case .unknown:
+            notice = "A change on a page you left may not have been saved."
+        case .dropped(let reason) where reason != .cancelled:
+            notice = "A change on a page you left was not sent."
+        default:
+            break
         }
     }
 

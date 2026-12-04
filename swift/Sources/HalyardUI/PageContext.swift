@@ -208,6 +208,12 @@ public final class PageContext {
                     let nav = outcomeNav(out)
                     if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
                 }
+            } catch let dropped as SubmitDropped {
+                self.error = dropped.reason == .refused
+                    ? "Not sent: an earlier change to this item was refused."
+                    : "Not sent: an earlier change failed. The page was reloaded."
+            } catch SessionError.timedOut {
+                self.error = "No answer from the server. The change may or may not be saved; the page was reloaded."
             } catch SessionError.badSubjects {
                 self.error = "Select at most \(maxSubjects) items."
             } catch {
