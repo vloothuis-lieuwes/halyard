@@ -548,10 +548,11 @@ export function streamBadge(ctx: PageContext): TemplateResult {
       ? ["hy-sending", "Sending"]
       : s.stream === "live"
         ? ["hy-live", "Live"]
-        : s.stream === "connecting" || s.stream === "reconnecting"
-          ? ["hy-connecting", s.stream === "connecting" ? "Connecting" : "Reconnecting"]
-          : s.page
-            ? ["hy-static", "Static"]
-            : ["hy-connecting", "Connecting"];
+        : s.stream === "reconnecting"
+          ? ["hy-connecting", "Reconnecting"]
+          : s.stream === "connecting" || !s.page
+            ? // A stream opens on every navigation; hy-opening hides the badge while that is quick.
+              ["hy-connecting hy-opening", "Connecting"]
+            : ["hy-static", "Static"];
   return html`<span class="hy-badge ${cls}" role="status">${text}</span>`;
 }
