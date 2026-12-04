@@ -25,6 +25,10 @@ defmodule Halyard.MixProject do
   defp elixirc_paths(_), do: ["lib"]
 
   defp deps do
-    [{:plug, "~> 1.15", optional: true}, {:bandit, "~> 1.5", only: :test}]
+    [
+      {:plug, "~> 1.15", optional: true},
+      {:phoenix_pubsub, "~> 2.1", optional: true},
+      {:bandit, "~> 1.5", only: :test}
+    ]
   end
 end
