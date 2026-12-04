@@ -570,3 +570,73 @@ func TestSchemaFrame(t *testing.T) {
 		t.Fatal("bad manifest passed")
 	}
 }
+
+func TestTerminalSafe(t *testing.T) {
+	cases := map[string]string{
+		"plain \u00e9 \U0001F469": "plain \u00e9 \U0001F469",
+		"a\x1b[2Jb":               "a\\u001b[2Jb",
+		"line\nFAIL forged":       "line\\u000aFAIL forged",
+		"a\u2028b\u0085c":         "a\\u2028b\\u0085c",
+		"rtl\u202eevil":           "rtl\\u202eevil",
+		"bad \xff byte":           "bad \\xff byte",
+		"kept \uFFFD":             "kept \uFFFD",
+	}
+	for in, want := range cases {
+		if got := terminalSafe(in); got != want {
+			t.Errorf("terminalSafe(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestConformEscapesServerText: a server's text in a failure cannot write
+// control characters to the terminal.
+func TestConformEscapesServerText(t *testing.T) {
+	wrap := on(func(r *http.Request) bool { return r.URL.Path == "/submit" }, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"outcome": "refused", "refused": [{"code": "x", "detail": "\u001b[2J\nFAIL forged"}]}`)
+	})
+	base := fixtureServer(t, wrap)
+	var out, errOut bytes.Buffer
+	run([]string{"conform", "-timeout", "1s", base}, &out, &errOut)
+	if strings.Contains(out.String(), "\x1b") || strings.Contains(out.String(), "\nFAIL forged") {
+		t.Fatalf("control characters reached the output:\n%q", out.String())
+	}
+}
+
+// TestConformNoRedirects: the runner does not follow a redirect, so the
+// token cannot be sent to another host.
+func TestConformNoRedirects(t *testing.T) {
+	var hits atomic.Int64
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+	}))
+	t.Cleanup(other.Close)
+	wrap := on(func(r *http.Request) bool { return r.URL.Path == "/page" }, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/page", http.StatusFound)
+	})
+	base := fixtureServer(t, wrap)
+	var out, errOut bytes.Buffer
+	if code := run([]string{"conform", "-token", "secret", "-timeout", "1s", base}, &out, &errOut); code != 1 {
+		t.Fatalf("code %d, want 1\n%s", code, out.String())
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("the runner followed a redirect %d times", hits.Load())
+	}
+}
+
+func TestConformTokenOverPlainHTTP(t *testing.T) {
+	for _, tc := range []struct {
+		base string
+		warn bool
+	}{
+		{"http://192.0.2.1:1", true},
+		{"http://127.0.0.1:1", false},
+		{"https://192.0.2.1:1", false},
+	} {
+		var out, errOut bytes.Buffer
+		run([]string{"conform", "-token", "secret", "-timeout", "100ms", tc.base}, &out, &errOut)
+		if got := strings.Contains(errOut.String(), "plain http"); got != tc.warn {
+			t.Errorf("%s: warning %v, want %v\n%s", tc.base, got, tc.warn, errOut.String())
+		}
+	}
+}

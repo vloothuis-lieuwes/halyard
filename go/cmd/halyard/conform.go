@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
@@ -164,15 +166,33 @@ func (r *conformer) check(name string, fn func() error) bool {
 		return true
 	case errors.As(err, &s):
 		r.skipped++
-		fmt.Fprintf(r.out, "skip %s: %s\n", name, s)
+		fmt.Fprintf(r.out, "skip %s: %s\n", name, terminalSafe(s.Error()))
 	case errors.As(err, &w):
 		r.warned++
-		fmt.Fprintf(r.out, "warn %s: %s\n", name, w)
+		fmt.Fprintf(r.out, "warn %s: %s\n", name, terminalSafe(w.Error()))
 	default:
 		r.failed++
-		fmt.Fprintf(r.out, "FAIL %s: %v\n", name, err)
+		fmt.Fprintf(r.out, "FAIL %s: %s\n", name, terminalSafe(err.Error()))
 	}
 	return false
+}
+
+// terminalSafe escapes control characters, line separators and invalid
+// UTF-8 in a message, which may hold text from the server under test, so
+// that text cannot move the cursor, rewrite earlier lines or forge a line.
+func terminalSafe(msg string) string {
+	var b strings.Builder
+	for i, c := range msg {
+		switch {
+		case c == utf8.RuneError && !strings.HasPrefix(msg[i:], "\uFFFD"):
+			fmt.Fprintf(&b, "\\x%02x", msg[i])
+		case unicode.IsControl(c) || c == '\u2028' || c == '\u2029' || unicode.Is(unicode.Bidi_Control, c):
+			fmt.Fprintf(&b, "\\u%04x", c)
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
 }
 
 func (r *conformer) run() {

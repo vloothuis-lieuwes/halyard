@@ -77,7 +77,9 @@ an unknown action or does not parse.
 | 5xx answers | no stack trace or exception text | warn |
 | 32 parallel page requests, 16 parallel streams | all valid; p95 under `-budget` (default 1 s) | FAIL on errors, warn on time |
 
-`-load N` raises the parallel counts for a load test. It is off by default,
+`-load N` turns on the load checks: 32×N parallel page requests, 16×N
+parallel streams, and 64×N streams opened and dropped at once, after which
+the shell and a stream must still answer. They are off by default,
 so a run against a shared server stays light.
 
 ### 4.2 With the fixture
@@ -111,7 +113,6 @@ New fixture pages, served by both fixture providers:
 | Grow stream with `edit@1` | the second frame applies to the first with `ApplyFrame` | FAIL |
 | Broken page | 5xx with a Problem; no internals | FAIL, warn on internals |
 | Broken stream | not a stream that hangs: a non-200 answer, or a reload frame and close | FAIL |
-| 64 streams opened and dropped at once | then the live stream and the shell still answer | FAIL |
 
 `TestConformFails` gets one broken server per new rule where a wrapper can
 break it, so each check is shown to fail.
@@ -162,12 +163,12 @@ CI runner; the integrity of results.
 
 | # | Threat | Mitigation | Residual risk |
 |---|---|---|---|
-| T1 | Someone runs `halyard conform` against production. Hostile requests or load hurt it. | Without `-fixture`, nothing is stored: submits use an unknown action or do not parse. Bodies are at most 4 MiB. Parallel requests are 32 by default; `-load` must be set for more. | A server that crashes on hostile input crashes. That is the finding. |
+| T1 | Someone runs `halyard conform` against production. Hostile requests or load hurt it. | Without `-fixture`, nothing is stored: submits use an unknown action or do not parse. Bodies are at most 4 MiB plus a small JSON wrapper. Without `-fixture` and `-load`, no check sends parallel requests. `-load N` sends up to 64×N at once (the dropped-stream check). The fixture checks send up to 20 at once, only to fixture pages. | A server that crashes on hostile input crashes. That is the finding. |
 | T2 | A fixture page reaches a real server. | The fixture providers live in test code (`conform_test.go`, `test/support`). They hold no user data. | None. |
-| T3 | A hostile server makes the conform tool hang or use memory. | Every request has a timeout. Bodies are read up to 16 MiB. Streams are closed after each check. | None. |
+| T3 | A hostile server makes the conform tool hang, use memory or write to the terminal. | Every request has a timeout. Bodies are read up to 16 MiB; stream lines and events up to 32 MiB, also after gzip. Streams are closed after each check. Redirects are not followed. Messages escape control characters, line separators, bidi controls and invalid UTF-8 before they are printed (`TestTerminalSafe`, `TestConformEscapesServerText`). | None known. |
 | T4 | The CORS check sends a cross-origin request with credentials. | It sends only the `Origin` header and the token the user passed. | None. |
 | T5 | Timing makes CI flaky. | Scale vectors compare two sizes in one process, best of three; times under 200 ms are not judged. Latency budgets only warn. | A noisy runner can still fail a ratio now and then. |
-| T6 | A wrong check makes a broken server pass. | `TestConformFails` breaks a server per rule and expects `FAIL`. | A rule with no broken-server case. |
+| T6 | A wrong check makes a broken server pass. | `TestConformFails` breaks a server for most new rules and expects `FAIL`; `TestConformWarns`, `TestConformLostWakeUp` and `TestConformEscapesServerText` cover more. | Rules with no broken-server case, among them trailing data, the 4 MiB submit, wrong methods, garbage queries, stable documents, the load checks and the big, weird and broken pages. |
 
 ## 7. Changes
 
@@ -176,7 +177,11 @@ CI runner; the integrity of results.
   `elixir/test/support/conform_fixture.ex`: the new pages.
 - `tools/genvectors.py`, `spec/vectors/*.json`, `spec/vectors/README.md`:
   new cases, `sse_bytes`, `scale`.
-- Vector runners in Go, TypeScript and Elixir: `sse_bytes` and `scale`.
+- Vector runners in Go, TypeScript, Elixir and Swift: `sse_bytes` and `scale`.
+- The libraries' edit diff and tree build, made linear where the scale
+  vectors found quadratic work: `go/edit.go`, `go/tree.go`, `ts/src/edit.ts`,
+  `ts/src/tree.ts`, `elixir/lib/halyard/edits.ex`, `elixir/lib/halyard/tree.ex`,
+  `swift/Sources/Halyard/Edit.swift`.
 - README: the new pages and flags.
 
 ## 8. Spec gaps
