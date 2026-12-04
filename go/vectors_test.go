@@ -36,6 +36,7 @@ type vectorCase struct {
 	Value     string            `json:"value"`
 	Submit    *Submit           `json:"submit"`
 	Pending   []Submit          `json:"pending"`
+	Answers   []OwnAnswer       `json:"answers"`
 	Chunks    []string          `json:"chunks"`
 	Manifests []json.RawMessage `json:"manifests"`
 	Kind      string            `json:"kind"`
@@ -53,6 +54,7 @@ type vectorCase struct {
 	Shell     *Shell            `json:"shell"`
 	Source    string            `json:"source"`
 	Text      string            `json:"text"`
+	Strict    bool              `json:"strict"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -198,6 +200,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "display":
 		got = Display(c.Page, c.Pending, c.catalog(t).PropTypes)
+	case "refresh_preconditions":
+		got = RefreshPreconditions(c.Submit, c.Answers)
 	case "decode":
 		if r, ok := c.catalog(t).Decode(manifest.Kind(c.Kind), c.Type, c.Props); ok {
 			got = r
@@ -263,6 +267,17 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "check":
 		t.Skip("run by package server")
+	case "fallback":
+		caps, err := manifest.ParseCaps(c.Caps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fb := &Fallback{Catalog: c.catalog(t), Strict: c.Strict}
+		if p, err := fb.Page(t.Context(), caps, c.Page); err != nil {
+			got = "error"
+		} else {
+			got = p
+		}
 	default:
 		t.Fatalf("unknown op %q", c.Op)
 	}

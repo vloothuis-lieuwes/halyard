@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyFallback,
   applyFrame,
   Catalog,
   canonical,
@@ -10,6 +11,7 @@ import {
   diff,
   diffEdit,
   display,
+  FallbackError,
   flatten,
   optimistic,
   optimisticMove,
@@ -25,6 +27,7 @@ import {
   sideNavigate,
   sidePath,
   parseQuery,
+  refreshPreconditions,
   Resolver,
   screens,
   SSEParser,
@@ -112,6 +115,8 @@ function run(c: VectorCase): unknown {
       return optimistic(c.page, c.submit!, { types: types() });
     case "display":
       return display(c.page, c.pending!, { types: types() });
+    case "refresh_preconditions":
+      return refreshPreconditions(c.submit!, c.answers!) ?? {};
     case "decode":
       return new Catalog(c.manifests).decode(c.kind as Kind, c.type!, c.props);
     case "caps":
@@ -153,6 +158,16 @@ function run(c: VectorCase): unknown {
       if (res.action) return { action: res.action.id };
       const { detail: _d, ...p } = res.problem!;
       return p;
+    }
+    case "fallback": {
+      const caps = parseCaps(c.caps ?? "");
+      if (!caps) throw new Error(`bad caps ${c.caps}`);
+      try {
+        return applyFallback(new Catalog(c.manifests), caps, c.page, { strict: c.strict ?? false });
+      } catch (e) {
+        if (e instanceof FallbackError) return "error";
+        throw e;
+      }
     }
     default:
       throw new Error(`unknown op ${c.op}`);

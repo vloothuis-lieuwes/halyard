@@ -15,6 +15,7 @@ import (
 type genFlags struct {
 	goOut, pkg, tsOut, tsImport string
 	tuiOut, tuiPkg, tuiTypes    string
+	swiftOut, swiftName         string
 	check                       bool
 }
 
@@ -29,8 +30,10 @@ func runGen(args []string, stderr io.Writer) int {
 	fs.StringVar(&f.tuiOut, "tui", "", "write a terminal renderer scaffold to `FILE`; never overwrites")
 	fs.StringVar(&f.tuiPkg, "tui-package", "main", "Go package `NAME` of the scaffold")
 	fs.StringVar(&f.tuiTypes, "tui-types", "", "import `PATH` of the package -go wrote for the manifest")
+	fs.StringVar(&f.swiftOut, "swift", "", "write Swift code to `FILE`")
+	fs.StringVar(&f.swiftName, "swift-name", "", "Swift type `NAME`; default: the vocabulary name")
 	fs.BoolVar(&f.check, "check", false, "fail when a file differs from the generated code instead of writing it")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.tuiOut == "") ||
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.tuiOut == "" && f.swiftOut == "") ||
 		(f.goOut != "" && f.pkg == "") || (f.tuiOut != "" && f.tuiTypes == "") {
 		fmt.Fprint(stderr, usage)
 		return 2
@@ -59,6 +62,10 @@ func generate(path string, f genFlags) error {
 	if f.tuiOut != "" && !f.check {
 		code, err := gen.TUI(m, f.tuiPkg, f.tuiTypes)
 		errs = append(errs, create(f.tuiOut, code, err))
+	}
+	if f.swiftOut != "" {
+		code, err := gen.Swift(m, f.swiftName)
+		errs = append(errs, emit(f.swiftOut, code, err, f.check))
 	}
 	return errors.Join(errs...)
 }

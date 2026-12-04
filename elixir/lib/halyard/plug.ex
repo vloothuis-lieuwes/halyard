@@ -15,9 +15,21 @@ if Code.ensure_loaded?(Plug) do
     - `:heartbeat`: the interval of stream comments in milliseconds.
       Default: 15000.
     - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
+    - `:max_upload`: the most bytes of an uploaded file, for a provider
+      with `c:Halyard.Provider.upload/5`. Default: 10 MiB.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
-      For development and tests.
+      For development and tests. It also makes every type fallback problem
+      an error (manifest.md 6.4).
+    - `:fallbacks`: code fallbacks, a list of `{from, to, fun}` that replace
+      the expressions of declared fallback steps (manifest.md 6.6). `fun`
+      gets the `Plug.Conn` and a `Halyard.Fallback.Item`. See
+      `Halyard.Fallback`. `init/1` raises when a step is not declared.
+
+    The plug applies the type fallback (manifest.md 6) to every page the
+    provider returns and to the frame of an outcome, and then the caps
+    fallback (`Halyard.CapsFallback`). It logs each type fallback problem
+    with the item id, the step and a reason, never values.
 
     The plug reads the submit body itself. Mount it before `Plug.Parsers`,
     or on a path the parsers skip. When a parser has read the body already,
@@ -46,7 +58,8 @@ if Code.ensure_loaded?(Plug) do
       ["manifests"] => {"GET", :manifests},
       ["page"] => {"GET", :page},
       ["submit"] => {"POST", :submit},
-      ["stream"] => {"GET", :stream}
+      ["stream"] => {"GET", :stream},
+      ["upload"] => {"POST", :upload}
     }
 
     @impl true
@@ -59,6 +72,13 @@ if Code.ensure_loaded?(Plug) do
       end
 
       catalog = Keyword.get(opts, :catalog) || Catalog.baseline()
+      fallbacks = Keyword.get(opts, :fallbacks, [])
+      validate = Keyword.get(opts, :validate, false)
+
+      case Halyard.Fallback.check(catalog, fallbacks) do
+        :ok -> :ok
+        {:error, msg} -> raise ArgumentError, "Halyard.Plug: " <> msg
+      end
 
       %{
         provider: provider,
@@ -66,7 +86,10 @@ if Code.ensure_loaded?(Plug) do
         hub: Keyword.get(opts, :hub),
         heartbeat: Keyword.get(opts, :heartbeat, 15_000),
         max_body: Keyword.get(opts, :max_body, 1_048_576),
-        validate: Keyword.get(opts, :validate, false),
+        max_upload: Keyword.get(opts, :max_upload, 10_485_760),
+        uploads: function_exported?(provider, :upload, 5),
+        validate: validate,
+        fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
         catalog_json: Catalog.catalog_json(catalog),
         manifests_json: Catalog.manifests_json(catalog)
       }
@@ -101,6 +124,41 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    defp handle(:upload, conn, %{uploads: false}),
+      do: conn |> put_resp_content_type("text/plain") |> send_resp(404, "404 page not found\n")
+
+    defp handle(:upload, conn, o) do
+      with :ok <- upload_header(conn),
+           {:ok, conn, %Plug.Upload{} = f} <- upload_file(conn, o),
+           {:ok, %File.Stat{size: size}} <- File.stat(f.path),
+           :ok <- if(size > o.max_upload, do: {:error, :too_large}, else: :ok),
+           {:ok, id} when is_binary(id) and id != "" <-
+             call_provider(o, :upload, [
+               conn,
+               f.filename || "",
+               f.content_type || "",
+               f.path,
+               size
+             ]) do
+        json(conn, 200, %{"id" => id})
+      else
+        {:error, :bad_upload, detail} ->
+          json(conn, 400, %Problem{code: "invalid", detail: detail})
+
+        {:error, :too_large} ->
+          json(conn, 413, %Problem{code: "invalid", detail: "The file is too large."})
+
+        {:error, :refused} ->
+          json(conn, 400, %Problem{code: "invalid", detail: "The file was refused."})
+
+        {:error, :forbidden} ->
+          json(conn, 403, %Problem{code: "forbidden", detail: "You may not upload."})
+
+        err ->
+          fail(conn, err)
+      end
+    end
+
     defp handle(:catalog, conn, o), do: raw(conn, o.catalog_json)
     defp handle(:manifests, conn, o), do: raw(conn, o.manifests_json)
 
@@ -108,7 +166,7 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
            {:ok, shell} <- call_provider(o, :shell, [conn]) do
-        json(conn, 200, Halyard.Fallback.shell(shell, caps))
+        json(conn, 200, Halyard.CapsFallback.shell(shell, caps))
       else
         err -> fail(conn, err)
       end
@@ -131,8 +189,9 @@ if Code.ensure_loaded?(Plug) do
            {:ok, caps} <- caps(q),
            :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
-           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
-        out = nav_fallback(out, caps)
+           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
+           {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
+        out = nav_fallback(%{out | frame: frame}, caps)
 
         out =
           if out.frame == nil and out.outcome == "stored",
@@ -313,21 +372,31 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    # Gets a page from the provider and leaves out what the caps do not
-    # allow: navigation (spec 10.1), side (10.2), bulk actions (6.8) and
-    # file inputs (6.5.2).
+    # Gets a page from the provider, applies the type fallback
+    # (manifest.md 6) and then the caps fallback: it leaves out what the
+    # caps do not allow, such as navigation (spec 10.1), side (10.2), bulk
+    # actions (6.8) and file inputs (6.5.2).
     defp build(conn, o, path, caps) do
-      case call_provider(o, :page, [conn, path, caps]) do
-        {:ok, %Page{} = p} -> {:ok, Halyard.Fallback.page(p, caps)}
-        other -> other
+      with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
+           {:ok, p} <- Halyard.Fallback.page(o.catalog, caps, p, fallback(conn, o)) do
+        {:ok, Halyard.CapsFallback.page(p, caps)}
       end
+    end
+
+    defp fallback(conn, o), do: [{:context, conn} | o.fallback]
+
+    defp report_fallback(%Halyard.Fallback.Problem{} = p) do
+      Logger.warning(
+        "halyard server: fallback id=#{inspect(p.id)} from=#{inspect(p.from)} " <>
+          "to=#{inspect(p.to)} reason=#{p.reason}"
+      )
     end
 
     defp nav_fallback(out, caps) do
       out =
         if Caps.has?(caps, Halyard.Nav.cap()), do: out, else: Halyard.Nav.fallback_outcome(out)
 
-      %{out | frame: Halyard.Fallback.frame(out.frame, caps)}
+      %{out | frame: Halyard.CapsFallback.frame(out.frame, caps)}
     end
 
     defp call_provider(o, fun, args) do
@@ -431,6 +500,43 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    # A browser sends a custom header cross-origin only after a CORS
+    # preflight, so a plain form on another site cannot upload (spec 11.1).
+    defp upload_header(conn) do
+      if get_req_header(conn, Halyard.Upload.header()) == ["1"],
+        do: :ok,
+        else: {:error, :bad_upload, "Upload needs the Halyard-Upload header."}
+    end
+
+    defp upload_file(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
+      with [ct] <- get_req_header(conn, "content-type"),
+           {:ok, "multipart", "form-data", _} <- Plug.Conn.Utils.content_type(ct) do
+        opts = Plug.Parsers.init(parsers: [:multipart], length: o.max_upload + 1_048_576)
+
+        try do
+          conn = Plug.Parsers.call(conn, opts)
+          upload_part(conn)
+        rescue
+          Plug.Parsers.RequestTooLargeError ->
+            {:error, :too_large}
+
+          _ in [Plug.Parsers.ParseError, Plug.BadRequestError] ->
+            {:error, :bad_upload, "Malformed upload."}
+        end
+      else
+        _ -> {:error, :bad_upload, "Upload needs multipart/form-data."}
+      end
+    end
+
+    defp upload_file(conn, _o), do: upload_part(conn)
+
+    defp upload_part(conn) do
+      case conn.body_params do
+        %{"file" => %Plug.Upload{} = f} -> {:ok, conn, f}
+        _ -> {:error, :bad_upload, "Upload needs a file part."}
+      end
+    end
+
     defp gone(:not_found), do: @not_found
     defp gone(:forbidden), do: @forbidden
 
@@ -441,7 +547,7 @@ if Code.ensure_loaded?(Plug) do
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 
-    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page],
+    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page, :fallback],
       do: json(conn, 500, @failed)
 
     defp fail(conn, err) do

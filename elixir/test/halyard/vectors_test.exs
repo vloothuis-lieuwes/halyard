@@ -12,6 +12,7 @@ defmodule Halyard.VectorsTest do
     Manifest,
     Nav,
     Optimistic,
+    Order,
     Outcome,
     Outline,
     Page,
@@ -176,6 +177,19 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "refresh_preconditions"} = c) do
+    {:ok, s} = Submit.from_map(c["submit"])
+
+    answers =
+      for a <- c["answers"] do
+        {:ok, sub} = Submit.from_map(a["submit"])
+        {:ok, out} = Outcome.from_map(a["outcome"])
+        %{submit: sub, touches: a["touches"], outcome: out}
+      end
+
+    Order.refresh_preconditions(s, answers)
+  end
+
   defp run(%{"op" => "display"} = c) do
     pending =
       for s <- c["pending"] || [] do
@@ -266,13 +280,13 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "caps_fallback"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
-    Halyard.Fallback.page(page(c), caps)
+    Halyard.CapsFallback.page(page(c), caps)
   end
 
   defp run(%{"op" => "caps_fallback_shell"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
     {:ok, shell} = Halyard.Shell.from_map(c["shell"])
-    Halyard.Fallback.shell(shell, caps)
+    Halyard.CapsFallback.shell(shell, caps)
   end
 
   defp run(%{"op" => "relation_path"} = c),
@@ -284,6 +298,15 @@ defmodule Halyard.VectorsTest do
     case Halyard.Server.check(page(c), s) do
       {:ok, a} -> %{"action" => a.id}
       {:error, p} -> %{p | detail: ""}
+    end
+  end
+
+  defp run(%{"op" => "fallback"} = c) do
+    {:ok, caps} = Caps.parse(c["caps"])
+
+    case Halyard.Fallback.page(catalog(c), caps, page(c), strict: c["strict"] == true) do
+      {:ok, p} -> p
+      {:error, :fallback} -> "error"
     end
   end
 

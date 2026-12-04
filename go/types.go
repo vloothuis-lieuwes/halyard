@@ -110,6 +110,7 @@ type Action struct {
 	Form       []Input  `json:"form,omitempty"`
 	Touches    []string `json:"touches,omitempty"`
 	Optimistic string   `json:"optimistic,omitempty"`
+	Order      string   `json:"order,omitempty"`
 	To         string   `json:"to,omitempty"`
 	Submit     bool     `json:"submit,omitempty"`
 	Intent     string   `json:"intent,omitempty"`

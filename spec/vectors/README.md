@@ -42,10 +42,12 @@ list or map equals an empty one.
 | `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
 | `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |
+| `refresh_preconditions` | `submit`, `answers` (`[{"submit", "touches", "outcome"}]`, in the order received) | The submit's preconditions just before it is sent (spec 7.3): for each field, the token from the frame of the last stored answer on the same path and subject whose `touches` hold the field, or the recorded token when that frame has none. |
+| `fallback` | `caps` (the client's caps string), `page`, optional `strict` (`true`: strict checking) | The page after the server's type fallback (manifest.md 6), or `"error"` when strict checking fails. A server op: a library without a server, such as Swift, may skip it. |
 
 Some cases also carry `manifests`: manifests to use besides the baseline.
 The client knows exactly the baseline and these manifests. Ops `set`,
-`optimistic`, `display`, `decode` and `decor` use them; without
+`optimistic`, `display`, `decode`, `decor` and `fallback` use them; without
 `manifests` they use the baseline only.
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

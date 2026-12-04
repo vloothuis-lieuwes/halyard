@@ -1,0 +1,293 @@
+import Testing
+
+@testable import Halyard
+
+private typealias Stream = @Sendable (
+    _ onOpen: @Sendable () async -> Void, _ onFrame: @Sendable (Frame) async throws -> Void
+) async throws -> StreamEnd
+
+private actor FakeClient: SessionClient {
+    var pages: [Page]
+    var fetches = 0
+    var submits: [Submit] = []
+    var positions: [String] = []
+    var streams: [Stream] = []
+    private var waiting: [CheckedContinuation<Outcome, any Error>] = []
+
+    init(_ pages: [Page]) { self.pages = pages }
+
+    func set(streams: [Stream]) { self.streams = streams }
+
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        return pages[min(fetches, pages.count) - 1]
+    }
+
+    func submit(_ s: Submit) async throws -> Outcome {
+        submits.append(s)
+        return try await withCheckedThrowingContinuation { waiting.append($0) }
+    }
+
+    /// Answers the n-th submit still waiting.
+    func answer(_ n: Int, _ result: Result<Outcome, any Error>) { waiting.remove(at: n).resume(with: result) }
+
+    func stream(
+        path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void
+    ) async throws -> StreamEnd {
+        positions.append(position)
+        if !streams.isEmpty { return try await streams.removeFirst()(onOpen, onFrame) }
+        await onOpen()
+        try? await Task.sleep(for: .seconds(60))
+        return .closed
+    }
+}
+
+private struct Offline: Error {}
+
+private func board(_ position: String = "p1") -> Page {
+    var p = Page(path: "/board", title: "Board", position: position)
+    var a = Block(id: "A", type: "entry@1", label: "Alpha",
+        props: ["fields": .array([.object(["field": .string("priority"), "label": .string("P"), "value": .string("high")])])])
+    a.class = "c"
+    a.v = ["status": "s1"]
+    p.blocks = [a, Block(id: "B", type: "entry@1", label: "Beta")]
+    var todo = Markup(id: "todo", kind: "section")
+    todo.start = "A"
+    todo.end = "B"
+    p.markup = [todo, Markup(id: "done", kind: "section")]
+    var move = Action(id: "move", label: "Move", scope: Scope(level: "gesture", gesture: "drop"), submit: true)
+    move.optimistic = "move"
+    move.touches = ["status"]
+    var prio = Action(id: "prio", label: "Priority", scope: Scope(level: "field", field: "priority"), submit: true)
+    prio.optimistic = "set"
+    p.actions = [move, prio]
+    p.classes = ["c": BlockClass(edit: ["priority"], drop: ["*"])]
+    return p
+}
+
+private func priority(_ p: Page?) -> String? {
+    p?.blocks.first { $0.id == "A" }?.props?["fields"]?.arrayValue?.first?.objectValue?["value"]?.stringValue
+}
+
+@MainActor private func until(_ condition: () async -> Bool) async throws {
+    for _ in 0..<500 {
+        if await condition() { return }
+        try await Task.sleep(for: .milliseconds(2))
+    }
+    Issue.record("condition not met")
+}
+
+@MainActor private func loaded(_ client: FakeClient) async throws -> PageSession {
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .zero })
+    try await s.load()
+    return s
+}
+
+@MainActor @Test func keepsSeveralSubmitsPending() async throws {
+    let client = FakeClient([board()])
+    let s = try await loaded(client)
+    let actions = try #require(s.page?.actions)
+    let first = Task { try await s.submit(actions[0], .init(subject: "A", target: "done")) }
+    try await until { await client.submits.count == 1 }
+    let second = Task { try await s.submit(actions[1], .init(subject: "A", field: "priority", values: ["value": .string("low")])) }
+    try await until { await client.submits.count == 2 }
+    #expect(s.pending.map(\.action) == ["move", "prio"])
+    #expect(priority(s.page) == "low")
+    #expect(s.page?.blocks.map(\.id) == ["B", "A"])
+    #expect(await client.submits[0].preconditions == ["status": "s1"])
+
+    await client.answer(1, .success(Outcome(outcome: "refused", refused: [Problem(code: "stale")])))
+    _ = try await second.value
+    #expect(priority(s.page) == "high")
+    #expect(s.page?.blocks.map(\.id) == ["B", "A"])
+    #expect(s.problems == [Problem(code: "stale")])
+
+    var stored = Outcome(outcome: "stored", frame: Frame(position: "p2", page: try optimisticMove(board("p2"), "A", "done")))
+    stored.focus = "A"
+    await client.answer(0, .success(stored))
+    _ = try await first.value
+    #expect(s.pending.isEmpty)
+    #expect(s.page?.position == "p2")
+    #expect(s.takeFocus() == "A")
+    #expect(s.focus == nil)
+}
+
+@MainActor @Test func rollsBackAFailedSubmit() async throws {
+    let client = FakeClient([board()])
+    let s = try await loaded(client)
+    let move = try #require(s.page?.actions?.first)
+    let task = Task { try await s.submit(move, .init(subject: "A", target: "done")) }
+    try await until { await client.submits.count == 1 }
+    await client.answer(0, .failure(Offline()))
+    await #expect(throws: Offline.self) { try await task.value }
+    #expect(s.page == board())
+}
+
+@MainActor @Test func refetchesOnReloadAndAppliesInOrder() async throws {
+    let client = FakeClient([board(), board("p5")])
+    let s = try await loaded(client)
+    let reload = Task { try await s.apply(Frame(position: "p5", reload: true)) }
+    let patch = Task {
+        try await s.apply(Frame(position: "p6", base: "p5", patch: Patch(blocks: [Block(id: "B", type: "entry", label: "B6")])))
+    }
+    try await reload.value
+    try await patch.value
+    #expect(s.page?.position == "p6")
+    #expect(await client.fetches == 2)
+}
+
+@MainActor @Test func reconnectsFromTheConfirmedPosition() async throws {
+    let client = FakeClient([board()])
+    await client.set(streams: [
+        { open, frame in
+            await open()
+            try await frame(Frame(position: "p2", base: "p1", patch: Patch()))
+            return .closed
+        },
+        { _, _ in throw Offline() },
+    ])
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .zero })
+    let watching = Task { await s.watch() }
+    try await until { await client.positions.count == 3 && s.stream == .live }
+    #expect(await client.positions == ["p1", "p2", "p2"])
+    #expect(s.streamError == nil)
+    watching.cancel()
+    await watching.value
+    #expect(s.stream == .idle)
+}
+
+@MainActor @Test func stopsOnGoneAndStatic() async throws {
+    let gone = Problem(code: "forbidden")
+    let client = FakeClient([board()])
+    await client.set(streams: [{ _, frame in
+        try await frame(Frame(position: "p2", gone: gone))
+        return .closed
+    }])
+    let s = try await loaded(client)
+    await s.watch()
+    #expect(s.gone == gone)
+    #expect(s.stream == .idle)
+    let move = try #require(s.page?.actions?.first)
+    await #expect(throws: SessionError.gone) { try await s.submit(move) }
+
+    let refused = FakeClient([board()])
+    await refused.set(streams: [{ _, _ in throw ProblemError(status: 404, problem: Problem(code: "not_found")) }])
+    let r = try await loaded(refused)
+    await r.watch()
+    #expect(r.gone?.code == "not_found")
+
+    let still = FakeClient([board()])
+    await still.set(streams: [{ _, _ in .static }])
+    let t = try await loaded(still)
+    await t.watch()
+    #expect(t.gone == nil)
+    #expect(await still.positions == ["p1"])
+}
+
+private actor GoneOnReload: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        if fetches > 1 { throw ProblemError(status: 404, problem: Problem(code: "not_found")) }
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome {
+        var out = Outcome(outcome: "stored")
+        out.to = "/board"
+        return out
+    }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aSubmitThatDeletesItsPageReturnsItsOutcome() async throws {
+    let s = PageSession(client: GoneOnReload(), path: "/board")
+    try await s.load()
+    var delete = Action(id: "delete", label: "Delete", scope: Scope(level: "page"), submit: true)
+    delete.to = "/board"
+    let out = try await s.submit(delete)
+    #expect(out.to == "/board")
+    #expect(s.gone?.code == "not_found")
+}
+
+private actor ReloadFails: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        if fetches > 1 { throw Offline() }
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aStoredSubmitIsReportedWhenTheReloadFails() async throws {
+    let s = PageSession(client: ReloadFails(), path: "/board")
+    try await s.load()
+    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    #expect(try await s.submit(add).outcome == "stored")
+    #expect(s.streamError is Offline)
+}
+
+private actor Slow: SessionClient {
+    var fetches = 0
+    func page(_ path: String) async throws -> Page {
+        fetches += 1
+        return board()
+    }
+    func submit(_ s: Submit) async throws -> Outcome {
+        try await Task.sleep(for: .seconds(30))
+        return Outcome(outcome: "stored")
+    }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .closed }
+}
+
+@MainActor @Test func aSubmitWithoutOutcomeTimesOutAndRefetches() async throws {
+    let client = Slow()
+    let s = PageSession(client: client, path: "/board", submitTimeout: .milliseconds(50))
+    try await s.load()
+    let add = Action(id: "add", label: "Add", scope: Scope(level: "page"), submit: true)
+    await #expect(throws: SessionError.timedOut) { try await s.submit(add) }
+    #expect(s.pending.isEmpty)
+    try await until { await client.fetches == 2 }
+}
+
+@MainActor @Test func sendsABulkSubmitWithoutOptimism() async throws {
+    var page = board()
+    var close = Action(id: "close", label: "Close", scope: Scope(level: "block"), submit: true)
+    close.many = true
+    close.optimistic = "set"
+    close.touches = ["status"]
+    page.actions?.append(close)
+    let client = FakeClient([page])
+    let s = try await loaded(client)
+    let task = Task {
+        try await s.submit(close, .init(subject: "A", values: ["status": .string("done")], subjects: ["A", "B"],
+            stack: [Screen(path: "/home"), Screen(path: "/board")]))
+    }
+    try await until { await client.submits.count == 1 }
+    let sent = await client.submits[0]
+    #expect(sent.subjects == ["A", "B"])
+    #expect(sent.subject == nil)
+    #expect(sent.preconditions == nil)
+    #expect(screens(sent) == [Screen(path: "/home"), Screen(path: "/board")])
+    #expect(s.page == page)  // No optimistic change for a bulk submit.
+    await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p1", reload: false))))
+    _ = try await task.value
+}
+
+@MainActor @Test func refusesABadBulkSubmit() async throws {
+    let client = FakeClient([board()])
+    let s = try await loaded(client)
+    let prio = try #require(s.page?.actions?[1])
+    await #expect(throws: SessionError.badSubjects) { try await s.submit(prio, .init(subjects: ["A"])) }
+    var bulk = Action(id: "x", label: "X", scope: Scope(level: "block"), submit: true)
+    bulk.many = true
+    await #expect(throws: SessionError.badSubjects) { try await s.submit(bulk, .init(subjects: ["A", "A"])) }
+    await #expect(throws: SessionError.badSubjects) {
+        try await s.submit(bulk, .init(subjects: (0...maxSubjects).map { ID("b\($0)") }))
+    }
+}

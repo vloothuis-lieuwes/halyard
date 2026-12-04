@@ -1,0 +1,1037 @@
+{
+  "name": "caps-fallback",
+  "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
+  "cases": [
+    {
+      "name": "baseline only",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new"
+          }
+        ]
+      }
+    },
+    {
+      "name": "side@1 keeps side",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "side@1",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new"
+          }
+        ]
+      }
+    },
+    {
+      "name": "many@1 keeps many",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "many@1",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new"
+          }
+        ]
+      }
+    },
+    {
+      "name": "upload@1 keeps file inputs",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "upload@1",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new"
+          }
+        ]
+      }
+    },
+    {
+      "name": "nav@1 keeps intents",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "nav@1",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      }
+    },
+    {
+      "name": "all caps keep everything",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "many@1,nav@1,side@1,upload@1",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "side": "/s/x/_side",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the shell without side@1",
+      "op": "caps_fallback_shell",
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "side": "/_side"
+      },
+      "caps": "",
+      "expect": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the shell with side@1",
+      "op": "caps_fallback_shell",
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "side": "/_side"
+      },
+      "caps": "side@1",
+      "expect": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "side": "/_side"
+      }
+    },
+    {
+      "name": "other caps do not keep side",
+      "op": "caps_fallback_shell",
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "side": "/_side"
+      },
+      "caps": "nav@1,many@1",
+      "expect": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -97,6 +97,8 @@ export interface Action {
   form?: Input[];
   touches?: string[];
   optimistic?: "move" | "set" | (string & {});
+  /** How the client sends this action's submits (spec 7.3): `queue` (default) or `any`. */
+  order?: "queue" | "any" | (string & {});
   to?: string;
   submit?: boolean;
   /** How to open `to` (spec 10.1). Absent or unknown: `drill`. */
