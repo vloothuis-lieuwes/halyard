@@ -152,10 +152,17 @@ describe("<halyard-app>", () => {
     await settle(app);
     const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
     const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
     picker.value = "#abcdef";
     picker.dispatchEvent(new Event("input", { bubbles: true }));
     picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(text.value).toBe("");
+    form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
+      .dispatchEvent(new Event("cancel", { cancelable: true }));
+    await settle(app);
+    expect(app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!.open).toBe(true);
     expect(text.value).toBe("");
     form.requestSubmit();
     await settle(app);
@@ -171,6 +178,8 @@ describe("<halyard-app>", () => {
     const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     expect(text.value).toBe("");
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
     form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
     expect(text.value).toBe("#000000");
     form.requestSubmit();
@@ -186,13 +195,19 @@ describe("<halyard-app>", () => {
     await settle(app);
     const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
-    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
     text.value = " #6750A4 ";
     text.dispatchEvent(new Event("input", { bubbles: true }));
     await settle(app);
     expect(text.value).toBe(" #6750A4 ");
+    choose.click();
+    await settle(app);
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
     expect(picker.value).toBe("#6750a4");
     expect(text.hasAttribute("aria-describedby")).toBe(false);
+    form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
+      .dispatchEvent(new Event("cancel", { cancelable: true }));
+    await settle(app);
     form.requestSubmit();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: " #6750A4 " });
@@ -208,10 +223,7 @@ describe("<halyard-app>", () => {
     await settle(app);
     const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
-    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
-    expect(picker.getAttribute("aria-label")).toBe("Choose Accent color");
-    expect(form.querySelector(`#${picker.getAttribute("aria-describedby")}`)?.textContent)
-      .toBe("Choose a color, then select Use color to apply it.");
+    const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
     expect(text.value).toBe("");
     expect(form.textContent).toContain("No color selected.");
     const guidanceId = text.getAttribute("aria-describedby")!;
@@ -230,6 +242,12 @@ describe("<halyard-app>", () => {
     text.value = "#123456";
     text.dispatchEvent(new Event("input", { bubbles: true }));
     await settle(app);
+    choose.click();
+    await settle(app);
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.getAttribute("aria-label")).toBe("Preview Accent color");
+    expect(form.querySelector(`#${picker.getAttribute("aria-describedby")}`)?.textContent)
+      .toBe("Choose a color, then select Use color to apply it.");
     expect(picker.value).toBe("#123456");
     expect(text.hasAttribute("aria-describedby")).toBe(false);
     expect(form.querySelector(`#${guidanceId}`)).toBeNull();
