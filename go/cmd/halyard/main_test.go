@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,5 +162,53 @@ func TestTreeRefusesLinks(t *testing.T) {
 	if code := run([]string{"bundle", tree, filepath.Join(t.TempDir(), "d.json")}, &stdout, &errOut); code != 1 ||
 		!strings.Contains(errOut.String(), "unknown entry") || strings.Contains(errOut.String(), "secret") {
 		t.Fatalf("bundle: %d %q", code, errOut.String())
+	}
+}
+
+// TestRootRefusesEscape backs the claim that a tree read through os.Root
+// cannot leave the tree, even through a link that ParseFS did not see.
+func TestRootRefusesEscape(t *testing.T) {
+	tree := writeTree(t)
+	secret := write(t, t.TempDir(), "secret.json", `{}`)
+	if err := os.Symlink(secret, filepath.Join(tree, "blocks", "y@1.json")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if f, err := root.FS().Open("blocks/y@1.json"); err == nil {
+		f.Close()
+		t.Fatal("root opened a link out of the tree")
+	}
+}
+
+func TestBundleTooLarge(t *testing.T) {
+	tree := writeTree(t)
+	// About 0.5 MiB of compact tree; indenting makes the bundle over 1 MiB.
+	var props []string
+	for c := 'a'; c <= 't'; c++ {
+		props = append(props, fmt.Sprintf(`"%c":{"type":"string","default":""}`, c))
+	}
+	body := `{"props":{` + strings.Join(props, ",") + `}}`
+	for i := range 800 {
+		write(t, tree, fmt.Sprintf("blocks/b%d@1.json", i), body)
+	}
+	var stdout, errOut bytes.Buffer
+	out := filepath.Join(t.TempDir(), "d.json")
+	if code := run([]string{"bundle", tree, out}, &stdout, &errOut); code != 1 || !strings.Contains(errOut.String(), "bundle is larger") {
+		t.Fatalf("bundle: %d %q", code, errOut.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("out written: %v", err)
+	}
+}
+
+func TestDocumentTooLarge(t *testing.T) {
+	big := write(t, t.TempDir(), "big.json", `{"halyardManifest": 1, "vocabulary": "d", "doc": "`+strings.Repeat("a", 1<<20)+`"}`)
+	var stdout, errOut bytes.Buffer
+	if code := run([]string{"diff", big, big}, &stdout, &errOut); code != 2 || !strings.Contains(errOut.String(), "larger than") {
+		t.Fatalf("diff: %d %q", code, errOut.String())
 	}
 }

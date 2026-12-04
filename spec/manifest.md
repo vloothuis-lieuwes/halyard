@@ -498,8 +498,9 @@ demo/
 4. Any other entry is an error: unknown files and directories, nested
    directories, files without `.json`, symbolic links and other
    non-regular files. A tool skips entries whose name starts with `.`.
-5. Each file, like a document, is valid UTF-8, at most 1 MiB, holds one
-   JSON value, and has no unknown members.
+5. Each file, like a document, is valid UTF-8, holds one JSON value, and
+   has no unknown members. The files together are at most 1 MiB, the
+   limit of a document.
 6. The document built from the tree is validated as a whole.
 
 A **bundle** is the document a tool builds from a tree. `halyard bundle`

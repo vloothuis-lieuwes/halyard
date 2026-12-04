@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
-// MaxSourceFile is the largest manifest file, or file of a source tree, in
-// bytes.
+// MaxSourceFile is the largest manifest document in bytes. It also bounds
+// the sum of the files of a source tree, so a tree holds no more than a
+// document.
 const MaxSourceFile = 1 << 20
 
 // vocabularyFile is the file of a source tree that holds the top-level
@@ -29,11 +31,20 @@ const vocabularyFile = "vocabulary.json"
 // fsys must not follow links out of the tree: on disk, pass the FS of an
 // os.Root, not os.DirFS.
 func ParseFS(fsys fs.FS) (*Manifest, error) {
+	m, err := parseFS(fsys)
+	if err != nil {
+		return nil, escapeError(err)
+	}
+	return m, nil
+}
+
+func parseFS(fsys fs.FS) (*Manifest, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
 	var m Manifest
+	budget := MaxSourceFile
 	top := false
 	for _, e := range entries {
 		name := e.Name()
@@ -50,23 +61,23 @@ func ParseFS(fsys fs.FS) (*Manifest, error) {
 				Vocabulary      string `json:"vocabulary"`
 				Doc             string `json:"doc,omitempty"`
 			}
-			if err := readSource(fsys, name, &v); err != nil {
+			if err := readSource(fsys, name, &v, &budget); err != nil {
 				return nil, err
 			}
 			m.HalyardManifest, m.Vocabulary, m.Doc = v.HalyardManifest, v.Vocabulary, v.Doc
 			top = true
 		case "structs":
-			err = readKind(fsys, e, &m.Structs)
+			err = readKind(fsys, e, &m.Structs, &budget)
 		case "blocks":
-			err = readKind(fsys, e, &m.Blocks)
+			err = readKind(fsys, e, &m.Blocks, &budget)
 		case "markup":
-			err = readKind(fsys, e, &m.Markup)
+			err = readKind(fsys, e, &m.Markup, &budget)
 		case "links":
-			err = readKind(fsys, e, &m.Links)
+			err = readKind(fsys, e, &m.Links, &budget)
 		case "lenses":
-			err = readKind(fsys, e, &m.Lenses)
+			err = readKind(fsys, e, &m.Lenses, &budget)
 		case "decorations":
-			err = readKind(fsys, e, &m.Decorations)
+			err = readKind(fsys, e, &m.Decorations, &budget)
 		default:
 			err = fmt.Errorf("manifest: %s: unknown entry", name)
 		}
@@ -85,7 +96,7 @@ func ParseFS(fsys fs.FS) (*Manifest, error) {
 
 // readKind reads the directory of one kind: one file per map entry, named
 // by its key.
-func readKind[V any](fsys fs.FS, dir fs.DirEntry, out *map[string]V) error {
+func readKind[V any](fsys fs.FS, dir fs.DirEntry, out *map[string]V, budget *int) error {
 	if dir.Type() != fs.ModeDir {
 		return fmt.Errorf("manifest: %s: not a directory", dir.Name())
 	}
@@ -104,7 +115,7 @@ func readKind[V any](fsys fs.FS, dir fs.DirEntry, out *map[string]V) error {
 			return fmt.Errorf("manifest: %s: unknown entry", p)
 		}
 		var v V
-		if err := readSource(fsys, p, &v); err != nil {
+		if err := readSource(fsys, p, &v, budget); err != nil {
 			return err
 		}
 		if *out == nil {
@@ -115,16 +126,22 @@ func readKind[V any](fsys fs.FS, dir fs.DirEntry, out *map[string]V) error {
 	return nil
 }
 
-func readSource(fsys fs.FS, name string, v any) error {
+// readSource decodes the file name into v. budget is the number of bytes
+// the tree may still read.
+func readSource(fsys fs.FS, name string, v any, budget *int) error {
 	f, err := fsys.Open(name)
 	if err != nil {
 		return fmt.Errorf("manifest: %w", err)
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, MaxSourceFile+1))
+	data, err := io.ReadAll(io.LimitReader(f, int64(*budget)+1))
 	if err != nil {
 		return fmt.Errorf("manifest: %s: %w", name, err)
 	}
+	if len(data) > *budget {
+		return fmt.Errorf("manifest: %s: the tree is larger than %d bytes", name, MaxSourceFile)
+	}
+	*budget -= len(data)
 	if err := decodeStrict(data, v); err != nil {
 		return fmt.Errorf("manifest: %s: %w", name, err)
 	}
@@ -149,6 +166,39 @@ func decodeStrict(data []byte, v any) error {
 		return errors.New("content after the JSON value")
 	}
 	return nil
+}
+
+// escapeError returns err with control and other non-printing characters
+// of its text escaped, since file names and member names in it are
+// untrusted and may reach a terminal.
+func escapeError(err error) error {
+	msg := err.Error()
+	if safe := escapeControl(msg); safe != msg {
+		return errors.New(safe)
+	}
+	return err
+}
+
+// escapeControl writes each rune of s that does not print, such as ESC,
+// U+0085 or U+2028, as a \u escape. Newlines stay, because joined errors
+// use them.
+func escapeControl(s string) string {
+	if !strings.ContainsFunc(s, needsEscape) {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if needsEscape(r) {
+			fmt.Fprintf(&b, "\\u%04x", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func needsEscape(r rune) bool {
+	return r != '\n' && r != ' ' && !unicode.IsPrint(r)
 }
 
 // Bundle returns the manifest as a document file: indented by two spaces,

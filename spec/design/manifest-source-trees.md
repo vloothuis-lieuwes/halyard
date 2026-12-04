@@ -62,8 +62,9 @@ Rules:
    non-regular files. Entries whose name starts with `.` are skipped, so
    `.DS_Store` and `.gitkeep` do not break a build.
 6. Each file is decoded strictly, as a document is: it is valid UTF-8,
-   at most 1 MiB, holds exactly one JSON value, and has no unknown
-   members. The `$schema` member is not allowed.
+   holds exactly one JSON value, and has no unknown members. The files
+   together are at most 1 MiB, as a document is. The `$schema` member is
+   not allowed.
 7. The manifest is then validated as a whole. This checks the names of
    rule 4 and the rules across types, such as a name used once across
    kinds, struct cycles and fallbacks. A read error names the file, such
@@ -131,14 +132,16 @@ tree, a reviewer, and CI running the tools on a pull request.
 
 | # | Threat | Effect | Mitigation | Residual risk |
 |---|---|---|---|---|
-| T1 | A symbolic link in the tree points outside it, for example to `~/.ssh/id_ed25519` or a CI secret file, or is swapped in after the listing. | The file's content is read and may show in an error message or the bundle. | Symbolic links and non-regular files are errors (3.2, rule 5). The CLI reads through `os.OpenRoot`, which refuses paths that leave the tree. No file outside the tree is read, so its content cannot reach an error message or the bundle. | None known. |
+| T1 | A symbolic link in the tree points outside it, for example to `~/.ssh/id_ed25519` or a CI secret file, or is swapped in after the listing. | The file's content is read and may show in an error message or the bundle. | Symbolic links and non-regular files are errors (3.2, rule 5). The CLI reads through `os.OpenRoot`, which refuses paths that leave the tree. No file outside the tree is read, so its content cannot reach an error message or the bundle. Tests cover the type check and the root. | A FIFO swapped in after the listing blocks the read. A hard link is a regular file, so its content is read; git cannot create one. |
 | T2 | Two files map to the same key on a case-insensitive file system, or a name differs only in Unicode form. | Which file wins depends on the machine, so reviewers and CI see different manifests. | Keys must be canonical ASCII names; anything else is an error (3.2, rule 4). | Relies on CI running on a case-sensitive file system. Struct names such as `con` or `nul` cannot exist on Windows. |
 | T2a | A file holds invalid UTF-8 or a second JSON value, for example after a bad merge. | Go silently repairs or drops it, so the bundle differs from what the reviewer read, or other runtimes reject it. | Invalid UTF-8 and trailing content are errors, in documents too (3.2, rule 6). | Duplicate keys inside one file are last-wins, as in documents. |
 | T3 | A stray or misplaced file, such as `block/card@1.json` or `card@1.json.bak`, is silently ignored. | The reviewer believes a type changed; the bundle does not have it. | Unknown entries are errors. Only dot-files are skipped (3.2, rule 5). | A dot-file that the author meant as a type. It is not a valid name anyway. |
 | T4 | The checked-in bundle differs from the tree. Reviewers read the tree; runtimes embed the bundle. | A change ships that nobody reviewed. | A test and `bundle -check` fail on any difference. The bundles are folded in review but still in the diff. `eol=lf` keeps the bytes on Windows. | A repository without the check. The spec tells authors to add it. |
-| T5 | A tree with very many or very large files. | Slow or failed CI. | Each file is capped at 1 MiB. Files are read one at a time. | Many files; same as a large document. |
+| T5 | A tree with very many or very large files. | Slow or failed CI. | The files of a tree together are capped at 1 MiB, like a document. `halyard bundle` refuses a bundle over 1 MiB, which no reader would accept. A test reads the worst case, about 520,000 files of `{}`, in about 3 seconds. | Directory listings are not capped. |
 | T6 | `halyard bundle` writes through a symbolic link at `OUT`, or leaves half a file. | Another file is changed, or a broken bundle is embedded. | A temporary file in the same directory, then a rename, which replaces a link instead of following it. | None known. |
 | T7 | `halyard bundle` is pointed at an output path inside the tree. | The next run reads the bundle as an unknown file and fails. | Rule 5 makes this an error, not silent corruption. | None. |
+| T8 | A file name or member name holds ESC, U+0085 or U+2028. | Error messages inject terminal escapes into a developer's terminal or CI log. | Error text writes every non-printing character as a `\u` escape, for trees and documents. Tested. | None known. |
+| T9 | A manifest path, or the file a `-check` compares, is a FIFO or device such as `/dev/zero`. | The tool blocks or reads without end. | The CLI reads only regular files, at most 1 MiB. Tested with a FIFO. | A FIFO swapped in between the check and the open. |
 
 ## 5. Alternatives
 
@@ -162,6 +165,15 @@ One review. Changes made:
 - "Canonical" became "deterministic": defaults keep their spelling.
 - `eol=lf` in `.gitattributes` (T4).
 - A size cap of 1 MiB per file (T5).
+
+A second check, against the PR guidance, added:
+
+- A cap of 1 MiB on a whole tree and on a bundle, and a worst-case test
+  (T5).
+- Escaping of non-printing characters in error text (T8).
+- Reads of regular files only, bounded, for documents and `-check`
+  (T9).
+- Tests for the root and the residual risks of T1.
 - `bundle` writes through a temporary file and a rename (T6).
 - No second name check in the loader: `Validate` rejects keys that are
   not canonical. Writing the tests showed that it accepted `Card@1`; that

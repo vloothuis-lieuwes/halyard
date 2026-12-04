@@ -113,7 +113,7 @@ func (m *Member) Core() bool { return m.Role == RoleCore }
 func Parse(data []byte) (*Manifest, error) {
 	var m Manifest
 	if err := decodeStrict(data, &m); err != nil {
-		return nil, fmt.Errorf("manifest: %w", err)
+		return nil, escapeError(fmt.Errorf("manifest: %w", err))
 	}
 	if err := m.Validate(); err != nil {
 		return nil, err

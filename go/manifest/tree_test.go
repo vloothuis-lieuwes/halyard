@@ -2,11 +2,14 @@ package manifest
 
 import (
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func file(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
@@ -156,5 +159,63 @@ func TestBaselineTree(t *testing.T) {
 	}
 	if !bytes.Equal(b, BaselineJSON()) {
 		t.Fatal("manifest/halyard.json is not the bundle of spec/manifests/halyard: run halyard bundle")
+	}
+}
+
+func TestParseFSTreeBudget(t *testing.T) {
+	half := `{"doc": "` + strings.Repeat("a", MaxSourceFile/2) + `"}`
+	_, err := ParseFS(tree(fstest.MapFS{"links/a@1.json": file(half), "links/b@1.json": file(half)}))
+	if err == nil || !strings.Contains(err.Error(), "the tree is larger than") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestErrorsEscapeControlCharacters(t *testing.T) {
+	for _, bad := range []string{"\x1b[31m", "\u0085", " "} {
+		_, err := ParseFS(tree(fstest.MapFS{"blocks/x" + bad + "@1.json": file(`{}`)}))
+		if err == nil || strings.Contains(err.Error(), bad) || !strings.Contains(err.Error(), `\u`) {
+			t.Errorf("tree %q: %v", bad, err)
+		}
+		key, _ := json.Marshal("x" + bad + "@1")
+		_, err = Parse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {` + string(key) + `: {}}}`))
+		if err == nil || strings.Contains(err.Error(), bad) || !strings.Contains(err.Error(), `\u`) {
+			t.Errorf("document %q: %v", bad, err)
+		}
+		key, _ = json.Marshal(bad)
+		_, err = Parse([]byte(`{"halyardManifest": 1, "vocabulary": "d", ` + string(key) + `: 1}`))
+		if err == nil || strings.Contains(err.Error(), bad) {
+			t.Errorf("unknown member %q: %v", bad, err)
+		}
+	}
+}
+
+// TestParseFSWorstCase reads the largest tree in its worst form: as many
+// files as the budget allows. It logs time and bundle size.
+func TestParseFSWorstCase(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large tree")
+	}
+	fsys := fstest.MapFS{"vocabulary.json": file(`{"halyardManifest": 1, "vocabulary": "d"}`)}
+	n := (MaxSourceFile - 100) / 2
+	for i := 0; i < n; i++ {
+		// Each file is "{}"; ".json" names do not count against the budget.
+		fsys["links/l"+strconv.Itoa(i)+"@1.json"] = file(`{}`)
+	}
+	start := time.Now()
+	m, err := ParseFS(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := m.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := time.Since(start)
+	t.Logf("%d files: %v, bundle %d bytes", n, d, len(b))
+	if d > 20*time.Second {
+		t.Fatalf("too slow: %v", d)
+	}
+	if _, err := ParseFS(fstest.MapFS{"vocabulary.json": fsys["vocabulary.json"], "links/over@1.json": file(" {}"), "links/l0@1.json": file(strings.Repeat(" ", MaxSourceFile-40) + "{}")}); err == nil {
+		t.Fatal("over budget: want error")
 	}
 }

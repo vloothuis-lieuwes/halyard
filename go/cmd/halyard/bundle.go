@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 func runBundle(args []string, stderr io.Writer) int {
@@ -34,8 +36,13 @@ func bundle(src, out string, check bool) error {
 	if err != nil {
 		return err
 	}
+	if len(code) > manifest.MaxSourceFile {
+		// Indenting can make a bundle larger than its tree; no reader
+		// would accept it.
+		return fmt.Errorf("%s: the bundle is larger than %d bytes", src, manifest.MaxSourceFile)
+	}
 	if check {
-		have, err := os.ReadFile(out)
+		have, err := readLimited(out)
 		if err != nil || !bytes.Equal(have, code) {
 			return fmt.Errorf("%s is stale: run halyard bundle", out)
 		}

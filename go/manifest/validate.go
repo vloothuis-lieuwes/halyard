@@ -90,7 +90,8 @@ type validator struct {
 }
 
 func (v *validator) fail(where, format string, args ...any) {
-	v.errs = append(v.errs, fmt.Errorf("manifest %s: %s: %s", v.m.Vocabulary, where, fmt.Sprintf(format, args...)))
+	msg := fmt.Sprintf("manifest %s: %s: %s", v.m.Vocabulary, where, fmt.Sprintf(format, args...))
+	v.errs = append(v.errs, errors.New(escapeControl(msg)))
 }
 
 // Validate checks the rules of spec/manifest.md section 2.
