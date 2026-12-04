@@ -5,6 +5,8 @@ defmodule Halyard.DecodeError do
   """
   defexception [:path]
 
+  @type t :: %__MODULE__{path: String.t()}
+
   @impl true
   def message(%{path: path}), do: "halyard: bad JSON at #{inspect(path)}"
 end
