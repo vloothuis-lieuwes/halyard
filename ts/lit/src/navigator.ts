@@ -1,12 +1,17 @@
 import { navigate, validPath, type Nav, type Screen } from "@sourcehaven/halyard";
+import { sameOriginPath } from "./files.js";
 
 /** One screen on the stack. Two entries with the same path are told apart by key. */
 export interface Entry extends Screen {
   key: string;
 }
 
-/** How the app keeps the stack in the browser. */
-export type Routing = "hash" | "memory";
+/**
+ * How the app keeps the stack in the browser: `path` makes the page path
+ * the URL path, `hash` puts it in the URL fragment, and `memory` touches
+ * neither the URL nor the history.
+ */
+export type Routing = "path" | "hash" | "memory";
 
 /** What each history entry holds: the stack, and the keys of the stack it was pushed from. */
 interface HistoryState {
@@ -32,6 +37,13 @@ export function pathFromHash(hash: string): string | null {
   }
 }
 
+/** Returns the page path of a URL path and query, or null for the root URL, which opens home, and for a path the client may not follow. */
+export function pathFromURL(pathname: string, search: string, origin: string): string | null {
+  if (pathname + search === "/") return null;
+  const p = sameOriginPath(pathname + search, origin);
+  return p && validPath(p) ? p : null;
+}
+
 /** Returns the URL fragment for path. */
 export function hashFor(path: string): string {
   return "#" + encodeURI(path);
@@ -51,6 +63,8 @@ function readState(s: unknown): HistoryState | null {
   if (typeof s !== "object" || s === null || (s as HistoryState).halyard !== 1) return null;
   const { stack, from } = s as HistoryState;
   if (!Array.isArray(stack) || stack.length === 0 || !stack.every(isEntry)) return null;
+  // Two entries with one key would share a screen.
+  if (new Set(stack.map((e: Entry) => e.key)).size !== stack.length) return null;
   const out: HistoryState = { halyard: 1, stack: stack.map((e) => entry(e.key, e)) };
   if (Array.isArray(from) && from.every((k) => typeof k === "string")) out.from = from;
   return out;
@@ -91,13 +105,13 @@ export class Navigator {
   /** Starts at the stack in the history state, the path in the fragment, or home. */
   start(home: string): void {
     this.home = home;
-    if (this.routing === "hash") {
+    if (this.routing !== "memory") {
       window.addEventListener("popstate", this.onPop);
       const st = readState(history.state);
       if (st) {
         this.stack = st.stack;
       } else {
-        this.stack = [{ key: newKey(), path: pathFromHash(location.hash) ?? home }];
+        this.stack = [{ key: newKey(), path: this.fromLocation() ?? home }];
         this.write("replace");
       }
     } else {
@@ -175,7 +189,7 @@ export class Navigator {
   back(): void {
     const cur = this.current;
     if (!cur || this.stack.length <= 1 || this.pendingBack) return;
-    const st = this.routing === "hash" ? readState(history.state) : null;
+    const st = this.routing !== "memory" ? readState(history.state) : null;
     if (st?.from && sameKeys(st.from, keys(this.stack.slice(0, -1))) && sameKeys(keys(st.stack), keys(this.stack))) {
       this.pendingBack = true;
       history.back();
@@ -203,9 +217,9 @@ export class Navigator {
       this.stack = kept.length ? kept : [{ key: newKey(), path: this.home }];
       if (kept.length !== st.stack.length) this.write("replace");
     } else {
-      const p = pathFromHash(location.hash);
-      if (!p) return;
-      this.stack = [{ key: newKey(), path: p }];
+      // An entry without our state, such as a fragment link of the host page.
+      const p = this.fromLocation() ?? this.home;
+      if (p !== this.current?.path) this.stack = [{ key: newKey(), path: p }];
       this.write("replace");
     }
     this.restored = true;
@@ -219,10 +233,26 @@ export class Navigator {
     for (const e of before) if (!now.has(e.key)) this.dismissed.add(e.key);
   }
 
+  /**
+   * The URL of a page path in this routing: the same-origin path, or the
+   * fragment. Null in memory routing, or when the path is not one the client
+   * may follow; then there is no link and the URL stays as it is.
+   */
+  href(path: string): string | null {
+    if (!validPath(path)) return null;
+    if (this.routing === "hash") return hashFor(path);
+    if (this.routing === "path") return sameOriginPath(path, location.origin);
+    return null;
+  }
+
+  private fromLocation(): string | null {
+    return this.routing === "hash" ? pathFromHash(location.hash) : pathFromURL(location.pathname, location.search, location.origin);
+  }
+
   private write(how: "push" | "replace", before?: readonly Entry[]): void {
-    if (this.routing !== "hash") return;
+    if (this.routing === "memory") return;
     const state: HistoryState = { halyard: 1, stack: this.stack };
-    const url = hashFor(this.current!.path);
+    const url = this.href(this.current!.path) ?? undefined;
     if (how === "push") {
       if (before?.length) state.from = keys(before);
       history.pushState(state, "", url);

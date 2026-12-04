@@ -32,39 +32,45 @@ export function loopback(host: string): boolean {
 }
 
 /**
- * Returns a fetch that follows no redirect, so the token never goes to
+ * Returns a fetch that follows no redirect, so credentials never go to
  * another host, and that fails a response body over {@link MAX_BODY} bytes,
- * or a stream event over that size.
+ * or a stream event over that size. Without inner, it uses the global fetch
+ * and sends no cookies: authentication is the bearer token. An app with a
+ * cookie session passes its own fetch, which then decides about cookies;
+ * its server must check the origin of every state-changing request.
  */
-export function boundedFetch(inner: typeof fetch = globalThis.fetch.bind(globalThis)): typeof fetch {
+export function boundedFetch(inner?: typeof fetch, maxBody = MAX_BODY): typeof fetch {
+  const f = inner ?? globalThis.fetch.bind(globalThis);
+  const cookies = inner ? {} : { credentials: "omit" as const };
   return async (input, init) => {
-    const res = await inner(input, { ...init, redirect: "error", credentials: "omit", cache: "no-store" });
+    const res = await f(input, { ...init, ...cookies, redirect: "error", cache: "no-store" });
+    if (maxBody === Infinity) return res;
     // A null-body status cannot carry a body, so such a response is passed on as is.
     if (!res.body || res.status === 204 || res.status === 205 || res.status === 304) return res;
     const length = Number(res.headers.get("Content-Length") ?? "0");
-    if (length > MAX_BODY) {
+    if (length > maxBody) {
       await res.body.cancel().catch(() => {});
       throw new TooLarge();
     }
     const events = (res.headers.get("Content-Type") ?? "").startsWith("text/event-stream");
-    const body = res.body.pipeThrough(events ? eventLimit() : totalLimit());
+    const body = res.body.pipeThrough(events ? eventLimit(maxBody) : totalLimit(maxBody));
     return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
   };
 }
 
-function totalLimit(): TransformStream<Uint8Array, Uint8Array> {
+function totalLimit(max: number): TransformStream<Uint8Array, Uint8Array> {
   let n = 0;
   return new TransformStream({
     transform(chunk, ctl) {
       n += chunk.byteLength;
-      if (n > MAX_BODY) ctl.error(new TooLarge());
+      if (n > max) ctl.error(new TooLarge());
       else ctl.enqueue(chunk);
     },
   });
 }
 
 /** Limits the bytes between two blank lines of an event stream. */
-function eventLimit(): TransformStream<Uint8Array, Uint8Array> {
+function eventLimit(max: number): TransformStream<Uint8Array, Uint8Array> {
   let n = 0;
   let newline = false;
   let cr = false;
@@ -82,7 +88,7 @@ function eventLimit(): TransformStream<Uint8Array, Uint8Array> {
           continue;
         }
         newline = false;
-        if (++n > MAX_BODY) {
+        if (++n > max) {
           ctl.error(new TooLarge());
           return;
         }
