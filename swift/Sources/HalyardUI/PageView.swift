@@ -288,6 +288,7 @@ struct ListLayout: View {
     let page: Page
     let root: TreeNode
     @Environment(PageContext.self) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let session = context.session
@@ -318,6 +319,9 @@ struct ListLayout: View {
             .listStyle(.insetGrouped)
             #endif
             .refreshable { _ = try? await session.load() }
+            // Rows keep their identity across frames (match key, else id), so a
+            // live insert, move or removal animates in place (spec 2.2).
+            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)
             .onChange(of: session.focus) {
                 guard let id = context.session.takeFocus() else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }
@@ -353,8 +357,11 @@ struct Nodes: View {
     let nodes: [TreeNode]
     let depth: Int
 
+    @Environment(PageContext.self) private var context
+
     var body: some View {
-        ForEach(Array(nodes.enumerated()), id: \.offset) { _, n in
+        let keys = context.keys
+        ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
             if let b = n.block {
                 BlockRow(block: b).padding(.leading, CGFloat(depth) * 16)
             } else if let m = n.markup {

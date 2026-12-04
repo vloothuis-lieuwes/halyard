@@ -188,3 +188,20 @@ func TestRefusesOtherSites(t *testing.T) {
 		t.Fatalf("a refused request added a task")
 	}
 }
+
+// A task's block carries the same match key on the board and on its own
+// page, so a client can move one into the other (spec 2.2).
+func TestMatchKeysPairBoardAndTask(t *testing.T) {
+	srv, _ := serve(t)
+	_, board := getPage(t, srv, "/board", "task@1")
+	_, item := getPage(t, srv, "/task/T-2", "task@1")
+	var onBoard string
+	for _, b := range board.Blocks {
+		if b.ID == "T-2" {
+			onBoard = b.Match
+		}
+	}
+	if onBoard == "" || item.Blocks[0].Match != onBoard || item.Match != onBoard {
+		t.Fatalf("board %q, task block %q, task page %q", onBoard, item.Blocks[0].Match, item.Match)
+	}
+}

@@ -23,6 +23,10 @@ public final class Navigator {
     private(set) var dirty: Set<Int> = []
     /// Bumped when the stack is replaced from the side, so a compact split view shows the detail.
     private(set) var resets = 0
+    /// For a screen opened from an item with a match key: the zoom source it opens from, by stack index.
+    private(set) var moves: [Int: String] = [:]
+    /// The zoom source of the next push, set by the page that is about to navigate.
+    var nextMove: String?
 
     public init() {}
 
@@ -47,6 +51,11 @@ public final class Navigator {
         stack = navigate(stack, n, home: home)
         // A screen keeps its unsaved mark only while the same entry stays.
         dirty = dirty.filter { $0 < stack.count && $0 < old.count && stack[$0] == old[$0] }
+        moves = moves.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+        if let move = nextMove, stack.count == old.count + 1, Array(stack.dropLast()) == old {
+            moves[stack.count - 1] = move
+        }
+        nextMove = nil
     }
 
     /// Replaces the whole stack with path, as a shell `nav` entry, a side page
@@ -59,6 +68,7 @@ public final class Navigator {
         }
         pendingReset = nil
         dirty = []
+        moves = [:]
         stack = [Screen(path: path)]
         resets += 1
     }
@@ -68,6 +78,7 @@ public final class Navigator {
         guard count < stack.count else { return }
         stack = Array(stack.prefix(max(count, 1)))
         dirty = dirty.filter { $0 < stack.count }
+        moves = moves.filter { $0.key < stack.count }
     }
 
     /// Dismisses the screen at index when its page is gone with `not_found` (spec 10.1).
@@ -109,6 +120,8 @@ struct Host {
     let renderers: Renderers
     let navigator: Navigator
     let epoch: Int
+    /// The namespace of zoom transitions between screens.
+    var moves: Namespace.ID?
 }
 
 /// The entries from start up to the next `task`, as a navigation stack. The
@@ -159,10 +172,12 @@ struct ScreenPage: View {
             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
             reset: { nav.reset($0) },
             shown: { nav.shown($0, at: index) },
-            dirty: { nav.setDirty($0, at: index) }
+            dirty: { nav.setDirty($0, at: index) },
+            move: { source in nav.nextMove = source }
         ), onGone: { problem in
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })
+        .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))
         .toolbar {
             if index > 0, nav.stack[safe: index]?.intent == "task" {
                 ToolbarItem(placement: .cancellationAction) {

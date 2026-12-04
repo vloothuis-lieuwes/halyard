@@ -1,7 +1,9 @@
-# Spike: match keys and magic move
+# Match keys and moves between pages
 
-Status: spike on branch `jv/magic-move-spike`. Not part of the spec. The
-spec vectors are unchanged.
+Status: `match` is in the spec (core 2.2) and in the Go, TypeScript, Elixir
+and Swift types. HalyardUI ships the zoom variant of section 6 and the
+in-page animation. This file keeps the design, the threat model and what the
+spike found, including the overlay variant that was tried and not shipped.
 
 ## 1. Goal
 
@@ -66,3 +68,84 @@ knows. Nothing is persisted.
 | SwiftUI tool for moves across screens? | A custom overlay at the app root. `matchedGeometryEffect` works only inside one view tree, and the iOS 18 zoom transition grows a cell into the whole screen, not into one item. |
 | SwiftUI tool for moves within a page? | Stable row identity (`match`, else `id`) and an animation on page change. |
 | Interactive swipe back? | Not in the spike. Pages pushed by the app hide the system back button so pop can be animated. |
+
+## 5. Findings
+
+Tried in the iPhone 18 Pro Simulator (iOS 27.2) against `go/cmd/halyard-demo`.
+The demo sends `match: "task:<id>"` on task blocks, on the board and on each
+task's page, and moves a task between lanes every few seconds.
+
+What works:
+
+- Open: the tapped board row flies into the matching header card of the task
+  page, about 0.45 s. The new page appears at once and the header stays empty
+  until the row lands.
+- Back: the header flies back into its row on the board, also when the row
+  is in another lane than when the page was opened.
+- Within the board, a live move between lanes, an insert (Add task) and a
+  removal animate in place. Rows keep their identity by `match`, else `id`.
+- Reduced motion turns both kinds of motion off. A slow page (over 0.6 s)
+  or a target off screen gives a plain switch.
+
+What does not, or not yet:
+
+- The system's slide is gone for pages opened with a move, and so is the
+  interactive swipe back. The app hides the system back button there.
+- `NavigationStack` ignores `disablesAnimations` when it pops. The spike
+  turns off UIKit animations for 100 ms around the pop, which is a hack.
+- Going back, the target row can flash for one frame before it is hidden,
+  because the move waits up to 150 ms for the board to report the row again.
+- The moving item is drawn twice, old and new, and cross-fades. Content does
+  not morph piece by piece, as the design intends.
+- The page's own `match` is not used yet.
+- Frames of visited pages are kept until the shell reloads. They are small,
+  but the store grows with every page visited.
+
+Recording: `magic-move.mp4` and `magic-move-frames.png` in the session notes
+folder, not in the repository.
+
+## 6. Zoom variant
+
+`HalyardApp(moves: .zoom)` uses the system zoom transition (iOS 18:
+`matchedTransitionSource` on every item with a usable key,
+`navigationTransition(.zoom)` on a page opened from one). The example app
+switches with `HALYARD_MOVES=zoom`. The same keys pair the same items. On
+iOS 17 it falls back to the system slide.
+
+Tried in the same Simulator (`magic-move-zoom.mp4`, stills
+`magic-move-zoom-*.png` in the notes folder):
+
+| Case | Overlay | Zoom |
+|---|---|---|
+| Open | The row flies into the page's header card. | The row grows into the whole page, which fades in over it. There is no item-to-item move: the header is not a target. |
+| Back button | The header flies back into the row. Needs a custom back button and a UIKit hack. | The page shrinks back into the row. System back button. |
+| Swipe back | Not available. | Interactive: the page follows the finger and shrinks into the row; cancelling works. |
+| Row moved lanes while the page was open | Flies to the row's new place once the board reports it (within 150 ms), else the old one. | Shrinks into the row's old place, then the row slides to its new lane as the board catches up. |
+| Row off screen | Plain switch. | Not tried: the demo board fits on one screen. Apple documents a fallback to a plain transition. |
+| Reduced motion | Off. | The system handles it (cross-fade). |
+| Live moves on the same page | Same code in both. | Same. |
+
+Threat model: no change. The zoom uses the same keys, in a SwiftUI
+namespace in memory. It keeps no frames of its own.
+
+The zoom is less code (about 40 lines against 250) and keeps every system
+gesture, but it cannot move an item into an item. The overlay does what the
+design asks but fights the navigation stack.
+
+## 7. What shipped
+
+- Spec: `match` on pages, blocks and markup (core 2.2), in the schema and in
+  every runtime's types. No vectors: a client only compares keys.
+- HalyardUI, between pages: the system zoom (iOS 18). An item with a usable
+  key is a zoom source, named by its page's path and key, so the same key on
+  two screens of the stack never pairs the wrong item. The navigator records
+  which item opened each screen; back and swipe back reverse the zoom. Side
+  pages are not sources. Before iOS 18, and on macOS, the push is the usual one.
+- HalyardUI, within a page: rows keep their identity by key, else id, and
+  the list animates each new frame; off with reduced motion.
+- Not shipped: the overlay variant (section 5). It needs its own back button,
+  loses swipe back, and fights the navigation stack, which since the
+  navigator (spec 10.1) is driven from the stack of screens.
+- The demo server sends `match: "task:<id>"` on task blocks and on each task
+  page, offers a "Delete" block action, and its chaos also moves tasks between
+  lanes, so a live page shows inserts, moves and removals.

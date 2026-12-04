@@ -73,6 +73,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `path` | yes | The page's address on its server, including any query the page depends on. Opaque to the client except for the HTTP binding and query forms (6.5.1). |
 | `title` | yes | Page title. |
 | `subject` | no | Id of the thing the page is about, for pages about one item. |
+| `match` | no | Which item the page stands for (2.2). |
 | `position` | yes | Opaque. Changes when the page changes. Clients compare for equality only. |
 | `lens` | no | The type name of a lens. Absent or not rendered by the client: the client renders the outline. |
 | `props` | no | Data for the lens, as its manifest declares. The core does not interpret it. |
@@ -109,6 +110,28 @@ version follow the compatibility rules in `manifest.md`.
 A value that does not match the grammar names no type. A client renders it
 as an unsupported type.
 
+### 2.2 Match keys
+
+A block or markup entry MAY carry `match`, an opaque string of at most 128
+bytes. Two items with the same `match` on two pages of the same server are
+the same thing to the user, so a client MAY animate one into the other when
+the user goes from one page to the other, and back. A page's `match` names
+the item the page as a whole stands for.
+
+- Clients compare `match` for equality, byte for byte, and read nothing
+  else from it. They never show, log or send it.
+- Across pages, only `match` pairs items. Ids never do: they are unique
+  within one page only.
+- Within one page, a client pairs an item before and after a frame by its
+  `match`, else by its id, so a live insert, move or removal can animate.
+- A `match` used twice on one page, empty, or longer than 128 bytes is
+  ignored for every item that has it.
+- Motion never carries information: a client MAY ignore `match` entirely,
+  MUST NOT animate when the user asks for reduced motion, and switches pages
+  without motion when the target is slow or not on screen. A `gone` page
+  never animates.
+- The wire carries no durations or easing; the client chooses them.
+
 ## 3. Block
 
 ```json
@@ -130,6 +153,7 @@ as an unsupported type.
 | `id` | yes | Unique among the page's blocks and markup. |
 | `type` | yes | A type name (2.1). |
 | `label` | no | Plain text. The block's accessible name. Default: the id. |
+| `match` | no | Pairs the block with an item on another page (2.2). |
 | `props` | no | Data for the type, as its manifest declares. |
 | `class` | no | A key of `Page.classes`. |
 | `v` | no | Version token per field, for preconditions (section 7). |
@@ -155,6 +179,7 @@ focus and problems all name a block by its label.
 | `id` | yes | Unique among the page's blocks and markup. |
 | `kind` | yes | A type name (2.1). |
 | `label` | no | Plain text. The markup's accessible name. Default: the id. |
+| `match` | no | Pairs the markup with an item on another page (2.2). |
 | `parent` | no | The enclosing markup's id. Absent: the page root. |
 | `start`, `end` | no | First and last block covered, inclusive, in block order. Both or neither. |
 | `at` | no | For empty markup only: the block id it sits before. |

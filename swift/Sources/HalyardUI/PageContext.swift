@@ -29,6 +29,8 @@ struct ScreenHooks {
     var shown: (Page) -> Void = { _ in }
     /// Marks the screen as holding unsaved edits, or not.
     var dirty: (Bool) -> Void = { _ in }
+    /// Names the zoom source of the navigation that follows (spec 2.2).
+    var move: (String) -> Void = { _ in }
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -51,7 +53,13 @@ public final class PageContext {
     var selecting = false
     var selection: Set<ID> = []
 
-    @ObservationIgnored private var cache: (position: String, pending: Int, resolver: Resolver?)?
+    @ObservationIgnored private var cache: (position: String, pending: Int, resolver: Resolver?, keys: MatchKeys)?
+
+    /// The usable match keys of the shown page.
+    var keys: MatchKeys {
+        _ = resolver
+        return cache?.keys ?? MatchKeys(nil)
+    }
 
     init(session: PageSession, renderers: Renderers, client: (any SessionClient)? = nil, isSide: Bool = false,
         hooks: ScreenHooks)
@@ -87,7 +95,7 @@ public final class PageContext {
         }
         let r = try? Resolver(page)
         if r == nil { log.error("invalid page") }
-        cache = (page.position, session.pending.count, r)
+        cache = (page.position, session.pending.count, r, MatchKeys(page))
         return r
     }
 
@@ -177,6 +185,12 @@ public final class PageContext {
             until = filled
         }
         guard to != nil || action.dismiss == true else { return }
+        // Opening a path from an item with a match key zooms from that item.
+        if to != nil, action.dismiss != true, action.intent != "replace",
+            let key = keys.blocks[subject] ?? keys.markup[subject]
+        {
+            hooks.move(moveSourceID(path: session.path, key: key))
+        }
         hooks.navigate(Nav(to: to, intent: action.intent, dismiss: action.dismiss, until: until), false)
     }
 
