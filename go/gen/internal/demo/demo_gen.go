@@ -261,7 +261,7 @@ func (v CardV1) Encode() map[string]any {
 		"ratio": v.Ratio,
 		"spans": manifest.ListValue(v.Spans, Span.Encode),
 		"tags":  manifest.ListValue(v.Tags, manifest.Self[string]),
-		"tone":  v.Tone,
+		"tone":  manifest.EnumOr(v.Tone, "neutral"),
 	}
 	if v.Span != nil {
 		m["span"] = v.Span.Encode()
@@ -401,7 +401,7 @@ func glowV1FromValue(v any) GlowV1 {
 // Encode returns the props of v, writing every member.
 func (v GlowV1) Encode() map[string]any {
 	m := map[string]any{
-		"tone": v.Tone,
+		"tone": manifest.EnumOr(v.Tone, "neutral"),
 	}
 	return m
 }

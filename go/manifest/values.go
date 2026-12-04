@@ -48,3 +48,13 @@ func ListValue[T, U any](xs []T, f func(T) U) []any {
 
 // Self returns x. Generated code passes it to ListValue for scalars.
 func Self[T any](x T) T { return x }
+
+// EnumOr returns v, or def when v is empty. Generated encoders use it for
+// optional enum members, so an unset member encodes as its default
+// instead of an empty string that is not one of the values.
+func EnumOr(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}

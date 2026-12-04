@@ -79,7 +79,10 @@ public struct OptimisticOptions: Sendable {
 
 /// The page with the optimistic change of submit s (spec 6.7), or nil when it has none.
 public func optimistic(_ page: Page, _ s: Submit, _ options: OptimisticOptions = .init()) -> Page? {
-    guard let a = page.actions?.first(where: { $0.id == s.action }), let kind = a.optimistic, !kind.isEmpty else {
+    // A bulk submit waits for its outcome (spec 6.8).
+    guard s.subjects?.isEmpty ?? true,
+        let a = page.actions?.first(where: { $0.id == s.action }), let kind = a.optimistic, !kind.isEmpty
+    else {
         return nil
     }
     switch kind {
