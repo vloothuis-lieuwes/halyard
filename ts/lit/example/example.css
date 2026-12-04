@@ -1,0 +1,24 @@
+body {
+  margin: 0;
+}
+
+.task-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tag {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--hy-surface);
+  color: var(--hy-muted);
+}
+
+.tag-high {
+  background: var(--hy-danger-soft);
+  color: var(--hy-danger);
+}

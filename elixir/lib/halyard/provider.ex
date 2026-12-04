@@ -44,7 +44,9 @@ defmodule Halyard.Provider do
   Returns the hub topics of a stream for `path`. The stream is woken only
   by notifications naming one of them, or naming none. Without this
   callback, or with no topics, every notification wakes it. Return
-  `{:error, :static}` for a page with nothing live.
+  `{:error, :static}` for a page with nothing live. Keep the list short.
+  Topics may travel to other nodes through the hub, so they must not hold
+  secrets or personal data.
   """
   @callback topics(conn(), path :: String.t()) :: {:ok, [String.t()]} | error()
 

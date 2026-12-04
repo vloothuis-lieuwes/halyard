@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "rootDir": "..",
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@sourcehaven/halyard-lit": ["../src/index.ts"],
+      "@sourcehaven/halyard-lit/app": ["../src/app.ts"]
+    }
+  },
+  "include": ["."]
+}

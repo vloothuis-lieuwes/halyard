@@ -2,7 +2,7 @@
 // new manifest version keeps its readers working, tests a live server
 // against the HTTP binding, and plays client scenarios.
 //
-//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-check] MANIFEST
+//	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
 //	halyard diff RELEASED CURRENT
 //	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
 //	halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
@@ -19,7 +19,7 @@ func main() {
 }
 
 const usage = `usage:
-  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-check] MANIFEST
+  halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
   halyard diff RELEASED CURRENT
   halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] BASE-URL
   halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]

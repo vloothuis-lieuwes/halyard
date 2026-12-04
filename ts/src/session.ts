@@ -201,6 +201,12 @@ export class PageSession {
         p = await this.client.page(this.path);
       } catch (err) {
         this.remove(nw.settle);
+        // A page that is no longer there is gone, as on a stream (spec 9, 11).
+        // A submit that deletes its own page then still returns its outcome.
+        if (err instanceof ProblemError && streamStatus(err.status) === "gone") {
+          this.setGone(err.problem ?? { code: "not_found" });
+          return;
+        }
         this.changed();
         throw err;
       }
@@ -291,7 +297,7 @@ export class PageSession {
         } catch (e) {
           if (sig.aborted) break;
           if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
-            this.setGone(e.problem);
+            this.setGone(e.problem ?? { code: "not_found" });
             break;
           }
           this.streamError = e;
@@ -410,10 +416,13 @@ export class PageSession {
     }
     const out = r.outcome;
     if (e.detached) return out;
+    // An outcome comes from the server: keep only well-formed problems.
+    const warnings = problemList(out.warnings);
+    const refused = problemList(out.refused);
     if (out.outcome === "stored") {
-      if (out.warnings?.length) this.warningsBy.set(subject, out.warnings);
-    } else if (out.refused?.length) {
-      this.problemsBy.set(subject, out.refused);
+      if (warnings.length) this.warningsBy.set(subject, warnings);
+    } else if (refused.length) {
+      this.problemsBy.set(subject, refused);
     }
     let frame = out.frame;
     if (out.outcome === "stored") frame ??= { position: e.submit.position, reload: true };
@@ -456,7 +465,7 @@ export class PageSession {
         }
       }
     }
-    if (out.focus && !this.gone && !e.detached && this.madeOf.get(e) === this.made && this.onPage(out.focus)) {
+    if (typeof out.focus === "string" && out.focus && !this.gone && !e.detached && this.madeOf.get(e) === this.made && this.onPage(out.focus)) {
       this.focus = out.focus;
       this.changed();
     }
@@ -480,4 +489,14 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     const t = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
   });
+}
+
+/**
+ * Returns the problems in v that have a string code, dropping anything else.
+ * An outcome comes from the server, so a field of the wrong type must not
+ * reach a UI that iterates it.
+ */
+export function problemList(v: unknown): Problem[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((p): p is Problem => typeof p === "object" && p !== null && typeof (p as Problem).code === "string");
 }

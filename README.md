@@ -34,6 +34,7 @@ never carry information.
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, diff, conform, scenarios). |
 | `go/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
+| `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
 | `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session, and a SwiftUI renderer. An iOS example app. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
@@ -106,6 +107,26 @@ children = [{Halyard.Hub, name: MyApp.Hub}]
 # In the router, before Plug.Parsers reads the body:
 forward "/halyard", to: Halyard.Plug, init_opts: [provider: MyApp.Pages, hub: MyApp.Hub]
 ```
+
+### Phoenix
+
+Mount the plug in the router. Phoenix calls `Halyard.Plug.init/1` on every
+request of a `forward`, and `Plug.Parsers` in the endpoint reads the body
+first, so its body limit applies instead of `:max_body`.
+
+```elixir
+forward "/halyard", Halyard.Plug,
+  provider: MyApp.Pages,
+  hub: {Halyard.Hub.PubSub, MyApp.PubSub}
+```
+
+`Halyard.Hub.PubSub` wakes streams on every node through the application's
+`Phoenix.PubSub` (an optional dependency). The provider must read its writes
+from a source every node sees at once, and topics must not hold secrets.
+Topics travel over Erlang distribution or Redis, so use TLS on those links
+when they cross a network. Use
+`Halyard.Hub.notify({Halyard.Hub.PubSub, MyApp.PubSub}, topics)` after
+writes made outside the plug.
 
 `Halyard.Vocabulary` defines structs for a vocabulary at compile time, with
 `decode/1` and `encode/1` for each type. The path is relative to the file:

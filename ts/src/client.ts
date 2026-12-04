@@ -8,8 +8,8 @@ import { UPLOAD_HEADER, UPLOAD_PART } from "./upload.js";
 export interface ClientOptions {
   /** Base URL of the server. */
   base: string;
-  /** Sent as a bearer token on every request when set. */
-  token?: string;
+  /** Sent as a bearer token on every request when set. A function is called for every request, so a refreshed token needs no new client. */
+  token?: string | (() => string | undefined);
   /** The fetch to use. Default: the global fetch. */
   fetch?: typeof fetch;
   /**
@@ -36,7 +36,7 @@ export class ProblemError extends Error {
 /** Talks to a Halyard server over the HTTP binding (spec 11). */
 export class HalyardClient {
   private readonly base: string;
-  private readonly token: string | undefined;
+  private readonly token: string | (() => string | undefined) | undefined;
   private readonly fetch: typeof fetch;
   private readonly caps: string;
 
@@ -57,7 +57,8 @@ export class HalyardClient {
   private headers(accept: string, json = false): Record<string, string> {
     const h: Record<string, string> = { Accept: accept };
     if (json) h["Content-Type"] = "application/json";
-    if (this.token) h["Authorization"] = `Bearer ${this.token}`;
+    const token = typeof this.token === "function" ? this.token() : this.token;
+    if (token) h["Authorization"] = `Bearer ${token}`;
     return h;
   }
 

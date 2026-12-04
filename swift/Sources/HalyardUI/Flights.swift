@@ -78,7 +78,11 @@ struct MoveDestination: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         if let source, let namespace, #available(iOS 18, *) {
+            // An inline title from the start: with the large title inherited
+            // from the screen below, the page lays out lower during the zoom
+            // and jumps when the bar settles at the end.
             content.navigationTransition(.zoom(sourceID: source, in: namespace))
+                .navigationBarTitleDisplayMode(.inline)
         } else {
             content
         }

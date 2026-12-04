@@ -1,0 +1,470 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
+import "../src/app.js";
+import type { HalyardAppElement } from "../src/app.js";
+import type { HyRelationElement } from "../src/controls.js";
+import { Renderers, type FileTransport } from "../src/index.js";
+
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other" }] };
+
+const page = (path: string, extra: Partial<Page> = {}): Page => ({ halyard: "2.1", path, title: path, position: "1", blocks: [], ...extra });
+
+class FakeServer {
+  pages: Record<string, Page> = {};
+  submits: Submit[] = [];
+  fetched: string[] = [];
+  streams = 0;
+  urls: string[] = [];
+  answer: (s: Submit) => Promise<Outcome> = async () => ({ outcome: "stored" });
+
+  fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const u = new URL(String(input));
+    this.urls.push(String(input));
+    const json = (v: unknown, status = 200): Response => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
+    switch (u.pathname) {
+      case "/h/shell":
+        return json(shell);
+      case "/h/page": {
+        const path = u.searchParams.get("path") ?? "";
+        this.fetched.push(path);
+        const p = this.pages[path] ?? this.pages[path.split("?")[0]!];
+        return p ? json({ ...p, path }) : json({ code: "not_found" }, 404);
+      }
+      case "/h/stream": {
+        this.streams++;
+        // A live stream that never sends, until the client aborts it.
+        const signal = init?.signal;
+        const body = new ReadableStream({
+          start(c) {
+            signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+          },
+        });
+        return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      case "/h/submit": {
+        const s = JSON.parse(String(init?.body)) as Submit;
+        this.submits.push(s);
+        return json(await this.answer(s));
+      }
+    }
+    return json({ code: "not_found" }, 404);
+  };
+}
+
+async function settle(app: HalyardAppElement): Promise<void> {
+  for (let i = 0; i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    await app.updateComplete;
+  }
+}
+
+function titles(app: HalyardAppElement): string[] {
+  return [...app.querySelectorAll(".hy-title")].map((h) => h.textContent!.trim());
+}
+
+describe("<halyard-app> shell", () => {
+  let server: FakeServer;
+  let app: HalyardAppElement;
+
+  async function mount(setup: (a: HalyardAppElement) => void = () => {}): Promise<void> {
+    app = document.createElement("halyard-app");
+    app.renderers = new Renderers();
+    app.fetch = server.fetch as typeof fetch;
+    setup(app);
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+  }
+
+  beforeEach(() => {
+    server = new FakeServer();
+    server.pages["/list"] = page("/list", {
+      blocks: [
+        { id: "a", type: "entry@1", label: "A", class: "c" },
+        { id: "b", type: "entry@1", label: "B", class: "c" },
+      ],
+      actions: [
+        { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
+        { id: "archive", kind: "submit", label: "Archive", scope: { level: "block" }, many: true },
+        { id: "find", kind: "open", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
+      ],
+      classes: { c: { actions: ["archive"] } },
+    });
+    server.pages["/item/a"] = page("/item/a", { title: "Item A" });
+    server.pages["/other"] = page("/other", { title: "Other" });
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      };
+    }
+    history.replaceState(null, "", "/list");
+  });
+
+  afterEach(() => {
+    app?.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
+  });
+
+  it("routes by URL path and makes navigation real links", async () => {
+    await mount();
+    expect(titles(app)).toEqual(["/list"]);
+    const open = app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!;
+    expect(open.getAttribute("href")).toBe("/item/a");
+    // A click with a modifier is left to the browser.
+    const modified = new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true });
+    open.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    open.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+    expect(location.pathname).toBe("/item/a");
+  });
+
+  it("starts at the URL path, and refuses one it may not follow", async () => {
+    history.replaceState(null, "", "/other");
+    await mount();
+    expect(titles(app)).toEqual(["Other"]);
+    app.remove();
+    history.replaceState(null, "", "/%5cevil");
+    await mount();
+    expect(titles(app)).toEqual(["/list"]);
+    app.remove();
+    history.replaceState(null, "", "/");
+    await mount();
+    expect(titles(app)).toEqual(["/list"]);
+    expect(location.pathname).toBe("/list");
+  });
+
+  it("sends cookies only through the app's fetch, and claims side, many and upload", async () => {
+    const seen: RequestInit[] = [];
+    await mount((a) => {
+      a.fetch = (async (i: RequestInfo | URL, init?: RequestInit) => (seen.push(init ?? {}), server.fetch(i, init))) as typeof fetch;
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((i) => i.redirect === "error" && i.credentials === undefined)).toBe(true);
+    const pageURL = new URL(server.urls.find((u) => u.includes("/h/page"))!);
+    expect(pageURL.searchParams.get("caps")?.split(",")).toEqual(expect.arrayContaining(["side@1", "many@1", "upload@1", "nav@1", "edit@1"]));
+  });
+
+  it("shows the side page, which navigates by starting a new stack and sends no stack", async () => {
+    server.pages["/list"]!.side = "/menu";
+    server.pages["/item/a"]!.side = "/menu";
+    server.pages["/menu"] = page("/menu", {
+      blocks: [{ id: "go", type: "entry@1", label: "Go other", class: "m" }],
+      actions: [
+        { id: "nav", kind: "open", label: "Go", scope: { level: "block" }, to: "/other" },
+        { id: "ping", kind: "submit", label: "Ping", scope: { level: "block" }, to: "/other" },
+      ],
+      classes: { m: { actions: ["ping"] } },
+    });
+    await mount();
+    expect(app.querySelector(".hy-side")?.textContent).toContain("Go other");
+    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+    server.answer = async () => ({ outcome: "stored", to: "/other" });
+    const ping = [...app.querySelectorAll<HTMLButtonElement>(".hy-side .hy-menu-item")].find((b) => b.textContent?.trim() === "Ping")!;
+    ping.click();
+    await settle(app);
+    expect(server.submits[0]!.stack).toBeUndefined();
+    expect(titles(app)).toEqual(["Other"]);
+    expect(app.querySelector(".hy-back")).toBeNull();
+  });
+
+  it("chooses blocks and runs a bulk action with subjects", async () => {
+    await mount();
+    for (const id of ["a", "b"]) {
+      const box = app.querySelector<HTMLInputElement>(`[data-hy-id="${id}"] .hy-choose`)!;
+      box.checked = true;
+      box.dispatchEvent(new Event("change"));
+    }
+    await settle(app);
+    expect(app.querySelector(".hy-bulk")?.textContent).toContain("2 chosen");
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "archive", subjects: ["a", "b"] });
+    expect(server.submits[0]!.subject).toBeUndefined();
+    expect(app.querySelector(".hy-bulk")).toBeNull();
+  });
+
+  it("applies a filter from the bar with the action's intent", async () => {
+    await mount();
+    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    input.value = "x y";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    await settle(app);
+    expect(server.fetched.at(-1)).toBe("/list?q=x%20y");
+    expect(app.querySelector(".hy-back")).toBeNull();
+    expect(location.pathname + location.search).toBe("/list?q=x%20y");
+  });
+
+  it("draws a form page inline, uploads a file and sends its id", async () => {
+    const uploads: string[] = [];
+    const files: FileTransport = {
+      upload: async (f) => (uploads.push(f.name), "up-1"),
+      download: async () => {},
+    };
+    server.pages["/new"] = page("/new", {
+      actions: [
+        { id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "doc", label: "Document", type: "file", required: true }] },
+        { id: "cancel", kind: "open", label: "Back", weight: "decline", scope: { level: "page" }, to: "/list" },
+      ],
+    });
+    history.replaceState(null, "", "/new");
+    await mount((a) => (a.files = files));
+    const form = app.querySelector<HTMLFormElement>(".hy-inline-form")!;
+    expect(form).not.toBeNull();
+    expect(app.querySelector("dialog")).toBeNull();
+    const input = form.querySelector<HTMLInputElement>('hy-file input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [new File(["x"], "a.txt")] });
+    input.dispatchEvent(new Event("change"));
+    await settle(app);
+    form.requestSubmit();
+    await settle(app);
+    expect(uploads).toEqual(["a.txt"]);
+    expect(server.submits[0]).toMatchObject({ action: "save", values: { doc: "up-1" } });
+  });
+
+  it("offers the blocks of a relation source and sends the chosen id", async () => {
+    server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "entry@1", label: "Ann" }] });
+    server.pages["/list"]!.actions!.push({
+      id: "assign",
+      label: "Assign",
+      scope: { level: "page" },
+      kind: "submit",
+      form: [{ name: "who", label: "Who", type: "relation", source: "/people" }],
+    });
+    await mount();
+    app.querySelector<HTMLElement>(".hy-header summary")!.click();
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Assign")!.click();
+    await settle(app);
+    const rel = app.querySelector<HyRelationElement>("hy-relation")!;
+    const input = rel.querySelector("input")!;
+    input.value = "An";
+    input.dispatchEvent(new Event("input"));
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
+    expect(server.fetched).toContain("/people?q=An");
+    rel.querySelector<HTMLElement>('[role="option"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await settle(app);
+    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "assign", values: { who: "p1" } });
+  });
+
+  it("asks before a shell entry discards unsaved edits, and guards unload", async () => {
+    server.pages["/list"]!.actions!.push({
+      id: "note",
+      label: "Note",
+      scope: { level: "page" },
+      kind: "submit",
+      form: [{ name: "text", label: "Text", type: "text" }],
+    });
+    await mount((a) => (a.routing = "memory"));
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Note")!.click();
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
+    input.value = "draft";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    await settle(app);
+    expect(confirm).toHaveBeenCalled();
+    expect(titles(app)).toEqual(["/list"]);
+    confirm.mockReturnValue(true);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+  });
+
+  it("closes streams in a hidden tab and fetches again when shown", async () => {
+    await mount();
+    const streams = server.streams;
+    const fetches = server.fetched.length;
+    const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(app);
+    state.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(app);
+    expect(server.fetched.length).toBeGreaterThan(fetches);
+    expect(server.streams).toBeGreaterThan(streams);
+  });
+
+  it("moves with the arrow keys, opens with Enter and runs an action key", async () => {
+    await mount((a) => (a.routing = "memory"));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await settle(app);
+    expect(document.activeElement?.getAttribute("data-hy-id")).toBe("a");
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "o", bubbles: true }));
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
+  it("finds and opens a shell entry from the command palette", async () => {
+    await mount((a) => (a.routing = "memory"));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>(".hy-palette-input")!;
+    input.value = "oth";
+    input.dispatchEvent(new Event("input"));
+    await settle(app);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+  });
+
+  it("lists the keys with ?", async () => {
+    await mount((a) => (a.routing = "memory"));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
+    await settle(app);
+    const d = [...app.querySelectorAll("dialog")].find((x) => x.querySelector("h2")?.textContent === "Keyboard shortcuts");
+    expect(d?.hasAttribute("open")).toBe(true);
+    expect(d?.textContent).toContain("Open");
+  });
+
+  it("draws a page of a newer major version as its outline", async () => {
+    server.pages["/list"] = page("/list", { halyard: "3.0", blocks: [{ id: "x", type: "entry@1", label: "Plain" }] });
+    await mount();
+    expect(app.querySelector(".hy-outline")?.textContent).toContain("Plain");
+  });
+
+  it("falls back to the list when a lens's shape check fails, and lets a lens claim actions", async () => {
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
+    r.lens("deck@1", (p) => ({ value: p, problems: [], ok: true }), () => "DECK", {
+      check: (p) => p.blocks.length > 0,
+      claims: () => new Set(["find"]),
+    });
+    server.pages["/list"]!.lens = "deck@1";
+    await mount((a) => (a.renderers = r));
+    expect(app.querySelector(".hy-page")?.textContent).toContain("DECK");
+    expect(app.querySelector(".hy-filters")).toBeNull();
+    server.pages["/other"]!.lens = "deck@1";
+    app.querySelector<HTMLAnchorElement>('.hy-nav-item[href="/other"]')?.click();
+    await settle(app);
+    expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
+  });
+
+  it("shows the forms of side page actions", async () => {
+    server.pages["/list"]!.side = "/menu";
+    server.pages["/menu"] = page("/menu", {
+      actions: [{ id: "new", kind: "submit", label: "New", scope: { level: "page" }, form: [{ name: "n", label: "Name", type: "text" }] }],
+    });
+    await mount();
+    const side = (app as unknown as { side: { ctx: { perform(a: unknown): void; session: { page: Page } } } }).side;
+    side.ctx.perform(side.ctx.session.page.actions![0]);
+    await settle(app);
+    expect(app.querySelector("dialog.hy-form-dialog")?.hasAttribute("open")).toBe(true);
+  });
+
+  it("forgets unsaved edits of a screen that goes away", async () => {
+    server.pages["/item/a"]!.actions = [{ id: "n", kind: "submit", label: "Note", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }];
+    await mount((a) => (a.routing = "memory"));
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Note")!.click();
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
+    input.value = "x";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it("starts a form page again empty after a stored submit", async () => {
+    server.pages["/new"] = page("/new", {
+      actions: [{ id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
+    });
+    history.replaceState(null, "", "/new");
+    await mount();
+    const input = app.querySelector<HTMLInputElement>(".hy-inline-form input")!;
+    input.value = "first";
+    app.querySelector<HTMLFormElement>(".hy-inline-form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ values: { t: "first" } });
+    expect(app.querySelector<HTMLInputElement>(".hy-inline-form input")!.value).toBe("");
+  });
+
+  it("clears the choice after a stored bulk action with a form", async () => {
+    server.pages["/list"]!.actions![1]!.form = [{ name: "why", label: "Why", type: "text" }];
+    await mount();
+    const box = app.querySelector<HTMLInputElement>('[data-hy-id="a"] .hy-choose')!;
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    await settle(app);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
+    await settle(app);
+    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ subjects: ["a"], values: { why: "" } });
+    expect(app.querySelector(".hy-bulk")).toBeNull();
+  });
+
+  it("survives a page without a version", async () => {
+    server.pages["/list"] = { path: "/list", title: "No version", position: "1", blocks: [] } as unknown as Page;
+    await mount();
+    expect(titles(app)).toEqual(["No version"]);
+  });
+
+  it("downloads with the token, and shows the server's upload problem", async () => {
+    const seen: Headers[] = [];
+    await mount((a) => {
+      a.token = "tok";
+      a.fetch = (async (i: RequestInfo | URL, init?: RequestInit) => {
+        if (String(i).endsWith("/h/files/x")) {
+          seen.push(new Headers(init?.headers));
+          return new Response("data", { headers: { "Content-Disposition": 'attachment; filename="../a\u0007b.txt"' } });
+        }
+        if (String(i).endsWith("/h/upload")) return new Response(JSON.stringify({ code: "busy", detail: "Wait a moment." }), { status: 429 });
+        return server.fetch(i, init);
+      }) as typeof fetch;
+    });
+    URL.createObjectURL ??= () => "blob:x";
+    URL.revokeObjectURL ??= () => {};
+    const files = (app as unknown as { transport: FileTransport }).transport;
+    await files.download("/files/x");
+    expect(seen[0]!.get("Authorization")).toBe("Bearer tok");
+    const el = document.createElement("hy-file") as HTMLElement & { transport: FileTransport };
+    el.transport = files;
+    document.body.append(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const input = el.querySelector<HTMLInputElement>("input")!;
+    Object.defineProperty(input, "files", { value: [new File(["x"], "a.txt")] });
+    input.dispatchEvent(new Event("change"));
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(el.textContent).toContain("Wait a moment.");
+    el.remove();
+  });
+
+  it("sends only chosen blocks that are still on the page", async () => {
+    server.pages["/list"]!.actions![1]!.form = [{ name: "why", label: "Why", type: "text" }];
+    await mount();
+    for (const id of ["a", "b"]) {
+      const box = app.querySelector<HTMLInputElement>(`[data-hy-id="${id}"] .hy-choose`)!;
+      box.checked = true;
+      box.dispatchEvent(new Event("change"));
+    }
+    await settle(app);
+    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
+    await settle(app);
+    // Block a leaves the page while the form is open.
+    server.pages["/list"]!.blocks = server.pages["/list"]!.blocks.filter((b) => b.id !== "a");
+    const screens = (app as unknown as { screens: Map<string, { ctx: { session: { load(): Promise<unknown> } } }> }).screens;
+    await [...screens.values()][0]!.ctx.session.load();
+    await settle(app);
+    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ subjects: ["b"] });
+  });
+});
