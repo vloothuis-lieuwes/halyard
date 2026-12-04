@@ -10,8 +10,10 @@ if Code.ensure_loaded?(Plug) do
     - `:provider` (required): a module that implements `Halyard.Provider`.
     - `:catalog`: the `Halyard.Catalog` served at `/catalog` and
       `/manifests` and used by `:validate`. Default: the baseline only.
-    - `:hub`: the name of a `Halyard.Hub`. Without it, streams send the
-      first frame and then only heartbeats.
+    - `:hub`: a hub that wakes streams: the name of a local `Halyard.Hub`,
+      or `{adapter, arg}` such as `{Halyard.Hub.PubSub, MyApp.PubSub}`
+      for a cluster. Without it, streams send the first frame and then only
+      heartbeats.
     - `:heartbeat`: the interval of stream comments in milliseconds.
       Default: 15000.
     - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
@@ -90,10 +92,17 @@ if Code.ensure_loaded?(Plug) do
               "Halyard.Plug: #{inspect(provider)} has upload/5 but no authorize_upload/1 (spec 11.1)"
       end
 
+      hub = Keyword.get(opts, :hub)
+
+      unless hub == nil or Halyard.Hub.valid?(hub) do
+        raise ArgumentError,
+              "Halyard.Plug: :hub must be the name of a Halyard.Hub or {adapter, arg}, got #{inspect(hub)}"
+      end
+
       %{
         provider: provider,
         catalog: catalog,
-        hub: Keyword.get(opts, :hub),
+        hub: hub,
         heartbeat: Keyword.get(opts, :heartbeat, 15_000),
         max_body: Keyword.get(opts, :max_body, 1_048_576),
         max_upload: Keyword.get(opts, :max_upload, 10_485_760),
@@ -209,7 +218,7 @@ if Code.ensure_loaded?(Plug) do
             do: %{out | frame: frame_after(conn, o, s.path, caps)},
             else: out
 
-        if out.outcome == "stored" and o.hub != nil, do: Halyard.Hub.notify(o.hub, out.topics)
+        if out.outcome == "stored" and o.hub != nil, do: notify(o.hub, out.topics)
 
         case check(o, &Server.check_frame(&1, caps, out.frame)) do
           :ok -> json(conn, 200, out)
@@ -227,10 +236,13 @@ if Code.ensure_loaded?(Plug) do
            position = param(q, "position"),
            {:ok, %Page{} = last} <- first_page(conn, o, path, caps, position),
            :ok <- check(o, &Server.check_page(&1, caps, last)),
-           {:ok, topics} <- topics(conn, o, path),
-           :ok <- subscribe(o, topics) do
+           {:ok, topics} <- topics(conn, o, path) do
+        # Subscribe inside the try, so a failed subscribe still unsubscribes.
         try do
-          stream(conn, o, path, caps, last, position)
+          case subscribe(o, topics) do
+            :ok -> stream(conn, o, path, caps, last, position)
+            err -> fail(conn, err)
+          end
         after
           stop_stream(o)
         end
@@ -272,6 +284,16 @@ if Code.ensure_loaded?(Plug) do
         {:error, :static} -> :static
         err -> err
       end
+    end
+
+    # The write is stored already, so a failed notify must not fail the submit.
+    defp notify(hub, topics) do
+      case Halyard.Hub.notify(hub, topics) do
+        :ok -> :ok
+        err -> Logger.error("halyard notify: #{inspect(err)}")
+      end
+    rescue
+      e -> Logger.error("halyard notify: " <> Exception.message(e))
     end
 
     defp subscribe(%{hub: nil}, _topics), do: :ok

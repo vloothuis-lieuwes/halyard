@@ -42,6 +42,8 @@ check (`halyard diff`). The Go tool covers both.
 - `plug` is an optional dependency. Only `Halyard.Plug` uses it. When the
   application does not depend on Plug, `Halyard.Plug` is not compiled and
   the rest of the package works.
+- `phoenix_pubsub` is an optional dependency. Only `Halyard.Hub.PubSub`
+  uses it, and it is compiled only when Phoenix.PubSub is present.
 - No JSON library. The package uses `JSON` from the standard library.
 
 ## 3. Module layout
@@ -75,7 +77,8 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Upload` | `cap/0`, `header/0`, `relation_path/2` (spec 6.5.2, 11.1). | `upload.go` |
 | `Halyard.UploadTokens` | A GenServer for upload ids: `store/3`, `put/3`, `room/2`, `take/3`, `claim/4`, `sweep/1`; options `:per_owner`, `:total`, `:on_expire`, `:sweep_every` (spec 11.1). | `server.UploadTokens` |
 | `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`. | `server/server.go` `Check`, `server/validate.go` |
-| `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/2`, `notify/2`. | `server.Hub` |
+| `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/1`, `notify/2`; the same functions take `{adapter, arg}`. `Halyard.Hub.Adapter` is the behaviour. | `server.Hub` |
+| `Halyard.Hub.PubSub` | A hub on `Phoenix.PubSub`, for clusters. See `DESIGN-hub.md`. | none |
 | `Halyard.Provider` | The behaviour an application implements. Optional callbacks `topics/2`, `upload/5` and `authorize_upload/1`. | `server.Provider`, `server.Topics`, `server.Uploader`, `server.UploadAuthorizer` |
 | `Halyard.Plug` | The routes of spec 11. | `server.Handler` |
 
@@ -126,7 +129,8 @@ an `error` return `{:ok, value}` or `{:error, reason}` in Elixir.
   or `{:error, reason}`. The plug passes the `Plug.Conn` as the context.
   `FallbackProblem` reasons are atoms such as `:no_route`.
 - `server.Hub` is `Halyard.Hub`, a named `Registry` that the application
-  starts in its supervision tree.
+  starts in its supervision tree. The `:hub` option also takes
+  `{adapter, arg}`, such as `{Halyard.Hub.PubSub, MyApp.PubSub}`.
 
 Props are maps with string keys, as `JSON.decode/1` gives them. Code that
 builds props by hand may use atom keys; the manifest decoder turns them
@@ -265,6 +269,10 @@ These are deliberate. None changes a vector result.
 - `Halyard.Vocabulary` refuses a manifest file with a repeated key or with
   data after the JSON value. `halyard gen` accepts both, and member names
   in another case.
+- The hub is pluggable (`Halyard.Hub.Adapter`), with an adapter on
+  Phoenix.PubSub for clusters. Go has one concrete in-process `Hub`. A
+  failed notify after a stored submit is logged, and the submit is answered
+  as usual.
 
 ## 8. Checked against the Go server
 
