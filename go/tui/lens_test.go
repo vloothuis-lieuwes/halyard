@@ -373,6 +373,10 @@ func TestSideNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 
 func TestBulkSelection(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
+	for i := range p.Blocks {
+		p.Blocks[i].Class = "c"
+	}
+	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"close"}}}
 	p.Actions = []halyard.Action{{ID: "close", Label: "Close", Submit: true, Many: true,
 		Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{Selector: map[string]string{"type": baseline.TypeEntryV1}}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
@@ -409,7 +413,7 @@ func TestRelationInput(t *testing.T) {
 	h.key("p")
 	h.until("Link")
 	h.key("enter")
-	h.until("type to search")
+	h.until("Project")
 	h.key("g")
 	h.until("Gemini")
 	h.key("down")
