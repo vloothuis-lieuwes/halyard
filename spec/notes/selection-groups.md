@@ -280,8 +280,9 @@ Bugs found on the way, independent of this note:
 
 ## Questions for Jeroen
 
-1. Is C2 (filter and count) acceptable, or should the bar stay strict
-   (C1) and rely on group keys alone?
+1. Decided (2026-12-04): C2. The client shows an action that applies to
+   at least one selected block, with the count, and submits only those
+   blocks.
 2. Is the group key worth a member now, or only once a page mixes entity
    types (use case 6)?
 3. Bulk drop (E2) now, or keep the ban and use a lane choice (E1)?
