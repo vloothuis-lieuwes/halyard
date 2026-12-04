@@ -7,6 +7,7 @@ export interface VectorCase {
   op: string;
   page: Page;
   new?: Page;
+  same?: boolean;
   frame?: Frame;
   edit?: boolean;
   id?: string;

@@ -27,6 +27,7 @@ type vectorCase struct {
 	New       *Page             `json:"new"`
 	Frame     *Frame            `json:"frame"`
 	Edit      bool              `json:"edit"`
+	Same      bool              `json:"same"`
 	ID        string            `json:"id"`
 	Field     string            `json:"field"`
 	Action    string            `json:"action"`
@@ -221,6 +222,10 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = manifest.FormatCaps(c.Names)
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
+	case "pair":
+		out := [][2]string{}
+		out = append(out, Pair(c.Page, c.New, c.Same)...)
+		got = out
 	case "stream_status":
 		got = StreamStatus(c.Status)
 	case "fill_until":

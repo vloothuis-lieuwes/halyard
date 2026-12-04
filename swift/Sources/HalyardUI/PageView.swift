@@ -320,7 +320,7 @@ struct ListLayout: View {
             #endif
             .refreshable { _ = try? await session.load() }
             // Rows keep their identity across frames (match key, else id), so a
-            // live insert, move or removal animates in place (spec 2.2).
+            // live insert, move or removal animates in place (spec 4.5).
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)
             .onChange(of: session.focus) {
                 guard let id = context.session.takeFocus() else { return }

@@ -13,7 +13,7 @@ import SwiftUI
 public struct HalyardApp: View {
     private let client: HalyardClient?
     /// One submit queue for the client (spec 7.3).
-    /// Pairs items with the screens they open, for the zoom transition (spec 2.2).
+    /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
     @Namespace private var moves
     @State private var queue: SubmitQueue?
     /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).

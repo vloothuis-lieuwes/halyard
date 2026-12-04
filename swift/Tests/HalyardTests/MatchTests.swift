@@ -7,17 +7,17 @@ import Testing
 @Test func matchKeysIgnoreDuplicatesEmptyAndLongKeys() {
     var p = Page(path: "/p", title: "P", position: "1")
     var a = Block(id: "a", type: "entry@1")
-    a.match = "task:1"
+    a.match = .string("task:1")
     var b = Block(id: "b", type: "entry@1")
-    b.match = "dup"
+    b.match = .string("dup")
     var c = Block(id: "c", type: "entry@1")
-    c.match = "dup"
+    c.match = .string("dup")
     var d = Block(id: "d", type: "entry@1")
-    d.match = String(repeating: "x", count: 129)
+    d.match = .string(String(repeating: "x", count: 129))
     var e = Block(id: "e", type: "entry@1")
-    e.match = ""
+    e.match = .string("")
     var m = Markup(id: "m", kind: "section")
-    m.match = "lane"
+    m.match = .string("lane")
     p.blocks = [a, b, c, d, e]
     p.markup = [m]
     let keys = MatchKeys(p)

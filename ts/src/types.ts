@@ -12,8 +12,6 @@ export interface Page {
   path: string;
   title: string;
   subject?: string;
-  /** Which item the page stands for, to pair it with that item on another page (spec 2.2). */
-  match?: string;
   position: string;
   lens?: string;
   props?: Props;
@@ -32,8 +30,8 @@ export interface Block {
   id: string;
   type: string;
   label?: string;
-  /** Pairs the item with the item of the same match on another page (spec 2.2). */
-  match?: string;
+  /** Pairs the item with the same thing on another page (spec 4.5). Only a string is a key. */
+  match?: unknown;
   props?: Props;
   class?: string;
   v?: Record<string, string>;
@@ -45,8 +43,8 @@ export interface Markup {
   id: string;
   kind: string;
   label?: string;
-  /** Pairs the item with the item of the same match on another page (spec 2.2). */
-  match?: string;
+  /** Pairs the item with the same thing on another page (spec 4.5). Only a string is a key. */
+  match?: unknown;
   parent?: string;
   start?: string;
   end?: string;

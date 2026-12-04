@@ -241,6 +241,9 @@ defmodule Halyard.VectorsTest do
     frames
   end
 
+  defp run(%{"op" => "pair"} = c),
+    do: Halyard.Pair.pair(page(c), page(%{"page" => c["new"]}), c["same"] == true)
+
   defp run(%{"op" => "stream_status"} = c),
     do: c["status"] |> SSE.stream_status() |> Atom.to_string()
 

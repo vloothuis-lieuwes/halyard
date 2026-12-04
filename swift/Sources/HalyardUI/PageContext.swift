@@ -29,7 +29,7 @@ struct ScreenHooks {
     var shown: (Page) -> Void = { _ in }
     /// Marks the screen as holding unsaved edits, or not.
     var dirty: (Bool) -> Void = { _ in }
-    /// Names the zoom source of the navigation that follows (spec 2.2).
+    /// Names the zoom source of the navigation that follows (spec 4.5).
     var move: (String) -> Void = { _ in }
 }
 

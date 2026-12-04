@@ -210,7 +210,6 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 	p := s.page("/task/"+t.id, t.title)
 	p.Subject = t.id
-	p.Match = "task:" + t.id
 	p.Blocks = []halyard.Block{t.block(caps)}
 	for i, n := range t.notes {
 		b := halyard.Block{ID: fmt.Sprintf("%s/note/%d", t.id, i), Label: "Note"}

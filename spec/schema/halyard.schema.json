@@ -66,8 +66,7 @@
         },
         "match": {
           "type": "string",
-          "maxLength": 128,
-          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
+          "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
         }
       }
     },
@@ -110,8 +109,7 @@
         },
         "match": {
           "type": "string",
-          "maxLength": 128,
-          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
+          "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
         }
       },
       "dependentRequired": {
@@ -466,11 +464,6 @@
         "side": {
           "description": "The page the client shows beside this one (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
           "type": "string"
-        },
-        "match": {
-          "type": "string",
-          "maxLength": 128,
-          "description": "Pairs this item with the item of the same match on another page, for animation (spec 2.2). Opaque; compared for equality only."
         }
       }
     },

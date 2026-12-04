@@ -1,26 +1,24 @@
 import Halyard
 import SwiftUI
 
-/// The match keys of one page that pair items (spec 2.2): non-empty, at most
-/// 128 bytes, and used once on the page. Others are ignored.
+/// The usable match keys of one page (spec 4.5): well formed and used once.
+/// Others are ignored.
 struct MatchKeys {
-    static let maxBytes = 128
     private(set) var blocks: [ID: String] = [:]
     private(set) var markup: [ID: String] = [:]
 
     init(_ page: Page?) {
         guard let page else { return }
-        var count: [ID: Int] = [:]
-        for k in page.blocks.compactMap(\.match) + (page.markup ?? []).compactMap(\.match) { count[ID(k), default: 0] += 1 }
-        let usable = { (k: String?) -> String? in
-            guard let k, !k.isEmpty, k.utf8.count <= Self.maxBytes, count[ID(k)] == 1 else { return nil }
-            return k
-        }
-        for b in page.blocks { blocks[b.id] = usable(b.match) }
-        for m in page.markup ?? [] { markup[m.id] = usable(m.match) }
+        let items = page.blocks.map { (id: $0.id, match: $0.match) } + (page.markup ?? []).map { (id: $0.id, match: $0.match) }
+        let usable = usableMatches(items)
+        let ownerOf = Dictionary(usable.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        for b in page.blocks { blocks[b.id] = ownerOf[b.id] }
+        for m in page.markup ?? [] { markup[m.id] = ownerOf[m.id] }
     }
 
-    /// The identity of a tree node within its page: its key, else its id.
+    /// The identity of a tree node within its page: its usable key, else its
+    /// id. This follows the two steps of pairing within one page (spec 4.5),
+    /// except that a present but unusable key falls back to the id.
     func identity(_ n: TreeNode) -> String {
         if let b = n.block { return blocks[b.id].map { "bk:" + $0 } ?? "bi:" + b.id.string }
         if let m = n.markup { return markup[m.id].map { "mk:" + $0 } ?? "mi:" + m.id.string }

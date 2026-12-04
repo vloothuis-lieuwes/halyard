@@ -1,7 +1,8 @@
 # Match keys and moves between pages
 
-Status: `match` is in the spec (core 2.2) and in the Go, TypeScript, Elixir
-and Swift types. HalyardUI ships the zoom variant of section 6 and the
+Status: `match` is in the spec (core 4.5), following the reviewed proposal
+(match.md), with a `pair` function and vectors in Go, TypeScript, Elixir and
+Swift. HalyardUI ships the zoom variant of section 6 and the
 in-page animation. This file keeps the design, the threat model and what the
 spike found, including the overlay variant that was tried and not shipped.
 
@@ -134,18 +135,29 @@ design asks but fights the navigation stack.
 
 ## 7. What shipped
 
-- Spec: `match` on pages, blocks and markup (core 2.2), in the schema and in
-  every runtime's types. No vectors: a client only compares keys.
+Sections 2 and 3 above describe the spike. The spec (core 4.5) follows the
+reviewed proposal instead: no page-level `match`; a key is 1 to 128
+printable ASCII characters; a value that is not a string reads as absent;
+pairing has two steps, and ids pair only within one page and only when both
+items have no key or the same well-formed key; server rules forbid one key
+for two things. Its threat model replaces section 3.
+
+- Every runtime keeps `match` as a raw JSON value, so a bad value never fails
+  a page, and has a `pair` function that passes the `pair` vectors.
 - HalyardUI, between pages: the system zoom (iOS 18). An item with a usable
   key is a zoom source, named by its page's path and key, so the same key on
   two screens of the stack never pairs the wrong item. The navigator records
   which item opened each screen; back and swipe back reverse the zoom. Side
-  pages are not sources. Before iOS 18, and on macOS, the push is the usual one.
-- HalyardUI, within a page: rows keep their identity by key, else id, and
-  the list animates each new frame; off with reduced motion.
+  pages are not sources. Before iOS 18, and on macOS, the push is the usual
+  one. The zoom grows the row into the whole page; it does not move the row
+  into the matching item on the new page.
+- HalyardUI, within a page: rows keep their identity by usable key, else id,
+  and the list animates each new frame; off with reduced motion. This
+  follows the two-step pairing except that a key that is present but not
+  usable (malformed, or used twice) falls back to the id.
 - Not shipped: the overlay variant (section 5). It needs its own back button,
   loses swipe back, and fights the navigation stack, which since the
   navigator (spec 10.1) is driven from the stack of screens.
-- The demo server sends `match: "task:<id>"` on task blocks and on each task
-  page, offers a "Delete" block action, and its chaos also moves tasks between
-  lanes, so a live page shows inserts, moves and removals.
+- The demo server sends `match: "task:<id>"` on task blocks on the board and
+  on each task page, offers a "Delete" block action, and its chaos also moves
+  tasks between lanes, so a live page shows inserts, moves and removals.
