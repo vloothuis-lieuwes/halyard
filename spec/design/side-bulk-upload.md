@@ -112,7 +112,9 @@ discoverable).
 - The token store refuses an empty owner, so anonymous requests cannot
   share upload ids.
 - Upload ids are random (128 bits), bound to the user and expire after one
-  hour unused. A submit uses an id once.
+  hour unused. A submit uses an id once. That is how the Go and Elixir
+  token stores do it; core 11.1 only asks for an opaque, unguessable id, so
+  a server with shared storage may sign its ids instead.
 - Pending uploads are capped per user (default 50) and in total (default
   10000). Over a cap the server answers 429 with code `unavailable`. We
   chose 429 over 413 because the request is fine; the user only has to

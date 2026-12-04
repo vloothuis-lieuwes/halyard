@@ -1183,7 +1183,11 @@ submit a form that uses an upload, or wait until ids expire.
 
 On success the server answers 200 with `{"id": "<id>"}`. The **upload id**:
 
-- is random, with at least 128 bits from a secure random source;
+- is opaque to the client: the client only sends it back;
+- cannot be guessed: forging a valid id is at least as hard as guessing
+  128 random bits. A random value from a secure source meets this, and so
+  does a value the server signs with a secret key. The choice is the
+  server's;
 - is bound to the user who uploaded the file; a request without a user
   gets no upload id (403);
 - expires when no submit has used it within one hour of the upload.
@@ -1357,7 +1361,7 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
   Some risk remains: a user who may upload can still send files up to the
   limit until the caps stop them, and a server behind a proxy that buffers
   whole bodies reads the body before the server sees the request.
-- Upload ids are random, bound to the user and short-lived (11.1). A server
+- Upload ids are unguessable, bound to the user and short-lived (11.1). A server
   MUST refuse an id of another user, MUST apply its own limits on file
   size and type, and MUST NOT trust the file name or media type the client
   sends. It deletes files whose ids expired unused.
