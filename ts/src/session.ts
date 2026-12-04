@@ -289,15 +289,15 @@ export class PageSession {
     this.settle(s);
     let frame = out.frame;
     if (out.outcome === "stored") {
-      this.warnings = out.warnings ?? [];
+      this.warnings = problemList(out.warnings);
       frame ??= { position: page.position, reload: true };
     } else {
-      this.problems = out.refused ?? [];
+      this.problems = problemList(out.refused);
       this.warnings = [];
     }
     if (frame) await this.apply(frame);
     else this.changed();
-    if (out.focus && !this.gone && this.onPage(out.focus)) {
+    if (typeof out.focus === "string" && out.focus && !this.gone && this.onPage(out.focus)) {
       this.focus = out.focus;
       this.changed();
     }
@@ -321,6 +321,16 @@ export class PageSession {
     const p = this.page;
     return !!p && (p.blocks.some((b) => b.id === id) || (p.markup ?? []).some((m) => m.id === id));
   }
+}
+
+/**
+ * Returns the problems in v that have a string code, dropping anything else.
+ * An outcome comes from the server, so a field of the wrong type must not
+ * reach a UI that iterates it.
+ */
+export function problemList(v: unknown): Problem[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((p): p is Problem => typeof p === "object" && p !== null && typeof (p as Problem).code === "string");
 }
 
 /** Settles like p, or rejects with signal's reason once it aborts, whichever comes first. */

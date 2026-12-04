@@ -205,20 +205,20 @@ export class PageContext {
     }
     const current = this.host.isCurrent(this.key);
     if (out.outcome !== "stored") {
-      if (form && current && this.keepForm(form, out.refused ?? [])) return;
+      if (form && current && this.keepForm(form, this.session.problems)) return;
       this.closeForm(form);
-      if (!current) this.host.notice("An action on a page you left was refused.", out.refused ?? []);
+      if (!current) this.host.notice("An action on a page you left was refused.", this.session.problems);
       return;
     }
     this.closeForm(form);
-    if (!current && out.warnings?.length) this.host.notice("An action on a page you left was stored with warnings.", out.warnings);
+    if (!current && this.session.warnings.length) this.host.notice("An action on a page you left was stored with warnings.", this.session.warnings);
     const n = outcomeNav(out);
     if (!n.to && n.dismiss !== true) return;
     // A late outcome does not move a user who has moved on.
     if (!current) return;
     this.session.takeFocus();
     const leaves = n.dismiss === true || (n.intent === "replace" && !!n.to);
-    this.host.navigate(n, this.key, leaves ? (out.warnings ?? []) : undefined);
+    this.host.navigate(n, this.key, leaves ? this.session.warnings : undefined);
   }
 
   /** Shows problems on the inputs they name. Returns false when none names an input (spec 8). */

@@ -115,8 +115,9 @@ The client follows spec 10.1 and lists `nav@1` and `edit@1` in its caps.
   screen the user left show as a notice.
 - A screen that is revealed again, by a dismiss or by the browser's back or
   forward, fetches its page. On 404 or 410, or a stream `gone` with
-  `not_found`, it is dismissed as well. A dismissed screen never comes back
-  through back or forward.
+  `not_found`, it is dismissed as well. Within one page load, a dismissed
+  screen never comes back through back or forward. After a reload of the
+  document, older history entries can still restore it (residual risk).
 - Sessions of screens still on the stack are kept, so going back is
   instant. Only the visible screens watch their stream.
 
@@ -130,22 +131,22 @@ where the token goes. The network is untrusted.
 | Threat | Mitigation |
 |---|---|
 | Server text runs as script or becomes markup (XSS). | All server text goes through Lit text bindings, which set text, never HTML. The package never uses `unsafeHTML`, `innerHTML` or `unsafeStatic`. Server values never go into `href`, `src`, `style`, `on*` attributes or element names. The documentation says custom renderers must follow the same rules. The example sets a strict Content Security Policy: `script-src 'self'` blocks inline script and `javascript:` URLs, and Trusted Types make a direct `innerHTML` fail. A renderer that uses Lit's `unsafeHTML` still injects markup, because it goes through Lit's own policy; that is not caught. |
-| Server text appears reordered (bidi override) and misleads the user. | Every server string is rendered in an element with `unicode-bidi: isolate` and `dir="auto"`, so it cannot reorder the text around it. |
+| Server text appears reordered (bidi override) and misleads the user. | Server text in the page, dialogs and notices is rendered in a `<bdi>` element (`unicode-bidi: isolate`, direction from the text), so it cannot reorder the text around it. Choice labels in a `<select>`, tooltips and the document title cannot hold an element and are not isolated (residual risk). |
 | A `to` or `until` sends the user to another site or runs `javascript:`. | A path is followed only when `validPath` accepts it (spec 10.1): one leading `/`, no control characters. It is used only as the `path` query value of a request to the configured server and as the URL fragment. The app never sets `location` from a path and never renders a server value as a link target. |
 | A query value changes the request. | `URLSearchParams` encodes every value. Placeholders are percent-encoded by the core (spec 6.6). |
 | The token is sent to another host. | Every request uses `redirect: "error"`, so no redirect is followed. Requests go only to the configured base URL. |
 | Cookies of the server's site are sent along (CSRF). | Every request uses `credentials: "omit"`. Authentication is the bearer token only. |
 | The token or pages are read on the network. | The base URL must be `https`, except for loopback hosts, unless `allowInsecure` is set. |
-| The token leaks through the DOM, storage or logs. | `token` is a property, never an attribute or URL part. Nothing is written to `localStorage`, `sessionStorage`, IndexedDB or cookies. The console gets only type names of unsupported types and paths the client refused to follow. |
+| The token leaks through the DOM, storage or logs. | `token` is a property, never an attribute or URL part. Nothing is written to `localStorage`, `sessionStorage`, IndexedDB or cookies. The console gets only fixed messages, type names, and the error name (never the message) of a renderer that fails. A refused path is reported without the path. |
 | Paths with search terms or ids stay in browser history. | Paths are in the fragment and in `history.state`, which the browser keeps per tab and may restore after a restart. This is the user's own history, as for any web app; page content is never stored. A server that puts secrets in paths breaks spec 15 already. `routing = "memory"` keeps paths out of history. |
 | Large data exhausts memory. | 8 MiB per response body and per stream event; a larger one fails the request. |
 | A large page freezes the UI. | Residual risk. Resolving and rendering run on the main thread. |
 | A server that drills forever grows memory. | Only the top 8 screens keep their session and page; deeper screens fetch their page again when revealed. Each history entry stores the stack's paths, so history state grows with the square of the depth (residual risk). |
-| Deep nesting exhausts the stack. | Markup deeper than 64 levels is drawn flat from that level. `JSON.parse` limits nesting itself. |
-| Malformed data crashes the app. | An invalid page shows "This page cannot be shown". A renderer that throws is caught and the block shows as unsupported. |
+| Deep nesting exhausts the stack. | Markup deeper than 64 levels is drawn flat from that level; tested. Resolving the tree runs inside a `try`, so a page the resolver cannot handle shows "This page cannot be shown". `JSON.parse` in browsers does not limit nesting, so an 8 MiB body nested millions of levels deep is parsed (residual risk: time and memory). |
+| Malformed data crashes the app. | An invalid page shows "This page cannot be shown". A block, markup, link or lens renderer that throws is caught and the item shows as unsupported; a decoration renderer that throws is left out. Tested. Outcome problems and warnings of the wrong type are dropped by the session; tested. |
 | A pattern hangs the UI. | `pattern` is ignored (section 4). |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
-| A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 replaces the content with the problem. |
+| A page stays visible after access is removed. | A `gone` frame, or a 403, 404 or 410 on the stream, on a reload or when a screen is revealed, replaces the content with the problem. A static page that is on view and not reloaded keeps its content until the next fetch (residual risk). |
 | A server traps the user in a task. | Every screen above the bottom has a back or close button, and the shell navigation is always shown (spec 10.1). |
 | A prop with no custom view is assumed hidden. | The generic view shows every declared prop. |
 | Another site embeds the app to trick clicks (clickjacking). | Browsers ignore `frame-ancestors` in a meta policy, so the example's preview server sends `frame-ancestors 'none'` as a header. Deployments send the whole policy as a header. |
@@ -156,7 +157,7 @@ Other inputs and outputs:
 | Path | Notes |
 |---|---|
 | `allowInsecure` | Lets the client use plain `http` to any host. For development only. |
-| Example dev server | Vite serves the example on `localhost` and proxies `/halyard` to the demo server on `127.0.0.1:7730`. The browser then sees one origin, so the demo server needs no CORS. The demo server checks that `Host` and `Origin` are loopback. |
+| Example dev server | Vite serves the example on `localhost` and proxies `/halyard` to the demo server on `127.0.0.1:7730`. The browser then sees one origin, so the demo server needs no CORS. The demo server, on the Swift branch until it is merged, checks that `Host` and `Origin` are loopback. |
 | CORS | The package sends `Authorization` and JSON, so a server on another origin must allow them. The package does not change CORS; a deployment serves the app from the server's origin or sets CORS on purpose. |
 
 Authentication is out of scope, as in the other runtimes. The caller

@@ -1,8 +1,13 @@
-import { canonical, FIELD_LIST, linkName, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { canonical, FIELD_LIST, linkName, problemList, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { PageContext } from "./context.js";
 import type { Host, View } from "./renderers.js";
+
+/** The name of an error, never its message, which may hold server text. */
+export function errorName(e: unknown): string {
+  return e instanceof Error ? e.name : typeof e;
+}
 
 /** Markup nested deeper than this is drawn flat. */
 export const MAX_DEPTH = 64;
@@ -55,7 +60,7 @@ export function hostFor(ctx: PageContext): Host {
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
     problems: () => ctx.session.problems,
-    warnings: () => [...ctx.session.warnings, ...(ctx.session.page?.warnings ?? [])],
+    warnings: () => [...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
     takeFocus: () => ctx.session.takeFocus(),
   };
 }
@@ -169,7 +174,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
     try {
       v = draw(b, hostFor(ctx));
     } catch (e) {
-      console.warn(`halyard: renderer of ${name} failed`, e);
+      console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
   }
   if (v === null) {
@@ -247,7 +252,7 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResul
     try {
       v = r.views.markup.get(name)!(m, hostFor(ctx)) ?? t(m.label || m.id);
     } catch (e) {
-      console.warn(`halyard: renderer of ${name} failed`, e);
+      console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
   }
   v ??= unsupported(m.label || m.id, m.kind);
@@ -326,7 +331,7 @@ function links(ctx: PageContext, page: Page): View {
           try {
             v = custom(l, from, to);
           } catch (e) {
-            console.warn(`halyard: renderer of ${name} failed`, e);
+            console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
           }
         }
         v ??= html`<div>${t(from)} → ${t(to)}</div>
@@ -342,7 +347,7 @@ function listLayout(ctx: PageContext, page: Page, root: TreeNode): TemplateResul
   const s = ctx.session;
   return html`
     ${notices(s.problems, true)}
-    ${notices([...s.warnings, ...(page.warnings ?? [])], false)}
+    ${notices([...s.warnings, ...problemList(page.warnings)], false)}
     ${root.children.length === 0 ? html`<p class="hy-empty">Nothing here.</p>` : nodes(ctx, root.children, 0)}
     ${links(ctx, page)}
   `;
@@ -373,7 +378,7 @@ export function pageBody(ctx: PageContext): View {
         const v = lens(page, r.root, hostFor(ctx));
         if (v !== null) return v;
       } catch (e) {
-        console.warn(`halyard: lens ${name} failed`, e);
+        console.warn(`halyard: lens ${name} failed: ${errorName(e)}`);
       }
     }
   }

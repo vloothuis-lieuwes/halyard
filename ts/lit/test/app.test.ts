@@ -43,6 +43,7 @@ class FakeServer {
   answer: (s: Submit) => Promise<Outcome> = async () => ({ outcome: "stored" });
 
   auth: (string | null)[] = [];
+  forbidden = new Set<string>();
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const u = new URL(String(input));
@@ -52,6 +53,7 @@ class FakeServer {
       case "/h/shell":
         return json(shell);
       case "/h/page": {
+        if (this.forbidden.has(u.searchParams.get("path") ?? "")) return json({ code: "forbidden", detail: "No access." }, 403);
         const p = this.pages[u.searchParams.get("path") ?? ""];
         return p ? json(p) : json({ code: "not_found" }, 404);
       }
@@ -257,5 +259,60 @@ describe("<halyard-app>", () => {
     await settle(app);
     expect(titles(app)).toEqual(["List"]);
     expect(location.hash).toBe("#/list");
+  });
+
+  it("survives a refusal with fields of the wrong type", async () => {
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    server.answer = async () => ({ outcome: "refused", refused: "x", warnings: [null] }) as unknown as Outcome;
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Save").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["List", "New item"]);
+  });
+
+  it("shows a 403 in place when a static page is revealed", async () => {
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    server.forbidden.add("/list");
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["List"]);
+    expect(app.querySelector(".hy-unavailable")?.textContent).toContain("No access.");
+  });
+
+  it("draws markup deeper than the limit flat, and survives throwing renderers", async () => {
+    const r = new Renderers().vocabulary({
+      halyardManifest: 1,
+      vocabulary: "x",
+      blocks: { "boom@1": { props: {} } },
+      decorations: { "glow@1": {} },
+    });
+    r.block("boom@1", (p) => ({ value: p, problems: [], ok: true }), () => {
+      throw new Error("server text");
+    });
+    r.decoration("glow@1", (p) => ({ value: p, problems: [], ok: true }), () => {
+      throw new Error("server text");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const markup = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, kind: "section@1", start: "b", end: "b", ...(i ? { parent: `m${i - 1}` } : {}) }));
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Deep",
+      position: "1",
+      blocks: [
+        { id: "b", type: "entry@1", label: "Bottom", decor: [{ name: "glow@1" }] },
+        { id: "c", type: "boom@1", label: "Boom" },
+      ],
+      markup,
+    };
+    app.renderers = r;
+    await settle(app);
+    expect(app.querySelector('[data-hy-id="b"]')?.textContent).toContain("Bottom");
+    expect(app.querySelector('[data-hy-id="c"] .hy-unsupported')?.textContent).toContain("Boom");
+    let depth = 0;
+    for (let el = app.querySelector('[data-hy-id="b"]'); el; el = el.parentElement) if (el.matches("section.hy-markup")) depth++;
+    expect(depth).toBe(64);
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("server text");
   });
 });

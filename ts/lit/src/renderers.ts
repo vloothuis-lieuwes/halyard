@@ -312,6 +312,14 @@ export class Renderers {
   /** Wraps content in the decorations the client draws, outermost first (spec 20.3). */
   decorate(content: View, k: "block" | "markup", type: string, decor: Block["decor"]): View {
     const list = decorFor(this.cat, (n) => this.draws("decoration", n), k, type, decor);
-    return list.reduceRight((v, d) => this.views.decoration.get(d.name)?.(v, d.props) ?? v, content);
+    return list.reduceRight((v, d) => {
+      try {
+        return this.views.decoration.get(d.name)?.(v, d.props) ?? v;
+      } catch (e) {
+        // A decoration never carries information, so a failing one is left out (spec 20).
+        console.warn(`halyard: decoration ${d.name} failed: ${e instanceof Error ? e.name : typeof e}`);
+        return v;
+      }
+    }, content);
   }
 }

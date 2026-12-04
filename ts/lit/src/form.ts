@@ -162,7 +162,7 @@ export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
             : html`<label for=${id}>${text}</label>`;
         return html`<div class="hy-input ${input.type === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
           ${input.type === "boolean" ? html`${control(input, i, id)}${label}` : html`${label}${control(input, i, id)}`}
-          ${err ? html`<div class="hy-error" role="alert">${err}</div>` : nothing}
+          ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
         </div>`;
       })}
       <div class="hy-buttons">

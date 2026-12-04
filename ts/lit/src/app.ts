@@ -1,4 +1,4 @@
-import { HalyardClient, PageSession, ProblemError, type Nav, type NavItem, type Problem, type Shell } from "@sourcehaven/halyard";
+import { HalyardClient, PageSession, ProblemError, streamStatus, type Nav, type NavItem, type Problem, type Shell } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { PageContext, type ScreenHost } from "./context.js";
@@ -238,6 +238,10 @@ export class HalyardAppElement extends LitElement {
           this.nav?.dismissEntry(s.entry.key);
           return;
         }
+        // Another refusal, such as 403, shows the problem in place (spec 10.1).
+        if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
+          await session.apply({ position: session.confirmed?.position ?? "", reload: true }).catch(() => {});
+        }
       }
     }
     s.shown = true;
@@ -254,7 +258,8 @@ export class HalyardAppElement extends LitElement {
     const res = nav.apply(n);
     const cur = nav.current && this.screens.get(nav.current.key);
     if (!cur) return;
-    if (res === "reload") void cur.ctx.session.load().catch(() => {});
+    // A reload that answers 403, 404 or 410 makes the page gone (spec 9).
+    if (res === "reload") void cur.ctx.session.apply({ position: cur.ctx.session.confirmed?.position ?? "", reload: true }).catch(() => {});
     if (warnings?.length) cur.ctx.session.warnings = warnings;
   }
 
