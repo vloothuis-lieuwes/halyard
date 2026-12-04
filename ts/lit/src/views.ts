@@ -84,6 +84,7 @@ export function hostFor(ctx: PageContext): Host {
     generic: (b) => genericBlock(ctx, b),
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
+    block: (b) => drawBlock(ctx, b),
     problems: () => ctx.session.problems,
     warnings: () => [...ctx.carried, ...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
     takeFocus: () => ctx.session.takeFocus(),
