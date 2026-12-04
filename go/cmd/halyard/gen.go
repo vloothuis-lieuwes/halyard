@@ -92,12 +92,38 @@ func emit(path string, code []byte, err error, check bool) error {
 	return nil
 }
 
+// readManifest reads a manifest document or source tree.
 func readManifest(path string) (*manifest.Manifest, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		// A root refuses paths that leave the tree, also through links
+		// swapped in after ParseFS checked the entry.
+		root, err := os.OpenRoot(path)
+		if err != nil {
+			return nil, err
+		}
+		defer root.Close()
+		m, err := manifest.ParseFS(root.FS())
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		return m, nil
+	}
+	if info.Size() > manifest.MaxSourceFile {
+		return nil, fmt.Errorf("%s: larger than %d bytes", path, manifest.MaxSourceFile)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return manifest.Parse(data)
+	m, err := manifest.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return m, nil
 }
 
 // create writes a new file. The scaffold is the developer's code once

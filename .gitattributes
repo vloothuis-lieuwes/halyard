@@ -1,0 +1,4 @@
+*.json text eol=lf
+spec/manifests/halyard.json linguist-generated
+go/manifest/halyard.json linguist-generated
+elixir/priv/halyard.json linguist-generated

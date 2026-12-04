@@ -1422,7 +1422,8 @@ Type names are unique across all manifests a server uses, and across kinds:
 
 The core defines one vocabulary, `halyard`. Every client MUST render it.
 A server can therefore always fall back to it. Its manifest is
-`manifests/halyard.json`.
+`manifests/halyard.json`, built from the source tree `manifests/halyard/`
+(`manifest.md` section 7).
 
 | Name | Kind | Props |
 |---|---|---|

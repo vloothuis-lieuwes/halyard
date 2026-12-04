@@ -27,11 +27,12 @@ never carry information.
 |---|---|
 | `spec/core.md` | The core specification. |
 | `spec/manifest.md` | Vocabulary manifests: format, decoding, compatibility. |
-| `spec/manifests/halyard.json` | The baseline vocabulary's manifest. |
+| `spec/manifests/halyard/` | The baseline vocabulary's manifest, one file per type. Edit these. |
+| `spec/manifests/halyard.json` | The baseline manifest as one document, built by `halyard bundle`. `go/manifest/` and `elixir/priv/` hold copies. |
 | `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell, manifests and scenarios. |
 | `spec/vectors/` | Test vectors every implementation runs. |
 | `spec/scenarios/` | Client scenarios that `halyard scenarios` plays. |
-| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, diff, conform, scenarios). |
+| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, bundle, diff, conform, scenarios). |
 | `go/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. A Git install of this repository exports it as `@sourcehaven/halyard/lit`, `@sourcehaven/halyard/lit/app` and `@sourcehaven/halyard/lit/style.css`; install `lit` alongside. |

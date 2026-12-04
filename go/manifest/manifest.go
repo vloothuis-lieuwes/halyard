@@ -4,7 +4,6 @@
 package manifest
 
 import (
-	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -109,12 +108,11 @@ const RoleCore = "core"
 // Core reports whether the member is core.
 func (m *Member) Core() bool { return m.Role == RoleCore }
 
-// Parse reads and validates a manifest. Unknown members are errors.
+// Parse reads and validates a manifest document. Unknown members, invalid
+// UTF-8 and content after the document are errors.
 func Parse(data []byte) (*Manifest, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var m Manifest
-	if err := dec.Decode(&m); err != nil {
+	if err := decodeStrict(data, &m); err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
 	if err := m.Validate(); err != nil {

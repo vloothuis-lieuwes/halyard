@@ -204,6 +204,7 @@ func TestValidateTypes(t *testing.T) {
 		{"empty appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": []}}}`, "is empty"},
 		{"bad appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["link"]}}}`, "neither"},
 		{"appliesTo twice", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "block"]}}}`, "twice"},
+		{"type name not lower case", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"Card@1": {}}}`, "name@major"},
 		{"decoration name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "decorations": {"x@1": {}}}`, "also used"},
 	}
 	for _, tc := range cases {
@@ -226,7 +227,7 @@ func TestBaselineMatchesSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(spec, BaselineJSON()) {
-		t.Fatal("manifest/halyard.json differs from spec/manifests/halyard.json")
+		t.Fatal("manifest/halyard.json differs from spec/manifests/halyard.json: copy it")
 	}
 	if err := Baseline().Validate(); err != nil {
 		t.Fatal(err)

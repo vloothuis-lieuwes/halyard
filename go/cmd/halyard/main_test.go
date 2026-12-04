@@ -93,3 +93,73 @@ func TestGenTUINeverOverwrites(t *testing.T) {
 		t.Fatalf("missing -tui-types: %d", code)
 	}
 }
+
+func writeTree(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "d")
+	if err := os.MkdirAll(filepath.Join(dir, "blocks"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "vocabulary.json", `{"halyardManifest": 1, "vocabulary": "d"}`)
+	write(t, dir, "blocks/x@1.json", `{"props": {"a": {"type": "list<string>", "default": []}}}`)
+	return dir
+}
+
+func TestBundle(t *testing.T) {
+	tree := writeTree(t)
+	out := filepath.Join(t.TempDir(), "d.json")
+	var stdout, errOut bytes.Buffer
+	if code := run([]string{"bundle", "-check", tree, out}, &stdout, &errOut); code != 1 || !strings.Contains(errOut.String(), "stale") {
+		t.Fatalf("check before bundle: %d %q", code, errOut.String())
+	}
+	if code := run([]string{"bundle", tree, out}, &stdout, &errOut); code != 0 {
+		t.Fatalf("bundle: %d %q", code, errOut.String())
+	}
+	got, err := os.ReadFile(out)
+	if err != nil || !strings.Contains(string(got), `"type": "list<string>"`) {
+		t.Fatalf("bundle: %v\n%s", err, got)
+	}
+	if code := run([]string{"bundle", "-check", tree, out}, &stdout, &errOut); code != 0 {
+		t.Fatalf("check after bundle: %d %q", code, errOut.String())
+	}
+	// The bundle is itself a manifest, and diff takes trees and documents.
+	if code := run([]string{"diff", out, tree}, &stdout, &errOut); code != 0 || stdout.Len() != 0 {
+		t.Fatalf("diff: %d %q %q", code, stdout.String(), errOut.String())
+	}
+	if code := run([]string{"bundle", tree}, &stdout, &errOut); code != 2 {
+		t.Fatalf("usage: %d", code)
+	}
+}
+
+func TestBundleReplacesLinkAtOut(t *testing.T) {
+	tree := writeTree(t)
+	dir := t.TempDir()
+	target := write(t, dir, "target.txt", "keep")
+	out := filepath.Join(dir, "d.json")
+	if err := os.Symlink(target, out); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, errOut bytes.Buffer
+	if code := run([]string{"bundle", tree, out}, &stdout, &errOut); code != 0 {
+		t.Fatalf("bundle: %d %q", code, errOut.String())
+	}
+	if b, _ := os.ReadFile(target); string(b) != "keep" {
+		t.Fatalf("wrote through the link: %q", b)
+	}
+	if fi, err := os.Lstat(out); err != nil || !fi.Mode().IsRegular() {
+		t.Fatalf("out: %v %v", fi, err)
+	}
+}
+
+func TestTreeRefusesLinks(t *testing.T) {
+	tree := writeTree(t)
+	secret := write(t, t.TempDir(), "secret.json", `{"doc": "secret"}`)
+	if err := os.Symlink(secret, filepath.Join(tree, "blocks", "y@1.json")); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, errOut bytes.Buffer
+	if code := run([]string{"bundle", tree, filepath.Join(t.TempDir(), "d.json")}, &stdout, &errOut); code != 1 ||
+		!strings.Contains(errOut.String(), "unknown entry") || strings.Contains(errOut.String(), "secret") {
+		t.Fatalf("bundle: %d %q", code, errOut.String())
+	}
+}

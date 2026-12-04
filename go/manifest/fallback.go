@@ -59,7 +59,7 @@ func (e *Expr) MarshalJSON() ([]byte, error) {
 	if e.Object != nil {
 		out["object"] = e.Object
 	}
-	return json.Marshal(out)
+	return marshal(out, "")
 }
 
 // Eval evaluates the expression against in. ok is false when it gives

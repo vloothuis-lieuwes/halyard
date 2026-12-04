@@ -1,8 +1,10 @@
-// Command halyard generates code from vocabulary manifests and checks that a
-// new manifest version keeps its readers working, tests a live server
-// against the HTTP binding, and plays client scenarios.
+// Command halyard generates code from vocabulary manifests, bundles a
+// manifest source tree into one document, checks that a new manifest
+// version keeps its readers working, tests a live server against the HTTP
+// binding, and plays client scenarios.
 //
 //	halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
+//	halyard bundle [-check] MANIFEST OUT
 //	halyard diff RELEASED CURRENT
 //	halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
 //	halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
@@ -33,6 +35,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "gen":
 		return runGen(args[1:], stderr)
+	case "bundle":
+		return runBundle(args[1:], stderr)
 	case "diff":
 		return runDiff(args[1:], stdout, stderr)
 	case "conform":

@@ -1,0 +1,20 @@
+{
+  "doc": "One labelled value of an entry.",
+  "members": {
+    "field": {
+      "type": "string",
+      "default": "",
+      "doc": "The field's key for field actions. Empty: the field cannot be edited."
+    },
+    "label": {
+      "type": "string",
+      "role": "core",
+      "doc": "The field's name for display."
+    },
+    "value": {
+      "type": "string",
+      "default": "",
+      "doc": "The value for display."
+    }
+  }
+}

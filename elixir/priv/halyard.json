@@ -43,14 +43,12 @@
   },
   "markup": {
     "section@1": {
-      "doc": "A heading over a range of blocks.",
-      "props": {}
+      "doc": "A heading over a range of blocks."
     }
   },
   "links": {
     "related@1": {
-      "doc": "The two blocks are related.",
-      "props": {}
+      "doc": "The two blocks are related."
     }
   }
 }
