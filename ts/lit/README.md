@@ -47,6 +47,22 @@ With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 
+Unknown form input types normally use a text input. A client can opt in to a
+control for a particular unknown type without changing other clients:
+
+```ts
+import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
+const r = new Renderers().input("example.color", colorInput);
+```
+
+`colorInput` keeps text authoritative and adds a labelled native color picker.
+Blank or invalid text is not replaced by the picker's display value. Picking a
+color changes the text; validation and submission still use the text. Register
+only types whose server accepts color text. Other custom renderers can use
+`Renderers.input`: they must render the authoritative text input with the
+provided id and `data-hy-input` index, preserve its required state, and let
+input/change events bubble to the form. Built-in types cannot be overridden.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or

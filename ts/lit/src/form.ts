@@ -145,6 +145,10 @@ function control(ctx: PageContext, input: Input, i: number, id: string): Templat
       return html`<hy-relation id=${id} data-hy-input=${i} .label=${input.label} .source=${input.source ?? ""}
         .fetchPage=${(p: string, sig?: AbortSignal) => ctx.fetchPage(p, sig)} .value=${v} .text=${known?.label ?? v}></hy-relation>`;
     }
+    default: {
+      const custom = ctx.renderers.inputs.get(input.type);
+      if (custom) return custom(input, i, id, initialText(input));
+    }
   }
   return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
 }

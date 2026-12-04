@@ -9,6 +9,7 @@ import {
   type Block,
   type DecodeResult,
   type Kind,
+  type Input,
   type Link,
   type Manifest,
   type Markup,
@@ -30,6 +31,9 @@ export type View = TemplateResult | string | typeof import("lit").nothing;
 
 /** Decodes the props of one type, as `halyard gen -ts` writes. */
 export type Decode<P> = (props: unknown) => DecodeResult<P>;
+
+/** An opt-in unknown-type control. Render the authoritative text input with the supplied id and data-hy-input index. */
+export type InputRenderer = (input: Input, index: number, id: string, value: string) => TemplateResult;
 
 /** Options of {@link BlockItem.perform}. */
 export interface PerformOptions {
@@ -266,6 +270,14 @@ export class Renderers {
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
   /** @internal Layouts tried, in order, for a page no lens draws. */
   readonly layouts: Layout[] = [];
+  /** @internal Controls registered for unknown input types. */
+  readonly inputs = new Map<string, InputRenderer>();
+
+  /** Registers a control for an unknown input type; built-in types keep their normal controls. */
+  input(type: string, render: InputRenderer): this {
+    this.inputs.set(type, render);
+    return this;
+  }
 
   constructor() {
     this.views.block.set("entry@1", (b, host) => host.generic(b));
