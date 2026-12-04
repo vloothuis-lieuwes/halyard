@@ -55,12 +55,14 @@ import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
 const r = new Renderers().input("example.color", colorInput);
 ```
 
-`colorInput` keeps text authoritative and adds a labelled native color picker.
+`colorInput` keeps text authoritative and opens a separate color dialog. The
+native picker previews a color: **Use color** applies its current value to the
+text, including black when the text was blank. Cancel or Escape dismisses the
+color dialog without changing the text or canceling its parent form.
+Applying an identical text value does not mark the parent form edited.
 Surrounding whitespace is ignored when synchronizing a valid HEX value to the
-picker, but is left intact in the text and submitted value. Blank or invalid
-text is not replaced by the picker's display value. Picking a color changes the
-text; validation and submission still use the text. Blank and invalid guidance
-is associated with the text input as its accessible description.
+picker, but is left intact in the text and submitted value. Blank and invalid
+guidance is associated with the text input as its accessible description.
 Register only types whose server accepts color text. Other custom renderers can use
 `Renderers.input`: they must render the authoritative text input with the
 provided id and `data-hy-input` index, preserve its required state, and let
