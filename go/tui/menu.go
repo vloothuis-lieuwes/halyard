@@ -15,6 +15,9 @@ type menuItem struct {
 // menu is a modal list of choices.
 type menu struct {
 	title string
+	// body is text shown in full under the title, wrapped to the box. It
+	// must be clean already.
+	body  string
 	items []menuItem
 	cur   int
 }
@@ -44,6 +47,9 @@ func (mn *menu) update(m *model, k tea.KeyPressMsg) (done bool, cmd tea.Cmd) {
 func (mn *menu) view(width int) string {
 	var sb strings.Builder
 	sb.WriteString(Styles.Title.Render(Line(clip(mn.title, 256))) + "\n")
+	if mn.body != "" {
+		sb.WriteString(mn.body + "\n\n")
+	}
 	// Draw a window of items around the cursor.
 	const window = 15
 	first := max(0, min(mn.cur-window/2, len(mn.items)-window))

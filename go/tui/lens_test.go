@@ -336,6 +336,27 @@ func TestSidePane(t *testing.T) {
 	if h.m.side != nil {
 		t.Fatal("side page kept for an invalid side path")
 	}
+	hash := page("/s5", "Hash side", entry("q", "Q"))
+	hash.Side = "/_side#x"
+	s.mu.Lock()
+	s.pages["/s5"] = hash
+	s.mu.Unlock()
+	h.m.open("/s5", false)
+	h.until("Hash side")
+	if h.m.side != nil {
+		t.Fatal("side page kept for a side path with #")
+	}
+}
+
+func TestRelationSourceMustBeAServerPath(t *testing.T) {
+	for _, src := range []string{"", "//evil.example/x", "/\\evil.example", "x", "/a#b", "/a\x01", "/" + strings.Repeat("a", halyard.MaxPath)} {
+		if got := knownType(halyard.Input{Type: "relation", Source: src}); got != "text" {
+			t.Errorf("source %q: %s", src, got)
+		}
+	}
+	if got := knownType(halyard.Input{Type: "relation", Source: "/_choices/p"}); got != "relation" {
+		t.Errorf("good source: %s", got)
+	}
 }
 
 func TestSideNavigationAsksBeforeDiscardingEdits(t *testing.T) {
@@ -484,6 +505,47 @@ func TestSaveDownload(t *testing.T) {
 	}
 }
 
+func TestTransferLimits(t *testing.T) {
+	oldUp, oldDown, oldIdle := maxUpload, maxDownload, downloadIdle
+	maxUpload, maxDownload, downloadIdle = 4, 4, 200*time.Millisecond
+	t.Cleanup(func() { maxUpload, maxDownload, downloadIdle = oldUp, oldDown, oldIdle })
+	stall := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/big":
+			io.WriteString(w, "12345")
+		case "/slow":
+			io.WriteString(w, "1")
+			w.(http.Flusher).Flush()
+			<-stall
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(stall) }) // runs first, so Close does not wait on /slow
+	base, _ := url.Parse(srv.URL)
+	x := &transfer{base: base, hc: srv.Client()}
+	dir := t.TempDir()
+	if _, err := x.download(context.Background(), "/big", filepath.Join(dir, "big")); err != errTooLarge {
+		t.Fatalf("big download: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "big")); !os.IsNotExist(err) {
+		t.Fatal("a refused download left a file")
+	}
+	start := time.Now()
+	if _, err := x.download(context.Background(), "/slow", filepath.Join(dir, "slow")); err != errStalled || time.Since(start) > 10*time.Second {
+		t.Fatalf("stalled download: %v after %v", err, time.Since(start))
+	}
+	c, _ := client.New(srv.URL, nil, "")
+	big := filepath.Join(dir, "up")
+	os.WriteFile(big, []byte("12345"), 0o600)
+	if _, err := x.upload(context.Background(), c, big); err != errTooLarge {
+		t.Fatalf("big upload: %v", err)
+	}
+	if _, err := x.upload(context.Background(), c, dir); err != errNotFile {
+		t.Fatalf("directory upload: %v", err)
+	}
+}
+
 // TestLensWorstCaseFrame checks that the app adds no per-frame cost that
 // grows with the page around a lens.
 func TestLensWorstCaseFrame(t *testing.T) {
@@ -592,13 +654,21 @@ func TestOpenURLAsksAndRefuses(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
-	for _, bad := range []string{"javascript:alert(1)", "file:///etc/passwd", "//evil.example/x", "https://u:p@x.example/", "https://x.example/a b", "data:text/html,x"} {
+	for _, bad := range []string{"javascript:alert(1)", "file:///etc/passwd", "//evil.example/x", "https://u:p@x.example/", "https://x.example/a b", "data:text/html,x",
+		"https://ex.example/a?x=\u202egnp.exe", "https://ex.example/a?\u0085", "https://ex.example/\u00e9", "/a b", "/\u202ea", "/a\u2028b", "https://ex.example/\"x",
+		"https://ex.example/" + strings.Repeat("a", maxURL)} {
 		if cmd := h.m.openURL(bad); cmd != nil || !h.m.isError {
 			t.Errorf("%q not refused", bad)
 		}
 	}
-	h.run(h.m.openURL("https://example.com/a?b=c"))
+	long := "https://example.com/" + strings.Repeat("x", 300) + "?end=1"
+	h.run(h.m.openURL(long))
 	h.until("Open in the browser?")
+	// The box wraps the address; join its pieces without ANSI styles, borders and spaces.
+	flat := regexp.MustCompile(`\x1b\[[0-9;]*m|[\x{2500}-\x{257f}\s]`).ReplaceAllString(h.m.render(), "")
+	if !strings.Contains(flat, long) {
+		t.Fatalf("the full address is not shown:\n%s", h.m.render())
+	}
 	h.key("enter") // Cancel
 	if len(opened) != 0 {
 		t.Fatal("opened without asking")

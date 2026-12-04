@@ -47,26 +47,47 @@ var openBrowser = func(u string) error {
 	return nil
 }
 
+// maxURL is the longest address the app opens; the user must be able to
+// read all of it before confirming.
+const maxURL = 2048
+
 // externalURL checks an address to open in the browser: an http or https
 // URL with a host and no user info, or an absolute path, taken under the
-// server's origin. Anything else is refused.
+// server's origin. The address must be printable ASCII without spaces or
+// quotes, so what the user reads is what opens: no control, bidi or other
+// non-ASCII characters (the server percent-encodes them). Anything else is
+// refused.
 func (m *model) externalURL(raw string) (string, bool) {
+	if !plainASCII(raw) {
+		return "", false
+	}
 	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
 		if m.xfer == nil || !halyard.ValidPath(raw) {
 			return "", false
 		}
-		return m.xfer.base.Scheme + "://" + m.xfer.base.Host + raw, true
+		u := m.xfer.base.Scheme + "://" + m.xfer.base.Host + raw
+		return u, plainASCII(u)
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return "", false
 	}
-	for _, r := range raw {
-		if r <= ' ' || r == 0x7f {
-			return "", false
+	s := u.String()
+	return s, plainASCII(s)
+}
+
+// plainASCII reports whether s is 1 to maxURL bytes of printable ASCII
+// other than space and the double quote.
+func plainASCII(s string) bool {
+	if s == "" || len(s) > maxURL {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c <= ' ' || c >= 0x7f || c == '"' {
+			return false
 		}
 	}
-	return u.String(), true
+	return true
 }
 
 // openURL shows the full address and asks before it opens it in the
@@ -78,9 +99,10 @@ func (m *model) openURL(raw string) tea.Cmd {
 		m.setError("The app does not open this address.")
 		return nil
 	}
-	mn := &menu{title: "Open in the browser?", items: []menuItem{
+	// The whole address is shown, wrapped; externalURL bounds its length.
+	mn := &menu{title: "Open in the browser?", body: u, items: []menuItem{
 		{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
-		{label: "Open " + Line(clip(u, 1024)), run: func(m *model) tea.Cmd {
+		{label: "Open", run: func(m *model) tea.Cmd {
 			if err := openBrowser(u); err != nil {
 				m.setError("Could not start the browser.")
 			} else {

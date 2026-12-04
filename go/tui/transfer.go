@@ -11,16 +11,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 )
 
-// Limits on files the app moves.
-const (
-	maxUpload   = 64 << 20
-	maxDownload = 1 << 30
+// Limits on files the app moves. Variables so tests can lower them.
+var (
+	maxUpload   int64 = 64 << 20
+	maxDownload int64 = 1 << 30
+	// downloadIdle ends a download that receives no bytes for this long.
+	downloadIdle = time.Minute
 )
 
 var (
@@ -28,6 +31,7 @@ var (
 	errTooLarge = errors.New("tui: file too large")
 	errExists   = errors.New("tui: file exists")
 	errBadPath  = errors.New("tui: bad path")
+	errStalled  = errors.New("tui: download stalled")
 )
 
 // transfer uploads (spec 11.1) and downloads files with the user's
@@ -107,12 +111,19 @@ func (t *transfer) upload(ctx context.Context, c *client.Client, path string) (s
 // download saves the file at path, under the server base, to dst. It never
 // overwrites a file.
 func (t *transfer) download(ctx context.Context, path, dst string) (int64, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	idle := time.AfterFunc(downloadIdle, func() { cancel(errStalled) })
+	defer idle.Stop()
 	req, err := t.request(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return 0, err
 	}
 	res, err := t.hc.Do(req)
 	if err != nil {
+		if errors.Is(context.Cause(ctx), errStalled) {
+			err = errStalled
+		}
 		return 0, err
 	}
 	defer res.Body.Close()
@@ -126,7 +137,7 @@ func (t *transfer) download(ctx context.Context, path, dst string) (int64, error
 		}
 		return 0, err
 	}
-	n, err := io.Copy(f, io.LimitReader(res.Body, maxDownload+1))
+	n, err := io.Copy(f, io.LimitReader(idleReader{res.Body, idle}, maxDownload+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -135,9 +146,26 @@ func (t *transfer) download(ctx context.Context, path, dst string) (int64, error
 	}
 	if err != nil {
 		os.Remove(dst)
+		if errors.Is(context.Cause(ctx), errStalled) {
+			err = errStalled
+		}
 		return 0, err
 	}
 	return n, nil
+}
+
+// idleReader restarts the idle timer whenever bytes arrive.
+type idleReader struct {
+	r     io.Reader
+	timer *time.Timer
+}
+
+func (r idleReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if n > 0 {
+		r.timer.Reset(downloadIdle)
+	}
+	return n, err
 }
 
 // safeName makes a server's suggested file name safe as a local name.
@@ -203,6 +231,8 @@ func transferText(err error) string {
 		return "No such file."
 	case errors.Is(err, os.ErrPermission):
 		return "No permission for that file."
+	case errors.Is(err, errStalled):
+		return "The download stopped: no data for a minute."
 	case errors.Is(err, errBadPath):
 		return "The server sent a path the app cannot open."
 	}
