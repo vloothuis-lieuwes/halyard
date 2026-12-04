@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -414,5 +416,166 @@ func TestCheckBulkTime(t *testing.T) {
 	}
 	if d := time.Since(start); d > 50*time.Millisecond {
 		t.Errorf("Check of %d subjects took %v", halyard.MaxSubjects, d)
+	}
+}
+
+// noAuth takes uploads without UploadAuthorizer.
+type noAuth struct{ sideProvider }
+
+func (noAuth) AuthorizeUpload() {} // a different signature: not an UploadAuthorizer
+
+func TestUploaderNeedsAuthorizer(t *testing.T) {
+	if _, err := Handler(noAuth{}, Options{}); err == nil || !strings.Contains(err.Error(), "UploadAuthorizer") {
+		t.Errorf("Handler: %v", err)
+	}
+}
+
+func TestUploadTokensNeedOwner(t *testing.T) {
+	tk := &UploadTokens[int]{}
+	if id, err := tk.Store("", 1); !errors.Is(err, ErrForbidden) || id != "" {
+		t.Errorf("Store with no owner: %q %v", id, err)
+	}
+	if err := tk.Room(""); !errors.Is(err, ErrForbidden) {
+		t.Errorf("Room with no owner: %v", err)
+	}
+	id, _ := tk.Store("ann", 1)
+	if _, ok := tk.Take("", id); ok {
+		t.Error("Take with no owner")
+	}
+	if _, ok := tk.Take("ann", id); !ok {
+		t.Error("a take with no owner used up the id")
+	}
+}
+
+func TestUploadNoOwnerForbidden(t *testing.T) {
+	p := newRef()
+	req := uploadRequest(t, "a.txt", "x")
+	req.Header.Del("Authorization")
+	if w := serve(t, p, Options{}, req); w.Code != 403 {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// endless is a body that never ends; it counts what was read.
+type endless struct{ n int64 }
+
+func (e *endless) Read(b []byte) (int, error) {
+	for i := range b {
+		b[i] = 'x'
+	}
+	e.n += int64(len(b))
+	return len(b), nil
+}
+
+func (*endless) Close() error { return nil }
+
+func TestUploadChunkedCutOff(t *testing.T) {
+	p := newRef()
+	const max = 10
+	req := uploadRequest(t, "a.txt", "x")
+	head := "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\n"
+	body := &endless{}
+	req.Body = io.NopCloser(io.MultiReader(strings.NewReader(head), body))
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=B")
+	req.ContentLength = -1
+	w := serve(t, p, Options{MaxUpload: max}, req)
+	if w.Code != 413 {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if limit := int64(max + uploadMemory + 64<<10); body.n > limit {
+		t.Errorf("read %d bytes, limit %d", body.n, limit)
+	}
+	if *p.calls != 0 {
+		t.Error("Upload was called")
+	}
+}
+
+func multipartBody(t *testing.T, parts []struct{ field, file, body string }) (*http.Request, int) {
+	t.Helper()
+	var buf strings.Builder
+	for _, p := range parts {
+		buf.WriteString("--B\r\nContent-Disposition: form-data; name=\"" + p.field + "\"")
+		if p.file != "" {
+			buf.WriteString("; filename=\"" + p.file + "\"")
+		}
+		buf.WriteString("\r\n\r\n" + p.body + "\r\n")
+	}
+	buf.WriteString("--B--\r\n")
+	req := httptest.NewRequest("POST", "/upload", strings.NewReader(buf.String()))
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=B")
+	req.Header.Set(halyard.UploadHeader, "1")
+	req.Header.Set("Authorization", "Bearer ann")
+	return req, buf.Len()
+}
+
+type part = struct{ field, file, body string }
+
+func TestUploadOneFilePartOnly(t *testing.T) {
+	cases := map[string][]part{
+		"a part after the file": {{"file", "a.txt", "x"}, {"note", "", "y"}},
+		"a second file":         {{"file", "a.txt", "x"}, {"file", "b.txt", "y"}},
+		"a part before":         {{"note", "", "y"}, {"file", "a.txt", "x"}},
+		"file without a name":   {{"file", "", "x"}},
+	}
+	for name, parts := range cases {
+		p := newRef()
+		req, _ := multipartBody(t, parts)
+		if w := serve(t, p, Options{}, req); w.Code != 400 || *p.calls != 0 {
+			t.Errorf("%s: %d %s, %d calls", name, w.Code, w.Body, *p.calls)
+		}
+	}
+	p := newRef()
+	req, _ := multipartBody(t, []part{{"file", "a.txt", "hello"}})
+	if w := serve(t, p, Options{}, req); w.Code != 200 {
+		t.Errorf("one file part: %d %s", w.Code, w.Body)
+	}
+}
+
+// TestUploadManyTinyParts sends about MaxUpload bytes as thousands of tiny
+// parts, after or instead of the file part. The handler stops at the
+// second part: time, memory and temporary files stay small.
+func TestUploadManyTinyParts(t *testing.T) {
+	const max = 1 << 20
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	tiny := make([]part, 0, 20000)
+	for len(tiny) < 20000 {
+		tiny = append(tiny, part{"n", "", "y"})
+	}
+	for name, parts := range map[string][]part{
+		"file first": append([]part{{"file", "a.txt", "x"}}, tiny...),
+		"file last":  append(append([]part{}, tiny...), part{"file", "a.txt", "x"}),
+		"many files": func() []part {
+			out := make([]part, 14000)
+			for i := range out {
+				out[i] = part{"file", "f", "y"}
+			}
+			return out
+		}(),
+	} {
+		p := newRef()
+		req, n := multipartBody(t, parts)
+		if n < max/2 || n > max {
+			t.Fatalf("%s: body of %d bytes", name, n)
+		}
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		start := time.Now()
+		w := serve(t, p, Options{MaxUpload: max}, req)
+		d := time.Since(start)
+		runtime.ReadMemStats(&after)
+		if w.Code != 400 || *p.calls != 0 {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+		if d > 200*time.Millisecond {
+			t.Errorf("%s: took %v", name, d)
+		}
+		if alloc := after.TotalAlloc - before.TotalAlloc; alloc > 2*max {
+			t.Errorf("%s: allocated %d bytes", name, alloc)
+		}
+		if left, _ := os.ReadDir(tmp); len(left) != 0 {
+			t.Errorf("%s: %d temporary files left", name, len(left))
+		}
 	}
 }

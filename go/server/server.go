@@ -132,9 +132,9 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
 	if up, ok := p.(Uploader); ok {
-		auth, _ := p.(UploadAuthorizer)
-		if auth == nil {
-			o.Logger.Warn("halyard server: the Uploader has no AuthorizeUpload, so uploads are read before they are authorized")
+		auth, ok := p.(UploadAuthorizer)
+		if !ok {
+			return nil, errors.New("halyard server: an Uploader must implement UploadAuthorizer (spec 11.1)")
 		}
 		mux.Handle("POST /upload", &uploadHandler{up: up, auth: auth, max: o.MaxUpload, log: o.Logger})
 	}

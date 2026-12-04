@@ -6,9 +6,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"mime"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -31,11 +33,13 @@ var ErrUploadRefused = errors.New("halyard: upload refused")
 var ErrTooManyUploads = errors.New("halyard: too many pending uploads")
 
 // Uploader is an optional Provider extension that takes files for file
-// inputs (spec 6.5.2, 11.1). With it, the handler serves POST /upload: it
-// checks the Halyard-Upload header, the media type, the Content-Length and
-// Options.MaxUpload, calls AuthorizeUpload when the Uploader is also an
-// UploadAuthorizer, and only then reads the body and calls Upload with the
-// part named "file".
+// inputs (spec 6.5.2, 11.1). A Provider that implements it must also
+// implement UploadAuthorizer; Handler returns an error otherwise. The
+// handler serves POST /upload: it checks the Halyard-Upload header, the
+// media type and the Content-Length, calls AuthorizeUpload, and only then
+// reads the body. The body must hold exactly one part, the file part
+// "file"; it is streamed to a temporary file, cut off at
+// Options.MaxUpload, and passed to Upload.
 type Uploader interface {
 	// Upload stores one file for the user of the request in ctx and
 	// returns its upload id. The id must be random with at least 128 bits
@@ -48,13 +52,12 @@ type Uploader interface {
 	Upload(ctx context.Context, name, contentType string, body io.Reader, size int64) (id string, err error)
 }
 
-// UploadAuthorizer is an optional Uploader extension. The handler calls
-// AuthorizeUpload before it reads any of the request body, so a user who
-// may not upload cannot make the server parse and store a large body
-// (spec 11.1, 15). r is the request; do not read its body. Return
-// ErrForbidden (403) or ErrTooManyUploads (429) to refuse, for example
-// after UploadTokens.Room. An Uploader without it is authorized only in
-// Upload, after the body is read; Handler logs a warning for it.
+// UploadAuthorizer authorizes an upload before any of the request body is
+// read, so a user who may not upload cannot make the server read, parse
+// or store a body (spec 11.1, 15). Every Uploader must implement it. r is
+// the request; do not read its body. Return nil to go on, ErrForbidden
+// (403) or ErrTooManyUploads (429) to refuse, for example after
+// UploadTokens.Room. Any other error answers 500 and is logged.
 type UploadAuthorizer interface {
 	AuthorizeUpload(ctx context.Context, r *http.Request) error
 }
@@ -66,6 +69,8 @@ type uploadHandler struct {
 	log  *slog.Logger
 }
 
+// uploadMemory is the room for multipart framing and headers on top of
+// the file size limit.
 const uploadMemory = 1 << 20
 
 // uploadHeaderOK reports whether the request carries exactly one
@@ -108,40 +113,35 @@ func (u *uploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(ErrTooLarge)
 		return
 	}
-	if u.auth != nil {
-		if err := u.auth.AuthorizeUpload(r.Context(), r); err != nil {
-			refuse(err)
-			return
-		}
+	if err := u.auth.AuthorizeUpload(r.Context(), r); err != nil {
+		refuse(err)
+		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, u.max+uploadMemory)
-	if err := r.ParseMultipartForm(uploadMemory); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			refuse(ErrTooLarge)
-			return
-		}
-		bad(http.StatusBadRequest, halyard.CodeInvalid, "Malformed upload.")
-		return
+	f, name, ctype, size, err := u.readFile(r)
+	if f != nil {
+		defer func() {
+			_ = f.Close()
+			_ = os.Remove(f.Name())
+		}()
 	}
-	defer func() { _ = r.MultipartForm.RemoveAll() }()
-	files := r.MultipartForm.File[halyard.UploadPart]
-	if len(files) == 0 {
-		bad(http.StatusBadRequest, halyard.CodeInvalid, "Upload needs a file part.")
-		return
-	}
-	fh := files[0]
-	if fh.Size > u.max {
-		refuse(ErrTooLarge)
-		return
-	}
-	f, err := fh.Open()
 	if err != nil {
-		bad(http.StatusBadRequest, halyard.CodeInvalid, "Malformed upload.")
+		var tooBig *http.MaxBytesError
+		var bu badUpload
+		var fsErr *fs.PathError
+		switch {
+		case errors.As(err, &tooBig) || errors.Is(err, ErrTooLarge):
+			refuse(ErrTooLarge)
+		case errors.As(err, &bu):
+			u.refuseBad(w, string(bu))
+		case errors.As(err, &fsErr):
+			refuse(err)
+		default:
+			u.refuseBad(w, "Malformed upload.")
+		}
 		return
 	}
-	defer f.Close()
-	id, err := u.up.Upload(r.Context(), fh.Filename, fh.Header.Get("Content-Type"), f, fh.Size)
+	id, err := u.up.Upload(r.Context(), name, ctype, f, size)
 	switch {
 	case err != nil:
 		refuse(err)
@@ -150,6 +150,58 @@ func (u *uploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, halyard.Upload{ID: id})
 	}
+}
+
+type badUpload string
+
+func (b badUpload) Error() string { return string(b) }
+
+func (u *uploadHandler) refuseBad(w http.ResponseWriter, detail string) {
+	writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: detail})
+}
+
+// readFile streams the body: the first part must be the file part, and no
+// part may follow it (spec 11.1). The file goes to a temporary file, cut
+// off at u.max, which the caller closes and removes. Nothing else is
+// buffered, so a body of many small parts costs one part's headers.
+func (u *uploadHandler) readFile(r *http.Request) (f *os.File, name, ctype string, size int64, err error) {
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, "", "", 0, badUpload("Malformed upload.")
+	}
+	part, err := mr.NextPart()
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, "", "", 0, badUpload("Upload needs a file part.")
+		}
+		return nil, "", "", 0, err
+	}
+	if part.FormName() != halyard.UploadPart || part.FileName() == "" {
+		return nil, "", "", 0, badUpload("Upload needs a file part.")
+	}
+	name, ctype = part.FileName(), part.Header.Get("Content-Type")
+	f, err = os.CreateTemp("", "halyard-upload-*")
+	if err != nil {
+		return nil, "", "", 0, err
+	}
+	size, err = io.Copy(f, io.LimitReader(part, u.max+1))
+	if err != nil {
+		return f, "", "", 0, err
+	}
+	if size > u.max {
+		return f, "", "", 0, ErrTooLarge
+	}
+	switch _, err = mr.NextPart(); {
+	case errors.Is(err, io.EOF):
+	case err == nil:
+		return f, "", "", 0, badUpload("Upload takes one file part only.")
+	default:
+		return f, "", "", 0, err
+	}
+	if _, err = f.Seek(0, io.SeekStart); err != nil {
+		return f, "", "", 0, err
+	}
+	return f, name, ctype, size, nil
 }
 
 // NewUploadID returns a random upload id with 128 bits from crypto/rand,
@@ -278,6 +330,9 @@ func (t *UploadTokens[V]) drop(id, owner string) {
 }
 
 func (t *UploadTokens[V]) room(owner string) error {
+	if owner == "" {
+		return ErrForbidden
+	}
 	perOwner, total := t.caps()
 	if len(t.m) >= total || t.owners[owner] >= perOwner {
 		return ErrTooManyUploads
@@ -295,7 +350,8 @@ func (t *UploadTokens[V]) expire(gone []uploadToken[V]) {
 }
 
 // Store keeps value for owner and returns a new upload id. It returns
-// ErrTooManyUploads when owner already holds PerOwner pending ids, or all
+// ErrForbidden for an empty owner, so an anonymous request cannot share
+// ids with another one. It returns ErrTooManyUploads when owner already holds PerOwner pending ids, or all
 // owners together hold Total. It also drops expired ids.
 func (t *UploadTokens[V]) Store(owner string, value V) (string, error) {
 	t.mu.Lock()
@@ -326,7 +382,8 @@ func (t *UploadTokens[V]) Put(owner string, value V) string {
 	return id
 }
 
-// Room returns ErrTooManyUploads when Store would refuse owner now. Call
+// Room returns ErrForbidden for an empty owner, and ErrTooManyUploads
+// when Store would refuse owner now. Call
 // it from UploadAuthorizer.AuthorizeUpload to refuse before the body is
 // read. Another request can still fill the room before Store.
 func (t *UploadTokens[V]) Room(owner string) error {
@@ -363,14 +420,15 @@ func (t *UploadTokens[V]) Run(ctx context.Context, every time.Duration) {
 }
 
 // Take returns the value of id and removes it, when id exists, has not
-// expired and belongs to owner. Otherwise it returns false and keeps id,
-// so another user cannot use up someone else's upload. Refuse all three
-// cases with the same problem (spec 11.1); Claim does that.
+// expired and belongs to owner, which is not empty. Otherwise it returns
+// false and keeps id, so another user cannot use up someone else's
+// upload. Refuse all these cases with the same problem (spec 11.1); Claim
+// does that.
 func (t *UploadTokens[V]) Take(owner, id string) (V, bool) {
 	t.mu.Lock()
 	gone := t.sweep(t.clock())
 	e, ok := t.m[id]
-	ok = ok && e.owner == owner
+	ok = ok && owner != "" && e.owner == owner
 	if ok {
 		t.drop(id, owner)
 	}
