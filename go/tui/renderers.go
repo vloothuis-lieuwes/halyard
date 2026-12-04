@@ -46,6 +46,7 @@ type Renderers struct {
 	blocks    map[string]blockView
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
+	lenses    map[string]lensReg
 	log       *slog.Logger
 }
 
@@ -55,6 +56,7 @@ func NewRenderers() *Renderers {
 		blocks: map[string]blockView{},
 		markup: map[string]func(MarkupItem) string{},
 		links:  map[string]func(LinkItem) string{},
+		lenses: map[string]lensReg{},
 		log:    slog.New(slog.DiscardHandler),
 	}
 	r.cat = manifest.MustCatalog()
@@ -112,16 +114,21 @@ func (r *Renderers) Remove(name string) {
 	delete(r.blocks, n)
 	delete(r.markup, n)
 	delete(r.links, n)
+	delete(r.lenses, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Caps returns the registered types, plus [halyard.EditCap]: the session
-// applies edit frames.
+// Caps returns the registered types and lenses, plus [halyard.EditCap]
+// (the session applies edit frames), and the core features the app
+// supports: side pages, bulk actions and uploads.
 func (r *Renderers) Caps() manifest.Caps {
-	names := []string{halyard.EditCap}
+	names := []string{halyard.EditCap, halyard.SideCap, halyard.ManyCap, halyard.UploadCap}
+	for n := range r.lenses {
+		names = append(names, n)
+	}
 	for n := range r.blocks {
 		names = append(names, n)
 	}
