@@ -44,7 +44,10 @@ defmodule Halyard.CoreTest do
     for kind <- ["submit", "open"] do
       action = %Action{id: "a", kind: kind, label: "Open", submit_label: "Apply"}
       assert JSON.decode!(Halyard.encode!(action))["submitLabel"] == "Apply"
-      assert {:ok, %Action{submit_label: "Apply"}} = Halyard.decode(Action, Halyard.encode!(action))
+
+      assert {:ok, %Action{submit_label: "Apply"}} =
+               Halyard.decode(Action, Halyard.encode!(action))
+
       refute Map.has_key?(Action.to_map(%{action | submit_label: ""}), "submitLabel")
       assert {:ok, %Action{submit_label: ""}} = Action.from_map(%{"id" => "a"})
     end
