@@ -38,6 +38,8 @@ list or map equals an empty one.
 | `display` | `page`, `pending` (submits) | The page shown with the pending changes applied in order. |
 | `sse` | `chunks` (strings) | The frames parsed from the stream text. |
 | `pair` | `page`, `new`, `same` (`true`: two states of one page) | The pairs of old id and new id by match key and, for one page, by id (spec 4.5): new blocks first, in block order, then markup. Empty for an invalid page. |
+| `sse_bytes` | `chunks_b64` (base64 strings) | As `sse`, with each chunk given as bytes. A chunk may end inside a UTF-8 character, so a decoder must not decode text per chunk. |
+| `scale` | `gen`, `small`, `run`, `ratio` | See "Scale" below. |
 | `stream_status` | `status` (an HTTP status) | What the client does with the answer to a stream request (spec 11): `frames`, `static`, `gone` or `retry`. |
 | `decode` | `kind`, `type`, `props` | `{"ok", "value", "problems"}` (manifest.md 4), or `null` when no manifest has a type of that kind and name. |
 | `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
@@ -50,5 +52,44 @@ Some cases also carry `manifests`: manifests to use besides the baseline.
 The client knows exactly the baseline and these manifests. Ops `set`,
 `optimistic`, `display`, `decode`, `decor` and `fallback` use them; without
 `manifests` they use the baseline only.
+
+## Scale
+
+`scale.json` checks that work grows about linearly. A case names a
+generated input instead of holding it, so the file stays small. `gen` is
+the input to check; `small` is the same input at an eighth of the size.
+
+A runner builds `gen` and runs each task in `run` on it, and compares the
+result with `expect[task]`. It then times all tasks of the case on `gen`
+and on `small`, best of three runs each. When the case has `ratio`, the
+time on `gen` must be at most `ratio` times the time on `small`, unless the
+time on `gen` is under 200 ms. Linear work gives a ratio of about 8 and
+quadratic work about 64, so the check does not depend on the machine's
+speed. Measure in the same process, after one warm-up run of `small`. A
+runner may collect garbage before each timed run.
+
+Generators (`<i>` is a decimal number, and `n - 1` means the last index):
+
+| `kind` | Members | Input |
+|---|---|---|
+| `flat` | `n` | A page with `halyard` `"2.1"`, `path` `"/scale"`, `title` `"Scale"`, `position` `"1"`; `n` blocks `{"id": "b<i>", "type": "entry@1", "label": "Item <i>"}`; one markup entry `{"id": "s", "kind": "section@1", "label": "All", "start": "b0", "end": "b<n-1>"}`. |
+| `sections` | `s`, `k` | As `flat` with `s × k` blocks, and markup `{"id": "s<j>", "kind": "section@1", "label": "Section <j>", "start": "b<j×k>", "end": "b<j×k+k-1>"}` for each j below `s`. |
+| `deep` | `d` | As `flat` with one block `b0`, and markup `{"id": "m<j>", "kind": "section@1", "label": "Level <j>", "start": "b0", "end": "b0"}` for each j below `d`, with `"parent": "m<j-1>"` for j above 0. |
+| `actions` | `n` | `flat` with `n` = 1, and `n` page actions `{"id": "a<i>", "label": "Action <i>", "scope": {"level": "page"}, "submit": true}`. |
+| `stream` | `frames`, `chunk` | The text `event: frame\ndata: {"position": "<i>", "reload": true}\n\n` for each i below `frames`, joined, then cut into chunks of `chunk` bytes. |
+| `bigframe` | `n`, `chunk` | The text `event: frame\ndata: ` + the JSON of `{"position": "1", "page": P}` on one line, where P is `flat` with `n`, + `\n\n`, cut into chunks of `chunk` bytes. |
+| `query` | `pairs` | The path `/b?` + `a<i>=v<i>` for each i below `pairs`, joined with `&`. |
+
+Tasks:
+
+| Task | Does | `expect` |
+|---|---|---|
+| `validate` | Validates the page. | `null` |
+| `outline` | The outline text. | `{"sha256", "bytes"}` of its UTF-8 bytes. |
+| `diff_patch` | Copies the page with position `"2"` and the last block's label `"Changed"`, then computes the diff without `edit`. Applying the frame to the page must give the copy. | `{"kind", "blocks"}` as in `diff`. |
+| `diff_edit` | Copies the page with position `"2"`, the last block moved to the front of `blocks`, every markup that started at the old first block starting at the moved block, and every markup that ended at the moved block ending at the block before it. Computes the diff with `edit`. Applying the frame to the page must give the copy. | `{"kind"}` |
+| `apply_reverse` | Applies `{"position": "2", "base": "1", "edit": {"ops": [...]}}` with, for each i from 1 to `n - 1`, `{"op": "move", "id": "b<i>", "into": "s"}`. | `{"sha256", "bytes"}` of the result's outline. |
+| `sse` | Parses the stream text. | `{"count", "last"}`: the number of frames and the last frame's position. |
+| `parse_query` | `parse_query` on the path. | `{"count", "last"}`: the number of pairs and the last pair. |
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

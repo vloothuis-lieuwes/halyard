@@ -206,6 +206,26 @@ echo of the value. It also checks the caps limits, 404 for an unknown page,
 first frame. `-path` picks the page to test; the default is the shell's
 home. `-token` sends a bearer token.
 
+It also sends hostile input and checks that the server stays correct and
+up: paths over 2048 bytes (in bytes, not characters), submits of the wrong
+media type, malformed, truncated, deeply nested or 4 MiB submit bodies,
+garbage in query values, wrong methods and odd `stack` values. It checks
+that a stream works with gzip accepted, that caps do not change which blocks
+a user sees, that no other origin gets credentialed CORS access, and that a
+5xx answer shows no stack trace. Without `-fixture` it never stores data:
+every submit names an unknown action or does not parse.
+
+Each check gives `ok`, `warn`, `FAIL` or `skip`. `FAIL` is a broken MUST or
+a server fault (a 5xx for bad input, a hang). `warn` is a broken SHOULD or
+a production concern the spec does not fix, such as a missing
+`Cache-Control: no-store` or slow answers. Warnings fail the run only with
+`-strict`.
+
+`-load N` adds load checks: 32×N parallel page requests, 16×N parallel
+streams and 64×N streams dropped at once. A p95 latency over `-budget`
+(default 1 s) is a warning. Load checks are off by default, so a run
+against a shared server stays light.
+
 With `-fixture`, it also tests rules that need a cooperating server. The
 server then serves a fixture provider with these pages:
 
@@ -217,15 +237,26 @@ server then serves a fixture provider with these pages:
 | `/conform/race` | Every build has a new position, so the stream's rebuild after subscribing must send a second frame. |
 | `/conform/reload` | Every build asks for a reload. The stream sends a reload frame and closes. |
 | `/conform/gone` | Odd builds succeed; even builds answer `not_found`. The stream sends a page frame, then a gone frame, and closes. |
+| `/conform/echo` and below | A fixed page whose `path` is the path asked for, byte for byte. Its stream answers 204. |
+| `/conform/counter/<run>` | One counter per path. Block `n` (class `counter`, which lists `bump`) has field `count`, and `v.count` and the page position both equal the count as a decimal string, starting at `0`. Block `locked` has no class and the same token. Block action `bump` (submit, `touches: ["count"]`) adds one in the same step as it compares the preconditions. It refuses a missing precondition with `invalid` on `/fields/count`, a wrong or extra one with `stale` on `/fields/<field>`, and an unresolvable submit with `unknown_action`. A stored bump wakes the page's streams. |
+| `/conform/nav` | Like `live`, with page actions `finish` (submit; its outcome is stored with `to: /conform/live`, `intent: task`, `dismiss: true`), `close` (`dismiss: true`, no `to`) and `back` (`dismiss: true`, `until: /conform/live`). |
+| `/conform/big` | Position `1`. 10 000 `entry@1` blocks `b0`…`b9999` labelled `Item <i>` with text `Text <i>`, in 100 `section@1` markup entries `s0`…`s99` labelled `Section <j>`, each over 100 blocks. |
+| `/conform/weird` | Position `1`. One `entry@1` block per entry of `spec/conform/weird.json`, in that order, with that id, and the label as both `label` and text. |
+| `/conform/grow/<run>` | One page per path. Build n (1, 2, …) has position n, `5000 + n` `entry@1` blocks `g0`… labelled `Item <i>`, and one `section@1` entry `all` labelled `All` over all of them. |
+| `/conform/broken` | The build fails with an internal error whose text looks like a stack trace. Page and stream must not show it. |
 | anything else | `not_found`. |
 
-The stream must send a heartbeat within `-timeout` (default 5 seconds).
-The fixture providers are `go/cmd/halyard/conform_test.go` and
-`elixir/test/support/conform_fixture.ex`. To run the Elixir one:
+The runner picks a random `<run>`, so runs against one server do not
+share counters. The stream must send a heartbeat within `-timeout`
+(default 5 seconds); without one it warns. The fixture providers are
+`go/cmd/halyard/conform_test.go` and
+`elixir/test/support/conform_fixture.ex`. They are test code: serve them on
+loopback only, because the echo and grow pages take any path. To run the
+Elixir one:
 
 ```bash
 cd elixir && MIX_ENV=test mix run test/conform/server.exs
-cd go && go run ./cmd/halyard conform -fixture http://127.0.0.1:4100
+cd go && go run ./cmd/halyard conform -fixture -load 1 http://127.0.0.1:4100
 ```
 
 ## Client scenarios

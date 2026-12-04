@@ -1362,6 +1362,161 @@ def order_vectors():
         r("a gone frame keeps the recorded token", [ans(stored({"position": "p2", "gone": {"code": "not_found"}}))], rec),
         r("no preconditions stay none", [ans(stored(patch(blk(priority="t2"))))], {}, submit=sub()),
     ]})
+def robust_vectors():
+    """Edge cases across ops: odd text, stream framing, frame and edit limits."""
+    import base64
+    cases = []
+    # Outline: text is drawn as sent.
+    odd = page("/odd", [
+        card("emoji", "\U0001F469\U0001F3FD\u200D\U0001F4BB done"),
+        card("rtl", "\u05e9\u05dc\u05d5\u05dd \u0645\u0631\u062d\u0628\u0627"),
+        card("combining", "e\u0301 a\u0308"),
+        card("invisible", "a\u200bb\ufeffc"),
+        card("script", "</script><b>x</b>"),
+        {"id": "empty", "type": "entry@1", "label": ""},
+    ], [lane("s", "\u00c9t\u00e9 \U0001F31E", "emoji", "empty")])
+    cases.append({"name": "outline keeps odd text as sent", "op": "outline", "page": odd, "expect": (
+        "# \u00c9t\u00e9 \U0001F31E\n"
+        "  - \U0001F469\U0001F3FD\u200D\U0001F4BB done\n"
+        "  - \u05e9\u05dc\u05d5\u05dd \u0645\u0631\u062d\u0628\u0627\n"
+        "  - e\u0301 a\u0308\n"
+        "  - a\u200bb\ufeffc\n"
+        "  - </script><b>x</b>\n"
+        "  - empty\n")})
+    nested = page("/nested", [card("A", "Alpha")], [
+        {"id": "m%d" % i, "kind": "section@1", "label": "L%d" % i, "start": "A", "end": "A",
+         **({"parent": "m%d" % (i - 1)} if i else {})} for i in range(6)])
+    cases.append({"name": "outline of deep nesting", "op": "outline", "page": nested, "expect":
+                  "".join("  " * i + "# L%d\n" % i for i in range(6)) + "  " * 6 + "- Alpha\n"})
+
+    # Stream framing (spec 11).
+    f1 = {"position": "p2", "reload": True}
+    j1 = json.dumps(f1)
+    ev = "event: frame\ndata: " + j1 + "\n\n"
+    sse = lambda name, chunks, expect: cases.append({"name": "sse: " + name, "op": "sse", "chunks": chunks, "expect": expect})
+    sse("one character per chunk", list(": hb\n\n" + ev), [f1])
+    sse("a line without a colon is a field with an empty value", ["event: frame\ndata: " + j1 + "\ndata\n\n"], [f1])
+    sse("event names are case-sensitive", ["event: Frame\ndata: " + j1 + "\n\n"], [])
+    sse("trailing white space is part of the event name", ["event: frame \ndata: " + j1 + "\n\n"], [])
+    sse("only one leading space is removed", ["event: frame\ndata:  " + j1 + "\n\n"], [f1])
+    sse("a comment that looks like a field", [": event: frame\n: data: " + j1 + "\n\n"], [])
+    sse("an event with only empty data is ignored", ["event: frame\ndata:\n\n"], [])
+    sse("the event name does not carry over", ["event: frame\ndata: " + j1 + "\n\ndata: " + j1 + "\n\n"], [f1])
+    sse("data before the event name", ["data: " + j1 + "\nevent: frame\n\n"], [f1])
+    sse("a field name with a space is unknown", ["event: frame\ndata : x\ndata: " + j1 + "\n\n"], [f1])
+    sse("blank lines between events", ["\n\n\r\n\r" + ev + "\n\n"], [f1])
+
+    f3 = {"position": "\u00e9\U0001F469\U0001F3FD\u200D\U0001F4BB", "reload": True}
+    raw = ("event: frame\ndata: " + json.dumps(f3, ensure_ascii=False) + "\n\n").encode("utf-8")
+    at = raw.index("\u00e9".encode("utf-8")) + 1
+    emoji = raw.index("\U0001F469".encode("utf-8")) + 2
+    parts = [raw[:at], raw[at:emoji], raw[emoji:emoji + 1], raw[emoji + 1:]]
+    cases.append({"name": "sse: UTF-8 characters split across chunks", "op": "sse_bytes",
+                  "chunks_b64": [base64.b64encode(x).decode() for x in parts], "expect": [f3]})
+    crlf = ("event: frame\r\ndata: " + j1 + "\r\n\r\n").encode()
+    cases.append({"name": "sse: bytes split between CR and LF", "op": "sse_bytes",
+                  "chunks_b64": [base64.b64encode(x).decode() for x in (crlf[:13], crlf[13:-1], crlf[-1:])], "expect": [f1]})
+
+    # Frames (spec 9, 9.1).
+    two = page("/two", [card("A", "Alpha"), card("B", "Beta")], [])
+    after = lambda blocks, position="p2": dict(copy.deepcopy(two), blocks=blocks, position=position)
+    fr = lambda name, frame, expect, pg=two: cases.append({"name": "apply_frame: " + name, "op": "apply_frame", "page": pg, "frame": frame, "expect": expect})
+    fr("unknown members of a frame and a patch are ignored",
+       {"position": "p2", "base": "p1", "halyard-future": {"x": 1},
+        "patch": {"blocks": [card("A", "Alpha 2")], "halyard-future": [1]}},
+       after([card("A", "Alpha 2"), card("B", "Beta")]))
+    fr("an empty patch moves the position", {"position": "p2", "base": "p1", "patch": {}}, after(two["blocks"]))
+    fr("a patch with no base reloads", {"position": "p2", "patch": {}}, "reload")
+    edit = lambda *ops: {"position": "p2", "base": "p1", "edit": {"ops": list(ops)}}
+    first = {"op": "move", "id": "A"}
+    behind = {"op": "move", "id": "A", "after": "B"}
+    fr("an edit inserts at the root first", edit({"op": "insert", "block": card("Z", "Zed")}),
+       after([card("Z", "Zed"), card("A", "Alpha"), card("B", "Beta")]))
+    fr("an edit removes and inserts the same id",
+       edit({"op": "remove", "id": "A"}, {"op": "insert", "block": card("A", "Alpha 2"), "after": "B"}),
+       after([card("B", "Beta"), card("A", "Alpha 2")]))
+    fr("an edit moving into the root with an empty into", edit({"op": "move", "id": "B", "into": "", "after": ""}),
+       after([card("B", "Beta"), card("A", "Alpha")]))
+    # The limit is blocks plus markup plus 64: here 66 ops.
+    at_limit = [behind, first] * 32 + [behind, behind]
+    fr("an edit with exactly the op limit applies", edit(*at_limit), after([card("B", "Beta"), card("A", "Alpha")]))
+    fr("an edit one op over the limit reloads", edit(*(at_limit + [first])), "reload")
+    fr("an edit with an empty op list moves the position", edit(), after(two["blocks"]))
+    fr("an edit op that is not an object reloads", edit("move"), "reload")
+
+    write("robust", {"name": "robust", "description": "Edge cases across ops: odd text, stream framing, frame and edit limits.", "cases": cases})
+
+
+def scale_outline(gen):
+    """The outline of a scale page, from its pattern (spec/vectors/README.md)."""
+    k = gen["kind"]
+    if k == "flat":
+        return "# All\n" + "".join("  - Item %d\n" % i for i in range(gen["n"]))
+    if k == "sections":
+        out = []
+        for j in range(gen["s"]):
+            out.append("# Section %d\n" % j)
+            out += ["  - Item %d\n" % i for i in range(j * gen["k"], (j + 1) * gen["k"])]
+        return "".join(out)
+    if k == "deep":
+        return "".join("  " * j + "# Level %d\n" % j for j in range(gen["d"])) + "  " * gen["d"] + "- Item 0\n"
+    if k == "actions":
+        return "# All\n  - Item 0\n"
+    raise ValueError(k)
+
+
+def digest(text):
+    import hashlib
+    b = text.encode("utf-8")
+    return {"sha256": hashlib.sha256(b).hexdigest(), "bytes": len(b)}
+
+
+def scale_vectors():
+    cases = []
+
+    def case(name, gen, small, run, expect, ratio=32):
+        c = {"name": name, "op": "scale", "gen": gen, "small": small, "run": run, "expect": expect}
+        if ratio:
+            c["ratio"] = ratio
+        cases.append(c)
+
+    n = 40000
+    flat = {"kind": "flat", "n": n}
+    case("one section of 40000 entries", flat, {"kind": "flat", "n": n // 8},
+         ["validate", "outline", "diff_patch", "diff_edit"],
+         {"validate": None, "outline": digest(scale_outline(flat)),
+          "diff_patch": {"kind": "patch", "blocks": ["b%d" % (n - 1)]}, "diff_edit": {"kind": "edit"}})
+    # Spec 9.1 lets one op cost a walk of the tree, so an edit with many ops
+    # may take O(ops x page): no ratio.
+    rev = "# All\n" + "".join("  - Item %d\n" % i for i in reversed(range(5000)))
+    case("an edit of 4999 moves", {"kind": "flat", "n": 5000}, {"kind": "flat", "n": 625}, ["apply_reverse"],
+         {"apply_reverse": digest(rev)}, ratio=None)
+    secs = {"kind": "sections", "s": 400, "k": 100}
+    case("400 sections of 100 entries", secs, {"kind": "sections", "s": 50, "k": 100},
+         ["validate", "outline", "diff_patch", "diff_edit"],
+         {"validate": None, "outline": digest(scale_outline(secs)),
+          "diff_patch": {"kind": "patch", "blocks": ["b39999"]}, "diff_edit": {"kind": "edit"}})
+    sib = {"kind": "sections", "s": 20000, "k": 2}
+    case("20000 sibling sections", sib, {"kind": "sections", "s": 2500, "k": 2},
+         ["validate", "outline"], {"validate": None, "outline": digest(scale_outline(sib))})
+    # Core sets no depth limit; Swift refuses more than 64 levels (spec gap,
+    # spec/design/conformance.md section 8), so stay under it.
+    deep = {"kind": "deep", "d": 60}
+    case("60 nested sections", deep, {"kind": "deep", "d": 8}, ["validate", "outline"],
+         {"validate": None, "outline": digest(scale_outline(deep))}, ratio=None)
+    acts = {"kind": "actions", "n": 20000}
+    case("20000 page actions", acts, {"kind": "actions", "n": 2500}, ["validate", "outline"],
+         {"validate": None, "outline": digest(scale_outline(acts))})
+    stream = {"kind": "stream", "frames": 20000, "chunk": 7}
+    case("20000 frames in chunks of 7 bytes", stream, {"kind": "stream", "frames": 2500, "chunk": 7}, ["sse"],
+         {"sse": {"count": 20000, "last": "19999"}})
+    big = {"kind": "bigframe", "n": n, "chunk": 65536}
+    case("one page frame of 40000 entries", big, {"kind": "bigframe", "n": n // 8, "chunk": 65536}, ["sse"],
+         {"sse": {"count": 1, "last": "1"}})
+    q = {"kind": "query", "pairs": 50000}
+    case("a query of 50000 pairs", q, {"kind": "query", "pairs": 50000 // 8}, ["parse_query"],
+         {"parse_query": {"count": 50000, "last": ["a49999", "v49999"]}})
+    write("scale", {"name": "scale", "description": "Large generated inputs, with a check that work grows about linearly. See README.", "cases": cases})
 
 
 def pair_vectors():
@@ -1447,4 +1602,6 @@ if __name__ == "__main__":
     optimistic_vectors()
     order_vectors()
     pair_vectors()
+    robust_vectors()
+    scale_vectors()
     print("wrote", sorted(os.listdir(OUT)))

@@ -81,7 +81,18 @@ defmodule Halyard.Tree do
       end)
 
     ranges = Enum.reduce(p.markup, %{}, &range(&1, &2, block_at))
-    {:ok, %{p: p, block_at: block_at, markup: markup, ranges: ranges}}
+
+    {:ok,
+     %{
+       p: p,
+       block_at: block_at,
+       markup: markup,
+       ranges: ranges,
+       # Indexed once, so building a node does not scan every block or
+       # every markup entry.
+       blocks: List.to_tuple(p.blocks),
+       children: Enum.group_by(p.markup, & &1.parent)
+     }}
   end
 
   defp range(m, ranges, block_at) do
@@ -150,11 +161,8 @@ defmodule Halyard.Tree do
 
   defp children_of(r, id, {lo, hi}) do
     {ranged, empty} =
-      Enum.reduce(r.p.markup, {[], []}, fn m, {ranged, empty} ->
+      Enum.reduce(Map.get(r.children, id, []), {[], []}, fn m, {ranged, empty} ->
         cond do
-          m.parent != id ->
-            {ranged, empty}
-
           Markup.empty?(m) ->
             if m.at != "" do
               at = r.block_at[m.at]
@@ -190,20 +198,28 @@ defmodule Halyard.Tree do
 
   defp items(r, [], b, hi, acc), do: items(r, [], b + 1, hi, [block_item(r, b) | acc])
 
-  defp block_item(r, b), do: {%Node{block: Enum.at(r.p.blocks, b)}, b, b}
+  defp block_item(r, b), do: {%Node{block: elem(r.blocks, b)}, b, b}
+
+  defp place_empty(_r, [], _items), do: {%{}, []}
 
   defp place_empty(r, empty, items) do
     last = length(items) - 1
 
-    Enum.reduce(empty, {%{}, []}, fn m, {before, tail} ->
-      if m.at == "" do
-        {before, tail ++ [m]}
-      else
-        at = r.block_at[m.at]
-        idx = Enum.find_index(items, fn {_, first, l} -> at >= first and at <= l end) || last
-        {Map.update(before, idx, [m], &(&1 ++ [m])), tail}
-      end
-    end)
+    # The index of the item holding each block index.
+    item_at =
+      for {{_, first, l}, i} <- Enum.with_index(items), b <- first..l//1, into: %{}, do: {b, i}
+
+    {before, tail} =
+      Enum.reduce(empty, {%{}, []}, fn m, {before, tail} ->
+        if m.at == "" do
+          {before, [m | tail]}
+        else
+          idx = Map.get(item_at, r.block_at[m.at], last)
+          {Map.update(before, idx, [m], &[m | &1]), tail}
+        end
+      end)
+
+    {Map.new(before, fn {i, ms} -> {i, Enum.reverse(ms)} end), Enum.reverse(tail)}
   end
 
   @doc "Turns a tree back into blocks and markup (spec 4.4). Markup parents are taken from the tree."

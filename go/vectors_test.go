@@ -1,6 +1,7 @@
 package halyard
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -56,6 +57,11 @@ type vectorCase struct {
 	Source    string            `json:"source"`
 	Text      string            `json:"text"`
 	Strict    bool              `json:"strict"`
+	ChunksB64 []string          `json:"chunks_b64"`
+	Gen       scaleGen          `json:"gen"`
+	Small     scaleGen          `json:"small"`
+	Run       []string          `json:"run"`
+	Ratio     float64           `json:"ratio"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -226,6 +232,19 @@ func runCase(t *testing.T, c *vectorCase) {
 		out := [][2]string{}
 		out = append(out, Pair(c.Page, c.New, c.Same)...)
 		got = out
+	case "sse_bytes":
+		chunks := make([]string, len(c.ChunksB64))
+		for i, b := range c.ChunksB64 {
+			raw, err := base64.StdEncoding.DecodeString(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			chunks[i] = string(raw)
+		}
+		got = decodeChunks(t, chunks)
+	case "scale":
+		runScale(t, c)
+		return
 	case "stream_status":
 		got = StreamStatus(c.Status)
 	case "fill_until":

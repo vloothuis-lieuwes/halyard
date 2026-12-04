@@ -51,6 +51,8 @@ class Builder {
   readonly blockAt = new Map<string, number>();
   readonly markup = new Map<string, Markup>();
   readonly ranges = new Map<string, Span>();
+  /** Markup by parent id ("" for the root), in markup order. */
+  readonly children = new Map<string, Markup[]>();
   readonly list: Markup[];
 
   constructor(readonly page: Page) {
@@ -65,6 +67,10 @@ class Builder {
     for (const m of this.list) {
       if (this.blockAt.has(m.id) || this.markup.has(m.id)) throw new InvalidPage("duplicate_id", m.id);
       this.markup.set(m.id, m);
+      const parent = m.parent ?? "";
+      const siblings = this.children.get(parent);
+      if (siblings) siblings.push(m);
+      else this.children.set(parent, [m]);
     }
     for (const m of this.list) {
       if (!m.start !== !m.end) throw new InvalidPage("half_range", m.id);
@@ -104,8 +110,7 @@ class Builder {
     if (self) node.markup = self;
     const ranged: Markup[] = [];
     const empty: Markup[] = [];
-    for (const m of this.list) {
-      if ((m.parent ?? "") !== id) continue;
+    for (const m of this.children.get(id) ?? []) {
       if (isEmptyMarkup(m)) {
         if (m.at) {
           const at = this.blockAt.get(m.at) ?? -1;
@@ -145,13 +150,21 @@ class Builder {
         tail.push(m);
         continue;
       }
+      // Items are in block order and cover rng, so the item holding at is
+      // the last one that starts at or before it.
       const at = this.blockAt.get(m.at) ?? -1;
-      let idx = items.findIndex((it) => {
-        const last = it.node.markup ? this.span(it.node.markup.id).hi : it.first;
-        return at >= it.first && at <= last;
-      });
+      let lo = 0;
+      let hi = items.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (items[mid]!.first > at) hi = mid;
+        else lo = mid + 1;
+      }
+      let idx = lo - 1;
       if (idx < 0) idx = items.length - 1;
-      before.set(idx, [...(before.get(idx) ?? []), m]);
+      const list = before.get(idx);
+      if (list) list.push(m);
+      else before.set(idx, [m]);
     }
     items.forEach((it, i) => {
       for (const m of before.get(i) ?? []) node.children.push(this.build(m.id, { lo: 0, hi: -1 }));
