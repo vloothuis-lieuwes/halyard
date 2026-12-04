@@ -16,7 +16,11 @@ if Code.ensure_loaded?(Plug) do
       Default: 15000.
     - `:max_body`: the most bytes of a submit body. Default: 1 MiB.
     - `:max_upload`: the most bytes of an uploaded file, for a provider
-      with `c:Halyard.Provider.upload/5`. Default: 10 MiB.
+      with `c:Halyard.Provider.upload/5`. Default: 10 MiB. A request whose
+      `Content-Length` is over it (plus 1 MiB for the form) is refused
+      before the body is read. The plug calls
+      `c:Halyard.Provider.authorize_upload/1`, when the provider has it,
+      before it reads the body; init/1 logs a warning when it is missing.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
       For development and tests. It also makes every type fallback problem
@@ -80,6 +84,14 @@ if Code.ensure_loaded?(Plug) do
         {:error, msg} -> raise ArgumentError, "Halyard.Plug: " <> msg
       end
 
+      if function_exported?(provider, :upload, 5) and
+           not function_exported?(provider, :authorize_upload, 1) do
+        Logger.warning(
+          "Halyard.Plug: #{inspect(provider)} has upload/5 but no authorize_upload/1, " <>
+            "so uploads are read before they are authorized"
+        )
+      end
+
       %{
         provider: provider,
         catalog: catalog,
@@ -88,6 +100,7 @@ if Code.ensure_loaded?(Plug) do
         max_body: Keyword.get(opts, :max_body, 1_048_576),
         max_upload: Keyword.get(opts, :max_upload, 10_485_760),
         uploads: function_exported?(provider, :upload, 5),
+        authorize_upload: function_exported?(provider, :authorize_upload, 1),
         validate: validate,
         fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
         catalog_json: Catalog.catalog_json(catalog),
@@ -129,6 +142,9 @@ if Code.ensure_loaded?(Plug) do
 
     defp handle(:upload, conn, o) do
       with :ok <- upload_header(conn),
+           :ok <- upload_type(conn),
+           :ok <- upload_length(conn, o),
+           :ok <- authorize_upload(conn, o),
            {:ok, conn, %Plug.Upload{} = f} <- upload_file(conn, o),
            {:ok, %File.Stat{size: size}} <- File.stat(f.path),
            :ok <- if(size > o.max_upload, do: {:error, :too_large}, else: :ok),
@@ -153,6 +169,12 @@ if Code.ensure_loaded?(Plug) do
 
         {:error, :forbidden} ->
           json(conn, 403, %Problem{code: "forbidden", detail: "You may not upload."})
+
+        {:error, :too_many} ->
+          json(conn, 429, %Problem{
+            code: "unavailable",
+            detail: "Too many uploads wait for a submit."
+          })
 
         err ->
           fail(conn, err)
@@ -508,23 +530,43 @@ if Code.ensure_loaded?(Plug) do
         else: {:error, :bad_upload, "Upload needs the Halyard-Upload header."}
     end
 
-    defp upload_file(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
+    defp upload_type(conn) do
       with [ct] <- get_req_header(conn, "content-type"),
            {:ok, "multipart", "form-data", _} <- Plug.Conn.Utils.content_type(ct) do
-        opts = Plug.Parsers.init(parsers: [:multipart], length: o.max_upload + 1_048_576)
-
-        try do
-          conn = Plug.Parsers.call(conn, opts)
-          upload_part(conn)
-        rescue
-          Plug.Parsers.RequestTooLargeError ->
-            {:error, :too_large}
-
-          _ in [Plug.Parsers.ParseError, Plug.BadRequestError] ->
-            {:error, :bad_upload, "Malformed upload."}
-        end
+        :ok
       else
         _ -> {:error, :bad_upload, "Upload needs multipart/form-data."}
+      end
+    end
+
+    # A declared length over the limit is refused before any read. A
+    # missing length (chunked) is capped by the parser's :length.
+    defp upload_length(conn, o) do
+      with [v] <- get_req_header(conn, "content-length"),
+           {n, ""} <- Integer.parse(v),
+           true <- n > o.max_upload + 1_048_576 do
+        {:error, :too_large}
+      else
+        _ -> :ok
+      end
+    end
+
+    defp authorize_upload(_conn, %{authorize_upload: false}), do: :ok
+
+    defp authorize_upload(conn, o), do: call_provider(o, :authorize_upload, [conn])
+
+    defp upload_file(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
+      opts = Plug.Parsers.init(parsers: [:multipart], length: o.max_upload + 1_048_576)
+
+      try do
+        conn = Plug.Parsers.call(conn, opts)
+        upload_part(conn)
+      rescue
+        Plug.Parsers.RequestTooLargeError ->
+          {:error, :too_large}
+
+        _ in [Plug.Parsers.ParseError, Plug.BadRequestError] ->
+          {:error, :bad_upload, "Malformed upload."}
       end
     end
 

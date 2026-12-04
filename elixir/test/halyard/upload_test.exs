@@ -17,6 +17,9 @@ defmodule Halyard.UploadTest do
     def submit(_conn, _s, _caps), do: {:ok, %Halyard.Outcome{outcome: "stored"}}
 
     @impl true
+    def authorize_upload(_conn), do: :ok
+
+    @impl true
     def upload(conn, "refuse.exe", _ct, _path, _size), do: send_back(conn, :refused)
 
     def upload(conn, name, ct, path, size) do
@@ -117,5 +120,71 @@ defmodule Halyard.UploadTest do
     :counters.add(now, 1, UploadTokens.ttl_ms())
     assert UploadTokens.take(t, "ann", id) == :error
     refute UploadTokens.new_id() == UploadTokens.new_id()
+  end
+
+  defp clock do
+    now = :counters.new(1, [])
+    {now, fn -> :counters.get(now, 1) end}
+  end
+
+  test "tokens are capped per owner and in total" do
+    {now, f} = clock()
+    {:ok, t} = UploadTokens.start_link(clock: f, per_owner: 2, total: 3)
+    {:ok, a1} = UploadTokens.store(t, "ann", 1)
+    {:ok, _} = UploadTokens.store(t, "ann", 2)
+    assert UploadTokens.store(t, "ann", 3) == {:error, :too_many}
+    assert UploadTokens.room(t, "ann") == {:error, :too_many}
+    assert UploadTokens.put(t, "ann", 3) == nil
+    {:ok, _} = UploadTokens.store(t, "bob", 1)
+    assert UploadTokens.store(t, "cat", 1) == {:error, :too_many}
+    assert {:ok, 1} = UploadTokens.take(t, "ann", a1)
+    assert UploadTokens.room(t, "ann") == :ok
+    :counters.add(now, 1, UploadTokens.ttl_ms())
+    assert {:ok, _} = UploadTokens.store(t, "cat", 1)
+    assert {1, 1} = UploadTokens.size(t)
+  end
+
+  test "on_expire gets each unclaimed upload once" do
+    {now, f} = clock()
+    me = self()
+    {:ok, t} = UploadTokens.start_link(clock: f, on_expire: &send(me, {:expired, &1, &2}))
+    {:ok, taken} = UploadTokens.store(t, "ann", "taken")
+    {:ok, _} = UploadTokens.store(t, "ann", "left")
+    :counters.add(now, 1, 60_000)
+    {:ok, _} = UploadTokens.store(t, "bob", "later")
+    {:ok, "taken"} = UploadTokens.take(t, "ann", taken)
+    :counters.add(now, 1, UploadTokens.ttl_ms() - 60_000)
+    :ok = UploadTokens.sweep(t)
+    assert_received {:expired, "ann", "left"}
+    refute_received {:expired, _, _}
+    :counters.add(now, 1, 60_000)
+    :ok = UploadTokens.sweep(t)
+    :ok = UploadTokens.sweep(t)
+    assert_received {:expired, "bob", "later"}
+    refute_received {:expired, _, _}
+  end
+
+  test "the store sweeps on a timer" do
+    {now, f} = clock()
+    me = self()
+
+    {:ok, t} =
+      UploadTokens.start_link(clock: f, sweep_every: 5, on_expire: fn _, v -> send(me, v) end)
+
+    {:ok, _} = UploadTokens.store(t, "ann", :gone)
+    :counters.add(now, 1, UploadTokens.ttl_ms())
+    assert_receive :gone, 1000
+  end
+
+  test "taken ids do not pile up in the queue" do
+    {:ok, t} = UploadTokens.start_link()
+
+    for i <- 1..20_000 do
+      {:ok, id} = UploadTokens.store(t, "ann", i)
+      {:ok, ^i} = UploadTokens.take(t, "ann", id)
+    end
+
+    {live, queued} = UploadTokens.size(t)
+    assert queued <= 2 * live + 64
   end
 end

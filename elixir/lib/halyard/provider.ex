@@ -57,7 +57,8 @@ defmodule Halyard.Provider do
   expire when no submit used it within an hour; `Halyard.UploadTokens`
   does all three. `name` and `content_type` come from the client and are
   not to be trusted. Return `{:error, :forbidden}` (403), `:too_large`
-  (413) or `:refused` (400) to refuse.
+  (413), `:too_many` (429) or `:refused` (400) to refuse. When it refuses
+  after it stored the file, it deletes the file.
   """
   @callback upload(
               conn(),
@@ -67,5 +68,17 @@ defmodule Halyard.Provider do
               size :: non_neg_integer()
             ) :: {:ok, String.t()} | error()
 
-  @optional_callbacks topics: 2, upload: 5
+  @doc """
+  Authorizes an upload before any of the request body is read (spec 11.1,
+  15). `Halyard.Plug` calls it after the header, media type and
+  `Content-Length` checks and before it parses the body, so a user who may
+  not upload cannot make the server parse and store a large body. Do not
+  read the body. Return `{:error, :forbidden}` (403) or
+  `{:error, :too_many}` (429), for example after
+  `Halyard.UploadTokens.room/2`. Without this callback the upload is
+  authorized only in `c:upload/5`, after the body is read.
+  """
+  @callback authorize_upload(conn()) :: :ok | error()
+
+  @optional_callbacks topics: 2, upload: 5, authorize_upload: 1
 end
