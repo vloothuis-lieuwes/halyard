@@ -11,7 +11,7 @@ struct BlockRow: View {
         let actions = context.blockActions(block.id)
         let primary = actions.first { $0.submit != true && !($0.to ?? "").isEmpty }
         HStack(alignment: .top) {
-            content
+            BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { if let primary { context.perform(primary, subject: block.id) } }
@@ -24,6 +24,16 @@ struct BlockRow: View {
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
         .id(block.id)
     }
+
+}
+
+/// The registered view, the generic view or the unsupported placeholder of
+/// a block, inside its decorations.
+struct BlockContent: View {
+    let block: Block
+    @Environment(PageContext.self) private var context
+
+    var body: some View { content }
 
     private var content: AnyView {
         let r = context.renderers

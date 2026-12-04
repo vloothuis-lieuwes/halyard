@@ -254,3 +254,40 @@ private actor Slow: SessionClient {
     #expect(s.pending.isEmpty)
     try await until { await client.fetches == 2 }
 }
+
+@MainActor @Test func sendsABulkSubmitWithoutOptimism() async throws {
+    var page = board()
+    var close = Action(id: "close", label: "Close", scope: Scope(level: "block"), submit: true)
+    close.many = true
+    close.optimistic = "set"
+    close.touches = ["status"]
+    page.actions?.append(close)
+    let client = FakeClient([page])
+    let s = try await loaded(client)
+    let task = Task {
+        try await s.submit(close, .init(subject: "A", values: ["status": .string("done")], subjects: ["A", "B"],
+            stack: [Screen(path: "/home"), Screen(path: "/board")]))
+    }
+    try await until { await client.submits.count == 1 }
+    let sent = await client.submits[0]
+    #expect(sent.subjects == ["A", "B"])
+    #expect(sent.subject == nil)
+    #expect(sent.preconditions == nil)
+    #expect(screens(sent) == [Screen(path: "/home"), Screen(path: "/board")])
+    #expect(s.page == page)  // No optimistic change for a bulk submit.
+    await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p1", reload: false))))
+    _ = try await task.value
+}
+
+@MainActor @Test func refusesABadBulkSubmit() async throws {
+    let client = FakeClient([board()])
+    let s = try await loaded(client)
+    let prio = try #require(s.page?.actions?[1])
+    await #expect(throws: SessionError.badSubjects) { try await s.submit(prio, .init(subjects: ["A"])) }
+    var bulk = Action(id: "x", label: "X", scope: Scope(level: "block"), submit: true)
+    bulk.many = true
+    await #expect(throws: SessionError.badSubjects) { try await s.submit(bulk, .init(subjects: ["A", "A"])) }
+    await #expect(throws: SessionError.badSubjects) {
+        try await s.submit(bulk, .init(subjects: (0...maxSubjects).map { ID("b\($0)") }))
+    }
+}

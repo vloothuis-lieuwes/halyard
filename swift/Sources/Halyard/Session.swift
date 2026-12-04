@@ -7,12 +7,20 @@ public struct Performance: Sendable {
     public var target: ID?
     public var field: ID?
     public var values: [String: JSONValue]?
+    /// For a bulk action: the block ids, instead of `subject` (spec 6.8).
+    public var subjects: [ID]?
+    /// The client's screens, oldest first (spec 10.1). Nil sends no stack.
+    public var stack: [Screen]?
 
-    public init(subject: ID? = nil, target: ID? = nil, field: ID? = nil, values: [String: JSONValue]? = nil) {
+    public init(subject: ID? = nil, target: ID? = nil, field: ID? = nil, values: [String: JSONValue]? = nil,
+        subjects: [ID]? = nil, stack: [Screen]? = nil)
+    {
         self.subject = subject
         self.target = target
         self.field = field
         self.values = values
+        self.subjects = subjects
+        self.stack = stack
     }
 }
 
@@ -23,6 +31,8 @@ public enum SessionError: Error, Equatable {
     case gone
     case noPage
     case notASubmit(ID)
+    /// A bulk submit that breaks spec 6.8: not a bulk action, too many or repeated subjects.
+    case badSubjects
 }
 
 /// State of the stream in `PageSession.watch`.
@@ -258,7 +268,23 @@ public final class PageSession {
         s.target = perf.target
         s.field = perf.field
         s.values = perf.values
-        if let subject = perf.subject, action.touches?.isEmpty == false {
+        if let stack = perf.stack, !stack.isEmpty {
+            s.stack = .array(stackToSend(stack).map { e in
+                var o: [String: JSONValue] = ["path": .string(e.path)]
+                if let i = e.intent { o["intent"] = .string(i) }
+                return .object(o)
+            })
+        }
+        if let subjects = perf.subjects {
+            // A bulk submit has no subject, target, field or preconditions (spec 6.8).
+            guard action.many == true, action.scope.level == "block", !subjects.isEmpty,
+                subjects.count <= maxSubjects, Set(subjects).count == subjects.count
+            else { throw SessionError.badSubjects }
+            s.subjects = subjects
+            s.subject = nil
+            s.target = nil
+            s.field = nil
+        } else if let subject = perf.subject, action.touches?.isEmpty == false {
             let pre = try Resolver(from).preconditions(action, subject: subject)
             if !pre.isEmpty { s.preconditions = pre }
         }

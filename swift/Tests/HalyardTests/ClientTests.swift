@@ -69,6 +69,7 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     let request = try #require(server.log.all.first)
     #expect(request.hasPrefix("GET /page?path=%2Fb%20c%2Bd%26e&caps=board%401%2Ccard%401 "))
     #expect(request.contains("Authorization: Bearer tok"))
+    #expect(request.contains("Origin: \(server.url.absoluteString.dropLast())"))
 }
 
 @Test func reportsProblems() async throws {
@@ -168,4 +169,43 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(text.utf8.count < 4 * Limits.bytes)
     #expect(elapsed < .seconds(20), "took \(elapsed) for \(i) blocks")
     print("largest page: \(i) blocks, \(elapsed), outline \(text.utf8.count) bytes")
+}
+
+@Test func readsADownloadFileName() {
+    #expect(filename(fromDisposition: #"attachment; filename="report.csv""#) == "report.csv")
+    #expect(filename(fromDisposition: #"attachment; filename="../../etc/passwd""#) == "passwd")
+    #expect(filename(fromDisposition: "attachment; filename=..") == nil)
+    #expect(filename(fromDisposition: "attachment") == nil)
+    #expect(filename(fromDisposition: nil) == nil)
+}
+
+@Test func decodesSidePagesAndCoreTwoOneInputs() throws {
+    let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","side":"/s/x/_side","blocks":[],"#
+        + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true,"#
+        + #""form":[{"name":"p","label":"P","type":"relation","source":"/pick"},{"name":"b","label":"B","type":"longtext","format":"markdown"}]}]}"#
+    let p = try decodeJSON(Page.self, from: Data(json.utf8))
+    #expect(p.side == "/s/x/_side")
+    #expect(p.actions?.first?.many == true)
+    #expect(p.actions?.first?.form?.first?.source == "/pick")
+    #expect(p.actions?.first?.form?.last?.format == "markdown")
+    let shell = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","side":"/_side"}"#.utf8))
+    #expect(shell.side == "/_side")
+}
+
+@Test func uploadsWithTheUploadHeader() async throws {
+    let server = try await StubServer { _ in response("200 OK", #"{"id":"u1"}"#) }
+    let client = try HalyardClient(base: server.url, caps: ["card@1"], token: { "tok" })
+    #expect(try await client.upload(Data("hi".utf8), filename: "a\"b.txt", mimeType: "text/plain") == "u1")
+    let request = try #require(server.log.all.first)
+    #expect(request.hasPrefix("POST /upload "))
+    #expect(request.contains("Halyard-Upload: 1"))
+    #expect(request.contains("multipart/form-data; boundary="))
+    #expect(multipartName("a\"b\r\n.txt") == "ab.txt")
+    #expect(multipartName("\u{0}") == "file")
+}
+
+@Test func refusesADownloadOffTheServer() async throws {
+    let client = try HalyardClient(base: URL(string: "http://127.0.0.1:1/")!)
+    await #expect(throws: URLError.self) { try await client.download("//evil.example/x") }
+    await #expect(throws: URLError.self) { try await client.download("https://evil.example/x") }
 }
