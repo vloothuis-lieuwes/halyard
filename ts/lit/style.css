@@ -186,6 +186,17 @@ halyard-app summary.hy-icon-button::-webkit-details-marker {
   border-color: currentColor;
 }
 
+/* A stream that opens within 0.6 s shows no badge. Hidden also hides it from screen readers. */
+.hy-badge.hy-opening {
+  animation: hy-opening 0s 0.6s backwards;
+}
+
+@keyframes hy-opening {
+  from {
+    visibility: hidden;
+  }
+}
+
 .hy-badge.hy-gone {
   color: var(--hy-danger);
   border-color: currentColor;
