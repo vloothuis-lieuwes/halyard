@@ -136,7 +136,7 @@ may see and a responsive client.
 | One key for two things, by mistake or through user-chosen text, makes one item turn into another. | The server rules on uniqueness: a kind and a fixed id, never editable text. Duplicates on one page are ignored. |
 | A move changes what a tap or key press acts on. | The client rules on input and focus. |
 | A key reaches logs or third parties. | A client SHOULD NOT log, persist or send keys. |
-| A key injects code or style, for example into a CSS name. | A client MUST NOT interpret a key as markup, style or code. A web client, when one is built, MUST map each key to a name it generates. |
+| A key injects code or style, for example into a CSS name. | A client MUST NOT interpret a key as markup, style or code. A web client that animates with keys MUST map each key to a name it generates. |
 | Long or repeated keys cost memory or time. | The 128 character limit, ignored duplicates, and one dictionary lookup per item. The core does not limit the number of items, so pairing a very large page can take seconds. This risk remains. |
 | Kept snapshots of old pages grow without bound, or outlive the user's session. | A client keeps them only for screens it can return to, and drops them on sign-out or a server change. |
 | Content the user lost access to is shown during a move. | Motion shows only what would be shown without it, and stops on `gone` or 403. A held page may still be out of date, as it is today. |
