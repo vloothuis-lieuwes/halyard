@@ -166,25 +166,38 @@ struct ActionButtons: View {
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        ForEach(actions) { a in
-            let isDrop = a.scope.level == "gesture" && a.scope.gesture == "drop"
-            let targets = isDrop ? context.resolver?.dropTargets(a.id, subject ?? "") ?? [] : []
-            if isDrop, (a.form ?? []).isEmpty, !targets.isEmpty {
+        ForEach(actionGroups(actions)) { g in
+            if let menu = g.menu {
                 Menu {
-                    ForEach(targets, id: \.self) { t in
-                        Button { context.perform(a, subject: subject, target: t) } label: {
-                            Text(verbatim: context.session.page?.markup?.first { $0.id == t }?.name ?? t.string)
-                        }
+                    ForEach(g.actions) { a in button(a) }
+                } label: {
+                    Text(verbatim: menu)
+                }
+            } else if let a = g.actions.first {
+                button(a)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ a: Action) -> some View {
+        let isDrop = a.scope.level == "gesture" && a.scope.gesture == "drop"
+        let targets = isDrop ? context.resolver?.dropTargets(a.id, subject ?? "") ?? [] : []
+        if isDrop, (a.form ?? []).isEmpty, !targets.isEmpty {
+            Menu {
+                ForEach(targets, id: \.self) { t in
+                    Button { context.perform(a, subject: subject, target: t) } label: {
+                        Text(verbatim: context.session.page?.markup?.first { $0.id == t }?.name ?? t.string)
                     }
-                } label: {
-                    Text(verbatim: a.label)
                 }
-            } else {
-                Button(role: a.weight == "decline" ? .destructive : nil) {
-                    context.perform(a, subject: subject)
-                } label: {
-                    Text(verbatim: a.label)
-                }
+            } label: {
+                Text(verbatim: a.label)
+            }
+        } else {
+            Button(role: a.weight == "decline" ? .destructive : nil) {
+                context.perform(a, subject: subject)
+            } label: {
+                Text(verbatim: a.label)
             }
         }
     }
@@ -212,6 +225,35 @@ func humanize(_ name: String) -> String {
             out += " " + c.lowercased()
         } else {
             out.append(out.isEmpty ? Character(c.uppercased()) : c)
+        }
+    }
+    return out
+}
+
+/// Actions in page order, those that share `props.menu` gathered into one
+/// group at the place of the first of them. `props.menu` is a
+/// halyard-components rule (vocabulary section 15); the core reads no
+/// other action prop.
+public struct ActionGroup: Identifiable {
+    /// The menu label, or nil for a single action.
+    public let menu: String?
+    public let actions: [Action]
+    public var id: String { menu.map { "menu:" + $0 } ?? "action:" + (actions.first?.id.string ?? "") }
+}
+
+public func actionGroups(_ actions: [Action]) -> [ActionGroup] {
+    var out: [ActionGroup] = []
+    var at: [String: Int] = [:]
+    for a in actions {
+        if let menu = a.props?["menu"]?.stringValue, !menu.isEmpty {
+            if let i = at[menu] {
+                out[i] = ActionGroup(menu: menu, actions: out[i].actions + [a])
+            } else {
+                at[menu] = out.count
+                out.append(ActionGroup(menu: menu, actions: [a]))
+            }
+        } else {
+            out.append(ActionGroup(menu: nil, actions: [a]))
         }
     }
     return out

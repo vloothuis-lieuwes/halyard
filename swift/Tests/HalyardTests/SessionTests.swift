@@ -61,6 +61,7 @@ private func board(_ position: String = "p1") -> Page {
     move.touches = ["status"]
     var prio = Action(id: "prio", label: "Priority", scope: Scope(level: "field", field: "priority"), submit: true)
     prio.optimistic = "set"
+    prio.order = "any"
     p.actions = [move, prio]
     p.classes = ["c": BlockClass(edit: ["priority"], drop: ["*"])]
     return p
@@ -290,4 +291,41 @@ private actor Slow: SessionClient {
     await #expect(throws: SessionError.badSubjects) {
         try await s.submit(bulk, .init(subjects: (0...maxSubjects).map { ID("b\($0)") }))
     }
+}
+
+@MainActor @Test func queuedSubmitsGoOneAtATimeAndARefusalDropsTheRest() async throws {
+    var page = board()
+    var note = Action(id: "note", label: "Note", scope: Scope(level: "block"), submit: true)
+    note.touches = ["status"]
+    page.actions?.append(note)
+    page.classes?["c"]?.actions = ["note"]
+    let client = FakeClient([page])
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .zero })
+    try await s.load()
+    let first = Task { try await s.submit(note, .init(subject: "A")) }
+    try await until { await client.submits.count == 1 }
+    let second = Task { try await s.submit(note, .init(subject: "A")) }
+    let other = Task { try await s.submit(note, .init(subject: "B")) }
+    try await until { s.pending.count == 3 }
+    #expect(await client.submits.count == 1)  // The others wait for the first answer.
+    await client.answer(0, .success(Outcome(outcome: "refused", refused: [Problem(code: "stale")])))
+    _ = try await first.value
+    await #expect(throws: SubmitDropped.self) { try await second.value }
+    try await until { await client.submits.count == 2 }
+    #expect(await client.submits[1].subject == "B")
+    await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p1", reload: false))))
+    _ = try await other.value
+}
+
+@MainActor @Test func aTimeoutDropsTheQueueAndIsNotResent() async throws {
+    let client = FakeClient([board(), board()])
+    let queue = SubmitQueue(client: client, timeout: .milliseconds(50))
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .zero }, queue: queue)
+    try await s.load()
+    let move = try #require(s.page?.actions?.first)
+    let a = Task { try await s.submit(move, .init(subject: "A", target: "done")) }
+    let b = Task { try await s.submit(move, .init(subject: "B", target: "done")) }
+    await #expect(throws: SessionError.timedOut) { try await a.value }
+    await #expect(throws: SubmitDropped.self) { try await b.value }
+    #expect(await client.submits.count == 1)
 }

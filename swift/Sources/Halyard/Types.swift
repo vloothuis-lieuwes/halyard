@@ -132,6 +132,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var form: [Input]?
     public var touches: [ID]?
     public var optimistic: String?
+    /// `queue` (default) waits for the client's earlier submits; `any` is sent at once (spec 6.1).
+    public var order: String?
     public var to: String?
     /// How to open `to` (spec 10.1). Absent or unknown: `drill`.
     public var intent: String?

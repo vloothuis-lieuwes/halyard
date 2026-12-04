@@ -41,6 +41,8 @@ func (sideProvider) Submit(context.Context, *halyard.Submit, manifest.Caps) (*ha
 	return &halyard.Outcome{Outcome: halyard.Stored}, nil
 }
 
+func (sideProvider) AuthorizeUpload(context.Context, *http.Request) error { return nil }
+
 func (p sideProvider) Upload(ctx context.Context, name, contentType string, body io.Reader, size int64) (string, error) {
 	b, err := io.ReadAll(body)
 	if err != nil {

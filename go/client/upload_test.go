@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ type uploadFake struct {
 	*fake
 	tokens server.UploadTokens[string]
 }
+
+func (*uploadFake) AuthorizeUpload(context.Context, *http.Request) error { return nil }
 
 func (u *uploadFake) Upload(ctx context.Context, name, contentType string, body io.Reader, _ int64) (string, error) {
 	b, err := io.ReadAll(body)

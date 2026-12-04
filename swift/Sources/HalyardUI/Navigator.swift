@@ -105,6 +105,7 @@ struct ScreenRef: Hashable {
 /// What a screen needs to show a page.
 struct Host {
     let client: HalyardClient
+    let queue: SubmitQueue
     let renderers: Renderers
     let navigator: Navigator
     let epoch: Int
@@ -152,7 +153,8 @@ struct ScreenPage: View {
 
     var body: some View {
         let nav = host.navigator
-        PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, hooks: ScreenHooks(
+        PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, queue: host.queue,
+            hooks: ScreenHooks(
             stack: { Array(nav.stack.prefix(index + 1)) },
             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
             reset: { nav.reset($0) },
@@ -183,6 +185,7 @@ struct SidePane: View {
     var body: some View {
         let nav = host.navigator
         PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, isSide: true,
+            queue: host.queue,
             hooks: ScreenHooks(
                 navigate: { n, _ in
                     // Side navigation replaces the whole stack (spec 10.2).

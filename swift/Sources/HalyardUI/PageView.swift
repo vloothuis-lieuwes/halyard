@@ -22,9 +22,10 @@ public struct PageView: View {
 
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, isSide: Bool = false,
-        hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+        queue: SubmitQueue? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
-        let session = PageSession(client: client, path: path, options: renderers.optimisticOptions)
+        // All pages of one client share its submit queue (spec 7.3).
+        let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             isSide: isSide, hooks: hooks))
         self.epoch = epoch
@@ -122,9 +123,17 @@ struct PageToolbar: ToolbarContent {
         let actions = context.pageActions.filter { !isQueryForm($0) }
         ToolbarItemGroup(placement: .primaryAction) {
             StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
-            ForEach(actions.filter { $0.weight == "main" }) { a in
-                Button { context.perform(a) } label: { Text(verbatim: a.label) }
-                    .keyboardShortcut(shortcut(a))
+            ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
+                if let menu = g.menu {
+                    Menu {
+                        ForEach(g.actions) { a in Button { context.perform(a) } label: { Text(verbatim: a.label) } }
+                    } label: {
+                        Text(verbatim: menu)
+                    }
+                } else if let a = g.actions.first {
+                    Button { context.perform(a) } label: { Text(verbatim: a.label) }
+                        .keyboardShortcut(shortcut(a))
+                }
             }
             if !context.bulkActions.isEmpty {
                 Button(context.selecting ? "Done" : "Select") {
@@ -132,7 +141,7 @@ struct PageToolbar: ToolbarContent {
                     if !context.selecting { context.selection = [] }
                 }
             }
-            let rest = actions.filter { $0.weight != "main" }
+            let rest = actions.filter { $0.weight != "main" && $0.props?["menu"]?.stringValue == nil }
             if !rest.isEmpty { ActionMenu(actions: rest) }
         }
     }

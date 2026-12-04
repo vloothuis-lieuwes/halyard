@@ -57,3 +57,15 @@ func TestDecoration(t *testing.T) {
 		t.Fatalf("encode: %v", e)
 	}
 }
+
+// An unset optional enum encodes as its default, so the encoded props
+// decode without problems.
+func TestUnsetEnumEncodesDefault(t *testing.T) {
+	props := CardV1{Owner: "x"}.Encode()
+	if props["tone"] != "neutral" {
+		t.Fatalf("tone = %#v, want neutral", props["tone"])
+	}
+	if _, problems, ok := DecodeCardV1(props); !ok || len(problems) != 0 {
+		t.Fatalf("decode = %v %v", ok, problems)
+	}
+}

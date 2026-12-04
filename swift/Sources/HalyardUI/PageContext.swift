@@ -208,6 +208,12 @@ public final class PageContext {
                     let nav = outcomeNav(out)
                     if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
                 }
+            } catch let dropped as SubmitDropped {
+                self.error = dropped.reason == .refused
+                    ? "Not sent: an earlier change to this item was refused."
+                    : "Not sent: an earlier change failed. The page was reloaded."
+            } catch SessionError.timedOut {
+                self.error = "No answer from the server. The change may or may not be saved; the page was reloaded."
             } catch SessionError.badSubjects {
                 self.error = "Select at most \(maxSubjects) items."
             } catch {
@@ -232,6 +238,20 @@ public final class PageContext {
     func relationChoices(_ source: String, query: String) async throws -> [(id: ID, label: String)] {
         guard let client, let path = relationPath(source, query: query) else { return [] }
         return try await client.page(path).blocks.map { ($0.id, $0.name) }
+    }
+
+    /// Asks the user before opening an external address in the browser:
+    /// an http(s) URL, or an absolute path on the server's origin. Anything
+    /// else is ignored.
+    func openExternal(_ href: String) {
+        if href.hasPrefix("/") {
+            guard validPath(href), let origin = (client as? HalyardClient)?.origin,
+                let url = URL(string: origin + href)
+            else { return }
+            external = url
+        } else if let url = URL(string: href), case .external? = linkTarget(url) {
+            external = url
+        }
     }
 
     /// Handles a link tapped in Markdown: a relative path navigates, an http(s)
