@@ -55,34 +55,43 @@ defmodule Halyard.UploadTokens do
   `{:error, :too_many}` when owner already holds `:per_owner` pending ids
   or all owners together hold `:total`. It also drops expired ids.
   """
-  @spec store(GenServer.server(), String.t(), term()) :: {:ok, String.t()} | {:error, :too_many}
-  def store(store, owner, value), do: GenServer.call(store, {:store, owner, value})
+  @spec store(GenServer.server(), String.t(), term()) ::
+          {:ok, String.t()} | {:error, :too_many | :forbidden}
+  def store(store, owner, value) when is_binary(owner) and owner != "",
+    do: GenServer.call(store, {:store, owner, value})
+
+  def store(_store, _owner, _value), do: {:error, :forbidden}
 
   @doc "`store/3` without the error: returns nil when it refuses. Prefer `store/3`."
   @spec put(GenServer.server(), String.t(), term()) :: String.t() | nil
   def put(store, owner, value) do
     case store(store, owner, value) do
       {:ok, id} -> id
-      {:error, :too_many} -> nil
+      {:error, _} -> nil
     end
   end
 
   @doc """
-  Returns `{:error, :too_many}` when `store/3` would refuse owner now, else
-  `:ok`. Call it from `c:Halyard.Provider.authorize_upload/1` to refuse
+  Returns `{:error, :forbidden}` for an empty or nil owner,
+  `{:error, :too_many}` when `store/3` would refuse owner now, else `:ok`. Call it from `c:Halyard.Provider.authorize_upload/1` to refuse
   before the body is read. Another request can still fill the room first.
   """
-  @spec room(GenServer.server(), String.t()) :: :ok | {:error, :too_many}
-  def room(store, owner), do: GenServer.call(store, {:room, owner})
+  @spec room(GenServer.server(), String.t()) :: :ok | {:error, :too_many | :forbidden}
+  def room(store, owner) when is_binary(owner) and owner != "",
+    do: GenServer.call(store, {:room, owner})
+
+  def room(_store, _owner), do: {:error, :forbidden}
 
   @doc """
   Returns `{:ok, value}` and removes the id when it exists, has not expired
-  and belongs to owner. Otherwise returns `:error` and keeps the id, so
-  another user cannot use up someone else's upload. Refuse all three cases
-  with the same problem; `claim/4` does that.
+  and belongs to owner, which is not empty. Otherwise returns `:error` and
+  keeps the id, so another user cannot use up someone else's upload.
+  Refuse all these cases with the same problem; `claim/4` does that.
   """
   @spec take(GenServer.server(), String.t(), String.t()) :: {:ok, term()} | :error
-  def take(store, owner, id) when is_binary(id), do: GenServer.call(store, {:take, owner, id})
+  def take(store, owner, id) when is_binary(owner) and owner != "" and is_binary(id),
+    do: GenServer.call(store, {:take, owner, id})
+
   def take(_store, _owner, _id), do: :error
 
   @doc """

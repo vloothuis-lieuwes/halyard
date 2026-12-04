@@ -86,10 +86,8 @@ if Code.ensure_loaded?(Plug) do
 
       if function_exported?(provider, :upload, 5) and
            not function_exported?(provider, :authorize_upload, 1) do
-        Logger.warning(
-          "Halyard.Plug: #{inspect(provider)} has upload/5 but no authorize_upload/1, " <>
-            "so uploads are read before they are authorized"
-        )
+        raise ArgumentError,
+              "Halyard.Plug: #{inspect(provider)} has upload/5 but no authorize_upload/1 (spec 11.1)"
       end
 
       %{
@@ -100,7 +98,7 @@ if Code.ensure_loaded?(Plug) do
         max_body: Keyword.get(opts, :max_body, 1_048_576),
         max_upload: Keyword.get(opts, :max_upload, 10_485_760),
         uploads: function_exported?(provider, :upload, 5),
-        authorize_upload: function_exported?(provider, :authorize_upload, 1),
+        upload_dir: Keyword.get(opts, :upload_dir),
         validate: validate,
         fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
         catalog_json: Catalog.catalog_json(catalog),
@@ -144,18 +142,9 @@ if Code.ensure_loaded?(Plug) do
       with :ok <- upload_header(conn),
            :ok <- upload_type(conn),
            :ok <- upload_length(conn, o),
-           :ok <- authorize_upload(conn, o),
-           {:ok, conn, %Plug.Upload{} = f} <- upload_file(conn, o),
-           {:ok, %File.Stat{size: size}} <- File.stat(f.path),
-           :ok <- if(size > o.max_upload, do: {:error, :too_large}, else: :ok),
-           {:ok, id} when is_binary(id) and id != "" <-
-             call_provider(o, :upload, [
-               conn,
-               f.filename || "",
-               f.content_type || "",
-               f.path,
-               size
-             ]) do
+           :ok <- call_provider(o, :authorize_upload, [conn]),
+           {:ok, conn, f} <- upload_file(conn, o),
+           {:ok, id} when is_binary(id) and id != "" <- provide_upload(conn, o, f) do
         json(conn, 200, %{"id" => id})
       else
         {:error, :bad_upload, detail} ->
@@ -551,31 +540,109 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    defp authorize_upload(_conn, %{authorize_upload: false}), do: :ok
+    defp provide_upload(conn, o, %{path: path} = f) do
+      call_provider(o, :upload, [conn, f.name, f.content_type, path, f.size])
+    after
+      File.rm(path)
+    end
 
-    defp authorize_upload(conn, o), do: call_provider(o, :authorize_upload, [conn])
-
+    # The body is streamed: the first part must be the file part, and no
+    # part may follow it (spec 11.1). The file goes to a temporary file,
+    # cut off at :max_upload. Nothing else is buffered, so a body of many
+    # small parts costs one part's headers.
     defp upload_file(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn, o) do
-      opts = Plug.Parsers.init(parsers: [:multipart], length: o.max_upload + 1_048_576)
+      with {:ok, headers, conn} <- part_headers(conn),
+           {:ok, name} <- file_part(headers) do
+        dir = o.upload_dir || System.tmp_dir!()
+        path = Path.join(dir, "halyard-upload-" <> Halyard.UploadTokens.new_id())
 
-      try do
-        conn = Plug.Parsers.call(conn, opts)
-        upload_part(conn)
-      rescue
-        Plug.Parsers.RequestTooLargeError ->
-          {:error, :too_large}
+        case write_part(conn, path, o.max_upload) do
+          {:ok, size, conn} ->
+            ct =
+              case List.keyfind(headers, "content-type", 0) do
+                {_, v} -> v
+                nil -> ""
+              end
 
-        _ in [Plug.Parsers.ParseError, Plug.BadRequestError] ->
-          {:error, :bad_upload, "Malformed upload."}
+            {:ok, conn, %{name: name, content_type: ct, path: path, size: size}}
+
+          err ->
+            File.rm(path)
+            err
+        end
+      end
+    rescue
+      _ in [Plug.BadRequestError, Plug.Conn.InvalidHeaderError] ->
+        {:error, :bad_upload, "Malformed upload."}
+    end
+
+    # A parser ran before the plug and read the body without the checks
+    # above. Refuse, so a misconfiguration does not pass silently.
+    defp upload_file(_conn, _o) do
+      Logger.error(
+        "Halyard.Plug: the upload body was already parsed; mount the plug before Plug.Parsers"
+      )
+
+      {:error, :body_read}
+    end
+
+    @part_headers [length: 65_536, read_length: 65_536]
+
+    defp part_headers(conn) do
+      case read_part_headers(conn, @part_headers) do
+        {:ok, headers, conn} -> {:ok, headers, conn}
+        {:done, _conn} -> {:error, :bad_upload, "Upload needs a file part."}
+        {:error, :too_large, _conn} -> {:error, :bad_upload, "Malformed upload."}
       end
     end
 
-    defp upload_file(conn, _o), do: upload_part(conn)
-
-    defp upload_part(conn) do
-      case conn.body_params do
-        %{"file" => %Plug.Upload{} = f} -> {:ok, conn, f}
+    defp file_part(headers) do
+      with {_, disposition} <- List.keyfind(headers, "content-disposition", 0),
+           [_, params] <- :binary.split(disposition, ";"),
+           %{"name" => "file"} = params <- Plug.Conn.Utils.params(params),
+           name when is_binary(name) and name != "" <- file_name(params) do
+        {:ok, name}
+      else
         _ -> {:error, :bad_upload, "Upload needs a file part."}
+      end
+    end
+
+    defp file_name(%{"filename*" => "utf-8''" <> name}), do: URI.decode(name)
+    defp file_name(%{"filename" => name}), do: name
+    defp file_name(_), do: nil
+
+    defp write_part(conn, path, max) do
+      File.open(path, [:write, :binary, :exclusive], fn file ->
+        copy_part(conn, file, 0, max)
+      end)
+      |> case do
+        {:ok, result} -> result
+        {:error, reason} -> {:error, {:upload_file, reason}}
+      end
+    end
+
+    defp copy_part(conn, file, size, max) do
+      {more?, data, conn} =
+        case read_part_body(conn, length: 1_048_576, read_length: 1_048_576) do
+          {:more, data, conn} -> {true, data, conn}
+          {:ok, data, conn} -> {false, data, conn}
+          {:done, _conn} -> raise Plug.BadRequestError
+        end
+
+      size = size + byte_size(data)
+
+      if size > max do
+        {:error, :too_large}
+      else
+        :ok = IO.binwrite(file, data)
+        if more?, do: copy_part(conn, file, size, max), else: last_part(conn, size)
+      end
+    end
+
+    defp last_part(conn, size) do
+      case read_part_headers(conn, @part_headers) do
+        {:done, conn} -> {:ok, size, conn}
+        _ -> {:error, :bad_upload, "Upload takes one file part only."}
       end
     end
 

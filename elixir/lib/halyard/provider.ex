@@ -51,8 +51,11 @@ defmodule Halyard.Provider do
   @doc """
   Stores one uploaded file for a `file` input (spec 11.1) and returns its
   upload id. With this callback, `Halyard.Plug` serves `POST /upload`: it
-  checks the `Halyard-Upload: 1` header, the media type and `:max_upload`
-  first. `path` is a temporary file that is removed after the request.
+  checks the `Halyard-Upload: 1` header, the media type, the
+  `Content-Length` and `c:authorize_upload/1` first, then streams the one
+  file part to a temporary file at `path`, removed when this callback
+  returns. A provider with this callback must also have
+  `c:authorize_upload/1`; `Halyard.Plug.init/1` raises otherwise.
   The id must be random with at least 128 bits, bound to the user and
   expire when no submit used it within an hour; `Halyard.UploadTokens`
   does all three. `name` and `content_type` come from the client and are
@@ -75,8 +78,7 @@ defmodule Halyard.Provider do
   not upload cannot make the server parse and store a large body. Do not
   read the body. Return `{:error, :forbidden}` (403) or
   `{:error, :too_many}` (429), for example after
-  `Halyard.UploadTokens.room/2`. Without this callback the upload is
-  authorized only in `c:upload/5`, after the body is read.
+  `Halyard.UploadTokens.room/2`. Required with `c:upload/5`.
   """
   @callback authorize_upload(conn()) :: :ok | error()
 
