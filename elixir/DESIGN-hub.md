@@ -70,7 +70,9 @@ appears on the first request rather than at start. A `Plug.Router`
 `forward` calls `init/1` at compile time.
 
 The stream subscribes inside its cleanup block, so a failed or raising
-subscribe still unsubscribes.
+subscribe still unsubscribes. The client then gets the generic 500 error. A
+raise in subscribe or unsubscribe is logged and does not replace the
+stream's own result.
 
 ## 3. Halyard.Hub.PubSub
 
@@ -119,24 +121,29 @@ messages that cross the PubSub transport.
 | Threat | Mitigation |
 |---|---|
 | Someone who can write to the PubSub transport sends fake wake-ups. With the default adapter that is any node of the Erlang cluster; with `Phoenix.PubSub.Redis` it is anyone with write access to that Redis server. | Accepted. Cluster nodes already trust each other fully, and a Redis server used for PubSub must be protected by the application. A wake-up only makes streams fetch their page again. |
-| Topics leave the node. They travel in the broadcast to every node, or to Redis. | Topics come from the application. The `Halyard.Provider` and `Halyard.Hub.PubSub` docs say not to put secrets or personal data in them. |
+| A malformed message from another node, an older version or Redis crashes the PubSub worker. | The dispatcher drops any message or subscription entry of another shape. Tested. |
+| Topics leave the node. They travel in the broadcast to every node, or to Redis. | Topics come from the application. The `Halyard.Provider` and `Halyard.Hub.PubSub` docs say not to put secrets or personal data in them. The README asks for TLS on distribution and Redis links that cross a network. |
 | A burst of notifies makes every stream fetch its page many times. | The stream drops repeated messages before it fetches, and the dispatcher sends at most one message per subscriber per notify. Limits on notify rate belong to the application, as with the local hub. |
-| A notify or a stream with many topics costs memory or time. | Topics come from the application (`Provider.topics/2` and `Outcome.topics`), never from the client. The dispatcher compares them per subscriber, as the local hub does. |
+| A notify or a stream with many topics costs memory or time. | Topics are computed by the application (`Provider.topics/2` and `Outcome.topics`), possibly from the request path. The `Provider` doc asks to keep the list short. The dispatcher compares them per subscriber, as the local hub does. |
 | A failed notify turns a stored submit into an error, or skips local streams. | The plug logs and continues; the adapter falls back to a local broadcast. Tested. |
 | A stream process keeps subscriptions after the stream ends. | The stream subscribes inside its cleanup block, unsubscribes when it ends and drops leftover messages. A message already in flight can still arrive afterwards; it causes at most one extra page fetch in the next stream on that process. A test reuses one process for two streams. |
 | A wrong `:hub` option silently disables wake-ups. | `init/1` raises `ArgumentError` for a value of the wrong shape. A misspelled name is not detected. |
 | A lost notify, or a split cluster, leaves a client behind. | Accepted, as in Phoenix.PubSub. The client gets the current page on its next reconnect or action. |
 | Messages from another hub wake a stream. | The stream matches the exact hub term `{Halyard.Hub, hub}`. |
 
-No new endpoint, no new input from the network, no new data stored.
+No new endpoint and no new data stored. The only new input is wake-up
+messages from cluster nodes or Redis, checked in the dispatcher and trusted
+as in the first row.
 
 ## 5. Tests
 
 - The adapter contract, run against both the local hub and the PubSub
   adapter: topics, no topics, non-binary topics, unsubscribe, at most one
   message per notify.
-- A failing notify: the submit is answered as usual, and the PubSub adapter
-  still wakes local streams.
+- A failing or raising notify: the submit is answered as usual, and the
+  PubSub adapter still wakes local streams.
+- A failing subscribe: the stream answers 500 and logs both errors.
+- The dispatcher drops malformed messages and subscription entries.
 - `Halyard.Plug` with the PubSub hub: a submit wakes a stream; a stream
   process that served one stream does not receive wake-ups for the next.
 - `init/1` refuses a bad `:hub` option.

@@ -122,7 +122,9 @@ forward "/halyard", Halyard.Plug,
 
 `Halyard.Hub.PubSub` wakes streams on every node through the application's
 `Phoenix.PubSub` (an optional dependency). The provider must read its writes
-from a source every node sees at once, and topics must not hold secrets. Use
+from a source every node sees at once, and topics must not hold secrets.
+Topics travel over Erlang distribution or Redis, so use TLS on those links
+when they cross a network. Use
 `Halyard.Hub.notify({Halyard.Hub.PubSub, MyApp.PubSub}, topics)` after
 writes made outside the plug.
 

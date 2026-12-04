@@ -144,6 +144,50 @@ defmodule Halyard.HubPubSubTest do
     assert Agent.get(agent, & &1) == "2"
   end
 
+  test "a notify error does not fail a stored submit" do
+    pubsub = start_pubsub(adapter: DownAdapter)
+    {:ok, agent} = Agent.start_link(fn -> "1" end)
+    o = Halyard.Plug.init(provider: Provider, hub: {Hub.PubSub, pubsub})
+
+    log = capture_log(fn -> assert submit(o, agent).status == 200 end)
+    assert log =~ "halyard notify: {:error, :down}"
+  end
+
+  test "a failed subscribe ends the stream with a generic error" do
+    {:ok, agent} = Agent.start_link(fn -> "1" end)
+    o = Halyard.Plug.init(provider: Provider, hub: {Hub.PubSub, :no_such_pubsub})
+
+    log =
+      capture_log(fn ->
+        conn = conn(:get, "/stream?path=/t&position=1") |> assign(:agent, agent)
+        conn = Halyard.Plug.call(conn, o)
+        assert conn.status == 500
+        refute conn.resp_body =~ "no_such_pubsub"
+      end)
+
+    assert log =~ "halyard server: {:error, {:subscribe,"
+    assert log =~ "halyard unsubscribe:"
+  end
+
+  test "the dispatcher drops messages of another shape" do
+    pubsub = start_pubsub()
+    pid = subscriber({Hub.PubSub, pubsub}, ["a"])
+
+    for msg <- [:junk, {:halyard_notify, pubsub, "a"}, {:halyard_notify, pubsub}, {:other, 1}] do
+      Phoenix.PubSub.broadcast(pubsub, "halyard:hub", msg, Hub.PubSub.Dispatcher)
+    end
+
+    # A malformed subscription entry is skipped too.
+    entries = [{self(), :junk}, {self(), {:halyard_topics, :junk}}]
+    assert Hub.PubSub.Dispatcher.dispatch(entries, nil, {:halyard_notify, pubsub, ["a"]}) == :ok
+    refute_received {Hub, _}
+
+    refute_receive {:woken, ^pid}, 50
+    # The PubSub server still works.
+    Hub.notify({Hub.PubSub, pubsub}, ["a"])
+    assert_receive {:woken, ^pid}
+  end
+
   test "a submit wakes a stream through PubSub, and the stream process keeps no subscription" do
     pubsub = start_pubsub()
     o = Halyard.Plug.init(provider: Provider, hub: {Hub.PubSub, pubsub})
@@ -207,7 +251,12 @@ defmodule Halyard.HubPubSubTest do
     pubsub = start_pubsub()
 
     {:ok, peer, node} =
-      :peer.start_link(%{name: :peer.random_name(), host: ~c"127.0.0.1", longnames: true})
+      :peer.start_link(%{
+        name: :peer.random_name(),
+        host: ~c"127.0.0.1",
+        longnames: true,
+        args: [~c"-kernel", ~c"inet_dist_use_interface", ~c"{127,0,0,1}"]
+      })
 
     on_exit(fn -> catch_exit(:peer.stop(peer)) end)
 

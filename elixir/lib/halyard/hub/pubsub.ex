@@ -58,15 +58,19 @@ if Code.ensure_loaded?(Phoenix.PubSub) do
     defmodule Dispatcher do
       @moduledoc false
       # Runs on every node with the local subscriptions and their topics.
-      def dispatch(entries, _from, {:halyard_notify, pubsub, topics}) do
+      # The message comes from another node or from Redis, so anything of
+      # another shape is dropped rather than raised on.
+      def dispatch(entries, _from, {:halyard_notify, pubsub, topics}) when is_list(topics) do
         wake = {Halyard.Hub, {Halyard.Hub.PubSub, pubsub}}
 
-        for {pid, {:halyard_topics, sub}} <- entries,
+        for {pid, {:halyard_topics, sub}} when is_list(sub) <- entries,
             Halyard.Hub.wakes?(sub, topics),
             do: send(pid, wake)
 
         :ok
       end
+
+      def dispatch(_entries, _from, _msg), do: :ok
     end
   end
 end

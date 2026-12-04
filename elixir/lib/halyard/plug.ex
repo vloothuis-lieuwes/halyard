@@ -297,7 +297,12 @@ if Code.ensure_loaded?(Plug) do
     end
 
     defp subscribe(%{hub: nil}, _topics), do: :ok
-    defp subscribe(o, topics), do: Halyard.Hub.subscribe(o.hub, topics)
+
+    defp subscribe(o, topics) do
+      Halyard.Hub.subscribe(o.hub, topics)
+    rescue
+      e -> {:error, {:subscribe, Exception.message(e)}}
+    end
 
     defp stream(conn, o, path, caps, last, position) do
       conn = conn |> put_resp_content_type("text/event-stream", nil) |> send_chunked(200)
@@ -392,8 +397,14 @@ if Code.ensure_loaded?(Plug) do
 
     defp stop_stream(%{hub: nil}), do: :ok
 
+    # A raise here would replace the stream's own result or error.
     defp stop_stream(%{hub: hub}) do
-      Halyard.Hub.unsubscribe(hub)
+      try do
+        Halyard.Hub.unsubscribe(hub)
+      rescue
+        e -> Logger.error("halyard unsubscribe: " <> Exception.message(e))
+      end
+
       drain({Halyard.Hub, hub})
     end
 
