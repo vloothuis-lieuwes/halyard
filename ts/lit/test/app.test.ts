@@ -154,6 +154,26 @@ describe("<halyard-app>", () => {
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: "" });
   });
+  it("shows a whitespace-padded HEX in the picker without changing submitted text", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    text.value = " #6750A4 ";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(text.value).toBe(" #6750A4 ");
+    expect(picker.value).toBe("#6750a4");
+    expect(text.hasAttribute("aria-describedby")).toBe(false);
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: " #6750A4 " });
+  });
 
 
   it("uses an explicitly registered color companion without replacing text authority", async () => {
