@@ -1,5 +1,6 @@
 import { validPath, type Nav } from "./nav.js";
-import { PageSession, type SessionClient, type SessionOptions } from "./session.js";
+import type { SubmitQueue } from "./queue.js";
+import { PageSession, type SessionOptions } from "./session.js";
 import type { Page, Screen, Shell } from "./types.js";
 
 /** The caps name of a client that shows side pages (spec 10.2). */
@@ -39,7 +40,7 @@ export class SideTracker {
   session: PageSession | null = null;
 
   constructor(
-    private readonly client: SessionClient,
+    private readonly queue: SubmitQueue,
     private readonly opts: SessionOptions = {},
   ) {}
 
@@ -56,7 +57,7 @@ export class SideTracker {
     if (next === this.path) return this.session;
     this.session?.close();
     this.path = next;
-    this.session = next ? new PageSession(this.client, next, this.opts) : null;
+    this.session = next ? new PageSession(this.queue, next, this.opts) : null;
     return this.session;
   }
 

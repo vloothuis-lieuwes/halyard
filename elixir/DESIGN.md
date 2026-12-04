@@ -23,6 +23,8 @@ client sees them.
   the outline and the event-stream parser.
 - Decorations: which decorations a client draws, and trimming a page to
   the caps.
+- Type fallback (manifest.md 6): a server rewrites items whose types are
+  outside the caps, with code fallbacks for declared steps.
 - Server checks: the strict check of a page against the catalog and the
   caps (manifest.md 4.4), and the re-check of a submit (spec 7.1).
 - A hub that wakes streams, with topics.
@@ -54,6 +56,7 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Query` | `query_form?/1`, `values/2`, `parse/1` (also `Halyard.parse_query/1`), `max_path/0`. | `query.go` |
 | `Halyard.Frames` | `apply_frame/2`, `diff/2`. | `frame.go` |
 | `Halyard.Optimistic` | `move/3`, `set/5`, `optimistic/3`, `display/3`. | `frame.go` |
+| `Halyard.Order` | `refresh_preconditions/2`, `frame_block/2`. | `order.go` |
 | `Halyard.Outline` | `render/1`. | `frame.go` |
 | `Halyard.SSE` | A parser that takes chunks and returns frames, and `encode/1` for one frame. | `sse.go` |
 | `Halyard.Decor` | `decor_for/5`, `trim/3`. | `decor.go` |
@@ -62,7 +65,10 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Manifest` | The manifest structs, `parse/1`, `parse!/1`, `validate/1`, `decode/4`, `names/1`. `Halyard.Manifest.Result` and `Halyard.Manifest.Problem`. | `manifest/manifest.go`, `decode.go`, `validate.go` |
 | `Halyard.Manifest.Values` | Helpers for the code that `Halyard.Vocabulary` defines. | `manifest/values.go` |
 | `Halyard.Vocabulary` | Defines typed structs for a manifest at compile time. See `DESIGN-vocabulary.md`. | `halyard gen` |
-| `Halyard.Catalog` | `new/1`, `baseline/0`, `types/1`, `lookup/2`, `decoration_applies?/4`, `decode/4`, `prop_types/2`, `catalog_json/1`, `manifests_json/1`. | `manifest/catalog.go` |
+| `Halyard.Manifest.Fallback`, `Halyard.Manifest.Expr` | A fallback entry and its expressions: `eval/2`, `resolve/2`, `template/2`, `text/1`, `eval_step/2`. | `manifest/fallback.go`, `fallback_validate.go` |
+| `Halyard.Catalog` | `new/1`, `baseline/0`, `types/1`, `lookup/2`, `decoration_applies?/4`, `decode/4`, `prop_types/2`, `candidates/3`, `declares?/4`, `catalog_json/1`, `manifests_json/1`. | `manifest/catalog.go`, `manifest/route.go` |
+| `Halyard.Fallback` | `check/2`, `page/4`, `frame/4`. `Halyard.Fallback.Item` and `Halyard.Fallback.Problem`. | `fallback.go` |
+| `Halyard.CapsFallback` | `page/2`, `shell/2`, `frame/2`: what a server leaves out for the caps, after the type fallback (spec 18.3). | `capsfallback.go` |
 | `Halyard.Baseline` | The baseline manifest and typed structs for it, from `priv/halyard.json` by `Halyard.Vocabulary`. | `baseline` |
 | `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`. | `server/server.go` `Check`, `server/validate.go` |
 | `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/2`, `notify/2`. | `server.Hub` |
@@ -107,7 +113,14 @@ an `error` return `{:ok, value}` or `{:error, reason}` in Elixir.
   itself. `Halyard.Plug.authorization/1` is a helper for that.
 - `server.Options` are the options of `Halyard.Plug`: `:provider`
   (required), `:catalog`, `:hub`, `:heartbeat` (milliseconds, default
-  15000), `:max_body` (bytes, default 1 MiB) and `:validate`.
+  15000), `:max_body` (bytes, default 1 MiB), `:validate` and
+  `:fallbacks`.
+- `Fallback` is `Halyard.Fallback.page/4` and `frame/4` with the options
+  `:code`, `:context`, `:report` and `:strict`. They return `{:ok, value}`
+  or `{:error, :fallback}` for `ErrFallback`. A `CodeFallback` is
+  `{from, to, fun}`; `fun.(context, item)` returns `{:ok, label, props}`
+  or `{:error, reason}`. The plug passes the `Plug.Conn` as the context.
+  `FallbackProblem` reasons are atoms such as `:no_route`.
 - `server.Hub` is `Halyard.Hub`, a named `Registry` that the application
   starts in its supervision tree.
 
@@ -226,6 +239,15 @@ These are deliberate. None changes a vector result.
 - A float with no fraction becomes its integer text in an optimistic `set`,
   as Go writes it. Other floats use Elixir's shortest form, which can
   differ from Go's for very large or very small values.
+- A code fallback has no context to cancel. An error, any other return,
+  a raise, a throw or an exit fails the step, as an error or a panic does
+  in Go.
+- An integer in a fallback template is written in full below 1e21. Go
+  writes a `number` member through a float, so an integer above 2^53 in
+  a `number` member can differ.
+- `to_map/1` keeps an empty `map` or `object` of a fallback expression.
+  Go leaves them out, which turns `{"object": {}}` into an invalid
+  expression.
 - `Halyard.Vocabulary` refuses a manifest file with a repeated key or with
   data after the JSON value. `halyard gen` accepts both, and member names
   in another case.

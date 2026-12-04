@@ -7,6 +7,7 @@ import {
   relationChoices,
   Resolver,
   SideTracker,
+  SubmitQueue,
   UPLOAD_HEADER,
   type Outcome,
   type Page,
@@ -46,7 +47,7 @@ describe("bulk actions", () => {
       page: async (): Promise<Page> => page,
       submit: async (s: Submit): Promise<Outcome> => (sent.push(s), { outcome: "stored", frame: { position: "p1", page } }),
     };
-    const s = new PageSession(client, "/list");
+    const s = new PageSession(new SubmitQueue(client), "/list");
     await s.load();
     await s.submit(page.actions![0]!, { subjects: ["A", "B"], subject: "A", field: "x", stack: [{ path: "/list" }] });
     expect(sent[0]).toEqual({ path: "/list", position: "p1", action: "close", subjects: ["A", "B"], stack: [{ path: "/list" }] });
@@ -68,7 +69,7 @@ describe("side pages", () => {
   const shell = { halyard: "2.1", title: "App", nav: [], side: "/_side" };
 
   it("keeps the side session while the path stays", () => {
-    const t = new SideTracker(client);
+    const t = new SideTracker(new SubmitQueue(client));
     const first = t.follow(list(), shell);
     expect(first?.path).toBe("/s/x/_side");
     expect(t.follow({ ...list(), path: "/other" }, shell)).toBe(first);

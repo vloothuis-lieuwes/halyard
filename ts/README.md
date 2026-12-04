@@ -10,7 +10,8 @@ browsers and in Node.
 Types: `Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Target`,
 `Class`, `Input`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`,
 `NavItem`. Manifest types: `Manifest`, `TypeDef`, `Struct`, `Member`,
-`TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`.
+`TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`, `FallbackEntry`,
+`FallbackExpr`.
 
 Core functions:
 
@@ -25,6 +26,7 @@ Core functions:
 | `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |
 | `optimistic(page, submit, {types, kinds})` | 6.7 | The page with the submit's change, or `null`. `types` looks up prop types for `set`; `kinds` adds vocabulary kinds. |
 | `display(confirmed, pending, {types, kinds})` | 7.3 | The page shown with the pending submits applied in order. |
+| `refreshPreconditions(submit, answers)`, `frameBlock(frame, id)` | 7.3 | A queued submit's preconditions updated from its own earlier answers; the block with an id in a frame. |
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
 | `streamStatus(status)` | 11 | What to do with a stream answer: `frames`, `static`, `gone` or `retry`. |
 | `outline(page)` | 13 | The canonical outline text, over the baseline. |
@@ -48,6 +50,26 @@ the list is skipped, so the server's list can be passed as is. It has
 `baselineCatalog()` is the baseline only. The namespace `baseline` holds the
 generated baseline code, such as `baseline.decodeEntryV1`.
 
+The constructor throws on a type or vocabulary given twice and on a
+fallback that does not fit the set: a target outside it or of another
+kind, props that do not fit the target, or a cycle (`spec/manifest.md`
+6.1). It does not check each manifest on its own.
+
+Type fallback (`spec/manifest.md` 6), for tools and tests that act as a
+server:
+
+```ts
+const out = applyFallback(catalog, parseCaps(caps) ?? [], page, { strict, report });
+const frame = fallbackFrame(catalog, caps, outcome.frame); // null: send the page instead
+```
+
+`applyFallback` rewrites every item outside the caps and the baseline and
+adjusts selectors and placeholders. It returns `page` itself when nothing
+changes and never modifies it. `report` gets each problem without values.
+With `strict`, the first problem throws `FallbackError`. `evalExpr`,
+`resolvePointer`, `fillTemplate`, `templateText` and `fallbackCandidates`
+expose the parts.
+
 `halyard gen` (in `../go/cmd/halyard`) writes typed code for a vocabulary:
 an interface, `decodeX` and `encodeX` per type, the `manifest` and its
 `names`. Point `-ts-import` at this package.
@@ -66,10 +88,13 @@ await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 server accepts the stream. On a 204 answer it resolves to `"static"`: the
 page has no live updates.
 
-`PageSession` holds one page for a UI framework of your choice:
+`PageSession` holds one page for a UI framework of your choice. Its
+submits go through a `SubmitQueue`, made once per client:
 
 ```ts
-const session = new PageSession(client, "/board/tickets", {
+const queue = new SubmitQueue(client, { timeout: 30_000 });
+queue.subscribe((e) => report(e.submit, e.result, e.detached));
+const session = new PageSession(queue, "/board/tickets", {
   types: catalog.propTypes,
   kinds: vocabularyKinds,
 });
@@ -79,17 +104,31 @@ void session.watch(signal);
 await session.submit(action, { subject: "TKT-1", target: "lane:done" });
 ```
 
-The session keeps the confirmed page and the submits without an outcome
-(`pending`). `page` is the confirmed page with their optimistic changes
-applied in order (spec 7.3). Several submits may be pending at once. Each
-outcome removes its submit, applies its frame to the confirmed page, sets
-`problems` or `warnings`, and sets `focus` when it names an id on the page.
+The queue sends submits one at a time, in the order made, across all pages
+of the client (spec 7.3). An action with `order: "any"` and no `touches`
+skips the queue. Just before it sends a submit, the queue updates its
+preconditions with the tokens of its own earlier writes
+(`refreshPreconditions`), so quick edits of one field are not refused as
+`stale`. When a submit is refused, the queued submits on the same subject
+are dropped. When a result is unknown (a timeout, counted from sending; a
+network failure; a server error), every queued submit is dropped and
+nothing is sent again. Every result, and every dropped submit, is reported
+to the queue's subscribers. Close the queue, and make a new client and
+queue, when the user changes.
 
-A submit gives up after `submitTimeout` milliseconds (default 30 s, 0 for
-no limit) or when the signal passed as its third argument aborts. It then
-drops its change and throws. The server may have stored it anyway, so the
-session fetches the page again. `close()` also gives up on pending
-submits, without the fetch.
+The session keeps the confirmed page and the submits it does not yet
+reflect (`pending`). `page` is the confirmed page with their optimistic
+changes applied in order. Each outcome applies its frame, or fetches the
+page when the frame may be older than the page, and removes its change in
+the same step. `problems` and `warnings` are kept per subject until a new
+submit on that subject. `focus` is set when the page's latest outcome
+names an id on the page.
+
+`submit` throws `SubmitDropped` for a submit that was not sent. Its signal
+cancels the submit, and the later queued submits on its subject, until it
+is sent; after that the signal is ignored. `close()` stops the stream and
+detaches the page: its submits are still sent and reported, but their
+frames are not applied.
 
 `watch` applies stream frames, fetches the page again on a reload, and
 reconnects from the confirmed position with backoff when the stream ends

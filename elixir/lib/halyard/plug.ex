@@ -19,7 +19,17 @@ if Code.ensure_loaded?(Plug) do
       with `c:Halyard.Provider.upload/5`. Default: 10 MiB.
     - `:validate`: check every page and frame against the catalog and the
       request's caps. A failure is logged and answered with a generic 500.
-      For development and tests.
+      For development and tests. It also makes every type fallback problem
+      an error (manifest.md 6.4).
+    - `:fallbacks`: code fallbacks, a list of `{from, to, fun}` that replace
+      the expressions of declared fallback steps (manifest.md 6.6). `fun`
+      gets the `Plug.Conn` and a `Halyard.Fallback.Item`. See
+      `Halyard.Fallback`. `init/1` raises when a step is not declared.
+
+    The plug applies the type fallback (manifest.md 6) to every page the
+    provider returns and to the frame of an outcome, and then the caps
+    fallback (`Halyard.CapsFallback`). It logs each type fallback problem
+    with the item id, the step and a reason, never values.
 
     The plug reads the submit body itself. Mount it before `Plug.Parsers`,
     or on a path the parsers skip. When a parser has read the body already,
@@ -62,6 +72,13 @@ if Code.ensure_loaded?(Plug) do
       end
 
       catalog = Keyword.get(opts, :catalog) || Catalog.baseline()
+      fallbacks = Keyword.get(opts, :fallbacks, [])
+      validate = Keyword.get(opts, :validate, false)
+
+      case Halyard.Fallback.check(catalog, fallbacks) do
+        :ok -> :ok
+        {:error, msg} -> raise ArgumentError, "Halyard.Plug: " <> msg
+      end
 
       %{
         provider: provider,
@@ -71,7 +88,8 @@ if Code.ensure_loaded?(Plug) do
         max_body: Keyword.get(opts, :max_body, 1_048_576),
         max_upload: Keyword.get(opts, :max_upload, 10_485_760),
         uploads: function_exported?(provider, :upload, 5),
-        validate: Keyword.get(opts, :validate, false),
+        validate: validate,
+        fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
         catalog_json: Catalog.catalog_json(catalog),
         manifests_json: Catalog.manifests_json(catalog)
       }
@@ -148,7 +166,7 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
            {:ok, shell} <- call_provider(o, :shell, [conn]) do
-        json(conn, 200, Halyard.Fallback.shell(shell, caps))
+        json(conn, 200, Halyard.CapsFallback.shell(shell, caps))
       else
         err -> fail(conn, err)
       end
@@ -171,8 +189,9 @@ if Code.ensure_loaded?(Plug) do
            {:ok, caps} <- caps(q),
            :ok <- json_type(conn),
            {:ok, s, conn} <- read_submit(conn, o),
-           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]) do
-        out = nav_fallback(out, caps)
+           {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
+           {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
+        out = nav_fallback(%{out | frame: frame}, caps)
 
         out =
           if out.frame == nil and out.outcome == "stored",
@@ -353,21 +372,31 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
-    # Gets a page from the provider and leaves out what the caps do not
-    # allow: navigation (spec 10.1), side (10.2), bulk actions (6.8) and
-    # file inputs (6.5.2).
+    # Gets a page from the provider, applies the type fallback
+    # (manifest.md 6) and then the caps fallback: it leaves out what the
+    # caps do not allow, such as navigation (spec 10.1), side (10.2), bulk
+    # actions (6.8) and file inputs (6.5.2).
     defp build(conn, o, path, caps) do
-      case call_provider(o, :page, [conn, path, caps]) do
-        {:ok, %Page{} = p} -> {:ok, Halyard.Fallback.page(p, caps)}
-        other -> other
+      with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
+           {:ok, p} <- Halyard.Fallback.page(o.catalog, caps, p, fallback(conn, o)) do
+        {:ok, Halyard.CapsFallback.page(p, caps)}
       end
+    end
+
+    defp fallback(conn, o), do: [{:context, conn} | o.fallback]
+
+    defp report_fallback(%Halyard.Fallback.Problem{} = p) do
+      Logger.warning(
+        "halyard server: fallback id=#{inspect(p.id)} from=#{inspect(p.from)} " <>
+          "to=#{inspect(p.to)} reason=#{p.reason}"
+      )
     end
 
     defp nav_fallback(out, caps) do
       out =
         if Caps.has?(caps, Halyard.Nav.cap()), do: out, else: Halyard.Nav.fallback_outcome(out)
 
-      %{out | frame: Halyard.Fallback.frame(out.frame, caps)}
+      %{out | frame: Halyard.CapsFallback.frame(out.frame, caps)}
     end
 
     defp call_provider(o, fun, args) do
@@ -518,7 +547,7 @@ if Code.ensure_loaded?(Plug) do
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 
-    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page],
+    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page, :fallback],
       do: json(conn, 500, @failed)
 
     defp fail(conn, err) do

@@ -1,1034 +1,5845 @@
 {
   "name": "fallback",
-  "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
+  "description": "Type fallback on a server (manifest.md 6).",
   "cases": [
     {
-      "name": "baseline only",
-      "op": "caps_fallback",
+      "name": "renderable types are kept",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@2",
       "page": {
         "halyard": "2.0",
-        "path": "/list",
+        "path": "/f",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
-            "id": "A",
+            "id": "T1",
+            "type": "task@2",
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
+            },
+            "props": {
+              "status": "late",
+              "owners": [
+                {
+                  "name": "Ann"
+                },
+                {
+                  "name": "Bo",
+                  "role": "Reviewer"
+                },
+                {
+                  "role": "x"
+                }
+              ],
+              "slug": "fix-login",
+              "due": "2026-12-24",
+              "points": 2.0,
+              "done": true
+            },
+            "decor": [
+              {
+                "name": "hl@1"
+              },
+              {
+                "name": "glow@1"
+              }
+            ]
+          },
+          {
+            "id": "E1",
             "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
+            "label": "Plain"
           }
         ]
       },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "task@2",
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
+            },
+            "props": {
+              "status": "late",
+              "owners": [
+                {
+                  "name": "Ann"
+                },
+                {
+                  "name": "Bo",
+                  "role": "Reviewer"
+                },
+                {
+                  "role": "x"
+                }
+              ],
+              "slug": "fix-login",
+              "due": "2026-12-24",
+              "points": 2.0,
+              "done": true
+            },
+            "decor": [
+              {
+                "name": "hl@1"
+              },
+              {
+                "name": "glow@1"
+              }
+            ]
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one step to an older version",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1,glow@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "task@2",
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
+            },
+            "props": {
+              "status": "late",
+              "owners": [
+                {
+                  "name": "Ann"
+                },
+                {
+                  "name": "Bo",
+                  "role": "Reviewer"
+                },
+                {
+                  "role": "x"
+                }
+              ],
+              "slug": "fix-login",
+              "due": "2026-12-24",
+              "points": 2.0,
+              "done": true
+            },
+            "decor": [
+              {
+                "name": "hl@1"
+              },
+              {
+                "name": "glow@1"
+              }
+            ]
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "task@1",
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
+            },
+            "props": {
+              "status": "blocked",
+              "slug": "fix-login",
+              "facts": [
+                {
+                  "field": "owner",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "field": "owner",
+                  "label": "Reviewer",
+                  "value": "Bo"
+                }
+              ]
+            },
+            "decor": [
+              {
+                "name": "glow@1"
+              }
+            ]
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a map without else gives nothing, so the default",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2",
+            "props": {
+              "status": "done"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@1",
+            "props": {
+              "status": "open",
+              "facts": [],
+              "slug": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "to the baseline with a template and each",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
       "caps": "",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new"
-          }
-        ]
-      }
-    },
-    {
-      "name": "side@1 keeps side",
-      "op": "caps_fallback",
       "page": {
         "halyard": "2.0",
-        "path": "/list",
+        "path": "/f",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
+            "id": "T1",
+            "type": "task@2",
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
             },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
+            "props": {
+              "status": "late",
+              "owners": [
+                {
+                  "name": "Ann"
+                },
+                {
+                  "name": "Bo",
+                  "role": "Reviewer"
+                },
+                {
+                  "role": "x"
+                }
+              ],
+              "slug": "fix-login",
+              "due": "2026-12-24",
+              "points": 2.0,
+              "done": true
             },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
+            "decor": [
               {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
+                "name": "hl@1"
               },
               {
-                "name": "file",
-                "label": "File",
-                "type": "file"
+                "name": "glow@1"
               }
             ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
           }
         ]
       },
-      "caps": "side@1",
       "expect": {
         "halyard": "2.0",
-        "path": "/list",
+        "path": "/f",
         "title": "Board",
         "position": "p1",
         "blocks": [
           {
-            "id": "A",
+            "id": "T1",
             "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
+            "label": "Fix login",
+            "class": "c1",
+            "v": {
+              "status": "s1"
             },
-            "submit": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
+            "props": {
+              "text": "late {due} 2026-12-24: 2 pts, done true",
+              "fields": [
+                {
+                  "field": "",
+                  "label": "Owner",
+                  "value": "Ann"
+                },
+                {
+                  "field": "",
+                  "label": "Reviewer",
+                  "value": "Bo"
+                }
+              ]
             },
-            "submit": true
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
+            "decor": [
               {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
+                "name": "glow@1"
               }
             ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new"
           }
         ]
       }
     },
     {
-      "name": "many@1 keeps many",
-      "op": "caps_fallback",
-      "page": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
+      "name": "numbers in templates",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
               }
-            ]
+            }
           },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
               }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
             },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      },
-      "caps": "many@1",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
               },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             },
-            "to": "/new"
-          }
-        ]
-      }
-    },
-    {
-      "name": "upload@1 keeps file inputs",
-      "op": "caps_fallback",
-      "page": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
               },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
               },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
           },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      },
-      "caps": "upload@1",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
               },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
           },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
           },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
             },
-            "to": "/new"
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
           }
-        ]
-      }
-    },
-    {
-      "name": "nav@1 keeps intents",
-      "op": "caps_fallback",
-      "page": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      },
-      "caps": "nav@1",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      }
-    },
-    {
-      "name": "all caps keep everything",
-      "op": "caps_fallback",
-      "page": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      },
-      "caps": "many@1,nav@1,side@1,upload@1",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "entry@1",
-            "label": "Alpha"
-          }
-        ],
-        "side": "/s/x/_side",
-        "actions": [
-          {
-            "id": "close",
-            "label": "Close",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true,
-            "many": true
-          },
-          {
-            "id": "single",
-            "label": "Single",
-            "scope": {
-              "level": "block"
-            },
-            "submit": true
-          },
-          {
-            "id": "attach",
-            "label": "Attach",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
-          },
-          {
-            "id": "link",
-            "label": "Link",
-            "scope": {
-              "level": "page"
-            },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
-          },
-          {
-            "id": "new",
-            "label": "New",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/new",
-            "intent": "task"
-          }
-        ]
-      }
-    },
-    {
-      "name": "the shell without side@1",
-      "op": "caps_fallback_shell",
-      "shell": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
-        "side": "/_side"
-      },
+        }
+      ],
       "caps": "",
-      "expect": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
           {
-            "label": "List",
-            "path": "/list"
+            "id": "N1",
+            "type": "task@2",
+            "props": {
+              "points": 1e+21
+            }
+          },
+          {
+            "id": "N2",
+            "type": "task@2",
+            "props": {
+              "points": -0.0
+            }
+          },
+          {
+            "id": "N3",
+            "type": "task@2",
+            "props": {
+              "points": 1.5e-07
+            }
+          },
+          {
+            "id": "N4",
+            "type": "task@2",
+            "props": {
+              "points": 0.1
+            }
+          },
+          {
+            "id": "N5",
+            "type": "task@2",
+            "props": {
+              "points": 123456789012
+            }
+          },
+          {
+            "id": "N6",
+            "type": "task@2",
+            "props": {
+              "points": 1e-06
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "N1",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 1e+21 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "N2",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 0 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "N3",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 1.5e-7 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "N4",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 0.1 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "N5",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 123456789012 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "N6",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 0.000001 pts, done false",
+              "fields": []
+            }
           }
         ]
       }
     },
     {
-      "name": "the shell with side@1",
-      "op": "caps_fallback_shell",
-      "shell": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
+      "name": "two steps with a label template",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
           }
-        ],
-        "side": "/_side"
+        }
+      ],
+      "caps": "task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T3",
+            "type": "task@3",
+            "props": {
+              "title": "Ship"
+            }
+          }
+        ]
       },
-      "caps": "side@1",
       "expect": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
           {
-            "label": "List",
-            "path": "/list"
+            "id": "T3",
+            "type": "task@1",
+            "label": "T3: Ship",
+            "props": {
+              "status": "blocked",
+              "facts": [],
+              "slug": ""
+            }
           }
-        ],
-        "side": "/_side"
+        ]
       }
     },
     {
-      "name": "other caps do not keep side",
-      "op": "caps_fallback_shell",
-      "shell": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
+      "name": "the first renderable target wins",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1,task@2",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
           {
-            "label": "List",
-            "path": "/list"
+            "id": "T3",
+            "type": "task@3",
+            "props": {
+              "title": "Ship"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T3",
+            "type": "task@2",
+            "label": "T3: Ship",
+            "props": {
+              "status": "late",
+              "owners": [],
+              "due": "",
+              "points": 0,
+              "done": false,
+              "slug": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a failed entry falls to the next candidate",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "need@1,task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B1",
+            "type": "bad@1",
+            "props": {
+              "kind": "b"
+            }
+          },
+          {
+            "id": "B2",
+            "type": "bad@1"
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B1",
+            "type": "task@1",
+            "props": {
+              "status": "blocked",
+              "facts": [],
+              "slug": ""
+            }
+          },
+          {
+            "id": "B2",
+            "type": "task@1",
+            "props": {
+              "status": "open",
+              "facts": [],
+              "slug": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "source props that do not decode give the last resort",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T4",
+            "type": "task@3",
+            "label": "Broken",
+            "props": {
+              "title": 7
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T4",
+            "type": "entry@1",
+            "label": "Broken"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no candidate succeeds: the last resort",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B3",
+            "type": "bad@1",
+            "label": "Bad"
+          },
+          {
+            "id": "L1",
+            "type": "lonely@1"
+          },
+          {
+            "id": "X1",
+            "type": "mystery@4"
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B3",
+            "type": "entry@1",
+            "label": "Bad"
+          },
+          {
+            "id": "L1",
+            "type": "entry@1"
+          },
+          {
+            "id": "X1",
+            "type": "entry@1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the last resort is an error under strict checking",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "L1",
+            "type": "lonely@1"
+          }
+        ]
+      },
+      "strict": true,
+      "expect": "error"
+    },
+    {
+      "name": "markup and links",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1"
           }
         ],
-        "side": "/_side"
-      },
-      "caps": "nav@1,many@1",
-      "expect": {
-        "halyard": "2.1",
-        "title": "App",
-        "home": "/list",
-        "nav": [
+        "markup": [
           {
-            "label": "List",
-            "path": "/list"
+            "id": "m1",
+            "kind": "col@2",
+            "label": "Doing",
+            "start": "A",
+            "end": "B",
+            "props": {
+              "count": 3,
+              "ratio": 0.1
+            }
+          },
+          {
+            "id": "m2",
+            "kind": "col@2",
+            "at": "B"
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "kind": "blocks@2",
+            "from": "A",
+            "to": "B"
+          },
+          {
+            "id": "l2",
+            "kind": "blocks@2",
+            "label": "waits",
+            "from": "B",
+            "to": "A"
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1"
+          },
+          {
+            "id": "B",
+            "type": "entry@1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m1",
+            "kind": "section@1",
+            "label": "Doing (3, 0.1)",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "m2",
+            "kind": "section@1",
+            "label": "m2 (0, 0.5)",
+            "at": "B"
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "kind": "related@1",
+            "label": "blocks",
+            "from": "A",
+            "to": "B"
+          },
+          {
+            "id": "l2",
+            "kind": "related@1",
+            "label": "waits",
+            "from": "B",
+            "to": "A"
+          }
+        ]
+      }
+    },
+    {
+      "name": "selectors follow the rewritten type",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m1",
+            "kind": "col@2",
+            "at": "T2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2"
+              }
+            }
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "kind": "col@2"
+              }
+            }
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "c1"
+              }
+            }
+          },
+          {
+            "id": "a4",
+            "label": "a4",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@1",
+            "props": {
+              "status": "open",
+              "facts": [],
+              "slug": ""
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "m1",
+            "kind": "section@1",
+            "label": "m1 (0, 0.5)",
+            "at": "T2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@1"
+              }
+            }
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "kind": "section@1"
+              }
+            }
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "c1"
+              }
+            }
+          },
+          {
+            "id": "a4",
+            "label": "a4",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task",
+                "unmatched": "fallback"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a selector that would widen never matches",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2"
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2"
+              }
+            }
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "entry"
+              }
+            }
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "lonely@1"
+              }
+            }
+          },
+          {
+            "id": "a4",
+            "label": "a4",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": ""
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 0 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "entry@1",
+                "unmatched": "fallback"
+              }
+            }
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "entry",
+                "unmatched": "fallback"
+              }
+            }
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "lonely@1"
+              }
+            }
+          },
+          {
+            "id": "a4",
+            "label": "a4",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": ""
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "both selector members are checked",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2"
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m1",
+            "kind": "col@2",
+            "at": "T2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2",
+                "kind": "col@2"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "entry@1",
+            "props": {
+              "text": "open {due} : 0 pts, done false",
+              "fields": []
+            }
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m1",
+            "kind": "section@1",
+            "label": "m1 (0, 0.5)",
+            "at": "T2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "entry@1",
+                "kind": "section@1",
+                "unmatched": "fallback"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a widening selector is an error under strict checking",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2"
+          },
+          {
+            "id": "E1",
+            "type": "entry@1",
+            "label": "Plain"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2"
+              }
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expect": "error"
+    },
+    {
+      "name": "placeholders that read a changed prop are unmatched",
+      "op": "fallback",
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "fb",
+          "doc": "A vocabulary for the fallback vectors.",
+          "structs": {
+            "owner": {
+              "doc": "A person.",
+              "members": {
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Name."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "Owner",
+                  "doc": "Role."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "task@1": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Facts."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              }
+            },
+            "task@2": {
+              "doc": "A task.",
+              "props": {
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "open",
+                    "blocked",
+                    "late",
+                    "done"
+                  ],
+                  "default": "open",
+                  "doc": "Status."
+                },
+                "owners": {
+                  "type": "list<owner>",
+                  "default": [],
+                  "doc": "Owners."
+                },
+                "due": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Due."
+                },
+                "points": {
+                  "type": "number",
+                  "default": 0,
+                  "doc": "Points."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "slug": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Slug."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/status",
+                      "map": {
+                        "open": "open",
+                        "blocked": "blocked",
+                        "late": "blocked"
+                      }
+                    },
+                    "facts": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "field": {
+                            "value": "owner"
+                          },
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "slug": {
+                      "from": "/props/slug"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "props": {
+                    "text": {
+                      "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
+                    },
+                    "fields": {
+                      "each": "/props/owners",
+                      "to": {
+                        "object": {
+                          "label": {
+                            "from": "/role"
+                          },
+                          "value": {
+                            "from": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "task@3": {
+              "doc": "A task.",
+              "props": {
+                "title": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Title."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "task@2",
+                  "label": {
+                    "template": "{/label}: {/props/title}"
+                  },
+                  "props": {
+                    "status": {
+                      "value": "late"
+                    }
+                  }
+                }
+              ]
+            },
+            "need@1": {
+              "doc": "Needs an owner.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Owner."
+                }
+              }
+            },
+            "bad@1": {
+              "doc": "Falls through.",
+              "props": {
+                "kind": {
+                  "type": "string",
+                  "default": "x",
+                  "doc": "Kind."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "need@1",
+                  "props": {
+                    "owner": {
+                      "from": "/props/missing"
+                    }
+                  }
+                },
+                {
+                  "to": "entry@1",
+                  "label": {
+                    "value": 5
+                  }
+                },
+                {
+                  "to": "task@1",
+                  "props": {
+                    "status": {
+                      "from": "/props/kind",
+                      "map": {
+                        "b": "blocked"
+                      },
+                      "else": "open"
+                    }
+                  }
+                }
+              ]
+            },
+            "lonely@1": {
+              "doc": "No fallback.",
+              "props": {}
+            }
+          },
+          "markup": {
+            "col@2": {
+              "doc": "A column.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "Count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "Ratio."
+                }
+              },
+              "fallback": [
+                {
+                  "to": "section@1",
+                  "label": {
+                    "template": "{/label} ({/props/count}, {/props/ratio})"
+                  }
+                }
+              ]
+            }
+          },
+          "links": {
+            "blocks@2": {
+              "doc": "Blocks.",
+              "props": {},
+              "fallback": [
+                {
+                  "to": "related@1"
+                }
+              ]
+            }
+          },
+          "decorations": {
+            "hl@1": {
+              "doc": "Highlight.",
+              "appliesTo": [
+                "task@2"
+              ],
+              "props": {}
+            },
+            "glow@1": {
+              "doc": "Glow.",
+              "props": {}
+            }
+          }
+        }
+      ],
+      "caps": "task@1",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@2",
+            "props": {
+              "slug": "s",
+              "due": "d"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2"
+              }
+            },
+            "to": "/t/{props.slug}"
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@2"
+              }
+            },
+            "to": "/t/{id}/{props.due}",
+            "until": "/u/{props.due}"
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/p/{props.due}"
+          }
+        ]
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T2",
+            "type": "task@1",
+            "props": {
+              "status": "open",
+              "facts": [],
+              "slug": "s"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "a1",
+            "label": "a1",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@1"
+              }
+            },
+            "to": "/t/{props.slug}"
+          },
+          {
+            "id": "a2",
+            "label": "a2",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "task@1"
+              }
+            },
+            "to": "/t/{id}/{unmatched}",
+            "until": "/u/{unmatched}"
+          },
+          {
+            "id": "a3",
+            "label": "a3",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/p/{unmatched}"
           }
         ]
       }
