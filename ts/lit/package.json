@@ -23,7 +23,9 @@
   ],
   "sideEffects": [
     "./dist/app.js",
+    "./dist/controls.js",
     "./src/app.ts",
+    "./src/controls.ts",
     "./style.css",
     "./example/*.css"
   ],

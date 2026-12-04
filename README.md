@@ -34,7 +34,7 @@ never carry information.
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, diff, conform, scenarios). |
 | `go/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
-| `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. |
+| `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. A Git install of this repository exports it as `@sourcehaven/halyard/lit`, `@sourcehaven/halyard/lit/app` and `@sourcehaven/halyard/lit/style.css`; install `lit` alongside. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
 | `swift/`, `Package.swift` | Swift package: core functions, manifests, client, page session, and a SwiftUI renderer. An iOS example app. |
 | `tools/genvectors.py` | Writes the vectors from hand-written expectations. |
