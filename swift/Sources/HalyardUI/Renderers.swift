@@ -156,6 +156,15 @@ public struct BlockItem<P> {
     /// Opens path as the new bottom of the stack, as a switch does.
     public func reset(_ path: String) { context.reset(path) }
 
+    /// The actions of another block on the page, such as the block a flow node names.
+    public func actions(of id: ID) -> [Action] { context.blockActions(id) }
+    /// Runs an action of another block on the page.
+    public func perform(_ action: Action, subject: ID) { context.perform(action, subject: subject) }
+    /// Whether the page has a block with this id.
+    public func hasBlock(_ id: ID) -> Bool { context.session.page?.blocks.contains { $0.id == id } ?? false }
+    /// Shows an external address and opens it in the browser if the user agrees.
+    public func openExternal(_ href: String) { context.openExternal(href) }
+
     /// True when the block is on the side page.
     public var isSide: Bool { context.isSide }
 }
@@ -286,6 +295,8 @@ public struct LensItem<P> {
 
     /// True when the page is the side page.
     public var isSide: Bool { context.isSide }
+    /// Shows an external address and opens it in the browser if the user agrees.
+    public func openExternal(_ href: String) { context.openExternal(href) }
     /// Opens path as the new bottom of the stack, as a switch does (vocabulary section 11.1).
     public func reset(_ path: String) { context.reset(path) }
     /// Marks the screen as holding unsaved edits, so navigation away asks first.

@@ -104,3 +104,14 @@ import Testing
     #expect(relationPath("/people?team=1", query: "") == "/people?team=1")
     #expect(relationPath("//evil", query: "x") == nil)
 }
+
+@Test func actionsWithOneMenuGatherAtTheFirst() {
+    func action(_ id: String, menu: String? = nil) -> Action {
+        var a = Action(id: ID(id), label: id, scope: Scope(level: "page"))
+        if let menu { a.props = ["menu": .string(menu)] }
+        return a
+    }
+    let groups = actionGroups([action("a"), action("b", menu: "Create"), action("c"), action("d", menu: "Create")])
+    #expect(groups.map(\.menu) == [nil, "Create", nil])
+    #expect(groups[1].actions.map(\.id) == ["b", "d"])
+}

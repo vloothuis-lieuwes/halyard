@@ -76,8 +76,8 @@ public protocol FileClient: Sendable {
 /// Talks to a Halyard server over the HTTP binding (spec 11).
 public final class HalyardClient: SessionClient, FileClient {
     private let base: String
-    /// The server's own origin, sent as `Origin` (see `init`).
-    private let origin: String
+    /// The server's own origin, such as `https://rela.example.com`, sent as `Origin` (see `init`).
+    public let origin: String
     private let caps: String
     private let token: (@Sendable () async -> String?)?
     private let session: URLSession
