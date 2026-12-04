@@ -111,6 +111,8 @@ export function readForm(
 function control(ctx: PageContext, input: Input, i: number, id: string): TemplateResult {
   const required = input.required === true;
   switch (input.type) {
+    case "text":
+      break;
     case "longtext":
       return html`<textarea id=${id} data-hy-input=${i} rows="4" ?required=${required} .value=${initialText(input)}></textarea>`;
     case "choice": {

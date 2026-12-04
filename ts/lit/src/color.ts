@@ -20,7 +20,7 @@ export class HyColorElement extends LitElement {
   protected override render(): TemplateResult {
     const valid = /^#[0-9a-f]{6}$/i.test(this.value);
     return html`<input ${ref(this.text)} id=${this.fieldId} type="text" data-hy-input=${this.index}
-        ?required=${this.required} .value=${this.value}
+        ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
       <label>Choose a color
         <input type="color" aria-label=${`Choose ${this.label} color`} .value=${valid ? this.value : "#000000"}
@@ -30,7 +30,7 @@ export class HyColorElement extends LitElement {
             if (this.text.value) this.text.value.value = this.value;
           }} />
       </label>
-      ${valid ? nothing : html`<span class="hy-caption">${this.value ? "Enter a six-digit HEX color or choose a color." : "No color selected."}</span>`}`;
+      ${valid ? nothing : html`<span id=${`${this.fieldId}-guidance`} class="hy-caption">${this.value ? "Enter a six-digit HEX color or choose a color." : "No color selected."}</span>`}`;
   }
 }
 
