@@ -63,6 +63,10 @@
         },
         "decor": {
           "$ref": "#/$defs/decor"
+        },
+        "match": {
+          "type": "string",
+          "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
         }
       }
     },
@@ -102,6 +106,10 @@
         },
         "decor": {
           "$ref": "#/$defs/decor"
+        },
+        "match": {
+          "type": "string",
+          "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
         }
       },
       "dependentRequired": {

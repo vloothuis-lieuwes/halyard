@@ -13,6 +13,8 @@ import SwiftUI
 public struct HalyardApp: View {
     private let client: HalyardClient?
     /// One submit queue for the client (spec 7.3).
+    /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
+    @Namespace private var moves
     @State private var queue: SubmitQueue?
     /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
     @State private var notice: String?
@@ -49,7 +51,8 @@ public struct HalyardApp: View {
 
     public var body: some View {
         if let client, let queue {
-            let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch)
+            let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
+                moves: moves)
             NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
@@ -77,6 +80,7 @@ public struct HalyardApp: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
+            .environment(\.halyardMoves, moves)
             .task {
                 // Report results while this view lives; stop when it goes away,
                 // so a view that appears again does not report twice.

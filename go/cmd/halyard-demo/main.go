@@ -131,7 +131,8 @@ func (s *store) page(path, title string) *halyard.Page {
 // block draws a task as task@1, or as entry@1 for a client without it.
 func (t *task) block(caps manifest.Caps) halyard.Block {
 	fields := []any{map[string]any{"field": "owner", "label": "Owner", "value": t.owner}}
-	b := halyard.Block{ID: t.id, Label: t.title, Class: "task", V: map[string]string{
+	// The same key on the board and on the task's page pairs the two for a move.
+	b := halyard.Block{ID: t.id, Label: t.title, Class: "task", Match: "task:" + t.id, V: map[string]string{
 		"status": fmt.Sprint(t.version), "owner": fmt.Sprint(t.version),
 	}}
 	if caps.Has("task@1") {
@@ -148,7 +149,7 @@ func (t *task) block(caps manifest.Caps) halyard.Block {
 	return b
 }
 
-var taskClasses = map[string]halyard.Class{"task": {Actions: []string{"move", "done"}, Edit: []string{"owner"}, Drop: []string{"*"}}}
+var taskClasses = map[string]halyard.Class{"task": {Actions: []string{"move", "done", "remove"}, Edit: []string{"owner"}, Drop: []string{"*"}}}
 
 func ownerAction() halyard.Action {
 	return halyard.Action{ID: "owner", Label: "Change owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},
@@ -194,6 +195,7 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": "section"}}}},
 		ownerAction(),
+		{ID: "remove", Label: "Delete", Weight: "decline", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{
 				{Name: "title", Label: "Title", Type: "text", Required: true},
@@ -316,6 +318,12 @@ func (p provider) Submit(ctx context.Context, sub *halyard.Submit, caps manifest
 			return refused(halyard.Problem{Code: halyard.CodeNotFound, Detail: "The task is gone."}), nil
 		}
 		t.notes = append(t.notes, text("text"))
+	case "remove":
+		if t == nil {
+			return refused(halyard.Problem{Code: halyard.CodeInvalid, Detail: "Pick a task."}), nil
+		}
+		p.s.tasks = slices.DeleteFunc(p.s.tasks, func(x *task) bool { return x == t })
+		t = nil
 	case "delete":
 		if p.s.find(page.Subject) == nil {
 			return refused(halyard.Problem{Code: halyard.CodeNotFound, Detail: "The task is gone."}), nil
@@ -342,10 +350,15 @@ func (s *store) chaos(every time.Duration) {
 		s.mu.Lock()
 		if len(s.tasks) > 0 {
 			t := s.tasks[rand.IntN(len(s.tasks))]
-			if rand.IntN(2) == 0 {
+			switch rand.IntN(3) {
+			case 0:
 				t.owner = people[rand.IntN(len(people))]
-			} else {
+			case 1:
 				t.priority = []string{"low", "normal", "high"}[rand.IntN(3)]
+			default:
+				// Move it to another lane, at the end, so a live page shows a move.
+				t.status = statuses[rand.IntN(len(statuses))].id
+				s.tasks = append(slices.DeleteFunc(s.tasks, func(x *task) bool { return x == t }), t)
 			}
 			t.version++
 			s.changed()

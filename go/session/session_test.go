@@ -1,0 +1,248 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+)
+
+type fake struct {
+	mu      sync.Mutex
+	pages   []*halyard.Page // returned in turn; the last repeats
+	pageErr error
+	submit  func(*halyard.Submit) (*halyard.Outcome, error)
+	stream  func(ctx context.Context, fn func(*halyard.Frame) error) error
+	sent    []halyard.Submit
+	loads   int
+}
+
+func (f *fake) Page(context.Context, string) (*halyard.Page, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.loads++
+	if f.pageErr != nil {
+		return nil, f.pageErr
+	}
+	p := f.pages[0]
+	if len(f.pages) > 1 {
+		f.pages = f.pages[1:]
+	}
+	return halyard.Clone(p), nil
+}
+
+func (f *fake) Submit(_ context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
+	f.mu.Lock()
+	f.sent = append(f.sent, *s)
+	f.mu.Unlock()
+	return f.submit(s)
+}
+
+func (f *fake) StreamOpened(ctx context.Context, _, _ string, _ func(), fn func(*halyard.Frame) error) error {
+	return f.stream(ctx, fn)
+}
+
+func board(pos string, owner string) *halyard.Page {
+	return &halyard.Page{
+		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: pos,
+		Blocks: []halyard.Block{
+			{ID: "a", Type: "entry@1", Label: "A", Class: "c", V: map[string]string{"owner": "1"},
+				Props: halyard.Props{"fields": []any{map[string]any{"field": "owner", "label": "Owner", "value": owner}}}},
+			{ID: "b", Type: "entry@1", Label: "B", Class: "c"},
+		},
+		Markup: []halyard.Markup{
+			{ID: "todo", Kind: "section@1", Start: "a", End: "a"},
+			{ID: "done", Kind: "section@1", Start: "b", End: "b"},
+		},
+		Actions: []halyard.Action{
+			{ID: "owner", Label: "Owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},
+				Scope: halyard.Scope{Level: halyard.LevelField, Field: "owner"}},
+			{ID: "move", Label: "Move", Kind: halyard.KindSubmit, Optimistic: "move",
+				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
+		},
+		Classes: map[string]halyard.Class{"c": {Edit: []string{"owner"}, Drop: []string{"*"}}},
+	}
+}
+
+func owner(p *halyard.Page) string {
+	fs, _ := p.Blocks[0].Props["fields"].([]any)
+	m, _ := fs[0].(map[string]any)
+	s, _ := m["value"].(string)
+	return s
+}
+
+func TestSubmitOptimisticThenReload(t *testing.T) {
+	release := make(chan struct{})
+	f := &fake{pages: []*halyard.Page{board("1", "Ann"), board("2", "Bo")}}
+	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) {
+		<-release
+		return &halyard.Outcome{Outcome: halyard.Stored, Focus: "a"}, nil
+	}
+	s := New(f, "/board", Options{})
+	ctx := context.Background()
+	if err := s.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	p := s.Snapshot().Page
+	done := make(chan error)
+	go func() {
+		_, err := s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Field: "owner", Values: map[string]any{"value": "Bo"}})
+		done <- err
+	}()
+	waitFor(t, func() bool { return s.Snapshot().Pending == 1 })
+	snap := s.Snapshot()
+	if owner(snap.Page) != "Bo" || owner(snap.Confirmed) != "Ann" {
+		t.Fatalf("optimistic: shown %q confirmed %q", owner(snap.Page), owner(snap.Confirmed))
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	snap = s.Snapshot()
+	if snap.Pending != 0 || snap.Confirmed.Position != "2" || owner(snap.Page) != "Bo" {
+		t.Fatalf("after reload: %+v", snap)
+	}
+	if f.sent[0].Preconditions["owner"] != "1" || f.sent[0].Position != "1" {
+		t.Fatalf("submit: %+v", f.sent[0])
+	}
+	if s.TakeFocus() != "a" || s.TakeFocus() != "" {
+		t.Fatal("focus not taken once")
+	}
+}
+
+func TestRefusedShowsProblemsAndDropsChange(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) {
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeStale}}}, nil
+	}
+	s := New(f, "/board", Options{})
+	ctx := context.Background()
+	_ = s.Load(ctx)
+	p := s.Snapshot().Page
+	if _, err := s.Submit(ctx, &p.Actions[1], Performance{Subject: "a", Target: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	snap := s.Snapshot()
+	if len(snap.Problems) != 1 || snap.Problems[0].Code != halyard.CodeStale {
+		t.Fatalf("problems: %+v", snap.Problems)
+	}
+	if snap.Page.Markup[0].Start != "a" {
+		t.Fatalf("move not rolled back: %+v", snap.Page.Markup)
+	}
+}
+
+func TestFailedSubmitDropsChange(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) { return nil, errors.New("down") }
+	s := New(f, "/board", Options{})
+	ctx := context.Background()
+	_ = s.Load(ctx)
+	p := s.Snapshot().Page
+	if _, err := s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Values: map[string]any{"value": "X"}}); err == nil {
+		t.Fatal("want error")
+	}
+	if snap := s.Snapshot(); snap.Pending != 0 || owner(snap.Page) != "Ann" {
+		t.Fatalf("change kept: %+v", snap)
+	}
+}
+
+func TestWatchAppliesFramesAndGone(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	f.stream = func(ctx context.Context, fn func(*halyard.Frame) error) error {
+		next := board("2", "Chen")
+		if err := fn(&halyard.Frame{Position: "2", Base: "1", Patch: &halyard.Patch{Blocks: next.Blocks[:1]}}); err != nil {
+			return err
+		}
+		if err := fn(&halyard.Frame{Position: "3", Gone: &halyard.Problem{Code: halyard.CodeNotFound}}); err != nil {
+			return err
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	var mu sync.Mutex
+	var owners []string
+	var s *Session
+	s = New(f, "/board", Options{OnChange: func() {
+		if p := s.Snapshot().Page; p != nil {
+			mu.Lock()
+			owners = append(owners, owner(p))
+			mu.Unlock()
+		}
+	}})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s.Watch(ctx)
+	snap := s.Snapshot()
+	if snap.Gone == nil || snap.Gone.Code != halyard.CodeNotFound {
+		t.Fatalf("gone: %+v", snap.Gone)
+	}
+	if owner(snap.Page) != "Chen" {
+		t.Fatalf("patch not applied: %q", owner(snap.Page))
+	}
+	if _, err := s.Submit(ctx, &snap.Page.Actions[0], Performance{}); !errors.Is(err, ErrGone) {
+		t.Fatalf("submit after gone: %v", err)
+	}
+}
+
+func TestWatchStaticStops(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	f.stream = func(context.Context, func(*halyard.Frame) error) error { return client.ErrStatic }
+	s := New(f, "/board", Options{})
+	s.Watch(context.Background())
+	if st := s.Snapshot().Stream; st != Static {
+		t.Fatalf("state %q", st)
+	}
+}
+
+func TestWatchReconnectsThenGoneOn404(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	calls := 0
+	f.stream = func(context.Context, func(*halyard.Frame) error) error {
+		calls++
+		if calls == 1 {
+			return &client.ProblemError{Status: 503}
+		}
+		return &client.ProblemError{Status: 404}
+	}
+	s := New(f, "/board", Options{Backoff: func(int) time.Duration { return time.Millisecond }})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s.Watch(ctx)
+	if calls != 2 || s.Snapshot().Gone == nil {
+		t.Fatalf("calls %d gone %+v", calls, s.Snapshot().Gone)
+	}
+}
+
+func TestLoadGone(t *testing.T) {
+	for _, status := range []int{403, 404, 410} {
+		f := &fake{pageErr: &client.ProblemError{Status: status, Problem: halyard.Problem{Code: "gone_away"}}}
+		s := New(f, "/x", Options{})
+		if err := s.Load(context.Background()); err == nil {
+			t.Fatal("want error")
+		}
+		if g := s.Snapshot().Gone; g == nil || g.Code != "gone_away" {
+			t.Fatalf("%d: gone %+v", status, g)
+		}
+	}
+	f := &fake{pageErr: &client.ProblemError{Status: 500}}
+	s := New(f, "/x", Options{})
+	_ = s.Load(context.Background())
+	if s.Snapshot().Gone != nil {
+		t.Fatal("500 made the page gone")
+	}
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("timeout")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

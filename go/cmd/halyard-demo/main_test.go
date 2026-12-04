@@ -188,3 +188,48 @@ func TestRefusesOtherSites(t *testing.T) {
 		t.Fatalf("a refused request added a task")
 	}
 }
+
+// A task's block carries the same match key on the board and on its own
+// page, so a client can move one into the other (spec 4.5).
+func TestMatchKeysPairBoardAndTask(t *testing.T) {
+	srv, _ := serve(t)
+	_, board := getPage(t, srv, "/board", "task@1")
+	_, item := getPage(t, srv, "/task/T-2", "task@1")
+	var onBoard any
+	for _, b := range board.Blocks {
+		if b.ID == "T-2" {
+			onBoard = b.Match
+		}
+	}
+	if onBoard == nil || item.Blocks[0].Match != onBoard {
+		t.Fatalf("board %v, task block %v", onBoard, item.Blocks[0].Match)
+	}
+}
+
+// The demo's remove action goes through the server's submit check: it works
+// on a board task, and is refused where the page does not offer it.
+func TestRemove(t *testing.T) {
+	srv, s := serve(t)
+	_, item := getPage(t, srv, "/task/T-4", "task@1")
+	out := submit(t, srv, halyard.Submit{Path: "/task/T-4", Position: item.Position, Action: "remove", Subject: "T-4"})
+	if out.Outcome != "refused" || out.Refused[0].Code != halyard.CodeUnknownAction || s.find("T-4") == nil {
+		t.Fatalf("remove on a task page: %+v", out)
+	}
+	_, board := getPage(t, srv, "/board", "task@1")
+	out = submit(t, srv, halyard.Submit{Path: "/board", Position: board.Position, Action: "remove", Subject: "T-4"})
+	if out.Outcome != "stored" || s.find("T-4") != nil {
+		t.Fatalf("remove on the board: %+v", out)
+	}
+	if code, _ := getPage(t, srv, "/task/T-4", ""); code != http.StatusNotFound {
+		t.Fatalf("removed task: status %d", code)
+	}
+	if err := halyard.Validate(getBoard(t, srv)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func getBoard(t *testing.T, srv *httptest.Server) *halyard.Page {
+	t.Helper()
+	_, p := getPage(t, srv, "/board", "task@1")
+	return p
+}

@@ -1,0 +1,1188 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
+)
+
+// maxDepth is the deepest markup level drawn with its own indent.
+const maxDepth = 64
+
+// Keys the app uses itself. An action key hint that clashes is shown but
+// runs only from the menu.
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b"}
+
+// appKeys are the keys the app handles before a lens sees them.
+var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/"}
+
+type shellMsg struct {
+	shell *halyard.Shell
+	err   error
+}
+
+type changedMsg struct{ pv *pageView }
+
+type submittedMsg struct {
+	pv     *pageView
+	action *halyard.Action
+	out    *halyard.Outcome
+	err    error
+	bulk   bool
+}
+
+// pageView is one open page.
+type pageView struct {
+	sess *session.Session
+	snap session.Snapshot
+	page *halyard.Page // cleaned
+	res  *halyard.Resolver
+	// raw resolves the page as the server sent it. Paths are built from it,
+	// so cleaning text for display never changes where the app goes.
+	raw  *halyard.Resolver
+	rows []row
+	sel  int
+	top  int // the first row on screen
+	// names maps block ids to cleaned names; problemIDs holds the subjects
+	// of the last refused submit. Both are built once per change.
+	names      map[string]string
+	problemIDs map[string]bool
+	// drawn caches drawn rows until the page changes, so a costly row is
+	// decoded and drawn once, not on every frame.
+	drawn  map[drawKey][]string
+	cancel context.CancelFunc
+	// pendingSel is a block or markup id to select once it is on the page.
+	pendingSel string
+	// lens draws the page in place of the list when the page has a
+	// registered lens and its shape fits; lensName is its name.
+	lens     LensView
+	lensName string
+	// blockByID and markupByID index the cleaned page, per change.
+	blockByID  map[string]*halyard.Block
+	markupByID map[string]*halyard.Markup
+	// marked holds the blocks selected for a bulk action (spec 6.8).
+	marked map[string]bool
+	// side is set on the side page (spec 10.2).
+	side bool
+	// Built once per change: the toolbar, the filter action and whether
+	// the page has bulk actions.
+	tools string
+	query *halyard.Action
+	bulk  bool
+}
+
+type drawKey struct {
+	row, width, height int
+	selected, marked   bool
+}
+
+// row is one drawn item of a page.
+type row struct {
+	block  *halyard.Block
+	markup *halyard.Markup
+	link   *halyard.Link
+	depth  int
+}
+
+func (r row) id() string {
+	switch {
+	case r.block != nil:
+		return r.block.ID
+	case r.markup != nil:
+		return r.markup.ID
+	}
+	return ""
+}
+
+func (r row) selectable() bool { return r.block != nil || r.markup != nil }
+
+type model struct {
+	ctx    context.Context
+	c      *client.Client
+	r      *Renderers
+	send   func(tea.Msg)
+	width  int
+	height int
+
+	shell    *halyard.Shell
+	navSel   int
+	navFocus bool
+
+	// side is the side page (spec 10.2), shown in place of the shell nav;
+	// sidePath is its path, sideHidden set when it answered gone.
+	side       *pageView
+	sidePath   string
+	sideHidden bool
+	// xfer uploads and downloads files with the user's credentials.
+	xfer *transfer
+	// start is the first page, instead of the shell's home.
+	start string
+
+	stack []*pageView
+	menu  *menu
+	form  *form
+	help  bool
+
+	status  string
+	isError bool
+}
+
+func (m *model) Init() tea.Cmd {
+	return func() tea.Msg {
+		s, err := m.c.Shell(m.ctx)
+		return shellMsg{s, err}
+	}
+}
+
+func (m *model) top() *pageView {
+	if len(m.stack) == 0 {
+		return nil
+	}
+	return m.stack[len(m.stack)-1]
+}
+
+// open pushes the page at path, or replaces the top page when replace is set.
+// A path that is not valid (spec 10.1) is not opened.
+func (m *model) open(path string, replace bool) {
+	if !halyard.ValidPath(path) {
+		m.setError("The server sent a path the app cannot open.")
+		return
+	}
+	pv := m.newPageView(path, false)
+	if replace && len(m.stack) > 0 {
+		m.top().cancel()
+		m.stack[len(m.stack)-1] = pv
+	} else {
+		m.stack = append(m.stack, pv)
+	}
+	m.navFocus = false
+	m.status = ""
+}
+
+// newPageView starts a page view and its stream.
+func (m *model) newPageView(path string, side bool) *pageView {
+	ctx, cancel := context.WithCancel(m.ctx)
+	pv := &pageView{cancel: cancel, side: side}
+	pv.sess = session.New(m.c, path, session.Options{
+		Types:    m.r.PropTypes,
+		OnChange: func() { m.send(changedMsg{pv}) },
+	})
+	go func() {
+		// A panic here would leave the terminal in raw mode: report it
+		// instead. Bubble Tea recovers panics in commands and Update.
+		defer func() {
+			if recover() != nil {
+				m.send(watchFailedMsg{pv})
+			}
+		}()
+		pv.sess.Watch(ctx)
+	}()
+	return pv
+}
+
+// openNav opens a navigation entry as a new history.
+func (m *model) openNav(path string) {
+	for _, pv := range m.stack {
+		pv.cancel()
+	}
+	m.stack = nil
+	m.open(path, false)
+}
+
+func (m *model) back() {
+	if len(m.stack) <= 1 {
+		m.navFocus = true
+		return
+	}
+	m.top().cancel()
+	m.stack = m.stack[:len(m.stack)-1]
+	m.status = ""
+}
+
+// refresh rebuilds a page view from its session.
+func (m *model) refresh(pv *pageView) {
+	var prev string
+	if pv.sel < len(pv.rows) {
+		prev = pv.rows[pv.sel].id()
+	}
+	pv.snap = pv.sess.Snapshot()
+	pv.page, pv.res, pv.rows = nil, nil, nil
+	if pv.snap.Page == nil {
+		return
+	}
+	p := cleanPage(pv.snap.Page)
+	res, err := halyard.NewResolver(p)
+	if err != nil {
+		m.setError("The server sent a page that is not valid.")
+		return
+	}
+	raw, err := halyard.NewResolver(pv.snap.Page)
+	if err != nil {
+		m.setError("The server sent a page that is not valid.")
+		return
+	}
+	pv.page, pv.res, pv.raw = p, res, raw
+	pv.names = make(map[string]string, len(p.Blocks))
+	pv.blockByID = make(map[string]*halyard.Block, len(p.Blocks))
+	pv.markupByID = make(map[string]*halyard.Markup, len(p.Markup))
+	for i := range p.Blocks {
+		pv.names[p.Blocks[i].ID] = p.Blocks[i].Name()
+		pv.blockByID[p.Blocks[i].ID] = &p.Blocks[i]
+	}
+	for i := range p.Markup {
+		pv.markupByID[p.Markup[i].ID] = &p.Markup[i]
+	}
+	for id := range pv.marked {
+		if pv.blockByID[id] == nil {
+			delete(pv.marked, id)
+		}
+	}
+	pv.drawn = map[drawKey][]string{}
+	pv.problemIDs = map[string]bool{}
+	for _, pr := range pv.snap.Problems {
+		pv.problemIDs[pr.Subject] = true
+	}
+	var walk func(n *halyard.Node, depth int)
+	walk = func(n *halyard.Node, depth int) {
+		for _, c := range n.Children {
+			if c.Block != nil {
+				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
+				continue
+			}
+			pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
+			walk(c, min(depth+1, maxDepth))
+		}
+	}
+	walk(res.Root(), 0)
+	for i := range p.Links {
+		pv.rows = append(pv.rows, row{link: &p.Links[i]})
+	}
+	if f := pv.sess.TakeFocus(); f != "" {
+		pv.pendingSel = f
+	}
+	m.setLens(pv)
+	pv.tools, pv.query, pv.bulk = toolbar(pv), findQuery(pv), findBulk(pv)
+	want := prev
+	if pv.pendingSel != "" {
+		want = pv.pendingSel
+	}
+	pv.sel = -1
+	for i, r := range pv.rows {
+		if r.selectable() && r.id() == want {
+			pv.sel = i
+			if want == pv.pendingSel {
+				pv.pendingSel = ""
+			}
+			break
+		}
+	}
+	if pv.sel < 0 {
+		// Prefer the first block, then the first markup.
+		pv.sel = slices.IndexFunc(pv.rows, func(r row) bool { return r.block != nil })
+		if pv.sel < 0 {
+			pv.sel = max(0, slices.IndexFunc(pv.rows, row.selectable))
+		}
+	}
+}
+
+func (m *model) setError(s string) { m.status, m.isError = s, true }
+func (m *model) setInfo(s string)  { m.status, m.isError = s, false }
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		return m, nil
+	case shellMsg:
+		if msg.err != nil {
+			m.setError("Could not load the shell: " + errText(msg.err))
+			return m, nil
+		}
+		s := *msg.shell
+		s.Title = Line(s.Title)
+		s.Nav = slices.Clone(s.Nav)
+		for i := range s.Nav {
+			s.Nav[i].Label, s.Nav[i].Group = Line(s.Nav[i].Label), Line(s.Nav[i].Group)
+		}
+		m.shell = &s
+		home := s.Home
+		if home == "" && len(s.Nav) > 0 {
+			home = s.Nav[0].Path
+		}
+		if m.start != "" {
+			home = m.start
+		}
+		if i := slices.IndexFunc(s.Nav, func(n halyard.NavItem) bool { return n.Path == home }); i >= 0 {
+			m.navSel = i
+		}
+		if home != "" {
+			m.open(home, false)
+		} else {
+			m.navFocus = true
+		}
+		return m, nil
+	case changedMsg:
+		switch {
+		case msg.pv == m.side:
+			m.refresh(msg.pv)
+		case slices.Contains(m.stack, msg.pv):
+			m.refresh(msg.pv)
+			if msg.pv == m.top() {
+				m.syncSide()
+			}
+		}
+		return m, nil
+	case submittedMsg:
+		return m, m.submitted(msg)
+	case watchFailedMsg:
+		if msg.pv == m.top() || msg.pv == m.side {
+			m.setError("This page stopped updating after an internal error. Press r to reload.")
+		}
+		return m, nil
+	case openMenuMsg:
+		m.menu = msg.menu
+		return m, nil
+	case relationMsg:
+		m.relationDone(msg)
+		return m, nil
+	case uploadedMsg:
+		return m, m.uploaded(msg)
+	case transferMsg:
+		if msg.err != nil {
+			m.setError(transferText(msg.err))
+		} else {
+			m.setInfo(msg.text)
+		}
+		return m, nil
+	case openFormMsg:
+		m.form = msg.form
+		return m, m.form.focusCmd()
+	case tea.KeyPressMsg:
+		if msg.String() == "ctrl+c" {
+			return m, tea.Quit
+		}
+		// A menu may ask about the open form, so it comes first.
+		if m.menu != nil {
+			done, cmd := m.menu.update(m, msg)
+			if done {
+				m.menu = nil
+			}
+			return m, cmd
+		}
+		if msg.String() == "ctrl+b" {
+			m.toggleFocus()
+			return m, nil
+		}
+		// With the side pane focused, an open form waits.
+		if m.form != nil && !(m.navFocus && m.sideShown()) {
+			done, cmd := m.form.update(m, msg)
+			if done {
+				m.form = nil
+			}
+			return m, cmd
+		}
+		if m.help {
+			m.help = false
+			return m, nil
+		}
+		return m, m.key(msg)
+	}
+	if m.form != nil {
+		_, cmd := m.form.update(m, msg)
+		return m, cmd
+	}
+	return m, nil
+}
+
+func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
+	s := k.String()
+	switch s {
+	case "q":
+		return tea.Quit
+	case "?":
+		m.help = true
+		return nil
+	case "tab", "shift+tab":
+		m.toggleFocus()
+		return nil
+	}
+	pv := m.top()
+	if m.navFocus {
+		if !m.sideShown() {
+			return m.navKey(s)
+		}
+		pv = m.side
+	}
+	if pv == nil {
+		return nil
+	}
+	if pv.lens != nil && !slices.Contains(appKeys, s) {
+		var ok bool
+		var cmd tea.Cmd
+		if m.guard(pv, func() { ok, cmd = pv.lens.Key(s) }) && ok {
+			return cmd
+		}
+	}
+	list := pv.lens == nil
+	switch s {
+	case "esc", "backspace":
+		switch {
+		case len(pv.marked) > 0:
+			clear(pv.marked)
+			pv.drawn = map[drawKey][]string{}
+		case pv.side:
+			m.navFocus = false
+		default:
+			m.back()
+		}
+	case "space":
+		m.toggleMark(pv)
+	case "/":
+		return m.filter(pv)
+	case "up", "k":
+		if list {
+			m.move(pv, -1)
+		}
+	case "down", "j":
+		if list {
+			m.move(pv, 1)
+		}
+	case "g", "home":
+		if list {
+			pv.sel = 0
+			m.move(pv, 0)
+		}
+	case "G", "end":
+		if list {
+			pv.sel = len(pv.rows) - 1
+			m.move(pv, 0)
+		}
+	case "r":
+		m.setInfo("Reloading…")
+		return func() tea.Msg {
+			if err := pv.sess.Load(m.ctx); err != nil {
+				return submittedMsg{pv: pv, err: err}
+			}
+			return nil
+		}
+	case "enter":
+		if act, ok := pv.lens.(LensActivator); ok {
+			var done bool
+			var cmd tea.Cmd
+			if m.guard(pv, func() { done, cmd = act.Activate() }) && done {
+				return cmd
+			}
+		}
+		return m.activate(pv)
+	case "a":
+		m.actionMenu(pv)
+	case "p":
+		m.pageMenu(pv)
+	case "e":
+		m.fieldMenu(pv)
+	default:
+		return m.hotkey(pv, s)
+	}
+	return nil
+}
+
+func (m *model) navKey(s string) tea.Cmd {
+	n := len(m.shell.Nav)
+	if n == 0 {
+		return nil
+	}
+	switch s {
+	case "up", "k":
+		m.navSel = (m.navSel - 1 + n) % n
+	case "down", "j":
+		m.navSel = (m.navSel + 1) % n
+	case "enter", "right", "l":
+		m.openNav(m.shell.Nav[m.navSel].Path)
+	case "esc":
+		if len(m.stack) > 0 {
+			m.navFocus = false
+		}
+	}
+	return nil
+}
+
+// move moves the selection by d selectable rows.
+func (m *model) move(pv *pageView, d int) {
+	if len(pv.rows) == 0 {
+		return
+	}
+	i := min(max(pv.sel, 0), len(pv.rows)-1)
+	step := 1
+	if d < 0 {
+		step = -1
+	}
+	for n := abs(d); n > 0; n-- {
+		j := i + step
+		for j >= 0 && j < len(pv.rows) && !pv.rows[j].selectable() {
+			j += step
+		}
+		if j < 0 || j >= len(pv.rows) {
+			break
+		}
+		i = j
+	}
+	for d == 0 && i < len(pv.rows)-1 && !pv.rows[i].selectable() {
+		i++
+	}
+	for d == 0 && i > 0 && !pv.rows[i].selectable() {
+		i--
+	}
+	pv.sel = i
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+func (pv *pageView) selected() (row, bool) {
+	if pv.lens != nil && pv.res != nil {
+		id := pv.lens.Selected()
+		if b := pv.blockByID[id]; b != nil {
+			return row{block: b}, true
+		}
+		if mk := pv.markupByID[id]; mk != nil {
+			return row{markup: mk}, true
+		}
+		return row{}, false
+	}
+	if pv.res == nil || pv.sel < 0 || pv.sel >= len(pv.rows) || !pv.rows[pv.sel].selectable() {
+		return row{}, false
+	}
+	return pv.rows[pv.sel], true
+}
+
+// actionsOf returns the actions of the selected row.
+func (pv *pageView) actionsOf(r row) []*halyard.Action {
+	if r.block != nil {
+		return pv.res.BlockActions(r.block.ID)
+	}
+	if r.markup != nil {
+		return pv.res.MarkupActions(r.markup.ID)
+	}
+	return nil
+}
+
+// activate runs the first navigation action of the selection. Without
+// one, a page action whose key is enter runs, such as a form's Create;
+// else the action menu opens.
+func (m *model) activate(pv *pageView) tea.Cmd {
+	r, ok := pv.selected()
+	if ok {
+		for _, a := range pv.actionsOf(r) {
+			if a.Kind == halyard.KindOpen && a.Scope.Level != halyard.LevelGesture {
+				return m.perform(pv, a, r.id())
+			}
+		}
+	}
+	if pv.res != nil {
+		for _, a := range pv.res.PageActions() {
+			if a.Key == "enter" {
+				return m.perform(pv, a, pv.page.Subject)
+			}
+		}
+	}
+	if ok {
+		m.actionMenu(pv)
+	}
+	return nil
+}
+
+func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
+	if slices.Contains(reserved, s) {
+		return nil
+	}
+	if r, ok := pv.selected(); ok {
+		for _, a := range pv.actionsOf(r) {
+			if a.Key == s {
+				return m.perform(pv, a, r.id())
+			}
+		}
+	}
+	if pv.res != nil {
+		for _, a := range pv.res.PageActions() {
+			if a.Key == s {
+				return m.perform(pv, a, pv.page.Subject)
+			}
+		}
+	}
+	return nil
+}
+
+func (m *model) itemFor(pv *pageView, a *halyard.Action, subject string) menuItem {
+	key := a.Key
+	if slices.Contains(reserved, key) {
+		key = ""
+	}
+	return menuItem{
+		label: a.Label, key: key, help: a.Help, decline: a.Weight == "decline",
+		run: func(m *model) tea.Cmd { return m.perform(pv, a, subject) },
+	}
+}
+
+func (m *model) actionMenu(pv *pageView) {
+	if len(pv.marked) > 0 {
+		m.bulkMenu(pv)
+		return
+	}
+	r, ok := pv.selected()
+	if !ok {
+		m.pageMenu(pv)
+		return
+	}
+	items := m.grouped(pv, pv.actionsOf(r), r.id())
+	if r.block != nil {
+		items = append(items, m.fieldItems(pv, r.block)...)
+	}
+	name := ""
+	if r.block != nil {
+		name = r.block.Name()
+	} else {
+		name = r.markup.Name()
+	}
+	if len(items) == 0 {
+		m.setInfo("No actions on " + name + ".")
+		return
+	}
+	m.menu = &menu{title: name, items: items}
+}
+
+func (m *model) pageMenu(pv *pageView) {
+	if pv.res == nil {
+		return
+	}
+	items := m.grouped(pv, pv.res.PageActions(), pv.page.Subject)
+	if len(items) == 0 {
+		m.setInfo("This page has no actions.")
+		return
+	}
+	m.menu = &menu{title: pv.page.Title, items: items}
+}
+
+// fieldItems returns the field actions of block b, one per editable field.
+func (m *model) fieldItems(pv *pageView, b *halyard.Block) []menuItem {
+	cls := pv.page.Classes[b.Class]
+	var items []menuItem
+	for _, f := range cls.Edit {
+		for _, a := range pv.res.FieldActions(b.ID, f) {
+			it := m.itemFor(pv, a, b.ID)
+			it.label = a.Label
+			if lbl := fieldLabel(b, f); lbl != "" && !strings.EqualFold(lbl, a.Label) {
+				it.label = lbl + ": " + a.Label
+			}
+			field := f
+			it.run = func(m *model) tea.Cmd { return m.performField(pv, a, b.ID, field) }
+			items = append(items, it)
+		}
+	}
+	return items
+}
+
+func (m *model) fieldMenu(pv *pageView) {
+	r, ok := pv.selected()
+	if !ok || r.block == nil {
+		return
+	}
+	items := m.fieldItems(pv, r.block)
+	if len(items) == 0 {
+		m.setInfo("No fields to edit on " + r.block.Name() + ".")
+		return
+	}
+	m.menu = &menu{title: "Edit " + r.block.Name(), items: items}
+}
+
+// fieldValue returns the label and value of field key in the block's
+// field lists.
+func fieldEntry(b *halyard.Block, key string) (label, value string) {
+	for _, v := range b.Props {
+		list, ok := v.([]any)
+		if !ok {
+			continue
+		}
+		for _, e := range list {
+			o, ok := e.(map[string]any)
+			if !ok {
+				continue
+			}
+			if f, _ := o["field"].(string); f == key {
+				label, _ = o["label"].(string)
+				value, _ = o["value"].(string)
+				return label, value
+			}
+		}
+	}
+	return "", ""
+}
+
+func fieldLabel(b *halyard.Block, key string) string {
+	l, _ := fieldEntry(b, key)
+	return l
+}
+
+// perform runs action a on subject: it opens a path, asks for a drop
+// target or form values, or submits.
+func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd {
+	if a.Scope.Level == halyard.LevelField {
+		return m.performField(pv, a, subject, a.Scope.Field)
+	}
+	if a.Scope.Level == halyard.LevelGesture && a.Scope.Gesture == halyard.GestureDrop {
+		var items []menuItem
+		for _, t := range pv.res.DropTargets(a.ID, subject) {
+			target := t
+			label := target
+			if i := slices.IndexFunc(pv.page.Markup, func(mk halyard.Markup) bool { return mk.ID == target }); i >= 0 {
+				label = pv.page.Markup[i].Name()
+			}
+			items = append(items, menuItem{label: Line(label), run: func(m *model) tea.Cmd {
+				return m.ask(pv, a, session.Performance{Subject: subject, Target: target})
+			}})
+		}
+		if len(items) == 0 {
+			m.setInfo("Nowhere to move it.")
+			return nil
+		}
+		// Opened after the current menu closes.
+		return func() tea.Msg { return openMenuMsg{&menu{title: a.Label, items: items}} }
+	}
+	if a.Kind != halyard.KindSubmit {
+		return m.navigate(pv, a, subject, "")
+	}
+	return m.ask(pv, a, session.Performance{Subject: subject})
+}
+
+type openMenuMsg struct{ menu *menu }
+type watchFailedMsg struct{ pv *pageView }
+type openFormMsg struct{ form *form }
+
+// performField runs a field action. Without a form it asks for value,
+// starting from the current value.
+func (m *model) performField(pv *pageView, a *halyard.Action, subject, field string) tea.Cmd {
+	perf := session.Performance{Subject: subject, Field: field}
+	if a.Kind != halyard.KindSubmit {
+		return m.navigate(pv, a, subject, "")
+	}
+	if len(a.Form) > 0 {
+		return m.ask(pv, a, perf)
+	}
+	label, value := "", ""
+	if i := slices.IndexFunc(pv.page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
+		label = fieldLabel(&pv.page.Blocks[i], field)
+	}
+	// The starting value comes from the page as sent, so an unchanged
+	// value goes back unchanged.
+	if i := slices.IndexFunc(pv.snap.Page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
+		_, value = fieldEntry(&pv.snap.Page.Blocks[i], field)
+	}
+	if label == "" {
+		label = a.Label
+	}
+	in := halyard.Input{Name: "value", Label: label, Type: "text", Value: value}
+	f := newForm(a.Label, []halyard.Input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
+		perf.Values = values
+		return m.submit(pv, a, perf)
+	})
+	return func() tea.Msg { return openFormMsg{f} }
+}
+
+// ask shows the action's form, or a confirmation for a decline action,
+// then submits.
+func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
+	if len(a.Form) > 0 {
+		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
+			perf.Values = values
+			return m.submit(pv, a, perf)
+		})
+		return func() tea.Msg { return openFormMsg{f} }
+	}
+	if a.Weight == "decline" {
+		mn := &menu{title: a.Label + "?", items: []menuItem{
+			{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
+			{label: a.Label, decline: true, run: func(m *model) tea.Cmd { return m.submit(pv, a, perf) }},
+		}}
+		return func() tea.Msg { return openMenuMsg{mn} }
+	}
+	return m.submit(pv, a, perf)
+}
+
+// navigate opens an action's `to`. A query form first asks for its values
+// and adds them as the query (spec 6.5.1).
+func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string) tea.Cmd {
+	raw := rawAction(pv, a)
+	if halyard.IsQueryForm(raw) {
+		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
+			to, err := pv.raw.Query(raw, subject, target, values)
+			switch {
+			case errors.Is(err, halyard.ErrTooLong):
+				m.setError("The input is too long.")
+			case errors.Is(err, halyard.ErrRequired):
+				m.setError("Fill in the required inputs.")
+			case err != nil:
+				m.setError("This search cannot be opened.")
+			default:
+				return m.goTo(pv, to)
+			}
+			return nil
+		})
+		f.query = true
+		return func() tea.Msg { return openFormMsg{f} }
+	}
+	to, ok := pv.raw.Fill(raw, subject, target)
+	if !ok {
+		return nil
+	}
+	return m.goTo(pv, to)
+}
+
+// rawAction returns the action as the server sent it.
+func rawAction(pv *pageView, a *halyard.Action) *halyard.Action {
+	if i := slices.IndexFunc(pv.snap.Page.Actions, func(x halyard.Action) bool { return x.ID == a.ID }); i >= 0 {
+		return &pv.snap.Page.Actions[i]
+	}
+	return a
+}
+
+func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
+	// Submit the raw action: the cleaned copy differs only in text.
+	raw := rawAction(pv, a)
+	m.setInfo(a.Label + "…")
+	return func() tea.Msg {
+		out, err := pv.sess.Submit(m.ctx, raw, perf)
+		return submittedMsg{pv: pv, action: raw, out: out, err: err}
+	}
+}
+
+func (m *model) submitted(msg submittedMsg) tea.Cmd {
+	if msg.pv != m.side && !slices.Contains(m.stack, msg.pv) {
+		return nil
+	}
+	m.refresh(msg.pv)
+	if msg.err != nil {
+		m.setError(errText(msg.err))
+		return nil
+	}
+	if msg.out == nil {
+		m.setInfo("")
+		return nil
+	}
+	if msg.out.Outcome != halyard.Stored {
+		m.setError("Refused." + bulkProblem(msg))
+		return nil
+	}
+	if msg.bulk {
+		clear(msg.pv.marked)
+		msg.pv.drawn = map[drawKey][]string{}
+	}
+	m.setInfo(Line(msg.action.Label) + ": done.")
+	if msg.pv == m.side {
+		// Side page outcomes reset the stack; their frame applied to the
+		// side page only (spec 10.2).
+		if msg.out.To != "" {
+			return m.reset(msg.out.To)
+		}
+		return nil
+	}
+	if msg.out.To != "" && msg.pv == m.top() {
+		gone := msg.pv.snap.Gone != nil
+		// When the submit made its own page gone and `to` is earlier in the
+		// history, go back to it. Otherwise the new page replaces a gone one.
+		if i := slices.IndexFunc(m.stack, func(p *pageView) bool { return p.sess.Path() == msg.out.To }); gone && i >= 0 {
+			for _, p := range m.stack[i+1:] {
+				p.cancel()
+			}
+			m.stack = m.stack[:i+1]
+		} else {
+			m.open(msg.out.To, gone)
+		}
+		m.setInfo(Line(msg.action.Label) + ": done.")
+	}
+	return nil
+}
+
+func errText(err error) string {
+	var pe *client.ProblemError
+	if errors.As(err, &pe) {
+		if pe.Problem.Detail != "" {
+			return Line(clip(pe.Problem.Detail, maxText))
+		}
+		return fmt.Sprintf("The server answered %d %s.", pe.Status, Line(clip(pe.Problem.Code, 64)))
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return "Cannot reach the server."
+	}
+	switch {
+	case errors.Is(err, session.ErrGone):
+		return "This page is gone."
+	case errors.Is(err, context.Canceled):
+		return ""
+	}
+	// Other errors are internal: show a fixed text, never err.Error().
+	return "The request failed."
+}
+
+// View draws the app.
+func (m *model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	if m.shell != nil {
+		v.WindowTitle = m.shell.Title
+	}
+	return v
+}
+
+func (m *model) renderNav() string {
+	var lines []string
+	group := ""
+	for i, n := range m.shell.Nav {
+		if n.Group != group && n.Group != "" {
+			if len(lines) > 0 {
+				lines = append(lines, "")
+			}
+			lines = append(lines, Styles.Dim.Render(n.Group))
+		}
+		group = n.Group
+		label := n.Label
+		active := len(m.stack) > 0 && m.stack[0].sess.Path() == n.Path
+		switch {
+		case m.navFocus && i == m.navSel:
+			label = Styles.Marker.Render("› ") + Styles.NavActive.Render(label)
+		case active:
+			label = "  " + Styles.NavActive.Render(label)
+		default:
+			label = "  " + Styles.Nav.Render(label)
+		}
+		lines = append(lines, label)
+	}
+	return lipgloss.NewStyle().MaxWidth(28).Render(strings.Join(lines, "\n"))
+}
+
+// renderPage draws the page rows, scrolled so the selection shows. Only the
+// rows on screen are drawn, so the work per frame does not grow with the
+// page.
+func (m *model) renderPage(pv *pageView, width, height int) string {
+	if pv.snap.Gone != nil {
+		g := pv.snap.Gone
+		msg := "This page is no longer available."
+		if g.Detail != "" {
+			msg = Clean(clip(g.Detail, maxText))
+		}
+		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(clip(g.Code, 64))+") · esc to go back")
+	}
+	if pv.page == nil {
+		if pv.snap.Err != nil {
+			return Styles.Problem.Render(errText(pv.snap.Err))
+		}
+		return Styles.Dim.Render("Loading…")
+	}
+	problems := m.renderProblems(pv, width)
+	listH := height
+	if problems != "" {
+		listH = max(1, height-lipgloss.Height(problems)-1)
+	}
+	if pv.lens != nil {
+		out := m.lensView(pv, width, listH)
+		if problems != "" {
+			out = lipgloss.NewStyle().Height(listH).Render(out) + "\n" + problems
+		}
+		return out
+	}
+	if len(pv.rows) == 0 {
+		return Styles.Dim.Render("Nothing here yet. p for page actions.")
+	}
+	sel := min(max(pv.sel, 0), len(pv.rows)-1)
+	if sel < pv.top {
+		pv.top = sel
+	}
+	pv.top = min(pv.top, len(pv.rows)-1)
+	lines, selEnd := m.rowsFrom(pv, pv.top, width, listH)
+	if selEnd < 0 || selEnd > listH {
+		// The selection is below the screen: find the first row from which
+		// it fits, going up from the selection.
+		top, h := sel, 0
+		for j := sel; j >= 0; j-- {
+			n := len(m.rowLines(pv, j, width, listH))
+			if h+n > listH && j < sel {
+				break
+			}
+			h += n
+			top = j
+		}
+		pv.top = top
+		lines, _ = m.rowsFrom(pv, pv.top, width, listH)
+	}
+	out := strings.Join(lines, "\n")
+	if problems != "" {
+		out = lipgloss.NewStyle().Height(listH).Render(out) + "\n" + problems
+	}
+	return out
+}
+
+// rowsFrom draws rows from row top until height lines are full. selEnd is
+// the line after the selection, or -1 when the selection is not drawn.
+func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, selEnd int) {
+	selEnd = -1
+	for i := top; i < len(pv.rows) && len(lines) < height; i++ {
+		lines = append(lines, m.rowLines(pv, i, width, height)...)
+		if i == pv.sel {
+			selEnd = len(lines)
+		}
+	}
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	return lines, selEnd
+}
+
+// rowLines draws row i, at most height lines, with a blank line before a
+// markup header or the first link.
+func (m *model) rowLines(pv *pageView, i, width, height int) []string {
+	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
+	if out, ok := pv.drawn[key]; ok {
+		return out
+	}
+	out := m.drawRow(pv, i, width, height)
+	pv.drawn[key] = out
+	return out
+}
+
+func (m *model) drawRow(pv *pageView, i, width, height int) []string {
+	r := pv.rows[i]
+	ind := strings.Repeat("  ", r.depth)
+	w := max(10, width-len(ind)-2)
+	var s string
+	gap := false
+	switch {
+	case r.block != nil:
+		s = m.r.block(r.block, w, i == pv.sel)
+		if pv.problemIDs[r.block.ID] {
+			s += "\n" + Styles.Problem.Render("  ⚠ see below")
+		}
+	case r.markup != nil:
+		gap = i > 0
+		s = m.r.markupHeader(r.markup, w, r.depth)
+	case r.link != nil:
+		from, ok1 := pv.names[r.link.From]
+		to, ok2 := pv.names[r.link.To]
+		if !ok1 || !ok2 {
+			return nil
+		}
+		gap = i == 0 || pv.rows[i-1].link == nil
+		s = m.r.link(r.link, from, to, w)
+	}
+	// A renderer may return any amount of text: draw what fits.
+	s = clip(s, maxRowBytes)
+	parts := strings.SplitN(lipgloss.Wrap(s, w, " "), "\n", height+1)
+	if len(parts) > height {
+		parts = parts[:height]
+	}
+	var out []string
+	if gap {
+		out = append(out, "")
+	}
+	marker := "  "
+	switch {
+	case r.block != nil && pv.marked[r.block.ID] && i == pv.sel:
+		marker = Styles.Marker.Render("▌◆")
+	case r.block != nil && pv.marked[r.block.ID]:
+		marker = Styles.Marker.Render(" ◆")
+	case i == pv.sel:
+		marker = Styles.Marker.Render("▌ ")
+	}
+	for _, l := range parts {
+		out = append(out, ind+marker+l)
+	}
+	return out
+}
+
+// Limits on what one row or text may cost to draw.
+const (
+	maxRowBytes = 64 << 10
+	maxText     = 16 << 10
+)
+
+// clip cuts s to at most n bytes, on a rune boundary, marking the cut.
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	i := n
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return s[:i] + "…"
+}
+
+func (m *model) renderProblems(pv *pageView, width int) string {
+	var lines []string
+	name := func(id string) string {
+		if n, ok := pv.names[id]; ok {
+			return n + ": "
+		}
+		return ""
+	}
+	const most = 5
+	ps := append(cleanProblems(pv.snap.Problems), cleanProblems(pv.snap.Warnings)...)
+	ps = append(ps, pv.page.Warnings...)
+	nProblems := len(pv.snap.Problems)
+	for i, p := range ps {
+		if i == most {
+			lines = append(lines, Styles.Dim.Render(fmt.Sprintf("and %d more", len(ps)-most)))
+			break
+		}
+		text := name(p.Subject) + clip(problemText(p), maxText)
+		if i < nProblems {
+			lines = append(lines, Styles.Problem.Render("✗ "+text))
+		} else {
+			lines = append(lines, Styles.Warning.Render("! "+text))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return lipgloss.NewStyle().Width(width).MaxHeight(most + 4).Render(strings.Join(lines, "\n"))
+}
+
+func problemText(p halyard.Problem) string {
+	if p.Detail != "" {
+		return p.Detail
+	}
+	return p.Code
+}
+
+const helpText = `Keys
+
+  j/k, ↑/↓     move
+  g/G          first, last
+  enter        open the selection
+  a            actions of the selection
+  e            edit a field of the selection
+  p            page actions
+  space        select for a bulk action
+  /            filter
+  r            reload
+  esc          back, or clear the selection
+  tab, ctrl+b  side pane (ctrl+b also from a form)
+  q            quit
+
+An action's own key runs it on the selection.
+
+Any key closes this help.`
+
+var _ tea.Model = (*model)(nil)

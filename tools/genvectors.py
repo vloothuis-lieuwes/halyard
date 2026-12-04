@@ -1445,6 +1445,66 @@ def order_vectors():
     ]})
 
 
+def pair_vectors():
+    def b(id, match=None, **kw):
+        x = card(id, id)
+        if match is not None or kw.get("null"):
+            x["match"] = match
+        return x
+
+    def m(id, match=None):
+        x = {"id": id, "kind": "section@1", "label": id}
+        if match is not None:
+            x["match"] = match
+        return x
+
+    def c(name, old_blocks, new_blocks, same, expect, old_markup=None, new_markup=None):
+        return {"name": name, "op": "pair", "page": page("/a", old_blocks, old_markup),
+                "new": page("/a" if same else "/b", new_blocks, new_markup), "same": same, "expect": expect}
+
+    k128, k129 = "k" * 128, "k" * 129
+    write("pair", {"name": "pair", "description": "Pairing items of an old and a new page by match key and, within one page, by id (match.md).", "cases": [
+        c("across pages equal keys pair and equal ids do not",
+          [b("A", "ticket:1"), b("B")], [b("X", "ticket:1"), b("B")], False, [["A", "X"]]),
+        c("a block pairs with markup",
+          [b("A", "ticket:1")], [b("C")], False, [["A", "L"]], new_markup=[m("L", "ticket:1")]),
+        c("one page pairs ids in new block order",
+          [b("A"), b("B")], [b("B"), b("A")], True, [["B", "B"], ["A", "A"]]),
+        c("one page pairs markup by id",
+          [b("A")], [b("A")], True, [["A", "A"], ["L", "L"]], old_markup=[m("L")], new_markup=[m("L")]),
+        c("one page pairs keys across an id change",
+          [b("A", "ticket:1")], [b("Z", "ticket:1")], True, [["A", "Z"]]),
+        c("one page does not pair ids when the keys differ",
+          [b("A", "ticket:1")], [b("A", "ticket:2")], True, []),
+        c("one page does not pair ids when one side has no key",
+          [b("A", "ticket:1")], [b("A")], True, []),
+        c("an item pairs once, by key first",
+          [b("A", "ticket:1")], [b("A"), b("X", "ticket:1")], True, [["A", "X"]]),
+        c("a key used twice is ignored",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("X", "ticket:1")], False, []),
+        c("a key used twice on both sides still allows id pairs",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("A", "ticket:1"), b("B", "ticket:1")], True, [["A", "A"], ["B", "B"]]),
+        c("an id pair is refused when the keys differ and one is used twice",
+          [b("A", "ticket:1"), b("B", "ticket:1")], [b("A", "ticket:2")], True, []),
+        c("an empty key is ignored and blocks id pairing",
+          [b("A", "")], [b("A", "")], True, []),
+        c("a key of 128 characters pairs and one of 129 does not",
+          [b("A", k128), b("B", k129)], [b("X", k128), b("Y", k129)], False, [["A", "X"]]),
+        c("a key with a non-ASCII character is ignored",
+          [b("A", "caf\u00e9")], [b("X", "caf\u00e9")], False, []),
+        c("a key with a control character is ignored",
+          [b("A", "a\tb")], [b("X", "a\tb")], False, []),
+        c("a number reads as absent",
+          [b("A", 5)], [b("A", 5)], True, [["A", "A"]]),
+        c("a number never pairs across pages",
+          [b("A", 5)], [b("X", 5)], False, []),
+        c("null reads as absent",
+          [b("A", null=True)], [b("A")], True, [["A", "A"]]),
+        c("an invalid page gives no pairs",
+          [b("A", "ticket:1"), b("A")], [b("X", "ticket:1")], False, []),
+    ]})
+
+
 if __name__ == "__main__":
     caps_vectors()
     decode_vectors()
@@ -1467,4 +1527,5 @@ if __name__ == "__main__":
     frame_vectors()
     optimistic_vectors()
     order_vectors()
+    pair_vectors()
     print("wrote", sorted(os.listdir(OUT)))

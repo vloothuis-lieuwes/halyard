@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  pair,
   applyFallback,
   applyFrame,
   Catalog,
@@ -132,6 +133,8 @@ function run(c: VectorCase): unknown {
       const p = new SSEParser();
       return c.chunks!.flatMap((ch) => p.push(ch));
     }
+    case "pair":
+      return pair(c.page, c.new!, c.same ?? false);
     case "stream_status":
       return streamStatus(c.status!);
     case "fill_until":

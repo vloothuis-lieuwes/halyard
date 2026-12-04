@@ -541,3 +541,16 @@ func TestStreamOpensBeforeFirstFrame(t *testing.T) {
 		t.Fatalf("status %d", res.StatusCode)
 	}
 }
+
+func TestBodyLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"halyard":"2.1","title":"`))
+		w.Write([]byte(strings.Repeat("x", client.MaxBody)))
+		w.Write([]byte(`","nav":[]}`))
+	}))
+	defer srv.Close()
+	c, _ := client.New(srv.URL, nil, "")
+	if _, err := c.Shell(context.Background()); err == nil {
+		t.Fatal("body over client.MaxBody accepted")
+	}
+}

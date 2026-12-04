@@ -3,15 +3,24 @@ package halyard
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
 )
 
+// MaxEvent is the most bytes one stream event may hold. A longer event
+// fails the stream, so a server cannot exhaust the client's memory.
+const MaxEvent = 8 << 20
+
+// ErrEventTooLarge is returned for an event longer than [MaxEvent].
+var ErrEventTooLarge = errors.New("halyard: stream event too large")
+
 // SSEDecoder reads frames from an event stream (spec 11).
 type SSEDecoder struct {
 	r      *bufio.Reader
 	lastCR bool
+	size   int
 }
 
 // NewSSEDecoder returns a decoder reading r.
@@ -39,6 +48,9 @@ func (d *SSEDecoder) line() (string, error) {
 		case '\n':
 			return sb.String(), nil
 		}
+		if d.size++; d.size > MaxEvent {
+			return "", ErrEventTooLarge
+		}
 		sb.WriteByte(c)
 	}
 }
@@ -56,6 +68,7 @@ func (d *SSEDecoder) Next() (*Frame, error) {
 		if line == "" {
 			if event == "frame" && len(data) > 0 {
 				joined := strings.Join(data, "\n")
+				d.size = 0
 				if joined != "" {
 					var f Frame
 					if err := json.Unmarshal([]byte(joined), &f); err != nil {
@@ -64,7 +77,7 @@ func (d *SSEDecoder) Next() (*Frame, error) {
 					return &f, nil
 				}
 			}
-			event, data = "", nil
+			event, data, d.size = "", nil, 0
 			continue
 		}
 		if strings.HasPrefix(line, ":") {

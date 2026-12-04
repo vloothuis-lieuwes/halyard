@@ -151,6 +151,9 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "caps_fallback_shell": return .of(capsFallbackShell(try c.get("shell"), Caps.parse(c.text("caps")) ?? []))
     case "refresh_preconditions":
         return .of(refreshPreconditions(try c.get("submit"), try c.get("answers")) ?? [:])
+    case "pair":
+        let got = pair(try page(), try page("new"), same: c.input["same"]?.boolValue == true)
+        return .array(got.map { .array([.string($0.old.string), .string($0.new.string)]) })
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:

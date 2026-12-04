@@ -20,6 +20,7 @@ struct BlockRow: View {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
+        .modifier(MoveSource(key: context.keys.blocks[block.id]))
         .contextMenu { ActionButtons(actions: actions, subject: block.id) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
         .id(block.id)

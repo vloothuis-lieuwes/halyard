@@ -38,9 +38,12 @@ type Props map[string]any
 
 // Block is one item on a page.
 type Block struct {
-	ID    string            `json:"id"`
-	Type  string            `json:"type"`
-	Label string            `json:"label,omitempty"`
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Label string `json:"label,omitempty"`
+	// Match pairs the block with the same thing on another page (spec 4.5).
+	// Any JSON value is kept; only a string is a key.
+	Match any               `json:"match,omitempty"`
 	Props Props             `json:"props,omitempty"`
 	Class string            `json:"class,omitempty"`
 	V     map[string]string `json:"v,omitempty"`
@@ -52,9 +55,11 @@ func (b *Block) Name() string { return orID(b.Label, b.ID) }
 
 // Markup is a stand-off annotation over a range of blocks.
 type Markup struct {
-	ID     string       `json:"id"`
-	Kind   string       `json:"kind"`
-	Label  string       `json:"label,omitempty"`
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Label string `json:"label,omitempty"`
+	// Match pairs the markup with the same thing on another page (spec 4.5).
+	Match  any          `json:"match,omitempty"`
 	Parent string       `json:"parent,omitempty"`
 	Start  string       `json:"start,omitempty"`
 	End    string       `json:"end,omitempty"`

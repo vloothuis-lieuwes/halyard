@@ -56,6 +56,9 @@ public struct Block: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var type: String
     public var label: String?
+    /// Pairs the block with the same thing on another page (spec 4.5). Kept
+    /// raw, so a value that is not a string reads as absent instead of failing.
+    public var match: JSONValue?
     public var props: Props?
     public var `class`: ID?
     public var v: [ID: String]?
@@ -74,6 +77,8 @@ public struct Markup: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var kind: String
     public var label: String?
+    /// Pairs the markup with the same thing on another page (spec 4.5). Kept raw.
+    public var match: JSONValue?
     public var parent: ID?
     public var start: ID?
     public var end: ID?

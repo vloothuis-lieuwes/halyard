@@ -21,3 +21,4 @@ export * from "./side.js";
 export * from "./bulk.js";
 export * from "./upload.js";
 export * from "./capsFallback.js";
+export * from "./pair.js";
