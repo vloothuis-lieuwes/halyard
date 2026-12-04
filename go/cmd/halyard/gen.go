@@ -85,19 +85,71 @@ func emit(path string, code []byte, err error, check bool) error {
 	if !check {
 		return os.WriteFile(path, code, 0o644)
 	}
-	have, err := os.ReadFile(path)
+	have, err := readLimited(path)
 	if err != nil || !bytes.Equal(have, code) {
 		return fmt.Errorf("%s is stale: run halyard gen", path)
 	}
 	return nil
 }
 
+// readManifest reads a manifest document or source tree.
 func readManifest(path string) (*manifest.Manifest, error) {
-	data, err := os.ReadFile(path)
+	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
-	return manifest.Parse(data)
+	if info.IsDir() {
+		// A root refuses paths that leave the tree, also through links
+		// swapped in after ParseFS checked the entry.
+		root, err := os.OpenRoot(path)
+		if err != nil {
+			return nil, err
+		}
+		defer root.Close()
+		m, err := manifest.ParseFS(root.FS())
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		return m, nil
+	}
+	data, err := readLimited(path)
+	if err != nil {
+		return nil, err
+	}
+	m, err := manifest.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return m, nil
+}
+
+// readLimited reads a regular file of at most manifest.MaxSourceFile
+// bytes. A FIFO or device, which could block or never end, is an error.
+// Residual: a FIFO swapped in between the Stat and the Open blocks.
+func readLimited(path string) ([]byte, error) {
+	if info, err := os.Stat(path); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, manifest.MaxSourceFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > manifest.MaxSourceFile {
+		return nil, fmt.Errorf("%s: larger than %d bytes", path, manifest.MaxSourceFile)
+	}
+	return data, nil
 }
 
 // create writes a new file. The scaffold is the developer's code once

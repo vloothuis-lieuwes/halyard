@@ -1,0 +1,5 @@
+{
+  "halyardManifest": 1,
+  "vocabulary": "halyard",
+  "doc": "The baseline vocabulary. Every client renders it."
+}

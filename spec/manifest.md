@@ -45,8 +45,9 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 }
 ```
 
-`spec/schema/manifest.schema.json` describes the shape. `manifests/halyard.json`
-is the baseline vocabulary (core section 17).
+`spec/schema/manifest.schema.json` describes the shape. `manifests/halyard/`
+is the source tree of the baseline vocabulary (core section 17), and
+`manifests/halyard.json` its bundle (section 7).
 
 ## 2. Format
 
@@ -477,3 +478,45 @@ strict checking and diffing, and to a page frame in an outcome. It drops
 a patch or edit frame of an outcome that holds an item of a type that is
 not renderable, in `blocks`, `markup` or edit `ops`. A stored outcome
 then gets the page after the submit.
+
+## 7. Source trees
+
+A **source tree** is a directory from which a tool builds a manifest
+document. Authors keep each type in its own file, so a change to one type
+is a change to one file. Servers serve, and runtimes embed, the document.
+A reader of manifests MUST accept documents and MAY accept source trees.
+`spec/design/manifest-source-trees.md` gives the reasons and the threat
+model.
+
+```
+demo/
+  vocabulary.json        {"halyardManifest": 1, "vocabulary": "demo", "doc": "..."}
+  structs/span.json
+  blocks/card@1.json
+  markup/lane@1.json
+  links/depends@1.json
+  lenses/board@1.json
+  decorations/surface@1.json
+```
+
+1. `vocabulary.json` is required. It holds only `halyardManifest`,
+   `vocabulary` and `doc`.
+2. The directories `structs`, `blocks`, `markup`, `links`, `lenses` and
+   `decorations` are optional. Each file in one is a map entry of the
+   member of that name: the file name without `.json` is the key, and the
+   content is the value.
+3. Keys follow the rules of section 2, so a type file is named in
+   canonical form, such as `card@1.json`. `Card@1.json` and `card.json`
+   are errors.
+4. Any other entry is an error: unknown files and directories, nested
+   directories, files without `.json`, symbolic links and other
+   non-regular files. A tool skips entries whose name starts with `.`.
+5. Each file, like a document, is valid UTF-8, holds one JSON value, and
+   has no unknown members. The files together are at most 1 MiB, the
+   limit of a document.
+6. The document built from the tree is validated as a whole.
+
+A **bundle** is the document a tool builds from a tree. `halyard bundle`
+writes it deterministically: the same tree always gives the same bytes. A
+repository that keeps a bundle next to its tree SHOULD check in CI that
+the bundle is current, with `halyard bundle -check`.

@@ -51,5 +51,6 @@ func SameType(a, b string) bool { return Canonical(a) == Canonical(b) }
 
 // isCanonical reports whether s is a type name written as name@major.
 func isCanonical(s string) bool {
-	return strings.Contains(s, "@") && Canonical(s) == s
+	t, err := ParseTypeName(s)
+	return err == nil && strings.Contains(s, "@") && t.String() == s
 }

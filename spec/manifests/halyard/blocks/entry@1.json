@@ -1,0 +1,15 @@
+{
+  "doc": "A plain item: its label, optional text and fields.",
+  "props": {
+    "fields": {
+      "type": "list<field>",
+      "default": [],
+      "doc": "Labelled values, in display order."
+    },
+    "text": {
+      "type": "string",
+      "default": "",
+      "doc": "Plain text shown under the label."
+    }
+  }
+}
