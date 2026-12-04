@@ -78,8 +78,14 @@ public struct HalyardApp: View {
             }
             .navigationSplitViewStyle(.balanced)
             .task {
-                queue.subscribe { submit, result in report(submit, result) }
+                // Report results while this view lives; stop when it goes away,
+                // so a view that appears again does not report twice.
+                let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
+                defer { unsubscribe() }
                 await load(client)
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3600))
+                }
             }
             .alert(Text("Not saved"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             } message: {
