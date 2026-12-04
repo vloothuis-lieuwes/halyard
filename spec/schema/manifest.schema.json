@@ -28,7 +28,8 @@
       "propertyNames": {"$ref": "#/$defs/typeName"},
       "additionalProperties": {"$ref": "#/$defs/decoration"}
     },
-    "actions": {"$ref": "#/$defs/types"}
+    "actions": {"$ref": "#/$defs/types"},
+    "regions": {"$ref": "#/$defs/types"}
   },
   "$defs": {
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},

@@ -7,7 +7,7 @@ import "fmt"
 // members and cover its core members, and no fallback cycle exists.
 func (c *Catalog) checkFallbacks() error {
 	for _, m := range c.manifests {
-		for _, k := range []Kind{KindBlock, KindMarkup, KindLink} {
+		for _, k := range []Kind{KindBlock, KindMarkup, KindLink, KindRegion} {
 			for _, name := range sortedKeys(m.TypesOf(k)) {
 				for _, f := range m.TypesOf(k)[name].Fallback {
 					if err := c.checkFallback(k, name, f); err != nil {

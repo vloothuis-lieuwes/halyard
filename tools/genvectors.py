@@ -827,6 +827,14 @@ FB = {
         }, "fallback": [{"to": "section@1", "label": {"template": "{/label} ({/props/count}, {/props/ratio})"}}]},
     },
     "links": {"blocks@2": {"doc": "Blocks.", "props": {}, "fallback": [{"to": "related@1"}]}},
+    "regions": {
+        "pane@1": {"doc": "A pane.", "props": {"label": {"type": "string", "default": "", "doc": "Label."}}},
+        "pane@2": {"doc": "A pane.", "props": {
+            "title": {"type": "string", "role": "core", "doc": "Title."},
+            "wide": {"type": "boolean", "default": False, "doc": "Wide."},
+        }, "fallback": [{"to": "pane@1", "props": {"label": {"from": "/props/title"}}}]},
+        "dock@1": {"doc": "No fallback.", "props": {}},
+    },
     "decorations": {
         "hl@1": {"doc": "Highlight.", "appliesTo": ["task@2"], "props": {}},
         "glow@1": {"doc": "Glow.", "props": {}},
@@ -836,8 +844,11 @@ FB = {
 
 def fallback_vectors():
     def c(name, caps, blocks, expect_blocks=None, markup=None, links=None, actions=None,
-          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False):
+          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False,
+          regions=None, expect_regions=None):
         pg = page("/f", blocks, markup)
+        if regions is not None:
+            pg["regions"] = regions
         if links:
             pg["links"] = links
         if actions:
@@ -856,6 +867,8 @@ def fallback_vectors():
             exp["links"] = expect_links
         if expect_actions is not None:
             exp["actions"] = expect_actions
+        if expect_regions is not None:
+            exp["regions"] = expect_regions
         out["expect"] = exp
         return out
 
@@ -946,6 +959,23 @@ def fallback_vectors():
           actions=[sel("a1", {"type": "task@2", "kind": "col@2"})],
           expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
           expect_actions=[sel("a1", {"type": "entry@1", "kind": "section@1", "unmatched": "fallback"})]),
+        c("region types fall back, and a region with no route is removed", "pane@1",
+          [entry], regions=[
+              {"id": "a", "type": "pane@2", "path": "/a", "props": {"title": "Nav", "wide": True}},
+              {"id": "b", "type": "pane@1"},
+              {"id": "c", "type": "dock@1", "path": "/c"},
+              {"id": "d", "type": "mystery@3"}],
+          expect_regions=[{"id": "a", "type": "pane@1", "path": "/a", "props": {"label": "Nav"}},
+                          {"id": "b", "type": "pane@1"}]),
+        c("no renderable region type: none are left", "", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": "Nav"}}], expect_regions=[]),
+        c("a region with no route is not an error under strict checking", "", [entry],
+          regions=[{"id": "c", "type": "dock@1"}], strict=True, expect_regions=[]),
+        c("a region whose fallback fails is removed", "pane@1", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": 7}}, {"id": "b", "type": "pane@1"}],
+          expect_regions=[{"id": "b", "type": "pane@1"}]),
+        c("a region whose fallback fails is an error under strict checking", "pane@1", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": 7}}], strict=True, error=True),
         c("a widening selector is an error under strict checking", "",
           [{"id": "T2", "type": "task@2"}, entry], actions=[sel("a1", {"type": "task@2"})], strict=True, error=True),
         c("placeholders that read a changed prop are unmatched", "task@1",
@@ -1257,35 +1287,79 @@ def query_vectors():
     ]})
 
 
-def side_vectors():
-    sp = lambda name, side, shell, expect: {
-        "name": name, "op": "side_path",
-        "page": page("/x", [], [], **({} if side is None else {"side": side})),
-        "shell": dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if shell is None else {"side": shell})),
-        "expect": expect}
+def regions_vectors():
+    sh = lambda regions=None: dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if regions is None else {"regions": regions}))
+    R = lambda id, typ="pane@1", path=None, **kw: dict({"id": id, "type": typ}, **({} if path is None else {"path": path}), **kw)
+    ro = lambda name, regions, shell, expect: {
+        "name": name, "op": "regions_of",
+        "page": page("/x", [], [], **({} if regions is None else {"regions": regions})),
+        "shell": sh(shell), "expect": expect}
+    nav, peek, det = R("nav", "pane@1", "/_side"), R("peek"), R("detail", "pane@2", props={"title": "Details"})
+    many = [R("r%d" % i) for i in range(33)]
+    op = lambda to, region=None, **kw: dict({"id": "o", "kind": "open", "label": "O", "scope": {"level": "block"}, "to": to},
+                                            **({} if region is None else {"region": region}), **kw)
+    oc = lambda name, frm, action, stacks, expect: {
+        "name": name, "op": "region_open", "regions": [nav, peek, det], "stacks": stacks, "from": frm,
+        "open": action, "expect": expect}
     S = lambda *ps: [{"path": x} if isinstance(x, str) else {"path": x[0], "intent": x[1]} for x in ps]
-    n = lambda name, stack, nav, expect: {"name": name, "op": "side_navigate", "stack": stack, "nav": nav,
-                                          "home": "/home", "expect": expect}
-    write("side", {"name": "side", "description": "The side page: which path a screen uses, and navigation from the side page (spec 10.2).", "cases": [
-        sp("the page's side wins", "/s/x/_side", "/_side", "/s/x/_side"),
-        sp("the shell's side is the default", None, "/_side", "/_side"),
-        sp("an empty side is absent", "", "/_side", "/_side"),
-        sp("no side anywhere", None, None, None),
-        sp("a page side with two slashes is dropped", "//evil.example/x", "/_side", None),
-        sp("a page side with a scheme is dropped", "https://evil.example/", None, None),
-        sp("a relative shell side is dropped", None, "side", None),
-        sp("a control character is dropped", "/s/\n/x", "/_side", None),
-        n("to replaces the whole stack", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
-        n("intent is ignored", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
-        n("replace intent is ignored too", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
-        n("to the current path still resets", S("/a", "/b"), {"to": "/b"}, S("/b")),
-        n("dismiss has no effect", S("/a", "/b"), {"dismiss": True}, S("/a", "/b")),
-        n("dismiss until has no effect", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b")),
-        n("dismiss with to only opens to", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c")),
-        n("an empty stack gets to", [], {"to": "/c"}, S("/c")),
-        n("no navigation", S("/a"), {}, S("/a")),
-        n("a bad to is ignored", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
-        n("a tab in to is ignored", S("/a"), {"to": "/\t/evil.example"}, S("/a")),
+    n = lambda name, rule, stack, nav_, expect, close=False: {
+        "name": name, "op": "region_navigate", "rule": rule, "stack": stack, "nav": nav_,
+        "expect": {"stack": expect, "close": close}}
+    k = lambda name, old, new, stacks, expect: {"name": name, "op": "region_keep", "before": old, "after": new,
+                                                "stacks": stacks, "expect": expect}
+    write("regions", {"name": "regions", "description": "Regions: which regions a screen has, opening a page in a region, navigation from a region and what a screen change keeps (spec 10.2).", "cases": [
+        ro("the page's regions win", [nav], [peek], [nav]),
+        ro("the shell's regions are the default", None, [nav, peek], [nav, peek]),
+        ro("an empty list means no regions", [], [nav], []),
+        ro("no regions anywhere", None, None, []),
+        ro("a bad id is dropped", [R("Nav"), R(""), R("1a"), R("a_b"), R("ok-1")], None, [R("ok-1")]),
+        ro("a repeated id is dropped, the first stays", [R("a", "pane@1"), R("a", "pane@2"), R("b")], None,
+           [R("a", "pane@1"), R("b")]),
+        ro("a bad path is dropped", [R("a", path="//evil.example/x"), R("b", path="https://evil.example/"),
+                                     R("c", path="/s/\n/x".replace("\\n", "\n")), R("d", path="side"), R("e", path="/ok")], None,
+           [R("e", path="/ok")]),
+        ro("an empty path is absent", [R("a", path="")], None, [R("a")]),
+        ro("a missing type is dropped", [{"id": "a"}, R("b")], None, [R("b")]),
+        ro("at most 32 entries are used", many, None, many[:32]),
+        oc("from the screen, a region open replaces the region stack", None, op("/e/1", "detail"),
+           {"detail": ["/e/9", "/e/8"]}, {"nav": [], "peek": [], "detail": ["/e/1"]}),
+        oc("from the same region, it pushes", "peek", op("/e/2", "peek"),
+           {"peek": ["/list"]}, {"nav": [], "peek": ["/list", "/e/2"], "detail": []}),
+        oc("from the region's own path, it pushes onto an empty stack", "nav", op("/e/2", "nav"),
+           {}, {"nav": ["/e/2"], "peek": [], "detail": []}),
+        oc("from another region, it replaces", "nav", op("/list", "peek"),
+           {"peek": ["/old", "/e/2"]}, {"nav": [], "peek": ["/list"], "detail": []}),
+        oc("intent is ignored", None, op("/e/1", "detail", intent="task"),
+           {}, {"nav": [], "peek": [], "detail": ["/e/1"]}),
+        oc("an unknown region opens a screen", None, op("/e/1", "nowhere", intent="task"), {}, None),
+        oc("no region opens a screen", "peek", op("/e/1"), {}, None),
+        oc("a bad to is ignored", None, op("//evil.example", "detail"),
+           {"detail": ["/e/9"]}, {"nav": [], "peek": [], "detail": ["/e/9"]}),
+        oc("a control character in to is ignored", None, op("/\t/evil".replace("\\t", "\t"), "detail"),
+           {}, {"nav": [], "peek": [], "detail": []}),
+        n("reset replaces the screen stack", "reset", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
+        n("reset ignores intent", "reset", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
+        n("an unknown rule resets", None, S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
+        n("push drills", "push", S("/a"), {"to": "/c"}, S("/a", "/c")),
+        n("push keeps a task intent", "push", S("/a"), {"to": "/c", "intent": "task"}, S("/a", ("/c", "task"))),
+        n("push with replace replaces the current screen", "push", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/a", "/c")),
+        n("push to the current path pushes nothing", "push", S("/a", "/b"), {"to": "/b"}, S("/a", "/b")),
+        n("dismiss closes the region page", "push", S("/a", "/b"), {"dismiss": True}, S("/a", "/b"), True),
+        n("dismiss until only closes", "reset", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b"), True),
+        n("dismiss with to closes and opens to", "reset", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c"), True),
+        n("no navigation", "reset", S("/a"), {}, S("/a")),
+        n("until without dismiss has no effect", "push", S("/a"), {"until": "/x"}, S("/a")),
+        n("a bad to is ignored", "reset", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
+        n("a bad to with dismiss ignores the whole navigation", "reset", S("/a"), {"dismiss": True, "to": "/\t/x".replace("\\t", "\t")}, S("/a")),
+        k("the same id, type and path keep their stack", [nav, peek, det],
+          [R("nav", "pane@1", "/_side"), R("peek"), R("detail", "pane@2", props={"title": "Other"})],
+          {"nav": ["/a"], "peek": ["/b", "/c"], "detail": ["/d"]},
+          {"nav": ["/a"], "peek": ["/b", "/c"], "detail": ["/d"]}),
+        k("a new path starts again", [nav], [R("nav", "pane@1", "/s/x/_side")], {"nav": ["/a"]}, {"nav": []}),
+        k("a new type starts again", [peek], [R("peek", "pane@2")], {"peek": ["/a"]}, {"peek": []}),
+        k("a new id starts empty", [peek], [R("look")], {"peek": ["/a"]}, {"look": []}),
+        k("a removed region is gone", [nav, peek], [nav], {"nav": ["/a"], "peek": ["/b"]}, {"nav": ["/a"]}),
+        k("an absent path and an empty path are the same", [R("a")], [R("a", path="")], {"a": ["/x"]}, {"a": ["/x"]}),
     ]})
 
 
@@ -1357,11 +1431,11 @@ def caps_fallback_vectors():
                   {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
         {"id": "new", "kind": "open", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
     ]
-    p = page("/list", [card("A", "Alpha")], [], side="/s/x/_side", actions=acts)
+    regions = [{"id": "nav", "type": "pane@1", "path": "/s/x/_side"}, {"id": "detail", "type": "pane@2", "props": {"title": "D"}}]
+    p = page("/list", [card("A", "Alpha")], [], regions=regions, actions=acts)
     def strip(side=False, many=False, upload=False, nav=False):
         q = copy.deepcopy(p)
-        if not side:
-            del q["side"]
+        q["regions"] = [r for r in q["regions"] if r["type"] == "pane@1"] if side == "pane@1" else (q["regions"] if side else [])
         out = []
         for a in q["actions"]:
             if not many:
@@ -1374,19 +1448,22 @@ def caps_fallback_vectors():
         q["actions"] = out
         return q
     c = lambda name, caps, expect: {"name": name, "op": "caps_fallback", "page": p, "caps": caps, "expect": expect}
-    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "side": "/_side"}
-    plain = {k: v for k, v in shell.items() if k != "side"}
+    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "regions": regions}
+    plain = {k: v for k, v in shell.items() if k != "regions"}
+    one = dict(shell, regions=regions[:1])
     cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
-    write("caps-fallback", {"name": "caps-fallback", "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
+    write("caps-fallback", {"name": "caps-fallback", "description": "What a server leaves out or removes for the caps of the request: region types, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
         c("baseline only", "", strip()),
-        c("side@1 keeps side", "side@1", strip(side=True)),
+        c("a region type in the caps keeps its regions", "pane@1", strip(side="pane@1")),
+        c("all region types keep every region", "pane@1,pane@2", strip(side=True)),
         c("many@1 keeps many", "many@1", strip(many=True)),
         c("upload@1 keeps file inputs", "upload@1", strip(upload=True)),
         c("nav@1 keeps intents", "nav@1", strip(nav=True)),
-        c("all caps keep everything", "many@1,nav@1,side@1,upload@1", p),
-        cs("the shell without side@1", "", plain),
-        cs("the shell with side@1", "side@1", shell),
-        cs("other caps do not keep side", "nav@1,many@1", plain),
+        c("all caps keep everything", "many@1,nav@1,pane@1,pane@2,upload@1", p),
+        cs("the shell without region types", "", plain),
+        cs("the shell with one region type", "pane@1", one),
+        cs("the shell with every region type", "pane@1,pane@2", shell),
+        cs("other caps keep no regions", "nav@1,many@1", plain),
     ]})
 
 
@@ -1669,7 +1746,7 @@ if __name__ == "__main__":
     sse_vectors()
     stream_vectors()
     nav_vectors()
-    side_vectors()
+    regions_vectors()
     check_vectors()
     caps_fallback_vectors()
     relation_vectors()

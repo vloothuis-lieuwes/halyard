@@ -105,6 +105,9 @@ func (f *Fallback) problem(p FallbackProblem) error {
 // defaultLabel is the label an item of kind k and type typ shows when its
 // label is absent (core 3, 4, 5).
 func defaultLabel(k manifest.Kind, id, typ string) string {
+	if k == manifest.KindRegion {
+		return id
+	}
 	if k == manifest.KindLink {
 		name, _, _ := strings.Cut(manifest.Canonical(typ), "@")
 		return name
@@ -119,6 +122,8 @@ type fbItem struct {
 	newTyp, newLabel string
 	newProps         Props
 	rewritten        bool
+	// removed: a region entry with no route (spec/manifest.md 6.4).
+	removed bool
 }
 
 // rewrite applies the fallback to one item (spec/manifest.md 6.3, 6.4).
@@ -157,7 +162,14 @@ candidates:
 		it.set(route[len(route)-1].To, label, Props(props))
 		return nil
 	}
-	it.set(lastResort[it.kind], effective, nil)
+	if it.kind == manifest.KindRegion {
+		it.removed = true
+		if reason == ReasonNoRoute {
+			return nil
+		}
+	} else {
+		it.set(lastResort[it.kind], effective, nil)
+	}
 	return f.problem(FallbackProblem{ID: it.id, From: from, To: to, Reason: reason})
 }
 
@@ -221,7 +233,7 @@ func (f *Fallback) Page(ctx context.Context, caps manifest.Caps, p *Page) (*Page
 	if p == nil {
 		return nil, nil
 	}
-	var blocks, markup, links []*fbItem
+	var blocks, markup, links, regions []*fbItem
 	rewrote := false
 	for i := range p.Blocks {
 		b := &p.Blocks[i]
@@ -235,8 +247,12 @@ func (f *Fallback) Page(ctx context.Context, caps manifest.Caps, p *Page) (*Page
 		l := &p.Links[i]
 		links = append(links, &fbItem{kind: manifest.KindLink, id: l.ID, typ: l.Kind, label: l.Label, props: l.Props})
 	}
+	for i := range p.Regions {
+		r := &p.Regions[i]
+		regions = append(regions, &fbItem{kind: manifest.KindRegion, id: r.ID, typ: r.Type, props: r.Props})
+	}
 	memo := map[string][][]manifest.Step{}
-	for _, it := range concatItems(blocks, markup, links) {
+	for _, it := range concatItems(blocks, markup, links, regions) {
 		if err := f.rewrite(ctx, caps, memo, it); err != nil {
 			return nil, err
 		}
@@ -266,6 +282,9 @@ func (f *Fallback) Page(ctx context.Context, caps manifest.Caps, p *Page) (*Page
 			l.Kind, l.Label, l.Props = it.newTyp, it.newLabel, it.newProps
 		}
 	}
+	if regions != nil {
+		out.Regions = applyRegions(out.Regions, regions)
+	}
 	out.Actions = cloneActions(out.Actions)
 	for i := range out.Actions {
 		a := &out.Actions[i]
@@ -293,6 +312,50 @@ func (f *Fallback) Page(ctx context.Context, caps manifest.Caps, p *Page) (*Page
 		}
 	}
 	return out, nil
+}
+
+// applyRegions writes the rewritten region entries and drops the removed
+// ones. A list that becomes empty stays empty.
+func applyRegions(rs []Region, items []*fbItem) []Region {
+	out := []Region{}
+	for i, it := range items {
+		if it.removed {
+			continue
+		}
+		r := rs[i]
+		if it.rewritten {
+			r.Type, r.Props = it.newTyp, it.newProps
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// Shell returns s with its region entries rewritten or removed
+// (spec/manifest.md 6.7). It returns s itself when no entry is outside
+// caps.
+func (f *Fallback) Shell(ctx context.Context, caps manifest.Caps, s *Shell) (*Shell, error) {
+	if s == nil {
+		return nil, nil
+	}
+	var items []*fbItem
+	rewrote := false
+	memo := map[string][][]manifest.Step{}
+	for i := range s.Regions {
+		r := &s.Regions[i]
+		it := &fbItem{kind: manifest.KindRegion, id: r.ID, typ: r.Type, props: r.Props}
+		if err := f.rewrite(ctx, caps, memo, it); err != nil {
+			return nil, err
+		}
+		rewrote = rewrote || it.rewritten
+		items = append(items, it)
+	}
+	if !rewrote {
+		return s, nil
+	}
+	c := *s
+	c.Regions = applyRegions(s.Regions, items)
+	return &c, nil
 }
 
 func concatItems(lists ...[]*fbItem) []*fbItem {

@@ -1,0 +1,1518 @@
+{
+  "name": "regions",
+  "description": "Regions: which regions a screen has, opening a page in a region, navigation from a region and what a screen change keeps (spec 10.2).",
+  "cases": [
+    {
+      "name": "the page's regions win",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/_side"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "regions": [
+          {
+            "id": "peek",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        }
+      ]
+    },
+    {
+      "name": "the shell's regions are the default",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/_side"
+          },
+          {
+            "id": "peek",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "an empty list means no regions",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": [],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/_side"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "no regions anywhere",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": []
+    },
+    {
+      "name": "a bad id is dropped",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "Nav",
+            "type": "pane@1"
+          },
+          {
+            "id": "",
+            "type": "pane@1"
+          },
+          {
+            "id": "1a",
+            "type": "pane@1"
+          },
+          {
+            "id": "a_b",
+            "type": "pane@1"
+          },
+          {
+            "id": "ok-1",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "ok-1",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "a repeated id is dropped, the first stays",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "a",
+            "type": "pane@1"
+          },
+          {
+            "id": "a",
+            "type": "pane@2"
+          },
+          {
+            "id": "b",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "a",
+          "type": "pane@1"
+        },
+        {
+          "id": "b",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "a bad path is dropped",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "a",
+            "type": "pane@1",
+            "path": "//evil.example/x"
+          },
+          {
+            "id": "b",
+            "type": "pane@1",
+            "path": "https://evil.example/"
+          },
+          {
+            "id": "c",
+            "type": "pane@1",
+            "path": "/s/\n/x"
+          },
+          {
+            "id": "d",
+            "type": "pane@1",
+            "path": "side"
+          },
+          {
+            "id": "e",
+            "type": "pane@1",
+            "path": "/ok"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "e",
+          "type": "pane@1",
+          "path": "/ok"
+        }
+      ]
+    },
+    {
+      "name": "an empty path is absent",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "a",
+            "type": "pane@1",
+            "path": ""
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "a",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "a missing type is dropped",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "a"
+          },
+          {
+            "id": "b",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "b",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "at most 32 entries are used",
+      "op": "regions_of",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "regions": [
+          {
+            "id": "r0",
+            "type": "pane@1"
+          },
+          {
+            "id": "r1",
+            "type": "pane@1"
+          },
+          {
+            "id": "r2",
+            "type": "pane@1"
+          },
+          {
+            "id": "r3",
+            "type": "pane@1"
+          },
+          {
+            "id": "r4",
+            "type": "pane@1"
+          },
+          {
+            "id": "r5",
+            "type": "pane@1"
+          },
+          {
+            "id": "r6",
+            "type": "pane@1"
+          },
+          {
+            "id": "r7",
+            "type": "pane@1"
+          },
+          {
+            "id": "r8",
+            "type": "pane@1"
+          },
+          {
+            "id": "r9",
+            "type": "pane@1"
+          },
+          {
+            "id": "r10",
+            "type": "pane@1"
+          },
+          {
+            "id": "r11",
+            "type": "pane@1"
+          },
+          {
+            "id": "r12",
+            "type": "pane@1"
+          },
+          {
+            "id": "r13",
+            "type": "pane@1"
+          },
+          {
+            "id": "r14",
+            "type": "pane@1"
+          },
+          {
+            "id": "r15",
+            "type": "pane@1"
+          },
+          {
+            "id": "r16",
+            "type": "pane@1"
+          },
+          {
+            "id": "r17",
+            "type": "pane@1"
+          },
+          {
+            "id": "r18",
+            "type": "pane@1"
+          },
+          {
+            "id": "r19",
+            "type": "pane@1"
+          },
+          {
+            "id": "r20",
+            "type": "pane@1"
+          },
+          {
+            "id": "r21",
+            "type": "pane@1"
+          },
+          {
+            "id": "r22",
+            "type": "pane@1"
+          },
+          {
+            "id": "r23",
+            "type": "pane@1"
+          },
+          {
+            "id": "r24",
+            "type": "pane@1"
+          },
+          {
+            "id": "r25",
+            "type": "pane@1"
+          },
+          {
+            "id": "r26",
+            "type": "pane@1"
+          },
+          {
+            "id": "r27",
+            "type": "pane@1"
+          },
+          {
+            "id": "r28",
+            "type": "pane@1"
+          },
+          {
+            "id": "r29",
+            "type": "pane@1"
+          },
+          {
+            "id": "r30",
+            "type": "pane@1"
+          },
+          {
+            "id": "r31",
+            "type": "pane@1"
+          },
+          {
+            "id": "r32",
+            "type": "pane@1"
+          }
+        ]
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "nav": []
+      },
+      "expect": [
+        {
+          "id": "r0",
+          "type": "pane@1"
+        },
+        {
+          "id": "r1",
+          "type": "pane@1"
+        },
+        {
+          "id": "r2",
+          "type": "pane@1"
+        },
+        {
+          "id": "r3",
+          "type": "pane@1"
+        },
+        {
+          "id": "r4",
+          "type": "pane@1"
+        },
+        {
+          "id": "r5",
+          "type": "pane@1"
+        },
+        {
+          "id": "r6",
+          "type": "pane@1"
+        },
+        {
+          "id": "r7",
+          "type": "pane@1"
+        },
+        {
+          "id": "r8",
+          "type": "pane@1"
+        },
+        {
+          "id": "r9",
+          "type": "pane@1"
+        },
+        {
+          "id": "r10",
+          "type": "pane@1"
+        },
+        {
+          "id": "r11",
+          "type": "pane@1"
+        },
+        {
+          "id": "r12",
+          "type": "pane@1"
+        },
+        {
+          "id": "r13",
+          "type": "pane@1"
+        },
+        {
+          "id": "r14",
+          "type": "pane@1"
+        },
+        {
+          "id": "r15",
+          "type": "pane@1"
+        },
+        {
+          "id": "r16",
+          "type": "pane@1"
+        },
+        {
+          "id": "r17",
+          "type": "pane@1"
+        },
+        {
+          "id": "r18",
+          "type": "pane@1"
+        },
+        {
+          "id": "r19",
+          "type": "pane@1"
+        },
+        {
+          "id": "r20",
+          "type": "pane@1"
+        },
+        {
+          "id": "r21",
+          "type": "pane@1"
+        },
+        {
+          "id": "r22",
+          "type": "pane@1"
+        },
+        {
+          "id": "r23",
+          "type": "pane@1"
+        },
+        {
+          "id": "r24",
+          "type": "pane@1"
+        },
+        {
+          "id": "r25",
+          "type": "pane@1"
+        },
+        {
+          "id": "r26",
+          "type": "pane@1"
+        },
+        {
+          "id": "r27",
+          "type": "pane@1"
+        },
+        {
+          "id": "r28",
+          "type": "pane@1"
+        },
+        {
+          "id": "r29",
+          "type": "pane@1"
+        },
+        {
+          "id": "r30",
+          "type": "pane@1"
+        },
+        {
+          "id": "r31",
+          "type": "pane@1"
+        }
+      ]
+    },
+    {
+      "name": "from the screen, a region open replaces the region stack",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {
+        "detail": [
+          "/e/9",
+          "/e/8"
+        ]
+      },
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/1",
+        "region": "detail"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [],
+        "detail": [
+          "/e/1"
+        ]
+      }
+    },
+    {
+      "name": "from the same region, it pushes",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/list"
+        ]
+      },
+      "from": "peek",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/2",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/list",
+          "/e/2"
+        ],
+        "detail": []
+      }
+    },
+    {
+      "name": "from the region's own path, it pushes onto an empty stack",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {},
+      "from": "nav",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/2",
+        "region": "nav"
+      },
+      "expect": {
+        "nav": [
+          "/e/2"
+        ],
+        "peek": [],
+        "detail": []
+      }
+    },
+    {
+      "name": "from another region, it replaces",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/old",
+          "/e/2"
+        ]
+      },
+      "from": "nav",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/list",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/list"
+        ],
+        "detail": []
+      }
+    },
+    {
+      "name": "intent is ignored",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {},
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/1",
+        "region": "detail",
+        "intent": "task"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [],
+        "detail": [
+          "/e/1"
+        ]
+      }
+    },
+    {
+      "name": "an unknown region opens a screen",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {},
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/1",
+        "region": "nowhere",
+        "intent": "task"
+      },
+      "expect": null
+    },
+    {
+      "name": "no region opens a screen",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {},
+      "from": "peek",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/1"
+      },
+      "expect": null
+    },
+    {
+      "name": "a bad to is ignored",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {
+        "detail": [
+          "/e/9"
+        ]
+      },
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "//evil.example",
+        "region": "detail"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [],
+        "detail": [
+          "/e/9"
+        ]
+      }
+    },
+    {
+      "name": "a control character in to is ignored",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "stacks": {},
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/\t/evil",
+        "region": "detail"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [],
+        "detail": []
+      }
+    },
+    {
+      "name": "reset replaces the screen stack",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/t",
+          "intent": "task"
+        }
+      ],
+      "nav": {
+        "to": "/c"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/c"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "reset ignores intent",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "task"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/c"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "an unknown rule resets",
+      "op": "region_navigate",
+      "rule": null,
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "replace"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/c"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "push drills",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/c"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/c"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "push keeps a task intent",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "task"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/c",
+            "intent": "task"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "push with replace replaces the current screen",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "replace"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/c"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "push to the current path pushes nothing",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/b"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "dismiss closes the region page",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b"
+          }
+        ],
+        "close": true
+      }
+    },
+    {
+      "name": "dismiss until only closes",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/a"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b"
+          }
+        ],
+        "close": true
+      }
+    },
+    {
+      "name": "dismiss with to closes and opens to",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "until": "/a",
+        "to": "/c"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/c"
+          }
+        ],
+        "close": true
+      }
+    },
+    {
+      "name": "no navigation",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {},
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "until without dismiss has no effect",
+      "op": "region_navigate",
+      "rule": "push",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "until": "/x"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "a bad to is ignored",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "//evil.example"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/b"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "a bad to with dismiss ignores the whole navigation",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "nav": {
+        "dismiss": true,
+        "to": "/\t/x"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "the same id, type and path keep their stack",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Details"
+          }
+        }
+      ],
+      "after": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        },
+        {
+          "id": "detail",
+          "type": "pane@2",
+          "props": {
+            "title": "Other"
+          }
+        }
+      ],
+      "stacks": {
+        "nav": [
+          "/a"
+        ],
+        "peek": [
+          "/b",
+          "/c"
+        ],
+        "detail": [
+          "/d"
+        ]
+      },
+      "expect": {
+        "nav": [
+          "/a"
+        ],
+        "peek": [
+          "/b",
+          "/c"
+        ],
+        "detail": [
+          "/d"
+        ]
+      }
+    },
+    {
+      "name": "a new path starts again",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        }
+      ],
+      "after": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/s/x/_side"
+        }
+      ],
+      "stacks": {
+        "nav": [
+          "/a"
+        ]
+      },
+      "expect": {
+        "nav": []
+      }
+    },
+    {
+      "name": "a new type starts again",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "peek",
+          "type": "pane@1"
+        }
+      ],
+      "after": [
+        {
+          "id": "peek",
+          "type": "pane@2"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/a"
+        ]
+      },
+      "expect": {
+        "peek": []
+      }
+    },
+    {
+      "name": "a new id starts empty",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "peek",
+          "type": "pane@1"
+        }
+      ],
+      "after": [
+        {
+          "id": "look",
+          "type": "pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/a"
+        ]
+      },
+      "expect": {
+        "look": []
+      }
+    },
+    {
+      "name": "a removed region is gone",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "pane@1"
+        }
+      ],
+      "after": [
+        {
+          "id": "nav",
+          "type": "pane@1",
+          "path": "/_side"
+        }
+      ],
+      "stacks": {
+        "nav": [
+          "/a"
+        ],
+        "peek": [
+          "/b"
+        ]
+      },
+      "expect": {
+        "nav": [
+          "/a"
+        ]
+      }
+    },
+    {
+      "name": "an absent path and an empty path are the same",
+      "op": "region_keep",
+      "before": [
+        {
+          "id": "a",
+          "type": "pane@1"
+        }
+      ],
+      "after": [
+        {
+          "id": "a",
+          "type": "pane@1",
+          "path": ""
+        }
+      ],
+      "stacks": {
+        "a": [
+          "/x"
+        ]
+      },
+      "expect": {
+        "a": [
+          "/x"
+        ]
+      }
+    }
+  ]
+}

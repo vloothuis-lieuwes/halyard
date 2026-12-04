@@ -3,6 +3,8 @@
 Status: accepted. It records the design and the threat model of the core
 2.1 additions for the rela port. The rules are in `spec/core.md` 6.5.2,
 6.8, 10.2, 11.1 and 15. Go, TypeScript, Elixir and Swift implement them.
+Regions (`regions.md`) replaced the side page. Section 4.1 keeps the old
+decision for the record; threat rows T12 to T14 and T20 cover regions.
 
 ## 1. Problem
 
@@ -32,7 +34,7 @@ without any rela knowledge in the clients.
   submits. The Halyard library calls it. It knows who may see and change
   what; the library does not.
 - **Caps**: the types and features a client lists in its requests
-  (spec 18). `side@1`, `many@1` and `upload@1` are new caps.
+  (spec 18). `many@1` and `upload@1` are new caps.
 
 ## 3. Goals and non-goals
 
@@ -53,7 +55,10 @@ Non-goals:
 
 ## 4. Decisions
 
-### 4.1 Side page (10.2)
+### 4.1 Side page (replaced by regions)
+
+Regions (`regions.md`, core 10.2) replace this decision. A sidebar is now
+a region of type `sidebar@1`.
 
 - `side` is a path on a page or on the shell. The page's `side` wins. A
   page in space `x` names `/s/x/_side`, so the sidebar follows the space.
@@ -130,7 +135,8 @@ discoverable).
 
 ### 4.5 Caps fallback
 
-Servers strip `side`, `many` and `file` actions for clients without the
+Servers strip region entries whose type is not in the caps, `many` and
+`file` actions for clients without the
 caps. The caps fallback runs after the type fallback, on pages and on
 outcome frames.
 
@@ -170,14 +176,15 @@ malicious web site the user visits, and a server operator.
 | T9 | A bulk submit costs too much work. | CPU exhaustion. | At most 500 subjects; the shape check is linear; `Check` of 500 subjects runs well under 50 ms (tested). | The provider's own per-subject work. |
 | T10 | Wrong JSON types in `subjects`, `source` or `format`. | A crash or a type confusion. | Strict decoding: a wrong type is a 400 on a submit, a decode error on a page. `[null]` decodes as an empty id and is refused as `invalid`. Tested in Go and Elixir. | None known. |
 | T11 | Line separators (U+2028, U+2029, U+0085) in relation text break a path or a log line. | A path or log of another shape. | The text is percent-encoded into the query, so it stays data. Tested. | None known. |
-| T12 | A side page or its navigation leads off the server. | Phishing through a trusted client. | `side` and every `to` follow the path rules of 10.1. Navigation from the side page only replaces the stack with such a path. Side page submits send no stack. | A web client that maps paths to URLs must still check the origin (15). |
-| T13 | Navigation from the side page drops unsaved form edits. | Data loss. | The client asks the user first (10.2). | None for conforming clients. |
-| T14 | The side page shows counts over hidden records ("Bugs 5"). | Existence oracle. | Spec 15: counts are computed over what the user may see. The side page is built for the user like any page. | A provider that counts over all records. |
+| T12 | A region page or navigation from it leads off the server. | Phishing through a trusted client. | Every region `path` and every `to` follow the path rules of 10.1; a client drops an entry or ignores an `open` that breaks them. Navigation from a region only pushes or replaces the screen stack with such a path. A region submit sends no stack. Only the user's activation of an `open` action fills a region; an outcome cannot name one. | A web client that maps paths to URLs must still check the origin (15). |
+| T13 | Navigation from a region, or opening a page in a region, drops unsaved form edits. | Data loss. | The client asks the user first (10.2.5). | None for conforming clients. |
+| T14 | A region page shows counts over hidden records ("Bugs 5"). | Existence oracle. | Spec 15: counts are computed over what the user may see. Every region page is built for the user like any page. | A provider that counts over all records. |
 | T15 | Markdown runs raw HTML, links lead off the server, or remote images leak the reader's address. | XSS, phishing, tracking. | Clients never render raw HTML from Markdown. Relative links navigate in the app; `http(s)` links open only after the user confirms the address; remote images are not loaded. | A client renderer bug. The vocabulary rules in `halyard-components` carry the client side. |
 | T16 | Caps hide an action, and the user acts on it anyway. | Bypass of a check that only the client made. | Caps choose drawing only. The server checks every submit (7.1), whatever the caps. | None. |
 | T17 | The token store's sweep blocks other requests. | Latency spikes. | Sweeping is amortized constant per id; compaction is bounded by twice the live ids; `OnExpire` runs outside the lock in Go. | In Elixir `on_expire` runs in the store's process, so a slow callback delays other calls. |
 | T18 | A body of thousands of tiny parts, or a part before or after the file, costs parsing time, memory and temporary files. | Parser exhaustion. | The body is streamed; the first part must be the file part and the server stops at the second. Worst-case tests in Go and Elixir: about 1 MiB of tiny parts is refused within 200 ms, with under 2 to 4 MiB allocated and no temporary file left. | Header bytes of the first part, capped by the multipart reader. |
 | T19 | An anonymous request uploads and another anonymous request uses the id. | Files cross between users who share an empty owner. | The token store refuses an empty owner; the upload answers 403. | A provider that maps different users to one owner string. |
+| T20 | A screen with many regions, or a deep region stack, holds many streams. On HTTP/1.1 a browser allows six connections per origin across all tabs. | Connection exhaustion: pages in other tabs stop loading or stop updating. | At most 32 regions per screen. A client closes the streams of region pages it does not show (10.2.4). Static pages answer 204 and hold no stream. Core 11 advises HTTP/2, which carries about 100 streams on one connection. | Two tabs with a sidebar, a double flyout and an inspector each need ten streams, over the HTTP/1.1 limit. A server on HTTP/1.1 behind no HTTP/2 proxy stays exposed. |
 
 ## 7. Changes
 

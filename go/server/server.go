@@ -237,6 +237,9 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := h.p.Shell(r.Context())
+	if err == nil {
+		s, err = h.fb.Shell(r.Context(), caps, s)
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -318,7 +321,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 // build gets a page from the provider, applies the type fallback
 // (spec/manifest.md 6) and then the caps fallback: it leaves out what the
 // caps do not allow, such as vocabulary action kinds (18.3), navigation
-// (10.1), side (10.2), bulk actions (6.8) and file inputs (6.5.2).
+// (10.1), region types (10.2), bulk actions (6.8) and file inputs (6.5.2).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {

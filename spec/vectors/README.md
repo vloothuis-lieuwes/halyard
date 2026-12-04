@@ -21,10 +21,12 @@ list or map equals an empty one.
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
-| `side_path` | `page`, `shell` | The side path the client uses for the page (spec 10.2), or `null` when there is none or it is dropped. |
-| `side_navigate` | `stack`, `nav`, `home` | The stack after a navigation from the side page (spec 10.2). |
+| `regions_of` | `page`, `shell` | The region entries the client uses for the page's screen (spec 10.2.1), in order, after it drops bad entries. An empty `path` is absent. Props are not decoded here. |
+| `region_open` | `regions`, `stacks` (region id to its region stack of paths, without the region's own `path`; absent: empty), `from` (the region id of the page the action is on, or `null` for the screen), `open` (an action of kind `open`) | The region stacks of every region in `regions` after the user activates the action (spec 10.2.3), or `null` when the client opens `to` as a screen. A bad `to` leaves the stacks unchanged. |
+| `region_navigate` | `rule` (`push`, `reset` or `null`), `stack`, `nav` (`to`, `intent`, `dismiss`, `until`) | `{"stack", "close"}`: the screen stack after a navigation from a region page, and whether the region's top page closes (spec 10.2.5). A bad `to` ignores the whole navigation. |
+| `region_keep` | `before`, `after` (region entries), `stacks` | The region stacks of the entries of `after` after the screen changes (spec 10.2.4). |
 | `check` | `page`, `submit` | What the server's re-check gives (spec 7.1, 6.8): `{"action": id}`, or the refusal as `{"code", "subject"}` without `detail`. |
-| `caps_fallback` | `page`, `caps` | The page as a server sends it for the caps (spec 6.5.2, 6.8, 10.1, 10.2). |
+| `caps_fallback` | `page`, `caps` | The page as a server sends it for the caps (spec 6.5.2, 6.8, 10.1, 10.2). Region entries whose type is not in the caps are removed; an empty list stays. |
 | `caps_fallback_shell` | `shell`, `caps` | The shell as a server sends it for the caps (spec 10.2). |
 | `relation_path` | `source`, `text` | The path a relation input fetches (spec 6.5.2), or `null` when the client treats the input as `text`. |
 | `query` | `page`, `action`, `subject`, `target`, `values` | The path a query form opens (spec 6.5.1); `null` when the action is not a query form or is not offered; `"required"` when a required input has no value; `"too_long"` when the path is over 2048 bytes. A name absent from `values` takes the input's `value`; `null` clears it. |
