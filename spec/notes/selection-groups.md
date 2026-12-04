@@ -283,6 +283,6 @@ Bugs found on the way, independent of this note:
 1. Decided (2026-12-04): C2. The client shows an action that applies to
    at least one selected block, with the count, and submits only those
    blocks.
-2. Is the group key worth a member now, or only once a page mixes entity
-   types (use case 6)?
+2. Decided (2026-12-04): B2 now. Classes get the optional `select`
+   group key in this change.
 3. Bulk drop (E2) now, or keep the ban and use a lane choice (E1)?
