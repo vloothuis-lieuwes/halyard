@@ -496,3 +496,187 @@ func TestBulkSubmitUsesTheQueue(t *testing.T) {
 		t.Fatalf("bulk submit %+v", got)
 	}
 }
+
+func TestZeroTimeoutGetsTheDefault(t *testing.T) {
+	if q := NewQueue(&fake{}, QueueOptions{}); q.timeout != DefaultTimeout || q.limit != DefaultLimit {
+		t.Fatalf("timeout %v limit %d", q.timeout, q.limit)
+	}
+}
+
+func TestEveryGoneStatusDropsThePage(t *testing.T) {
+	for _, status := range []int{403, 404, 410} {
+		g := newGated(queuePage("1"))
+		g.answer("note/a", func(*halyard.Submit) (*halyard.Outcome, error) {
+			return nil, &client.ProblemError{Status: status}
+		})
+		s, p := loaded(t, g, QueueOptions{})
+		if _, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"}); err == nil {
+			t.Fatalf("%d: no error", status)
+		}
+		if g := s.Snapshot().Gone; g == nil || g.Code != halyard.CodeNotFound {
+			t.Fatalf("%d: gone %+v", status, g)
+		}
+	}
+}
+
+func TestGoneFrameDropsUnsentSubmits(t *testing.T) {
+	g := newGated(queuePage("1"))
+	first := g.hold("note/a")
+	defer close(first)
+	s, p := loaded(t, g, QueueOptions{})
+	ctx := context.Background()
+	submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
+	c := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
+	if err := s.Apply(ctx, &halyard.Frame{Position: "2", Gone: &halyard.Problem{Code: "gone_away"}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := <-c; func() bool { d, ok := errors.AsType[*Dropped](r.err); return !ok || d.Reason != DropGone }() {
+		t.Fatalf("unsent submit: %v", r.err)
+	}
+}
+
+func TestMalformedOutcomeIsUnknown(t *testing.T) {
+	g := newGated(queuePage("1"))
+	g.answer("note/a", func(*halyard.Submit) (*halyard.Outcome, error) {
+		return &halyard.Outcome{Outcome: "maybe"}, nil
+	})
+	s, p := loaded(t, g, QueueOptions{})
+	if _, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"}); func() bool { _, ok := errors.AsType[*Unknown](err); return !ok }() {
+		t.Fatalf("want *Unknown, got %v", err)
+	}
+}
+
+func TestCodelessProblemsAreLeftOut(t *testing.T) {
+	g := newGated(queuePage("1"))
+	g.answer("note/a", func(*halyard.Submit) (*halyard.Outcome, error) {
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Detail: "no code"}}}, nil
+	})
+	g.answer("note/b", func(*halyard.Submit) (*halyard.Outcome, error) {
+		return nil, &client.ProblemError{Status: 422, Problem: halyard.Problem{Detail: "kept"}}
+	})
+	s, p := loaded(t, g, QueueOptions{})
+	ctx := context.Background()
+	_, _ = s.Submit(ctx, action(p, "note"), Performance{Subject: "a"})
+	if ps := s.Snapshot().Problems; len(ps) != 0 {
+		t.Fatalf("codeless problem shown: %+v", ps)
+	}
+	out, err := s.Submit(ctx, action(p, "note"), Performance{Subject: "b"})
+	if err != nil || out.Refused[0].Code != halyard.CodeInvalid || out.Refused[0].Detail != "kept" {
+		t.Fatalf("4xx without a code: %+v %v", out, err)
+	}
+}
+
+func TestFetchTokenIsNeverUsed(t *testing.T) {
+	// The page fetched while a submit waits carries another user's token "9".
+	p9 := queuePage("4")
+	p9.Blocks[0].V = map[string]string{"owner": "9"}
+	g := newGated(queuePage("1"), p9)
+	first := g.hold("note/a")
+	var second halyard.Submit
+	g.answer("owner/a", func(s *halyard.Submit) (*halyard.Outcome, error) {
+		second = *s
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "4", Base: "4", Patch: &halyard.Patch{}}}, nil
+	})
+	s, p := loaded(t, g, QueueOptions{})
+	ctx := context.Background()
+	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
+	c2 := submitAsync(s, ctx, action(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
+	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
+	if err := s.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(first)
+	<-c1
+	<-c2
+	if second.Preconditions["owner"] != "1" {
+		t.Fatalf("token %q taken from a fetch", second.Preconditions["owner"])
+	}
+}
+
+func TestFetchesJoinTheWaitingOne(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{queuePage("1")}}
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
+	ctx := context.Background()
+	_ = s.Load(ctx)
+	gate := make(chan struct{})
+	f.mu.Lock()
+	f.pageGate = gate
+	f.mu.Unlock()
+	errs := make(chan error, 4)
+	for range 4 {
+		go func() { errs <- s.Apply(ctx, &halyard.Frame{Position: "2", Reload: true}) }()
+	}
+	// One fetch runs and holds; the other three join one waiting fetch.
+	waitFor(t, func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.loads == 2 })
+	time.Sleep(20 * time.Millisecond)
+	close(gate)
+	for range 4 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.loads != 3 {
+		t.Fatalf("%d loads, want 3: the first, one running and one joined", f.loads)
+	}
+}
+
+func TestFetchAfterAnOutcomeIsBounded(t *testing.T) {
+	g := newGated(queuePage("1"))
+	s, p := loaded(t, g, QueueOptions{Timeout: 50 * time.Millisecond})
+	g.fake.mu.Lock()
+	g.fake.pageGate = make(chan struct{}) // never released
+	g.fake.mu.Unlock()
+	g.answer("note/a", func(*halyard.Submit) (*halyard.Outcome, error) {
+		return &halyard.Outcome{Outcome: halyard.Stored}, nil // no frame: fetch
+	})
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a hanging fetch held the submit")
+	}
+	if s.Snapshot().Err == nil || s.Snapshot().Pending != 0 {
+		t.Fatalf("snapshot %+v", s.Snapshot())
+	}
+}
+
+func TestLoadStopsWhenItsContextEnds(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{queuePage("1")}, pageGate: make(chan struct{})}
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
+	go func() { _ = s.Load(context.Background()) }() // holds the order
+	waitFor(t, func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.loads == 1 })
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if err := s.Load(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Load: %v", err)
+	}
+	s.Close()
+}
+
+func TestClosedSessionTakesNothing(t *testing.T) {
+	g := newGated(queuePage("1"))
+	s, p := loaded(t, g, QueueOptions{})
+	s.Close()
+	ctx := context.Background()
+	if _, err := s.Submit(ctx, action(p, "note"), Performance{Subject: "a"}); !errors.Is(err, ErrClosed) {
+		t.Fatalf("Submit: %v", err)
+	}
+	if err := s.Load(ctx); !errors.Is(err, ErrClosed) {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(g.sentKeys()) != 0 {
+		t.Fatal("sent")
+	}
+}

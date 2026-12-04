@@ -49,7 +49,8 @@ const (
 	DropClosed DropReason = "closed"
 )
 
-// Dropped is the error of a submit that was not sent.
+// Dropped is the error of a submit that was not sent, except one the
+// caller cancelled through its context, which returns the context's error.
 type Dropped struct {
 	Reason DropReason
 	Submit halyard.Submit
@@ -126,6 +127,7 @@ type Request struct {
 
 // Entry is a submit in a [Queue].
 type Entry struct {
+	q    *Queue
 	req  Request
 	done chan struct{}
 	res  Result
@@ -138,8 +140,13 @@ type Entry struct {
 	stop      func() bool
 }
 
-// Submit returns the submit as sent, or as it will be sent.
-func (e *Entry) Submit() halyard.Submit { return e.req.Submit }
+// Submit returns the submit as sent, or as it will be sent. Its
+// preconditions change when it is sent (spec 7.3, rule 10).
+func (e *Entry) Submit() halyard.Submit {
+	e.q.mu.Lock()
+	defer e.q.mu.Unlock()
+	return e.req.Submit
+}
 
 // Wait returns the result once it is known.
 func (e *Entry) Wait() Result {
@@ -235,7 +242,7 @@ func (q *Queue) Add(req Request) (*Entry, error) {
 			return nil, err
 		}
 	}
-	e := &Entry{req: req, done: make(chan struct{})}
+	e := &Entry{q: q, req: req, done: make(chan struct{})}
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
@@ -395,7 +402,8 @@ func (q *Queue) send(e *Entry) {
 	if r.Kind == ResultGone {
 		q.DropPath(s.Path, DropGone)
 	}
-	q.finish(e, r)
+	// The next submit goes out before this result is handled or reported,
+	// so neither holds up the queue (spec 7.3, rule 3).
 	if e.req.Queued {
 		q.mu.Lock()
 		next := q.next()
@@ -404,6 +412,7 @@ func (q *Queue) send(e *Entry) {
 			go q.send(next)
 		}
 	}
+	q.finish(e, r)
 }
 
 // request sends one submit and sorts its answer (spec 7.3). A sent submit
@@ -428,7 +437,7 @@ func (q *Queue) request(s halyard.Submit) Result {
 		}
 		p := pe.Problem
 		if p.Code == "" {
-			p = halyard.Problem{Code: halyard.CodeInvalid}
+			p.Code = halyard.CodeInvalid
 		}
 		return Result{Kind: ResultOutcome, Outcome: &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{p}}}
 	}

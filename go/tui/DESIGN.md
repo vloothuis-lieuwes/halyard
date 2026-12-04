@@ -208,9 +208,18 @@ supplies a bearer token.
   the submit was sent) fetches the page instead.
 - **Closed pages.** Closing a page session detaches its submits: they are
   still sent and their answers update tokens, but no frame is applied and
-  no fetch is made.
+  no fetch is made. A running fetch is cancelled. A closed session takes no
+  new submit, frame or load.
+- **Fetches** run on the session's life and the queue's timeout, so a
+  server that never finishes a page cannot hold a submit's result or the
+  page's later steps. A step whose caller's context ends stops waiting; the
+  order of the remaining steps holds.
+- **The app** never blocks on the session's change notices: they go to
+  Bubble Tea from their own goroutine and coalesce, because the session may
+  notify from Update itself (when a page is closed).
 - **Results.** `Session.Submit` returns the outcome, a `*session.Dropped`
-  (not sent, with the reason), a `*session.Unknown` (result unknown), or a
+  (not sent, with the reason), the caller's context error for a submit it
+  cancelled, a `*session.Unknown` (result unknown), or a
   `*client.ProblemError` for a gone page. The queue reports every result to
   its subscribers, so the app can say what happened to a submit of a page
   the user has left.
@@ -223,11 +232,11 @@ Threats:
 | Threat | Mitigation |
 |---|---|
 | A write is stored twice. | A submit with an unknown result is never sent again, and the unsent submits behind it are dropped (tested). |
-| A queued submit overwrites another user's change without `stale`. | Tokens are refreshed only from the client's own stored answers after the page's read point, never from a stream frame or fetch (core vectors and session tests). |
-| A slow or silent server stalls every later submit. | Each sent submit waits at most the timeout, 30 s by default; then its result is unknown (tested). A zero, negative or missing timeout gets the default; only `session.NoTimeout` waits forever, and the app does not use it (tested). |
-| A client queues submits without bound. | At most 100 unsent queued submits by default; a submit beyond that is refused at once, before it is shown (tested). The list of own answers is bounded the same way. |
+| A queued submit overwrites another user's change without `stale`. | Tokens are refreshed only from the client's own stored answers after the page's read point, never from a stream frame or a fetch (core vectors; session tests for both). |
+| A slow or silent server stalls every later submit, or the app. | Each sent submit waits at most the timeout, 30 s by default; then its result is unknown (tested). The fetch after an outcome is bounded the same way (tested). A zero or negative timeout gets the default (tested); only `session.NoTimeout` waits forever. The app uses the defaults. Leaving a page never blocks the app (tested). |
+| A client queues submits without bound. | At most 100 unsent queued submits by default; a submit beyond that is refused at once, before it is shown (tested). The list of own answers keeps the newest 100, as in TypeScript. Residual: a submit made on a page older than those answers keeps its recorded token, so it may be refused as `stale`; no write is lost. |
 | A refused save is lost silently. | Every dropped submit returns `*session.Dropped`, and the queue reports every result, including those of closed pages. The app shows the result of a submit from a page the user has left in the status line (tested). |
-| A malformed outcome reaches the UI. | Problems without a code are left out. |
+| A malformed outcome reaches the UI. | An outcome other than `stored` or `refused` is an unknown result (tested). Problems without a code are left out of the page's problems and of the report for a left page (tested). A 4xx answer whose Problem has no code becomes a refusal with code `invalid`, keeping its detail (tested). |
 
 ## 7. Design review
 

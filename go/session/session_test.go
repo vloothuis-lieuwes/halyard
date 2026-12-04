@@ -19,12 +19,25 @@ type fake struct {
 	stream  func(ctx context.Context, fn func(*halyard.Frame) error) error
 	sent    []halyard.Submit
 	loads   int
+	// pageGate, when set, holds page fetches until it is closed or the
+	// fetch's context ends.
+	pageGate chan struct{}
 }
 
-func (f *fake) Page(context.Context, string) (*halyard.Page, error) {
+func (f *fake) Page(ctx context.Context, _ string) (*halyard.Page, error) {
+	f.mu.Lock()
+	gate := f.pageGate
+	f.loads++
+	f.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.loads++
 	if f.pageErr != nil {
 		return nil, f.pageErr
 	}

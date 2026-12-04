@@ -45,6 +45,7 @@ var (
 	ErrGone     = errors.New("session: page gone")
 	ErrNoPage   = errors.New("session: page not loaded")
 	ErrNoSubmit = errors.New("session: action is not a submit")
+	ErrClosed   = errors.New("session: closed")
 )
 
 // Options tune a session. The zero value is usable.
@@ -142,6 +143,9 @@ type Session struct {
 	c    Client
 	path string
 	opts Options
+	// life ends when the session is closed; fetches run on it.
+	life context.Context
+	end  context.CancelFunc
 
 	mu sync.Mutex
 	// tail is closed when the last step in order is done.
@@ -162,6 +166,7 @@ type Session struct {
 	readSeq, newestSeq uint64
 	made               int
 	madeOf             map[*Entry]int
+	closed             bool
 }
 
 // New returns a session for the page at path, sending submits through q.
@@ -171,7 +176,8 @@ func New(q *Queue, path string, opts Options) *Session {
 			return min(30*time.Second, 500*time.Millisecond<<min(n, 16))
 		}
 	}
-	return &Session{q: q, c: q.Client(), path: path, opts: opts, state: Idle, madeOf: map[*Entry]int{}}
+	life, end := context.WithCancel(context.Background())
+	return &Session{q: q, c: q.Client(), path: path, opts: opts, state: Idle, madeOf: map[*Entry]int{}, life: life, end: end}
 }
 
 // Path returns the page path.
@@ -237,14 +243,33 @@ func (s *Session) reserve() (prev, done chan struct{}) {
 }
 
 // serial runs fn after every earlier frame, fetch and outcome of this page.
-// fn must not call serial.
-func (s *Session) serial(fn func()) {
+// fn must not call serial. When ctx ends first, fn does not run and serial
+// returns ctx's error; the place in the order is still released only after
+// the earlier steps, so the order holds.
+func (s *Session) serial(ctx context.Context, fn func()) error {
 	prev, done := s.reserve()
-	defer close(done)
 	if prev != nil {
-		<-prev
+		select {
+		case <-prev:
+		case <-ctx.Done():
+			go func() {
+				<-prev
+				close(done)
+			}()
+			return ctx.Err()
+		}
 	}
+	defer close(done)
 	fn()
+	return nil
+}
+
+// fetchCtx bounds a fetch by the session's life and the queue's timeout.
+func (s *Session) fetchCtx() (context.Context, context.CancelFunc) {
+	if s.q.timeout == NoTimeout {
+		return context.WithCancel(s.life)
+	}
+	return context.WithTimeout(s.life, s.q.timeout)
 }
 
 // remove drops settled entries. Call it with mu held.
@@ -303,14 +328,19 @@ func (s *Session) install(p *halyard.Page, settle []*Entry, src source) {
 
 // Load fetches the page and replaces the confirmed page.
 func (s *Session) Load(ctx context.Context) error {
+	if s.isClosed() {
+		return ErrClosed
+	}
 	var err error
-	s.serial(func() {
+	if serr := s.serial(ctx, func() {
 		fetched := s.q.Tick()
 		var p *halyard.Page
 		if p, err = s.fetch(ctx); err == nil {
 			s.install(p, nil, source{fetched: fetched})
 		}
-	})
+	}); serr != nil {
+		return serr
+	}
 	return err
 }
 
@@ -393,7 +423,9 @@ func (s *Session) runFetch(w *fetchWait) {
 		return
 	}
 	fetched := s.q.Tick()
-	p, err := s.fetch(context.Background())
+	ctx, cancel := s.fetchCtx()
+	defer cancel()
+	p, err := s.fetch(ctx)
 	if err != nil {
 		s.update(func() { s.remove(settle) })
 		if goneProblem(err) == nil {
@@ -410,9 +442,9 @@ func (s *Session) runFetch(w *fetchWait) {
 // that arrives while a fetch waits is covered by that fetch.
 func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
 	var w *fetchWait
-	s.serial(func() {
+	if err := s.serial(ctx, func() {
 		s.mu.Lock()
-		conf, gone, waiting := s.confirmed, s.gone != nil, s.waiting != nil
+		conf, gone, waiting := s.confirmed, s.gone != nil || s.closed, s.waiting != nil
 		s.mu.Unlock()
 		switch {
 		case gone:
@@ -424,7 +456,9 @@ func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
 		default:
 			w = s.take(conf, f, nil, nil)
 		}
-	})
+	}); err != nil {
+		return err
+	}
 	if w == nil {
 		return nil
 	}
@@ -501,6 +535,9 @@ func (s *Session) Watch(ctx context.Context) {
 	s.mu.Unlock()
 	defer cancel()
 
+	if s.isClosed() {
+		return
+	}
 	attempt := 0
 	s.setState(Connecting, nil, false)
 	for ctx.Err() == nil && !s.isGone() {
@@ -553,26 +590,38 @@ func (s *Session) follow(ctx context.Context, opened func()) error {
 	return err
 }
 
+func (s *Session) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
+}
+
 func (s *Session) isGone() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.gone != nil
 }
 
-// Close stops [Session.Watch], clears problems and warnings, and detaches
-// the page from its submits. The queue still sends them and reports their
-// answers (spec 7.3); their changes are no longer shown and their frames
-// are not applied.
+// Close stops [Session.Watch] and any fetch, clears problems and warnings,
+// and detaches the page from its submits. The queue still sends them and
+// reports their answers (spec 7.3); their changes are no longer shown and
+// their frames are not applied. A closed session takes no new submit,
+// frame or load.
 func (s *Session) Close() {
-	var es []*Entry
+	s.mu.Lock()
+	s.closed = true
+	es := slices.Clone(s.entries)
+	s.mu.Unlock()
+	// Detach first, so a result that arrives now is reported as detached.
+	s.q.detach(es)
+	s.end()
 	s.update(func() {
 		if s.stop != nil {
 			s.stop()
 		}
-		es, s.entries = s.entries, nil
+		s.entries = slices.DeleteFunc(s.entries, func(e *Entry) bool { return slices.Contains(es, e) })
 		s.problems, s.warnings = nil, nil
 	})
-	s.q.detach(es)
 }
 
 // Submit sends action through the queue and shows its optimistic change
@@ -582,7 +631,8 @@ func (s *Session) Close() {
 // its frame applied, or the page fetched again. Then focus is set when the
 // outcome names an id on the page and this was the page's latest submit.
 //
-// It returns a [*Dropped] when the submit was not sent, a [*Unknown] when
+// It returns a [*Dropped] when the submit was not sent (ctx's error when the
+// caller cancelled it), a [*Unknown] when
 // its result is unknown (the page is then fetched again in the background),
 // and a [*client.ProblemError] for an answer of 403, 404 or 410, which also
 // makes the page gone. ctx cancels the submit, with the later queued
@@ -593,8 +643,11 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 		return nil, ErrNoSubmit
 	}
 	s.mu.Lock()
-	from, gone, readSeq := s.confirmed, s.gone != nil, s.readSeq
+	from, gone, readSeq, closed := s.confirmed, s.gone != nil, s.readSeq, s.closed
 	s.mu.Unlock()
+	if closed {
+		return nil, ErrClosed
+	}
 	if gone {
 		return nil, ErrGone
 	}
@@ -627,6 +680,12 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 		return nil, err
 	}
 	s.update(func() {
+		if s.closed {
+			// Closed while this submit was being added: it belongs to no
+			// open page, so it is reported as detached.
+			s.q.detach([]*Entry{e})
+			return
+		}
 		s.made++
 		s.madeOf[e] = s.made
 		s.entries = append(s.entries, e)
@@ -692,12 +751,13 @@ func (s *Session) handle(ctx context.Context, e *Entry, r Result, subject string
 	} else {
 		var w *fetchWait
 		sent, _ := s.q.seqs(e)
-		s.serial(func() {
+		// On the session's life: a closed page applies no frame.
+		_ = s.serial(s.life, func() {
 			s.mu.Lock()
 			conf, gone, waiting, newest := s.confirmed, s.gone != nil, s.waiting != nil, s.newestSeq
 			s.mu.Unlock()
 			switch {
-			case gone || s.q.isDetached(e):
+			case gone || s.isClosed() || s.q.isDetached(e):
 				s.update(func() { s.remove([]*Entry{e}) })
 			case conf == nil || f.Reload:
 				w = s.requestFetch([]*Entry{e})

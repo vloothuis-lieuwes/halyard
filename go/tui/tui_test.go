@@ -549,10 +549,11 @@ func TestRefusalOfALeftPageIsReported(t *testing.T) {
 	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
 		Blocks:  []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
 		Actions: []halyard.Action{{ID: "save", Label: "Save", Submit: true, Scope: halyard.Scope{Level: halyard.LevelPage}}}}
-	release := make(chan struct{})
+	release, arrived := make(chan struct{}), make(chan struct{})
 	h := newHarness(t, page, func(*halyard.Submit) *halyard.Outcome {
+		close(arrived)
 		<-release
-		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: "invalid", Detail: "Too late" + evil}}}
+		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Detail: "Codeless"}, {Code: "invalid", Detail: "Too late" + evil}}}
 	})
 	h.until("Alpha")
 	h.m.open("/q", false)
@@ -572,10 +573,15 @@ func TestRefusalOfALeftPageIsReported(t *testing.T) {
 	h.until("Save")
 	h.key("enter")
 	h.until("Save…")
-	h.key("esc") // leaves /q: its submit is detached but still sent
+	select {
+	case <-arrived: // the submit is with the server
+	case <-time.After(30 * time.Second):
+		t.Fatal("submit never reached the server")
+	}
+	h.key("esc") // leaves /q: its submit is detached but its result still counts
 	close(release)
 	s := h.until("page you left was refused")
-	if !strings.Contains(s, "Too late") || strings.Contains(s, "\x1b]52") {
+	if !strings.Contains(s, "Too late") || strings.Contains(s, "Codeless") || strings.Contains(s, "\x1b]52") {
 		t.Fatalf("status %q", s)
 	}
 }
@@ -589,5 +595,39 @@ func TestQueueErrorsHaveText(t *testing.T) {
 		if s := errText(err); s == "The request failed." || s == "" {
 			t.Errorf("%v: %q", err, s)
 		}
+	}
+}
+
+// TestLeavingAPageNeverBlocks closes a page while nothing reads messages,
+// as when Update itself closes it: Bubble Tea's Send would block there.
+func TestLeavingAPageNeverBlocks(t *testing.T) {
+	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}}}
+	h := newHarness(t, page, nil)
+	h.until("Alpha")
+	h.m.open("/q", false)
+	deadline := time.Now().Add(10 * time.Second)
+	for len(h.m.stack) != 2 || h.m.top().page == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("second page never loaded")
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	h.m.send = func(tea.Msg) { select {} } // an unread, unbuffered channel
+	h.m.top().notified.Store(false)        // no notice already on its way
+	done := make(chan struct{})
+	go func() {
+		h.m.back()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("back() blocked on sending a message")
 	}
 }
