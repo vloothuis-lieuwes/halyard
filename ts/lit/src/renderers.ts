@@ -1,0 +1,325 @@
+import {
+  baseline,
+  canonical,
+  Catalog,
+  decorFor,
+  EDIT_CAP,
+  NAV_CAP,
+  type Action,
+  type Block,
+  type DecodeResult,
+  type Kind,
+  type Link,
+  type Manifest,
+  type Markup,
+  type OptimisticKind,
+  type Page,
+  type Problem,
+  type Props,
+  type TreeNode,
+} from "@sourcehaven/halyard";
+import type { TemplateResult } from "lit";
+
+/** What a renderer returns: a Lit template, a string, or nothing. */
+export type View = TemplateResult | string | typeof import("lit").nothing;
+
+/** Decodes the props of one type, as `halyard gen -ts` writes. */
+export type Decode<P> = (props: unknown) => DecodeResult<P>;
+
+/** Options of {@link BlockItem.perform}. */
+export interface PerformOptions {
+  /** The field of a field action. */
+  field?: string;
+  /** The markup id of a drop target. */
+  target?: string;
+}
+
+/** What renderers may do on a page. The page context implements it; renderers never see the client or token. */
+export interface Host {
+  blockActions(id: string): Action[];
+  markupActions(id: string): Action[];
+  fieldActions(id: string, field: string): Action[];
+  pageActions(): Action[];
+  perform(action: Action, subject: string | undefined, opts?: PerformOptions): void;
+  open(path: string): void;
+  /** The generic view of a block: label, then every declared prop. */
+  generic(block: Block): View;
+  /** One field line of block id, with its field actions. */
+  field(id: string, f: baseline.Field): View;
+  /** The row of a block as the list layout draws it, for lenses. */
+  row(block: Block): View;
+  problems(): Problem[];
+  warnings(): Problem[];
+  takeFocus(): string | null;
+}
+
+/** A block as a renderer sees it. Show server text only through Lit text bindings. */
+export class BlockItem<P> {
+  constructor(
+    readonly block: Block,
+    readonly props: P,
+    private readonly host: Host,
+  ) {}
+
+  get id(): string {
+    return this.block.id;
+  }
+
+  /** The label, or the id when it is empty. */
+  get label(): string {
+    return this.block.label || this.block.id;
+  }
+
+  /** The block's actions, including the twins of gestures. */
+  get actions(): Action[] {
+    return this.host.blockActions(this.block.id);
+  }
+
+  /** The actions on one field of the block. */
+  fieldActions(field: string): Action[] {
+    return this.host.fieldActions(this.block.id, field);
+  }
+
+  /** Runs an action of this block: opens it, asks for its form or target, or submits it. */
+  perform(action: Action, opts?: PerformOptions): void {
+    this.host.perform(action, this.block.id, opts);
+  }
+
+  /** Opens a page path. */
+  open(path: string): void {
+    this.host.open(path);
+  }
+
+  /** The generic view of this block. */
+  generic(): View {
+    return this.host.generic(this.block);
+  }
+
+  /** One field line with its field actions. */
+  field(f: baseline.Field): View {
+    return this.host.field(this.block.id, f);
+  }
+}
+
+/** A markup entry as a renderer sees it. The layout draws its children. */
+export class MarkupItem<P> {
+  constructor(
+    readonly markup: Markup,
+    readonly props: P,
+    private readonly host: Host,
+  ) {}
+
+  get id(): string {
+    return this.markup.id;
+  }
+
+  get label(): string {
+    return this.markup.label || this.markup.id;
+  }
+
+  get actions(): Action[] {
+    return this.host.markupActions(this.markup.id);
+  }
+
+  perform(action: Action): void {
+    this.host.perform(action, this.markup.id);
+  }
+}
+
+/** A link as a renderer sees it, with the labels of its ends. */
+export class LinkItem<P> {
+  constructor(
+    readonly link: Link,
+    readonly props: P,
+    readonly from: string,
+    readonly to: string,
+  ) {}
+}
+
+/** A page as a lens sees it. */
+export class LensItem<P> {
+  constructor(
+    readonly page: Page,
+    readonly props: P,
+    /** The resolved tree of blocks and markup. */
+    readonly root: TreeNode,
+    private readonly host: Host,
+  ) {}
+
+  /** The row the registry draws for a block, with its actions and decorations. */
+  row(block: Block): View {
+    return this.host.row(block);
+  }
+
+  get pageActions(): Action[] {
+    return this.host.pageActions();
+  }
+
+  /** Problems of the last refused submit. Show them, as spec 7.3 requires. */
+  get problems(): Problem[] {
+    return this.host.problems();
+  }
+
+  /** Warnings of the last stored submit and of the page. */
+  get warnings(): Problem[] {
+    return this.host.warnings();
+  }
+
+  /** The id the last outcome asked to select, cleared once taken. */
+  takeFocus(): string | null {
+    return this.host.takeFocus();
+  }
+
+  perform(action: Action, subject?: string, opts?: PerformOptions): void {
+    this.host.perform(action, subject, opts);
+  }
+
+  open(path: string): void {
+    this.host.open(path);
+  }
+}
+
+type Draw<T> = (x: T, host: Host) => View | null;
+
+/**
+ * The types a client draws and how. Caps come from here, so a client never
+ * claims a type it cannot draw.
+ *
+ * The baseline is always registered. Add a vocabulary's manifest with
+ * {@link Renderers.vocabulary}, then register a view per type; `halyard gen
+ * -lit` writes that code. A type with no registered view is not claimed,
+ * so the server sends its baseline fallback.
+ *
+ * Server text must reach the DOM only through Lit text bindings: never
+ * `unsafeHTML`, `innerHTML`, or an `href`, `src`, `style` or `on*` attribute.
+ * Every declared prop is visible to the user in the generic view.
+ */
+export class Renderers {
+  private manifests: Manifest[] = [];
+  private cat = new Catalog();
+  /** @internal The registered views by kind and canonical name. */
+  readonly views = {
+    block: new Map<string, Draw<Block>>(),
+    markup: new Map<string, Draw<Markup>>(),
+    link: new Map<string, ((l: Link, from: string, to: string) => View | null) | null>(),
+    lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
+    decoration: new Map<string, (content: View, props: Props) => View>(),
+  };
+  /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
+
+  constructor() {
+    this.views.block.set("entry@1", (b, host) => host.generic(b));
+    this.views.markup.set("section@1", () => null);
+    this.views.link.set("related@1", null);
+  }
+
+  /** The baseline and the added manifests. */
+  get catalog(): Catalog {
+    return this.cat;
+  }
+
+  /** Adds a vocabulary's manifest, as `halyard gen -ts` exports it. It claims nothing by itself. */
+  vocabulary(m: Manifest): this {
+    if (this.manifests.some((x) => x.vocabulary === m.vocabulary)) return this;
+    this.cat = new Catalog([...this.manifests, m]);
+    this.manifests.push(m);
+    return this;
+  }
+
+  private need(kind: Kind, name: string): string {
+    const n = canonical(name);
+    if (this.cat.kind(n) !== kind) throw new Error(`halyard: ${name} is not a ${kind} type of an added vocabulary`);
+    return n;
+  }
+
+  /** Draws blocks of type name with view. A block whose props fail to decode shows as unsupported. */
+  block<P>(name: string, decode: Decode<P>, view: (it: BlockItem<P>) => View): this {
+    this.views.block.set(this.need("block", name), (b, host) => {
+      const r = decode(b.props ?? {});
+      return r.ok ? view(new BlockItem(b, r.value, host)) : null;
+    });
+    return this;
+  }
+
+  /** Draws the header of markup of kind name. The layout draws its children. */
+  markup<P>(name: string, decode: Decode<P>, view?: (it: MarkupItem<P>) => View): this {
+    this.views.markup.set(this.need("markup", name), (m, host) => {
+      if (!view) return null;
+      const r = decode(m.props ?? {});
+      return r.ok ? view(new MarkupItem(m, r.value, host)) : null;
+    });
+    return this;
+  }
+
+  /** Draws links of kind name. Without a view, the link shows its label. */
+  link<P>(name: string, decode: Decode<P>, view?: (it: LinkItem<P>) => View): this {
+    this.views.link.set(
+      this.need("link", name),
+      view
+        ? (l, from, to) => {
+            const r = decode(l.props ?? {});
+            return r.ok ? view(new LinkItem(l, r.value, from, to)) : null;
+          }
+        : null,
+    );
+    return this;
+  }
+
+  /** Draws whole pages whose lens is name. Other pages use the list layout. */
+  lens<P>(name: string, decode: Decode<P>, view: (it: LensItem<P>) => View): this {
+    this.views.lens.set(this.need("lens", name), (page, root, host) => {
+      const r = decode(page.props ?? {});
+      return r.ok ? view(new LensItem(page, r.value, root, host)) : null;
+    });
+    return this;
+  }
+
+  /** Draws decoration name around the blocks and markup it applies to. */
+  decoration<P>(name: string, decode: Decode<P>, wrap: (content: View, props: P) => View): this {
+    this.views.decoration.set(this.need("decoration", name), (content, props) => {
+      const r = decode(props);
+      return r.ok ? wrap(content, r.value) : content;
+    });
+    return this;
+  }
+
+  /** Adds an optimistic kind beyond `move` and `set` (spec 6.7). */
+  optimistic(name: string, kind: OptimisticKind): this {
+    this.kinds[name] = kind;
+    return this;
+  }
+
+  /** Stops claiming a type, so the server sends its fallback. */
+  remove(name: string): this {
+    const n = canonical(name);
+    for (const m of Object.values(this.views)) m.delete(n);
+    return this;
+  }
+
+  /** The names to send as caps: the registered types beyond the baseline, `edit@1` and `nav@1`. */
+  get caps(): string[] {
+    const base = new Set<string>(baseline.names);
+    const names = Object.values(this.views).flatMap((m) => [...m.keys()]);
+    return [...names.filter((n) => !base.has(n)), EDIT_CAP, NAV_CAP];
+  }
+
+  /** Reports whether the client draws type name of kind k. */
+  draws(k: Kind, name: string): boolean {
+    const n = canonical(name);
+    return this.views[k].has(n) && this.cat.kind(n) === k;
+  }
+
+  /** Wraps content in the decorations the client draws, outermost first (spec 20.3). */
+  decorate(content: View, k: "block" | "markup", type: string, decor: Block["decor"]): View {
+    const list = decorFor(this.cat, (n) => this.draws("decoration", n), k, type, decor);
+    return list.reduceRight((v, d) => {
+      try {
+        return this.views.decoration.get(d.name)?.(v, d.props) ?? v;
+      } catch (e) {
+        // A decoration never carries information, so a failing one is left out (spec 20).
+        console.warn(`halyard: decoration ${d.name} failed: ${e instanceof Error ? e.name : typeof e}`);
+        return v;
+      }
+    }, content);
+  }
+}

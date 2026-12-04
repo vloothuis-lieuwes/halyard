@@ -16,6 +16,7 @@ type genFlags struct {
 	goOut, pkg, tsOut, tsImport string
 	swiftOut, swiftName         string
 	tuiOut, tuiPkg, tuiTypes    string
+	litOut, litTypes, litImport string
 	check                       bool
 }
 
@@ -32,9 +33,12 @@ func runGen(args []string, stderr io.Writer) int {
 	fs.StringVar(&f.tuiOut, "tui", "", "write a terminal renderer scaffold to `FILE`; never overwrites")
 	fs.StringVar(&f.tuiPkg, "tui-package", "main", "Go package `NAME` of the scaffold")
 	fs.StringVar(&f.tuiTypes, "tui-types", "", "import `PATH` of the package -go wrote for the manifest")
+	fs.StringVar(&f.litOut, "lit", "", "write a web renderer scaffold to `FILE`; never overwrites")
+	fs.StringVar(&f.litTypes, "lit-types", "", "module `PATH` of the code -ts wrote, as the scaffold imports it")
+	fs.StringVar(&f.litImport, "lit-import", gen.LitImport, "module `PATH` of the halyard web client")
 	fs.BoolVar(&f.check, "check", false, "fail when a file differs from the generated code instead of writing it")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.swiftOut == "" && f.tuiOut == "") ||
-		(f.goOut != "" && f.pkg == "") || (f.tuiOut != "" && f.tuiTypes == "") {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || (f.goOut == "" && f.tsOut == "" && f.swiftOut == "" && f.tuiOut == "" && f.litOut == "") ||
+		(f.goOut != "" && f.pkg == "") || (f.tuiOut != "" && f.tuiTypes == "") || (f.litOut != "" && f.litTypes == "") {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -66,6 +70,10 @@ func generate(path string, f genFlags) error {
 	if f.tuiOut != "" && !f.check {
 		code, err := gen.TUI(m, f.tuiPkg, f.tuiTypes)
 		errs = append(errs, create(f.tuiOut, code, err))
+	}
+	if f.litOut != "" && !f.check {
+		code, err := gen.Lit(m, f.litTypes, f.litImport)
+		errs = append(errs, create(f.litOut, code, err))
 	}
 	return errors.Join(errs...)
 }
@@ -105,6 +113,11 @@ func create(path string, code []byte, err error) error {
 		}
 		return err
 	}
-	_, err = fh.Write(code)
-	return errors.Join(err, fh.Close())
+	if _, err := fh.Write(code); err != nil {
+		fh.Close()
+		// A partial scaffold would block every later run.
+		os.Remove(path)
+		return err
+	}
+	return fh.Close()
 }

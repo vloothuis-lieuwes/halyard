@@ -1,0 +1,48 @@
+// Renderer scaffold written by halyard gen -lit for vocabulary demo.
+// It is your code now: edit the views, and delete the registration of a type
+// you do not want to draw. A type that is not registered is not claimed, so
+// the server sends its baseline fallback instead.
+//
+// Show server text only through Lit text bindings, as below. Never use
+// unsafeHTML or innerHTML, and never put a server value in an href, src,
+// style or on* attribute.
+
+import { html } from "lit";
+import type { BlockItem, LinkItem, MarkupItem, Renderers } from "@sourcehaven/halyard-lit";
+import * as demo from "./demo.gen.js";
+
+/** Registers the views of vocabulary demo. A vocabulary for the vectors. */
+export function registerDemo(r: Renderers): void {
+  r.vocabulary(demo.manifest);
+  r.block("card@1", demo.decodeCardV1, viewDemoCardV1);
+  r.markup("lane@1", demo.decodeLaneV1, viewDemoLaneV1);
+  r.link("depends@1", demo.decodeDependsV1, viewDemoDependsV1);
+  // Not registered: lens board@1.
+  // Not registered: decoration edge@1.
+  // Not registered: decoration glow@1.
+}
+
+/** Block "card@1". A card. */
+function viewDemoCardV1(it: BlockItem<demo.CardV1>) {
+  // it.props.count: number
+  // it.props.done: boolean
+  // it.props.facts: Field[]
+  // it.props.owner: string
+  // it.props.ratio: number
+  // it.props.span: Span
+  // it.props.spans: Span[]
+  // it.props.tags: ("a" | "b")[]
+  // it.props.tone: "neutral" | "warning"
+  return html`${it.generic()}`;
+}
+
+/** Markup "lane@1". A lane. The layout draws its children. */
+function viewDemoLaneV1(it: MarkupItem<demo.LaneV1>) {
+  // it.props.count: number
+  return html`${it.label}`;
+}
+
+/** Link "depends@1". Waits for. */
+function viewDemoDependsV1(it: LinkItem<demo.DependsV1>) {
+  return html`${it.from} → ${it.to}`;
+}

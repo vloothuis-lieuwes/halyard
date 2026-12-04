@@ -87,7 +87,8 @@ const page = await client.page("/board/tickets");
 await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 ```
 
-`caps` are sent with every page, submit and stream request. `catalog()` and
+`caps` are sent with every page, submit and stream request. `token` may be
+a function; it is then called for every request. `catalog()` and
 `manifests()` fetch the server's types and manifests. `stream` stops after a
 `gone` frame. Its optional `onOpen` runs once the
 server accepts the stream. On a 204 answer it resolves to `"static"`: the

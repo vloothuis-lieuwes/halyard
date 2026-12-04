@@ -342,6 +342,33 @@ describe("PageSession", () => {
     expect(s.stream).toBe("idle");
   });
 
+  it("keeps only well-formed problems and focus of an outcome", async () => {
+    const c = new FakeClient();
+    c.pages = [board(), board()];
+    const s = await session(c);
+    c.answer = async () => ({ outcome: "refused", refused: "x" }) as unknown as Outcome;
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(s.problems).toEqual([]);
+    c.answer = async () => ({ outcome: "refused", refused: [null, { code: 1 }, { code: "stale" }] }) as unknown as Outcome;
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(s.problems).toEqual([{ code: "stale" }]);
+    c.answer = async () => ({ outcome: "stored", warnings: { code: "w" }, focus: 7 }) as unknown as Outcome;
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(s.warnings).toEqual([]);
+    expect(s.focus).toBeNull();
+  });
+
+  it("returns the outcome of a submit that deletes its own page", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    c.page = async () => Promise.reject(new ProblemError(404, { code: "not_found" }));
+    c.answer = async () => ({ outcome: "stored", to: "/board" });
+    const out = await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(out.to).toBe("/board");
+    expect(s.gone).toEqual({ code: "not_found" });
+  });
+
   it("treats a refused stream as gone", async () => {
     const c = new FakeClient();
     c.pages = [board()];

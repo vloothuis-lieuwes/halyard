@@ -1,0 +1,275 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { baseline, EDIT_CAP, NAV_CAP, type Input, type Manifest } from "@sourcehaven/halyard";
+import { boundedFetch, checkBase, hashFor, MAX_BODY, Navigator, pathFromHash, readForm, Renderers, TooLarge } from "../src/index.js";
+
+const tasks: Manifest = {
+  halyardManifest: 1,
+  vocabulary: "tasks",
+  blocks: { "task@1": { props: { status: { type: "string", role: "core" } } } },
+  lenses: { "board@1": {} },
+};
+
+describe("checkBase", () => {
+  it("accepts https and loopback http", () => {
+    expect(checkBase("https://example.test/halyard/")).toBe("https://example.test/halyard");
+    expect(checkBase("http://127.0.0.1:7730/halyard")).toBe("http://127.0.0.1:7730/halyard");
+    expect(checkBase("http://[::1]/h")).toBe("http://[::1]/h");
+    expect(checkBase("/halyard", false, "http://localhost:5173/app")).toBe("http://localhost:5173/halyard");
+  });
+
+  it("refuses plain http elsewhere and other schemes", () => {
+    expect(() => checkBase("http://example.test/h")).toThrow();
+    expect(() => checkBase("javascript:alert(1)")).toThrow();
+    expect(() => checkBase("/h", false, "http://example.test/")).toThrow();
+    expect(checkBase("http://example.test/h", true)).toBe("http://example.test/h");
+  });
+});
+
+describe("boundedFetch", () => {
+  const respond = (body: BodyInit | null, init: ResponseInit = {}): typeof fetch => vi.fn(async () => new Response(body, init));
+
+  it("follows no redirect and sends no credentials", async () => {
+    const inner = respond("{}");
+    await boundedFetch(inner)("https://x.test/a");
+    expect(vi.mocked(inner).mock.calls[0]![1]).toMatchObject({ redirect: "error", credentials: "omit" });
+  });
+
+  it("passes a 204 through", async () => {
+    const res = await boundedFetch(respond(null, { status: 204 }))("https://x.test/a");
+    expect(res.status).toBe(204);
+  });
+
+  it("fails a body over the limit", async () => {
+    const big = new Uint8Array(MAX_BODY + 1);
+    await expect(boundedFetch(respond(big, { headers: { "Content-Length": String(big.length) } }))("https://x.test/a")).rejects.toThrow(TooLarge);
+    const res = await boundedFetch(respond(new Blob([big]).stream()))("https://x.test/a");
+    await expect(res.text()).rejects.toThrow(/too large/);
+  });
+
+  it("limits each stream event, not the whole stream", async () => {
+    const event = "data: " + "x".repeat(1000) + "\n\n";
+    const many = event.repeat(Math.ceil(MAX_BODY / event.length) + 10);
+    const ok = await boundedFetch(respond(many, { headers: { "Content-Type": "text/event-stream" } }))("https://x.test/s");
+    expect((await ok.text()).length).toBe(many.length);
+    const one = "data: " + "x".repeat(MAX_BODY + 1) + "\r\n\r\n";
+    const bad = await boundedFetch(respond(one, { headers: { "Content-Type": "text/event-stream" } }))("https://x.test/s");
+    await expect(bad.text()).rejects.toThrow(/too large/);
+  });
+});
+
+describe("Renderers", () => {
+  it("claims the registered types, edit@1 and nav@1", () => {
+    const r = new Renderers().vocabulary(tasks);
+    expect(r.caps).toEqual([EDIT_CAP, NAV_CAP]);
+    r.block("task@1", (p) => ({ value: p, problems: [], ok: true }), () => "x");
+    expect(r.caps).toEqual(["task@1", EDIT_CAP, NAV_CAP]);
+    expect(r.draws("block", "task@1")).toBe(true);
+    r.remove("task@1");
+    expect(r.caps).toEqual([EDIT_CAP, NAV_CAP]);
+    expect(r.draws("block", "entry@1")).toBe(true);
+  });
+
+  it("refuses a type of no added vocabulary or of another kind", () => {
+    const r = new Renderers();
+    expect(() => r.block("task@1", baseline.decodeEntryV1, () => "x")).toThrow();
+    r.vocabulary(tasks);
+    expect(() => r.markup("task@1", baseline.decodeSectionV1)).toThrow();
+  });
+});
+
+describe("hash paths", () => {
+  it("round-trips paths", () => {
+    for (const p of ["/board", "/a b/%2F?q=1&x=#y", "/ünï"]) expect(pathFromHash(hashFor(p))).toBe(p);
+  });
+
+  it("refuses what the client may not follow", () => {
+    for (const h of ["", "#", "#board", "#//evil.test", "#/\\evil", "#/%0Ax", "#/%E0%A4%A"]) expect(pathFromHash(h)).toBeNull();
+  });
+});
+
+describe("Navigator", () => {
+  beforeEach(() => history.replaceState(null, "", "/#/board"));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("starts at the fragment and pushes drills", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    expect(n.stack.map((e) => e.path)).toEqual(["/board"]);
+    const push = vi.spyOn(history, "pushState");
+    expect(n.apply({ to: "/task/1" })).toBe(true);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(location.hash).toBe("#/task/1");
+    expect(n.apply({ to: "/task/1" })).toBe("reload");
+    expect(n.stack).toHaveLength(2);
+    n.stop();
+  });
+
+  it("replaces history on dismiss and replace, and keeps screens it does not change", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    const bottom = n.stack[0]!.key;
+    n.apply({ to: "/new", intent: "task" });
+    expect(n.current!.intent).toBe("task");
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    n.apply({ to: "/task/9", intent: "replace" });
+    expect(n.stack.map((e) => [e.path, e.intent])).toEqual([["/board", undefined], ["/task/9", "task"]]);
+    n.apply({ dismiss: true });
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledTimes(2);
+    expect(n.stack.map((e) => e.key)).toEqual([bottom]);
+    n.stop();
+  });
+
+  it("goes back in history only to the stack it came from", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    n.apply({ to: "/a" });
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    n.back();
+    n.back();
+    expect(back).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    n.apply({ to: "/b", intent: "replace" });
+    n.back();
+    expect(back).toHaveBeenCalledTimes(2);
+    n.reset("/x");
+    n.apply({ to: "/y" });
+    n.dismissEntry(n.current!.key);
+    expect(n.stack.map((e) => e.path)).toEqual(["/x"]);
+    n.stop();
+  });
+
+  it("never brings back a dismissed screen through history", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    n.apply({ to: "/t", intent: "task" });
+    const withTask = history.state;
+    n.apply({ to: "/c" });
+    const withC = history.state;
+    n.apply({ dismiss: true, until: "/board" });
+    expect(n.stack.map((e) => e.path)).toEqual(["/board"]);
+    const replace = vi.spyOn(history, "replaceState");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: withC }));
+    expect(n.stack.map((e) => e.path)).toEqual(["/board"]);
+    expect(replace).toHaveBeenCalled();
+    window.dispatchEvent(new PopStateEvent("popstate", { state: withTask }));
+    expect(n.stack.map((e) => e.path)).toEqual(["/board"]);
+    n.stop();
+  });
+
+  it("marks screens that come back from history as restored", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    n.apply({ to: "/a" });
+    const seen: boolean[] = [];
+    n.subscribe(() => seen.push(n.restored));
+    window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    n.apply({ to: "/b" });
+    expect(seen).toEqual([true, false]);
+    n.stop();
+  });
+
+  it("restores the stack from the history state", () => {
+    const n = new Navigator("hash");
+    n.start("/home");
+    n.apply({ to: "/a", intent: "task" });
+    const keys = n.stack.map((e) => e.key);
+    n.stop();
+    const m = new Navigator("hash");
+    m.start("/home");
+    expect(m.stack.map((e) => e.key)).toEqual(keys);
+    expect(m.current!.intent).toBe("task");
+    m.stop();
+  });
+
+  it("refuses paths it may not follow and leaves the stack", () => {
+    const n = new Navigator("memory");
+    n.start("/home");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(n.apply({ to: "//evil.test" })).toBe(false);
+    expect(n.apply({ dismiss: true, until: "/\tx" })).toBe(false);
+    expect(n.stack.map((e) => e.path)).toEqual(["/home"]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("dismisses to until and falls back to home", () => {
+    const n = new Navigator("memory");
+    n.start("/home");
+    n.apply({ to: "/a" });
+    n.apply({ to: "/b" });
+    n.apply({ to: "/c" });
+    n.apply({ dismiss: true, until: "/a" });
+    expect(n.stack.map((e) => e.path)).toEqual(["/home", "/a"]);
+    n.apply({ dismiss: true });
+    n.apply({ dismiss: true });
+    expect(n.stack.map((e) => e.path)).toEqual(["/home"]);
+  });
+});
+
+describe("readForm", () => {
+  function form(inputs: Input[], set: (f: HTMLFormElement) => void): ReturnType<typeof readForm> {
+    const f = document.createElement("form");
+    inputs.forEach((input, i) => {
+      if (input.type === "multichoice") {
+        for (const c of input.choices ?? []) {
+          const el = document.createElement("input");
+          el.type = "checkbox";
+          el.value = c.value;
+          el.dataset.hyInput = String(i);
+          f.append(el);
+        }
+        return;
+      }
+      const el = document.createElement("input");
+      el.type = input.type === "boolean" ? "checkbox" : "text";
+      el.dataset.hyInput = String(i);
+      f.append(el);
+    });
+    set(f);
+    return readForm(f, inputs, false);
+  }
+  const el = (f: HTMLFormElement, i: number, n = 0): HTMLInputElement => f.querySelectorAll<HTMLInputElement>(`[data-hy-input="${i}"]`)[n]!;
+
+  it("reads typed values", () => {
+    const inputs: Input[] = [
+      { name: "qty", label: "Qty", type: "number" },
+      { name: "ok", label: "OK", type: "boolean" },
+      { name: "tags", label: "Tags", type: "multichoice", choices: [{ value: "a", label: "A" }, { value: "b", label: "B" }] },
+      { name: "note", label: "Note", type: "text" },
+      { name: "empty", label: "Empty", type: "number" },
+    ];
+    const r = form(inputs, (f) => {
+      el(f, 0).value = " 2.5 ";
+      el(f, 1).checked = true;
+      el(f, 2, 1).checked = true;
+      el(f, 3).value = "";
+    });
+    expect(r).toEqual({ values: { qty: 2.5, ok: true, tags: ["b"], note: "" } });
+  });
+
+  it("checks hints, lengths in code points", () => {
+    const inputs: Input[] = [
+      { name: "n", label: "N", type: "number", min: 1, max: 9, step: 2 },
+      { name: "t", label: "T", type: "text", maxLength: 2 },
+      { name: "u", label: "U", type: "text", maxLength: 2, pattern: "(a+)+$" },
+      { name: "r", label: "R", type: "text", required: true },
+    ];
+    const r = form(inputs, (f) => {
+      el(f, 0).value = "4";
+      el(f, 1).value = "abc";
+      el(f, 2).value = "😀😀";
+      el(f, 3).value = "  ";
+    });
+    expect("errors" in r && Object.keys(r.errors).sort()).toEqual(["0", "1", "3"]);
+  });
+
+  it("sends numbers of a query form as text", () => {
+    const f = document.createElement("form");
+    const e = document.createElement("input");
+    e.dataset.hyInput = "0";
+    e.value = "3";
+    f.append(e);
+    expect(readForm(f, [{ name: "n", label: "N", type: "number" }], true)).toEqual({ values: { n: "3" } });
+  });
+});
