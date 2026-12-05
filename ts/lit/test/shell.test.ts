@@ -25,6 +25,8 @@ class FakeServer {
   submits: Submit[] = [];
   fetched: string[] = [];
   streams = 0;
+  /** Paths whose stream answers 204: static pages. */
+  staticPaths = new Set<string>();
   urls: string[] = [];
   /** When set, the server knows only the caps token "s:1" and answers 409 caps-unknown to others. */
   strictCaps = false;
@@ -52,6 +54,7 @@ class FakeServer {
       }
       case "/h/stream": {
         this.streams++;
+        if (this.staticPaths.has(u.searchParams.get("path") ?? "")) return new Response(null, { status: 204 });
         // A live stream that never sends, until the client aborts it.
         const signal = init?.signal;
         const body = new ReadableStream({
@@ -207,6 +210,20 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-back")).toBeNull();
     // The region kept its page while id, type and path stayed.
     expect(menuFetches).toBe(1);
+  });
+
+  it("fetches a static region page again after a stored outcome, keeping it on view", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "n", type: "halyard.entry@1", label: "Count 1" }] });
+    server.staticPaths.add("/menu");
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Count 1");
+    const before = server.fetched.filter((p) => p === "/menu").length;
+    server.pages["/menu"] = page("/menu", { position: "2", blocks: [{ id: "n", type: "halyard.entry@1", label: "Count 2" }] });
+    [...app.querySelectorAll<HTMLButtonElement>('[data-hy-id="a"] .hy-menu-item')].find((b) => b.textContent?.trim() === "Archive")!.click();
+    await settle(app);
+    expect(server.fetched.filter((p) => p === "/menu").length).toBe(before + 1);
+    expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Count 2");
   });
 
   it("shows an empty region frame, not the flat nav, while the region page loads", async () => {

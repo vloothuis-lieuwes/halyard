@@ -34,6 +34,12 @@ public struct PageView: View {
         self.onGone = onGone
     }
 
+    private func reloadIfStatic() {
+        let session = context.session
+        guard session.isStatic, session.confirmed != nil, session.gone == nil else { return }
+        Task { _ = try? await session.load() }
+    }
+
     public var body: some View {
         @Bindable var context = context
         let session = context.session
@@ -91,6 +97,13 @@ public struct PageView: View {
             await session.watch()
         }
         .modifier(VisibleScan(context: context))
+        // A revealed screen keeps its live stream; a static one is fetched
+        // again, and stays on view meanwhile (spec 10.1).
+        .onAppear { reloadIfStatic() }
+        // No stream shows a write on a static region page (spec 10.2.5).
+        .onReceive(NotificationCenter.default.publisher(for: .halyardStored)) { _ in
+            if context.region != nil { reloadIfStatic() }
+        }
         // A held page does not choose the regions.
         .onChange(of: session.confirmed?.position) {
             if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }

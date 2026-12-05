@@ -190,6 +190,7 @@ export class HalyardAppElement extends LitElement {
       if (on) this.dirtyForms.add(id);
       else this.dirtyForms.delete(id);
     },
+    stored: () => this.reloadStaticRegions(),
   };
   private readonly host: ScreenHost = this.withFiles({
     ...this.services,
@@ -701,6 +702,14 @@ export class HalyardAppElement extends LitElement {
       for (const id of this.heldRegions.keys()) if (!ids.has(id)) this.heldRegions.delete(id);
     }
     if (changed) this.requestUpdate();
+  }
+
+  /** Fetches each static region page again after a stored outcome: no stream shows the write. It stays on view meanwhile (spec 10.2.5). */
+  private reloadStaticRegions(): void {
+    for (const v of this.regionViews.values()) {
+      const session = v.ctx.session;
+      if (session.isStatic && !session.gone) void session.load().catch(() => {});
+    }
   }
 
   /** Keeps the page view v shows, so its region shows it until a new page arrives (spec 10.2.4). */

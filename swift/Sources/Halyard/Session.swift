@@ -67,6 +67,9 @@ public final class PageSession {
     /// The id the last outcome asked to select, while it is on the page.
     public private(set) var focus: ID?
     public private(set) var stream: StreamState = .idle
+    /// Set when the last watch ended because the stream answered 204: no
+    /// stream shows changes to the page.
+    public private(set) var isStatic = false
     /// The last stream or reload error, cleared when the stream opens.
     public private(set) var streamError: (any Error)?
 
@@ -285,6 +288,7 @@ public final class PageSession {
             streamError = nil
             setStream(.live)
         }
+        isStatic = false
         setStream(.connecting)
         while !Task.isCancelled, gone == nil {
             do {
@@ -298,6 +302,7 @@ public final class PageSession {
                     })
                 if end == .static {
                     streamError = nil
+                    isStatic = true
                     break
                 }
             } catch {

@@ -643,3 +643,35 @@ func TestLeavingAPageNeverBlocks(t *testing.T) {
 		t.Fatal("back() blocked on sending a message")
 	}
 }
+
+// TestBackReloadsStaticPage checks that going back to a static page fetches
+// it again (spec 10.1).
+func TestBackReloadsStaticPage(t *testing.T) {
+	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}}}
+	h := newHarness(t, page, nil)
+	h.until("● static")
+	h.m.open("/q", false)
+	h.feedUntil(func() bool { return len(h.m.stack) == 2 && h.m.top().snap.Stream == session.Static })
+	count := func() int { return len(slices.DeleteFunc(h.pagePaths(), func(p string) bool { return p != "/p" })) }
+	before := count()
+	h.m.back()
+	h.feedUntil(func() bool { return count() > before })
+}
+
+// feedUntil feeds messages to the model until ok holds.
+func (h *harness) feedUntil(ok func() bool) {
+	h.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			h.t.Fatal("condition never held")
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}

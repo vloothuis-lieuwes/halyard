@@ -245,6 +245,19 @@ func (m *model) back() {
 	m.top().close()
 	m.stack = m.stack[:len(m.stack)-1]
 	m.status = ""
+	// Hidden screens keep their streams, so only a static page can be
+	// stale. It stays on view while it loads (spec 10.1).
+	m.reloadStatic(m.top())
+}
+
+// reloadStatic fetches pv's page again in the background when its stream
+// answered 204. The session keeps showing the old page until the fetch
+// answers.
+func (m *model) reloadStatic(pv *pageView) {
+	if pv == nil || pv.snap.Stream != session.Static {
+		return
+	}
+	go func() { _ = pv.sess.Load(m.ctx) }()
 }
 
 // refresh rebuilds a page view from its session.
@@ -945,6 +958,10 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		msg.pv.unmarkDone(msg.subjects, msg.out.Warnings)
 	}
 	m.setInfo(Line(msg.action.Label) + ": done.")
+	// No stream shows the write on a static region page (spec 10.2.5).
+	for _, r := range m.regions {
+		m.reloadStatic(r.pv)
+	}
 	if rg != nil {
 		// A region page is still the top of its stack here. Its outcome
 		// follows the region's rule; its frame applied to it only (spec
