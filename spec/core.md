@@ -1776,8 +1776,11 @@ padding, after `h:`. Every client of one build has the same hash.
    on. It MAY store it, keyed by server and build.
 
 The body of `POST {base}/caps` is at most 64 KiB and holds at most 1024
-names, parsed like a list. A body that breaks a rule gives 400. The
-endpoint is rate limited like any endpoint that needs no sign-in.
+names, parsed like a list. A body whose media type is not
+`application/json` gives 415; any other body that breaks a rule gives 400.
+A server keeps only the names its catalog or the core defines. The
+endpoint needs no sign-in, so a deployment SHOULD rate limit it like any
+such endpoint; the libraries do not.
 
 The token a server returns stands for a **subset** of the posted names.
 It never stands for a type the client did not post: such caps would make

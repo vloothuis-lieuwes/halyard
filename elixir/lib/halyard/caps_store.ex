@@ -13,7 +13,8 @@ defmodule Halyard.Caps.Store do
     `:max` entries; `:mixed` stores lists until its LRU of `:max`
     entries is full and then answers a subset profile; `:closed` stores
     nothing.
-  - `:max`: the LRU size. Default: 10000 in `:open`, 1000 in `:mixed`.
+  - `:max`: the LRU size. Default: 4096 in `:open`, 256 in `:mixed`, as
+    in Go.
   - `:profiles`: the pinned profiles, as lists of names.
 
   A list is stored only under the hash the store computes itself. Lookups
@@ -60,9 +61,11 @@ defmodule Halyard.Caps.Store do
   @doc """
   Answers `POST {base}/caps` for the posted names (spec 18.2.3): the token
   for a subset of them. The names must have passed `Halyard.Caps.new/1`.
+  `keep`, a subset of `names`, is what the store keeps under the hash of
+  `names`: the plug passes only the names its catalog or the core defines.
   """
-  @spec post(GenServer.server(), [String.t()]) :: String.t()
-  def post(store, names), do: GenServer.call(store, {:post, names})
+  @spec post(GenServer.server(), [String.t()], [String.t()]) :: String.t()
+  def post(store, names, keep \\ nil), do: GenServer.call(store, {:post, names, keep || names})
 
   defp table(store), do: :persistent_term.get({__MODULE__, GenServer.whereis(store)})
 
@@ -73,7 +76,7 @@ defmodule Halyard.Caps.Store do
     unless mode in [:open, :mixed, :closed],
       do: raise(ArgumentError, "Halyard.Caps.Store: bad mode #{inspect(mode)}")
 
-    max = Keyword.get(opts, :max, if(mode == :mixed, do: 1000, else: 10_000))
+    max = Keyword.get(opts, :max, if(mode == :mixed, do: 256, else: 4096))
     profiles = Caps.profiles(Keyword.get(opts, :profiles, []))
     table = :ets.new(__MODULE__, [:set, :protected, read_concurrency: true])
     order = :ets.new(__MODULE__, [:ordered_set, :private])
@@ -88,8 +91,9 @@ defmodule Halyard.Caps.Store do
   def terminate(_reason, _s), do: :persistent_term.erase({__MODULE__, self()})
 
   @impl true
-  def handle_call({:post, names}, _from, s) do
-    {:ok, caps} = Caps.new(names)
+  def handle_call({:post, names, keep}, _from, s) do
+    {:ok, posted} = Caps.new(names)
+    {:ok, caps} = Caps.new(keep)
     own = Caps.hash(names)
 
     cond do
@@ -103,7 +107,7 @@ defmodule Halyard.Caps.Store do
         {:reply, own, store(s, own, caps)}
 
       true ->
-        {:reply, Caps.snap(s.profiles, caps.names), s}
+        {:reply, Caps.snap(s.profiles, posted.names), s}
     end
   end
 

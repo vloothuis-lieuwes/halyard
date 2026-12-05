@@ -56,7 +56,7 @@ if Code.ensure_loaded?(Plug) do
     import Plug.Conn
     require Logger
 
-    alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit}
+    alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit, TypeName}
 
     @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
     @caps_unknown %Problem{code: "caps-unknown", detail: "Unknown caps token."}
@@ -582,7 +582,16 @@ if Code.ensure_loaded?(Plug) do
 
     defp post_caps(o, names) do
       own = Caps.hash(names)
-      if Map.has_key?(o.caps_profiles, own), do: own, else: Caps.Store.post(o.caps_store, names)
+
+      if Map.has_key?(o.caps_profiles, own),
+        do: own,
+        else: Caps.Store.post(o.caps_store, names, known_caps(o.catalog, names))
+    end
+
+    # The names the catalog or the core defines, so a stored entry holds no
+    # names the server ignores anyway.
+    defp known_caps(catalog, names) do
+      Enum.filter(names, &(TypeName.short?(&1) or Catalog.lookup(catalog, &1) != :error))
     end
 
     # The body of POST {base}/caps: {"caps": [names]} (spec 18.2.2).

@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"sync"
 
@@ -137,6 +138,10 @@ func (s *capsStore) post(posted manifest.Caps) string {
 func (h *handler) postCaps(w http.ResponseWriter, r *http.Request) {
 	bad := func() {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed caps."})
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Caps need application/json."})
+		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, manifest.MaxCapsPostBytes+1))
 	if err != nil || len(body) > manifest.MaxCapsPostBytes {

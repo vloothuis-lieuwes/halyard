@@ -127,10 +127,13 @@ Server rules:
 - Before storing a list under its hash, the server recomputes the hash
   from the posted list. A server never stores a list under a hash that
   the client chose.
-- The server stores each entry as a bitset over its own catalog, about
-  32 bytes for 256 types. Picking the largest subset profile is one AND
-  and one compare per profile.
-- `POST {base}/caps` is rate limited per client.
+- The server stores, under the hash of the posted list, only the names
+  its catalog or the core defines. An entry is therefore at most as large
+  as the catalog, however large the post. The default LRU holds 4096
+  entries in open mode and 256 in mixed mode, in Go and Elixir. Worst case
+  in open mode: 4096 entries times the catalog's names.
+- `POST {base}/caps` needs no sign-in. Deployments SHOULD rate limit it;
+  the libraries do not.
 
 The operator chooses a mode. The protocol is the same in all three, so a
 client never knows which one is in use.
@@ -285,7 +288,7 @@ The page stays valid, and the client reports the item. This design adds:
 | V2 | A vocabulary ships renderers or action kinds for types it does not own, such as `halyard.entry@1`. | The same as V1, with a valid name. | The registry accepts renderers only for types in the vocabulary's own manifest. | None beyond V1. |
 | V3 | Two third parties pick the same vocabulary name. | A server cannot load both; a client refuses one. | Detected at start-up on both sides. No silent merge. `halyard-` is reserved. | First come, first served; no global registry. |
 | V4 | Caps grow past URL limits. | Requests fail before they reach Halyard. | Requests carry a short token (2.5). The full list travels only in a POST body. | None. |
-| V10 | An attacker posts many junk lists to fill the cache, or tries to store a wrong list under a real build's hash. | Memory use; legitimate clients pay extra POSTs; with a wrong list, a build gets types it cannot render. | The server only stores a list under the hash it computes itself; pinned profiles are never evicted; bounded LRU; rate limit. Mixed mode snaps to profiles under load; closed mode stores nothing. | Open mode (the default): unpinned clients may pay extra POSTs under attack. |
+| V10 | An attacker posts many junk lists to fill the cache, or tries to store a wrong list under a real build's hash. | Memory use; legitimate clients pay extra POSTs; with a wrong list, a build gets types it cannot render. | The server only stores a list under the hash it computes itself; it keeps only names its catalog defines; pinned profiles are never evicted; the LRU is bounded (4096 entries in open mode, 256 in mixed). Mixed mode snaps to profiles under load; closed mode stores nothing. A POST body is at most 64 KiB and 1024 names. | The libraries have no rate limit; a deployment adds one. Open mode: unpinned clients may pay extra POSTs under attack. Several instances each keep their own LRU, so behind a load balancer a client may get `caps-unknown` once per instance; pinned profiles are the same on every instance and avoid this. In Elixir one process serialises every post and LRU touch, so a flood of posts slows token posts for everyone (lookups read ETS directly and are not slowed); a deployment's rate limit bounds this. |
 | V11 | A caps token identifies a user. | Tracking across sessions. | The token depends only on the build, so every client of a build sends the same value. | A rare build is more identifying. Same as today's list. |
 | V12 | A snapped or server-chosen token covers a type the client cannot render. | The client gets content it cannot draw. | A token always stands for a subset of the posted caps. The empty profile guarantees such a subset exists. Shared vectors test subset selection. | A server bug. |
 | V5 | Libraries parse names differently (`a.b.c@1`, `.x@1`). | Validation and rendering disagree. | One grammar, canonical form only, shared vectors run by every library. | Library bugs. |

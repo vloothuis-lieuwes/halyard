@@ -212,7 +212,8 @@ defmodule Halyard.PlugTest do
     assert post_caps(o, ~s({"caps": ["x.card@1", "nav@1", "x.card@1"]})) == %{"caps" => token}
     get("/page?path=/x&caps=" <> token, o) |> assert_json(200)
     assert_received {:page, "/x", caps}
-    assert Caps.names(caps) == ["nav@1", "x.card@1"]
+    # x.card@1 is in no manifest of the catalog, so the store does not keep it.
+    assert Caps.names(caps) == ["nav@1"]
   end
 
   test "by default the plug stores lists in the open default store" do
