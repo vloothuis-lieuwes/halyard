@@ -322,6 +322,33 @@ public struct LensItem<P> {
         return true
     }
 
+    /// The bulk drop that a drag of block carries: the first bulk drop of
+    /// the selection when block is selected (spec 6.8), or nil.
+    func bulkDropAction(_ block: ID) -> Action? {
+        guard context.selection.contains(block) else { return nil }
+        return context.bulkEntries.first { isBulkDrop($0.action) }?.action
+    }
+
+    /// The zones a drag of selected block may drop the selection on, each
+    /// with the selected blocks that may drop there (spec 6.8). Empty when
+    /// block is not selected or no bulk drop applies.
+    public func bulkDropZones(for block: ID) -> [(target: ID, subjects: [ID])] {
+        guard let a = bulkDropAction(block), let r = context.resolver else { return [] }
+        return r.dropZones(a.id, context.orderedSelection)
+    }
+
+    /// Drops the selection that holds block on markup target: it submits
+    /// the selected blocks that may drop there (spec 6.8). It returns false
+    /// when no bulk drop applies, so the caller can drop block alone.
+    @discardableResult
+    public func bulkDrop(_ block: ID, on target: ID) -> Bool {
+        guard let a = bulkDropAction(block), let r = context.resolver else { return false }
+        let shown = r.applicableSubjects(a, context.orderedSelection, target: target)
+        guard !shown.isEmpty else { return false }
+        context.performBulkDrop(a, target: target, shown: shown)
+        return true
+    }
+
     /// The drag gesture action of block (vocabulary section 3), if any.
     public func dragAction(_ block: ID) -> Action? {
         context.blockActions(block).first { $0.scope.level == "gesture" && $0.scope.gesture == "drag" }
