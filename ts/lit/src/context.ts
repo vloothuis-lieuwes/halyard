@@ -59,6 +59,9 @@ export interface ScreenHost {
    * such region; the action then opens to as a screen.
    */
   openRegion?(action: Action, to: string, from: string): boolean;
+  /** Whether the screen key is presented, or null when it cannot be. */
+  presenting?(key: string): boolean | null;
+  present?(key: string): void;
   /** Called after any stored outcome, so pages no stream keeps fresh can be fetched again (spec 10.2.5). */
   stored?(): void;
 }
@@ -96,6 +99,8 @@ export class PageContext {
   form: FormRequest | null = null;
   targets: TargetRequest | null = null;
   highlighted: string | null = null;
+  /** The current step of a deck lens. */
+  readonly deck = { id: "", at: 0 };
   /** The block being dragged, for drop targets. */
   dragging: string | null = null;
   /** Warnings of an outcome that dismissed or replaced the screen it came from, shown here (spec 10.1). */
@@ -121,6 +126,13 @@ export class PageContext {
 
   update(): void {
     this.host.update();
+  }
+
+  presenting(): boolean | null {
+    return this.host.presenting?.(this.key) ?? null;
+  }
+  present(): void {
+    this.host.present?.(this.key);
   }
 
   /** The resolver of the shown page, or null when the page is invalid. */

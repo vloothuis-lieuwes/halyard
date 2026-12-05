@@ -99,6 +99,16 @@ export interface Host {
   takeFocus(): string | null;
   /** Redraws the screen, for renderers that keep their own state. */
   update(): void;
+  /** Blocks and markup as the list layout draws them. */
+  tree(nodes: TreeNode[]): View;
+  /** The links of the page as the list layout draws them. */
+  links(): View;
+  /** The current step of a deck, kept with the screen. A focus sets `id`. */
+  deck(): { id: string; at: number };
+  /** Whether the screen is presented over the whole app, or null when it cannot be. */
+  presenting(): boolean | null;
+  /** Starts presenting. Call it only from a user's own action. */
+  present(): void;
 }
 
 /** A block as a renderer sees it. Show server text only through Lit text bindings. */

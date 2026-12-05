@@ -185,6 +185,11 @@ export const manifest: Manifest = {
       }
     }
   },
+  "lenses": {
+    "deck@1": {
+      "doc": "The page one step at a time: each labelled section or loose block is a step."
+    }
+  },
   "decorations": {
     "parallax@1": {
       "doc": "The picture shifts slightly while the page scrolls.",
@@ -196,7 +201,7 @@ export const manifest: Manifest = {
 };
 
 /** Every type name of vocabulary tasks, for caps. */
-export const names = ["tasks.headline@1", "tasks.note@1", "tasks.poster@1", "tasks.task@1", "tasks.parallax@1"] as const;
+export const names = ["tasks.headline@1", "tasks.note@1", "tasks.poster@1", "tasks.task@1", "tasks.deck@1", "tasks.parallax@1"] as const;
 
 /** The decoration names of vocabulary tasks. A client may always ignore a decoration. */
 export const decorations = ["tasks.parallax@1"] as const;
@@ -295,6 +300,20 @@ export function decodeTaskV1(props: unknown): DecodeResult<TaskV1> {
 /** Returns the props of v, writing every member. */
 export function encodeTaskV1(v: TaskV1): Record<string, unknown> {
   return encodeProps(manifest, "block", "task@1", v);
+}
+
+/** The props of lens deck@1. The page one step at a time: each labelled section or loose block is a step. */
+export interface DeckV1 {
+}
+
+/** Decodes the props of lens deck@1. */
+export function decodeDeckV1(props: unknown): DecodeResult<DeckV1> {
+  return decodeProps<DeckV1>(manifest, "lens", "deck@1", props)!;
+}
+
+/** Returns the props of v, writing every member. */
+export function encodeDeckV1(v: DeckV1): Record<string, unknown> {
+  return encodeProps(manifest, "lens", "deck@1", v);
 }
 
 /** The props of decoration parallax@1. The picture shifts slightly while the page scrolls. */

@@ -178,6 +178,8 @@ export class HalyardAppElement extends LitElement {
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: { query: string; at: number } | null = null;
   private shortcuts = false;
+  /** The key of the screen presented over the whole app. */
+  private presenting: string | null = null;
   private readonly services = {
     notice: (text: string, problems?: Problem[]) => this.notice(text, problems ?? []),
     update: () => this.requestUpdate(),
@@ -198,6 +200,9 @@ export class HalyardAppElement extends LitElement {
     isCurrent: (key) => this.nav?.isCurrent(key) ?? false,
     stackFor: (key) => this.nav?.stackFor(key) ?? [],
     openRegion: (a, to, from) => this.nav?.isCurrent(from) === true && this.openRegion(a, to, null),
+    // A task is drawn in a modal dialog, which would cover the exit control.
+    presenting: (key) => (this.screens.get(key)?.entry.intent === "task" ? null : this.presenting === key),
+    present: (key) => this.present(key),
   });
   private readonly onVisibility = (): void => this.visibility();
   private readonly onBeforeUnload = (e: BeforeUnloadEvent): void => {
@@ -209,7 +214,12 @@ export class HalyardAppElement extends LitElement {
   private readonly closeMenus = (e: Event): void => {
     const keep = e.type === "click" ? (e.target as Element | null)?.closest?.("details.hy-menu") : null;
     if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
-    for (const d of this.querySelectorAll("details.hy-menu[open]")) if (d !== keep) d.removeAttribute("open");
+    for (const d of this.querySelectorAll("details.hy-menu[open]")) {
+      if (d === keep) continue;
+      d.removeAttribute("open");
+      // Escape closed a menu: it does not also stop presenting.
+      if (e.type === "keydown") e.preventDefault();
+    }
   };
 
   protected override createRenderRoot(): HTMLElement {
@@ -296,6 +306,7 @@ export class HalyardAppElement extends LitElement {
     this.progress = false;
     this.palette = null;
     this.shortcuts = false;
+    this.presenting = null;
     this.transport = null;
     this.tracker?.close();
     this.tracker = null;
@@ -809,6 +820,9 @@ export class HalyardAppElement extends LitElement {
   }
 
   protected override updated(): void {
+    // Presenting ends when its screen is left, or no longer draws the deck: gone, refused or a failed lens.
+    const shown = this.presenting;
+    if (shown && (this.visible()[0] !== shown || !this.querySelector(`[data-hy-screen="${CSS.escape(shown)}"] .hy-deck`))) this.stopPresenting();
     const cur = this.nav?.current;
     const s = cur && this.screens.get(cur.key);
     if (!s) return;
@@ -823,8 +837,8 @@ export class HalyardAppElement extends LitElement {
     if (!focus || s.ctx.sending > 0) return;
     s.ctx.session.takeFocus();
     s.ctx.highlighted = focus;
-    const el = this.querySelector(`[data-hy-screen="${CSS.escape(cur.key)}"] [data-hy-id="${CSS.escape(focus)}"]`);
-    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    // A deck switches to the step that holds the focus.
+    s.ctx.deck.id = focus;
     setTimeout(() => {
       if (s.ctx.highlighted === focus) {
         s.ctx.highlighted = null;
@@ -832,6 +846,10 @@ export class HalyardAppElement extends LitElement {
       }
     }, 1500);
     this.requestUpdate();
+    void this.updateComplete.then(() => {
+      const el = this.querySelector(`[data-hy-screen="${CSS.escape(cur.key)}"] [data-hy-id="${CSS.escape(focus)}"]`);
+      el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    });
   }
 
   /** Selects and shows a region page's `focus` (spec 10.2.5). */
@@ -864,7 +882,7 @@ export class HalyardAppElement extends LitElement {
   /** The sidebar: the leading regions, or the shell's navigation when the screen names none (spec 10.2). */
   private sidebar(): TemplateResult {
     const leading = this.placed("leading");
-    return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"}>
+    return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"} ?inert=${!!this.presenting}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
       ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
@@ -902,11 +920,29 @@ export class HalyardAppElement extends LitElement {
     return cur ? this.screens.get(cur.key) : undefined;
   }
 
+  private present(key: string): void {
+    if (!this.nav?.isCurrent(key) || this.screens.get(key)?.entry.intent === "task") return;
+    this.presenting = key;
+    this.requestUpdate();
+  }
+
+  private stopPresenting(): void {
+    this.presenting = null;
+    this.requestUpdate();
+  }
+
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented || !this.nav) return;
     const target = e.target as HTMLElement | null;
     const typing = !!target?.closest("input,textarea,select,[contenteditable]");
+    // An open dialog takes Escape first.
+    if (e.key === "Escape" && this.presenting && !this.querySelector("dialog[open]")) {
+      e.preventDefault();
+      this.stopPresenting();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (this.presenting) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
       if (busy?.form || busy?.targets || [...this.regionViews.values()].some((v) => v.ctx.form || v.ctx.targets)) return;
@@ -921,6 +957,14 @@ export class HalyardAppElement extends LitElement {
     // Keys act only in the current screen, or on the page itself.
     const root = this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(s.entry.key)}"]`);
     if (target && target !== document.body && !root?.contains(target)) return;
+    const by = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
+    const step = by && !e.shiftKey ? root?.querySelector<HTMLButtonElement>(`.hy-deck [data-hy-step="${by}"]`) : null;
+    if (step) {
+      if (target?.closest("button,a,summary,audio,video,[role=menu]") || this.querySelector("dialog[open]:not(.hy-task)")) return;
+      e.preventDefault();
+      step.click();
+      return;
+    }
     if (e.key === "?") {
       e.preventDefault();
       this.shortcuts = true;
@@ -1037,7 +1081,7 @@ export class HalyardAppElement extends LitElement {
 
   private header(s: ScreenState, leave: TemplateResult | typeof nothing): TemplateResult {
     const page = s.ctx.session.page;
-    return html`<header class="hy-header">
+    return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
       ${leave}
       <h1 class="hy-title">${t(page?.title ?? "")}</h1>
       ${streamBadge(s.ctx)}
@@ -1105,13 +1149,16 @@ export class HalyardAppElement extends LitElement {
       ${this.progress ? html`<div class="hy-progress" role="progressbar" aria-label="Loading"></div>` : nothing}
       ${this.palette ? this.paletteDialog() : nothing}
       ${this.shortcuts ? this.shortcutsDialog() : nothing}
+      ${this.presenting
+        ? html`<button type="button" class="hy-deck-exit" @click=${() => this.stopPresenting()}>Exit presentation</button>`
+        : nothing}
       ${this.sidebar()}
       <main class="hy-main-area">
         ${base && !baseIsTask ? this.screen(base, false) : nothing}
         ${base && baseIsTask ? this.taskDialog(base) : nothing}
         ${task ? this.taskDialog(task) : nothing}
       </main>
-      ${trailing.length ? html`<aside class="hy-regions-trailing">${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
+      ${trailing.length ? html`<aside class="hy-regions-trailing" ?inert=${!!this.presenting}>${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
       ${base ? this.dialogs(base.ctx) : nothing}
       ${task ? this.dialogs(task.ctx) : nothing}
       ${[...this.regionViews.values()].map((v) => this.dialogs(v.ctx))}
