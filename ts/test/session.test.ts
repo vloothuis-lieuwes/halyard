@@ -419,6 +419,7 @@ describe("PageSession", () => {
     expect(c.fetches).toBe(1);
     expect(states.at(-1)).toBe("idle");
     expect(states).not.toContain("reconnecting");
+    expect(s.isStatic).toBe(true);
   });
 
   it("reconnects from the confirmed position with backoff", async () => {

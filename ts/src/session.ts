@@ -77,6 +77,8 @@ export class PageSession {
   focus: string | null = null;
   /** State of the stream. */
   stream: StreamState = "idle";
+  /** Set when the last watch ended because the stream answered 204: no stream shows changes to the page. */
+  isStatic = false;
   /** The last stream or fetch error, cleared when the stream opens. */
   streamError: unknown = null;
   private entries: QueuedSubmit[] = [];
@@ -308,6 +310,7 @@ export class PageSession {
       this.streamError = null;
       this.setStream("live");
     };
+    this.isStatic = false;
     this.setStream("connecting");
     try {
       while (!sig.aborted && !this.gone) {
@@ -316,6 +319,7 @@ export class PageSession {
           const end = await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
           if (end === "static") {
             this.streamError = null;
+            this.isStatic = true;
             break;
           }
         } catch (e) {

@@ -654,6 +654,25 @@ evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
 `pattern` block its interface: it SHOULD match with a linear-time engine or
 a time limit, and otherwise ignores the pattern.
 
+```json
+{"name": "code", "label": "Code", "type": "text", "pattern": "[A-Z]{3}[0-9]*",
+ "hintText": "Three capital letters, then digits."}
+```
+
+An input MAY carry `hintText`: plain text, in the page's language like
+labels, that says what a valid value looks like. An empty `hintText`
+counts as absent. A client that checks a hint and finds it fails SHOULD
+show `hintText` next to the input instead of text of its own. It MAY show
+`hintText` as help before the user enters a value. On an input with no
+hint the client checks, `hintText` is only help. Hints and `hintText`
+follow the type the client uses. `hintText` does not describe `required`.
+When a problem names the input (section 8), the client shows its `detail`
+instead of `hintText` until the user changes the value. A client exposes
+`hintText` as the input's accessible description. A server SHOULD keep
+`hintText` under 200 characters. A client MAY shorten a longer one for
+display, at a grapheme boundary, and keeps the full text in the
+accessible description.
+
 ### 6.5.2 Relation, file and Markdown inputs
 
 Core 2.1 adds two input types and one hint:
@@ -1836,8 +1855,8 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   see.
 - Query form values appear in URLs, so they reach access logs and proxies.
   Values that must not be logged belong in a submit.
-- Text from a query that the server puts in a label can be chosen by
-  whoever wrote the link. Clients show it as text only.
+- Text from a query that the server puts in a label or `hintText` can be
+  chosen by whoever wrote the link. Clients show it as text only.
 - `to` and `until` are paths on the same server. A client ignores one that
   does not start with exactly one `/` or that holds a control character,
   so a server cannot send the user to another origin (10.1). A client that
@@ -1848,7 +1867,7 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   SHOULD NOT log it.
 - A client MUST always offer a way to leave a screen, so a server cannot
   trap the user in a task (10.1).
-- `detail`, labels and props are text. Clients MUST NOT interpret them as
+- `detail`, labels, `hintText` and props are text. Clients MUST NOT interpret them as
   markup or code.
 - Caps only choose how a page is drawn. A server MUST authorize before it
   maps data to types, and the same user MUST see the same blocks whatever

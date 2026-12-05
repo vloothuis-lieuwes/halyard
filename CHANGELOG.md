@@ -28,6 +28,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   the old page meanwhile (core 10.1).
 - After a stored outcome, a client fetches each static region page it
   shows again (core 10.2.5).
+- The Go TUI, Lit and SwiftUI clients follow both rules. TypeScript and
+  Swift sessions expose `isStatic`.
 
 - Bulk selection (core 6.8, design `spec/design/selection.md`): a class
   may carry a `select` group key, and one selection holds one key. Only
