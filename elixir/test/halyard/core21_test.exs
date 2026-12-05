@@ -16,6 +16,14 @@ defmodule Halyard.Core21Test do
     def page(_conn, path, _caps), do: {:ok, %{Halyard.Core21Test.list() | path: path}}
 
     @impl true
+    def submit(_conn, %Submit{subject: "N"}, _caps),
+      do: {:ok, %Outcome{outcome: "stored", notice: "Closed\nN." <> String.duplicate("x", 300)}}
+
+    def submit(_conn, %Submit{subject: "R"}, _caps),
+      do:
+        {:ok,
+         %Outcome{outcome: "refused", refused: [%Halyard.Problem{code: "stale"}], notice: "x"}}
+
     def submit(_conn, _s, _caps), do: {:ok, %Outcome{outcome: "stored"}}
 
     @impl true
@@ -81,6 +89,25 @@ defmodule Halyard.Core21Test do
       |> decode()
 
     refute Map.has_key?(out["frame"]["page"], "side")
+  end
+
+  defp submit_for(subject) do
+    conn(:post, "/submit", ~s({"path":"/list","action":"close","subject":"#{subject}"}))
+    |> put_req_header("content-type", "application/json")
+    |> Halyard.Plug.call(Halyard.Plug.init(provider: Provider))
+    |> decode()
+  end
+
+  test "a stored notice is cleaned and cut; a refused one is dropped" do
+    assert submit_for("N")["notice"] == "Closed N." <> String.duplicate("x", 247)
+    refute Map.has_key?(submit_for("R"), "notice")
+    refute Map.has_key?(submit_for("A"), "notice")
+  end
+
+  test "Notice.clean replaces control and bidi characters" do
+    assert Halyard.Notice.clean("a\nb\e[31m") == "a b [31m"
+    assert Halyard.Notice.clean("\u2067x\u2069\u200f") == " x  "
+    assert Halyard.Notice.of(%Outcome{outcome: "refused", notice: "x"}) == nil
   end
 
   test "check names the subject a bulk action does not apply to" do

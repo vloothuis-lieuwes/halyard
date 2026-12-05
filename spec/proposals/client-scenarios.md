@@ -241,6 +241,7 @@ It gives up after 10 seconds and posts what it has. It then posts:
 | `stack` | The client's screens (10.1), for clients with `nav@1`. |
 | `gone` | The Problem of a `gone` page, or `null`. |
 | `unsupported` | The type names the client reported as unsupported (18.4, 19). |
+| `announced` | The notices the client announced since the run began, in order (spec 7.3 rule 19). |
 | `notice` | `newer` when the client said the page is newer than it understands (14), or `invalid` with the error code when it refused to render the page (4.4). |
 
 A checkpoint checks only the members it names.

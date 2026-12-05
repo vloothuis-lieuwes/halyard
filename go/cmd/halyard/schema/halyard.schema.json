@@ -918,6 +918,11 @@
         },
         "until": {
           "type": "string"
+        },
+        "notice": {
+          "description": "What the write did, for announcement and logs (7.2). Stored outcomes only.",
+          "type": "string",
+          "maxLength": 256
         }
       }
     },

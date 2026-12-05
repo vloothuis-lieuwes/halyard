@@ -248,6 +248,7 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
            {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
         out = fit_outcome(%{out | frame: frame}, caps)
+        out = %{out | notice: Halyard.Notice.of(out) || ""}
 
         out =
           if out.frame == nil and out.outcome == "stored",

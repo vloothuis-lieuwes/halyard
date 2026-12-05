@@ -1,0 +1,122 @@
+{
+  "name": "outcome-notice-refused",
+  "title": "A refused outcome's notice is not announced",
+  "covers": [
+    "7.2",
+    "7.3"
+  ],
+  "shell": {
+    "halyard": "2.1",
+    "title": "Board",
+    "home": "/board",
+    "nav": [
+      {
+        "label": "Board",
+        "path": "/board"
+      }
+    ]
+  },
+  "pages": {
+    "board#1": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p1",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ],
+      "actions": [
+        {
+          "id": "close",
+          "kind": "submit",
+          "label": "Close",
+          "scope": {
+            "level": "block"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "on": "page /board",
+      "answer": {
+        "page": "board#1"
+      }
+    },
+    {
+      "do": {
+        "action": "close",
+        "subject": "TKT-1"
+      },
+      "note": "Close TKT-1."
+    },
+    {
+      "on": "submit close",
+      "answer": {
+        "outcome": {
+          "outcome": "refused",
+          "refused": [
+            {
+              "code": "forbidden",
+              "subject": "TKT-1",
+              "detail": "You may not close this ticket."
+            }
+          ],
+          "notice": "Closed TKT-1."
+        }
+      }
+    },
+    {
+      "checkpoint": "c1",
+      "display": [
+        "board#1"
+      ],
+      "announced": [],
+      "warn": true,
+      "note": "The problem shows. Nothing is announced: a refused outcome has no notice."
+    }
+  ],
+  "expect": {
+    "requests": [
+      "page /board",
+      "submit close"
+    ]
+  }
+}

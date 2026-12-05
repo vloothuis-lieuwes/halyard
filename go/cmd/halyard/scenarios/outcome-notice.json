@@ -1,0 +1,181 @@
+{
+  "name": "outcome-notice",
+  "title": "A stored outcome's notice is announced once",
+  "covers": [
+    "7.2",
+    "7.3"
+  ],
+  "shell": {
+    "halyard": "2.1",
+    "title": "Board",
+    "home": "/board",
+    "nav": [
+      {
+        "label": "Board",
+        "path": "/board"
+      }
+    ]
+  },
+  "pages": {
+    "board#1": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p1",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ],
+      "actions": [
+        {
+          "id": "close",
+          "kind": "submit",
+          "label": "Close",
+          "scope": {
+            "level": "block"
+          }
+        }
+      ]
+    },
+    "board#2": {
+      "halyard": "2.1",
+      "path": "/board",
+      "title": "Board",
+      "position": "p2",
+      "blocks": [
+        {
+          "id": "TKT-1",
+          "type": "entry@1",
+          "label": "Fix login",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Done"
+              }
+            ]
+          }
+        },
+        {
+          "id": "TKT-2",
+          "type": "entry@1",
+          "label": "Update docs",
+          "props": {
+            "fields": [
+              {
+                "field": "status",
+                "label": "Status",
+                "value": "Ready"
+              }
+            ]
+          }
+        }
+      ],
+      "markup": [
+        {
+          "id": "s:board",
+          "kind": "section@1",
+          "label": "Tickets",
+          "start": "TKT-1",
+          "end": "TKT-2"
+        }
+      ],
+      "actions": [
+        {
+          "id": "close",
+          "kind": "submit",
+          "label": "Close",
+          "scope": {
+            "level": "block"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "on": "page /board",
+      "answer": {
+        "page": "board#1"
+      }
+    },
+    {
+      "do": {
+        "action": "close",
+        "subject": "TKT-1"
+      },
+      "note": "Close TKT-1."
+    },
+    {
+      "on": "submit close",
+      "answer": {
+        "outcome": {
+          "outcome": "stored",
+          "focus": "TKT-1",
+          "notice": "Closed TKT-1."
+        }
+      }
+    },
+    {
+      "on": "page /board",
+      "answer": {
+        "page": "board#2"
+      },
+      "note": "A stored outcome without a frame fetches the page (7.3 rule 13)."
+    },
+    {
+      "checkpoint": "c1",
+      "display": [
+        "board#2"
+      ],
+      "announced": [
+        "Closed TKT-1."
+      ],
+      "warn": true,
+      "note": "The client announced the notice once, after the fetch and the focus move."
+    }
+  ],
+  "expect": {
+    "requests": [
+      "page /board",
+      "submit close",
+      "page /board"
+    ]
+  }
+}

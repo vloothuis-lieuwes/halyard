@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -261,5 +262,37 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("timeout")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestNoticeAnnouncedAfterFetchAndFocus(t *testing.T) {
+	for _, tc := range []struct {
+		out  halyard.Outcome
+		want []string
+	}{
+		{halyard.Outcome{Outcome: halyard.Stored, Focus: "a", Notice: "Set‮ owner."}, []string{"Set  owner."}},
+		{halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeStale}}, Notice: "x"}, nil},
+		{halyard.Outcome{Outcome: halyard.Stored}, nil},
+	} {
+		f := &fake{pages: []*halyard.Page{board("1", "Ann"), board("2", "Bo")}}
+		f.submit = func(*halyard.Submit) (*halyard.Outcome, error) { o := tc.out; return &o, nil }
+		var got []string
+		var s *Session
+		s = New(NewQueue(f, QueueOptions{}), "/board", Options{OnNotice: func(n string) {
+			snap := s.Snapshot()
+			if snap.Pending != 0 || snap.Confirmed.Position != "2" || snap.Focus != "a" {
+				t.Errorf("announced before fetch and focus: %+v", snap)
+			}
+			got = append(got, n)
+		}})
+		ctx := context.Background()
+		if err := s.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		p := s.Snapshot().Page
+		_, _ = s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Field: "owner", Values: map[string]any{"value": "Bo"}})
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%+v: announced %q, want %q", tc.out, got, tc.want)
+		}
 	}
 }

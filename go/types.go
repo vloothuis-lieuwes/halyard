@@ -275,6 +275,9 @@ type Outcome struct {
 	Intent   string    `json:"intent,omitempty"`
 	Dismiss  bool      `json:"dismiss,omitempty"`
 	Until    string    `json:"until,omitempty"`
+	// Notice says what a stored write did, in one line of plain text, for
+	// announcement and logs (spec 7.2). Refused outcomes have none.
+	Notice string `json:"notice,omitempty"`
 	// Topics is for the server only and is never encoded. After a stored
 	// outcome the server notifies server.Hub with these topics. Name every
 	// topic whose pages the submit may change, including list or

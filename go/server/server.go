@@ -293,6 +293,8 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	// A notice belongs to stored outcomes only, cleaned and cut (spec 7.2).
+	out.Notice = halyard.NoticeOf(out)
 	if out.Frame, err = h.fb.Frame(r.Context(), caps, out.Frame); err != nil {
 		h.fail(w, err)
 		return
