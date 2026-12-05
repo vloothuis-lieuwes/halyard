@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/styles"
@@ -67,7 +68,7 @@ func RenderMarkdown(s string, width int) string {
 }
 
 // onlySGR removes every escape sequence from s except SGR (CSI ... m),
-// and every control character except newline.
+// Outside them it applies the rune rules of [Clean].
 func onlySGR(s string) string {
 	var sb strings.Builder
 	sb.Grow(len(s))
@@ -101,8 +102,22 @@ func onlySGR(s string) string {
 			i = j
 		case c == 0x1b:
 			i++ // Two-byte escape: drop both.
-		case c == '\n' || c >= 0x20 && c != 0x7f:
-			sb.WriteByte(c)
+		default:
+			// Character references (&#x9b;, &#x202e;) decode to control
+			// characters after Clean, so filter runes here too.
+			r, size := utf8.DecodeRuneInString(s[i:])
+			i += size - 1
+			switch {
+			case r == '\n':
+				sb.WriteRune(r)
+			case r == 0x2028 || r == 0x2029:
+				sb.WriteByte(' ')
+			case r == utf8.RuneError && size == 1, isControl(r):
+				sb.WriteRune(0xFFFD)
+			case isBidiControl(r):
+			default:
+				sb.WriteRune(r)
+			}
 		}
 	}
 	return sb.String()

@@ -8,7 +8,7 @@ import (
 
 func TestRenderMarkdownKeepsOnlySGR(t *testing.T) {
 	src := "# Title\n\n**bold** [link](https://e.com) ![pic](https://e.com/p.png)\n\n" +
-		"<script>alert(1)</script>\n\nosc52 \x1b]52;c;aGk=\x07 csi \x1b[2J c1 \u009b2J bel \x07 bidi ‮ x"
+		"<script>alert(1)</script>\n\nrefs &#x9b;2J &#x202e; &#x1b;[2J &#x2028; &#133;\n\nosc52 \x1b]52;c;aGk=\x07 csi \x1b[2J c1 \u009b2J bel \x07 bidi ‮ x"
 	out := RenderMarkdown(src, 60)
 	for i := 0; i < len(out); i++ {
 		if out[i] == 0x1b {
