@@ -255,7 +255,8 @@ struct FileInput: View {
                 } else {
                     Button(s(.chooseFile)) { picking = true }
                     #if os(iOS)
-                    PhotosPicker(selection: $photo, matching: .images) { Text(verbatim: s(.photo)) }
+                    let photoLabel = s(.photo)
+                    PhotosPicker(selection: $photo, matching: .images) { Text(verbatim: photoLabel) }
                     #endif
                 }
             }
