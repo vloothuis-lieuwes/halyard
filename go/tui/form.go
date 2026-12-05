@@ -574,10 +574,11 @@ func indent(s, pre string) string {
 }
 
 // hintText is the text for a failed hint: the server's hintText when it
-// has one, else the client's own text (spec 6.5.1).
+// has one, cleaned for the terminal, else the client's own text (spec
+// 6.5.1).
 func hintText(in halyard.Input, own string) string {
-	if in.HintText != "" {
-		return in.HintText
+	if t := Line(in.HintText); t != "" {
+		return t
 	}
 	return own
 }

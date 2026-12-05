@@ -141,6 +141,11 @@ func TestFormHints(t *testing.T) {
 	if _, err := f.fields[0].value(false); err != "Three capitals." {
 		t.Errorf("hint text: got %q", err)
 	}
+	f = newForm("t", []halyard.Input{{Name: "a", Type: "text", MinLength: 3, HintText: "One\x1b[2J\u2028char."}}, 80, nil)
+	f.fields[0].text.SetValue("ab")
+	if _, err := f.fields[0].value(false); strings.ContainsAny(err, "\x1b\u2028") || err == "" {
+		t.Errorf("hint text not cleaned: %q", err)
+	}
 	f = newForm("t", []halyard.Input{{Name: "a", Type: "text", Required: true, HintText: "Three capitals."}}, 80, nil)
 	if _, err := f.fields[0].value(false); err != "Required." {
 		t.Errorf("required: got %q", err)
