@@ -150,6 +150,8 @@ The note was written before action kinds, query forms and regions landed.
 
 ### What the libraries do
 
+- Actions fill at most 1000 paths per page, subjects taken in page order
+  (core 10.3).
 - Go, TypeScript, Swift and Elixir have the member and the resolver result.
   Go and Elixir servers read the marker. The Go and TypeScript client code of
   the boolean form (`Prefetcher`, held pages) is removed, because no client
