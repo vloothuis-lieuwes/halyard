@@ -140,7 +140,7 @@ defmodule Halyard.Nav do
 
   def fallback_action(%Action{kind: "dismiss"} = a) do
     to = if a.to == "", do: a.until, else: a.to
-    %{a | kind: "open", to: to, intent: "", until: "", prefetch: false}
+    %{a | kind: "open", to: to, intent: "", until: "", prefetch: nil}
   end
 
   def fallback_action(%Action{} = a), do: %{a | intent: "", until: ""}

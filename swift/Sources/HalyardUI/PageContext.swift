@@ -53,6 +53,9 @@ struct ScreenHooks {
     var intent: (String) -> Void = { _ in }
     /// The user moved away from a path.
     var leave: (String) -> Void = { _ in }
+    /// Set when this screen prefetches rows that are on screen: it sends the
+    /// request for one such path, unless the screen's budget is spent.
+    var visible: ((String) -> Void)?
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -79,6 +82,12 @@ public final class PageContext {
     var bulkConfirm: BulkConfirm?
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
+
+    @ObservationIgnored private var visibleCache: (position: String, paths: [String: PrefetchLevel])?
+    #if os(iOS)
+    /// The block rows that report whether they are on screen.
+    @ObservationIgnored let rows = RowTracker()
+    #endif
 
     /// The usable match keys of the shown page.
     var keys: MatchKeys {
@@ -144,9 +153,21 @@ public final class PageContext {
         guard action.kind == "open", !isQueryForm(action), let r = offering,
             !(action.region.map(hooks.hasRegion) ?? false),
             let path = r.fill(action, subject: subject), path != session.path,
-            r.prefetchPaths(hooks.shell()).contains(path)
+            r.prefetchPaths(hooks.shell())[path] != nil
         else { return nil }
         return path
+    }
+
+    /// The path of the primary action of block row id, when it may be
+    /// prefetched because the row is on screen (spec 10.3).
+    func visiblePath(_ id: ID) -> String? {
+        guard region == nil, let page = session.confirmed, let primary = primaryOpen(blockActions(id)),
+            let path = prefetchPath(primary, subject: id)
+        else { return nil }
+        if visibleCache?.position != page.position {
+            visibleCache = (page.position, offering?.prefetchPaths() ?? [:])
+        }
+        return visibleCache?.paths[path] == .visible ? path : nil
     }
 
     /// Block-level bulk actions (spec 6.8).

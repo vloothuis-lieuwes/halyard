@@ -149,7 +149,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
     case "prefetch_paths":
-        return .array(try resolver().prefetchPaths(c.input["shell"] == nil ? nil : c.get("shell")).map { .string($0) })
+        return .object(try resolver().prefetchPaths(c.input["shell"] == nil ? nil : c.get("shell")).mapValues { .string($0.rawValue) })
     case "regions_of":
         let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")
         let p: Page? = c.input["page"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try page()

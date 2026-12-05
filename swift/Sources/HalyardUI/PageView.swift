@@ -84,9 +84,15 @@ public struct PageView: View {
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
             // A newly opened page may start from the one fetched early (spec 10.3).
-            if session.confirmed == nil, let held = prefetcher?.take(session.path) { session.hold(held) }
+            // A request still in flight for it is waited for, not sent again.
+            if session.confirmed == nil, session.held == nil, let prefetcher {
+                let held = await prefetcher.claim(session.path)
+                if Task.isCancelled { return }
+                if let held { session.hold(held) }
+            }
             await session.watch()
         }
+        .modifier(VisibleScan(context: context))
         // A held page does not choose the regions.
         .onChange(of: session.confirmed?.position) {
             if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }

@@ -40,6 +40,8 @@ public final class Navigator {
     private(set) var resets = 0
     /// For a screen opened from an item with a match key: the zoom source it opens from, by stack index.
     private(set) var moves: [Int: MoveID] = [:]
+    /// What each screen prefetched, by stack index (spec 10.3).
+    @ObservationIgnored private var prefetched: [Int: PrefetchBudget] = [:]
     /// The zoom source of the next push, set by the page that is about to navigate.
     var nextMove: MoveID?
 
@@ -71,6 +73,11 @@ public final class Navigator {
             moves[stack.count - 1] = move
         }
         nextMove = nil
+        // A screen replaced in place stays the same entry, with its budget.
+        prefetched = prefetched.filter {
+            $0.key < stack.count && $0.key < old.count
+                && (stack[$0.key] == old[$0.key] || (n.intent == "replace" && stack.count == old.count))
+        }
         stackChanged(from: old)
     }
 
@@ -86,6 +93,7 @@ public final class Navigator {
         dirty = []
         moves = [:]
         declared = [:]
+        prefetched = [:]
         stack = [Screen(path: path)]
         resets += 1
     }
@@ -180,6 +188,7 @@ public final class Navigator {
             stack = next
             dirty = dirty.filter { $0 < stack.count && $0 < old.count && stack[$0] == old[$0] }
             moves = moves.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+            prefetched = prefetched.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
             stackChanged(from: old)
         } else if let to = next.first?.path {
             reset(to)
@@ -208,6 +217,7 @@ public final class Navigator {
         stack = Array(stack.prefix(max(count, 1)))
         dirty = dirty.filter { $0 < stack.count }
         moves = moves.filter { $0.key < stack.count }
+        prefetched = prefetched.filter { $0.key < stack.count }
         stackChanged(from: old)
     }
 
@@ -233,6 +243,22 @@ public final class Navigator {
         if index == stack.count - 1 { setRegions(next) }
     }
 
+    /// Records that the screen at index fetched path through intent.
+    func prefetchedByIntent(_ path: String, at index: Int) {
+        prefetched[index, default: PrefetchBudget()].paths.insert(path)
+    }
+
+    /// Calls send for a visible prefetch of path by the screen at index, when
+    /// it may: each path once, and `PrefetchBudget.visible` paths in all.
+    /// send returns false when it sent nothing, which costs nothing.
+    func prefetchVisible(_ path: String, at index: Int, send: () -> Bool) {
+        var b = prefetched[index, default: PrefetchBudget()]
+        guard index == stack.count - 1, b.spent < PrefetchBudget.visible, !b.paths.contains(path), send() else { return }
+        b.paths.insert(path)
+        b.spent += 1
+        prefetched[index] = b
+    }
+
     func setDirty(_ on: Bool, at index: Int) {
         if on { dirty.insert(index) } else { dirty.remove(index) }
     }
@@ -243,6 +269,14 @@ public final class Navigator {
         while i < stack.count, stack[i].intent != "task" { i += 1 }
         return i
     }
+}
+
+/// What one screen-stack entry prefetched (spec 10.3).
+struct PrefetchBudget {
+    /// How many distinct paths an entry may prefetch because they are on screen.
+    static let visible = 3
+    var paths: Set<String> = []
+    var spent = 0
 }
 
 /// One stack entry as a navigation destination.
@@ -261,16 +295,24 @@ struct Host {
     /// The namespace of zoom transitions between screens.
     var moves: Namespace.ID?
     var prefetcher: Prefetcher?
+    var visiblePrefetch = false
 
     /// Adds what a page needs to report intent to open (spec 10.3).
     @MainActor
-    func prefetching(_ hooks: ScreenHooks) -> ScreenHooks {
+    func prefetching(_ hooks: ScreenHooks, screen: Int? = nil) -> ScreenHooks {
         var h = hooks
         let navigator = navigator
         let prefetcher = prefetcher
         h.shell = { navigator.shell }
         h.hasRegion = { id in navigator.regions.contains { $0.id == id } }
-        h.intent = { prefetcher?.prefetch($0) }
+        h.intent = { path in
+            if prefetcher?.prefetch(path) == true, let screen { navigator.prefetchedByIntent(path, at: screen) }
+        }
+        if visiblePrefetch, let prefetcher, let screen {
+            h.visible = { path in
+                navigator.prefetchVisible(path, at: screen) { prefetcher.prefetch(path, level: .visible) }
+            }
+        }
         h.leave = { prefetcher?.cancel($0) }
         return h
     }
@@ -327,7 +369,7 @@ struct ScreenPage: View {
             dirty: { nav.setDirty($0, at: index) },
             move: { source in nav.nextMove = source },
             openRegion: { id, to in nav.openRegion(id, to, from: nil) }
-        )), onGone: { problem in
+        ), screen: index), onGone: { problem in
             nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })

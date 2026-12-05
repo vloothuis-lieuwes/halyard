@@ -85,12 +85,12 @@ type requestKey struct{}
 
 type prefetchKey struct{}
 
-// IsPrefetch reports whether the page being built was asked for with
-// prefetch=1 (spec 10.3). It is a hint from the client for logs, metrics,
-// priority and not extending a session. It grants nothing: authorize and
-// build the page as without it.
-func IsPrefetch(ctx context.Context) bool {
-	v, _ := ctx.Value(prefetchKey{}).(bool)
+// Prefetch returns the level of the prefetch the page is being built for
+// (spec 10.3), or "" when the request is not a prefetch. It is a hint from
+// the client for logs, metrics, priority and not extending a session. It
+// grants nothing: authorize and build the page as without it.
+func Prefetch(ctx context.Context) halyard.PrefetchLevel {
+	v, _ := ctx.Value(prefetchKey{}).(halyard.PrefetchLevel)
 	return v
 }
 
@@ -268,8 +268,8 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if r.URL.Query().Get("prefetch") == "1" {
-		ctx = context.WithValue(ctx, prefetchKey{}, true)
+	if l := halyard.PrefetchLevel(r.URL.Query().Get("prefetch")); l == halyard.PrefetchIntent || l == halyard.PrefetchVisible {
+		ctx = context.WithValue(ctx, prefetchKey{}, l)
 	}
 	p, err := h.build(ctx, path, caps)
 	if err != nil {

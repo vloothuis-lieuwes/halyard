@@ -13,7 +13,7 @@
         },
         "kind": "dismiss",
         "to": "/a",
-        "prefetch": true
+        "prefetch": "intent"
       },
       "expect": {
         "id": "a",
@@ -37,7 +37,7 @@
         "kind": "open",
         "to": "/a",
         "intent": "task",
-        "prefetch": true
+        "prefetch": "visible"
       },
       "expect": {
         "id": "a",
@@ -47,7 +47,7 @@
         },
         "kind": "open",
         "to": "/a",
-        "prefetch": true
+        "prefetch": "visible"
       }
     },
     {

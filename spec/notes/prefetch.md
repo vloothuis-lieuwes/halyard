@@ -1,9 +1,12 @@
 # Prefetch and partial pages
 
-Status: the boolean form of stage 1 is implemented on the branch
-`jv/prefetch`, not merged. This revision replaces the boolean with a level
-and adds prefetch of visible items; neither is implemented. Stage 2 is not
-implemented.
+Status: stage 1 with levels and visible prefetch is implemented on the
+branch `jv/prefetch`, not merged. It is part of core 2.1 (10.3), which is the
+rule where this note differs. Stage 2 is not implemented.
+
+Decision: only the SwiftUI client on iOS prefetches. A phone has a small
+screen and often a slower network, so the gain is worth the load. The web
+client does a normal fetch. The protocol is the same in every library.
 
 ## Problem
 
@@ -74,7 +77,7 @@ Using a prefetch:
   after 100 ms without scrolling, and its request is cancelled when a scroll
   starts. Some requests are still sent and then aborted.
 - It limits requests in flight. Leaving cancels only a request that intent
-  started. Intent on a visible request in flight takes it over.
+  started or took over. Intent on a visible request in flight takes it over.
 - A tap or click on a path whose request is in flight does not cancel it.
   The screen takes its answer as a held page, then fetches normally as for
   any held page. If that request fails or is dropped, the screen goes
@@ -101,7 +104,7 @@ Visible items:
   client also skips it in the background, while the shown page is held, and
   on metered, low-data or battery-saving states where it can tell.
 - A client that cannot tell which rows are in view does not do it. SwiftUI
-  needs iOS 18 or macOS 15.
+  needs iOS 18.
 
 Holding the answer:
 
@@ -132,8 +135,8 @@ The note was written before action kinds, query forms and regions landed.
   vocabulary kinds never do. This answers the open question on action kinds.
 - A server that turns a `dismiss` into an `open` for a client without
   `nav@1` removes `prefetch`.
-- An `open` action with `region` may be marked. The Lit and SwiftUI clients
-  do not prefetch one when the screen has the region, because they do not
+- An `open` action with `region` may be marked. The SwiftUI client does
+  not prefetch one when the screen has the region, because it does not
   hold pages for regions.
 - The origin check on a path is gone from core: in the HTTP binding a path is
   a query value of the page request, so it cannot change the origin.
@@ -142,18 +145,21 @@ The note was written before action kinds, query forms and regions landed.
 
 ### What the libraries do
 
-- Go, TypeScript and Swift have a `Prefetcher` and `PageSession.Hold`.
-  Elixir is a server library: it has the member, the resolver result and
-  `Halyard.Plug.prefetch?/1`.
-- At most 2 requests are in flight and 8 pages are held. After 429 or 503
-  they wait for `Retry-After` (default 30 s, at most 5 minutes). A browser
-  does not show `Retry-After` of another origin, so the default applies.
-- A change of token is seen when the next request is sent. The Lit element
-  also drops held pages when its `token` property changes. An app whose
-  token changes without a request calls `drop`.
-- Hover waits 65 ms in the Lit client. The SwiftUI client reports a touch
-  down and pointer hover on block rows and shell entries, not keyboard
-  focus. The TUI does not prefetch.
+- Go, TypeScript, Swift and Elixir have the member and the resolver result.
+  Go and Elixir servers read the marker. The Go and TypeScript client code of
+  the boolean form (`Prefetcher`, held pages) is removed, because no client
+  uses it.
+- Swift has `Prefetcher` and `PageSession.hold`. `HalyardApp` prefetches on
+  iOS only. A press and visible rows need iOS 18; pointer hover works on 17.
+  Keyboard focus is not reported.
+- At most 2 intent requests and 1 visible request are in flight, and 8 pages
+  are held. After 429 or 503 the wait is `Retry-After` (default 30 s, at most
+  5 minutes).
+- A touch shorter than 100 ms sends no prefetch; the screen fetches at once.
+- A screen replaced in place (10.1) keeps its budget of visible paths.
+- Custom lenses that do not draw rows with `BlockRow` get neither press
+  intent nor visible prefetch.
+- `Prefetcher.counts` holds the counts of Measuring. Nothing reports them.
 - No server library refuses prefetches or counts them separately. That is
   left to the application or its proxy.
 
@@ -209,7 +215,7 @@ left out of the partial page too.
 | Visible prefetch multiplies requests with no user action, for example on a live board that reorders. | A separate level, off unless the app enables it. 3 paths per screen entry, each once, 1 in flight. A hostile or faulty client can ignore this. |
 | Access records show pages the user only scrolled past. | The marker. A server whose records matter does not grant `visible` there. |
 | Which items were visible tells the server what the user looked at. | At most 3 granted paths per screen entry. This still shows where the user stopped scrolling. The app may leave it off. |
-| Visible prefetch spends mobile data or battery. | Off by default. Safari and Firefox report neither state, so on the web this risk remains when the app enables it. |
+| Visible prefetch spends mobile data or battery. | Off by default. Skipped on an expensive or constrained network and in low power mode. The web client does not prefetch. |
 | A hostile client skips the marker or fetches what is not marked. | `prefetch` is no control. Authorization applies to every page request. The core requires no rate limit on page requests, so this load risk remains. |
 | Access records show views that never happened. | The `prefetch` request marker. |
 | A prefetch reveals the user's interest, such as a hover, to the server. | Only for navigation the server marked. A client may turn prefetch off, for example to save data. |
@@ -238,8 +244,8 @@ left out of the partial page too.
 ## Test vectors and work
 
 Stage 1 (done): `prefetch` in the types and schema, a resolver result with
-the paths that may be prefetched (vectors `prefetch.json`), and the
-held-page rules in each client library, with tests for late answers.
+the paths and levels (vectors `prefetch.json`), and the held-page rules in
+the Swift library, with tests for late answers and requests taken over.
 
 Stage 2: a `partial` function in each server library, with vectors for
 nested markup, empty markup (including one whose `at` block is cut), links,
@@ -247,16 +253,9 @@ classes and duplicate keys.
 
 ## Measuring
 
-Before `visible` is kept, each client counts, per level, the pages it
+Before `visible` is kept, the iOS client counts, per level, the pages it
 prefetched and the held pages it opened. If few visible ones are opened,
 remove the level.
-
-## Work for this revision
-
-Levels in the types, schema, vectors and libraries; the request values;
-`Prefetcher` support for levels, handing over a request in flight, the
-per-entry set of paths and the counters; an app setting in Lit and SwiftUI;
-row visibility in both; the delayed touch press.
 
 ## Open questions
 
@@ -281,4 +280,5 @@ Second review, of the levels and visible prefetch, done by reading: reuse of
 a request in flight against the hold rules; an unclear budget; levels the
 server could not tell apart; SwiftUI limits; missing data and battery signals
 on the web; and touch presses that turn into scrolls. All are addressed
-above. The changes after it were not reviewed again.
+above. The changes after it were not reviewed again, and neither was the
+iOS-only decision, which narrows what is implemented.

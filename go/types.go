@@ -127,7 +127,7 @@ type Action struct {
 	Region string `json:"region,omitempty"`
 	// Prefetch lets the client fetch the filled To early (spec 10.3). Kind
 	// open.
-	Prefetch bool `json:"prefetch,omitempty"`
+	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
 	// Many marks a bulk action (spec 6.8). Kind submit only. Sent only
 	// when the caps hold ManyCap.
 	Many  bool           `json:"many,omitempty"`
@@ -336,5 +336,5 @@ type NavItem struct {
 	Path  string `json:"path"`
 	Group string `json:"group,omitempty"`
 	// Prefetch lets the client fetch Path early (spec 10.3).
-	Prefetch bool `json:"prefetch,omitempty"`
+	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
 }

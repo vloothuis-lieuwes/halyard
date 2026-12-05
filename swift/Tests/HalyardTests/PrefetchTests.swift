@@ -21,7 +21,11 @@ private actor Gate: SessionClient, PrefetchClient {
     }
 
     func page(_ path: String) async throws -> Page { try await ask() }
-    func prefetch(_ path: String) async throws -> Page { try await ask() }
+    var levels: [PrefetchLevel] = []
+    func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page {
+        levels.append(level)
+        return try await ask()
+    }
     func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
     func stream(
         path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
@@ -50,19 +54,19 @@ struct PrefetchTests {
         }
         let page = try held()
         await fetch(.success(page))
-        #expect(p.take("/a") == page)
-        #expect(p.take("/a") == nil)
+        #expect(await p.claim("/a") == page)
+        #expect(await p.claim("/a") == nil)
         await fetch(.success(page))
         time.now += Prefetcher.holdFor
-        #expect(p.take("/a") == nil)
+        #expect(await p.claim("/a") == nil)
         await fetch(.success(page))
         queue.invalidate()
-        #expect(p.take("/a") == nil)
+        #expect(await p.claim("/a") == nil)
         // A late answer after a drop is discarded.
         p.prefetch("/a")
         p.drop()
         await gate.answer(.success(page))
-        #expect(p.take("/a") == nil)
+        #expect(await p.claim("/a") == nil)
         await fetch(.failure(ProblemError(status: 429, problem: Problem(code: "unavailable"), retryAfter: .seconds(60))))
         let before = await gate.asked
         time.now += .seconds(59)
@@ -72,7 +76,70 @@ struct PrefetchTests {
         #expect(await gate.asked == before)
         time.now += .seconds(1)
         await fetch(.success(page))
-        #expect(p.take("/a") == page)
+        #expect(await p.claim("/a") == page)
+    }
+
+    /// Lets requests and claims run up to their next wait.
+    private func settle() async { for _ in 0..<100 { await Task.yield() } }
+
+    @Test func tapReusesARequestInFlight() async throws {
+        let gate = Gate()
+        let queue = SubmitQueue(client: gate)
+        let p = Prefetcher(queue: queue, client: gate)
+        let page = try held()
+        #expect(p.prefetch("/a"))
+        let tap = Task { await p.claim("/a") }
+        await settle()
+        p.cancel("/a")  // Leaving after the tap does not cancel it.
+        await gate.answer(.success(page))
+        #expect(await tap.value == page)
+        #expect(await gate.asked == 1)
+        #expect(p.counts[.intent] == .init(prefetched: 1, opened: 1))
+        // A failure or a drop sends the screen to its normal fetch at once.
+        for drop in [false, true] {
+            p.prefetch("/a")
+            let tap = Task { await p.claim("/a") }
+            await settle()
+            if drop { queue.invalidate() }
+            await gate.answer(.failure(URLError(.timedOut)))
+            #expect(await tap.value == nil)
+        }
+    }
+
+    @Test func visibleRequests() async throws {
+        let gate = Gate()
+        let time = Time()
+        let p = Prefetcher(queue: SubmitQueue(client: gate), client: gate, now: { time.now })
+        let page = try held()
+        // One visible at a time; leaving does not cancel it.
+        #expect(p.prefetch("/a", level: .visible))
+        #expect(!p.prefetch("/b", level: .visible))
+        p.cancel("/a")
+        await gate.answer(.success(page))
+        #expect(await p.claim("/a") == page)
+        // Intent is not blocked by a visible request, and takes one over.
+        #expect(p.prefetch("/a", level: .visible))
+        #expect(p.prefetch("/b"))
+        #expect(!p.prefetch("/a"))
+        p.cancel("/a")
+        #expect(await p.claim("/a") == nil)
+        p.drop()
+        await gate.answer(.success(page))
+        await gate.answer(.success(page))
+        // Intent goes first.
+        #expect(p.prefetch("/b"))
+        #expect(!p.prefetch("/a", level: .visible))
+        await gate.answer(.success(page))
+        // A 429 to a visible request pauses only visible prefetch.
+        #expect(p.prefetch("/c", level: .visible))
+        await gate.answer(.failure(ProblemError(status: 429, problem: Problem(code: "unavailable"))))
+        #expect(!p.prefetch("/c", level: .visible))
+        #expect(p.prefetch("/c"))
+        await gate.answer(.success(page))
+        time.now += .seconds(30)
+        #expect(p.prefetch("/d", level: .visible))
+        await gate.answer(.success(page))
+        #expect(await gate.levels.last == .visible)
     }
 
     @Test func heldPageTakesNoSubmitAndFails() async throws {

@@ -237,10 +237,12 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
         try await json(Page.self, request("/page", [("path", path)], accept: "application/json"))
     }
 
-    /// Fetches a page the user has not chosen yet, marked with `prefetch=1`
-    /// (spec 10.3). Fetch only a path of `Resolver.prefetchPaths`.
-    public func prefetch(_ path: String) async throws -> Page {
-        try await json(Page.self, request("/page", [("path", path), ("prefetch", "1")], accept: "application/json"))
+    /// Fetches a page the user has not chosen yet, marked with
+    /// `prefetch=<level>` (spec 10.3). Fetch only a path of
+    /// `Resolver.prefetchPaths`, at its level or at `intent`.
+    public func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page {
+        try await json(Page.self,
+            request("/page", [("path", path), ("prefetch", level.rawValue)], accept: "application/json"))
     }
 
     /// Sends a submit. A refusal is an `Outcome`, not an error.

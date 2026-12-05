@@ -2,7 +2,7 @@ import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
 import { canonical, parseTypeName } from "./typename.js";
 import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
-import type { Action, Block, Class, Markup, Page, Shell, Target } from "./types.js";
+import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
 import { validPath } from "./nav.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
@@ -132,25 +132,26 @@ export class Resolver {
 
   /**
    * The paths a client may fetch early (spec 10.3), from the offered actions
-   * of the page and the shell's nav entries: sorted, without duplicates.
+   * of the page and the shell's nav entries, each with its highest level.
    */
-  prefetchPaths(shell?: Shell | null): string[] {
-    const out = new Set<string>();
-    const add = (path: string | null): void => {
-      if (path !== null && validPath(path)) out.add(path);
+  prefetchPaths(shell?: Shell | null): Record<string, PrefetchLevel> {
+    const out = new Map<string, PrefetchLevel>();
+    const add = (path: string | null, level: unknown): void => {
+      if (path === null || !validPath(path)) return;
+      if (level === "visible" || (level === "intent" && !out.has(path))) out.set(path, level);
     };
     for (const a of this.actions) {
-      if (a.prefetch !== true || a.kind !== "open" || !a.to || a.form?.length) continue;
+      if (a.prefetch === undefined || a.kind !== "open" || !a.to || a.form?.length) continue;
       const { level, target } = a.scope;
-      if (level === "page") add(this.fill(a, this.page.subject ?? ""));
+      if (level === "page") add(this.fill(a, this.page.subject ?? ""), a.prefetch);
       else if (level === "markup") {
-        for (const [id, m] of this.markup) if (this.matchMarkup(target, m)) add(this.fill(a, id));
+        for (const [id, m] of this.markup) if (this.matchMarkup(target, m)) add(this.fill(a, id), a.prefetch);
       } else if (level === "block" || level === "field") {
-        for (const [id, b] of this.blocks) if (this.matchBlock(target, b)) add(this.fill(a, id));
+        for (const [id, b] of this.blocks) if (this.matchBlock(target, b)) add(this.fill(a, id), a.prefetch);
       }
     }
-    for (const n of shell?.nav ?? []) if (n.prefetch === true) add(n.path);
-    return [...out].sort();
+    for (const n of shell?.nav ?? []) add(n.path, n.prefetch);
+    return Object.fromEntries(out);
   }
 
   /** Returns the page-level actions. */

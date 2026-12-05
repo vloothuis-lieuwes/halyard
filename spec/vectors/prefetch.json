@@ -1,9 +1,265 @@
 {
   "name": "prefetch",
-  "description": "Which paths may be prefetched (spec 10.3): sorted, without duplicates.",
+  "description": "Which paths may be prefetched and at which level (spec 10.3).",
   "cases": [
     {
       "name": "a block action gives one path per block",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": "intent"
+          }
+        ]
+      },
+      "expect": {
+        "/item/A": "intent",
+        "/item/B": "intent",
+        "/item/C": "intent"
+      }
+    },
+    {
+      "name": "visible is a level",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": "visible"
+          }
+        ]
+      },
+      "expect": {
+        "/item/A": "visible",
+        "/item/B": "visible",
+        "/item/C": "visible"
+      }
+    },
+    {
+      "name": "absent means no prefetch",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": {}
+    },
+    {
+      "name": "a boolean means no prefetch",
       "op": "prefetch_paths",
       "page": {
         "halyard": "2.0",
@@ -83,14 +339,10 @@
           }
         ]
       },
-      "expect": [
-        "/item/A",
-        "/item/B",
-        "/item/C"
-      ]
+      "expect": {}
     },
     {
-      "name": "the default is false",
+      "name": "another string means no prefetch",
       "op": "prefetch_paths",
       "page": {
         "halyard": "2.0",
@@ -165,21 +417,214 @@
             "scope": {
               "level": "block"
             },
-            "to": "/item/{id}"
-          },
-          {
-            "id": "no",
-            "kind": "open",
-            "label": "no",
-            "scope": {
-              "level": "page"
-            },
-            "to": "/x",
-            "prefetch": false
+            "to": "/item/{id}",
+            "prefetch": "always"
           }
         ]
       },
-      "expect": []
+      "expect": {}
+    },
+    {
+      "name": "a value of another type means no prefetch",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": {
+              "level": "intent"
+            }
+          },
+          {
+            "id": "n",
+            "kind": "open",
+            "label": "n",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/n",
+            "prefetch": 1
+          }
+        ]
+      },
+      "expect": {}
+    },
+    {
+      "name": "visible wins over intent on a shared path",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a",
+            "kind": "open",
+            "label": "a",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": "intent"
+          },
+          {
+            "id": "b",
+            "kind": "open",
+            "label": "b",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": "visible"
+          },
+          {
+            "id": "c",
+            "kind": "open",
+            "label": "c",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": "intent"
+          }
+        ]
+      },
+      "expect": {
+        "/item/A": "visible",
+        "/item/B": "visible",
+        "/item/C": "visible"
+      }
     },
     {
       "name": "a submit never counts",
@@ -255,14 +700,14 @@
             "kind": "submit",
             "label": "S",
             "to": "/s",
-            "prefetch": true,
+            "prefetch": "visible",
             "scope": {
               "level": "page"
             }
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "a dismiss never counts",
@@ -338,14 +783,14 @@
             "kind": "dismiss",
             "label": "D",
             "to": "/d",
-            "prefetch": true,
+            "prefetch": "visible",
             "scope": {
               "level": "page"
             }
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "a query form never counts",
@@ -424,7 +869,7 @@
               "level": "page"
             },
             "to": "/search",
-            "prefetch": true,
+            "prefetch": "intent",
             "form": [
               {
                 "name": "q",
@@ -435,7 +880,7 @@
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "an empty form counts as none",
@@ -514,14 +959,14 @@
               "level": "page"
             },
             "to": "/e",
-            "prefetch": true,
+            "prefetch": "intent",
             "form": []
           }
         ]
       },
-      "expect": [
-        "/e"
-      ]
+      "expect": {
+        "/e": "intent"
+      }
     },
     {
       "name": "gesture actions never count",
@@ -601,7 +1046,7 @@
               "gesture": "drag"
             },
             "to": "/g/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "id": "h",
@@ -612,11 +1057,11 @@
               "gesture": "drop"
             },
             "to": "/h/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "a selector limits the blocks",
@@ -698,14 +1143,14 @@
               }
             },
             "to": "/item/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": [
-        "/item/A",
-        "/item/C"
-      ]
+      "expect": {
+        "/item/A": "intent",
+        "/item/C": "intent"
+      }
     },
     {
       "name": "an unknown selector member matches nothing",
@@ -787,11 +1232,11 @@
               }
             },
             "to": "/item/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "another action without it does not veto a shared path",
@@ -869,8 +1314,7 @@
             "scope": {
               "level": "block"
             },
-            "to": "/item/{id}",
-            "prefetch": false
+            "to": "/item/{id}"
           },
           {
             "id": "open",
@@ -880,15 +1324,15 @@
               "level": "block"
             },
             "to": "/item/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": [
-        "/item/A",
-        "/item/B",
-        "/item/C"
-      ]
+      "expect": {
+        "/item/A": "intent",
+        "/item/B": "intent",
+        "/item/C": "intent"
+      }
     },
     {
       "name": "markup, field and page actions count",
@@ -968,7 +1412,7 @@
               "target": "lane:done"
             },
             "to": "/lane/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "id": "field",
@@ -979,7 +1423,7 @@
               "field": "priority"
             },
             "to": "/f/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "id": "new",
@@ -989,17 +1433,17 @@
               "level": "page"
             },
             "to": "/new",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": [
-        "/f/A",
-        "/f/B",
-        "/f/C",
-        "/lane/lane%3Adone",
-        "/new"
-      ]
+      "expect": {
+        "/f/A": "intent",
+        "/f/B": "intent",
+        "/f/C": "intent",
+        "/lane/lane%3Adone": "intent",
+        "/new": "intent"
+      }
     },
     {
       "name": "an action with a missing placeholder gives nothing",
@@ -1078,11 +1522,11 @@
               "level": "page"
             },
             "to": "/s/{subject}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": []
+      "expect": {}
     },
     {
       "name": "a region action counts",
@@ -1161,14 +1605,14 @@
               "level": "page"
             },
             "to": "/d",
-            "prefetch": true,
+            "prefetch": "intent",
             "region": "detail"
           }
         ]
       },
-      "expect": [
-        "/d"
-      ]
+      "expect": {
+        "/d": "intent"
+      }
     },
     {
       "name": "a path off the server never counts",
@@ -1247,7 +1691,7 @@
               "level": "page"
             },
             "to": "//evil.example/x",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "id": "b",
@@ -1257,7 +1701,7 @@
               "level": "page"
             },
             "to": "https://evil.example/",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "id": "c",
@@ -1267,13 +1711,13 @@
               "level": "page"
             },
             "to": "/ok",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": [
-        "/ok"
-      ]
+      "expect": {
+        "/ok": "intent"
+      }
     },
     {
       "name": "shell entries count by their own member",
@@ -1352,16 +1796,16 @@
               "level": "block"
             },
             "to": "/item/{id}",
-            "prefetch": true
+            "prefetch": "intent"
           }
         ]
       },
-      "expect": [
-        "/board",
-        "/item/A",
-        "/item/B",
-        "/item/C"
-      ],
+      "expect": {
+        "/board": "intent",
+        "/item/A": "visible",
+        "/item/B": "intent",
+        "/item/C": "intent"
+      },
       "shell": {
         "halyard": "2.1",
         "title": "T",
@@ -1369,21 +1813,26 @@
           {
             "label": "Board",
             "path": "/board",
-            "prefetch": true
+            "prefetch": "intent"
           },
           {
             "label": "About",
             "path": "/about"
           },
           {
+            "label": "Flag",
+            "path": "/flag",
+            "prefetch": true
+          },
+          {
             "label": "Bad",
             "path": "//x",
-            "prefetch": true
+            "prefetch": "visible"
           },
           {
             "label": "Same",
             "path": "/item/A",
-            "prefetch": true
+            "prefetch": "visible"
           }
         ]
       }

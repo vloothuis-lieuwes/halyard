@@ -1,44 +1,79 @@
 package halyard
 
-import "slices"
+import "encoding/json"
+
+// PrefetchLevel says how early a client may fetch a path (spec 10.3). Any
+// value other than the two constants means no prefetch.
+type PrefetchLevel string
+
+const (
+	// PrefetchIntent allows a fetch when the user shows intent to choose.
+	PrefetchIntent PrefetchLevel = "intent"
+	// PrefetchVisible also allows a fetch because the item is on screen.
+	PrefetchVisible PrefetchLevel = "visible"
+)
+
+// UnmarshalJSON reads a string. Any other value reads as no level, so it
+// never rejects the page.
+func (l *PrefetchLevel) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil {
+		s = ""
+	}
+	*l = PrefetchLevel(s)
+	return nil
+}
+
+func (l PrefetchLevel) rank() int {
+	switch l {
+	case PrefetchIntent:
+		return 1
+	case PrefetchVisible:
+		return 2
+	}
+	return 0
+}
 
 // PrefetchPaths returns the paths a client may fetch early (spec 10.3), from
-// the offered actions of the page and from the shell's nav entries, sorted
-// and without duplicates. shell may be nil.
-func (r *Resolver) PrefetchPaths(shell *Shell) []string {
-	out := []string{}
-	add := func(path string, ok bool) {
-		if ok && ValidPath(path) {
-			out = append(out, path)
+// the offered actions of the page and from the shell's nav entries, each
+// with its highest level. shell may be nil.
+func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
+	out := map[string]PrefetchLevel{}
+	add := func(l PrefetchLevel, path string, ok bool) {
+		if ok && ValidPath(path) && l.rank() > out[path].rank() {
+			out[path] = l
 		}
 	}
 	for i := range r.p.Actions {
 		a := &r.p.Actions[i]
-		if !a.Prefetch || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" {
+		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" {
 			continue
+		}
+		fill := func(id string) {
+			path, ok := r.Fill(a, id, "")
+			add(a.Prefetch, path, ok)
 		}
 		switch a.Scope.Level {
 		case LevelPage:
-			add(r.Fill(a, r.p.Subject, ""))
+			fill(r.p.Subject)
 		case LevelMarkup:
 			for id, m := range r.markup {
 				if r.matchMarkup(a.Scope.Target, m) {
-					add(r.Fill(a, id, ""))
+					fill(id)
 				}
 			}
 		case LevelBlock, LevelField:
 			for id, b := range r.blocks {
 				if r.matchBlock(a.Scope.Target, b) {
-					add(r.Fill(a, id, ""))
+					fill(id)
 				}
 			}
 		}
 	}
 	if shell != nil {
 		for _, n := range shell.Nav {
-			add(n.Path, n.Prefetch)
+			add(n.Prefetch, n.Path, true)
 		}
 	}
-	slices.Sort(out)
-	return slices.Compact(out)
+	return out
 }

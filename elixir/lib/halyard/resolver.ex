@@ -153,29 +153,31 @@ defmodule Halyard.Resolver do
 
   @doc """
   Returns the paths a client may fetch early (spec 10.3), from the offered
-  actions of the page and the nav entries of `shell`: sorted, without
-  duplicates.
+  actions of the page and the nav entries of `shell`: a map from path to its
+  highest level, `"intent"` or `"visible"`.
   """
-  @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: [String.t()]
+  @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: %{String.t() => String.t()}
   def prefetch_paths(%__MODULE__{} = r, shell \\ nil) do
     from_actions =
-      for %Action{prefetch: true, kind: "open", form: []} = a <- r.page.actions,
+      for %Action{prefetch: level, kind: "open", form: []} = a <- r.page.actions,
+          level in ["intent", "visible"],
           a.to != "",
           subject <- prefetch_subjects(r, a),
           {:ok, path} <- [fill(r, a, subject, "")] do
-        path
+        {path, level}
       end
 
     from_nav =
       case shell do
         nil -> []
-        s -> for n <- s.nav, n.prefetch, do: n.path
+        s -> for n <- s.nav, n.prefetch in ["intent", "visible"], do: {n.path, n.prefetch}
       end
 
-    (from_actions ++ from_nav)
-    |> Enum.filter(&Halyard.Nav.valid_path?/1)
-    |> Enum.uniq()
-    |> Enum.sort()
+    Enum.reduce(from_actions ++ from_nav, %{}, fn {path, level}, acc ->
+      if Halyard.Nav.valid_path?(path),
+        do: Map.update(acc, path, level, &if(level == "visible", do: level, else: &1)),
+        else: acc
+    end)
   end
 
   defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]

@@ -26,6 +26,7 @@ public struct HalyardApp: View {
     private let renderers: Renderers
     private let settings: (() -> Void)?
     private let start: String?
+    private let visiblePrefetch: Bool
     @State private var navigator = Navigator()
     @State private var shell: Shell?
     @State private var failed = false
@@ -42,13 +43,17 @@ public struct HalyardApp: View {
     ///   - token: Sent as a bearer token when it returns a value.
     ///   - settings: When set, the sidebar offers a settings button that calls it.
     ///   - start: The first screen instead of the shell's home, such as a restored path.
+    ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
+    ///     the server grants level `visible` (spec 10.3). iOS 18 and later.
     @MainActor
     public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
-        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil)
+        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil,
+        visiblePrefetch: Bool = false)
     {
         self.renderers = renderers
         self.settings = settings
         self.start = start
+        self.visiblePrefetch = visiblePrefetch
         let navigator = Navigator()
         navigator.accepts = { renderers.accepts($0) }
         navigator.rule = { renderers.regionStyle($0)?.rule }
@@ -59,13 +64,16 @@ public struct HalyardApp: View {
             allowInsecure: allowInsecure, token: token)
         let queue = client.map { SubmitQueue(client: $0) }
         _queue = State(initialValue: queue)
+        // Only iOS prefetches: a small screen on a slower network gains from it.
+        #if os(iOS)
         _prefetcher = State(initialValue: client.flatMap { c in queue.map { Prefetcher(queue: $0, client: c) } })
+        #endif
     }
 
     public var body: some View {
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
-                moves: moves, prefetcher: prefetcher)
+                moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch)
             NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
@@ -222,7 +230,7 @@ struct ShellNav: View {
 
     /// The path of item when it may be prefetched and is not the one shown.
     private func early(_ item: NavItem) -> String? {
-        item.prefetch == true && navigator.stack != [Screen(path: item.path)] ? item.path : nil
+        (item.prefetch == .intent || item.prefetch == .visible) && navigator.stack != [Screen(path: item.path)] ? item.path : nil
     }
 
     var body: some View {
@@ -234,11 +242,10 @@ struct ShellNav: View {
                             Text(verbatim: item.label)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
+                                .modifier(PrefetchIntent(path: { early(item) },
+                                    intent: { prefetcher?.prefetch($0) }, leave: { prefetcher?.cancel($0) }))
                         }
-                        .buttonStyle(PrefetchButtonStyle { if let p = early(item) { prefetcher?.prefetch(p) } })
-                        .onHover { over in
-                            if let p = early(item) { over ? prefetcher?.prefetch(p) : prefetcher?.cancel(p) }
-                        }
+                        .buttonStyle(.plain)
                         .listRowBackground(base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
                     }
                 } header: {

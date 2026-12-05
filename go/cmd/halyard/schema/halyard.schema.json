@@ -364,8 +364,11 @@
           "type": "string"
         },
         "prefetch": {
-          "description": "Kind open: the client may fetch the filled `to` early (10.3). Default false.",
-          "type": "boolean"
+          "description": "Kind open: how early the client may fetch the filled `to` (10.3). Absent or any other value: no prefetch.",
+          "examples": [
+            "intent",
+            "visible"
+          ]
         },
         "many": {
           "description": "A bulk action: may be submitted with subjects (6.8). Sent only when the caps hold many@1.",
@@ -984,8 +987,11 @@
                 "type": "string"
               },
               "prefetch": {
-                "description": "The client may fetch `path` early (10.3). Default false.",
-                "type": "boolean"
+                "description": "How early the client may fetch `path` (10.3). Absent or any other value: no prefetch.",
+                "examples": [
+                  "intent",
+                  "visible"
+                ]
               }
             }
           }

@@ -21,7 +21,7 @@ struct HalyardExampleApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HalyardApp(server: server, renderers: renderers)
+            HalyardApp(server: server, renderers: renderers, visiblePrefetch: true)
         }
     }
 }

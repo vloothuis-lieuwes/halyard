@@ -9,7 +9,7 @@ struct BlockRow: View {
 
     var body: some View {
         let actions = context.blockActions(block.id)
-        let primary = actions.first { $0.kind == "open" && !($0.to ?? "").isEmpty }
+        let primary = primaryOpen(actions)
         HStack(alignment: .top) {
             BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -24,6 +24,7 @@ struct BlockRow: View {
             }
         }
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
+        .modifier(VisibleRow(block: block.id))
         .contextMenu { ActionButtons(actions: actions, subject: block.id) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
         .selectionDisabled(!context.canSelect(block.id))
@@ -264,34 +265,7 @@ public func actionGroups(_ actions: [Action]) -> [ActionGroup] {
     return out
 }
 
-/// Reports intent to open a path, for a prefetch (spec 10.3): a touch down,
-/// or a pointer that rests on the view.
-struct PrefetchIntent: ViewModifier {
-    let path: () -> String?
-    let intent: (String) -> Void
-    var leave: (String) -> Void = { _ in }
-
-    func body(content: Content) -> some View {
-        content
-            // Never performs: it only reports the press, and the tap still works.
-            .onLongPressGesture(minimumDuration: 3600, perform: {}, onPressingChanged: { down in
-                if down, let p = path() { intent(p) }
-            })
-            .onHover { over in
-                if let p = path() { over ? intent(p) : leave(p) }
-            }
-    }
-}
-
-/// A plain button that reports the press, for a prefetch.
-struct PrefetchButtonStyle: ButtonStyle {
-    let pressed: () -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.5 : 1)
-            .onChange(of: configuration.isPressed) { _, down in
-                if down { pressed() }
-            }
-    }
+/// The action a tap on a block row runs.
+func primaryOpen(_ actions: [Action]) -> Action? {
+    actions.first { $0.kind == "open" && !($0.to ?? "").isEmpty }
 }

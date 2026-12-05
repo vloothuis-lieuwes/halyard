@@ -107,11 +107,15 @@ public struct Resolver: Sendable {
     }
 
     /// The paths a client may fetch early (spec 10.3), from the offered
-    /// actions of the page and the shell's nav entries: sorted, without
-    /// duplicates.
-    public func prefetchPaths(_ shell: Shell? = nil) -> [String] {
-        var out: Set<String> = []
-        for a in actions where a.prefetch == true && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty {
+    /// actions of the page and the shell's nav entries, each with its highest
+    /// level.
+    public func prefetchPaths(_ shell: Shell? = nil) -> [String: PrefetchLevel] {
+        var out: [String: PrefetchLevel] = [:]
+        func add(_ path: String, _ level: PrefetchLevel?) {
+            guard let level, level.rank > (out[path]?.rank ?? 0), validPath(path) else { return }
+            out[path] = level
+        }
+        for a in actions where (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty {
             let subjects: [ID] = switch a.scope.level {
             case "page": [page.subject ?? ""]
             case "markup": markup.values.filter { matches(a.scope.target, markup: $0) }.map(\.id)
@@ -119,11 +123,11 @@ public struct Resolver: Sendable {
             default: []
             }
             for s in subjects {
-                if let path = fill(a, subject: s), validPath(path) { out.insert(path) }
+                if let path = fill(a, subject: s) { add(path, a.prefetch) }
             }
         }
-        for item in shell?.nav ?? [] where item.prefetch == true && validPath(item.path) { out.insert(item.path) }
-        return out.sorted()
+        for item in shell?.nav ?? [] { add(item.path, item.prefetch) }
+        return out
     }
 
     public func pageActions() -> [Action] {
