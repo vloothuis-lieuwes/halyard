@@ -332,12 +332,16 @@ func (m *model) refresh(pv *pageView) {
 				walk(c, depth)
 				continue
 			}
-			pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
-			walk(c, min(depth+1, maxDepth))
+			inner := depth
+			if !pv.repeatsTitle(c.Markup) {
+				pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
+				inner = min(depth+1, maxDepth)
+			}
+			walk(c, inner)
 			if halyard.IsForm(c.Markup) {
 				// Form actions come after the form's last block (spec 6.5).
 				for _, a := range pv.formActions(c.Markup.ID) {
-					pv.rows = append(pv.rows, row{action: a, form: c.Markup.ID, depth: min(depth+1, maxDepth)})
+					pv.rows = append(pv.rows, row{action: a, form: c.Markup.ID, depth: inner})
 				}
 			}
 		}
@@ -671,6 +675,16 @@ func (pv *pageView) selected() (row, bool) {
 		return row{}, false
 	}
 	return pv.rows[pv.sel], true
+}
+
+// repeatsTitle reports whether form markup mk only repeats the page title
+// (trimmed, exact text) and has no actions of its own besides form
+// actions, as on a task page that holds one form (spec 6.5). The header
+// line already shows the title, so the form gets no header row.
+func (pv *pageView) repeatsTitle(mk *halyard.Markup) bool {
+	label := strings.TrimSpace(mk.Label)
+	return halyard.IsForm(mk) && label != "" && label == strings.TrimSpace(pv.page.Title) &&
+		len(pv.actionsOf(row{markup: mk})) == 0
 }
 
 // actionsOf returns the actions of the selected row. A form's actions are

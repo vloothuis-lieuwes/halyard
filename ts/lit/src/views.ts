@@ -349,14 +349,34 @@ function dropHandlers(ctx: PageContext, id: string): { over: (e: DragEvent) => v
   };
 }
 
-/** The header of a markup entry: the registered view, or its label, with its actions. */
-function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResult {
+/**
+ * Whether the label of form markup m repeats the page title (trimmed, exact
+ * text), as on a task page that holds one form (spec 6.5). The client then
+ * leaves out the label heading; the form element keeps the label as its
+ * accessible name.
+ */
+function repeatsTitle(ctx: PageContext, m: Markup): boolean {
+  const label = m.label?.trim() ?? "";
+  return label !== "" && label === (ctx.session.page?.title ?? "").trim() && isOuterForm(ctx, m);
+}
+
+/**
+ * The header of a markup entry: the registered view, or its label, with its
+ * actions. A form whose label repeats the page title draws no label, only
+ * its other actions.
+ */
+function markupHeader(ctx: PageContext, m: Markup, level: number): View {
   const r = ctx.renderers;
   const name = m.kind;
+  const actions = ctx.markupActions(m.id).filter((a) => !ctx.resolver?.isFormAction(a, m.id));
   let v: View | null = null;
   if (r.draws("markup", name)) {
     try {
-      v = r.views.markup.get(name)!(m, hostFor(ctx)) ?? t(m.label || m.id);
+      v = r.views.markup.get(name)!(m, hostFor(ctx));
+      if (v == null && repeatsTitle(ctx, m)) {
+        return actions.length ? html`<div class="hy-markup-header"><div class="hy-content"></div>${actionMenu(ctx, actions, m.id)}</div>` : nothing;
+      }
+      v ??= t(m.label || m.id);
     } catch (e) {
       console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
@@ -364,7 +384,7 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResul
   v ??= unsupported(m.label || m.id, m.kind);
   return html`<div class="hy-markup-header" role="heading" aria-level=${Math.min(level + 2, 6)}>
     <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor)}</div>
-    ${actionMenu(ctx, ctx.markupActions(m.id).filter((a) => !ctx.resolver?.isFormAction(a, m.id)), m.id)}
+    ${actionMenu(ctx, actions, m.id)}
   </div>`;
 }
 

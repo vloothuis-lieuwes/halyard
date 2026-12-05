@@ -189,3 +189,26 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(s?.target == "done")
     #expect(s?.subjects == ["A"])
 }
+
+@MainActor @Test func aFormLabelThatRepeatsThePageTitleGetsNoHeader() async throws {
+    var p = board()
+    p.title = "Find"
+    let (c, _) = try await context(StubClient(p))
+    let form = try #require(p.markup?.first { $0.id == "find" })
+    #expect(c.repeatsTitle(form))
+    var spaced = form
+    spaced.label = " Find "
+    #expect(c.repeatsTitle(spaced))
+    var other = form
+    other.label = "Search"
+    #expect(!c.repeatsTitle(other))
+    let section = try #require(p.markup?.first { $0.id == "todo" })
+    var titled = section
+    titled.label = "Find"
+    #expect(!c.repeatsTitle(titled))
+
+    // A form with an action of its own keeps its header for the menu.
+    p.actions?.append(Action(id: "close", kind: "dismiss", label: "Close", scope: Scope(level: "markup", target: .string("find"))))
+    let (d, _) = try await context(StubClient(p))
+    #expect(!d.repeatsTitle(form))
+}
