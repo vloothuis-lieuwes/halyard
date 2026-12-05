@@ -164,6 +164,7 @@ defmodule Halyard.Resolver do
     marked =
       r.page.actions
       |> Stream.filter(&prefetch_marked?/1)
+      |> Stream.filter(&(byte_size(&1.to) <= Halyard.Query.max_path()))
       |> Enum.take(@max_prefetch_actions)
 
     from_actions =
