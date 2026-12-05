@@ -126,7 +126,6 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     let session = PageSession(client: client, path: "/board")
     try await session.load()
     let c = PageContext(session: session, renderers: Renderers(), hooks: ScreenHooks(navigate: { n, _ in navs.append(n) }))
-    PageContext.needsInputRun = 0
     c.perform(try action(c, "move"), subject: "A", target: "done")
     try await Task.sleep(for: .milliseconds(50))
     #expect(navs == [Nav(to: "/why", intent: "task")])
