@@ -317,7 +317,7 @@ The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
+| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
 | `submit` | `form`, `submitLabel`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
@@ -334,6 +334,7 @@ The other members belong to kinds:
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `until` | The path to go back to (10.1). |
 | `region` | The `id` of a region to open `to` in (10.2.3). |
+| `prefetch` | `intent` or `visible`: the client MAY fetch the filled `to` before the user chooses the action (10.3). |
 
 A client ignores a member that does not belong to the action's kind. A
 library's strict check (`manifest.md` 4.4) reports it to developers. So
@@ -1162,7 +1163,9 @@ user, like every frame (section 15).
 
 The shell is what a client loads first. `nav` entries are in display order;
 `group` is a heading. The shell MAY carry `regions`, the regions of
-screens whose page declares none (10.2).
+screens whose page declares none (10.2). A `nav` entry MAY carry
+`prefetch`, `intent` or `visible`, to let the client fetch its `path` early
+(10.3).
 
 ### 10.1 Navigation
 
@@ -1179,7 +1182,8 @@ request hold `nav@1`. Without it, the server falls back:
 - An action of kind `dismiss` becomes an action of kind `open` whose `to`
   is the action's `to`, else its `until`. Without either, the action is
   left out.
-- `intent`, `dismiss` and `until` are then removed.
+- `intent`, `dismiss` and `until` are then removed, and `prefetch` is
+  removed from an action that was of kind `dismiss`.
 
 **The stack.** A client keeps a stack of screens per window and server,
 oldest first. The last entry is the current screen. An entry has a `path`,
@@ -1398,6 +1402,103 @@ client removes it from the region stack. The screen and the other regions
 stay. When it was the region's `path`, the region stays empty until the
 regions of the screen change.
 
+### 10.3 Prefetch
+
+The server says which navigation may be fetched early. The client decides
+whether and when to do so. The default is not to.
+
+**Levels.** The member `prefetch` has one of two values:
+
+- `intent`: the client MAY fetch the path when the user shows intent to
+  choose it.
+- `visible`: the client MAY also fetch it because the item is on screen. A
+  server grants this only where building the page is cheap and the user is
+  likely to open it.
+
+Absent, or any other value or type, means no prefetch. It never makes the
+page invalid.
+
+**Permission.** A path may be prefetched when a `nav` entry of the shell, or
+at least one offered action (6.3, 6.6) on a subject of the page, gives
+exactly that string and has a level. The highest level wins: `visible`, then
+`intent`. An action without a level does not veto. On actions the member
+counts only for kind `open` with an empty or absent `form`, and never for
+scope level `gesture`. A client ignores it elsewhere. A path that breaks the
+path rules of 10.1 never counts. To allow it for some blocks only, a server
+targets the action with a selector (6.2).
+
+Only the first 16 actions of the page, in page order, that have a level,
+kind `open`, no form and a scope level other than `gesture` count. The rest
+are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
+nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
+its subjects in the order of `blocks` or `markup`. Later subjects get none.
+So actions give at most 1000 paths of at most 2048 bytes, and `nav` entries
+add their own.
+
+**Request.** A prefetch is a page request with `prefetch=intent` or
+`prefetch=visible` in the query. The server MUST authorize it and build the
+page exactly as without it. It MAY use the marker for logs, metrics and
+priority. It MAY refuse a prefetch with 429 or 503 before it builds the
+page. It SHOULD count prefetches against a separate, smaller rate limit than
+other requests, and SHOULD NOT extend a session because of one. The marker
+is a hint from the client and grants nothing. A client does not open a
+stream for a prefetched page.
+
+**Prefetching.**
+
+- A client MAY ignore `prefetch`.
+- Intent is a hover, keyboard focus or a press. A touch press counts only
+  after 100 ms without scrolling, and its request is cancelled when a scroll
+  starts.
+- A client limits requests in flight. Leaving cancels only a request that
+  intent started or took over. Intent on a `visible` request in flight takes
+  it over.
+- Opening a path whose request is in flight does not cancel it. The client
+  uses its answer as a held page and then fetches as below. If the request
+  fails or is dropped, the client fetches at once.
+- A client follows a path only under the path rules of 10.1.
+- A failed prefetch shows nothing. After 429 or 503 the client stops
+  prefetching for a while, following `Retry-After`. After a 429 or 503 to a
+  `visible` request it need only stop `visible` ones.
+
+**Visible items.** A client MAY ignore `visible` and treat it as `intent`.
+One that fetches because items are on screen:
+
+- SHOULD do so only when the app or user switched it on, and not in the
+  background, while the shown page is held, or on a metered, low-data or
+  battery-saving state it can tell.
+- MUST count only the primary `open` action of a block in the screen's own
+  page. Shell `nav`, menus and region pages do not count.
+- MUST fetch at most 3 distinct paths per screen-stack entry, each once,
+  without retry. Going back, a frame, a drop or a reconnect does not restore
+  this. Paths fetched through intent do not use it.
+- SHOULD wait until scrolling has rested for 300 ms, and take blocks at
+  least half in view, in page order, one request at a time and after
+  requests for intent.
+
+**Holding the answer.**
+
+- In memory only, for the same path and caps, for at most 30 seconds from
+  when the request was sent.
+- The client drops held pages and cancels requests in flight, discarding
+  late answers: when a submit is sent and again at its outcome; on a
+  `reload` or `gone` frame; on a user refresh; on a 401; and when the
+  credentials or server change.
+
+**Opening a held page.**
+
+1. The client may show it. It offers no actions on it.
+2. It fetches the page, with a time limit. A timeout counts as a failure.
+   Input meanwhile acts on the item the user saw, or is ignored.
+3. It then opens the stream with the fetched `position`. The fetch and the
+   stream do not run together, so an older answer cannot replace a newer
+   frame.
+
+A client never sends the held page's `position`, in a stream request or a
+submit, and applies no frame to it. When the fetch answers 401, 403, 404 or
+410, the client removes the held page. On any other failure it marks the
+page as not up to date, offers no actions and offers a retry.
+
 ## 11. HTTP binding
 
 A Halyard server has a base URL. All bodies are `application/json` UTF-8.
@@ -1407,7 +1508,7 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | `GET {base}/shell?caps=<caps>` | Shell |
 | `GET {base}/catalog` | Catalog (18.1) |
 | `GET {base}/manifests` | `{"manifests": [...]}`: every manifest the server uses, the baseline first |
-| `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
+| `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem. With `prefetch=intent` or `prefetch=visible`, a prefetch (10.3) |
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
 | `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
 | `POST {base}/upload` with `multipart/form-data` | 200 with `{"id": "..."}` (11.1) |
@@ -1628,7 +1729,9 @@ inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends a
 region only to clients whose caps hold its type, and `many` and `file`
 inputs only to clients whose caps hold `many@1` and `upload@1`. A 2.0
 client sees a `relation` input as `text`, ignores `regions` and opens the
-`to` of an action with `region` as a screen.
+`to` of an action with `region` as a screen. Core 2.1 also adds prefetch
+(10.3): the `prefetch` member and request marker. Other clients
+ignore the member.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
@@ -1757,6 +1860,18 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   streams of region pages it does not show (10.2.4), and a screen has at
   most 32 regions, so a page cannot make the client hold many connections.
   Servers SHOULD serve Halyard over HTTP/2 (section 11).
+- Prefetch (10.3) is off unless the server allows it, and the marker is no
+  access control: authorization applies to every page request. A held page
+  may be up to 30 seconds old when opened, so content may be seen after
+  access was withdrawn, until the fetch on open answers. When that fetch
+  fails other than with 401, 403, 404 or 410, the page may stay on screen,
+  marked as not up to date, with no time limit. It is kept in memory only and
+  dropped on a change of credentials. Access records may show views that
+  never happened; the marker tells them apart. A prefetch tells the server
+  what the user pointed at, and at level `visible` where the user stopped
+  scrolling. A server that extends sessions on prefetches, or
+  a client that omits the marker, lets hover keep an idle session alive. The
+  core requires no rate limit, so the load of a hostile client remains.
 - Markdown in a `longtext` value is text. A client renders it without raw
   HTML.
 - A `match` (4.5) is built only from data the user may read on that page,

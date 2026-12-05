@@ -3,6 +3,17 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Prefetch (core 10.3): `prefetch`, `intent` or `visible`, on actions of
+  kind `open` and on shell `nav` entries, and page requests marked
+  `prefetch=<level>`. Of the clients only SwiftUI on iOS prefetches: on a
+  press (iOS 18), a pointer hover, and, when the app passes
+  `visiblePrefetch: true`, for rows on screen (iOS 18). The web client and
+  TUI fetch as usual. Go servers read the marker with `server.Prefetch`,
+  Elixir with `Halyard.Plug.prefetch/1`.
+  Resolvers read only the first 16 marked actions of a page.
+- Operators: no server library rate-limits prefetches, counts them
+  separately or stops them from extending a session. Do this yourself, in the
+  application or its proxy.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
 - Form actions may provide `submitLabel` for the form's submit button,

@@ -83,6 +83,17 @@ type Options struct {
 
 type requestKey struct{}
 
+type prefetchKey struct{}
+
+// Prefetch returns the level of the prefetch the page is being built for
+// (spec 10.3), or "" when the request is not a prefetch. It is a hint from
+// the client for logs, metrics, priority and not extending a session. It
+// grants nothing: authorize and build the page as without it.
+func Prefetch(ctx context.Context) halyard.PrefetchLevel {
+	v, _ := ctx.Value(prefetchKey{}).(halyard.PrefetchLevel)
+	return v
+}
+
 // Authorization returns the Authorization header of the request being
 // served, so a provider can forward the user's token.
 func Authorization(ctx context.Context) string {
@@ -256,7 +267,11 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.build(r.Context(), path, caps)
+	ctx := r.Context()
+	if l := halyard.PrefetchLevel(r.URL.Query().Get("prefetch")); l == halyard.PrefetchIntent || l == halyard.PrefetchVisible {
+		ctx = context.WithValue(ctx, prefetchKey{}, l)
+	}
+	p, err := h.build(ctx, path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return

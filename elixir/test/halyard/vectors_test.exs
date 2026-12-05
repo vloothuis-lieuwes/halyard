@@ -73,6 +73,16 @@ defmodule Halyard.VectorsTest do
     Enum.map(acts, & &1.id)
   end
 
+  defp run(%{"op" => "prefetch_paths"} = c) do
+    shell =
+      if c["shell"] do
+        {:ok, s} = Halyard.Shell.from_map(c["shell"])
+        s
+      end
+
+    Resolver.prefetch_paths(resolver(c), shell)
+  end
+
   defp run(%{"op" => "select_key"} = c) do
     case Halyard.Bulk.select_key(resolver(c), c["id"]) do
       {:ok, key} -> key

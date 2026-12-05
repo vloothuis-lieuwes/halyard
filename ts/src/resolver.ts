@@ -2,7 +2,8 @@ import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
 import { canonical, parseTypeName } from "./typename.js";
 import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
-import type { Action, Block, Class, Markup, Page, Target } from "./types.js";
+import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
+import { validPath } from "./nav.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
 const encoder = new TextEncoder();
@@ -129,6 +130,53 @@ export class Resolver {
     return filled !== null && (!isQueryForm(a) || queryOK(a, filled));
   }
 
+  /**
+   * The paths a client may fetch early (spec 10.3), from the offered actions
+   * of the page and the shell's nav entries, each with its highest level. Only the first 16 actions that can count are
+   * read, and no path or `to` over MAX_PATH bytes, which bounds the result.
+   */
+  prefetchPaths(shell?: Shell | null): Record<string, PrefetchLevel> {
+    const out = new Map<string, PrefetchLevel>();
+    const add = (path: string | null, level: unknown): void => {
+      if (path === null || encoder.encode(path).length > MAX_PATH || !validPath(path)) return;
+      if (level === "visible" || (level === "intent" && !out.has(path))) out.set(path, level);
+    };
+    const marked = this.actions.filter(
+      (a) =>
+        (a.prefetch === "intent" || a.prefetch === "visible") &&
+        a.kind === "open" &&
+        !!a.to &&
+        !a.form?.length &&
+        encoder.encode(a.to).length <= MAX_PATH &&
+        ["page", "markup", "block", "field"].includes(a.scope.level),
+    );
+    // At most 1000 paths are filled, subjects taken in page order.
+    let fills = 0;
+    const fill = (to: string, id: string, level: unknown): void => {
+      if (fills < 1000) {
+        fills++;
+        add(this.fillPath(to, id, "", MAX_PATH), level);
+      }
+    };
+    for (const a of marked.slice(0, 16)) {
+      const { level, target } = a.scope;
+      if (level === "page") fill(a.to!, this.page.subject ?? "", a.prefetch);
+      else if (level === "markup") {
+        for (const { id } of this.page.markup ?? []) {
+          const m = this.markup.get(id);
+          if (m && this.matchMarkup(target, m)) fill(a.to!, id, a.prefetch);
+        }
+      } else if (level === "block" || level === "field") {
+        for (const { id } of this.page.blocks) {
+          const b = this.blocks.get(id);
+          if (b && this.matchBlock(target, b)) fill(a.to!, id, a.prefetch);
+        }
+      }
+    }
+    for (const n of shell?.nav ?? []) add(n.path, n.prefetch);
+    return Object.fromEntries(out);
+  }
+
   /** Returns the page-level actions. */
   pageActions(): Action[] {
     return this.actions.filter((a) => a.scope.level === "page" && this.usable(a, this.page.subject ?? "", ""));
@@ -222,8 +270,10 @@ export class Resolver {
     return this.fillPath(a.until ?? "", subject, target);
   }
 
-  private fillPath(tmpl: string, subject: string, target: string): string | null {
+  private fillPath(tmpl: string, subject: string, target: string, max = Infinity): string | null {
     let ok = true;
+    // Gives up once the values alone pass max, so a long value is not copied again and again.
+    let used = 0;
     const out = tmpl.replace(PLACEHOLDER, (_m, name: string) => {
       let v = "";
       if (name === "id") v = subject;
@@ -231,7 +281,9 @@ export class Resolver {
       else if (name === "target") v = target;
       else if (name.length > 6 && name.startsWith("props.")) v = this.subjectProp(subject, name.slice(6));
       if (v === "" || v === "." || v === "..") ok = false;
-      return escape(v);
+      used += v.length;
+      if (used > max) ok = false;
+      return used > max ? "" : escape(v);
     });
     return ok ? out : null;
   }

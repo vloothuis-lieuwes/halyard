@@ -153,6 +153,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var until: String?
     /// Kind `open`: the id of a region to open `to` in (spec 10.2.3).
     public var region: String?
+    /// Kind `open`: the client may fetch the filled `to` early (spec 10.3). Absent: no prefetch.
+    public var prefetch: PrefetchLevel?
     /// The member libraries v0.1 read instead of `kind`. Servers v0.2 still
     /// write it on actions of kind `submit` (spec 6.1). Kept as read, never used.
     public var submit: Bool?
@@ -167,6 +169,27 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
         self.scope = scope
         self.to = to
     }
+}
+
+/// How early a client may fetch a path (spec 10.3). Any value other than
+/// `intent` and `visible` means no prefetch; reading one never fails.
+public struct PrefetchLevel: RawRepresentable, Codable, Hashable, Sendable {
+    public static let intent = PrefetchLevel(rawValue: "intent")
+    public static let visible = PrefetchLevel(rawValue: "visible")
+    public var rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public init(from decoder: any Decoder) throws {
+        rawValue = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
+
+    var rank: Int { self == .visible ? 2 : self == .intent ? 1 : 0 }
 }
 
 /// One form input (spec 6.5).
@@ -364,6 +387,8 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var label: String
     public var path: String
     public var group: String?
+    /// The client may fetch `path` early (spec 10.3). Absent: no prefetch.
+    public var prefetch: PrefetchLevel?
 }
 
 /// The label, or the id when the label is empty.

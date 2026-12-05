@@ -135,6 +135,21 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    @doc """
+    Returns the level of a prefetch, `"intent"` or `"visible"`: a page
+    request with `prefetch=` in its query (spec 10.3). Nil otherwise. It is a
+    hint from the client for logs, metrics, priority and not extending a
+    session. It grants nothing: authorize and build the page as without it.
+    """
+    @spec prefetch(Plug.Conn.t()) :: String.t() | nil
+    def prefetch(%Plug.Conn{path_info: path_info} = conn) do
+      params = String.split(conn.query_string, "&")
+
+      if List.last(path_info) == "page" do
+        Enum.find(["intent", "visible"], &(("prefetch=" <> &1) in params))
+      end
+    end
+
     @doc "Returns the `Authorization` header of the request, or an empty string."
     @spec authorization(Plug.Conn.t()) :: String.t()
     def authorization(conn) do

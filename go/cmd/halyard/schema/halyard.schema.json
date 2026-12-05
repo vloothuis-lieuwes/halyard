@@ -363,6 +363,13 @@
           "description": "Kind open: the id of a region to open `to` in (10.2.3).",
           "type": "string"
         },
+        "prefetch": {
+          "description": "Kind open: how early the client may fetch the filled `to` (10.3). Absent or any other value: no prefetch.",
+          "examples": [
+            "intent",
+            "visible"
+          ]
+        },
         "many": {
           "description": "A bulk action: may be submitted with subjects (6.8). Sent only when the caps hold many@1.",
           "type": "boolean"
@@ -978,6 +985,13 @@
               },
               "group": {
                 "type": "string"
+              },
+              "prefetch": {
+                "description": "How early the client may fetch `path` (10.3). Absent or any other value: no prefetch.",
+                "examples": [
+                  "intent",
+                  "visible"
+                ]
               }
             }
           }

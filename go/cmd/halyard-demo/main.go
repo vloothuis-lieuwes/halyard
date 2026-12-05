@@ -196,7 +196,7 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 		}
 	}
 	p.Actions = []halyard.Action{
-		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Prefetch: halyard.PrefetchVisible, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": "section"}}}},
