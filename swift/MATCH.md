@@ -156,7 +156,7 @@ write path below.
   key, compared byte for byte. Keys on screens with other paths therefore do
   not pair. The navigator records which item opened each screen; back and
   swipe back reverse the zoom. A page that is gone or forbidden loses its
-  record, so it does not zoom back. Side pages are not sources. Before
+  record, so it does not zoom back. Region pages are not sources. Before
   iOS 18, and on macOS, the push is the usual one. The zoom grows the row
   into the whole page; it does not move it into the matching item.
 - HalyardUI, within a page: rows inside markup keep their identity across

@@ -65,14 +65,15 @@ is the source tree of the baseline vocabulary (core section 17), and
 | `lenses` | no | Type name to lens. |
 | `decorations` | no | Type name to decoration (core section 20). |
 | `actions` | no | Type name to action kind (core 6.1.3). |
+| `regions` | no | Type name to region type (core 10.2). |
 
 ### 2.2 Types
 
-The keys of `blocks`, `markup`, `links`, `lenses`, `decorations` and
-`actions` are type names in canonical form, such as `card@1` (core 2.1). A
-name MUST appear once in a manifest, across all six maps. The name part of
+The keys of `blocks`, `markup`, `links`, `lenses`, `decorations`,
+`actions` and `regions` are type names in canonical form, such as `card@1`
+(core 2.1). A name MUST appear once in a manifest, across all seven maps. The name part of
 a type name MUST NOT be a core action kind (`open`, `submit`, `dismiss`)
-or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
+or a reserved cap name (`edit`, `nav`, `many`, `upload`).
 
 | Member | Meaning |
 |---|---|
@@ -81,13 +82,19 @@ or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
 | `reserved` | Member names that were removed. They MUST NOT be used again. |
 | `blocks`, `markup`, `links` | Lenses only. The type names the lens draws. Advisory: a client sets caps per type, and every lens draws the baseline too. |
 | `appliesTo` | Decorations only. The items the decoration applies to (2.2.1). |
-| `fallback` | Block types, markup kinds and link kinds only. How the type becomes an older type (section 6). |
+| `fallback` | Block types, markup kinds, link kinds and region types only. How the type becomes an older type (section 6). |
 
 A lens's `props` are the page's `props` (core section 2). A decoration's
 `props` are the `props` of each entry in `decor` (core section 20.1). An
 action kind's `props` are the `props` of each action of that kind (core
 6.1.3). The `doc` of an action kind MUST say what the kind does and what
 data, if any, leaves the client.
+
+A region type's `props` are the `props` of each region entry of that type
+(core 10.2.1). Its `doc` MUST say what the region is for and where it goes
+on a wide screen, what it becomes on a small screen, how it draws its
+region stack, and whether navigation from it pushes onto the screen stack
+or resets it (core 10.2.5).
 
 #### 2.2.1 appliesTo
 
@@ -345,7 +352,8 @@ Clients ignore `fallback`. It never appears on the wire.
 
 Rules:
 
-- Only block types, markup kinds and link kinds have a `fallback`.
+- Only block types, markup kinds, link kinds and region types have a
+  `fallback`.
 - The list MUST NOT be empty, MUST NOT have more than 8 entries, and MUST
   NOT name a target twice. No entry names the type itself.
 - `to` MUST be a type of the same set (section 3) and of the same kind.
@@ -360,7 +368,8 @@ An expression gives one JSON value, or nothing. Its input is
 
 - `label` is the item's effective label: its `label`, or when that is
   absent or empty, the id for a block or markup entry and the name part of
-  the kind for a link (core 3, 4, 5).
+  the kind for a link (core 3, 4, 5). A region entry has no label; its
+  effective label is its `id`, and a fallback cannot change it.
 - `props` is the item's props decoded against its type (section 4).
 
 An expression is an object with exactly one of these members:
@@ -424,6 +433,10 @@ applications per item; a step that two candidates share counts each time. When n
 item becomes the **last resort**: `entry@1`, `section@1` or `related@1`
 for its kind, with its effective label and no props.
 
+A region entry has no last resort. When no candidate succeeds, the server
+removes it (core 10.2.2). It logs this only when a candidate failed, not
+when the type has no route.
+
 When no candidate succeeds, the server logs the item id, the step where
 it stopped and a reason, never values. With strict checking (4.4) this is an
 error.
@@ -435,8 +448,9 @@ targets first, so the client gets the highest version in its caps.
 
 A fallback replaces an item's type or kind, `label` and `props`. It keeps
 every other member: `id`, `class`, `v`, `parent`, `start`, `end`, `at`,
-`axis`, `from` and `to`. A decoration that does not apply to the new type
-is left out (core 20.2). A fallback never adds, removes or moves an item.
+`axis`, `from` and `to`, and a region entry's `path`. A decoration that does not apply to the new type
+is left out (core 20.2). A fallback never adds, removes or moves an item,
+except a region entry with no route (6.4).
 
 Then, for each action whose `target` is a selector (core 6.2), and for
 each of its members `type` (over blocks) and `kind` (over markup) with
@@ -474,7 +488,8 @@ as a provider does.
 ### 6.7 Where it applies
 
 A server applies the fallback to every page a provider returns, before
-strict checking and diffing, and to a page frame in an outcome. It drops
+strict checking and diffing, to the shell's `regions`, and to a page frame
+in an outcome. It drops
 a patch or edit frame of an outcome that holds an item of a type that is
 not renderable, in `blocks`, `markup` or edit `ops`. A stored outcome
 then gets the page after the submit.

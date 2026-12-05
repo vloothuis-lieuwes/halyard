@@ -23,12 +23,12 @@ type sideProvider struct {
 }
 
 func (sideProvider) Shell(context.Context) (*halyard.Shell, error) {
-	return &halyard.Shell{Halyard: "2.1", Title: "App", Side: "/_side"}, nil
+	return &halyard.Shell{Halyard: "2.1", Title: "App", Regions: []halyard.Region{{ID: "nav", Type: "panel@1", Path: "/_side"}}}, nil
 }
 
 func (sideProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
 	block := halyard.Scope{Level: halyard.LevelBlock}
-	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Side: "/s/x/_side",
+	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Regions: []halyard.Region{{ID: "nav", Type: "panel@1", Path: "/s/x/_side"}},
 		Blocks:  []halyard.Block{{ID: "A", Type: "entry@1", Class: "c"}},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach"}}},
 		Actions: []halyard.Action{
@@ -69,16 +69,23 @@ func serve(t *testing.T, p Provider, o Options, req *http.Request) *httptest.Res
 	return w
 }
 
-func TestShellSideNeedsCap(t *testing.T) {
+func regionPath(rs []halyard.Region) string {
+	if len(rs) == 0 {
+		return ""
+	}
+	return rs[0].Path
+}
+
+func TestShellRegionsNeedCap(t *testing.T) {
 	p := sideProvider{}
-	for caps, want := range map[string]string{"": "", "?caps=side@1": "/_side", "?caps=nav@1": ""} {
+	for caps, want := range map[string]string{"": "", "?caps=panel@1": "/_side", "?caps=nav@1": ""} {
 		w := serve(t, p, Options{}, httptest.NewRequest("GET", "/shell"+caps, nil))
 		var s halyard.Shell
 		if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil || w.Code != 200 {
 			t.Fatalf("%q: %d %s", caps, w.Code, w.Body)
 		}
-		if s.Side != want {
-			t.Errorf("%q: side %q, want %q", caps, s.Side, want)
+		if regionPath(s.Regions) != want {
+			t.Errorf("%q: regions %v, want %q", caps, s.Regions, want)
 		}
 	}
 	if w := serve(t, p, Options{}, httptest.NewRequest("GET", "/shell?caps=Bad!", nil)); w.Code != 400 {
@@ -92,11 +99,11 @@ func TestPageFallbackForCaps(t *testing.T) {
 		side    string
 		actions int
 	}{
-		"":                             {"", 1},
-		"?caps=side@1":                 {"/s/x/_side", 1},
-		"?caps=many@1":                 {"", 1},
-		"?caps=side@1,many@1,upload@1": {"/s/x/_side", 2},
-		"?caps=upload@1":               {"", 2},
+		"":                              {"", 1},
+		"?caps=panel@1":                 {"/s/x/_side", 1},
+		"?caps=many@1":                  {"", 1},
+		"?caps=panel@1,many@1,upload@1": {"/s/x/_side", 2},
+		"?caps=upload@1":                {"", 2},
 	}
 	for caps, want := range cases {
 		w := serve(t, p, Options{}, httptest.NewRequest("GET", "/page?path=/x"+strings.ReplaceAll(caps, "?", "&"), nil))
@@ -104,8 +111,8 @@ func TestPageFallbackForCaps(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &pg); err != nil || w.Code != 200 {
 			t.Fatalf("%q: %d %s", caps, w.Code, w.Body)
 		}
-		if pg.Side != want.side || len(pg.Actions) != want.actions {
-			t.Errorf("%q: side %q, %d actions; want %q, %d", caps, pg.Side, len(pg.Actions), want.side, want.actions)
+		if regionPath(pg.Regions) != want.side || len(pg.Actions) != want.actions {
+			t.Errorf("%q: regions %v, %d actions; want %q, %d", caps, pg.Regions, len(pg.Actions), want.side, want.actions)
 		}
 	}
 }
@@ -118,7 +125,7 @@ func TestSubmitFrameFallback(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if out.Frame == nil || out.Frame.Page == nil || out.Frame.Page.Side != "" || len(out.Frame.Page.Actions) != 1 || out.Frame.Page.Actions[0].Many {
+	if out.Frame == nil || out.Frame.Page == nil || len(out.Frame.Page.Regions) != 0 || len(out.Frame.Page.Actions) != 1 || out.Frame.Page.Actions[0].Many {
 		t.Errorf("frame not reduced for the caps: %s", w.Body)
 	}
 }

@@ -78,7 +78,7 @@ export class HalyardClient {
     return (await res.json()) as T;
   }
 
-  /** Fetches the shell. The caps decide whether it carries `side` (spec 10.2). */
+  /** Fetches the shell. The caps decide which `regions` it carries (spec 10.2.2). */
   shell(signal?: AbortSignal): Promise<Shell> {
     const q = this.query({}).toString();
     return this.json(q ? `/shell?${q}` : "/shell", { headers: this.headers("application/json"), signal: signal ?? null });

@@ -4,10 +4,13 @@ import Testing
 @testable import Halyard
 @testable import HalyardUI
 
-@MainActor private func started(side: String? = "/_side") -> Navigator {
+private let shellRegions = [Region(id: "nav", type: "sidebar@1", path: "/_side"), Region(id: "detail", type: "inspector@1")]
+
+@MainActor private func started(regions: [Region]? = shellRegions) -> Navigator {
     let n = Navigator()
+    n.rule = { $0 == "inspector@1" ? regionPush : nil }
     var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
-    shell.side = side
+    shell.regions = regions
     n.start(shell)
     return n
 }
@@ -42,24 +45,71 @@ import Testing
     #expect(n.stack == [Screen(path: "/other")])
 }
 
-@MainActor @Test func theSidePageFollowsTheTopScreen() {
+@MainActor @Test func regionsFollowTheTopScreen() {
     let n = started()
-    #expect(n.side == "/_side")
+    #expect(n.regions.map(\.id) == ["nav", "detail"])
+    #expect(n.openRegion("detail", "/e/1", from: nil))
     var p = Page(path: "/home", title: "H", position: "1")
-    p.side = "/s/x/_side"
+    p.regions = [Region(id: "nav", type: "sidebar@1", path: "/s/x/_side"), Region(id: "detail", type: "inspector@1")]
     n.shown(p, at: 0)
-    #expect(n.side == "/s/x/_side")
-    // A screen underneath does not choose the side page.
+    // Same id, type and path keeps the stack; a new path starts again.
+    #expect(n.regionStacks == ["nav": [], "detail": ["/e/1"]])
+    #expect(n.regionPath(n.regions[0]) == "/s/x/_side")
+    // A screen underneath does not choose the regions.
     n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
-    p.side = "/s/y/_side"
     n.shown(p, at: 0)
-    #expect(n.side == "/s/x/_side")
     n.shown(Page(path: "/a", title: "A", position: "1"), at: 1)
-    #expect(n.side == "/_side")
-    p.side = "//evil"
-    n.shown(p, at: 1)
-    #expect(n.side == nil)
-    #expect(n.currentPath == "/a")
+    #expect(n.regions == shellRegions)
+    // Back to the first screen takes its regions again.
+    n.truncate(to: 1)
+    #expect(n.regions.first?.path == "/s/x/_side")
+    p.regions = []
+    n.shown(p, at: 0)
+    #expect(n.regions.isEmpty)
+    #expect(!n.openRegion("detail", "/e/2", from: nil))
+}
+
+@MainActor @Test func regionPagesOpenCloseAndNavigate() {
+    let n = started()
+    #expect(n.openRegion("detail", "/e/1", from: nil))
+    #expect(n.openRegion("detail", "/e/2", from: "detail"))
+    #expect(n.regionStacks["detail"] == ["/e/1", "/e/2"])
+    // Only the top page of the region acts.
+    n.applyRegion(Nav(to: "/x"), region: "detail", depth: 0, path: "/e/1")
+    #expect(n.stack.map(\.path) == ["/home"])
+    // A dismiss closes the top page; inspector pushes `to` on the screen stack.
+    n.applyRegion(Nav(to: "/x", dismiss: true), region: "detail", depth: 1, path: "/e/2")
+    #expect(n.regionStacks["detail"] == ["/e/1"])
+    #expect(n.stack.map(\.path) == ["/home", "/x"])
+    // A sidebar resets the screen stack.
+    n.applyRegion(Nav(to: "/y", intent: "task"), region: "nav", depth: -1, path: "/_side")
+    #expect(n.stack == [Screen(path: "/y")])
+    n.closeRegion("detail")
+    #expect(n.regionStacks["detail"] == [])
+    // A refused own path hides the region until the regions change.
+    n.regionPageGone("nav", depth: -1, path: "/_side")
+    #expect(n.regionPath(n.regions[0]) == nil)
+}
+
+@MainActor @Test func regionChangesAskBeforeDiscardingEdits() {
+    let n = started()
+    _ = n.openRegion("detail", "/e/1/edit", from: nil)
+    n.setRegionDirty(true, region: "detail")
+    _ = n.openRegion("detail", "/e/2", from: nil)
+    #expect(n.pending == .regions(["nav": [], "detail": ["/e/2"]]))
+    #expect(n.regionStacks["detail"] == ["/e/1/edit"])
+    n.confirmPending()
+    #expect(n.regionStacks["detail"] == ["/e/2"])
+    #expect(n.pending == nil)
+}
+
+@MainActor @Test func undrawnRegionsAreDropped() {
+    let n = Navigator()
+    n.accepts = { $0.type == "sidebar@1" }
+    var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
+    shell.regions = shellRegions
+    n.start(shell)
+    #expect(n.regions.map(\.id) == ["nav"])
 }
 
 @MainActor @Test func aGoneScreenUnderneathIsDismissed() {

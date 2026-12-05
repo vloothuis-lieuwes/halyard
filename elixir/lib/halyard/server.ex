@@ -176,7 +176,8 @@ defmodule Halyard.Server do
   baseline, a type not in the catalog, an undeclared prop, and any decoding
   problem. Decorations are checked the same way, and also fail when they
   do not apply to their item. A query form on a gesture, or one whose input
-  name is already a query key in its `to`, is reported too (spec 6.5.1).
+  name is already a query key in its `to`, is reported too (spec 6.5.1),
+  as are bad region entries and region props (10.2.1).
 
   Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
   missing or unknown kind, a vocabulary kind outside the caps or the
@@ -206,14 +207,15 @@ defmodule Halyard.Server do
       blocks(cat, caps, p.blocks) ++
       markup(cat, caps, p.markup) ++
       links ++
-      side(p) ++
+      regions(cat, caps, p.regions) ++
       Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ query_form(&1) ++ inputs(&1)))
   end
 
-  defp side(%Page{side: ""}), do: []
-
-  defp side(%Page{side: s}),
-    do: if(Halyard.Nav.valid_path?(s), do: [], else: ["page: side breaks the path rules"])
+  # Bad region entries and region types and props (spec 10.2.1).
+  defp regions(cat, caps, rs) do
+    Halyard.Regions.problems(rs) ++
+      Enum.flat_map(rs || [], &item(cat, caps, :region, "region " <> &1.id, &1.type, &1.props))
+  end
 
   # A bulk flag on an action that cannot be a bulk action (spec 6.8) and a
   # relation input whose source a client ignores (spec 6.5.2).
@@ -260,11 +262,22 @@ defmodule Halyard.Server do
   # The members each kind takes besides the shared ones (spec 6.1). A
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
-    "open" => [:to, :form, :submit_label, :intent],
+    "open" => [:to, :form, :submit_label, :intent, :region],
     "submit" => [:form, :submit_label, :touches, :optimistic, :order, :many],
     "dismiss" => [:until, :to, :intent]
   }
-  @kind_only [:to, :form, :submit_label, :touches, :optimistic, :order, :many, :intent, :until]
+  @kind_only [
+    :to,
+    :form,
+    :submit_label,
+    :touches,
+    :optimistic,
+    :order,
+    :many,
+    :intent,
+    :until,
+    :region
+  ]
   @member_names %{
     to: "to",
     form: "form",
@@ -275,6 +288,7 @@ defmodule Halyard.Server do
     many: "many",
     intent: "intent",
     until: "until",
+    region: "region",
     key: "key"
   }
 

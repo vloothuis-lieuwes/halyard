@@ -45,10 +45,10 @@ end
 
 defmodule Halyard.Manifest.Type do
   @moduledoc """
-  A block type, markup kind, link kind, lens, decoration or action kind
-  (manifest.md 2.2).
+  A block type, markup kind, link kind, lens, decoration, action kind or
+  region type (manifest.md 2.2).
   `applies_to` is for decorations only; nil means every block and markup.
-  `fallback` is for block types, markup kinds and link kinds only
+  `fallback` is for block types, markup kinds, link kinds and region types only
   (manifest.md 6); nil when absent.
   """
   use Halyard.Wire,
@@ -126,12 +126,13 @@ defmodule Halyard.Manifest do
       links: {"links", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
       lenses: {"lenses", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
       decorations: {"decorations", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
-      actions: {"actions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty}
+      actions: {"actions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
+      regions: {"regions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty}
     ]
 
   alias Halyard.Manifest.{Decoder, Validator}
 
-  @type kind :: :block | :markup | :link | :lens | :decoration | :action
+  @type kind :: :block | :markup | :link | :lens | :decoration | :action | :region
   @type types :: %{optional(String.t()) => Halyard.Manifest.Type.t() | nil}
   @type t :: %__MODULE__{
           halyard_manifest: integer(),
@@ -143,10 +144,11 @@ defmodule Halyard.Manifest do
           links: types(),
           lenses: types(),
           decorations: types(),
-          actions: types()
+          actions: types(),
+          regions: types()
         }
 
-  @kinds [:block, :markup, :link, :lens, :decoration, :action]
+  @kinds [:block, :markup, :link, :lens, :decoration, :action, :region]
   @kind_names Map.new(@kinds, &{Atom.to_string(&1), &1})
 
   @doc "The manifest format this package reads."
@@ -223,6 +225,7 @@ defmodule Halyard.Manifest do
   def types_of(m, :lens), do: m.lenses
   def types_of(m, :decoration), do: m.decorations
   def types_of(m, :action), do: m.actions
+  def types_of(m, :region), do: m.regions
 
   @doc "Returns the type of kind `kind` named `name`, in any type-name form."
   @spec type(t(), kind(), String.t()) :: {:ok, Halyard.Manifest.Type.t()} | :error

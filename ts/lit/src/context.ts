@@ -22,7 +22,7 @@ import {
 import type { FileTransport } from "./files.js";
 import type { PerformOptions, Renderers } from "./renderers.js";
 
-/** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell or side entry does. */
+/** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
 export type OpenMode = "drill" | "replace" | "reset";
 
 /** What a page context needs from the app. */
@@ -34,7 +34,7 @@ export interface ScreenHost {
   /** Shows a notice outside the page, such as a refusal of a screen the user left. */
   notice(text: string, problems?: Problem[]): void;
   update(): void;
-  /** Starts a new stack at path, as a shell or side entry does. Asks first when a form has unsaved edits. */
+  /** Starts a new stack at path, as a shell entry does. Asks first when a form has unsaved edits. */
   reset(path: string): void;
   /** The URL of a page path for a real link, or null when there is none. */
   href(path: string): string | null;
@@ -48,6 +48,12 @@ export interface ScreenHost {
   fetchPage(path: string, signal?: AbortSignal): Promise<Page>;
   /** Marks form id as having unsaved edits, or not. */
   dirty(id: string, on: boolean): void;
+  /**
+   * Opens to, the filled `to` of an action of kind `open` with `region`, in
+   * that region (spec 10.2.3). Returns false when the current screen has no
+   * such region; the action then opens to as a screen.
+   */
+  openRegion?(action: Action, to: string, from: string): boolean;
 }
 
 /** A form the user fills before a submit or a query. */
@@ -294,6 +300,7 @@ export class PageContext {
     const dismiss = action.kind === "dismiss";
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
+    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key)) return;
     const n: Nav = {};
     if (to) n.to = to;
     if (action.intent) n.intent = action.intent;

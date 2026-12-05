@@ -82,7 +82,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `actions` | no | Actions on this page. |
 | `classes` | no | Class id to class. |
 | `warnings` | no | Problems the user should see (section 8). |
-| `side` | no | A path: the page the client shows beside this one, such as a sidebar (10.2). |
+| `regions` | no | Places beside this screen where the client shows live pages, such as a sidebar (10.2). |
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
@@ -317,7 +317,7 @@ The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `form`, `submitLabel`, `intent` | Opens `to` (10.1). With a `form`, it is a query form (6.5.1). |
+| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
 | `submit` | `form`, `submitLabel`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
@@ -333,6 +333,7 @@ The other members belong to kinds:
 | `many` | `true`: the action may be submitted for several blocks at once (6.8). |
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `until` | The path to go back to (10.1). |
+| `region` | The `id` of a region to open `to` in (10.2.3). |
 
 A client ignores a member that does not belong to the action's kind. A
 library's strict check (`manifest.md` 4.4) reports it to developers. So
@@ -1061,8 +1062,8 @@ user, like every frame (section 15).
 ```
 
 The shell is what a client loads first. `nav` entries are in display order;
-`group` is a heading. The shell MAY carry `side`, the side page of screens
-whose page names none (10.2).
+`group` is a heading. The shell MAY carry `regions`, the regions of
+screens whose page declares none (10.2).
 
 ### 10.1 Navigation
 
@@ -1146,41 +1147,134 @@ navigation. It MUST NOT use it for authority or validation, and MUST NOT
 assume the user saw or may see the pages it names. A page never depends
 on the stack.
 
-### 10.2 Side page
+### 10.2 Regions
 
-A **side page** is a page the client shows beside the current screen, such
-as a sidebar with live counts. It is an ordinary page with its own stream.
+A **region** is a place beside the current screen where the client shows
+live pages, such as a sidebar with live counts or a panel with the details
+of a selected row. A **region type** is a vocabulary type, such as
+`sidebar@1`, that says what a region is for and how clients draw it
+(`manifest.md` 2.2). The **region stack** is the list of pages open in one
+region, oldest first. It is separate from the screen stack of 10.1.
 
-**Negotiation.** A client that shows side pages lists `side@1` in its caps
-(18.2). A server sends `side`, on pages and on the shell, only when the
-caps of the request hold `side@1`. A client without it uses the shell
-`nav`, so a server SHOULD keep `nav` useful.
+Core gives every region the same rules for streams, safety, opening and
+fallback. What a region is for, where it goes, how it looks on a small
+screen and what navigation from it does belong to its region type.
 
-**Which page.** The side path of a screen is the `side` of its page, or
-else the `side` of the shell. So a page in space `x` can name the side page
-of that space, and the side page follows the space. A side path that
-breaks the path rules of 10.1 is dropped: the client shows no side page and
-reports it to developers.
+#### 10.2.1 Declaring regions
 
-**Keeping it.** The client keeps one side page and its stream while
-consecutive screens have the same side path. When the path changes, it
-fetches the new side page and closes the old stream. When a screen has no
-side path, the client shows no side page. While the current screen's page
-loads, the client keeps the side page it has.
+A page or the shell MAY carry `regions`, a list of region entries in
+display order:
 
-**Acting on it.** The side page is not a stack entry.
+```json
+"regions": [
+  {"id": "nav", "type": "sidebar@1", "path": "/s/x/_side"},
+  {"id": "peek", "type": "flyout@1"},
+  {"id": "detail", "type": "inspector@1", "props": {"label": "Details"}}
+]
+```
 
-- A submit from the side page sends no `stack`.
-- Navigation from the side page, of an action or of an outcome, replaces
-  the whole stack with one entry `{to}`, intent `drill`, as a shell `nav`
-  entry does. `intent`, `dismiss` and `until` have no effect there. A `to`
-  that breaks the path rules of 10.1 is ignored.
-- An outcome's `frame` and `focus` apply to the side page only.
-- Before navigation from the side page replaces a stack that holds a form
-  with unsaved edits, the client asks the user.
-- When the side page answers 403, 404 or 410, or its stream sends `gone`,
-  the client shows no side page until the side path changes. The current
-  screen stays.
+| Member | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique in the list. Matches `[a-z][a-z0-9-]*`. Actions name it (10.2.3). |
+| `type` | yes | A region type name in canonical form (2.1). |
+| `path` | no | The page the region shows when its region stack is empty. It follows the path rules of 10.1. Absent: the region starts empty. |
+| `props` | no | Decoded against the region type's manifest (section 19). |
+
+A list holds at most 32 entries. The regions of a screen are the
+`regions` of its page, or else the `regions` of the shell. An empty list
+means no regions on that screen.
+
+A client drops an entry whose `id` breaks the grammar or repeats an
+earlier `id`, whose `path` breaks the path rules of 10.1, or whose props
+fail to decode. It uses at most the first 32 entries. It reports each of
+these to developers. A library's strict check (`manifest.md` 4.4) reports
+such a list to the server's developers.
+
+#### 10.2.2 Negotiation and fallback
+
+Region types are listed in caps like any type (18.2). A server sends a
+region entry only when its type is in the caps, after the type fallback
+(`manifest.md` section 6). It removes any other entry. A region type has
+no baseline, so no core cap is needed: a client that lists a region type
+handles regions.
+
+A server SHOULD keep what a region shows reachable for a client that draws
+no region of that type: for a sidebar, the shell `nav`; for a region that
+actions open, the same actions open their page as a screen (10.2.3).
+
+A client never draws a region type it does not render. With caps in use,
+an unknown type points to a server bug: the client ignores the entry and
+reports it.
+
+#### 10.2.3 Opening a page in a region
+
+An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
+
+```json
+{"id": "show", "kind": "open", "label": "Show", "to": "/e/42/_detail",
+ "region": "detail", "scope": {"level": "block"}}
+```
+
+- When the current screen has a region with that id, the client opens `to`
+  in it and ignores `intent`.
+  - From a page in the same region, it pushes `to` onto the region stack.
+  - From anywhere else, it replaces the region stack with `{to}`.
+- When the current screen has no region with that id, the client ignores
+  `region` and opens `to` by `intent` (10.1). So when the server removed a
+  region for lack of caps, the action still works as a screen.
+- A query form (6.5.1) with `region` opens the path it builds in the
+  region.
+- A client keeps at least 2 pages in a region stack, and MAY keep more.
+  When it keeps no more, a push drops the oldest. The region type says how
+  many pages it shows.
+- The client offers a way to close the top page of a region stack. When the
+  last page closes, the region is empty again, or shows its `path`. The
+  client need not offer to close a region that shows only its `path`.
+- An outcome cannot name a region. Only the user's activation of an `open`
+  action, with its own control or its `key`, fills a region.
+- A client MAY mark the block whose action filled a region as selected,
+  while the page that action opened is in the region.
+
+#### 10.2.4 Lifetime
+
+Every page in a region is an ordinary page with its own stream. A client
+SHOULD close the stream of a region page it does not show, and fetch the
+page again when it shows it.
+
+When the current screen changes:
+
+- A region whose entry has the same `id`, `type` and `path` as before keeps
+  its region stack and streams, and takes the new `props`.
+- Every other region starts again from its `path`, or empty. This clears
+  what actions opened in it.
+- While the new screen's page loads, the client keeps the regions it has.
+
+#### 10.2.5 Acting in a region
+
+A region is not part of the screen stack.
+
+- A submit from a region page sends no `stack`.
+- An outcome's `frame` and `focus` apply to that region page only.
+- A dismiss, of an action of kind `dismiss` or of an outcome with
+  `dismiss: true`, closes the top page of the region stack. On an empty
+  region stack it closes nothing. `until` has no effect.
+- Navigation to `to` from a region page, of an action that names no region
+  or of an outcome, follows the region type. A type that **pushes** opens
+  `to` on the screen stack by `intent` (10.1, step 2). A type that
+  **resets** replaces the screen stack with one entry `{to}`, intent
+  `drill`, as a shell `nav` entry does. A client that knows no rule for the
+  type resets. A `to` that breaks the path rules of 10.1 is ignored.
+- The client applies an outcome's navigation and `focus` only while the
+  page the submit came from is still the top of its region stack.
+- Before navigation or opening a page in a region drops a form with
+  unsaved edits, the client asks the user.
+
+#### 10.2.6 Failure
+
+When a region page answers 403, 404 or 410, or its stream sends `gone`, the
+client removes it from the region stack. The screen and the other regions
+stay. When it was the region's `path`, the region stays empty until the
+regions of the screen change.
 
 ## 11. HTTP binding
 
@@ -1203,7 +1297,7 @@ decoding in a query or in a submit body, gives 400 with a Problem of code
 `invalid`. The answer MUST NOT echo the value. A page request and a stream request MUST NOT change data.
 
 `caps` is optional on every request that takes it (section 18). The shell
-takes `caps` since core 2.1, for `side` (10.2). A `caps`
+takes `caps` since core 2.1, for `regions` (10.2). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
 `invalid`. The answer MUST NOT echo the value.
 
@@ -1251,6 +1345,11 @@ A client parses the stream as follows, so that every client agrees:
 - An event named `frame` with non-empty data is a Frame. Other events are
   ignored. An event with no name is ignored.
 - Data at the end of the stream without a closing blank line is discarded.
+
+A screen may hold several streams: one for its page and one for each
+region page it shows (10.2). Browsers on HTTP/1.1 allow six connections per
+origin across all tabs. A server SHOULD therefore serve Halyard over
+HTTP/2, which carries many streams on one connection.
 
 Authentication is out of scope. A server SHOULD take a bearer token in
 `Authorization` and use it for every read and write it makes for the user.
@@ -1402,10 +1501,12 @@ opens a query form's `to` without the query, which shows the unfiltered
 page. It ignores `order` and sends every submit at once. Core 2.1 also adds
 navigation (10.1): `intent`, `dismiss`, `until` and the submit `stack`. A
 server sends them only to clients whose caps hold `nav@1`. Core 2.1 also
-adds the side page (10.2), bulk actions (6.8), the `relation` and `file`
-inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
-`side`, `many` and `file` inputs only to clients whose caps hold `side@1`,
-`many@1` and `upload@1`. A 2.0 client sees a `relation` input as `text`.
+adds regions (10.2), bulk actions (6.8), the `relation` and `file`
+inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends a
+region only to clients whose caps hold its type, and `many` and `file`
+inputs only to clients whose caps hold `many@1` and `upload@1`. A 2.0
+client sees a `relation` input as `text`, ignores `regions` and opens the
+`to` of an action with `region` as a screen.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
@@ -1520,9 +1621,15 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   - authorize an upload before the body is read (11.1).
   A library SHOULD offer the hooks and helpers for these checks, and its
   tests SHOULD include a reference application that does them.
-- A `side` path follows the path rules of 10.1, like `to`. Navigation from
-  the side page can only replace the stack with a path on the same server,
-  and a side page submit sends no stack.
+- A region `path` follows the path rules of 10.1, like `to`. Navigation
+  from a region page can only push onto or replace the screen stack with a
+  path on the same server, and a region page submit sends no stack (10.2).
+- Only the user's activation of an `open` action fills a region. An
+  outcome cannot name a region (10.2.3).
+- Every region page holds a stream unless it is static. A client closes the
+  streams of region pages it does not show (10.2.4), and a screen has at
+  most 32 regions, so a page cannot make the client hold many connections.
+  Servers SHOULD serve Halyard over HTTP/2 (section 11).
 - Markdown in a `longtext` value is text. A client renders it without raw
   HTML.
 - A `match` (4.5) is built only from data the user may read on that page,
@@ -1582,7 +1689,8 @@ The baseline has no lens. The outline (section 13) draws it.
            {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
 ```
 
-`kind` is `block`, `markup`, `link`, `lens`, `decoration` or `action`. Types are
+`kind` is `block`, `markup`, `link`, `lens`, `decoration`, `action` or
+`region`. Types are
 listed by manifest, the baseline first; within a manifest by kind in that
 order, then by name. The catalog is informative. A client does not need it to build its
 caps. It is the same for every user and carries no data.
@@ -1614,8 +1722,8 @@ The core reserves the names `edit@1` and `nav@1`. A client that applies
 edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
 lists `nav@1`. They are not vocabulary types: they are not in the catalog,
 and no manifest uses the names `edit` or `nav`. The core also reserves
-`side@1` (10.2), `many@1` (6.8) and `upload@1` (11.1) in the same way; no
-manifest uses the names `side`, `many` or `upload`. Nor does a manifest use
+`many@1` (6.8) and `upload@1` (11.1) in the same way; no manifest uses
+the names `many` or `upload`. Nor does a manifest use
 a core action kind (`open`, `submit`, `dismiss`) as a name (6.1.1).
 
 A client lists the vocabulary action kinds it runs (6.1.3) in its caps,
@@ -1644,7 +1752,7 @@ like any other type name.
   that stream.
 - A server applies the type fallback first. It then leaves out or removes
   what the caps do not allow: navigation members without `nav@1` (10.1),
-  `side` without `side@1` (10.2), `many` without `many@1` (6.8) and actions
+  region entries whose type is not in the caps (10.2), `many` without `many@1` (6.8) and actions
   with a `file` input without `upload@1` (6.5.2). This second pass is the
   caps fallback. It does the same to the frame of an outcome.
 

@@ -85,6 +85,13 @@ type vectorCase struct {
 	Small     scaleGen          `json:"small"`
 	Run       []string          `json:"run"`
 	Ratio     float64           `json:"ratio"`
+	Regions   []Region          `json:"regions"`
+	Stacks    RegionStacks      `json:"stacks"`
+	From      *string           `json:"from"`
+	Open      *Action           `json:"open"`
+	Rule      *string           `json:"rule"`
+	Before    []Region          `json:"before"`
+	After     []Region          `json:"after"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -292,12 +299,25 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
-	case "side_path":
-		if s := SidePath(c.Page, c.Shell); s != "" {
+	case "regions_of":
+		got = RegionsOf(c.Page, c.Shell)
+	case "region_open":
+		from := ""
+		if c.From != nil {
+			from = *c.From
+		}
+		if s, ok := RegionOpen(c.Regions, c.Stacks, from, c.Open); ok {
 			got = s
 		}
-	case "side_navigate":
-		got = SideNavigate(c.Stack, c.Nav)
+	case "region_navigate":
+		rule := ""
+		if c.Rule != nil {
+			rule = *c.Rule
+		}
+		stack, closeTop := RegionNavigate(rule, c.Stack, c.Nav)
+		got = map[string]any{"stack": stack, "close": closeTop}
+	case "region_keep":
+		got = RegionKeep(c.Before, c.After, c.Stacks)
 	case "caps_fallback", "caps_fallback_shell":
 		caps, err := manifest.ParseCaps(c.Caps)
 		if err != nil {

@@ -14,9 +14,10 @@ func TestCheckPage(t *testing.T) {
 	  "lenses": {"board@1": {"props": {"n": {"type": "integer", "default": 0}}}},
 	  "decorations": {"glow@1": {"props": {"tone": {"type": "enum", "values": ["a", "b"], "default": "a"}}},
 	    "edge@1": {"appliesTo": ["markup"]}},
-	  "actions": {"permission@1": {"doc": "Asks for a permission.", "props": {"permission": {"type": "string", "role": "core"}}}}}`))
+	  "actions": {"permission@1": {"doc": "Asks for a permission.", "props": {"permission": {"type": "string", "role": "core"}}}},
+	  "regions": {"pane@1": {"doc": "A pane.", "props": {"label": {"type": "string", "default": ""}}}}}`))
 	cat := manifest.MustCatalog(m)
-	full, _ := manifest.NewCaps("card@1", "board@1", "glow@1", "edge@1", "permission@1")
+	full, _ := manifest.NewCaps("card@1", "board@1", "glow@1", "edge@1", "permission@1", "pane@1")
 	noGlow, _ := manifest.NewCaps("card@1")
 	decorated := func(ds ...halyard.Decoration) halyard.Block {
 		return halyard.Block{ID: "a", Type: "entry@1", Decor: ds}
@@ -75,8 +76,13 @@ func TestCheckPage(t *testing.T) {
 		{"vocabulary kind not in catalog", full, acting(halyard.Action{ID: "s", Kind: "share@1", Scope: halyard.Scope{Level: "page"}}), `action "share@1" is not in the catalog`},
 		{"vocabulary kind with key", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Key: "Enter", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), "key does not apply"},
 		{"vocabulary kind with to", full, acting(halyard.Action{ID: "s", Kind: "permission@1", To: "/x", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `to does not belong to kind "permission@1"`},
-		{"bad side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "//x"}, "side breaks"},
-		{"good side", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Side: "/_side"}, ""},
+		{"good regions", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "/_side", Props: halyard.Props{"label": "Nav"}}, {ID: "detail", Type: "pane@1"}}}, ""},
+		{"region with a bad path", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "//x"}}}, "a path breaks"},
+		{"region with a bad id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "Nav", Type: "pane@1"}}}, "an id breaks"},
+		{"repeated region id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1"}, {ID: "a", Type: "pane@1"}}}, "an id is repeated"},
+		{"region outside caps", noGlow, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1"}}}, `region "pane@1" is not in the caps`},
+		{"region bad prop", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1", Props: halyard.Props{"label": 3}}}}, "prop /label"},
+		{"region on a submit", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Region: "r", Scope: halyard.Scope{Level: "page"}}), `region does not belong to kind "submit"`},
 		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Many: true}), "not a block-level submit"},
 		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
 		{"relation without source", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation"}}}), "a source a client ignores"},

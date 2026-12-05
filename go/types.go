@@ -27,9 +27,9 @@ type Page struct {
 	Actions  []Action         `json:"actions,omitempty"`
 	Classes  map[string]Class `json:"classes,omitempty"`
 	Warnings []Problem        `json:"warnings,omitempty"`
-	// Side is the path of the side page (spec 10.2). Sent only when the
-	// caps hold SideCap.
-	Side string `json:"side,omitempty"`
+	// Regions are the regions of this screen (spec 10.2). Nil: the
+	// shell's. Empty: none.
+	Regions []Region `json:"regions,omitzero"`
 }
 
 // Props holds the data of a type, as its manifest declares. The core reads
@@ -123,6 +123,8 @@ type Action struct {
 	To          string   `json:"to,omitempty"`
 	Intent      string   `json:"intent,omitempty"`
 	Until       string   `json:"until,omitempty"`
+	// Region is the id of a region to open To in (spec 10.2.3). Kind open.
+	Region string `json:"region,omitempty"`
 	// Many marks a bulk action (spec 6.8). Kind submit only. Sent only
 	// when the caps hold ManyCap.
 	Many  bool           `json:"many,omitempty"`
@@ -315,9 +317,9 @@ type Shell struct {
 	Title   string    `json:"title"`
 	Home    string    `json:"home,omitempty"`
 	Nav     []NavItem `json:"nav"`
-	// Side is the side page of screens whose page names none (spec 10.2).
-	// Sent only when the caps hold SideCap.
-	Side string `json:"side,omitempty"`
+	// Regions are the regions of screens whose page declares none (spec
+	// 10.2).
+	Regions []Region `json:"regions,omitempty"`
 }
 
 // NavItem is one navigation entry.

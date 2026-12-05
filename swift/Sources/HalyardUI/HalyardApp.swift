@@ -1,13 +1,16 @@
 import Halyard
 import SwiftUI
 
-/// A whole Halyard client: the side page or the shell's navigation beside a
-/// stack of live screens.
+/// A whole Halyard client: leading regions or the shell's navigation, a
+/// stack of live screens, and trailing regions after it.
 ///
 ///     HalyardApp(server: url, renderers: Renderers(vocabularies: [Tasks.self]))
 ///
-/// On a wide screen the side page is the sidebar of a split view. On a
-/// phone the sidebar is a list that pushes screens. A `task` screen shows
+/// Leading regions (spec 10.2) fill the sidebar of a split view; without
+/// them the sidebar is the shell `nav`. On a phone the sidebar is a list
+/// that pushes screens. Trailing regions show in an inspector: a column on
+/// a wide screen, a sheet on a compact one. Register region types with
+/// `Renderers.region`. A `task` screen shows
 /// as a sheet. Pages stop their streams while the app is in the background
 /// and reconnect when it returns.
 public struct HalyardApp: View {
@@ -28,6 +31,8 @@ public struct HalyardApp: View {
     /// The sidebar stays visible on wide screens, as in the web layout.
     @State private var visibility = NavigationSplitViewVisibility.all
     @State private var epoch = 0
+    /// The user hid the trailing regions that show only their own path.
+    @State private var trailingHidden = false
     @Environment(\.scenePhase) private var phase
 
     /// - Parameters:
@@ -42,9 +47,13 @@ public struct HalyardApp: View {
         self.renderers = renderers
         self.settings = settings
         self.start = start
+        let navigator = Navigator()
+        navigator.accepts = { renderers.accepts($0) }
+        navigator.rule = { renderers.regionStyle($0)?.rule }
+        _navigator = State(initialValue: navigator)
         // PageSession applies every frame through applyFrame, so it takes edit frames too.
         client = try? HalyardClient(base: server,
-            caps: renderers.caps + [editCap, navCap, sideCap, manyCap, uploadCap],
+            caps: renderers.caps + [editCap, navCap, manyCap, uploadCap],
             allowInsecure: allowInsecure, token: token)
         _queue = State(initialValue: client.map { SubmitQueue(client: $0) })
     }
@@ -68,6 +77,9 @@ public struct HalyardApp: View {
             } detail: {
                 if !navigator.stack.isEmpty {
                     ScreenStack(host: host, start: 0)
+                        .inspector(isPresented: trailingShown) { trailing(host) }
+                        .onChange(of: navigator.regionStacks) { trailingHidden = false }
+                        .onChange(of: navigator.regions) { trailingHidden = false }
                 } else if failed {
                     ContentUnavailableView {
                         Label("Cannot reach the server", systemImage: "wifi.exclamationmark")
@@ -102,13 +114,11 @@ public struct HalyardApp: View {
             }
             .environment(\.halyardActive, phase != .background)
             .confirmationDialog("Discard unsaved changes?",
-                isPresented: Binding(get: { navigator.pendingReset != nil }, set: { if !$0 { navigator.pendingReset = nil } }),
+                isPresented: Binding(get: { navigator.pending != nil }, set: { if !$0 { navigator.pending = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Discard", role: .destructive) {
-                    if let p = navigator.pendingReset { navigator.reset(p, force: true) }
-                }
-                Button("Keep editing", role: .cancel) { navigator.pendingReset = nil }
+                Button("Discard", role: .destructive) { navigator.confirmPending() }
+                Button("Keep editing", role: .cancel) { navigator.pending = nil }
             }
         } else {
             ContentUnavailableView {
@@ -119,13 +129,48 @@ public struct HalyardApp: View {
         }
     }
 
+    private func placed(_ p: RegionPlacement) -> [Region] {
+        navigator.regions.filter { renderers.regionStyle($0.type)?.placement == p && navigator.regionPath($0) != nil }
+    }
+
     @ViewBuilder
     private func sidebar(_ host: Host) -> some View {
-        if let side = navigator.side, navigator.sideGone != side {
-            SidePane(host: host, path: side)
-        } else {
+        let leading = placed(.leading)
+        if leading.isEmpty {
             ShellNav(shell: shell, navigator: navigator)
+        } else {
+            regionColumn(host, leading)
         }
+    }
+
+    @ViewBuilder
+    private func regionColumn(_ host: Host, _ list: [Region]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
+                if i > 0 { Divider() }
+                RegionPane(host: host, region: r)
+            }
+        }
+    }
+
+    /// The inspector shows while a trailing region shows a page. Hiding it
+    /// closes what the user opened in it and hides the regions' own pages.
+    private var trailingShown: Binding<Bool> {
+        Binding(
+            get: { !placed(.trailing).isEmpty && (!trailingHidden || placed(.trailing).contains { navigator.regionDepth($0.id) >= 0 }) },
+            set: { on in
+                guard !on else { return }
+                navigator.emptyRegions(placed(.trailing).map(\.id))
+                trailingHidden = true
+            })
+    }
+
+    @ViewBuilder
+    private func trailing(_ host: Host) -> some View {
+        regionColumn(host, placed(.trailing))
+            #if os(macOS)
+            .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+            #endif
     }
 
     /// Reports refusals, unknown results and dropped submits of pages the user has left.
@@ -159,7 +204,7 @@ public struct HalyardApp: View {
     }
 }
 
-/// The shell's static navigation, for servers without side pages.
+/// The shell's static navigation, when the screen has no leading regions.
 struct ShellNav: View {
     let shell: Shell?
     let navigator: Navigator

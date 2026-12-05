@@ -19,7 +19,7 @@ struct TargetRequest: Identifiable {
 
 /// What a page needs from the screen that shows it.
 struct ScreenHooks {
-    /// The stack to send with a submit, oldest first; nil for a side page (spec 10.2).
+    /// The stack to send with a submit, oldest first; nil for a region page (spec 10.2.5).
     var stack: () -> [Screen]? = { nil }
     /// Follows the navigation of an action or outcome. The flag is true when the page is gone.
     var navigate: (Nav, Bool) -> Void
@@ -31,6 +31,9 @@ struct ScreenHooks {
     var dirty: (Bool) -> Void = { _ in }
     /// Names the zoom source of the navigation that follows (spec 4.5).
     var move: (MoveID) -> Void = { _ in }
+    /// Opens path in the region with id (spec 10.2.3). False when the screen
+    /// has no such region; the page then opens path by intent.
+    var openRegion: (_ id: String, _ path: String) -> Bool = { _, _ in false }
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -41,8 +44,9 @@ public final class PageContext {
     let renderers: Renderers
     let client: (any SessionClient)?
     let hooks: ScreenHooks
-    /// True for a side page: it sends no stack and its navigation resets the stack.
-    let isSide: Bool
+    /// The id of the region the page is in, or nil on a screen. A region page
+    /// sends no stack, and the Navigator applies its navigation by region rules.
+    let region: String?
     var form: FormRequest?
     var targets: TargetRequest?
     var error: String?
@@ -61,13 +65,13 @@ public final class PageContext {
         return cache?.keys ?? MatchKeys(nil)
     }
 
-    init(session: PageSession, renderers: Renderers, client: (any SessionClient)? = nil, isSide: Bool = false,
+    init(session: PageSession, renderers: Renderers, client: (any SessionClient)? = nil, region: String? = nil,
         hooks: ScreenHooks)
     {
         self.session = session
         self.renderers = renderers
         self.client = client
-        self.isSide = isSide
+        self.region = region
         self.hooks = hooks
     }
 
@@ -189,6 +193,7 @@ public final class PageContext {
             until = filled
         }
         guard to != nil || dismiss else { return }
+        if !dismiss, let id = action.region, !id.isEmpty, let to, hooks.openRegion(id, to) { return }
         // Opening a path from an item with a match key zooms from that item.
         if to != nil, !dismiss, action.intent != "replace",
             let key = keys.blocks[subject] ?? keys.markup[subject]
@@ -204,6 +209,8 @@ public final class PageContext {
         guard let resolver else { return }
         switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
         case .success(let path):
+            // A query form with `region` opens its path in the region (spec 10.2.3).
+            if let id = action.region, !id.isEmpty, hooks.openRegion(id, path) { return }
             let samePage = base(path) == base(resolver.page.path)
             hooks.navigate(Nav(to: path, intent: samePage ? "replace" : action.intent), false)
         case .failure(.required): error = "Fill in the required fields."
@@ -214,7 +221,7 @@ public final class PageContext {
 
     func send(_ action: Action, _ perf: Performance) {
         var perf = perf
-        if !isSide { perf.stack = hooks.stack() }
+        if region == nil { perf.stack = hooks.stack() }
         Task {
             do {
                 let out = try await session.submit(action, perf)

@@ -36,11 +36,11 @@ Core functions:
 | `escape(value)` | 6.6 | The percent-encoded value. |
 | `parseQuery(path)` | 6.5.1 | The query of a path as ordered pairs, with repeated names kept. |
 | `isQueryForm(action)`, `queryValues(type, value)`, `queryOK(action, filledTo)`, `MAX_PATH` | 6.5.1 | The parts `Resolver.query` uses: whether an action is a query form, the values an input gives (`null` for a wrong shape), the checks that do not depend on user values, and the 2048-byte limit. |
-| `sidePath(page, shell)`, `sideNavigate(stack, nav)`, `new SideTracker(queue, opts)`, `SIDE_CAP` | 10.2 | The side path of a screen (`null` for none or a bad path); the stack after navigation from the side page; one side session kept while the side path stays. |
+| `regionsOf(page, shell)`, `regionOpen(regions, stacks, from, action)`, `regionNavigate(rule, stack, nav)`, `regionKeep(before, after, stacks)`, `regionProblems(regions)`, `new RegionTracker(queue, opts)` | 10.2 | The region entries of a screen, bad ones dropped; the region stacks after an `open` action with `region` (`null`: open as a screen); the screen stack after navigation from a region page and whether its top page closes; the stacks kept when the screen changes; the strict check of a list; the region stacks of the current screen with one session per shown page, which submits without a `stack`. |
 | `isBulk(action)`, `bulkActions(resolver, ids)`, `check(page, submit)`, `MANY_CAP`, `MAX_SUBJECTS` | 6.8 | Whether an action is a bulk action; the bulk actions that apply to every selected block; the server-side re-check of a submit, bulk or not, as `{action}` or `{problem}`. |
 | `relationPath(source, text)`, `relationChoices(page)` | 6.5.2 | The path a relation input fetches for the typed text (`null`: treat the input as text); the choices from the source page. |
 | `client.upload(file, name?, signal?)`, `UPLOAD_CAP`, `UPLOAD_HEADER`, `UPLOAD_PART` | 11.1 | The upload id to submit as a `file` value. Sends one `Halyard-Upload: 1` header. Throws `ProblemError` on 400, 403, 413 or 429. |
-| `capsFallbackPage(page, caps)`, `capsFallbackShell(shell, caps)`, `capsFallbackFrame(frame, caps)` | 18.3 | What a server leaves out for the caps (`side`, `many`, actions with `file` inputs, navigation), after the type fallback. |
+| `capsFallbackPage(page, caps)`, `capsFallbackShell(shell, caps)`, `capsFallbackFrame(frame, caps)` | 18.3 | What a server leaves out for the caps (region entries whose type is not in the caps, `many`, actions with `file` inputs, navigation), after the type fallback. |
 
 Manifests (spec 16 to 19, `spec/manifest.md`):
 
@@ -67,10 +67,13 @@ server:
 ```ts
 const out = applyFallback(catalog, parseCaps(caps) ?? [], page, { strict, report });
 const frame = fallbackFrame(catalog, caps, outcome.frame); // null: send the page instead
+const shell2 = capsFallbackShell(applyShellFallback(catalog, caps, shell), caps);
 ```
 
 `applyFallback` rewrites every item outside the caps and the baseline and
-adjusts selectors and placeholders. It returns `page` itself when nothing
+adjusts selectors and placeholders. A region type has no last resort: a
+region entry with no route is removed, and reported only when a candidate
+failed. `applyShellFallback` does the same for the shell's regions. It returns `page` itself when nothing
 changes and never modifies it. `report` gets each problem without values.
 With `strict`, the first problem throws `FallbackError`. `evalExpr`,
 `resolvePointer`, `fillTemplate`, `templateText` and `fallbackCandidates`

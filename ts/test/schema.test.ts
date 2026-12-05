@@ -37,6 +37,10 @@ const knownRejected = new Set([
   "pair/a number never pairs across pages",
   "pair/null reads as absent",
   "robust/apply_frame: an edit op that is not an object reloads",
+  // Region entries that break the schema on purpose; clients drop them (spec 10.2.1).
+  "regions/a bad id is dropped",
+  "regions/a missing type is dropped",
+  "regions/at most 32 entries are used",
 ]);
 
 for (const file of loadVectors()) {

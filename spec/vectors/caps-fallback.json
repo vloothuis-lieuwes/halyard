@@ -1,6 +1,6 @@
 {
   "name": "caps-fallback",
-  "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
+  "description": "What a server leaves out or removes for the caps of the request: region types, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).",
   "cases": [
     {
       "name": "baseline only",
@@ -17,7 +17,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -107,6 +120,7 @@
             "label": "Alpha"
           }
         ],
+        "regions": [],
         "actions": [
           {
             "id": "close",
@@ -162,7 +176,7 @@
       }
     },
     {
-      "name": "side@1 keeps side",
+      "name": "a region type in the caps keeps its regions",
       "op": "caps_fallback",
       "page": {
         "halyard": "2.0",
@@ -176,7 +190,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -253,7 +280,7 @@
           }
         ]
       },
-      "caps": "side@1",
+      "caps": "pane@1",
       "expect": {
         "halyard": "2.0",
         "path": "/list",
@@ -266,7 +293,199 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "single",
+            "kind": "submit",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "link",
+            "kind": "submit",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new"
+          }
+        ]
+      }
+    },
+    {
+      "name": "all region types keep every region",
+      "op": "caps_fallback",
+      "page": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "single",
+            "kind": "submit",
+            "label": "Single",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "attach",
+            "kind": "submit",
+            "label": "Attach",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              },
+              {
+                "name": "file",
+                "label": "File",
+                "type": "file"
+              }
+            ]
+          },
+          {
+            "id": "link",
+            "kind": "submit",
+            "label": "Link",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true,
+            "form": [
+              {
+                "name": "to",
+                "label": "Project",
+                "type": "relation",
+                "source": "/projects"
+              },
+              {
+                "name": "body",
+                "label": "Body",
+                "type": "longtext",
+                "format": "markdown"
+              }
+            ]
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "intent": "task"
+          }
+        ]
+      },
+      "caps": "pane@1,pane@2",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -336,7 +555,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -426,6 +658,7 @@
             "label": "Alpha"
           }
         ],
+        "regions": [],
         "actions": [
           {
             "id": "close",
@@ -496,7 +729,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -586,6 +832,7 @@
             "label": "Alpha"
           }
         ],
+        "regions": [],
         "actions": [
           {
             "id": "close",
@@ -676,7 +923,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -766,6 +1026,7 @@
             "label": "Alpha"
           }
         ],
+        "regions": [],
         "actions": [
           {
             "id": "close",
@@ -836,7 +1097,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -913,7 +1187,7 @@
           }
         ]
       },
-      "caps": "many@1,nav@1,side@1,upload@1",
+      "caps": "many@1,nav@1,pane@1,pane@2,upload@1",
       "expect": {
         "halyard": "2.0",
         "path": "/list",
@@ -926,7 +1200,20 @@
             "label": "Alpha"
           }
         ],
-        "side": "/s/x/_side",
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -1005,7 +1292,7 @@
       }
     },
     {
-      "name": "the shell without side@1",
+      "name": "the shell without region types",
       "op": "caps_fallback_shell",
       "shell": {
         "halyard": "2.1",
@@ -1017,7 +1304,20 @@
             "path": "/list"
           }
         ],
-        "side": "/_side"
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ]
       },
       "caps": "",
       "expect": {
@@ -1033,7 +1333,7 @@
       }
     },
     {
-      "name": "the shell with side@1",
+      "name": "the shell with one region type",
       "op": "caps_fallback_shell",
       "shell": {
         "halyard": "2.1",
@@ -1045,9 +1345,22 @@
             "path": "/list"
           }
         ],
-        "side": "/_side"
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ]
       },
-      "caps": "side@1",
+      "caps": "pane@1",
       "expect": {
         "halyard": "2.1",
         "title": "App",
@@ -1058,11 +1371,17 @@
             "path": "/list"
           }
         ],
-        "side": "/_side"
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          }
+        ]
       }
     },
     {
-      "name": "other caps do not keep side",
+      "name": "the shell with every region type",
       "op": "caps_fallback_shell",
       "shell": {
         "halyard": "2.1",
@@ -1074,7 +1393,75 @@
             "path": "/list"
           }
         ],
-        "side": "/_side"
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ]
+      },
+      "caps": "pane@1,pane@2",
+      "expect": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "other caps keep no regions",
+      "op": "caps_fallback_shell",
+      "shell": {
+        "halyard": "2.1",
+        "title": "App",
+        "home": "/list",
+        "nav": [
+          {
+            "label": "List",
+            "path": "/list"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "pane@2",
+            "props": {
+              "title": "D"
+            }
+          }
+        ]
       },
       "caps": "nav@1,many@1",
       "expect": {

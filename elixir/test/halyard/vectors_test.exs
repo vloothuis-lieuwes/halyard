@@ -28,10 +28,11 @@ defmodule Halyard.VectorsTest do
   for file <- @files,
       @external_resource(file),
       vf = JSON.decode!(File.read!(file)),
-      c <- vf["cases"],
+      {c, i} <- Enum.with_index(vf["cases"]),
       c["op"] != "scale" do
     @case c
-    test "#{vf["name"]}/#{c["name"]}" do
+    # Case names repeat across ops in one file, so the index keeps them apart.
+    test "#{vf["name"]}/#{i} #{c["op"]}: #{c["name"]}" do
       assert_json(run(@case), @case["expect"])
     end
   end
@@ -278,12 +279,27 @@ defmodule Halyard.VectorsTest do
     Nav.fallback_action(a)
   end
 
-  defp run(%{"op" => "side_path"} = c) do
+  defp run(%{"op" => "regions_of"} = c) do
     {:ok, shell} = Halyard.Shell.from_map(c["shell"])
-    Halyard.Side.path(page(c), shell)
+    Halyard.Regions.regions_of(c["page"] && page(c), shell)
   end
 
-  defp run(%{"op" => "side_navigate"} = c), do: Halyard.Side.navigate(c["stack"], c["nav"])
+  defp run(%{"op" => "region_open"} = c) do
+    {:ok, a} = Action.from_map(c["open"])
+
+    case Halyard.Regions.open(regions(c["regions"]), c["stacks"], c["from"], a) do
+      {:ok, stacks} -> stacks
+      :screen -> nil
+    end
+  end
+
+  defp run(%{"op" => "region_navigate"} = c) do
+    {stack, close} = Halyard.Regions.navigate(c["rule"], c["stack"], c["nav"])
+    %{"stack" => stack, "close" => close}
+  end
+
+  defp run(%{"op" => "region_keep"} = c),
+    do: Halyard.Regions.keep(regions(c["before"]), regions(c["after"]), c["stacks"])
 
   defp run(%{"op" => "caps_fallback"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
@@ -314,6 +330,13 @@ defmodule Halyard.VectorsTest do
     case Halyard.Fallback.page(catalog(c), caps, page(c), strict: c["strict"] == true) do
       {:ok, p} -> p
       {:error, :fallback} -> "error"
+    end
+  end
+
+  defp regions(list) do
+    for r <- list || [] do
+      {:ok, r} = Halyard.Region.from_map(r)
+      r
     end
   end
 

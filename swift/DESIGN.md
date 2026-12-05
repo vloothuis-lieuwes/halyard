@@ -70,10 +70,21 @@ HalyardApp(server: url, renderers: renderers)
   and what follows it show in a sheet, `dismiss` and `until` pop. Only the
   top screen's navigation acts. A revealed screen that answers 404 is
   dismissed. Submits send the stack.
-- The side page (spec 10.2) is the sidebar. It is kept while the top
-  screen names the same side path and swapped when the path changes. Its
-  navigation replaces the stack, after a confirmation when a screen holds
-  unsaved edits. Without a side path the sidebar is the shell `nav`.
+- Regions (spec 10.2): an app registers each region type it draws with
+  `Renderers.region(_:placement:rule:)`, as `leading` or `trailing` and with
+  rule `push` or `reset`. Only registered types of a registered vocabulary
+  go in caps; the runtime knows no region type by name. The `Navigator`
+  takes the regions of the top screen through `regionsOf`, drops entries it
+  does not draw or whose props fail to decode, and keeps one region stack
+  per region with `regionOpen` and `regionKeep`. Each region shows its top
+  page, or its own path, as a live page with its own session; hidden pages
+  have no view, so their streams close. Leading regions fill the sidebar;
+  without them it is the shell `nav`. Trailing regions show in an
+  inspector: a column on wide screens, a sheet on compact ones. A close
+  button closes the top page of a non-empty region stack. A region page
+  sends no stack; its navigation goes through `regionNavigate`, and only
+  while it is the top of its region stack. A page that is gone leaves its
+  region stack. Replacing a region page with unsaved edits asks first.
 - Query forms show as a filter bar under the title. A query on the same
   page replaces the screen, so filters do not grow the history.
 - Bulk actions (spec 6.8) add a Select button; the list takes a multiple
@@ -106,11 +117,11 @@ is untrusted.
 |---|---|
 | Server text becomes a link or formatting. | Views show server text verbatim, never as Markdown or a localisation key. The documentation says custom renderers must do the same. |
 | A `to` value opens another site or app. | It is only ever a Halyard page path, sent as the `path` query value. It is never opened as a URL. |
-| A side path or Markdown link leads off the server. | Side paths and relative links must pass the spec 10.1 path rules. Other schemes are dropped. `http(s)` links open in the browser only after the user confirms the shown URL. Remote images are never fetched. |
+| A region path or Markdown link leads off the server. | Region paths and relative links must pass the spec 10.1 path rules. Other schemes are dropped. `http(s)` links open in the browser only after the user confirms the shown URL. Remote images are never fetched. |
 | A download writes outside its folder or opens as a page. | A download path must pass the path rules and is fetched under the base only. The file name loses directory parts and control characters. It is saved or shared, never shown in a web view. |
 | An upload goes to another site. | Uploads go to `{base}/upload` with `Halyard-Upload: 1`; the file name loses quotes and control characters. |
 | A server refuses requests without `Origin` (a CSRF check). | The client sends the server's own origin, as a same-origin page would. It never sends another origin. |
-| Navigation from the side page discards a half-filled form. | A screen with unsaved edits makes the reset ask first. |
+| Navigation from a region page, or opening a page in a region, discards a half-filled form. | A screen or region page with unsaved edits makes the change ask first. |
 | A query value changes the request. | Every value is percent-encoded except unreserved characters. |
 | The token is sent to another host. | Redirects to another origin (scheme, host, port) are refused. |
 | The token or pages are read on the network. | The client refuses `http` except for loopback hosts, unless the caller opts out. |

@@ -148,11 +148,19 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "screens": return .of(screens(try c.get("submit")))
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
-    case "side_path":
+    case "regions_of":
         let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")
         let p: Page? = c.input["page"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try page()
-        return sidePath(p, shell).map { .string($0) } ?? .null
-    case "side_navigate": return .of(sideNavigate(try c.get("stack"), try c.get("nav")))
+        return .of(regionsOf(p, shell))
+    case "region_open":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return try regionOpen(c.get("regions"), stacks, from: c.input["from"]?.stringValue, c.get("open")).map { .of($0) } ?? .null
+    case "region_navigate":
+        let got = regionNavigate(c.input["rule"]?.stringValue, try c.get("stack"), try c.get("nav"))
+        return .object(["stack": .of(got.stack), "close": .bool(got.close)])
+    case "region_keep":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return .of(regionKeep(try c.get("before"), try c.get("after"), stacks))
     case "relation_path":
         return relationPath(c.input["source"]?.stringValue, query: c.text("text")).map { .string($0) } ?? .null
     case "check":

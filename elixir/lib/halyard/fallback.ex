@@ -25,9 +25,11 @@ end
 defmodule Halyard.Fallback do
   @moduledoc """
   The server's type fallback (manifest.md 6): it rewrites the blocks,
-  markup entries and links of a page whose types are outside the caps.
+  markup entries, links and region entries of a page whose types are
+  outside the caps. A region entry with no route is removed; that is
+  reported only when a candidate route failed (manifest.md 6.4).
 
-  Options of `page/4` and `frame/4`:
+  Options of `page/4`, `shell/4` and `frame/4`:
 
   - `:code`: code fallbacks, a list of `{from, to, fun}`. Each replaces
     the expressions of the declared step `from -> to` (manifest.md 6.6).
@@ -107,7 +109,8 @@ defmodule Halyard.Fallback do
     # Candidate routes per source type, computed once per page.
     types =
       Enum.map(p.blocks, & &1.type) ++
-        Enum.map(p.markup, & &1.kind) ++ Enum.map(p.links, & &1.kind)
+        Enum.map(p.markup, & &1.kind) ++
+        Enum.map(p.links, & &1.kind) ++ Enum.map(p.regions || [], & &1.type)
 
     routes =
       for t <- Enum.uniq(types), not Caps.has?(o.caps, t), into: %{} do
@@ -118,13 +121,15 @@ defmodule Halyard.Fallback do
     blocks = Enum.map(p.blocks, &rewrite(o, item(:block, &1.id, &1.type, &1.label, &1.props)))
     markup = Enum.map(p.markup, &rewrite(o, item(:markup, &1.id, &1.kind, &1.label, &1.props)))
     links = Enum.map(p.links, &rewrite(o, item(:link, &1.id, &1.kind, &1.label, &1.props)))
+    regions = region_items(o, p.regions)
 
-    if Enum.any?(blocks ++ markup ++ links, & &1.rewritten) do
+    if Enum.any?(blocks ++ markup ++ links ++ (regions || []), & &1.rewritten) do
       p = %{
         p
         | blocks: Enum.zip_with(p.blocks, blocks, &set_block(o, &1, &2)),
           markup: Enum.zip_with(p.markup, markup, &set_markup(o, &1, &2)),
-          links: Enum.zip_with(p.links, links, &set_link/2)
+          links: Enum.zip_with(p.links, links, &set_link/2),
+          regions: apply_regions(p.regions, regions)
       }
 
       actions = Enum.map(p.actions, &selector(o, &1, blocks, markup))
@@ -133,6 +138,51 @@ defmodule Halyard.Fallback do
     else
       p
     end
+  end
+
+  defp region_items(_o, nil), do: nil
+
+  defp region_items(o, rs),
+    do: Enum.map(rs, &rewrite(o, item(:region, &1.id, &1.type, "", &1.props)))
+
+  # Writes the rewritten region entries and drops the removed ones. A list
+  # that becomes empty stays empty.
+  defp apply_regions(nil, _items), do: nil
+
+  defp apply_regions(rs, items) do
+    for {r, it} <- Enum.zip(rs, items), not it.removed do
+      if it.rewritten, do: %{r | type: it.new_typ, props: it.new_props}, else: r
+    end
+  end
+
+  @doc """
+  Returns the shell with its region entries outside the caps rewritten or
+  removed (manifest.md 6.7). Takes the options of `page/4`. It returns the
+  shell itself when no entry is outside the caps.
+  """
+  @spec shell(Catalog.t(), Caps.t(), Halyard.Shell.t() | nil, keyword()) ::
+          {:ok, Halyard.Shell.t() | nil} | {:error, :fallback}
+  def shell(cat, caps, shell, opts \\ [])
+  def shell(_cat, _caps, nil, _opts), do: {:ok, nil}
+
+  def shell(%Catalog{} = cat, %Caps{} = caps, %Halyard.Shell{} = s, opts) do
+    o = %{
+      cat: cat,
+      caps: caps,
+      code: Keyword.get(opts, :code, []),
+      context: Keyword.get(opts, :context),
+      report: Keyword.get(opts, :report),
+      strict: Keyword.get(opts, :strict, false),
+      routes: %{}
+    }
+
+    items = region_items(o, s.regions)
+
+    if Enum.any?(items, & &1.rewritten),
+      do: {:ok, %{s | regions: apply_regions(s.regions, items)}},
+      else: {:ok, s}
+  catch
+    {__MODULE__, :strict} -> {:error, :fallback}
   end
 
   defp item(kind, id, typ, label, props) do
@@ -145,7 +195,8 @@ defmodule Halyard.Fallback do
       new_typ: nil,
       new_label: nil,
       new_props: nil,
-      rewritten: false
+      rewritten: false,
+      removed: false
     }
   end
 
@@ -200,6 +251,15 @@ defmodule Halyard.Fallback do
       last = {:no_route, TypeName.canonical(it.typ), ""}
       try_routes(o, it, effective, routes, Catalog.max_applications(), last)
     end
+  end
+
+  # A region entry with no route is removed; with no candidate at all
+  # nothing failed, so nothing is reported (manifest.md 6.4).
+  defp try_routes(o, %{kind: :region} = it, _effective, [], _budget, {reason, from, to}) do
+    if reason != :no_route,
+      do: problem(o, %Problem{id: it.id, from: from, to: to, reason: reason})
+
+    %{it | removed: true}
   end
 
   defp try_routes(o, it, effective, [], _budget, {reason, from, to}) do

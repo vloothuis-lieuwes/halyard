@@ -17,8 +17,8 @@ const FormatVersion = 1
 // BaselineVocabulary is the name of the baseline vocabulary.
 const BaselineVocabulary = "halyard"
 
-// Kind is the kind of a type: block, markup, link, lens, decoration or
-// action.
+// Kind is the kind of a type: block, markup, link, lens, decoration,
+// action or region.
 type Kind string
 
 // Kinds of types.
@@ -31,14 +31,16 @@ const (
 	KindDecoration Kind = "decoration"
 	// KindAction is an action kind that runs on the client (core 6.1.3).
 	KindAction Kind = "action"
+	// KindRegion is a region type (core 10.2).
+	KindRegion Kind = "region"
 )
 
 // Kinds lists every kind in catalog order.
-var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration, KindAction}
+var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration, KindAction, KindRegion}
 
 // ReservedNames are the name parts no manifest type may use: the core
 // action kinds and the reserved cap names (core 6.1.1, 18.2).
-var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav", "side", "many", "upload"}
+var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav", "many", "upload"}
 
 // Manifest describes one vocabulary.
 type Manifest struct {
@@ -52,6 +54,7 @@ type Manifest struct {
 	Lenses          map[string]*Type   `json:"lenses,omitempty"`
 	Decorations     map[string]*Type   `json:"decorations,omitempty"`
 	Actions         map[string]*Type   `json:"actions,omitempty"`
+	Regions         map[string]*Type   `json:"regions,omitempty"`
 }
 
 // Struct is a named record type.
@@ -159,6 +162,8 @@ func (m *Manifest) TypesOf(k Kind) map[string]*Type {
 		return m.Decorations
 	case KindAction:
 		return m.Actions
+	case KindRegion:
+		return m.Regions
 	}
 	return nil
 }

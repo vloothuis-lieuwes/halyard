@@ -4,8 +4,8 @@ import {
   MANY_CAP,
   PageSession,
   ProblemError,
-  SIDE_CAP,
-  SideTracker,
+  regionNavigate,
+  RegionTracker,
   streamStatus,
   SubmitQueue,
   UPLOAD_CAP,
@@ -15,6 +15,7 @@ import {
   type NavItem,
   type Page,
   type Problem,
+  type Region,
   type SessionOptions,
   type Shell,
 } from "@sourcehaven/halyard";
@@ -54,8 +55,15 @@ const KEEP_SCREENS = 8;
 /** Milliseconds before the progress bar shows, so quick loads do not flash it. */
 const PROGRESS_MS = 250;
 
-/** The key of the side page's context. It is never a stack entry. */
-const SIDE_KEY = "side";
+/** The context key of the page shown in region id. It is never a stack entry. */
+const regionKey = (id: string): string => `hy-region-${id}`;
+
+/** The view of the page a region shows: its context and the watch of its stream. */
+interface RegionView {
+  id: string;
+  ctx: PageContext;
+  watch: AbortController | null;
+}
 
 /** One command palette entry. */
 interface PaletteItem {
@@ -129,8 +137,11 @@ export class HalyardAppElement extends LitElement {
   private noteId = 0;
   private generation = 0;
   private transport: FileTransport | null = null;
-  private tracker: SideTracker | null = null;
-  private side: { ctx: PageContext; watch: AbortController } | null = null;
+  private tracker: RegionTracker | null = null;
+  /** The views of the pages regions show, by region id. */
+  private readonly regionViews = new Map<string, RegionView>();
+  /** Region entries already reported as having a type the client does not draw. */
+  private readonly reported = new Set<string>();
   /** Forms with unsaved edits. */
   private readonly dirtyForms = new Set<string>();
   private progress = false;
@@ -155,15 +166,7 @@ export class HalyardAppElement extends LitElement {
     navigate: (n, from, warnings) => this.navigate(n, from, warnings),
     isCurrent: (key) => this.nav?.isCurrent(key) ?? false,
     stackFor: (key) => this.nav?.stackFor(key) ?? [],
-  });
-  /** The side page is not a stack entry: it sends no stack, and its navigation starts a new stack (spec 10.2). */
-  private readonly sideHost: ScreenHost = this.withFiles({
-    ...this.services,
-    navigate: (n) => {
-      if (n.to && validPath(n.to)) this.resetTo(n.to);
-    },
-    isCurrent: () => true,
-    stackFor: () => [],
+    openRegion: (a, to, from) => this.nav?.isCurrent(from) === true && this.openRegion(a, to, null),
   });
   private readonly onVisibility = (): void => this.visibility();
   private readonly onBeforeUnload = (e: BeforeUnloadEvent): void => {
@@ -233,9 +236,9 @@ export class HalyardAppElement extends LitElement {
       s.ctx.session.close();
     }
     this.screens.clear();
-    this.side?.watch.abort();
-    this.side?.ctx.session.close();
-    this.side = null;
+    for (const v of this.regionViews.values()) v.watch?.abort();
+    this.regionViews.clear();
+    this.reported.clear();
     this.dirtyForms.clear();
     if (this.progressTimer) clearTimeout(this.progressTimer);
     this.progressTimer = null;
@@ -263,7 +266,7 @@ export class HalyardAppElement extends LitElement {
       return;
     }
     const fetchFn = boundedFetch(this.fetch);
-    const caps = [...this.renderers.caps, SIDE_CAP, MANY_CAP];
+    const caps = [...this.renderers.caps, MANY_CAP];
     if (this.files !== null) caps.push(UPLOAD_CAP);
     const client = new HalyardClient({ base, caps, fetch: fetchFn, token: () => this.token });
     this.client = client;
@@ -272,7 +275,7 @@ export class HalyardAppElement extends LitElement {
     this.transport =
       this.files === null ? null : (this.files ?? fileTransport(base, boundedFetch(this.fetch, Infinity), (file, signal) => client.upload(file, file.name, signal), auth));
     this.queue = new SubmitQueue(client);
-    this.tracker = new SideTracker(this.queue, this.sessionOptions());
+    this.tracker = new RegionTracker(this.queue, this.sessionOptions());
     this.failure = null;
     this.requestUpdate();
     let shell: Shell;
@@ -426,10 +429,69 @@ export class HalyardAppElement extends LitElement {
     if (!window.confirm("Discard unsaved changes?")) return false;
     this.dirtyForms.clear();
     for (const s of this.screens.values()) s.ctx.form = null;
+    for (const v of this.regionViews.values()) v.ctx.form = null;
     return true;
   }
 
-  /** Starts a new stack at path, as a shell or side entry does (spec 10.2). */
+  /** Asks before the page region id shows is dropped while one of its forms has unsaved edits (spec 10.2.5). */
+  private mayDropRegion(id: string): boolean {
+    const v = this.regionViews.get(id);
+    const ids = v ? [v.ctx.form?.id, v.ctx.inline?.id].filter((x): x is string => !!x && this.dirtyForms.has(x)) : [];
+    if (ids.length === 0) return true;
+    if (!window.confirm("Discard unsaved changes?")) return false;
+    this.forget(v!.ctx);
+    return true;
+  }
+
+  /** Opens to in a region of the current screen (spec 10.2.3). Returns false when there is no such region. */
+  private openRegion(a: Action, to: string, from: string | null): boolean {
+    const t = this.tracker;
+    if (!t || !a.region || !t.get(a.region)) return false;
+    const st = t.get(a.region)!;
+    if (validPath(to) && st.shown !== to && !this.mayDropRegion(a.region)) return true;
+    t.open({ ...a, to }, from);
+    this.syncRegions();
+    return true;
+  }
+
+  /** Closes the top page of region id's stack, after asking when it has unsaved edits. */
+  private closeRegionTop(id: string): void {
+    if (!this.tracker?.get(id)?.stack.length || !this.mayDropRegion(id)) return;
+    this.tracker.closeTop(id);
+    this.syncRegions();
+  }
+
+  /** Applies navigation n from the page session shows in region id (spec 10.2.5). */
+  private regionNav(id: string, session: PageSession, n: Nav): void {
+    const st = this.tracker?.get(id);
+    const nav = this.nav;
+    if (!st || st.session !== session || !nav) return;
+    const rule = this.renderers.regionOptions(st.region.type)?.rule;
+    const res = regionNavigate(rule, nav.stack, n);
+    if (n.to && !validPath(n.to)) return;
+    if (res.close && !this.mayDropRegion(id)) return;
+    if (n.to && !this.mayDiscard()) return;
+    if (res.close) this.tracker!.closeTop(id);
+    if (n.to) {
+      if (rule === "push") nav.apply(n.intent ? { to: n.to, intent: n.intent } : { to: n.to });
+      else nav.reset(n.to);
+    }
+    this.syncRegions();
+  }
+
+  /** A region page is not a stack entry: it sends no stack, and its navigation follows the region type (spec 10.2.5). */
+  private regionHost(id: string, session: PageSession): ScreenHost {
+    return this.withFiles({
+      ...this.services,
+      navigate: (n) => this.regionNav(id, session, n),
+      // An outcome moves the user only while its page is still the region's top page.
+      isCurrent: () => this.tracker?.get(id)?.session === session,
+      stackFor: () => [],
+      openRegion: (a, to) => this.tracker?.get(id)?.session === session && this.openRegion(a, to, id),
+    });
+  }
+
+  /** Starts a new stack at path, as a shell entry does (spec 10.1). */
   private resetTo(path: string): void {
     if (!this.nav || !validPath(path) || !this.mayDiscard()) return;
     const cur = this.nav.current;
@@ -449,14 +511,13 @@ export class HalyardAppElement extends LitElement {
         s.watch?.abort();
         s.watch = null;
       }
-      if (this.side) {
-        this.side.watch.abort();
-        this.side.ctx.session.close();
-        this.tracker?.close();
-        this.side = null;
+      for (const v of this.regionViews.values()) {
+        v.watch?.abort();
+        v.watch = null;
       }
     } else {
       this.sync();
+      this.syncRegions();
     }
   }
 
@@ -472,20 +533,96 @@ export class HalyardAppElement extends LitElement {
     this.requestUpdate();
   }
 
-  /** Follows the side page of the current screen (spec 10.2). */
-  private followSide(page: Page | null): void {
+  /** Follows the regions of the current screen (spec 10.2.4). Only region types the client draws are kept. */
+  private followRegions(page: Page | null): void {
     const t = this.tracker;
-    if (!t || document.visibilityState === "hidden") return;
-    const session = t.follow(page, this.shell);
-    if (session === (this.side?.ctx.session ?? null)) return;
-    this.side?.watch.abort();
-    this.side = null;
-    if (!session) return;
-    session.subscribe(() => this.requestUpdate());
-    const watch = new AbortController();
-    this.side = { ctx: new PageContext(SIDE_KEY, session, this.renderers, this.sideHost), watch };
-    void session.watch(watch.signal).catch(() => {});
-    this.requestUpdate();
+    if (!t) return;
+    t.follow(page, this.shell, (r) => this.drawsRegion(r));
+    this.syncRegions();
+  }
+
+  private drawsRegion(r: Region): boolean {
+    if (this.renderers.regionOptions(r.type)) return true;
+    // With caps in use, an unknown region type points to a server bug (spec 10.2.2).
+    const k = `${r.id} ${r.type}`;
+    if (!this.reported.has(k)) {
+      this.reported.add(k);
+      console.warn(`halyard: region ${r.id} has type ${r.type}, which the client does not draw`);
+    }
+    return false;
+  }
+
+  /** Gives each region page its context and stream, and closes the views of pages no longer shown (spec 10.2.4). */
+  private syncRegions(): void {
+    const t = this.tracker;
+    if (!t) return;
+    let changed = false;
+    const live = new Set<string>();
+    for (const st of t.regions) {
+      const session = st.session;
+      if (!session) continue;
+      live.add(st.region.id);
+      let v = this.regionViews.get(st.region.id);
+      if (v && v.ctx.session !== session) {
+        v.watch?.abort();
+        this.forget(v.ctx);
+        v = undefined;
+      }
+      if (!v) {
+        const id = st.region.id;
+        session.subscribe(() => {
+          // A gone region page leaves the region stack (spec 10.2.6).
+          if (session.gone && this.tracker?.get(id)?.session === session) {
+            this.tracker.gone(id);
+            this.syncRegions();
+          }
+          this.requestUpdate();
+        });
+        v = { id, ctx: new PageContext(regionKey(id), session, this.renderers, this.regionHost(id, session)), watch: null };
+        this.regionViews.set(id, v);
+        changed = true;
+      }
+      if (!v.watch && document.visibilityState !== "hidden") {
+        const watch = new AbortController();
+        v.watch = watch;
+        void session.watch(watch.signal).catch(() => {});
+        changed = true;
+      }
+    }
+    for (const [id, v] of this.regionViews) {
+      if (live.has(id)) continue;
+      v.watch?.abort();
+      this.forget(v.ctx);
+      this.regionViews.delete(id);
+      changed = true;
+    }
+    if (changed) this.requestUpdate();
+  }
+
+  /** The views of the regions with placement, in display order. */
+  private placed(placement: "leading" | "trailing"): { st: RegionTracker["regions"][number]; v: RegionView }[] {
+    const out: { st: RegionTracker["regions"][number]; v: RegionView }[] = [];
+    for (const st of this.tracker?.regions ?? []) {
+      const v = this.regionViews.get(st.region.id);
+      if (!v || this.renderers.regionOptions(st.region.type)?.placement !== placement) continue;
+      if (!v.ctx.session.page || v.ctx.session.gone) continue;
+      out.push({ st, v });
+    }
+    return out;
+  }
+
+  /** One region with the page it shows, and a close control when its region stack is not empty (spec 10.2.3). */
+  private regionPane(st: RegionTracker["regions"][number], v: RegionView): TemplateResult {
+    const title = v.ctx.session.page?.title ?? "";
+    return html`<section class="hy-region" data-hy-region=${st.region.id} data-hy-screen=${regionKey(st.region.id)} aria-label=${title || st.region.id}>
+      ${st.stack.length
+        ? html`<header class="hy-region-header">
+            <span class="hy-region-title">${t(title)}</span>
+            <button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => this.closeRegionTop(st.region.id)}>✕</button>
+          </header>`
+        : nothing}
+      ${keyed(regionKey(st.region.id) + (v.ctx.session.path), html`<div class="hy-region-page">${pageBody(v.ctx)}</div>`)}
+    </section>`;
   }
 
   /** Shows the progress bar when a page or submit takes longer than {@link PROGRESS_MS}. */
@@ -512,11 +649,11 @@ export class HalyardAppElement extends LitElement {
     const s = cur && this.screens.get(cur.key);
     if (!s) return;
     this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
-    if (s.ctx.session.page) this.followSide(s.ctx.session.page);
+    if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;
     }
-    this.applyFocus(this.side?.ctx, SIDE_KEY);
+    for (const v of this.regionViews.values()) this.applyFocus(v.ctx, regionKey(v.id));
     const focus = s.ctx.session.focus;
     // While a submit waits, its navigation may still drop the focus (spec 10.1).
     if (!focus || s.ctx.sending > 0) return;
@@ -533,7 +670,7 @@ export class HalyardAppElement extends LitElement {
     this.requestUpdate();
   }
 
-  /** Selects and shows the side page's `focus` (spec 10.2). */
+  /** Selects and shows a region page's `focus` (spec 10.2.5). */
   private applyFocus(ctx: PageContext | undefined, key: string): void {
     const focus = ctx?.session.focus;
     if (!ctx || !focus || ctx.sending > 0) return;
@@ -560,17 +697,17 @@ export class HalyardAppElement extends LitElement {
     return out;
   }
 
+  /** The sidebar: the leading regions, or the shell's navigation when none shows a page (spec 10.2). */
   private sidebar(): TemplateResult {
-    const side = this.side?.ctx;
-    const showSide = !!side?.session.page && !side.session.gone;
+    const leading = this.placed("leading");
     return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
-      ${showSide ? html`<div class="hy-side" data-hy-screen=${SIDE_KEY}>${pageBody(side!)}</div>` : this.shellNav()}
+      ${leading.length ? leading.map(({ st, v }) => this.regionPane(st, v)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </nav>`;
   }
 
-  /** The shell's navigation, shown when there is no side page (spec 10.2). */
+  /** The shell's navigation, shown when no leading region shows a page. */
   private shellNav(): TemplateResult {
     const bottom = this.nav?.stack[0]?.path;
     return html`${this.groups().map(
@@ -608,7 +745,7 @@ export class HalyardAppElement extends LitElement {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
-      if (busy?.form || busy?.targets || this.side?.ctx.form || this.side?.ctx.targets) return;
+      if (busy?.form || busy?.targets || [...this.regionViews.values()].some((v) => v.ctx.form || v.ctx.targets)) return;
       e.preventDefault();
       this.palette = this.palette ? null : { query: "", at: 0 };
       this.requestUpdate();
@@ -654,15 +791,15 @@ export class HalyardAppElement extends LitElement {
     }
   }
 
-  /** Palette entries: shell entries, side page entries, then the actions of the current page. */
+  /** Palette entries: shell entries, entries of leading region pages, then the actions of the current page. */
   private paletteItems(): PaletteItem[] {
     const out: PaletteItem[] = [];
     for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || "Go to", run: () => this.resetTo(item.path) });
-    const side = this.side?.ctx;
-    if (side?.session.page && !side.session.gone) {
-      for (const b of side.session.page.blocks) {
-        const a = side.blockActions(b.id).find((x) => x.kind === "open" && !!x.to && !isQueryForm(x));
-        if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => side.perform(a, b.id) });
+    for (const { v } of this.placed("leading")) {
+      const ctx = v.ctx;
+      for (const b of ctx.session.page!.blocks) {
+        const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to && !isQueryForm(x));
+        if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => ctx.perform(a, b.id) });
       }
     }
     const s = this.keyScreen();
@@ -795,7 +932,8 @@ export class HalyardAppElement extends LitElement {
     const base = baseKey ? this.screens.get(baseKey) : undefined;
     const task = taskKey ? this.screens.get(taskKey) : undefined;
     const baseIsTask = base?.entry.intent === "task";
-    return html`<div class="hy-app">
+    const trailing = this.placed("trailing");
+    return html`<div class=${trailing.length ? "hy-app hy-has-trailing" : "hy-app"}>
       ${this.progress ? html`<div class="hy-progress" role="progressbar" aria-label="Loading"></div>` : nothing}
       ${this.palette ? this.paletteDialog() : nothing}
       ${this.shortcuts ? this.shortcutsDialog() : nothing}
@@ -805,9 +943,10 @@ export class HalyardAppElement extends LitElement {
         ${base && baseIsTask ? this.taskDialog(base) : nothing}
         ${task ? this.taskDialog(task) : nothing}
       </main>
+      ${trailing.length ? html`<aside class="hy-regions-trailing">${trailing.map(({ st, v }) => this.regionPane(st, v))}</aside>` : nothing}
       ${base ? this.dialogs(base.ctx) : nothing}
       ${task ? this.dialogs(task.ctx) : nothing}
-      ${this.side ? this.dialogs(this.side.ctx) : nothing}
+      ${[...this.regionViews.values()].map((v) => this.dialogs(v.ctx))}
       <div class="hy-toasts" role="status" aria-live="polite">
         ${this.notes.map(
           (n) => html`<div class="hy-toast">

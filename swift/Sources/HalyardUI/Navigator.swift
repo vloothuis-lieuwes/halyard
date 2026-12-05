@@ -1,7 +1,7 @@
 import Halyard
 import SwiftUI
 
-/// The screen stack (spec 10.1) and the side page (spec 10.2) of one window.
+/// The screen stack (spec 10.1) and the regions (spec 10.2) of one window.
 ///
 /// The stack is oldest first. A `task` entry and the entries after it show
 /// in a sheet. Navigation of a page acts only while that page is the top
@@ -11,14 +11,29 @@ public final class Navigator {
     public private(set) var stack: [Screen] = []
     /// The shell's home path, the bottom of the stack after a full dismiss.
     public private(set) var home: String = "/"
-    /// The shell, for its default side path.
+    /// The shell, for its default regions.
     public private(set) var shell: Shell?
-    /// The side path of the top screen, kept while the top screen loads.
-    public private(set) var side: String?
-    /// The side path the server refused (403, 404, 410 or gone); hidden until the path changes.
-    var sideGone: String?
-    /// A reset that waits for the user to confirm discarding unsaved edits.
-    var pendingReset: String?
+    /// The regions of the top screen that the client draws, kept while the top screen loads.
+    public private(set) var regions: [Region] = []
+    /// The region stack of each region in `regions` (spec 10.2.3).
+    public private(set) var regionStacks: RegionStacks = [:]
+    /// Regions whose own path the server refused (spec 10.2.6); empty until the regions change.
+    private(set) var regionGone: Set<String> = []
+    /// Regions whose shown page holds unsaved edits.
+    private(set) var regionDirty: Set<String> = []
+    /// A change that waits for the user to confirm discarding unsaved edits.
+    var pending: PendingChange?
+    /// The regions each screen's page declared, by stack index.
+    private var declared: [Int: [Region]] = [:]
+    /// Whether the client draws a region entry. Set by the app from its renderers.
+    @ObservationIgnored var accepts: (Region) -> Bool = { _ in true }
+    /// The navigation rule of a region type (spec 10.2.5); nil resets.
+    @ObservationIgnored var rule: (String) -> String? = { _ in nil }
+
+    /// A reset that waits for the user to confirm, kept for callers that only reset.
+    var pendingReset: String? {
+        if case .reset(let p)? = pending { p } else { nil }
+    }
     /// Screens with unsaved edits, by stack index.
     private(set) var dirty: Set<Int> = []
     /// Bumped when the stack is replaced from the side, so a compact split view shows the detail.
@@ -35,7 +50,7 @@ public final class Navigator {
         home = shell.home.flatMap { validPath($0) ? $0 : nil } ?? shell.nav?.first?.path ?? "/"
         self.shell = shell
         if stack.isEmpty { stack = [Screen(path: home)] }
-        if side == nil { side = sidePath(nil, shell) }
+        if declared.isEmpty { setRegions(regionsOf(nil, shell)) }
     }
 
     /// The path of the top screen without its query, for marking sidebar entries.
@@ -56,29 +71,144 @@ public final class Navigator {
             moves[stack.count - 1] = move
         }
         nextMove = nil
+        stackChanged(from: old)
     }
 
-    /// Replaces the whole stack with path, as a shell `nav` entry, a side page
-    /// or a switch does. Asks first when a screen holds unsaved edits.
+    /// Replaces the whole stack with path, as a shell `nav` entry, a region
+    /// page or a switch does. Asks first when a screen holds unsaved edits.
     public func reset(_ path: String, force: Bool = false) {
         guard validPath(path) else { return }
         if !force, !dirty.isEmpty {
-            pendingReset = path
+            pending = .reset(path)
             return
         }
-        pendingReset = nil
+        pending = nil
         dirty = []
         moves = [:]
+        declared = [:]
         stack = [Screen(path: path)]
         resets += 1
+    }
+
+    /// Applies the waiting change after the user agreed to discard edits.
+    func confirmPending() {
+        switch pending {
+        case .reset(let p)?: reset(p, force: true)
+        case .regions(let s)?: setStacks(s, force: true)
+        case nil: break
+        }
+    }
+
+    /// Keeps a stack change's marks only for entries that stay.
+    private func stackChanged(from old: [Screen]) {
+        declared = declared.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+        if let top = declared[stack.count - 1] { setRegions(top) }
+    }
+
+    // MARK: Regions (spec 10.2)
+
+    /// The page a region shows: the top of its region stack, else its own
+    /// path unless the server refused it. Nil when it shows nothing.
+    public func regionPath(_ r: Region) -> String? {
+        if let top = regionStacks[r.id]?.last { return top }
+        return regionGone.contains(r.id) ? nil : r.path
+    }
+
+    /// The depth of the shown page of region id: its index in the region stack, or -1 for its own path.
+    func regionDepth(_ id: String) -> Int { (regionStacks[id]?.count ?? 0) - 1 }
+
+    /// The new regions of the top screen: matching regions keep their stacks (spec 10.2.4).
+    private func setRegions(_ next: [Region]) {
+        let next = next.filter(accepts)
+        guard next != regions || regionStacks.count != next.count else { return }
+        let stacks = regionKeep(regions, next, regionStacks)
+        let kept = Set(next.filter { r in regions.contains { $0.id == r.id && $0.type == r.type && $0.path == r.path } }.map(\.id))
+        regionGone = regionGone.intersection(kept)
+        regionDirty = regionDirty.intersection(kept)
+        regions = next
+        regionStacks = stacks
+    }
+
+    /// Replaces the region stacks. Asks first when a region whose shown page
+    /// holds unsaved edits would show another page (spec 10.2.5).
+    private func setStacks(_ next: RegionStacks, force: Bool = false) {
+        let changed = regions.filter { regionStacks[$0.id] != next[$0.id] }.map(\.id)
+        if !force, changed.contains(where: regionDirty.contains) {
+            pending = .regions(next)
+            return
+        }
+        if case .regions? = pending { pending = nil }
+        regionDirty.subtract(changed)
+        regionStacks = next
+    }
+
+    /// Opens path in region id after the user's activation, from region from
+    /// (nil: a screen). False when the screen has no such region (spec 10.2.3).
+    func openRegion(_ id: String, _ path: String, from: String?) -> Bool {
+        var a = Action(id: "open", kind: "open", label: "", scope: Scope(level: "page"), to: path)
+        a.region = id
+        guard let next = regionOpen(regions, regionStacks, from: from, a) else { return false }
+        if next != regionStacks { setStacks(next) }
+        return true
+    }
+
+    /// Closes the top page of region id's stack, as its close control does.
+    public func closeRegion(_ id: String) {
+        guard var s = regionStacks[id], !s.isEmpty else { return }
+        s.removeLast()
+        var next = regionStacks
+        next[id] = s
+        setStacks(next)
+    }
+
+    /// Empties the region stacks of ids, as hiding their column does. Asks first for unsaved edits.
+    func emptyRegions(_ ids: [String]) {
+        var next = regionStacks
+        for id in ids where next[id] != nil { next[id] = [] }
+        if next != regionStacks { setStacks(next) }
+    }
+
+    /// Applies navigation n of the page at depth in region id (spec 10.2.5),
+    /// only while that page is still the top of its region stack.
+    func applyRegion(_ n: Nav, region id: String, depth: Int, path: String) {
+        guard let r = regions.first(where: { $0.id == id }), regionDepth(id) == depth, regionPath(r) == path else { return }
+        let (next, close) = regionNavigate(rule(r.type), stack, n)
+        if close { closeRegion(id) }
+        guard next != stack else { return }
+        if rule(r.type) == regionPush {
+            let old = stack
+            stack = next
+            dirty = dirty.filter { $0 < stack.count && $0 < old.count && stack[$0] == old[$0] }
+            moves = moves.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+            stackChanged(from: old)
+        } else if let to = next.first?.path {
+            reset(to)
+        }
+    }
+
+    /// Removes the refused page at depth of region id (spec 10.2.6).
+    func regionPageGone(_ id: String, depth: Int, path: String) {
+        guard regionDepth(id) == depth, let r = regions.first(where: { $0.id == id }), regionPath(r) == path else { return }
+        regionDirty.remove(id)
+        if depth < 0 {
+            regionGone.insert(id)
+        } else {
+            regionStacks[id]?.removeLast()
+        }
+    }
+
+    func setRegionDirty(_ on: Bool, region id: String) {
+        if on { regionDirty.insert(id) } else { regionDirty.remove(id) }
     }
 
     /// Cuts the stack to its first count entries, as back or closing a sheet does.
     func truncate(to count: Int) {
         guard count < stack.count else { return }
+        let old = stack
         stack = Array(stack.prefix(max(count, 1)))
         dirty = dirty.filter { $0 < stack.count }
         moves = moves.filter { $0.key < stack.count }
+        stackChanged(from: old)
     }
 
     /// Forgets the zoom source of the screen at index, so a page that is gone
@@ -94,12 +224,13 @@ public final class Navigator {
         truncate(to: index)
     }
 
-    /// Records the page shown at index; the top screen's page chooses the side page.
+    /// Records the page shown at index; the top screen's page chooses the regions.
     func shown(_ page: Page, at index: Int) {
-        guard index == stack.count - 1 else { return }
-        let next = sidePath(page, shell)
-        if next == nil, !(page.side ?? shell?.side ?? "").isEmpty { log.error("side path dropped") }
-        if next != side { side = next }
+        guard index < stack.count else { return }
+        let next = regionsOf(page, shell)
+        if next.count < (page.regions ?? shell?.regions ?? []).count { log.error("region entries dropped") }
+        declared[index] = next
+        if index == stack.count - 1 { setRegions(next) }
     }
 
     func setDirty(_ on: Bool, at index: Int) {
@@ -180,7 +311,8 @@ struct ScreenPage: View {
             reset: { nav.reset($0) },
             shown: { nav.shown($0, at: index) },
             dirty: { nav.setDirty($0, at: index) },
-            move: { source in nav.nextMove = source }
+            move: { source in nav.nextMove = source },
+            openRegion: { id, to in nav.openRegion(id, to, from: nil) }
         ), onGone: { problem in
             nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
@@ -200,25 +332,45 @@ extension Array {
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }
 
-/// The side page of the top screen, kept while consecutive screens name it.
-struct SidePane: View {
+/// A change of the screen or the regions that waits for the user to confirm.
+enum PendingChange: Equatable {
+    case reset(String)
+    case regions(RegionStacks)
+}
+
+/// The shown page of one region, with a close control while its region stack is not empty.
+struct RegionPane: View {
     let host: Host
-    let path: String
+    let region: Region
 
     var body: some View {
         let nav = host.navigator
-        PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, isSide: true,
-            queue: host.queue,
-            hooks: ScreenHooks(
-                navigate: { n, _ in
-                    // Side navigation replaces the whole stack (spec 10.2).
-                    let next = sideNavigate(nav.stack, n)
-                    if next != nav.stack, let to = next.first?.path { nav.reset(to) }
-                },
-                reset: { nav.reset($0) }
-            ), onGone: { _ in nav.sideGone = path })
-        .id(path)
-        .environment(\.halyardCurrentPath, nav.currentPath)
+        if let path = nav.regionPath(region) {
+            let depth = nav.regionDepth(region.id)
+            let id = region.id
+            PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: id,
+                queue: host.queue,
+                hooks: ScreenHooks(
+                    navigate: { n, _ in nav.applyRegion(n, region: id, depth: depth, path: path) },
+                    reset: { nav.reset($0) },
+                    dirty: { nav.setRegionDirty($0, region: id) },
+                    openRegion: { target, to in nav.openRegion(target, to, from: id) }
+                ), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
+            .id("\(id)/\(depth)/\(path)")
+            .environment(\.halyardCurrentPath, nav.currentPath)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if depth >= 0 {
+                    HStack {
+                        Spacer()
+                        Button { nav.closeRegion(id) } label: { Label("Close", systemImage: "xmark") }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 4)
+                }
+            }
+        }
     }
 }
 

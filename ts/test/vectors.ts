@@ -19,6 +19,10 @@ import {
   type OwnAnswer,
   type Op,
   type Page,
+  type Region,
+  type RegionRule,
+  type RegionStacks,
+  type Action,
   type Screen,
   type Shell,
   type Submit,
@@ -65,6 +69,13 @@ export interface VectorCase {
   source?: string;
   text?: string;
   strict?: boolean;
+  regions?: Region[];
+  stacks?: RegionStacks;
+  from?: string | null;
+  open?: Action;
+  rule?: RegionRule | null;
+  before?: Region[];
+  after?: Region[];
   expect: unknown;
 }
 

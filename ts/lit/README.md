@@ -68,6 +68,18 @@ Register only types whose server accepts color text. Other custom renderers can 
 provided id and `data-hy-input` index, preserve its required state, and let
 input/change events bubble to the form. Built-in types cannot be overridden.
 
+Region types (spec 10.2) come from vocabularies. Register each one the
+client draws with its placement and navigation rule, as the vocabulary
+defines them:
+
+```ts
+r.vocabulary(components).region("sidebar@1", { placement: "leading", rule: "reset" });
+```
+
+Only registered region types go in the caps. Leading regions show in the
+sidebar instead of the shell's `nav`; trailing regions show after the main
+screen.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or
