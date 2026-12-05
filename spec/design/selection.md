@@ -161,10 +161,10 @@ Actors: the user, a malicious client, another user of the same server.
 - **TypeScript, Swift, Elixir.** The same model and check changes;
   `PageSession.submit` with `subjects` and `target`; optimistic `move` per
   subject.
-- **halyard-components.** Web `BoardLens` and `TableLens`: checkboxes on
+- **halyard-components** (follow-up PR). Web `BoardLens` and `TableLens`: checkboxes on
   selectable blocks, disabled for another key, multi-card drag, counts.
   Swift `Table.swift`: `selectionDisabled` and counts.
-- **rela mapper.** `run:<action>` in a row's class only when the row
+- **rela mapper** (follow-up PR). `run:<action>` in a row's class only when the row
   allows it; `select` set to the entity type; board `move` with
   `many: true` and `boardSubmit.move` over `subjects`.
 
