@@ -881,6 +881,16 @@
           "minItems": 1,
           "maxItems": 500,
           "uniqueItems": true
+        },
+        "subjectPreconditions": {
+          "description": "With subjects: for each subject id, its preconditions (6.8).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
         }
       }
     },
