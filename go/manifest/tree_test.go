@@ -219,9 +219,12 @@ func TestParseFSWorstCase(t *testing.T) {
 	allocs := float64(after.Mallocs-before.Mallocs) / float64(n)
 	bytesPer := float64(after.TotalAlloc-before.TotalAlloc) / float64(n)
 	t.Logf("%d files: %v, %.1f allocs and %.0f bytes per file, bundle %d bytes", n, d, allocs, bytesPer, len(b))
-	// About 17 allocations and 2.6 KB per file today.
+	// About 17 allocations, 2.6 KB and a 21-byte bundle entry per file today.
 	if allocs > 25 {
 		t.Errorf("too many allocations: %.1f per file", allocs)
+	}
+	if len(b) > 32*n {
+		t.Errorf("bundle too large: %d bytes", len(b))
 	}
 	if bytesPer > 4096 {
 		t.Errorf("too much memory: %.0f bytes per file", bytesPer)
