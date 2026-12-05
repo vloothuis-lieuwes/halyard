@@ -8,17 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
 	"net/url"
-	"slices"
-	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
@@ -30,55 +25,6 @@ type Client struct {
 	http  *http.Client
 	token string
 	caps  manifest.Caps
-
-	mu           sync.Mutex
-	unauthorized map[int]func()
-	nextListener int
-}
-
-// OnUnauthorized calls fn after any request answers 401, so held pages can
-// be dropped (spec 10.3). It returns a function that removes fn.
-func (c *Client) OnUnauthorized(fn func()) func() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.unauthorized == nil {
-		c.unauthorized = map[int]func(){}
-	}
-	c.nextListener++
-	k := c.nextListener
-	c.unauthorized[k] = fn
-	return func() {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		delete(c.unauthorized, k)
-	}
-}
-
-// problem reads a non-2xx answer.
-func (c *Client) problem(res *http.Response) *ProblemError {
-	pe := &ProblemError{Status: res.StatusCode, RetryAfter: retryAfter(res.Header.Get("Retry-After"))}
-	_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
-	if res.StatusCode == http.StatusUnauthorized {
-		c.mu.Lock()
-		fns := slices.Collect(maps.Values(c.unauthorized))
-		c.mu.Unlock()
-		for _, fn := range fns {
-			fn()
-		}
-	}
-	return pe
-}
-
-// retryAfter reads a Retry-After header: seconds or an HTTP date. Zero when
-// absent or malformed.
-func retryAfter(v string) time.Duration {
-	if n, err := strconv.Atoi(v); err == nil && n > 0 {
-		return time.Duration(min(n, 86400)) * time.Second
-	}
-	if t, err := http.ParseTime(v); err == nil {
-		return max(0, time.Until(t))
-	}
-	return 0
 }
 
 // New returns a client for base. token, when set, is sent as a bearer token.
@@ -110,8 +56,6 @@ func (c *Client) query(q url.Values) string {
 type ProblemError struct {
 	Status  int
 	Problem halyard.Problem
-	// RetryAfter is the Retry-After of the answer, or zero.
-	RetryAfter time.Duration
 }
 
 func (e *ProblemError) Error() string {
@@ -144,7 +88,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		return c.problem(res)
+		pe := &ProblemError{Status: res.StatusCode}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
+		return pe
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, MaxBody)).Decode(out)
 }
@@ -201,7 +147,9 @@ func (c *Client) Upload(ctx context.Context, name, contentType string, body io.R
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		return "", c.problem(res)
+		pe := &ProblemError{Status: res.StatusCode}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
+		return "", pe
 	}
 	var up halyard.Upload
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&up); err != nil {
@@ -244,13 +192,6 @@ func (c *Client) Manifests(ctx context.Context) ([]*manifest.Manifest, error) {
 func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	var p halyard.Page
 	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
-}
-
-// Prefetch fetches a page the user has not chosen yet, marked with
-// prefetch=1 (spec 10.3). Fetch only a path of [halyard.Resolver.PrefetchPaths].
-func (c *Client) Prefetch(ctx context.Context, path string) (*halyard.Page, error) {
-	var p halyard.Page
-	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}, "prefetch": {"1"}}), nil, &p)
 }
 
 // Submit sends a submit. The client does not queue submits (spec 7.3): a
@@ -297,7 +238,7 @@ func (c *Client) StreamOpened(ctx context.Context, path, position string, opened
 	case halyard.StreamStatic:
 		return ErrStatic
 	default:
-		return c.problem(res)
+		return &ProblemError{Status: res.StatusCode}
 	}
 	dec := halyard.NewSSEDecoder(res.Body)
 	for {

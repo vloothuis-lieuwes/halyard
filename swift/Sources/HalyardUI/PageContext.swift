@@ -15,6 +15,17 @@ struct TargetRequest: Identifiable {
     let action: Action
     let subject: ID
     let targets: [(id: ID, label: String)]
+    /// For a bulk drop: the subjects shown when the zones were listed (spec 6.8).
+    var subjects: [ID]? = nil
+}
+
+/// A bulk action whose applicable subjects changed since the bar showed it,
+/// waiting for the user to confirm again (spec 6.8).
+struct BulkConfirm: Identifiable {
+    let id = UUID()
+    let action: Action
+    let subjects: [ID]
+    let target: ID?
 }
 
 /// What a page needs from the screen that shows it.
@@ -63,7 +74,9 @@ public final class PageContext {
     var external: URL?
     /// Bulk selection (spec 6.8).
     var selecting = false
-    var selection: Set<ID> = []
+    /// Set it with `setSelection`, which keeps one group key (spec 6.8).
+    private(set) var selection: Set<ID> = []
+    var bulkConfirm: BulkConfirm?
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
@@ -139,16 +152,107 @@ public final class PageContext {
     /// Block-level bulk actions (spec 6.8).
     var bulkActions: [Action] { held ? [] : (session.page?.actions ?? []).filter(isBulk) }
 
-    /// The bulk actions that apply to every selected block.
-    func bulkActions(for ids: Set<ID>) -> [Action] {
-        offering?.bulkActions(ids.sorted { $0.string < $1.string }) ?? []
+    /// The selection in page order.
+    var orderedSelection: [ID] {
+        (session.page?.blocks ?? []).map(\.id).filter(selection.contains)
     }
 
-    /// Runs a bulk action on the selection: asks for its form, or submits it.
-    func performBulk(_ action: Action) {
-        let subjects = selection.sorted { $0.string < $1.string }
-        guard !subjects.isEmpty, !held else { return }
-        let perf = Performance(subjects: subjects)
+    /// The group key of the selection: the key of its first block in page order.
+    private var selectionKey: String? {
+        guard let resolver else { return nil }
+        return orderedSelection.lazy.compactMap { resolver.selectKey($0) }.first
+    }
+
+    /// Whether block id may join the selection (spec 6.8): it is selectable
+    /// and has the selection's group key.
+    func canSelect(_ id: ID) -> Bool {
+        guard let key = resolver?.selectKey(id) else { return false }
+        if selection.contains(id) { return true }
+        return selectionKey.map { $0 == key } ?? true
+    }
+
+    /// Sets the selection. Blocks that are not selectable, or whose group key
+    /// differs from the selection's, are not added (spec 6.8).
+    func setSelection(_ new: Set<ID>) {
+        guard let resolver else { selection = []; return }
+        let kept = selection.intersection(new)
+        var key = (session.page?.blocks ?? []).lazy.filter { kept.contains($0.id) }
+            .compactMap { resolver.selectKey($0.id) }.first
+        var out = kept
+        for b in resolver.page.blocks where new.contains(b.id) && !kept.contains(b.id) {
+            guard let k = resolver.selectKey(b.id) else { continue }
+            if key == nil { key = k }
+            if k == key { out.insert(b.id) }
+        }
+        selection = out
+    }
+
+    /// Drops blocks that left the page, are no longer selectable or now have
+    /// another group key. Runs after each frame (spec 6.8).
+    func pruneSelection() {
+        guard !selection.isEmpty else { return }
+        let before = selection
+        selection = []
+        setSelection(before)
+    }
+
+    /// The bulk actions with at least one applicable selected block, with those blocks (spec 6.8).
+    var bulkEntries: [(action: Action, subjects: [ID])] {
+        offering?.bulkActions(orderedSelection) ?? []
+    }
+
+    /// The label of a bulk action: "Label (n of m)" when not every selected block applies.
+    func bulkLabel(_ label: String, _ n: Int) -> String {
+        n == selection.count ? label : "\(label) (\(n) of \(selection.count))"
+    }
+
+    /// Runs a bulk action on its applicable selected blocks. shown is the
+    /// set the bar showed; when it changed, the user confirms again (spec 6.8).
+    func performBulk(_ action: Action, shown: [ID]) {
+        guard !held, let resolver else { return }
+        let now = resolver.applicableSubjects(action, orderedSelection)
+        guard !now.isEmpty else {
+            error = "This action no longer applies to the selection."
+            return
+        }
+        if now != shown {
+            bulkConfirm = BulkConfirm(action: action, subjects: now, target: nil)
+            return
+        }
+        runBulk(action, now)
+    }
+
+    /// Runs a bulk drop on target with the subjects shown for its zone.
+    func performBulkDrop(_ action: Action, target: ID, shown: [ID]) {
+        guard !held, let resolver else { return }
+        let now = resolver.applicableSubjects(action, orderedSelection, target: target)
+        guard !now.isEmpty else {
+            error = "This action no longer applies to the selection."
+            return
+        }
+        if now != shown {
+            bulkConfirm = BulkConfirm(action: action, subjects: now, target: target)
+            return
+        }
+        runBulk(action, now, target: target)
+    }
+
+    /// Runs a bulk action the user confirmed after its subjects changed.
+    func confirmBulk(_ c: BulkConfirm) {
+        runBulk(c.action, c.subjects, target: c.target)
+    }
+
+    private func runBulk(_ action: Action, _ subjects: [ID], target: ID? = nil) {
+        guard !held, let resolver else { return }
+        if isBulkDrop(action), target == nil {
+            let list = resolver.dropZones(action.id, subjects).map { z in
+                (z.target, bulkLabel(resolver.page.markup?.first { $0.id == z.target }?.name ?? z.target.string,
+                    z.subjects.count))
+            }
+            targets = TargetRequest(action: action, subject: "", targets: list, subjects: subjects)
+            return
+        }
+        let perf = Performance(target: target, subjects: subjects)
         if let inputs = action.form, !inputs.isEmpty {
             form = FormRequest(action: action, inputs: inputs, performance: perf)
         } else {
@@ -254,9 +358,11 @@ public final class PageContext {
             do {
                 let out = try await session.submit(action, perf)
                 if out.outcome == "stored" {
-                    if perf.subjects != nil {
-                        selection = []
-                        selecting = false
+                    if let sent = perf.subjects {
+                        // Keep the subjects the server warned about (spec 6.8).
+                        let warned = Set((out.warnings ?? []).compactMap(\.subject))
+                        selection.subtract(sent.filter { !warned.contains($0) })
+                        if selection.isEmpty { selecting = false }
                     }
                     let nav = outcomeNav(out)
                     if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }

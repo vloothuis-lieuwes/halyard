@@ -65,9 +65,9 @@ type Options struct {
 type Performance struct {
 	Subject, Target, Field string
 	Values                 map[string]any
-	// Subjects are the selected block ids of a bulk action, instead of
-	// Subject (spec 6.8). No optimistic change and no preconditions are
-	// sent.
+	// Subjects are the block ids of a bulk action, instead of Subject
+	// (spec 6.8). Target goes with them for a bulk drop. Each subject's
+	// preconditions are sent as SubjectPreconditions.
 	Subjects []string
 }
 
@@ -96,12 +96,6 @@ type Snapshot struct {
 	Stream State
 	// Err is the last stream or fetch error, cleared when the stream opens.
 	Err error
-	// Held is true while Page is a held page (spec 10.3): offer no actions
-	// on it and ignore input that would act on it.
-	Held bool
-	// Stale is true when Page is held and its fetch failed: show that it is
-	// not up to date and offer a retry with [Session.Load].
-	Stale bool
 }
 
 // bySubject holds problems per subject, in the order the subjects came.
@@ -158,8 +152,6 @@ type Session struct {
 	tail      chan struct{}
 	confirmed *halyard.Page
 	page      *halyard.Page
-	held      *halyard.Page
-	stale     bool
 	entries   []*Entry
 	problems  bySubject
 	warnings  bySubject
@@ -198,7 +190,6 @@ func (s *Session) Snapshot() Snapshot {
 	out := Snapshot{
 		Path: s.path, Pending: len(s.entries), Problems: s.problems.all(), Warnings: s.warnings.all(),
 		Focus: s.focus, Stream: s.state, Err: s.err,
-		Held: s.held != nil, Stale: s.stale,
 	}
 	if s.page != nil {
 		out.Page = halyard.Clone(s.page)
@@ -227,7 +218,7 @@ func (s *Session) update(fn func()) {
 	s.mu.Lock()
 	fn()
 	if s.confirmed == nil {
-		s.page = s.held
+		s.page = nil
 	} else {
 		subs := make([]halyard.Submit, len(s.entries))
 		for i, e := range s.entries {
@@ -306,7 +297,6 @@ func (s *Session) install(p *halyard.Page, settle []*Entry, src source) {
 	}
 	s.update(func() {
 		s.confirmed = p
-		s.held, s.stale = nil, false
 		switch {
 		case src.from != nil:
 			s.readSeq = max(s.readSeq, sent)
@@ -336,23 +326,6 @@ func (s *Session) install(p *halyard.Page, settle []*Entry, src source) {
 	})
 }
 
-// Hold shows a page fetched early (spec 10.3) until the session's first
-// fetch answers. The session never sends its position and offers no submit
-// on it. It reports false when the session already has a page, is gone or is
-// closed, or p is invalid.
-func (s *Session) Hold(p *halyard.Page) bool {
-	if p == nil || halyard.Validate(p) != nil {
-		return false
-	}
-	ok := false
-	s.update(func() {
-		if s.confirmed == nil && s.gone == nil && !s.closed {
-			s.held, s.stale, ok = p, false, true
-		}
-	})
-	return ok
-}
-
 // Load fetches the page and replaces the confirmed page.
 func (s *Session) Load(ctx context.Context) error {
 	if s.isClosed() {
@@ -374,43 +347,17 @@ func (s *Session) Load(ctx context.Context) error {
 // fetch gets and checks the page. An answer that makes the page gone sets
 // gone.
 func (s *Session) fetch(ctx context.Context) (*halyard.Page, error) {
-	s.mu.Lock()
-	held := s.held != nil
-	s.mu.Unlock()
-	req := ctx
-	if held && s.q.timeout != NoTimeout {
-		// A held page is not left on screen without a time limit (spec 10.3).
-		var cancel context.CancelFunc
-		req, cancel = context.WithTimeout(ctx, s.q.timeout)
-		defer cancel()
-	}
-	p, err := s.c.Page(req, s.path)
-	if err == nil {
-		err = halyard.Validate(p)
-	}
+	p, err := s.c.Page(ctx, s.path)
 	if err != nil {
 		if pe := goneProblem(err); pe != nil {
 			s.setGone(*pe)
-		} else if held && !errors.Is(ctx.Err(), context.Canceled) {
-			s.heldFailed(err)
 		}
 		return nil, err
 	}
+	if err := halyard.Validate(p); err != nil {
+		return nil, err
+	}
 	return p, nil
-}
-
-// heldFailed handles a failed fetch of a page that shows a held page: a 401
-// removes it; anything else marks it not up to date.
-func (s *Session) heldFailed(err error) {
-	pe, ok := errors.AsType[*client.ProblemError](err)
-	s.update(func() {
-		if ok && pe.Status == 401 {
-			s.held, s.stale = nil, false
-		} else if s.held != nil {
-			s.stale = true
-		}
-		s.err = err
-	})
 }
 
 // goneProblem returns the problem of an answer that makes the page gone.
@@ -494,9 +441,6 @@ func (s *Session) runFetch(w *fetchWait) {
 // page cannot take fetches the page again; a gone frame sets gone. A frame
 // that arrives while a fetch waits is covered by that fetch.
 func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
-	if f.Reload || f.Gone != nil {
-		s.q.Invalidate()
-	}
 	var w *fetchWait
 	if err := s.serial(ctx, func() {
 		s.mu.Lock()
@@ -553,14 +497,12 @@ func (s *Session) setGone(p halyard.Problem) {
 	s.update(func() {
 		s.gone = &p
 		s.focus = ""
-		s.held, s.stale = nil, false
 		s.state = Idle
 		if s.stop != nil {
 			s.stop()
 		}
 	})
 	s.q.DropPath(s.path, DropGone)
-	s.q.Invalidate()
 }
 
 func (s *Session) setState(st State, err error, clearErr bool) {
@@ -714,7 +656,19 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	}
 	sub := halyard.Submit{Path: from.Path, Position: from.Position, Action: a.ID, Values: perf.Values}
 	if len(perf.Subjects) > 0 {
-		sub.Subjects = slices.Clone(perf.Subjects)
+		sub.Subjects, sub.Target = slices.Clone(perf.Subjects), perf.Target
+		if len(a.Touches) > 0 {
+			if r, err := halyard.NewResolver(from); err == nil {
+				for _, id := range perf.Subjects {
+					if pre := r.Preconditions(a, id); len(pre) > 0 {
+						if sub.SubjectPreconditions == nil {
+							sub.SubjectPreconditions = map[string]map[string]string{}
+						}
+						sub.SubjectPreconditions[id] = pre
+					}
+				}
+			}
+		}
 	} else {
 		sub.Subject, sub.Target, sub.Field = perf.Subject, perf.Target, perf.Field
 		if perf.Subject != "" && len(a.Touches) > 0 {

@@ -1,4 +1,4 @@
-import { canonical, FIELD_LIST, isBulk, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { canonical, FIELD_LIST, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -104,37 +104,13 @@ export function pathLink(ctx: PageContext, path: string, content: View, mode: Op
     e.preventDefault();
     ctx.open(path, mode);
   };
-  const i = intentHandlers(() => path, (p, now) => ctx.intent(p, now), (p) => ctx.leave(p));
   return url
-    ? html`<a class="hy-link ${cls}" href=${url} @click=${open} @pointerenter=${i.enter} @pointerdown=${i.press} @focusin=${i.enter}
-        @pointerleave=${i.off} @pointercancel=${i.off} @focusout=${i.off}>${content}</a>`
-    : html`<button type="button" class="hy-link ${cls}" @click=${open} @pointerenter=${i.enter} @pointerdown=${i.press} @focusin=${i.enter}
-        @pointerleave=${i.off} @pointercancel=${i.off} @focusout=${i.off}>${content}</button>`;
+    ? html`<a class="hy-link ${cls}" href=${url} @click=${open}>${content}</a>`
+    : html`<button type="button" class="hy-link ${cls}" @click=${open}>${content}</button>`;
 }
 
 function isDrop(a: Action): boolean {
   return a.scope.level === "gesture" && a.scope.gesture === "drop";
-}
-
-/**
- * Event handlers that report intent to open path, for a prefetch (spec
- * 10.3): hover and keyboard focus after a short wait, a press at once.
- * A press on another control inside the element says nothing about it.
- */
-export function intentHandlers(path: () => string | null, intent: (path: string, now: boolean) => void, leave: (path: string) => void) {
-  const on = (now: boolean) => (e: Event) => {
-    const control = (e.target as Element).closest("button,summary,details,input,select,textarea,label");
-    if (control && control !== e.currentTarget && !control.classList.contains("hy-open")) return;
-    const p = path();
-    if (p) intent(p, now);
-  };
-  const off = (e: Event): void => {
-    const to = (e as FocusEvent).relatedTarget;
-    if (to instanceof Node && (e.currentTarget as Node).contains(to)) return;
-    const p = path();
-    if (p) leave(p);
-  };
-  return { enter: on(false), press: on(true), off };
 }
 
 /** Closes the menu that holds the event target. */
@@ -163,9 +139,7 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
     const url = ctx.actionHref(a, subject ?? ctx.session.page?.subject ?? "");
     if (url) {
       // Plain navigation is a real link, so it can open in a new tab.
-      const i = intentHandlers(() => ctx.screenPath(a, subject ?? ctx.session.page?.subject ?? ""), (p, now) => ctx.intent(p, now), (p) => ctx.leave(p));
       return html`<a role="menuitem" class=${cls} href=${url} title=${a.help ?? nothing}
-        @pointerenter=${i.enter} @pointerdown=${i.press} @focusin=${i.enter} @pointerleave=${i.off} @pointercancel=${i.off} @focusout=${i.off}
         @click=${(e: MouseEvent) => {
           closeMenu(e);
           if (!plainClick(e)) return;
@@ -284,11 +258,10 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     if (!primary || (e.target as Element).closest("button,summary,details,a,input,select,textarea,label")) return;
     ctx.perform(primary, b.id);
   };
-  const bulk = actions.some(isBulk);
+  const bulk = ctx.selectKey(b.id) !== null;
   const chosen = ctx.chosen.includes(b.id);
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   const name = b.label || b.id;
-  const i = intentHandlers(() => (primary ? ctx.screenPath(primary, b.id) : null), (p, now) => ctx.intent(p, now), (p) => ctx.leave(p));
   return html`<li class=${classes.filter(Boolean).join(" ")} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
     aria-busy=${busy ? "true" : nothing}
     draggable=${drag ? "true" : "false"}
@@ -300,9 +273,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     }}
     @dragstart=${drag ? (e: DragEvent) => dragStart(ctx, b.id, e) : nothing}
     @dragend=${drag ? () => ((ctx.dragging = null), ctx.update()) : nothing}
-    @click=${click}
-    @pointerenter=${i.enter} @pointerdown=${i.press} @focusin=${i.enter}
-    @pointerleave=${i.off} @pointercancel=${i.off} @focusout=${i.off}>
+    @click=${click}>
     ${bulk
       ? html`<input type="checkbox" class="hy-choose" aria-label=${`Choose ${name}`} .checked=${live(chosen)}
           @change=${(e: Event) => ctx.choose(b.id, (e.target as HTMLInputElement).checked)} />`
@@ -474,17 +445,17 @@ export function pageNotices(ctx: PageContext, page: Page): TemplateResult {
   return html`${notices(s.problems, true)}${notices([...ctx.carried, ...s.warnings, ...problemList(page.warnings)], false)}`;
 }
 
-/** The bar of a bulk choice: how many are chosen, the bulk actions that apply to all, and a way to clear (spec 6.8). */
+/** The bar of a bulk choice: how many are chosen, the bulk actions that apply to any, with "(n of m)" when not to all, and a way to clear (spec 6.8). */
 export function bulkBar(ctx: PageContext): View {
   if (ctx.chosen.length === 0) return nothing;
   const actions = ctx.chosenActions();
   return html`<div class="hy-bulk" role="toolbar" aria-label="Chosen items">
     <span>${ctx.chosen.length} chosen</span>
     ${actions.map(
-      (a) => html`<button type="button" class=${a.weight === "decline" ? "hy-decline" : ""} ?disabled=${ctx.isRunning(a.id)}
-        @click=${() => ctx.performMany(a)}>${t(a.label)}</button>`,
+      ({ action: a, subjects }) => html`<button type="button" class=${a.weight === "decline" ? "hy-decline" : ""} ?disabled=${ctx.isRunning(a.id)}
+        @click=${() => ctx.performMany(a)}>${t(a.label)}${subjects.length < ctx.chosen.length ? ` (${subjects.length} of ${ctx.chosen.length})` : ""}</button>`,
     )}
-    ${actions.length === 0 ? html`<span class="hy-caption">No action applies to all of them.</span>` : nothing}
+    ${actions.length === 0 ? html`<span class="hy-caption">No action applies to them.</span>` : nothing}
     <button type="button" class="hy-icon-button" aria-label="Clear the choice" @click=${() => ((ctx.chosen = []), ctx.update())}>✕</button>
   </div>`;
 }
@@ -510,16 +481,6 @@ function inlineForm(ctx: PageContext, action: import("@sourcehaven/halyard").Act
   const page = ctx.session.page!;
   return html`${page.blocks[0] ? html`<ul class="hy-blocks">${blockRow(ctx, page.blocks[0])}</ul>` : nothing}
     ${inlineFormView(ctx, action)}`;
-}
-
-/** The notice of a held page whose fetch failed, with a retry (spec 10.3). */
-export function staleNotice(ctx: PageContext): View {
-  const s = ctx.session;
-  if (!s.held || !s.stale) return nothing;
-  return html`<div class="hy-notices hy-warnings hy-stale" role="alert">
-    This page is not up to date.
-    <button type="button" @click=${() => void s.load().catch(() => {})}>Try again</button>
-  </div>`;
 }
 
 /** The body of a screen: the problem, a lens, or the list layout. */

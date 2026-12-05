@@ -2,11 +2,10 @@ import { ProblemError } from "./client.js";
 import { streamStatus } from "./sse.js";
 import { applyFrame, display, GONE, RELOAD, type OptimisticKinds } from "./frame.js";
 import type { PropTypes } from "./manifest.js";
-import { abortable, QueuedSubmit, SubmitDropped, type SessionClient, type SubmitQueue, type SubmitResult } from "./queue.js";
+import { QueuedSubmit, SubmitDropped, type SessionClient, type SubmitQueue, type SubmitResult } from "./queue.js";
 import { Resolver } from "./resolver.js";
 import type { Action, Frame, Outcome, Page, Problem, Screen, Submit } from "./types.js";
 import { stackToSend } from "./nav.js";
-import { validate } from "./tree.js";
 
 export type { SessionClient } from "./queue.js";
 
@@ -18,8 +17,16 @@ export interface Performance {
   values?: Record<string, unknown>;
   /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a region page (spec 10.2.5). */
   stack?: readonly Screen[];
-  /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
+  /** The block ids of a bulk action, instead of `subject` (spec 6.8). `target` is kept for a bulk drop. Each subject's preconditions are sent in `subjectPreconditions`. */
   subjects?: readonly string[];
+  /** The page the user's inputs came from, from {@link PageSession.read} when a form opened. Preconditions come from it, so a stream frame that arrives while the form is open does not lend its tokens to the form's old values (spec 7.3, rule 11). Default: the confirmed page at submit. */
+  read?: ReadPoint;
+}
+
+/** A confirmed page and its read point, taken by {@link PageSession.read}. */
+export interface ReadPoint {
+  readonly page: Page;
+  readonly seq: number;
 }
 
 /** Options for {@link PageSession}. */
@@ -30,8 +37,6 @@ export interface SessionOptions {
   types?: PropTypes;
   /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
   backoff?: (attempt: number) => number;
-  /** The time limit in milliseconds of the fetch that replaces a held page. Default: 30 s. */
-  holdTimeout?: number;
 }
 
 /** State of the stream in {@link PageSession.watch}. */
@@ -57,13 +62,6 @@ export class PageSession {
   confirmed: Page | null = null;
   /** The page to show: {@link PageSession.confirmed} with the pending changes. */
   page: Page | null = null;
-  /**
-   * A page fetched early (spec 10.3), shown as {@link PageSession.page} until
-   * the first fetch answers. Offer no actions while it is set.
-   */
-  held: Page | null = null;
-  /** True when the fetch of a held page failed: show that it is not up to date and offer a retry with `load`. */
-  stale = false;
   /** Set when the page is no longer available (spec 9); the session then neither streams nor submits. */
   gone: Problem | null = null;
   /** The id the last outcome asked to select, while it is on the page. See {@link PageSession.takeFocus}. */
@@ -89,7 +87,6 @@ export class PageSession {
   private made = 0;
   private readonly madeOf = new WeakMap<QueuedSubmit, number>();
   private watching: AbortController | null = null;
-  private readonly holdTimeout: number;
 
   constructor(
     private readonly queue: SubmitQueue,
@@ -100,7 +97,6 @@ export class PageSession {
     this.kinds = opts.kinds ?? {};
     this.types = opts.types;
     this.backoff = opts.backoff ?? defaultBackoff;
-    this.holdTimeout = opts.holdTimeout ?? 30_000;
   }
 
   /** The submits of this page that are not confirmed yet, in the order made. */
@@ -124,6 +120,11 @@ export class PageSession {
     return () => this.listeners.delete(fn);
   }
 
+  /** The confirmed page and its read point, for {@link Performance.read}, or null when no page is loaded. */
+  read(): ReadPoint | null {
+    return this.confirmed ? { page: this.confirmed, seq: this.readSeq } : null;
+  }
+
   /** Returns {@link PageSession.focus} and clears it, so a UI selects each focus once. */
   takeFocus(): string | null {
     const f = this.focus;
@@ -132,7 +133,7 @@ export class PageSession {
   }
 
   private changed(): void {
-    this.page = this.confirmed ? display(this.confirmed, this.pending, { kinds: this.kinds, types: this.types }) : this.held;
+    this.page = this.confirmed && display(this.confirmed, this.pending, { kinds: this.kinds, types: this.types });
     for (const fn of this.listeners) fn(this);
   }
 
@@ -153,8 +154,6 @@ export class PageSession {
    */
   private install(p: Page, settle: readonly QueuedSubmit[], src: { fetched: number } | { from: QueuedSubmit } | "stream"): void {
     this.confirmed = p;
-    this.held = null;
-    this.stale = false;
     const now = this.queue.tick();
     if (src === "stream") this.newestSeq = Math.max(this.newestSeq, now);
     else if ("fetched" in src) {
@@ -174,46 +173,11 @@ export class PageSession {
     if (settle.length) this.entries = this.entries.filter((e) => !settle.includes(e));
   }
 
-  /**
-   * Shows a page fetched early until the session's first fetch answers (spec
-   * 10.3). The session never sends its position and takes no submit on it.
-   * Returns false when the session already has a page or is gone, or p is
-   * invalid.
-   */
-  hold(p: Page): boolean {
-    if (this.confirmed || this.gone || validate(p)) return false;
-    this.held = p;
-    this.stale = false;
-    this.changed();
-    return true;
-  }
-
-  /** Gets the page. While a held page shows, the fetch has a time limit and a failure changes what shows. */
-  private async fetchPage(signal?: AbortSignal): Promise<Page> {
-    if (!this.held) return this.client.page(this.path, signal);
-    const limit = AbortSignal.timeout(this.holdTimeout);
-    const both = signal ? AbortSignal.any([signal, limit]) : limit;
-    try {
-      return await abortable(this.client.page(this.path, both), both);
-    } catch (err) {
-      if (signal?.aborted) throw err;
-      if (err instanceof ProblemError && streamStatus(err.status) === "gone") {
-        this.setGone(err.problem ?? { code: "not_found" });
-      } else if (this.held) {
-        if (err instanceof ProblemError && err.status === 401) this.held = null;
-        else this.stale = true;
-        this.streamError = err;
-        this.changed();
-      }
-      throw err;
-    }
-  }
-
   /** Fetches the page and replaces the confirmed page. */
   load(signal?: AbortSignal): Promise<Page> {
     return this.serial(async () => {
       const fetched = this.queue.tick();
-      const p = await this.fetchPage(signal);
+      const p = await this.client.page(this.path, signal);
       this.install(p, [], { fetched });
       return p;
     });
@@ -247,7 +211,7 @@ export class PageSession {
       const fetched = this.queue.tick();
       let p: Page;
       try {
-        p = await this.fetchPage();
+        p = await this.client.page(this.path);
       } catch (err) {
         this.remove(nw.settle);
         // A page that is no longer there is gone, as on a stream (spec 9, 11).
@@ -271,7 +235,6 @@ export class PageSession {
    * that arrives while a fetch waits is covered by that fetch.
    */
   async apply(frame: Frame): Promise<void> {
-    if (frame.reload || frame.gone) this.queue.invalidate();
     const step = await this.serial((): Step => {
       if (this.gone) return null;
       const conf = this.confirmed;
@@ -302,12 +265,9 @@ export class PageSession {
   private setGone(p: Problem): void {
     this.gone = p;
     this.focus = null;
-    this.held = null;
-    this.stale = false;
     this.watching?.abort();
     this.stream = "idle";
     this.queue.dropPath(this.path, "gone");
-    this.queue.invalidate();
     this.changed();
   }
 
@@ -376,8 +336,6 @@ export class PageSession {
   close(): void {
     this.watching?.abort();
     for (const e of this.entries) e.detached = true;
-    this.held = null;
-    this.stale = false;
     this.entries = [];
     this.problemsBy.clear();
     this.warningsBy.clear();
@@ -411,8 +369,19 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (action.kind !== "submit") throw new Error(`halyard session: action ${action.id} is not of kind submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
-    if (perf.subjects?.length) s.subjects = [...perf.subjects];
-    else {
+    if (perf.subjects?.length) {
+      s.subjects = [...perf.subjects];
+      if (perf.target) s.target = perf.target;
+      if (action.touches?.length) {
+        const r = new Resolver(page);
+        const all: Record<string, Record<string, string>> = {};
+        for (const id of s.subjects) {
+          const pre = r.preconditions(action, id);
+          if (Object.keys(pre).length) all[id] = pre;
+        }
+        if (Object.keys(all).length) s.subjectPreconditions = all;
+      }
+    } else {
       if (perf.subject) s.subject = perf.subject;
       if (perf.target) s.target = perf.target;
       if (perf.field) s.field = perf.field;
@@ -420,7 +389,7 @@ export class PageSession {
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
     if (!s.subjects && perf.subject && action.touches?.length) {
-      const pre = new Resolver(page).preconditions(action, perf.subject);
+      const pre = new Resolver(perf.read?.page ?? page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
     const touches = action.touches ?? [];
@@ -431,7 +400,7 @@ export class PageSession {
       touches,
       queued: touches.length > 0 || action.order !== "any",
       key: `${page.path}\n${subject}`,
-      readSeq: this.readSeq,
+      readSeq: perf.read ? Math.min(perf.read.seq, this.readSeq) : this.readSeq,
       ...(signal ? { signal } : {}),
     });
     this.madeOf.set(e, ++this.made);

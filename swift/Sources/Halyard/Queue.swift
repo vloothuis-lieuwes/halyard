@@ -172,6 +172,7 @@ public final class SubmitQueue {
         // Rule 10: tokens from own answers received after the page was read.
         let own = answers.filter { $0.seq > e.readSeq }.map(\.answer)
         if let pre = refreshPreconditions(e.submit, own) { e.submit.preconditions = pre }
+        if let pre = refreshSubjectPreconditions(e.submit, own) { e.submit.subjectPreconditions = pre }
         Task { await send(e) }
     }
 

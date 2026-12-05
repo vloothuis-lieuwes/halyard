@@ -3,7 +3,6 @@ import {
   isQueryForm,
   MANY_CAP,
   PageSession,
-  Prefetcher,
   ProblemError,
   regionNavigate,
   RegionTracker,
@@ -31,7 +30,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { formDialog } from "./form.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers } from "./renderers.js";
-import { actionMenu, headerActions, intentHandlers, notices, pageBody, staleNotice, streamBadge, t } from "./views.js";
+import { actionMenu, headerActions, notices, pageBody, streamBadge, t } from "./views.js";
 
 interface ScreenState {
   entry: Entry;
@@ -39,6 +38,10 @@ interface ScreenState {
   watch: AbortController | null;
   /** The screen showed a page before, so showing it again reveals it (spec 10.1). */
   shown: boolean;
+  /** Key of the screen's elements. A screen that replaces another in place takes over its elements (spec 10.1). */
+  view: string;
+  /** The screen this one replaced, shown until this one's page arrives (spec 10.1). */
+  prev?: ScreenState | undefined;
 }
 
 interface Notice {
@@ -56,8 +59,8 @@ const KEEP_SCREENS = 8;
 /** Milliseconds before the progress bar shows, so quick loads do not flash it. */
 const PROGRESS_MS = 250;
 
-/** How long hover or focus rests before it counts as intent to open. */
-const INTENT_MS = 65;
+/** Whether a screen has something of its own to show: its page or a problem. */
+const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.gone || ctx.session.streamError);
 
 /** The context key of the page shown in region id. It is never a stack entry. */
 const regionKey = (id: string): string => `hy-region-${id}`;
@@ -132,14 +135,13 @@ export class HalyardAppElement extends LitElement {
   private client: HalyardClient | null = null;
   /** One queue for every screen, so submits go in order (spec 7.3). */
   private queue: SubmitQueue | null = null;
-  /** Pages fetched early (spec 10.3). */
-  private prefetcher: Prefetcher | null = null;
-  private intentTimer: { path: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private shell: Shell | null = null;
   private failure: string | null = null;
   private nav: Navigator | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly screens = new Map<string, ScreenState>();
+  /** The key of the screen a replace in progress takes the place of. */
+  private replacing: string | null = null;
   private notes: Notice[] = [];
   private noteId = 0;
   private generation = 0;
@@ -156,10 +158,6 @@ export class HalyardAppElement extends LitElement {
   private palette: { query: string; at: number } | null = null;
   private shortcuts = false;
   private readonly services = {
-    shell: () => this.shell,
-    hasRegion: (id: string) => !!this.tracker?.get(id),
-    intent: (path: string, now: boolean) => this.intend(path, now),
-    leave: (path: string) => this.leave(path),
     notice: (text: string, problems?: Problem[]) => this.notice(text, problems ?? []),
     update: () => this.requestUpdate(),
     reset: (path: string) => this.resetTo(path),
@@ -222,8 +220,6 @@ export class HalyardAppElement extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    // Pages fetched with other credentials are not kept (spec 10.3).
-    if (changed.has("token")) this.prefetcher?.drop();
     // The client reads the token for every request, so a new token needs no restart.
     if (
       changed.has("server") ||
@@ -261,10 +257,6 @@ export class HalyardAppElement extends LitElement {
     this.transport = null;
     this.tracker?.close();
     this.tracker = null;
-    if (this.intentTimer) clearTimeout(this.intentTimer.timer);
-    this.intentTimer = null;
-    this.prefetcher?.close();
-    this.prefetcher = null;
     this.queue?.close();
     this.queue = null;
     this.client = null;
@@ -292,7 +284,6 @@ export class HalyardAppElement extends LitElement {
     this.transport =
       this.files === null ? null : (this.files ?? fileTransport(base, boundedFetch(this.fetch, Infinity), (file, signal) => client.upload(file, file.name, signal), auth));
     this.queue = new SubmitQueue(client);
-    this.prefetcher = new Prefetcher(this.queue, client);
     this.tracker = new RegionTracker(this.queue, this.sessionOptions());
     this.failure = null;
     this.requestUpdate();
@@ -334,8 +325,20 @@ export class HalyardAppElement extends LitElement {
     const nav = this.nav;
     if (!nav || !this.queue) return;
     const keys = new Set(nav.stack.map((e) => e.key));
+    let held: ScreenState | undefined;
     for (const [key, s] of this.screens) {
       if (keys.has(key)) continue;
+      if (key === this.replacing && nav.current && !this.screens.has(nav.current.key)) {
+        // The replaced screen stays on view until the new page arrives (spec 10.1).
+        s.watch?.abort();
+        s.watch = null;
+        this.screens.delete(key);
+        held = s.prev && !ready(s.ctx) ? s.prev : s;
+        if (held !== s) this.drop(s);
+        else if (s.prev) this.drop(s.prev);
+        held.prev = undefined;
+        continue;
+      }
       // Its submits are still sent and answered; their outcome no longer moves the user (spec 7.3).
       s.watch?.abort();
       s.ctx.session.close();
@@ -354,8 +357,17 @@ export class HalyardAppElement extends LitElement {
         return;
       }
       // A screen that comes back from the browser history is revealed (spec 10.1).
-      if (!this.screens.has(e.key)) this.screens.set(e.key, this.newScreen(e, nav.restored));
+      if (this.screens.has(e.key)) return;
+      const s = this.newScreen(e, nav.restored);
+      if (held && e === nav.current) {
+        s.prev = held;
+        s.view = held.view;
+        s.ctx.adoptFilters(held.ctx);
+        held = undefined;
+      }
+      this.screens.set(e.key, s);
     });
+    if (held) this.drop(held);
     for (const [key, s] of this.screens) {
       if (!visible.has(key)) {
         s.watch?.abort();
@@ -367,21 +379,6 @@ export class HalyardAppElement extends LitElement {
       void this.show(s, s.watch.signal);
     }
     this.requestUpdate();
-  }
-
-  private intend(path: string, now: boolean): void {
-    if (this.intentTimer) clearTimeout(this.intentTimer.timer);
-    this.intentTimer = null;
-    if (now) this.prefetcher?.prefetch(path);
-    else this.intentTimer = { path, timer: setTimeout(() => this.prefetcher?.prefetch(path), INTENT_MS) };
-  }
-
-  private leave(path: string): void {
-    if (this.intentTimer?.path === path) {
-      clearTimeout(this.intentTimer.timer);
-      this.intentTimer = null;
-    }
-    this.prefetcher?.cancel(path);
   }
 
   private sessionOptions(): SessionOptions {
@@ -397,11 +394,22 @@ export class HalyardAppElement extends LitElement {
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
     const session = new PageSession(this.queue!, e.path, this.sessionOptions());
-    session.subscribe(() => this.requestUpdate());
-    // A newly opened screen may start from the page fetched early; a revealed one fetches its own.
-    const held = shown ? null : this.prefetcher?.take(e.path);
-    if (held) session.hold(held);
-    return { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown };
+    const s: ScreenState = { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown, view: e.key };
+    session.subscribe(() => {
+      if (s.prev && ready(s.ctx)) {
+        this.drop(s.prev);
+        s.prev = undefined;
+      }
+      this.requestUpdate();
+    });
+    return s;
+  }
+
+  /** Closes a screen that left the stack. */
+  private drop(s: ScreenState): void {
+    s.watch?.abort();
+    s.ctx.session.close();
+    this.forget(s.ctx);
   }
 
   /** Watches a screen on view. A screen shown again fetches its page first and leaves when it is not found (spec 10.1). */
@@ -447,8 +455,17 @@ export class HalyardAppElement extends LitElement {
 
   private navigate(n: Nav, from: string, warnings?: Problem[]): void {
     const nav = this.nav;
-    if (!nav?.isCurrent(from)) return;
-    const res = nav.apply(n);
+    if (!nav) return;
+    // The replaced screen on view speaks for the screen that replaces it.
+    for (const s of this.screens.values()) if (s.prev?.ctx.key === from) from = s.entry.key;
+    if (!nav.isCurrent(from)) return;
+    this.replacing = n.intent === "replace" && n.dismiss !== true ? from : null;
+    let res: ReturnType<Navigator["apply"]>;
+    try {
+      res = nav.apply(n);
+    } finally {
+      this.replacing = null;
+    }
     const cur = nav.current && this.screens.get(nav.current.key);
     if (!cur) return;
     // A reload that answers 403, 404 or 410 makes the page gone (spec 9).
@@ -684,10 +701,8 @@ export class HalyardAppElement extends LitElement {
     const cur = this.nav?.current;
     const s = cur && this.screens.get(cur.key);
     if (!s) return;
-    const session = s.ctx.session;
-    this.trackProgress((!session.page || (!!session.held && !session.stale)) && !session.gone || s.ctx.sending > 0);
-    // A held page does not choose the regions.
-    if (session.page && !session.held) this.followRegions(s.ctx.session.page);
+    this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
+    if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;
     }
@@ -759,15 +774,7 @@ export class HalyardAppElement extends LitElement {
               e.preventDefault();
               this.resetTo(item.path);
             };
-            const early = (): string | null =>
-              item.prefetch === true && validPath(item.path) && item.path !== this.nav?.current?.path ? item.path : null;
-            const i = intentHandlers(
-              early,
-              (p, now) => this.intend(p, now),
-              (p) => this.leave(p),
-            );
-            return html`<li @pointerenter=${i.enter} @pointerdown=${() => early() && this.intend(item.path, true)}
-              @focusin=${i.enter} @pointerleave=${i.off} @pointercancel=${i.off} @focusout=${i.off}>
+            return html`<li>
               ${url
                 ? html`<a class="hy-nav-item" href=${url} aria-current=${item.path === bottom ? "page" : nothing} @click=${open}>${t(item.label)}</a>`
                 : html`<button type="button" class="hy-nav-item" aria-current=${item.path === bottom ? "page" : nothing} @click=${open}>${t(item.label)}</button>`}
@@ -799,7 +806,7 @@ export class HalyardAppElement extends LitElement {
     }
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
-    if (!s || s.ctx.form || s.ctx.targets || s.ctx.held) return;
+    if (!s || s.ctx.form || s.ctx.targets) return;
     // Keys act only in the current screen, or on the page itself.
     const root = this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(s.entry.key)}"]`);
     if (target && target !== document.body && !root?.contains(target)) return;
@@ -933,13 +940,15 @@ export class HalyardAppElement extends LitElement {
       : nav.isCurrent(s.entry.key) && nav.stack.length > 1
         ? html`<button type="button" class="hy-icon-button hy-back" aria-label="Back" @click=${() => nav.back()}>‹</button>`
         : nothing;
+    // Until its page arrives, a screen that replaced another shows the old one (spec 10.1).
+    const on = s.prev && !ready(s.ctx) ? s.prev : s;
     // Keyed by screen, so elements that hold state never carry it from one screen to another.
+    // A screen that replaced another in place keeps its elements, and with them focus, caret and scroll.
     return keyed(
-      s.entry.key,
+      s.view,
       html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
-        ${this.header(s, leave)}
-        ${staleNotice(s.ctx)}
-        <div class="hy-page" ?inert=${s.ctx.held} aria-busy=${s.ctx.held ? "true" : nothing}>${pageBody(s.ctx)}</div>
+        ${this.header(on, leave)}
+        <div class="hy-page">${pageBody(on.ctx)}</div>
       </div>`,
     );
   }

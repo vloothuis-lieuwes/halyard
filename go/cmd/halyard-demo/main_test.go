@@ -63,8 +63,8 @@ func submit(t *testing.T, srv *httptest.Server, s halyard.Submit) *halyard.Outco
 // Every page passes the server's strict check, with and without the tasks vocabulary.
 func TestPagesPassStrictChecks(t *testing.T) {
 	srv, _ := serve(t)
-	for _, caps := range []string{"", "note@1,task@1"} {
-		for _, path := range []string{"/board", "/about", "/task/T-1", "/task/T-4"} {
+	for _, caps := range []string{"", "headline@1,note@1,poster@1,task@1"} {
+		for _, path := range []string{"/board", "/about", "/task/T-1", "/task/T-4", "/gallery", "/poster/tide", "/stories", "/story/color"} {
 			code, p := getPage(t, srv, path, caps)
 			if code != http.StatusOK {
 				t.Fatalf("%s with caps %q: status %d", path, caps, code)
@@ -73,8 +73,16 @@ func TestPagesPassStrictChecks(t *testing.T) {
 				t.Fatalf("%s: %v", path, err)
 			}
 			want := "entry@1"
-			if caps != "" && path != "/about" {
-				want = "task@1"
+			if caps != "" {
+				switch {
+				case path == "/about":
+				case path == "/gallery" || strings.HasPrefix(path, "/poster/"):
+					want = "poster@1"
+				case path == "/stories" || strings.HasPrefix(path, "/story/"):
+					want = "headline@1"
+				default:
+					want = "task@1"
+				}
 			}
 			if p.Blocks[0].Type != want {
 				t.Fatalf("%s with caps %q: first block is %s", path, caps, p.Blocks[0].Type)

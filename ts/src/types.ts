@@ -191,6 +191,8 @@ export interface Class {
   actions?: string[];
   edit?: string[];
   drop?: string[];
+  /** The group key for bulk selection (spec 6.3, 6.8). */
+  select?: string;
 }
 
 /** A refusal or a warning (spec 8). */
@@ -215,6 +217,8 @@ export interface Submit {
   stack?: Screen[];
   /** The block ids of a bulk submit, instead of `subject` (spec 6.8). */
   subjects?: string[];
+  /** For each subject of a bulk submit, its preconditions (spec 6.8). */
+  subjectPreconditions?: Record<string, Record<string, string>>;
 }
 
 /** The answer to a submit (spec 7.2). */

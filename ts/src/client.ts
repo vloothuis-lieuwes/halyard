@@ -25,12 +25,8 @@ export class ProblemError extends Error {
   readonly status: number;
   readonly problem: Problem;
 
-  /** The Retry-After of the answer in milliseconds, when it had one. */
-  readonly retryAfter: number | undefined;
-
-  constructor(status: number, problem: Problem, retryAfter?: number) {
+  constructor(status: number, problem: Problem) {
     super(`halyard: ${status} ${problem.code}: ${problem.detail ?? ""}`);
-    this.retryAfter = retryAfter;
     this.name = "ProblemError";
     this.status = status;
     this.problem = problem;
@@ -43,8 +39,6 @@ export class HalyardClient {
   private readonly token: string | (() => string | undefined) | undefined;
   private readonly fetch: typeof fetch;
   private readonly caps: string;
-  private readonly accessListeners = new Set<() => void>();
-  private sentToken: string | undefined | null = null;
 
   constructor(opts: ClientOptions) {
     if (!opts.base) throw new Error("halyard client: empty base URL");
@@ -52,20 +46,6 @@ export class HalyardClient {
     this.token = opts.token;
     this.fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
     this.caps = formatCaps(opts.caps ?? []);
-  }
-
-  /**
-   * Calls fn when what the user may see can have changed: a request answers
-   * 401, or the token differs from the one sent before. Held pages are then
-   * dropped (spec 10.3). Returns a function that removes fn.
-   */
-  onAccessChange(fn: () => void): () => void {
-    this.accessListeners.add(fn);
-    return () => this.accessListeners.delete(fn);
-  }
-
-  private accessChanged(): void {
-    for (const fn of this.accessListeners) fn();
   }
 
   private query(params: Record<string, string>): URLSearchParams {
@@ -78,8 +58,6 @@ export class HalyardClient {
     const h: Record<string, string> = { Accept: accept };
     if (json) h["Content-Type"] = "application/json";
     const token = typeof this.token === "function" ? this.token() : this.token;
-    if (this.sentToken !== null && this.sentToken !== token) this.accessChanged();
-    this.sentToken = token;
     if (token) h["Authorization"] = `Bearer ${token}`;
     return h;
   }
@@ -91,8 +69,7 @@ export class HalyardClient {
     } catch {
       problem = { code: "unavailable", detail: res.statusText };
     }
-    if (res.status === 401) this.accessChanged();
-    throw new ProblemError(res.status, problem, retryAfter(res.headers.get("Retry-After")));
+    throw new ProblemError(res.status, problem);
   }
 
   private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -144,15 +121,6 @@ export class HalyardClient {
     return this.json(`/page?${q}`, { headers: this.headers("application/json"), signal: signal ?? null });
   }
 
-  /**
-   * Fetches a page the user has not chosen yet, marked with `prefetch=1`
-   * (spec 10.3). Fetch only a path of `Resolver.prefetchPaths`.
-   */
-  prefetch(path: string, signal?: AbortSignal): Promise<Page> {
-    const q = this.query({ path, prefetch: "1" });
-    return this.json(`/page?${q}`, { headers: this.headers("application/json"), signal: signal ?? null });
-  }
-
   /** Sends a submit. A refusal is an Outcome, not an error. */
   submit(s: Submit, signal?: AbortSignal): Promise<Outcome> {
     return this.json(`/submit?${this.query({})}`, {
@@ -199,12 +167,4 @@ export class HalyardClient {
       throw e;
     }
   }
-}
-
-/** A Retry-After header, seconds or an HTTP date, in milliseconds. */
-function retryAfter(v: string | null): number | undefined {
-  if (!v) return undefined;
-  if (/^\d+$/.test(v.trim())) return Number(v) * 1000;
-  const t = Date.parse(v);
-  return Number.isNaN(t) ? undefined : Math.max(0, t - Date.now());
 }
