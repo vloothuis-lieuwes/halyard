@@ -81,6 +81,11 @@ export function hostFor(ctx: PageContext): Host {
     asset: (p) => ctx.asset(p),
     dirty: (id, on) => ctx.dirty(id, on),
     update: () => ctx.update(),
+    tree: (list) => nodes(ctx, list, 0),
+    links: () => (ctx.session.page ? links(ctx, ctx.session.page) : nothing),
+    deck: () => ctx.deck,
+    presenting: () => ctx.presenting(),
+    present: () => ctx.present(),
     generic: (b) => genericBlock(ctx, b),
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
@@ -511,7 +516,7 @@ export function pageBody(ctx: PageContext): View {
   }
   const r = ctx.resolver;
   if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">This page cannot be shown</div></div>`;
-  return html`${filterBar(ctx, claimedBy(ctx, page))}${lensOrList(ctx, page, r)}`;
+  return html`${ctx.presenting() ? nothing : filterBar(ctx, claimedBy(ctx, page))}${lensOrList(ctx, page, r)}`;
 }
 
 /** The page actions a registered lens draws itself, so the header and filter bar leave them out. */

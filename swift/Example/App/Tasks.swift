@@ -187,6 +187,11 @@ public enum Tasks: Vocabulary {
               }
             }
           },
+          "lenses": {
+            "deck@1": {
+              "doc": "The page one step at a time: each labelled section or loose block is a step."
+            }
+          },
           "decorations": {
             "parallax@1": {
               "doc": "The picture shifts slightly while the page scrolls.",
@@ -356,6 +361,16 @@ public enum Tasks: Vocabulary {
             self.fields = values["fields"].list.map { Baseline.Field(Optional($0).object) }
             self.priority = PriorityValue(rawValue: values["priority"].string) ?? .normal
             self.status = StatusValue(rawValue: values["status"].string) ?? .todo
+        }
+    }
+
+    /// The props of lens deck@1. The page one step at a time: each labelled section or loose block is a step.
+    public struct DeckV1: LensProps, Equatable {
+        public static let typeName = "tasks.deck@1"
+        public static var vocabulary: Manifest { Tasks.manifest }
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
         }
     }
 

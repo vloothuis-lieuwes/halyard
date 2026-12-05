@@ -190,6 +190,11 @@ const manifestJSON = `{
 			}
 		}
 	},
+	"lenses": {
+		"deck@1": {
+			"doc": "The page one step at a time: each labelled section or loose block is a step."
+		}
+	},
 	"decorations": {
 		"parallax@1": {
 			"doc": "The picture shifts slightly while the page scrolls.",
@@ -209,11 +214,12 @@ const (
 	TypeNoteV1     = "tasks.note@1"
 	TypePosterV1   = "tasks.poster@1"
 	TypeTaskV1     = "tasks.task@1"
+	TypeDeckV1     = "tasks.deck@1"
 	TypeParallaxV1 = "tasks.parallax@1"
 )
 
 // Names lists every type name of vocabulary tasks, for caps.
-var Names = []string{TypeHeadlineV1, TypeNoteV1, TypePosterV1, TypeTaskV1, TypeParallaxV1}
+var Names = []string{TypeHeadlineV1, TypeNoteV1, TypePosterV1, TypeTaskV1, TypeDeckV1, TypeParallaxV1}
 
 // Decorations lists the decoration names of vocabulary tasks. A
 // client may always ignore a decoration.
@@ -459,6 +465,27 @@ func (v TaskV1) Encode() map[string]any {
 		"priority": manifest.EnumOr(v.Priority, "normal"),
 		"status":   manifest.EnumOr(v.Status, "todo"),
 	}
+	return m
+}
+
+// DeckV1 holds the props of lens deck@1. The page one step at a time: each labelled section or loose block is a step.
+type DeckV1 struct {
+}
+
+// DecodeDeckV1 decodes the props of lens deck@1. ok is false when a
+// core prop is missing or bad.
+func DecodeDeckV1(props map[string]any) (v DeckV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindLens, TypeDeckV1, props)
+	return deckV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func deckV1FromValue(_ any) DeckV1 {
+	return DeckV1{}
+}
+
+// Encode returns the props of v, writing every member.
+func (v DeckV1) Encode() map[string]any {
+	m := map[string]any{}
 	return m
 }
 

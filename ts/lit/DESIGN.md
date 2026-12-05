@@ -134,6 +134,13 @@ app.server = "/halyard";
   (spec 10.1); another path opens by the action's intent: the old page stays until the
   new one arrives, and the bar keeps its elements, so focus and caret stay.
   A layout that opens a tab with `ctx.open(path, "replace")` works the same.
+- **Deck.** `deckLens` with `deckOptions` shows one step at a time: each
+  labelled top-level markup (looking through layout markup) and loose
+  block, then the links. Its Present button covers the app window, without
+  the browser's full screen. Meanwhile the sidebar and header are inert,
+  the command palette is off, and the app draws the exit control. Escape,
+  leaving the page, a gone page or a failed lens end it. Left, Right, Page
+  Up and Page Down change steps.
 - **Form pages.** A page with no lens, no markup, at most one block
   without field lists and exactly one main page action with a form draws
   that form in the page. A decline page action without a form is its
@@ -148,6 +155,7 @@ app.server = "/halyard";
   the selected block first, then its fields, its markup and the page.
   Cmd-K or Ctrl-K opens a palette of shell entries, leading region entries and page
   actions. `?` lists the keys.
+  In a deck, arrow keys do nothing while a button or link has focus.
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
   menu, and in the shell's `nav`. A plain click opens it in place; a click
   with a modifier is left to the browser, so it can open a new tab.

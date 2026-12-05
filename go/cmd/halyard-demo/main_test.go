@@ -258,3 +258,26 @@ func TestOnlyHeroPostersHaveShots(t *testing.T) {
 		}
 	}
 }
+
+func TestDeck(t *testing.T) {
+	srv, _ := serve(t)
+	if _, p := getPage(t, srv, "/deck", ""); p.Lens != "" {
+		t.Fatalf("lens %q without caps", p.Lens)
+	}
+	_, p := getPage(t, srv, "/deck", "tasks.deck@1")
+	if p.Lens != "tasks.deck@1" {
+		t.Fatalf("lens %q", p.Lens)
+	}
+	if err := halyard.Validate(p); err != nil {
+		t.Fatal(err)
+	}
+	answer := func(text string) *halyard.Outcome {
+		return submit(t, srv, halyard.Submit{Path: "/deck", Position: p.Position, Action: "answer", Values: map[string]any{"text": text}})
+	}
+	if out := answer("sheet"); out.Outcome != "refused" {
+		t.Fatalf("wrong answer: %+v", out)
+	}
+	if out := answer("Halyard"); out.Outcome != "stored" || out.Focus != "result" {
+		t.Fatalf("right answer: %+v", out)
+	}
+}

@@ -8,7 +8,7 @@
 // style or on* attribute.
 
 import { html, nothing } from "lit";
-import type { BlockItem, Renderers, Vocabulary } from "@sourcehaven/halyard-lit";
+import { deckLens, deckOptions, type BlockItem, type Renderers, type Vocabulary } from "@sourcehaven/halyard-lit";
 import * as gen from "./tasks.gen.js";
 
 /** Vocabulary tasks: tasks and notes for the Halyard demo. Pass it to createApp. */
@@ -16,6 +16,7 @@ export const tasks: Vocabulary = { manifest: gen.manifest, renderers: registerTa
 
 /** Registers the views of vocabulary tasks. */
 function registerTasks(r: Renderers): void {
+  r.lens("tasks.deck@1", gen.decodeDeckV1, deckLens, deckOptions);
   r.block("tasks.note@1", gen.decodeNoteV1, viewTasksNoteV1);
   r.block("tasks.task@1", gen.decodeTaskV1, viewTasksTaskV1);
 }

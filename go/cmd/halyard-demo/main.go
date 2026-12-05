@@ -47,6 +47,7 @@ type store struct {
 	next     int
 	tasks    []*task
 	hub      *server.Hub
+	guess    string // the right answer given on the deck
 }
 
 var statuses = []struct{ id, label string }{{"todo", "To do"}, {"doing", "Doing"}, {"done", "Done"}}
@@ -107,6 +108,7 @@ func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 		{Label: "Board", Path: "/board", Group: "Work"},
 		{Label: "Gallery", Path: "/gallery", Group: "Showcase"},
 		{Label: "Stories", Path: "/stories", Group: "Showcase"},
+		{Label: "Deck", Path: "/deck", Group: "Showcase"},
 		{Label: "About", Path: "/about", Group: "Help"},
 	}}, nil
 }
@@ -127,6 +129,8 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 		return p.s.board(caps), nil
 	case path == "/about":
 		return about(), nil
+	case path == "/deck":
+		return p.s.deck(caps), nil
 	case p.vanish != nil && p.vanished.Load() && strings.HasPrefix(path, "/poster/"):
 		return nil, p.vanish
 	case isShowcase(path):
@@ -267,6 +271,34 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 	return p
 }
 
+// deck is a short presentation, with one question that changes the page.
+func (s *store) deck(caps manifest.Caps) *halyard.Page {
+	p := s.page("/deck", "Deck")
+	entry := func(id, label, text string) halyard.Block {
+		return halyard.Block{ID: id, Type: "halyard.entry@1", Label: label, Props: halyard.Props{"text": text}}
+	}
+	result := "Nobody has answered yet."
+	if s.guess != "" {
+		result = "Right: " + s.guess + "."
+	}
+	p.Blocks = []halyard.Block{
+		entry("welcome", "Welcome", "Use Next, or the arrow keys."),
+		entry("question", "Question", "Which rope raises a sail? Choose Answer."),
+		entry("result", "Result", result),
+	}
+	p.Markup = []halyard.Markup{
+		{ID: "intro", Kind: "halyard.section@1", Label: "Introduction", Start: "welcome", End: "welcome"},
+		{ID: "quiz", Kind: "halyard.section@1", Label: "Quiz", Start: "question", End: "question"},
+	}
+	p.Actions = []halyard.Action{{ID: "answer", Label: "Answer", Weight: "main", Kind: halyard.KindSubmit,
+		Scope: halyard.Scope{Level: halyard.LevelPage},
+		Form:  []halyard.Input{{Name: "text", Label: "Your answer", Type: "text", Required: true}}}}
+	if caps.Has("tasks.deck@1") {
+		p.Lens = "tasks.deck@1"
+	}
+	return p
+}
+
 func about() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/about", Title: "About", Position: "1", Blocks: []halyard.Block{
 		{ID: "what", Type: "halyard.entry@1", Label: "What this is", Props: halyard.Props{
@@ -327,6 +359,12 @@ func (p provider) Submit(ctx context.Context, sub *halyard.Submit, caps manifest
 		}
 		n := p.s.add(task{title: text("title"), status: "todo", priority: priority, due: text("due")})
 		out.Focus = n.id
+	case "answer":
+		if !strings.EqualFold(text("text"), "halyard") {
+			return refused(halyard.Problem{Code: halyard.CodeInvalid, Detail: "Not that one. Look at the name of the protocol."}), nil
+		}
+		p.s.guess = "halyard"
+		out.Focus = "result"
 	case "note":
 		if text("text") == "" {
 			return refused(halyard.Problem{Code: halyard.CodeInvalid, Detail: "The note is empty."}), nil

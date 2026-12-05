@@ -180,6 +180,12 @@
       }
     }
   },
+  "lenses": {
+    "deck@1": {
+      "doc": "The page one step at a time: each labelled section or loose block is a step.",
+      "props": {}
+    }
+  },
   "decorations": {
     "parallax@1": {
       "doc": "The picture shifts slightly while the page scrolls.",
