@@ -134,7 +134,7 @@ func (p *mdPreview) render(src string, width int) string {
 	if p.src != src || p.width != width || p.out == "" {
 		out := RenderMarkdown(src, width)
 		if lines := strings.Split(out, "\n"); len(lines) > mdPreviewLines {
-			out = strings.Join(lines[:mdPreviewLines], "\n") + "\n" + Styles.Dim.Render("…")
+			out = strings.Join(lines[:mdPreviewLines], "\n") + "\n" + Styles.Dim.Render("\u2026")
 		}
 		p.src, p.width, p.out = src, width, out
 	}
