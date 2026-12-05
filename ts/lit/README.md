@@ -99,6 +99,13 @@ Show server text only through Lit text bindings: never `unsafeHTML` or
 attribute. Link to a page path only with `host.link` or `host.href`, and
 load an image only from `host.asset`.
 
+A form renders a `longtext` input as a `<textarea data-hy-input>`. When
+the input has a `format`, the textarea also carries it as
+`data-hy-format`, such as `data-hy-format="markdown"`. An app can put its
+own editor over such a textarea, matched by format. The editor keeps the
+textarea's `value` equal to its text, because the form reads that value
+on submit.
+
 Serve the app with a Content Security Policy that enforces Trusted Types
 (`require-trusted-types-for 'script'; trusted-types lit-html`), as the
 example does.

@@ -692,7 +692,7 @@ Core 2.1 adds two input types and one hint:
 | `type: "relation"` | The value is the id of a block on another page, such as the project a ticket belongs to. |
 | `source` | For `relation`: the path of the page that lists the choices. |
 | `type: "file"` | The value is an upload id (11.1). |
-| `format` | For `longtext`: the kind of text. `markdown` is the only format the core defines. |
+| `format` | For `longtext`: the kind of text. `markdown` is the only format the core defines; apps MAY define others. |
 
 **Relation.** The client asks the user for some text and fetches the page
 at `source` with that text as query `q`. It builds the path as for a query
@@ -721,7 +721,10 @@ action out, because `text` cannot stand in for a file.
 Markdown: CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/). A
 client MAY also support the GitHub Flavored Markdown tables,
 strikethrough, task lists and autolinks; a client that does not shows
-them as text. The client MAY offer a Markdown editor or a preview. A
+them as text. The client MAY offer a Markdown editor or a preview. An
+app MAY define its own format, such as a DSL for a code editor. Its
+name starts with `x-`, such as `x-acme-rules`, so it never clashes with a
+format the core adds later. A
 client ignores a format it does not know, and any format on another type:
 the value stays plain `longtext` and keeps its line breaks. A client never
 renders raw HTML from Markdown: it shows it as text or leaves it out. A
