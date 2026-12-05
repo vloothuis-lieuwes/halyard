@@ -17,7 +17,7 @@ export interface Performance {
   values?: Record<string, unknown>;
   /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a region page (spec 10.2.5). */
   stack?: readonly Screen[];
-  /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
+  /** The block ids of a bulk action, instead of `subject` (spec 6.8). `target` is kept for a bulk drop. Each subject's preconditions are sent in `subjectPreconditions`. */
   subjects?: readonly string[];
   /** The page the user's inputs came from, from {@link PageSession.read} when a form opened. Preconditions come from it, so a stream frame that arrives while the form is open does not lend its tokens to the form's old values (spec 7.3, rule 11). Default: the confirmed page at submit. */
   read?: ReadPoint;
@@ -369,8 +369,19 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (action.kind !== "submit") throw new Error(`halyard session: action ${action.id} is not of kind submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
-    if (perf.subjects?.length) s.subjects = [...perf.subjects];
-    else {
+    if (perf.subjects?.length) {
+      s.subjects = [...perf.subjects];
+      if (perf.target) s.target = perf.target;
+      if (action.touches?.length) {
+        const r = new Resolver(page);
+        const all: Record<string, Record<string, string>> = {};
+        for (const id of s.subjects) {
+          const pre = r.preconditions(action, id);
+          if (Object.keys(pre).length) all[id] = pre;
+        }
+        if (Object.keys(all).length) s.subjectPreconditions = all;
+      }
+    } else {
       if (perf.subject) s.subject = perf.subject;
       if (perf.target) s.target = perf.target;
       if (perf.field) s.field = perf.field;

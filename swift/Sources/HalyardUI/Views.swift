@@ -23,6 +23,7 @@ struct BlockRow: View {
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
         .contextMenu { ActionButtons(actions: actions, subject: block.id) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
+        .selectionDisabled(!context.canSelect(block.id))
         .id(block.id)
     }
 

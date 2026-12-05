@@ -228,6 +228,8 @@ type Class struct {
 	Actions []string `json:"actions,omitempty"`
 	Edit    []string `json:"edit,omitempty"`
 	Drop    []string `json:"drop,omitempty"`
+	// Select is the group key for bulk selection (spec 6.3, 6.8).
+	Select string `json:"select,omitempty"`
 }
 
 // Problem is a refusal or a warning.
@@ -264,6 +266,9 @@ type Submit struct {
 	// Subjects are the block ids of a bulk submit, instead of Subject
 	// (spec 6.8).
 	Subjects []string `json:"subjects,omitempty"`
+	// SubjectPreconditions holds, for each subject of a bulk submit, its
+	// preconditions (spec 6.8).
+	SubjectPreconditions map[string]map[string]string `json:"subjectPreconditions,omitempty"`
 }
 
 // Outcome is the answer to a submit.

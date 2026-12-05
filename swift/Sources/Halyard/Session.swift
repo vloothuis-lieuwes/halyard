@@ -265,13 +265,22 @@ public final class PageSession {
         }
         if let subjects = perf.subjects {
             // A bulk submit has no subject, target, field or preconditions (spec 6.8).
-            guard action.many == true, action.scope.level == "block", !subjects.isEmpty,
-                subjects.count <= maxSubjects, Set(subjects).count == subjects.count
+            guard isBulk(action), !subjects.isEmpty,
+                subjects.count <= maxSubjects, Set(subjects).count == subjects.count,
+                isBulkDrop(action) == !(perf.target ?? "").isEmpty
             else { throw SessionError.badSubjects }
             s.subjects = subjects
             s.subject = nil
-            s.target = nil
             s.field = nil
+            if action.touches?.isEmpty == false {
+                let r = try Resolver(from)
+                var pre: [ID: [String: String]] = [:]
+                for id in subjects {
+                    let p = r.preconditions(action, subject: id)
+                    if !p.isEmpty { pre[id] = Dictionary(p.map { ($0.key.string, $0.value) }, uniquingKeysWith: { a, _ in a }) }
+                }
+                if !pre.isEmpty { s.subjectPreconditions = pre }
+            }
         } else if let subject = perf.subject, action.touches?.isEmpty == false {
             let pre = try Resolver(from).preconditions(action, subject: subject)
             if !pre.isEmpty { s.preconditions = pre }

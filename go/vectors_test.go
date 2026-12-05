@@ -78,6 +78,7 @@ type vectorCase struct {
 	Path      string            `json:"path"`
 	Shell     *Shell            `json:"shell"`
 	Source    string            `json:"source"`
+	IDs       []string          `json:"ids"`
 	Text      string            `json:"text"`
 	Strict    bool              `json:"strict"`
 	ChunksB64 []string          `json:"chunks_b64"`
@@ -334,6 +335,22 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "check":
 		t.Skip("run by package server")
+	case "select_key":
+		if key, ok := mustResolver(t, c.Page).SelectKey(c.ID); ok {
+			got = key
+		}
+	case "bulk_actions":
+		out := []map[string]any{}
+		for _, a := range mustResolver(t, c.Page).BulkActions(c.IDs) {
+			out = append(out, map[string]any{"action": a.Action.ID, "subjects": a.Subjects})
+		}
+		got = out
+	case "drop_zones":
+		out := []map[string]any{}
+		for _, z := range mustResolver(t, c.Page).DropZones(c.Action, c.IDs) {
+			out = append(out, map[string]any{"target": z.Target, "subjects": z.Subjects})
+		}
+		got = out
 	case "fallback":
 		caps, err := manifest.ParseCaps(c.Caps)
 		if err != nil {

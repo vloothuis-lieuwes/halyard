@@ -213,11 +213,14 @@ public struct BlockClass: Codable, Equatable, Sendable {
     public var actions: [ID]?
     public var edit: [ID]?
     public var drop: [ID]?
+    /// The group key for bulk selection (spec 6.3, 6.8).
+    public var select: String?
 
-    public init(actions: [ID]? = nil, edit: [ID]? = nil, drop: [ID]? = nil) {
+    public init(actions: [ID]? = nil, edit: [ID]? = nil, drop: [ID]? = nil, select: String? = nil) {
         self.actions = actions
         self.edit = edit
         self.drop = drop
+        self.select = select
     }
 }
 
@@ -248,6 +251,8 @@ public struct Submit: Codable, Equatable, Sendable {
     public var stack: JSONValue?
     /// For a bulk action: the block ids, instead of `subject` (spec 6.8).
     public var subjects: [ID]?
+    /// For a bulk submit: each subject's preconditions (spec 6.8).
+    public var subjectPreconditions: [ID: [String: String]]?
 
     public init(path: String, position: String, action: ID) {
         self.path = path

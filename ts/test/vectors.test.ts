@@ -24,6 +24,9 @@ import {
   capsFallbackPage,
   capsFallbackShell,
   check,
+  selectKey,
+  bulkActions,
+  dropZones,
   relationPath,
   regionKeep,
   regionNavigate,
@@ -208,6 +211,12 @@ function run(c: VectorCase): unknown {
       return capsFallbackShell(c.shell!, parseCaps(c.caps!)!);
     case "relation_path":
       return relationPath(c.source, c.text!);
+    case "select_key":
+      return selectKey(r(), c.id!);
+    case "bulk_actions":
+      return bulkActions(r(), c.ids!).map((a) => ({ action: a.action.id, subjects: a.subjects }));
+    case "drop_zones":
+      return dropZones(r(), c.action!, c.ids!);
     case "check": {
       const res = check(c.page, c.submit!);
       if (res.action) return { action: res.action.id };
