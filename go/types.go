@@ -205,6 +205,9 @@ type Input struct {
 	MinLength int      `json:"minLength,omitempty"`
 	MaxLength int      `json:"maxLength,omitempty"`
 	Pattern   string   `json:"pattern,omitempty"`
+	// HintText says what a valid value looks like. A client shows it when
+	// a hint fails, instead of its own text (spec 6.5.1).
+	HintText string `json:"hintText,omitempty"`
 	// Source is the page a relation input lists its choices from (spec
 	// 6.5.2).
 	Source string `json:"source,omitempty"`

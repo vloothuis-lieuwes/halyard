@@ -136,7 +136,21 @@ func TestFormHints(t *testing.T) {
 			t.Errorf("%+v %q: problem %q", c.in, c.text, err)
 		}
 	}
-	f := newForm("t", []halyard.Input{{Name: "c", Type: "choice", Value: "b", Choices: []halyard.Choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
+	f := newForm("t", []halyard.Input{{Name: "a", Type: "text", Pattern: "[A-Z]{3}", HintText: "Three capitals."}}, 80, nil)
+	f.fields[0].text.SetValue("ab")
+	if _, err := f.fields[0].value(false); err != "Three capitals." {
+		t.Errorf("hint text: got %q", err)
+	}
+	f = newForm("t", []halyard.Input{{Name: "a", Type: "text", MinLength: 3, HintText: "One\x1b[2J\u2028char."}}, 80, nil)
+	f.fields[0].text.SetValue("ab")
+	if _, err := f.fields[0].value(false); strings.ContainsAny(err, "\x1b\u2028") || err == "" {
+		t.Errorf("hint text not cleaned: %q", err)
+	}
+	f = newForm("t", []halyard.Input{{Name: "a", Type: "text", Required: true, HintText: "Three capitals."}}, 80, nil)
+	if _, err := f.fields[0].value(false); err != "Required." {
+		t.Errorf("required: got %q", err)
+	}
+	f = newForm("t", []halyard.Input{{Name: "c", Type: "choice", Value: "b", Choices: []halyard.Choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
 	if v, _ := f.fields[0].value(false); v != "b" {
 		t.Errorf("choice initial value: %v", v)
 	}

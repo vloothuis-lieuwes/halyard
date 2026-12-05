@@ -158,6 +158,8 @@ defmodule Halyard.Input do
       min_length: {"minLength", :int, :omitempty},
       max_length: {"maxLength", :int, :omitempty},
       pattern: {"pattern", :string, :omitempty},
+      # Shown when a hint fails, instead of the client's own text.
+      hint_text: {"hintText", :string, :omitempty},
       # Core 2.1 (spec 6.5.2): the source page of a relation input, and the
       # kind of text of a longtext input.
       source: {"source", :string, :omitempty},
@@ -177,6 +179,7 @@ defmodule Halyard.Input do
           min_length: non_neg_integer(),
           max_length: non_neg_integer(),
           pattern: String.t(),
+          hint_text: String.t(),
           source: String.t(),
           format: String.t()
         }
