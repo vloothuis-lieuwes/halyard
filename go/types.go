@@ -108,20 +108,21 @@ func (l *Link) Name() string {
 // the members after Key belong to kinds, and a reader ignores those that do
 // not belong to the action's kind.
 type Action struct {
-	ID         string   `json:"id"`
-	Kind       string   `json:"kind"`
-	Label      string   `json:"label"`
-	Help       string   `json:"help,omitempty"`
-	Weight     string   `json:"weight,omitempty"`
-	Scope      Scope    `json:"scope"`
-	Key        string   `json:"key,omitempty"`
-	Form       []Input  `json:"form,omitempty"`
-	Touches    []string `json:"touches,omitempty"`
-	Optimistic string   `json:"optimistic,omitempty"`
-	Order      string   `json:"order,omitempty"`
-	To         string   `json:"to,omitempty"`
-	Intent     string   `json:"intent,omitempty"`
-	Until      string   `json:"until,omitempty"`
+	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
+	Label       string   `json:"label"`
+	Help        string   `json:"help,omitempty"`
+	Weight      string   `json:"weight,omitempty"`
+	Scope       Scope    `json:"scope"`
+	Key         string   `json:"key,omitempty"`
+	Form        []Input  `json:"form,omitempty"`
+	SubmitLabel string   `json:"submitLabel,omitempty"`
+	Touches     []string `json:"touches,omitempty"`
+	Optimistic  string   `json:"optimistic,omitempty"`
+	Order       string   `json:"order,omitempty"`
+	To          string   `json:"to,omitempty"`
+	Intent      string   `json:"intent,omitempty"`
+	Until       string   `json:"until,omitempty"`
 	// Region is the id of a region to open To in (spec 10.2.3). Kind open.
 	Region string `json:"region,omitempty"`
 	// Many marks a bulk action (spec 6.8). Kind submit only. Sent only

@@ -3,6 +3,18 @@ import Testing
 
 @testable import Halyard
 
+@Test func actionSubmitLabelWire() throws {
+    for kind in ["open", "submit"] {
+        let json = #"{"id":"a","kind":"\#(kind)","label":"Open","scope":{"level":"page"},"submitLabel":"Apply"}"#
+        let action = try JSONDecoder().decode(Action.self, from: Data(json.utf8))
+        #expect(action.submitLabel == "Apply")
+        let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(action))
+        #expect(encoded.objectValue?["submitLabel"]?.stringValue == "Apply")
+        let old = #"{"id":"a","kind":"\#(kind)","label":"Open","scope":{"level":"page"}}"#
+        #expect(try JSONDecoder().decode(Action.self, from: Data(old.utf8)).submitLabel == nil)
+    }
+}
+
 let repository = URL(filePath: #filePath).appending(path: "../../../../").standardized
 
 struct VectorCase: Sendable, CustomTestStringConvertible {

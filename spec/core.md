@@ -317,8 +317,8 @@ The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `form`, `intent`, `region` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
-| `submit` | `form`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
+| `submit` | `form`, `submitLabel`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
 
@@ -326,6 +326,7 @@ The other members belong to kinds:
 |---|---|
 | `to` | A path to open. |
 | `form` | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
+| `submitLabel` | Label for the form submission button. When absent or empty, use `label`. Does not change the action's opening label or form title. |
 | `touches` | Fields of the subject block this action changes. Drives preconditions. |
 | `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
 | `order` | `queue` (default) or `any`: how the client sends the action's submits (7.3). |

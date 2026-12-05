@@ -126,6 +126,8 @@ export interface Action {
   key?: string;
   /** Kinds `open` (a query form, spec 6.5.1) and `submit`. */
   form?: Input[];
+  /** Label for a form's submit button; absent or empty uses label. */
+  submitLabel?: string;
   /** Kind `submit`. */
   touches?: string[];
   /** Kind `submit`. */

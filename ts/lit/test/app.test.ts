@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
-import { Renderers } from "../src/index.js";
+import { colorInput, Renderers } from "../src/index.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }] };
 
@@ -118,6 +118,207 @@ describe("<halyard-app>", () => {
     const text = app.querySelector(".hy-text bdi");
     expect(text?.textContent).toBe("‮evil");
   });
+
+  it.each([
+    ["custom", "Create", "Create"],
+    ["absent", undefined, "Name"],
+    ["empty", "", "Name"],
+  ])("uses the %s submit label in a dialog without changing its opener or title", async (_case, submitLabel, expected) => {
+    server.pages["/new"]!.actions![1]!.submitLabel = submitLabel;
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!;
+    const form = dialog.querySelector<HTMLFormElement>("form")!;
+    const title = form.querySelector("h2")!;
+    expect(title.textContent?.trim()).toBe("Name");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.textContent?.trim()).toBe(expected);
+    form.querySelector<HTMLInputElement>("input")!.value = "Ada";
+    button.click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ action: "name", values: { name: "Ada" } });
+  });
+  it("keeps core text inputs when a custom text renderer is registered", async () => {
+    app.renderers.input("text", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "name", label: "Name", type: "text", value: "hello" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(text.value).toBe("hello");
+    expect(form.querySelector('input[type="color"]')).toBeNull();
+    text.value = "ordinary text";
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ name: "ordinary text" });
+  });
+  it("falls back to text for an unregistered unknown input", async () => {
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    expect(app.querySelector('dialog.hy-form-dialog input[type="text"]')).not.toBeNull();
+    expect(app.querySelector('dialog.hy-form-dialog input[type="color"]')).toBeNull();
+  });
+  it.each([
+    ["preview and cancel", "#123456", "#abcdef", false, false, "#123456"],
+    ["unchanged apply", "#123456", "#123456", true, false, "#123456"],
+    ["changed apply", "#123456", "#abcdef", true, true, "#abcdef"],
+    ["padded text apply", " #123456 ", "#123456", true, true, "#123456"],
+  ] as const)("%s protects only actual text edits", async (_case, initial, preview, apply, dirty, expected) => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", value: initial }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
+    const colorDialog = form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!;
+    const picker = colorDialog.querySelector<HTMLInputElement>('input[type="color"]')!;
+    picker.value = preview;
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(text.value).toBe(initial);
+    const button = apply
+      ? colorDialog.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!
+      : colorDialog.querySelector<HTMLButtonElement>(".hy-buttons button")!;
+    button.click();
+    await settle(app);
+    expect(text.value).toBe(expected);
+    form.querySelector<HTMLButtonElement>(':scope > .hy-buttons > button[type="button"]')!.click();
+    await settle(app);
+    expect(confirm).toHaveBeenCalledTimes(dirty ? 1 : 0);
+    expect(app.querySelector("dialog.hy-form-dialog") !== null).toBe(dirty);
+  });
+  it("submits an optional blank color as blank, not the native picker default", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    picker.value = "#abcdef";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(text.value).toBe("");
+    form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
+      .dispatchEvent(new Event("cancel", { cancelable: true }));
+    await settle(app);
+    expect(app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!.open).toBe(true);
+    expect(text.value).toBe("");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "" });
+  });
+  it("applies the unchanged black picker value to an empty field only on confirmation", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(text.value).toBe("");
+    form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
+    form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
+    expect(text.value).toBe("#000000");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "#000000" });
+  });
+  it("shows a whitespace-padded HEX in the picker without changing submitted text", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
+    text.value = " #6750A4 ";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(text.value).toBe(" #6750A4 ");
+    choose.click();
+    await settle(app);
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.value).toBe("#6750a4");
+    expect(text.hasAttribute("aria-describedby")).toBe(false);
+    form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
+      .dispatchEvent(new Event("cancel", { cancelable: true }));
+    await settle(app);
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: " #6750A4 " });
+  });
+
+
+  it("uses an explicitly registered color companion without replacing text authority", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", required: true }];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
+    expect(text.value).toBe("");
+    expect(form.textContent).toContain("No color selected.");
+    const guidanceId = text.getAttribute("aria-describedby")!;
+    expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("No color selected.");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits).toHaveLength(0);
+    expect(form.textContent).toContain("Fill this in.");
+    text.value = "invalid";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(text.value).toBe("invalid");
+    expect(form.textContent).toContain("Enter a six-digit HEX color");
+    expect(text.getAttribute("aria-describedby")).toBe(guidanceId);
+    expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("Enter a six-digit HEX color or choose a color.");
+    text.value = "#123456";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    choose.click();
+    await settle(app);
+    const picker = form.querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.getAttribute("aria-label")).toBe("Preview Accent color");
+    expect(form.querySelector(`#${picker.getAttribute("aria-describedby")}`)?.textContent)
+      .toBe("Choose a color, then select Use color to apply it.");
+    expect(picker.value).toBe("#123456");
+    expect(text.hasAttribute("aria-describedby")).toBe(false);
+    expect(form.querySelector(`#${guidanceId}`)).toBeNull();
+    picker.value = "#abcdef";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(text.value).toBe("#123456");
+    form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
+    expect(text.value).toBe("#abcdef");
+    form.requestSubmit();
+    await settle(app);
+    expect(server.submits[0]!.values).toEqual({ color: "#abcdef" });
+  });
+
 
   it("opens a task as a dialog, sends the stack and follows a dismiss outcome", async () => {
     menuItem(app, app.querySelector(".hy-header")!, "Add").click();
