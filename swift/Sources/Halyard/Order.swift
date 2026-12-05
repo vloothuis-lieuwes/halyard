@@ -36,11 +36,30 @@ public func frameBlock(_ frame: Frame?, _ id: ID) -> Block? {
 /// gives the token, if its frame holds the subject block with one. Otherwise
 /// the recorded token stays; a precondition is never dropped.
 public func refreshPreconditions(_ s: Submit, _ answers: [OwnAnswer]) -> [ID: String]? {
-    guard var out = s.preconditions else { return nil }
-    guard let subject = s.subject else { return out }
-    for field in out.keys {
+    guard let pre = s.preconditions else { return nil }
+    guard let subject = s.subject else { return pre }
+    return refreshSubject(s.path, subject, pre, answers)
+}
+
+/// `refreshPreconditions` for each subject of a bulk submit (spec 7.3, rule
+/// 10). An earlier answer is on a subject when its `subject` is that block
+/// or its `subjects` hold it.
+public func refreshSubjectPreconditions(_ s: Submit, _ answers: [OwnAnswer]) -> [ID: [String: String]]? {
+    guard let all = s.subjectPreconditions else { return nil }
+    var out: [ID: [String: String]] = [:]
+    for (id, pre) in all {
+        let keyed = Dictionary(uniqueKeysWithValues: pre.map { (ID($0.key), $0.value) })
+        out[id] = Dictionary(uniqueKeysWithValues: refreshSubject(s.path, id, keyed, answers).map { ($0.key.string, $0.value) })
+    }
+    return out
+}
+
+private func refreshSubject(_ path: String, _ subject: ID, _ pre: [ID: String], _ answers: [OwnAnswer]) -> [ID: String] {
+    var out = pre
+    for field in pre.keys {
         let last = answers.last {
-            $0.outcome.outcome == "stored" && $0.submit.path == s.path && $0.submit.subject == subject
+            $0.outcome.outcome == "stored" && $0.submit.path == path
+                && ($0.submit.subject == subject || ($0.submit.subjects ?? []).contains(subject))
                 && $0.touches.contains(field)
         }
         if let token = frameBlock(last?.outcome.frame, subject)?.v?[field] {

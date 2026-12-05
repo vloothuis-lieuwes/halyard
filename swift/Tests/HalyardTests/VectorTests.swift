@@ -119,10 +119,17 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         return try catalog().decode(kind, c.text("type"), c.input["props"]).map { .of($0) } ?? .null
     case "caps": return Caps.parse(c.text("caps")).map { .array($0.map { .string($0) }) } ?? .null
     case "format_caps": return .string(Caps.format(try c.get("names")))
+    case "caps_hash": return .string(Caps.hash(try c.get("names")))
+    case "caps_value":
+        switch Caps.value(c.text("caps")) {
+        case .list(let names)?: return .object(["kind": .string("list"), "names": .array(names.map { .string($0) })])
+        case .token(let t)?: return .object(["kind": .string("token"), "token": .string(t)])
+        case nil: return .null
+        }
     case "decor":
         let caps = Set(Caps.parse(c.text("caps")) ?? [])
         let kind = try #require(Kind(rawValue: c.text("kind")))
-        return .of(try decorFor(catalog(), renders: { caps.contains(TypeName.canonical($0)) }, kind, c.text("type"),
+        return .of(try decorFor(catalog(), renders: { caps.contains($0) }, kind, c.text("type"),
             c.input["decor"] == nil ? nil : c.get("decor")))
     case "sse":
         var parser = SSEParser()
@@ -148,11 +155,21 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "screens": return .of(screens(try c.get("submit")))
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
-    case "side_path":
+    case "prefetch_paths":
+        return .object(try resolver().prefetchPaths(c.input["shell"] == nil ? nil : c.get("shell")).mapValues { .string($0.rawValue) })
+    case "regions_of":
         let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")
         let p: Page? = c.input["page"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try page()
-        return sidePath(p, shell).map { .string($0) } ?? .null
-    case "side_navigate": return .of(sideNavigate(try c.get("stack"), try c.get("nav")))
+        return .of(regionsOf(p, shell))
+    case "region_open":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return try regionOpen(c.get("regions"), stacks, from: c.input["from"]?.stringValue, c.get("open")).map { .of($0) } ?? .null
+    case "region_navigate":
+        let got = regionNavigate(c.input["rule"]?.stringValue, try c.get("stack"), try c.get("nav"))
+        return .object(["stack": .of(got.stack), "close": .bool(got.close)])
+    case "region_keep":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return .of(regionKeep(try c.get("before"), try c.get("after"), stacks))
     case "relation_path":
         return relationPath(c.input["source"]?.stringValue, query: c.text("text")).map { .string($0) } ?? .null
     case "check":
@@ -163,6 +180,15 @@ private func run(_ c: VectorCase) throws -> JSONValue {
             if let s = p.subject { o["subject"] = .string(s.string) }
             return .object(o)
         }
+    case "select_key": return try resolver().selectKey(c.id("id")).map { .string($0) } ?? .null
+    case "bulk_actions":
+        return .array(try resolver().bulkActions(c.get("ids")).map {
+            .object(["action": .string($0.action.id.string), "subjects": ids($0.subjects)])
+        })
+    case "drop_zones":
+        return .array(try resolver().dropZones(c.id("action"), c.get("ids")).map {
+            .object(["target": .string($0.target.string), "subjects": ids($0.subjects)])
+        })
     case "caps_fallback": return .of(capsFallbackPage(try page(), Caps.parse(c.text("caps")) ?? []))
     case "caps_fallback_shell": return .of(capsFallbackShell(try c.get("shell"), Caps.parse(c.text("caps")) ?? []))
     case "refresh_preconditions":
@@ -186,7 +212,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
 }
 
 /// Ops that only a server runs. The Swift package is a client.
-let serverOnlyOps: Set<String> = ["fallback"]
+let serverOnlyOps: Set<String> = ["fallback", "caps_snap"]
 
 /// Scale vectors run in ScaleTests.swift, with their timing.
 @Test(arguments: vectors().filter { !serverOnlyOps.contains($0.text("op")) && $0.text("op") != "scale" })
@@ -204,7 +230,7 @@ func vector(_ c: VectorCase) throws {
 @Test func idsCompareByBytes() {
     #expect(ID("\u{e9}") != ID("e\u{301}"))
     var p = Page(path: "/p", title: "P", position: "1")
-    p.blocks = [Block(id: "\u{e9}", type: "entry"), Block(id: "e\u{301}", type: "entry")]
+    p.blocks = [Block(id: "\u{e9}", type: "halyard.entry@1"), Block(id: "e\u{301}", type: "halyard.entry@1")]
     #expect(validate(p) == nil)
 }
 
@@ -213,7 +239,7 @@ func vector(_ c: VectorCase) throws {
     #expect(throws: DataError.tooDeep) { try decodeJSON(JSONValue.self, from: deep) }
     var p = Page(path: "/p", title: "P", position: "1")
     p.markup = (0..<10_000).map { i in
-        var m = Markup(id: ID("m\(i)"), kind: "section")
+        var m = Markup(id: ID("m\(i)"), kind: "halyard.section@1")
         m.parent = i == 0 ? nil : ID("m\(i - 1)")
         return m
     }
@@ -227,7 +253,7 @@ func vector(_ c: VectorCase) throws {
          "blocks": {"t@1": {"props": {"p": {"type": "s", "default": {}}}}}}
         """#
     let m = try JSONDecoder().decode(Manifest.self, from: Data(json.utf8))
-    #expect(decodeProps(m, .block, "t", nil)?.value == [:])
+    #expect(decodeProps(m, .block, "x.t@1", nil)?.value == [:])
 }
 
 @Test func streamStartMayHaveAByteOrderMark() throws {
@@ -250,4 +276,20 @@ func vector(_ c: VectorCase) throws {
     #expect(Demo.CardV1.decode(["tone": .string("warning")]) == nil)
     #expect(Demo.CardV1.decode(["owner": .string("x")])?.tone == .neutral)
     #expect(Demo.LaneV1.decode(nil)?.count == -1)
+}
+
+@Test func bulkSubjectPreconditionsRefresh() throws {
+    var s = Submit(path: "/b", position: "p1", action: "close")
+    s.subjects = ["A", "B"]
+    s.subjectPreconditions = ["A": ["status": "1"], "B": ["status": "1"]]
+    var earlier = Submit(path: "/b", position: "p1", action: "close")
+    earlier.subjects = ["A"]
+    var block = Block(id: "A", type: "entry@1")
+    block.v = ["status": "2"]
+    var frame = Frame(position: "p2")
+    frame.patch = Patch(blocks: [block])
+    var outcome = Outcome(outcome: "stored")
+    outcome.frame = frame
+    let got = refreshSubjectPreconditions(s, [OwnAnswer(submit: earlier, touches: ["status"], outcome: outcome)])
+    #expect(got == ["A": ["status": "2"], "B": ["status": "1"]])
 }

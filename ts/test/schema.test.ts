@@ -37,14 +37,20 @@ const knownRejected = new Set([
   "pair/a number never pairs across pages",
   "pair/null reads as absent",
   "robust/apply_frame: an edit op that is not an object reloads",
+  // Region entries that break the schema on purpose; clients drop them (spec 10.2.1).
+  "regions/a bad id is dropped",
+  "regions/a missing type is dropped",
+  "regions/at most 32 entries are used",
 ]);
 
 for (const file of loadVectors()) {
   describe(`schema ${file.name}`, () => {
     for (const c of file.cases) {
       // The kinds page holds actions with a missing, unknown or malformed kind on purpose.
+      // A class select that breaks the grammar breaks the schema on purpose; clients read it as absent (spec 6.8).
+      const badSelect = Object.values(c.page?.classes ?? {}).some((k) => k.select !== undefined && !/^[a-z0-9._-]{1,64}$/.test(k.select));
       const rejected =
-        knownRejected.has(`${file.name}/${c.name}`) || (file.name === "actions" && c.name.startsWith("kinds: "));
+        knownRejected.has(`${file.name}/${c.name}`) || (file.name === "actions" && c.name.startsWith("kinds: ")) || badSelect;
       const test = rejected ? it.fails : it;
       test(c.name, () => {
         const docs: [string, unknown, typeof page][] = [];
@@ -72,7 +78,7 @@ describe("schema documents", () => {
   });
 
   it("accepts a catalog", () => {
-    const doc = { types: [{ kind: "block", name: "entry@1" }] };
+    const doc = { types: [{ kind: "block", name: "halyard.entry@1" }] };
     expect(catalog(doc) ? null : catalog.errors).toBeNull();
   });
 });

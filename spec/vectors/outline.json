@@ -13,7 +13,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -32,13 +32,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -49,7 +49,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -57,7 +57,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -65,7 +65,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -84,7 +84,7 @@
         "blocks": [
           {
             "id": "T",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Typed",
             "props": {
               "fields": [
@@ -130,7 +130,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -149,13 +149,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -166,7 +166,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -174,7 +174,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -182,7 +182,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -190,26 +190,26 @@
         "links": [
           {
             "id": "d1",
-            "kind": "related@1",
+            "kind": "halyard.related@1",
             "from": "A",
             "to": "C"
           },
           {
             "id": "d2",
-            "kind": "related",
+            "kind": "halyard.related@1",
             "label": "blocks",
             "from": "C",
             "to": "A"
           },
           {
             "id": "d3",
-            "kind": "depends@2",
+            "kind": "x.depends@2",
             "from": "B",
             "to": "C"
           },
           {
             "id": "d4",
-            "kind": "related@1",
+            "kind": "halyard.related@1",
             "from": "A",
             "to": "Z"
           }
@@ -221,7 +221,7 @@
           }
         ]
       },
-      "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\nlink related: Alpha -> Gamma\nlink blocks: Gamma -> Alpha\nlink ! depends@2: Beta -> Gamma\nwarning invalid: Check this\n"
+      "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\nlink related: Alpha -> Gamma\nlink blocks: Gamma -> Alpha\nlink ! x.depends@2: Beta -> Gamma\nwarning invalid: Check this\n"
     },
     {
       "name": "swimlanes",
@@ -234,29 +234,29 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma"
           },
           {
             "id": "D",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Delta"
           }
         ],
         "markup": [
           {
             "id": "group:high",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "High",
             "axis": "row",
             "start": "A",
@@ -264,7 +264,7 @@
           },
           {
             "id": "lane:high:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "parent": "group:high",
@@ -273,7 +273,7 @@
           },
           {
             "id": "lane:high:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "parent": "group:high",
@@ -281,7 +281,7 @@
           },
           {
             "id": "lane:high:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "parent": "group:high",
@@ -290,7 +290,7 @@
           },
           {
             "id": "group:low",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Low",
             "axis": "row",
             "start": "C",
@@ -298,7 +298,7 @@
           },
           {
             "id": "lane:low:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "parent": "group:low",
@@ -306,7 +306,7 @@
           },
           {
             "id": "lane:low:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "parent": "group:low",
@@ -315,7 +315,7 @@
           },
           {
             "id": "lane:low:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "parent": "group:low"
@@ -335,7 +335,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -358,13 +358,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -375,7 +375,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -383,7 +383,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -391,13 +391,13 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "glow": true
           }
         ],
-        "lens": "hologram@1",
+        "lens": "x.hologram@1",
         "somethingNew": [
           1,
           2
@@ -416,7 +416,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -434,25 +434,25 @@
             },
             "decor": [
               {
-                "name": "glow@1",
+                "name": "x.glow@1",
                 "props": {
                   "tone": "warning"
                 }
               },
               {
-                "name": "sparkle@9"
+                "name": "x.sparkle@9"
               }
             ]
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -463,7 +463,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -471,14 +471,14 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
             "end": "C",
             "decor": [
               {
-                "name": "edge@1",
+                "name": "x.edge@1",
                 "props": {
                   "width": 2
                 }
@@ -487,7 +487,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -506,18 +506,18 @@
         "blocks": [
           {
             "id": "X",
-            "type": "entry"
+            "type": "halyard.entry@1"
           },
           {
             "id": "Y",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": ""
           }
         ],
         "markup": [
           {
             "id": "m",
-            "kind": "section",
+            "kind": "halyard.section@1",
             "start": "X",
             "end": "Y"
           }
@@ -536,7 +536,7 @@
         "blocks": [
           {
             "id": "T",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Tolerant",
             "props": {
               "text": 42,
@@ -575,12 +575,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "card@2",
+            "type": "x.card@2",
             "label": "Beta",
             "props": {
               "tone": "warning"
@@ -597,27 +597,27 @@
           },
           {
             "id": "E",
-            "type": "entry@2",
+            "type": "halyard.entry@2",
             "label": "Epsilon"
           }
         ],
         "markup": [
           {
             "id": "lane:a",
-            "kind": "lane@1",
+            "kind": "x.lane@1",
             "label": "Lane",
             "start": "A",
             "end": "B"
           },
           {
             "id": "sec",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "start": "C",
             "end": "E"
           }
         ]
       },
-      "expect": "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n# sec\n  - ! card@1: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n"
+      "expect": "# ! x.lane@1: Lane\n  - Alpha\n  - ! x.card@2: Beta\n# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! halyard.entry@2: Epsilon\n"
     }
   ]
 }

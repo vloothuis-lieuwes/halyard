@@ -15,10 +15,18 @@ export interface Performance {
   target?: string;
   field?: string;
   values?: Record<string, unknown>;
-  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a side page (spec 10.2). */
+  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a region page (spec 10.2.5). */
   stack?: readonly Screen[];
-  /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
+  /** The block ids of a bulk action, instead of `subject` (spec 6.8). `target` is kept for a bulk drop. Each subject's preconditions are sent in `subjectPreconditions`. */
   subjects?: readonly string[];
+  /** The page the user's inputs came from, from {@link PageSession.read} when a form opened. Preconditions come from it, so a stream frame that arrives while the form is open does not lend its tokens to the form's old values (spec 7.3, rule 11). Default: the confirmed page at submit. */
+  read?: ReadPoint;
+}
+
+/** A confirmed page and its read point, taken by {@link PageSession.read}. */
+export interface ReadPoint {
+  readonly page: Page;
+  readonly seq: number;
 }
 
 /** Options for {@link PageSession}. */
@@ -60,6 +68,8 @@ export class PageSession {
   focus: string | null = null;
   /** State of the stream. */
   stream: StreamState = "idle";
+  /** Set when the last watch ended because the stream answered 204: no stream shows changes to the page. */
+  isStatic = false;
   /** The last stream or fetch error, cleared when the stream opens. */
   streamError: unknown = null;
   private entries: QueuedSubmit[] = [];
@@ -110,6 +120,11 @@ export class PageSession {
   subscribe(fn: (s: PageSession) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** The confirmed page and its read point, for {@link Performance.read}, or null when no page is loaded. */
+  read(): ReadPoint | null {
+    return this.confirmed ? { page: this.confirmed, seq: this.readSeq } : null;
   }
 
   /** Returns {@link PageSession.focus} and clears it, so a UI selects each focus once. */
@@ -284,6 +299,7 @@ export class PageSession {
       this.streamError = null;
       this.setStream("live");
     };
+    this.isStatic = false;
     this.setStream("connecting");
     try {
       while (!sig.aborted && !this.gone) {
@@ -292,6 +308,7 @@ export class PageSession {
           const end = await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
           if (end === "static") {
             this.streamError = null;
+            this.isStatic = true;
             break;
           }
         } catch (e) {
@@ -356,8 +373,19 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (action.kind !== "submit") throw new Error(`halyard session: action ${action.id} is not of kind submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
-    if (perf.subjects?.length) s.subjects = [...perf.subjects];
-    else {
+    if (perf.subjects?.length) {
+      s.subjects = [...perf.subjects];
+      if (perf.target) s.target = perf.target;
+      if (action.touches?.length) {
+        const r = new Resolver(page);
+        const all: Record<string, Record<string, string>> = {};
+        for (const id of s.subjects) {
+          const pre = r.preconditions(action, id);
+          if (Object.keys(pre).length) all[id] = pre;
+        }
+        if (Object.keys(all).length) s.subjectPreconditions = all;
+      }
+    } else {
       if (perf.subject) s.subject = perf.subject;
       if (perf.target) s.target = perf.target;
       if (perf.field) s.field = perf.field;
@@ -365,7 +393,7 @@ export class PageSession {
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
     if (!s.subjects && perf.subject && action.touches?.length) {
-      const pre = new Resolver(page).preconditions(action, perf.subject);
+      const pre = new Resolver(perf.read?.page ?? page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
     const touches = action.touches ?? [];
@@ -376,7 +404,7 @@ export class PageSession {
       touches,
       queued: touches.length > 0 || action.order !== "any",
       key: `${page.path}\n${subject}`,
-      readSeq: this.readSeq,
+      readSeq: perf.read ? Math.min(perf.read.seq, this.readSeq) : this.readSeq,
       ...(signal ? { signal } : {}),
     });
     this.madeOf.set(e, ++this.made);

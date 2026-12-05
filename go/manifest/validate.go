@@ -52,24 +52,51 @@ func validBase(s string) bool {
 	if slices.Contains(scalarTypes, s) {
 		return true
 	}
-	if rest, ok := strings.CutPrefix(s, BaselineVocabulary+"."); ok {
-		return namePattern.MatchString(rest)
+	if vocab, name, ok := strings.Cut(s, "."); ok {
+		return namePattern.MatchString(vocab) && namePattern.MatchString(name)
 	}
 	return namePattern.MatchString(s)
 }
 
+// finder returns the manifest of a vocabulary, or nil.
+type finder func(vocab string) *Manifest
+
 // Struct returns the struct a struct base names, and its qualified name
-// vocabulary.name. ok is false when there is no such struct.
+// vocabulary.name. A base without a vocabulary, or with the manifest's own,
+// names a struct of the manifest; halyard.x names a baseline struct. ok is
+// false when there is no such struct, or it is in another vocabulary.
 func (m *Manifest) Struct(base string) (s *Struct, qualified string, ok bool) {
-	src, name := m, base
-	if rest, cut := strings.CutPrefix(base, BaselineVocabulary+"."); cut {
-		name = rest
-		if m.Vocabulary != BaselineVocabulary {
-			src = Baseline()
-		}
+	s, _, qualified, ok = m.structIn(base, nil)
+	return s, qualified, ok
+}
+
+// structIn is Struct that finds other vocabularies with find, and also
+// returns the manifest that defines the struct.
+func (m *Manifest) structIn(base string, find finder) (s *Struct, owner *Manifest, qualified string, ok bool) {
+	vocab, name, cut := strings.Cut(base, ".")
+	if !cut {
+		vocab, name = m.Vocabulary, base
 	}
-	s, ok = src.Structs[name]
-	return s, src.Vocabulary + "." + name, ok
+	switch {
+	case vocab == m.Vocabulary:
+		owner = m
+	case vocab == BaselineVocabulary:
+		owner = Baseline()
+	case find != nil:
+		owner = find(vocab)
+	}
+	qualified = vocab + "." + name
+	if owner == nil {
+		return nil, nil, qualified, false
+	}
+	s, ok = owner.Structs[name]
+	return s, owner, qualified, ok
+}
+
+// refersTo reports whether the manifest may refer to vocabulary vocab:
+// its own, the baseline, or one in requires (spec/manifest.md 2.7).
+func (m *Manifest) refersTo(vocab string) bool {
+	return vocab == m.Vocabulary || vocab == BaselineVocabulary || slices.Contains(m.Requires, vocab)
 }
 
 // MaxDefaultValues is the most JSON values that one default may expand
@@ -119,6 +146,34 @@ func (v *validator) top() {
 	if !namePattern.MatchString(v.m.Vocabulary) {
 		v.fail("vocabulary", "bad name %q", v.m.Vocabulary)
 	}
+	if v.m.Requires == nil {
+		return
+	}
+	seen := map[string]bool{}
+	for _, r := range v.m.Requires {
+		switch {
+		case !namePattern.MatchString(r):
+			v.fail("requires", "bad vocabulary name %q", r)
+		case r == BaselineVocabulary:
+			v.fail("requires", "halyard is always implied; do not list it")
+		case r == v.m.Vocabulary:
+			v.fail("requires", "lists the manifest's own vocabulary")
+		case seen[r]:
+			v.fail("requires", "lists %q twice", r)
+		}
+		seen[r] = true
+	}
+}
+
+// ref checks a reference to a full type name outside appliesTo.
+func (v *validator) ref(where, what, name string) {
+	t, err := ParseTypeName(name)
+	switch {
+	case err != nil:
+		v.fail(where, "%s %q is not a type name vocab.name@major", what, name)
+	case !v.m.refersTo(t.Vocab):
+		v.fail(where, "%s %q is in vocabulary %s, which is not in requires", what, name, t.Vocab)
+	}
 }
 
 func (v *validator) structDef(name string, s *Struct) {
@@ -139,10 +194,8 @@ func (v *validator) typeDef(k Kind, name string, t *Type, seen map[string]Kind) 
 		v.fail(where, "null")
 		return
 	}
-	if !isCanonical(name) {
-		v.fail(where, "type name must be name@major")
-	} else if tn, _ := ParseTypeName(name); slices.Contains(ReservedNames, tn.Name) {
-		v.fail(where, "the name %q is reserved by the core", tn.Name)
+	if !IsShortName(name) {
+		v.fail(where, "a key must be a short type name name@major")
 	}
 	if other, dup := seen[name]; dup {
 		v.fail(where, "name also used by a %s", other)
@@ -151,7 +204,7 @@ func (v *validator) typeDef(k Kind, name string, t *Type, seen map[string]Kind) 
 	v.members(where, t.Props, t.Reserved)
 	v.lensLists(k, where, t)
 	v.appliesTo(k, where, t)
-	v.fallbacks(k, name, where, t)
+	v.fallbacks(k, v.m.Full(name), where, t)
 }
 
 func (v *validator) appliesTo(k Kind, where string, t *Type) {
@@ -171,8 +224,8 @@ func (v *validator) appliesTo(k Kind, where string, t *Type) {
 		case seen[a]:
 			v.fail(where, "appliesTo lists %q twice", a)
 		case a == TargetBlock || a == TargetMarkup:
-		case !isCanonical(a):
-			v.fail(where, "appliesTo entry %q is neither block, markup nor a type name name@major", a)
+		case !IsTypeName(a):
+			v.fail(where, "appliesTo entry %q is neither block, markup nor a full type name", a)
 		}
 		seen[a] = true
 	}
@@ -184,9 +237,7 @@ func (v *validator) lensLists(k Kind, where string, t *Type) {
 		v.fail(where, "only a lens lists types")
 	}
 	for _, n := range lists {
-		if _, err := ParseTypeName(n); err != nil {
-			v.fail(where, "bad listed type %q", n)
-		}
+		v.ref(where, "listed type", n)
 	}
 }
 
@@ -226,12 +277,22 @@ func (v *validator) member(where, name string, mem *Member) {
 	}
 	v.values(where, t, mem.Values)
 	if t.IsStruct() {
+		vocab, _, cut := strings.Cut(t.Base, ".")
+		switch {
+		case cut && !v.m.refersTo(vocab):
+			v.fail(where, "struct %q is in vocabulary %s, which is not in requires", t.Base, vocab)
+			return
+		case cut && vocab != v.m.Vocabulary && vocab != BaselineVocabulary:
+			// Another manifest of the set defines it; the catalog checks it.
+			v.defaults(where, t, mem, false)
+			return
+		}
 		if _, _, ok := v.m.Struct(t.Base); !ok {
 			v.fail(where, "unknown struct %q", t.Base)
 			return
 		}
 	}
-	v.defaults(where, t, mem)
+	v.defaults(where, t, mem, true)
 }
 
 func (v *validator) values(where string, t MemberType, values []string) {
@@ -253,7 +314,7 @@ func (v *validator) values(where string, t MemberType, values []string) {
 	}
 }
 
-func (v *validator) defaults(where string, t MemberType, mem *Member) {
+func (v *validator) defaults(where string, t MemberType, mem *Member, check bool) {
 	has := mem.Default != nil
 	switch {
 	case mem.Core() && has:
@@ -264,7 +325,7 @@ func (v *validator) defaults(where string, t MemberType, mem *Member) {
 	case t.IsStruct() && !t.List:
 	case !has:
 		v.fail(where, "an optional member needs a default")
-	case v.cyclic:
+	case v.cyclic || !check:
 		// Decoding a default of a struct that contains itself never ends.
 		// The cycle is reported instead.
 	default:
@@ -338,12 +399,8 @@ func (v *validator) cycle() string {
 }
 
 // localStruct returns the name in m.Structs that a struct base refers to.
-// halyard.x is local only in the baseline vocabulary.
 func (v *validator) localStruct(base string) string {
-	if v.m.Vocabulary == BaselineVocabulary {
-		return strings.TrimPrefix(base, BaselineVocabulary+".")
-	}
-	return base
+	return strings.TrimPrefix(base, v.m.Vocabulary+".")
 }
 
 // size returns the number of JSON values that x expands to when it is

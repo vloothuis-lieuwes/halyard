@@ -35,7 +35,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Vocabulary**: a named set of block types, markup kinds, link kinds and
   lenses, with the props each one takes. A manifest describes it.
 - **Type name**: the name and major version of a block type, markup kind,
-  link kind, lens or decoration, such as `card@2` (section 2.1).
+  link kind, lens or decoration, such as `halyard-ui.card@2` (section 2.1).
 - **Lens**: how a vocabulary draws a whole page, such as a board.
 - **Decoration**: a presentation effect on a block or markup, such as a
   card surface (section 20). A client may always ignore one.
@@ -56,7 +56,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   "title": "Ticket board",
   "subject": "TKT-1",
   "position": "p42",
-  "lens": "board@1",
+  "lens": "halyard-ui.board@1",
   "props": {"columns": ["status"]},
   "blocks": [],
   "markup": [],
@@ -82,7 +82,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `actions` | no | Actions on this page. |
 | `classes` | no | Class id to class. |
 | `warnings` | no | Problems the user should see (section 8). |
-| `side` | no | A path: the page the client shows beside this one, such as a sidebar (10.2). |
+| `regions` | no | Places beside this screen where the client shows live pages, such as a sidebar (10.2). |
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
@@ -93,17 +93,21 @@ a query MUST keep the query in `path`.
 ### 2.1 Type names
 
 Block `type`, markup `kind`, link `kind`, the page `lens` and a
-decoration's `name` are **type names**. A type name is `name@major`:
+decoration's `name` are **type names**. A type name is `vocab.name@major`:
 
-- `name` matches `[a-z][a-z0-9-]*`.
+- `vocab` is the name of the vocabulary that defines the type, such as
+  `halyard` for the baseline. It matches `[a-z][a-z0-9-]*`.
+- `name` matches `[a-z][a-z0-9-]*`. It is the **name part**.
 - `major` is a positive integer without leading zeros, at most 9 digits.
-- `name` alone means `name@1`. The canonical form always has `@major`.
+- There is exactly one `.` and one `@`, in that order. Every part is
+  present: `card`, `card@1`, `ui.card` and `a.b.c@1` name no type.
 
-Two type names are equal when their canonical forms are equal. So `card`
-and `card@1` name the same type.
+Two type names are equal when they are equal byte for byte. No vocabulary
+is special: the baseline's types are `halyard.entry@1`,
+`halyard.section@1` and `halyard.related@1`.
 
-A new major version is a new type. A client that renders `card@1` does not
-render `card@2` unless it says so in its caps. Minor changes within a major
+A new major version is a new type. A client that renders `halyard-ui.card@1` does not
+render `halyard-ui.card@2` unless it says so in its caps. Minor changes within a major
 version follow the compatibility rules in `manifest.md`.
 
 A value that does not match the grammar names no type. A client renders it
@@ -114,7 +118,7 @@ as an unsupported type.
 ```json
 {
   "id": "TKT-1",
-  "type": "entry@1",
+  "type": "halyard.entry@1",
   "label": "Fix login",
   "props": {
     "text": "Longer description",
@@ -147,7 +151,7 @@ focus and problems all name a block by its label.
 ## 4. Markup
 
 ```json
-{"id": "lane:ready", "kind": "lane@1", "label": "Ready", "parent": "group:high",
+{"id": "lane:ready", "kind": "halyard-ui.lane@1", "label": "Ready", "parent": "group:high",
  "axis": "column", "start": "TKT-1", "end": "TKT-9", "props": {"count": 12}}
 ```
 
@@ -268,7 +272,7 @@ Tree and flatten (4.3, 4.4) keep it. The outline (13) ignores it.
 ## 5. Link
 
 ```json
-{"id": "d1", "kind": "depends@1", "label": "blocks", "from": "TKT-1", "to": "TKT-2"}
+{"id": "d1", "kind": "halyard-ui.depends@1", "label": "blocks", "from": "TKT-1", "to": "TKT-2"}
 ```
 
 | Field | Required | Meaning |
@@ -317,7 +321,7 @@ The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `form`, `submitLabel`, `intent` | Opens `to` (10.1). With a `form`, it is a query form (6.5.1). |
+| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
 | `submit` | `form`, `submitLabel`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
@@ -333,6 +337,8 @@ The other members belong to kinds:
 | `many` | `true`: the action may be submitted for several blocks at once (6.8). |
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `until` | The path to go back to (10.1). |
+| `region` | The `id` of a region to open `to` in (10.2.3). |
+| `prefetch` | `intent` or `visible`: the client MAY fetch the filled `to` before the user chooses the action (10.3). |
 
 A client ignores a member that does not belong to the action's kind. A
 library's strict check (`manifest.md` 4.4) reports it to developers. So
@@ -355,16 +361,15 @@ treats an unknown value as `queue`. Like `optimistic`, `order` is a hint.
 There are two families of kinds:
 
 - **Core kinds** are words that match `[a-z][a-z0-9-]*`: `open`, `submit`
-  and `dismiss`. A value that contains no `@` is read as a core word.
-- **Vocabulary kinds** are type names (2.1) in canonical form, such as
-  `permission@1`. A value that contains `@` is read as a vocabulary kind. A
-  vocabulary declares them in its manifest (`manifest.md` 2.1). A client
-  lists the ones it runs in its caps (18.2). They run on the client only,
-  and never reach the server.
+  and `dismiss`. A value of that form is read as a core word; `permission`
+  is an unknown core word.
+- **Vocabulary kinds** are type names (2.1), such as
+  `demo.permission@1`. A vocabulary declares them in its manifest
+  (`manifest.md` 2.1). A client lists the ones it runs in its caps (18.2).
+  They run on the client only, and never reach the server.
 
-The rule that `name` alone means `name@1` (2.1) does not apply to `kind`:
-`permission` is an unknown core word. A core word MUST NOT be used as the
-name part of a vocabulary type, so no manifest declares `open@1`.
+Core words and type names cannot collide: a type name always has a `.`
+and an `@`.
 
 A client cannot say which core words it knows, so a core word added after
 `open` and `submit` is gated by a cap the core reserves (18.2). A server
@@ -480,6 +485,7 @@ newer selector.
 | `actions` | Block-level action ids the block offers. |
 | `edit` | Field keys the block offers field actions for. |
 | `drop` | Markup ids the block may be dropped on. `["*"]` means any drop target. |
+| `select` | The group key for bulk selection (6.8). 1 to 64 characters from `a-z`, `0-9`, `.`, `_` and `-`. Absent means the empty key. |
 
 Capabilities **fail closed**:
 
@@ -517,6 +523,8 @@ client therefore loses no capability.
 
 A gesture action has kind `open` or `submit`. A client skips a gesture
 action of any other kind.
+
+A `drop` action of kind `submit` with `many: true` is a bulk drop (6.8).
 
 ### 6.5 Form
 
@@ -606,7 +614,18 @@ The server:
   because a 2.0 client opens `to` without asking for values.
 
 A query form is navigation. It needs no class, sends no submit and applies
-no optimistic change. Its values end up in the URL of a GET request, so a
+no optimistic change.
+
+When the path a query form builds has the same part before `?` as the
+path of the page it is on, the form only refines that page. The client then
+opens the path with intent `replace` (10.1), whatever the action's
+`intent`. Otherwise, such as a search box on home that opens `/search`, the
+client opens the path by the action's `intent`, so back still returns to
+the page the form was on. With `region`, the path opens in the region as 10.2.3 says. The client updates
+the screen in place for a same-page query, as 10.1 says under "Updates in place". A client that
+applies text while the user types waits until the user has stopped typing
+for about 250 ms. It applies other inputs, such as a choice or a checkbox,
+at once. Its values end up in the URL of a GET request, so a
 server MUST NOT use a query form for values that must not be logged
 (section 15).
 
@@ -720,33 +739,112 @@ the outcome. Optimism is a hint and is not negotiated.
 
 ### 6.8 Bulk actions
 
-A **bulk action** is a block-level action of kind `submit` with
-`many: true`. The client MAY submit it for several blocks at once: it sends
-`subjects`, a list of block ids, instead of `subject` (7). A client offers a
-way to select blocks when the page has bulk actions. The action applies to
-a selection when it applies to every selected block (6.2, 6.3). A bulk
-action may still be submitted for one block with `subject`. `many` on an
-action at another level, or of another kind, has no effect.
+A **bulk action** is an action of kind `submit` with `many: true` that is
+either block-level or a `drop` gesture (6.4), a **bulk drop**. The client
+MAY submit it for several blocks at once: it sends `subjects`, a list of
+block ids, instead of `subject` (7). `many` on any other action has no
+effect. The twin of a bulk drop (6.4) is the same action, not a second
+one.
 
-A submit with a non-empty `subjects`:
+A submit that acts on one block, from a drag, a twin or a selection with
+one applicable subject, sends `subject` as in 7, with its preconditions.
 
-- holds at most 500 ids, none twice;
-- has no `subject`, `target`, `field` or `preconditions`;
-- applies its `values` to every subject.
+A bulk action **applies** to a block as in 6.2 and 6.3. A bulk drop
+applies to a block for a target when the target is among the drop targets
+of the action for that block (6.3, 6.4). It applies to a block when it
+has at least one such target.
 
-The server refuses a submit that breaks these rules with `invalid`. It
-resolves the action for each subject as in 7.1. When the action is not a
-bulk action, or does not apply to one of the subjects, it refuses with
-`unknown_action` and names that subject. It checks authority for each
-subject; this is a provider obligation (15).
+**Selection.** A client offers a way to select blocks when the page has a
+bulk action. The **selection** is the block ids the user has marked on one
+page at one path. Each page has its own selection, including a region
+page (10.2). Opening another path, including the same page with another
+query, clears it.
 
-In the outcome, a problem about one subject names it in `subject` (8).
-`refused` means that nothing was stored. A server that stores the action
-for some subjects only answers `stored`, with a warning for each subject it
-skipped.
+- A block is **selectable** when at least one bulk action applies to it.
+  A block without a class is never selectable.
+- Every block in a selection has the same **group key**: its class's
+  `select`, or the empty key when absent. A client treats a `select` that
+  breaks the grammar of 6.3 as absent.
+- The first block selected sets the key. While the selection is not
+  empty, the client MUST NOT let the user add a block of another key. A
+  client that cannot refuse a selection gesture removes the blocks of
+  another key right after it.
+- "Select all" and range selection add only selectable blocks of the
+  selection's key. With an empty selection, the client MAY ask for the
+  key, or take the key of the first selectable block in page order. They
+  act on the blocks on the page only.
+- After each frame, the client removes from the selection every block
+  that left the page, is no longer selectable, or has a key other than the
+  selection's. When the selection becomes empty, it has no key.
 
-A bulk submit has no preconditions, so rule 5 of 7.1 does not apply to it.
-The client applies no optimistic change for it and waits for the outcome.
+The key is a hint, like the rest of the class. The server does not check
+it on a submit.
+
+**Partial actions.** The **applicable subjects** of an action are the
+selected blocks it applies to. The client offers a bulk action only when
+it has at least one applicable subject. When not every selected block is
+applicable, the client shows the number of applicable subjects and the
+size of the selection with the action, such as "Close (7 of 10)". It
+recomputes both after each frame.
+
+The client takes the applicable subjects when the user activates the
+action. If they differ from the set it showed, the client shows the new
+count and asks again before it sends. It sends the applicable subjects
+only.
+
+**Bulk drop.** Dragging a selected block drags the selection. Dragging a
+block that is not selected drags that block alone. While the user drags a
+selection, the client marks the drop zones that at least one dragged block
+may drop on, and SHOULD show on each zone how many may. On a drop, it
+sends, with `target`, the blocks that may drop on that zone. With a
+selection, the twin asks the user to choose a zone among those that at
+least one selected block may drop on, with the counts when not all may. A
+client whose platform cannot mark zones while dragging uses the twin.
+
+**Submit.** A submit with a non-empty `subjects` is a bulk submit. The
+server checks it in this order:
+
+1. **Shape.** It holds at most 500 ids, none twice and none empty, and has
+   no `subject`, `field` or `preconditions`. Every key of
+   `subjectPreconditions` is one of `subjects`. A breach is refused with
+   `invalid`.
+2. **Action.** The action must be a bulk action. Otherwise it is refused
+   with `unknown_action`, naming the first subject.
+3. **Target.** A bulk drop has a `target`; any other bulk action has
+   none. A breach is refused with `unknown_action`, naming the first
+   subject.
+4. **Subjects.** The action must apply to each subject, as in 7.1, for
+   `target` when there is one. Otherwise it is refused with
+   `unknown_action`, naming the first such subject.
+5. **Preconditions.** `subjectPreconditions` maps a subject id to the
+   preconditions of that subject (7). The server checks each as in rules
+   3 and 5 of 7.1, with the subject named in each problem.
+
+A missing or hidden subject or target gets the same `unknown_action` as
+one the action does not apply to. The server checks authority for each
+subject; this is a provider obligation (15). `values` apply to every
+subject.
+
+A submit without `subjects` has no `subjectPreconditions`; the server
+refuses one that has with `invalid`. A client SHOULD send
+`subjectPreconditions` for each subject and each
+field in the action's `touches` that has a token on that block.
+
+**Outcome.** In the outcome, a problem about one subject names it in
+`subject` (8). `refused` means that nothing was stored. A server that
+stores the action for some subjects only answers `stored`, with a warning
+for each subject it skipped.
+
+After `stored`, the client removes from the selection each sent subject
+that has no warning. A subject with a warning stays selected and shows
+its problem. Selected blocks the client did not send stay selected. After
+`refused`, the selection stays as it was.
+
+**Queue and optimism.** A bulk submit is one submit in the queue (7.3),
+and one pending change. For a bulk drop with `optimistic: "move"`, that
+pending change moves each subject, in `subjects` order. The client keeps
+or drops it as a whole on the outcome. Other bulk submits apply no
+optimistic change.
 
 **Negotiation.** A client that offers bulk actions lists `many@1` in its
 caps (18.2). A server sends `many` only when the caps hold `many@1`.
@@ -779,7 +877,8 @@ offers it for one block.
 | `values` | no | Form values. |
 | `preconditions` | no | For each field in the action's `touches`, the subject block's `v` token. |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
-| `subjects` | no | For a bulk action: the block ids, instead of `subject` (6.8). |
+| `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |
+| `subjectPreconditions` | no | With `subjects`: for each subject id, its preconditions, shaped as `preconditions` (6.8). |
 
 ### 7.1 Server rules
 
@@ -852,7 +951,9 @@ user. It has one queue for the submits of all its pages.
 
 1. A submit of a queued action (6.1) goes to the end of the queue. It
    records `position`, its preconditions, and which confirmed page they
-   came from, when the user acts.
+   came from, when the user acts. For an action with a form, the
+   preconditions and their page are those of the page the form's values
+   came from, recorded when the form opens.
 2. The client sends the first submit in the queue when no other queued
    submit is in flight. `any` submits neither wait for the queue nor hold
    it up.
@@ -893,7 +994,10 @@ user. It has one queue for the submits of all its pages.
    field. If that outcome's `frame` holds the subject block with a token
    for the field, in `page.blocks`, `patch.blocks`, `edit.blocks` or the
    `block` of an `insert` op, S uses that token. Otherwise S keeps its
-   recorded token. A precondition is never dropped.
+   recorded token. A precondition is never dropped. For a bulk submit
+   (6.8), the client does the same for each subject's entry in
+   `subjectPreconditions`. An earlier submit is on a subject when its
+   `subject` is that block or its `subjects` hold it.
 11. The client MUST NOT take a token from a stream frame or a fetch for
     this. Such a page may carry another user's change, and its token would
     overwrite that change without a `stale`.
@@ -956,7 +1060,7 @@ problem with the subject, else on the page.
 {"code": "invalid", "path": "/values/qty", "detail": "At most 99."}
 ```
 
-Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`,
+Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`, `caps-unknown`,
 `conflict`, `unavailable`. Servers MAY pass other codes through. A client
 treats an unknown code as `invalid`.
 
@@ -1063,8 +1167,10 @@ user, like every frame (section 15).
 ```
 
 The shell is what a client loads first. `nav` entries are in display order;
-`group` is a heading. The shell MAY carry `side`, the side page of screens
-whose page names none (10.2).
+`group` is a heading. The shell MAY carry `regions`, the regions of
+screens whose page declares none (10.2). A `nav` entry MAY carry
+`prefetch`, `intent` or `visible`, to let the client fetch its `path` early
+(10.3).
 
 ### 10.1 Navigation
 
@@ -1081,7 +1187,8 @@ request hold `nav@1`. Without it, the server falls back:
 - An action of kind `dismiss` becomes an action of kind `open` whose `to`
   is the action's `to`, else its `until`. Without either, the action is
   left out.
-- `intent`, `dismiss` and `until` are then removed.
+- `intent`, `dismiss` and `until` are then removed, and `prefetch` is
+  removed from an action that was of kind `dismiss`.
 
 **The stack.** A client keeps a stack of screens per window and server,
 oldest first. The last entry is the current screen. An entry has a `path`,
@@ -1134,6 +1241,15 @@ entries, and reads an unknown intent as `drill`.
   its page and shows the outcome's `warnings`. When navigation only pushes,
   the `frame` still applies to the screen underneath, and `focus` is
   dropped.
+- When a screen becomes current again, for example when the user goes
+  back, the client MUST fetch its page again, unless it held the page's
+  stream open and live the whole time the screen was hidden. A page whose
+  stream answered 204 is fetched again too. So a client may close the
+  streams of screens it does not show. The client SHOULD show the page it
+  has at once and replace it when the fetch answers, rather than show a
+  loading state. It may animate the changes, as the platform suits. The
+  user may act on the old page meanwhile: preconditions (7.1) catch any
+  change the fetch would have shown.
 - When a revealed screen's page answers 404 or 410, or its stream sends
   `gone` with code `not_found`, the client dismisses it as well, also when
   the user goes back. A 403 or another problem is shown in place. When
@@ -1143,46 +1259,263 @@ entries, and reads an unknown intent as `drill`.
 - A web client replaces browser history on a dismiss, so forward does not
   re-enter a dismissed task.
 
+**Updates in place.** Some navigation refines the current screen instead
+of leaving it: a query form whose path differs from the current page only
+in its query (6.5.1), and a change of tab when a client draws a page as
+tabs and only the query or the open tab changes. The
+client opens these with intent `replace`. It does not show them as a new
+screen:
+
+- The client keeps the current page on view until the new page arrives.
+  It then swaps the content without a blank or loading state in between.
+  It MAY show a small progress sign while it waits.
+- Where the same element is still on the page, such as the input of the
+  query form, the client keeps focus, caret, selection and scroll.
+- Input the user types while the new page loads is kept. It is not
+  overwritten with the value from the new page.
+- A web client replaces the browser history entry. It does not add one.
+
 **Server rules.** The stack is a hint. A server MAY use it to choose
 navigation. It MUST NOT use it for authority or validation, and MUST NOT
 assume the user saw or may see the pages it names. A page never depends
 on the stack.
 
-### 10.2 Side page
+### 10.2 Regions
 
-A **side page** is a page the client shows beside the current screen, such
-as a sidebar with live counts. It is an ordinary page with its own stream.
+A **region** is a place beside the current screen where the client shows
+live pages, such as a sidebar with live counts or a panel with the details
+of a selected row. A **region type** is a vocabulary type, such as
+`halyard-ui.sidebar@1`, that says what a region is for and how clients draw it
+(`manifest.md` 2.2). The **region stack** is the list of pages open in one
+region, oldest first. It is separate from the screen stack of 10.1.
 
-**Negotiation.** A client that shows side pages lists `side@1` in its caps
-(18.2). A server sends `side`, on pages and on the shell, only when the
-caps of the request hold `side@1`. A client without it uses the shell
-`nav`, so a server SHOULD keep `nav` useful.
+Core gives every region the same rules for streams, safety, opening and
+fallback. What a region is for, where it goes, how it looks on a small
+screen and what navigation from it does belong to its region type.
 
-**Which page.** The side path of a screen is the `side` of its page, or
-else the `side` of the shell. So a page in space `x` can name the side page
-of that space, and the side page follows the space. A side path that
-breaks the path rules of 10.1 is dropped: the client shows no side page and
-reports it to developers.
+#### 10.2.1 Declaring regions
 
-**Keeping it.** The client keeps one side page and its stream while
-consecutive screens have the same side path. When the path changes, it
-fetches the new side page and closes the old stream. When a screen has no
-side path, the client shows no side page. While the current screen's page
-loads, the client keeps the side page it has.
+A page or the shell MAY carry `regions`, a list of region entries in
+display order:
 
-**Acting on it.** The side page is not a stack entry.
+```json
+"regions": [
+  {"id": "nav", "type": "halyard-ui.sidebar@1", "path": "/s/x/_side"},
+  {"id": "peek", "type": "halyard-ui.flyout@1"},
+  {"id": "detail", "type": "halyard-ui.inspector@1", "props": {"label": "Details"}}
+]
+```
 
-- A submit from the side page sends no `stack`.
-- Navigation from the side page, of an action or of an outcome, replaces
-  the whole stack with one entry `{to}`, intent `drill`, as a shell `nav`
-  entry does. `intent`, `dismiss` and `until` have no effect there. A `to`
-  that breaks the path rules of 10.1 is ignored.
-- An outcome's `frame` and `focus` apply to the side page only.
-- Before navigation from the side page replaces a stack that holds a form
-  with unsaved edits, the client asks the user.
-- When the side page answers 403, 404 or 410, or its stream sends `gone`,
-  the client shows no side page until the side path changes. The current
-  screen stays.
+| Member | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique in the list. Matches `[a-z][a-z0-9-]*`. Actions name it (10.2.3). |
+| `type` | yes | A region type name in canonical form (2.1). |
+| `path` | no | The page the region shows when its region stack is empty. It follows the path rules of 10.1. Absent: the region starts empty. |
+| `props` | no | Decoded against the region type's manifest (section 19). |
+
+A list holds at most 32 entries. The regions of a screen are the
+`regions` of its page, or else the `regions` of the shell. An empty list
+means no regions on that screen.
+
+A client drops an entry whose `id` breaks the grammar or repeats an
+earlier `id`, whose `path` breaks the path rules of 10.1, or whose props
+fail to decode. It uses at most the first 32 entries. It reports each of
+these to developers. A library's strict check (`manifest.md` 4.4) reports
+such a list to the server's developers.
+
+#### 10.2.2 Negotiation and fallback
+
+Region types are listed in caps like any type (18.2). A server sends a
+region entry only when its type is in the caps, after the type fallback
+(`manifest.md` section 6). It removes any other entry. A region type has
+no baseline, so no core cap is needed: a client that lists a region type
+handles regions.
+
+A server SHOULD keep what a region shows reachable for a client that draws
+no region of that type: for a sidebar, the shell `nav`; for a region that
+actions open, the same actions open their page as a screen (10.2.3).
+
+A client never draws a region type it does not render. With caps in use,
+an unknown type points to a server bug: the client ignores the entry and
+reports it.
+
+#### 10.2.3 Opening a page in a region
+
+An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
+
+```json
+{"id": "show", "kind": "open", "label": "Show", "to": "/e/42/_detail",
+ "region": "detail", "scope": {"level": "block"}}
+```
+
+- When the current screen has a region with that id, the client opens `to`
+  in it and ignores `intent`.
+  - From a page in the same region, it pushes `to` onto the region stack.
+  - From anywhere else, it replaces the region stack with `{to}`.
+- When the current screen has no region with that id, the client ignores
+  `region` and opens `to` by `intent` (10.1). So when the server removed a
+  region for lack of caps, the action still works as a screen.
+- A query form (6.5.1) with `region` opens the path it builds in the
+  region.
+- A client keeps at least 2 pages in a region stack, and MAY keep more.
+  When it keeps no more, a push drops the oldest. The region type says how
+  many pages it shows.
+- The client offers a way to close the top page of a region stack. When the
+  last page closes, the region is empty again, or shows its `path`. The
+  client need not offer to close a region that shows only its `path`.
+- An outcome cannot name a region. Only the user's activation of an `open`
+  action, with its own control or its `key`, fills a region.
+- A client MAY mark the block whose action filled a region as selected,
+  while the page that action opened is in the region.
+
+#### 10.2.4 Lifetime
+
+Every page in a region is an ordinary page with its own stream. A client
+SHOULD close the stream of a region page it does not show, and fetch the
+page again when it shows it.
+
+When the current screen changes:
+
+- A region whose entry has the same `id`, `type` and `path` as before keeps
+  its region stack and streams, and takes the new `props`.
+- Every other region starts again from its `path`, or empty. This clears
+  what actions opened in it.
+- While the new screen's page loads, the client keeps the regions it has.
+
+A region keeps the last page it showed on view until a new page of that
+region arrives or its path changes: through a fetch, a reconnect, a hidden
+tab and a restart of the client. A region with no page yet shows an empty
+frame. Once the screen or the shell names a region the client draws, the
+client does not show the shell `nav` in its place; the shell `nav` is for a
+client that draws no region of that type (10.2.2).
+
+#### 10.2.5 Acting in a region
+
+A region is not part of the screen stack.
+
+- A submit from a region page sends no `stack`.
+- An outcome's `frame` and `focus` apply to that region page only.
+- A dismiss, of an action of kind `dismiss` or of an outcome with
+  `dismiss: true`, closes the top page of the region stack. On an empty
+  region stack it closes nothing. `until` has no effect.
+- Navigation to `to` from a region page, of an action that names no region
+  or of an outcome, follows the region type. A type that **pushes** opens
+  `to` on the screen stack by `intent` (10.1, step 2). A type that
+  **resets** replaces the screen stack with one entry `{to}`, intent
+  `drill`, as a shell `nav` entry does. A client that knows no rule for the
+  type resets. A `to` that breaks the path rules of 10.1 is ignored.
+- The client applies an outcome's navigation and `focus` only while the
+  page the submit came from is still the top of its region stack.
+- After a `stored` outcome of any submit, the client fetches each region
+  page it shows again when that page's stream answered 204, because no
+  stream will show the write. It shows the page it has until the fetch
+  answers, as in 10.1.
+- Before navigation or opening a page in a region drops a form with
+  unsaved edits, the client asks the user.
+
+#### 10.2.6 Failure
+
+When a region page answers 403, 404 or 410, or its stream sends `gone`, the
+client removes it from the region stack. The screen and the other regions
+stay. When it was the region's `path`, the region stays empty until the
+regions of the screen change.
+
+### 10.3 Prefetch
+
+The server says which navigation may be fetched early. The client decides
+whether and when to do so. The default is not to.
+
+**Levels.** The member `prefetch` has one of two values:
+
+- `intent`: the client MAY fetch the path when the user shows intent to
+  choose it.
+- `visible`: the client MAY also fetch it because the item is on screen. A
+  server grants this only where building the page is cheap and the user is
+  likely to open it.
+
+Absent, or any other value or type, means no prefetch. It never makes the
+page invalid.
+
+**Permission.** A path may be prefetched when a `nav` entry of the shell, or
+at least one offered action (6.3, 6.6) on a subject of the page, gives
+exactly that string and has a level. The highest level wins: `visible`, then
+`intent`. An action without a level does not veto. On actions the member
+counts only for kind `open` with an empty or absent `form`, and never for
+scope level `gesture`. A client ignores it elsewhere. A path that breaks the
+path rules of 10.1 never counts. To allow it for some blocks only, a server
+targets the action with a selector (6.2).
+
+Only the first 16 actions of the page, in page order, that have a level,
+kind `open`, no form and a scope level other than `gesture` count. The rest
+are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
+nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
+its subjects in the order of `blocks` or `markup`. Later subjects get none.
+So actions give at most 1000 paths of at most 2048 bytes, and `nav` entries
+add their own.
+
+**Request.** A prefetch is a page request with `prefetch=intent` or
+`prefetch=visible` in the query. The server MUST authorize it and build the
+page exactly as without it. It MAY use the marker for logs, metrics and
+priority. It MAY refuse a prefetch with 429 or 503 before it builds the
+page. It SHOULD count prefetches against a separate, smaller rate limit than
+other requests, and SHOULD NOT extend a session because of one. The marker
+is a hint from the client and grants nothing. A client does not open a
+stream for a prefetched page.
+
+**Prefetching.**
+
+- A client MAY ignore `prefetch`.
+- Intent is a hover, keyboard focus or a press. A touch press counts only
+  after 100 ms without scrolling, and its request is cancelled when a scroll
+  starts.
+- A client limits requests in flight. Leaving cancels only a request that
+  intent started or took over. Intent on a `visible` request in flight takes
+  it over.
+- Opening a path whose request is in flight does not cancel it. The client
+  uses its answer as a held page and then fetches as below. If the request
+  fails or is dropped, the client fetches at once.
+- A client follows a path only under the path rules of 10.1.
+- A failed prefetch shows nothing. After 429 or 503 the client stops
+  prefetching for a while, following `Retry-After`. After a 429 or 503 to a
+  `visible` request it need only stop `visible` ones.
+
+**Visible items.** A client MAY ignore `visible` and treat it as `intent`.
+One that fetches because items are on screen:
+
+- SHOULD do so only when the app or user switched it on, and not in the
+  background, while the shown page is held, or on a metered, low-data or
+  battery-saving state it can tell.
+- MUST count only the primary `open` action of a block in the screen's own
+  page. Shell `nav`, menus and region pages do not count.
+- MUST fetch at most 3 distinct paths per screen-stack entry, each once,
+  without retry. Going back, a frame, a drop or a reconnect does not restore
+  this. Paths fetched through intent do not use it.
+- SHOULD wait until scrolling has rested for 300 ms, and take blocks at
+  least half in view, in page order, one request at a time and after
+  requests for intent.
+
+**Holding the answer.**
+
+- In memory only, for the same path and caps, for at most 30 seconds from
+  when the request was sent.
+- The client drops held pages and cancels requests in flight, discarding
+  late answers: when a submit is sent and again at its outcome; on a
+  `reload` or `gone` frame; on a user refresh; on a 401; and when the
+  credentials or server change.
+
+**Opening a held page.**
+
+1. The client may show it. It offers no actions on it.
+2. It fetches the page, with a time limit. A timeout counts as a failure.
+   Input meanwhile acts on the item the user saw, or is ignored.
+3. It then opens the stream with the fetched `position`. The fetch and the
+   stream do not run together, so an older answer cannot replace a newer
+   frame.
+
+A client never sends the held page's `position`, in a stream request or a
+submit, and applies no frame to it. When the fetch answers 401, 403, 404 or
+410, the client removes the held page. On any other failure it marks the
+page as not up to date, offers no actions and offers a retry.
 
 ## 11. HTTP binding
 
@@ -1193,10 +1526,11 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | `GET {base}/shell?caps=<caps>` | Shell |
 | `GET {base}/catalog` | Catalog (18.1) |
 | `GET {base}/manifests` | `{"manifests": [...]}`: every manifest the server uses, the baseline first |
-| `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem |
+| `GET {base}/page?path=<path>&caps=<caps>` | Page, or 404 with a Problem. With `prefetch=intent` or `prefetch=visible`, a prefetch (10.3) |
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
 | `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
 | `POST {base}/upload` with `multipart/form-data` | 200 with `{"id": "..."}` (11.1) |
+| `POST {base}/caps` with `{"caps": [...]}` | 200 with `{"caps": token}` (18.2.2) |
 
 `<path>` and the other query values are percent-encoded as query values,
 so a `?`, `&`, `=` or `#` inside a path reaches the server intact. The
@@ -1205,9 +1539,11 @@ decoding in a query or in a submit body, gives 400 with a Problem of code
 `invalid`. The answer MUST NOT echo the value. A page request and a stream request MUST NOT change data.
 
 `caps` is optional on every request that takes it (section 18). The shell
-takes `caps` since core 2.1, for `side` (10.2). A `caps`
+takes `caps` since core 2.1, for `regions` (10.2). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
-`invalid`. The answer MUST NOT echo the value.
+`invalid`. A token the server does not know gives 409 with a Problem of
+code `caps-unknown`, before the server acts on the request. Neither answer
+echoes the value.
 
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
@@ -1237,6 +1573,7 @@ A client acts on the status of the stream request as follows:
 | 200 | Reads frames. When the stream closes, it reconnects after a backoff. |
 | 204 | The page is static. The client stops streaming the page. It MUST NOT reconnect and MUST NOT treat the page as gone. The page stays as fetched; a navigation or refresh fetches it again. |
 | 403, 404, 410 | The same as a `gone` frame: the client does not reconnect. |
+| 409 with `caps-unknown` | The client posts its caps (18.2.2), then reconnects at once with the new token. |
 | Other | Reconnects after a backoff. |
 
 A client parses the stream as follows, so that every client agrees:
@@ -1253,6 +1590,11 @@ A client parses the stream as follows, so that every client agrees:
 - An event named `frame` with non-empty data is a Frame. Other events are
   ignored. An event with no name is ignored.
 - Data at the end of the stream without a closing blank line is discarded.
+
+A screen may hold several streams: one for its page and one for each
+region page it shows (10.2). Browsers on HTTP/1.1 allow six connections per
+origin across all tabs. A server SHOULD therefore serve Halyard over
+HTTP/2, which carries many streams on one connection.
 
 Authentication is out of scope. A server SHOULD take a bearer token in
 `Authorization` and use it for every read and write it makes for the user.
@@ -1344,13 +1686,13 @@ testable. Libraries MUST produce it byte for byte.
 Walk the tree depth first. Indent two spaces per depth level (root children
 at depth 0). For each node:
 
-- markup of kind `section@1`: `# ` + label.
+- markup of kind `halyard.section@1`: `# ` + label.
 - other markup: `# ! ` + kind + `: ` + label.
-- block of type `entry@1` whose props decode (section 19): `- ` + label,
+- block of type `halyard.entry@1` whose props decode (section 19): `- ` + label,
   then each entry of `fields` with a non-empty `value` as `  label: value`
   one level deeper, then `text` one level deeper as `  > text` when it is
   not empty.
-- any other block, or an `entry@1` whose props do not decode: `- ! ` +
+- any other block, or an `halyard.entry@1` whose props do not decode: `- ! ` +
   type + `: ` + label. This is the **unsupported** line.
 
 The outline ignores decorations (section 20).
@@ -1361,7 +1703,7 @@ and as sent otherwise.
 
 After the tree, for each link in order whose ends are both on the page:
 `link ` + label + `: ` + from label + ` -> ` + to label for a link of kind
-`related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
+`halyard.related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
 for any other kind. The link label defaults to the name part of its kind.
 Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
 
@@ -1385,15 +1727,22 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   props of each type in its manifest, including action kinds. The props of
   an action of a core kind are free-form.
 - Types version by major version. A change that breaks a type's readers is
-  a new major version of the type, such as `card@2`. `manifest.md` lists
+  a new major version of the type, such as `halyard-ui.card@2`. `manifest.md` lists
   which changes break. There are no feature flags: versions are the only
   axis for changes a reader must understand.
 - Anything the user must see when a page degrades to the baseline must be
   in the baseline types the server sends instead (section 18.3).
 
+Core 2.1, while it is a draft, breaks the additive rule once, before the
+libraries reach v1. Every type name carries its vocabulary (2.1),
+including the baseline's, and the shorthand `name` for `name@1` is gone.
+Manifests gain `requires` (`manifest.md` 2.7). Caps gain tokens and
+`POST {base}/caps` (18.2.2). A 2.0 reader does not read the type names of
+2.1 pages; libraries before v1 support one version only.
+
 Core 2.0 differs from 1.0 as follows. Blocks, markup and links gained
 `label`. The props `title`, `text` and `fields` are no longer read by the
-core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
+core: `text` and `fields` moved into the baseline type `halyard.entry@1`. `facets`
 merged into `props`. `uses` is gone; caps and the catalog replace it.
 Blocks and markup gained `decor` (section 20).
 
@@ -1404,10 +1753,14 @@ opens a query form's `to` without the query, which shows the unfiltered
 page. It ignores `order` and sends every submit at once. Core 2.1 also adds
 navigation (10.1): `intent`, `dismiss`, `until` and the submit `stack`. A
 server sends them only to clients whose caps hold `nav@1`. Core 2.1 also
-adds the side page (10.2), bulk actions (6.8), the `relation` and `file`
-inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
-`side`, `many` and `file` inputs only to clients whose caps hold `side@1`,
-`many@1` and `upload@1`. A 2.0 client sees a `relation` input as `text`.
+adds regions (10.2), bulk actions (6.8), the `relation` and `file`
+inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends a
+region only to clients whose caps hold its type, and `many` and `file`
+inputs only to clients whose caps hold `many@1` and `upload@1`. A 2.0
+client sees a `relation` input as `text`, ignores `regions` and opens the
+`to` of an action with `region` as a screen. Core 2.1 also adds prefetch
+(10.3): the `prefetch` member and request marker. Other clients
+ignore the member.
 Core 2.1 adds typed values to `halyard.field` (17): `kind`, `raw` and
 `currency`. A 2.0 client ignores them and shows `value`.
 
@@ -1505,8 +1858,13 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   as a navigation.
 - A bulk submit (6.8) is checked for each subject. A server MUST authorize
   each one, and gives a missing and a hidden block the same
-  `unknown_action`, so the problems do not reveal which ids exist. The
-  limit of 500 subjects bounds the work of one submit.
+  `unknown_action`, so the problems do not reveal which ids exist. A bulk
+  drop MUST give a missing or hidden target the same `unknown_action`. The
+  limit of 500 subjects bounds the work of one submit. A class's `select`
+  key is a hint for the client: a server MUST NOT rely on it to keep
+  blocks apart, and puts no data in it that the page does not show. The
+  counts of a partial action show only what each block's class already
+  shows.
 - A relation input's source page is built for the user like any page. On
   the submit, the server checks the id again: a missing, hidden or
   forbidden target gets the same `invalid` problem, so the input does not
@@ -1525,9 +1883,27 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   - authorize an upload before the body is read (11.1).
   A library SHOULD offer the hooks and helpers for these checks, and its
   tests SHOULD include a reference application that does them.
-- A `side` path follows the path rules of 10.1, like `to`. Navigation from
-  the side page can only replace the stack with a path on the same server,
-  and a side page submit sends no stack.
+- A region `path` follows the path rules of 10.1, like `to`. Navigation
+  from a region page can only push onto or replace the screen stack with a
+  path on the same server, and a region page submit sends no stack (10.2).
+- Only the user's activation of an `open` action fills a region. An
+  outcome cannot name a region (10.2.3).
+- Every region page holds a stream unless it is static. A client closes the
+  streams of region pages it does not show (10.2.4), and a screen has at
+  most 32 regions, so a page cannot make the client hold many connections.
+  Servers SHOULD serve Halyard over HTTP/2 (section 11).
+- Prefetch (10.3) is off unless the server allows it, and the marker is no
+  access control: authorization applies to every page request. A held page
+  may be up to 30 seconds old when opened, so content may be seen after
+  access was withdrawn, until the fetch on open answers. When that fetch
+  fails other than with 401, 403, 404 or 410, the page may stay on screen,
+  marked as not up to date, with no time limit. It is kept in memory only and
+  dropped on a change of credentials. Access records may show views that
+  never happened; the marker tells them apart. A prefetch tells the server
+  what the user pointed at, and at level `visible` where the user stopped
+  scrolling. A server that extends sessions on prefetches, or
+  a client that omits the marker, lets hover keep an idle session alive. The
+  core requires no rate limit, so the load of a hostile client remains.
 - Markdown in a `longtext` value is text. A client renders it without raw
   HTML.
 - A `match` (4.5) is built only from data the user may read on that page,
@@ -1547,8 +1923,16 @@ A manifest gives each prop a type and a role. A **core** prop is required
 and has no default. An **optional** prop has a default. A reader is
 tolerant (section 19): a missing or bad optional prop reads as its default.
 
-Type names are unique across all manifests a server uses, and across kinds:
-`card@1` cannot be both a block type and a lens.
+Each type name includes its vocabulary, and no two manifests a server
+uses have the same vocabulary, so type names are unique across them.
+Within a manifest a name is unique across kinds: `halyard-ui.card@1`
+cannot be both a block type and a lens. A manifest lists the other
+vocabularies it refers to in `requires` (`manifest.md` 2.7).
+
+Vocabularies are equal. The baseline is only the one every client renders
+(section 17); it has no shorter names. Optional vocabularies, such as
+`halyard-ui` and its extras, ship as separate packages, and a client
+registers the ones it renders.
 
 ## 17. Baseline vocabulary
 
@@ -1559,9 +1943,9 @@ A server can therefore always fall back to it. Its manifest is
 
 | Name | Kind | Props |
 |---|---|---|
-| `entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
-| `section@1` | markup | none |
-| `related@1` | link | none |
+| `halyard.entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
+| `halyard.section@1` | markup | none |
+| `halyard.related@1` | link | none |
 
 The struct `field` has these members:
 
@@ -1624,48 +2008,112 @@ The baseline has no lens. The outline (section 13) draws it.
 `GET {base}/catalog` answers the catalog: every type the server may send.
 
 ```json
-{"types": [{"kind": "block", "name": "entry@1"}, {"kind": "markup", "name": "section@1"},
-           {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
+{"types": [{"kind": "block", "name": "halyard.entry@1"}, {"kind": "markup", "name": "halyard.section@1"},
+           {"kind": "link", "name": "halyard.related@1"}, {"kind": "block", "name": "halyard-ui.card@1"}]}
 ```
 
-`kind` is `block`, `markup`, `link`, `lens`, `decoration` or `action`. Types are
-listed by manifest, the baseline first; within a manifest by kind in that
-order, then by name. The catalog is informative. A client does not need it to build its
+`kind` is `block`, `markup`, `link`, `lens`, `decoration`, `action` or
+`region`. Types are
+listed by manifest, the baseline first, then the others in code-point
+order of their vocabulary name; within a manifest by kind in that order,
+then by name. The catalog is informative. A client does not need it to build its
 caps. It is the same for every user and carries no data.
 
 ### 18.2 Caps
 
-A client sends the type names it renders as `caps`: a comma-separated list
-in the query of every `page`, `submit` and `stream` request.
+A client says which types it renders with `caps`, in the query of every
+`page`, `submit` and `stream` request. The value is a **list** or a
+**token**. A value that contains `@` is a list; any other non-empty value
+is a token.
+
+#### 18.2.1 Lists
+
+A list is the comma-separated names:
 
 ```text
-caps=board@1,card@1,entry@1
+caps=edit@1,halyard-ui.board@1,halyard-ui.card@1,nav@1
 ```
 
-A server parses `caps` as follows:
+A server parses a list as follows:
 
-- The value is at most 4096 bytes.
-- It holds at most 256 names.
-- Every name matches the type-name grammar (2.1). There is no white space
-  and no empty name.
-- Names are compared in canonical form. Duplicates are allowed.
-- Names the server does not know are ignored.
+- The value is at most 4096 bytes and holds at most 256 names.
+- Every name is a type name (2.1) or a **core cap**: a bare `name@major`.
+  There is no white space and no empty name.
+- Duplicates are allowed.
+- Type names the server does not know are ignored, and so are core caps it
+  does not know, so the core can add caps later.
 - The baseline types are always implied, whether listed or not.
 - An absent or empty `caps` means the baseline only. The outline client
   sends no caps.
 
 A value that breaks a rule gives 400 (section 11).
 
-The core reserves the names `edit@1` and `nav@1`. A client that applies
-edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
-lists `nav@1`. They are not vocabulary types: they are not in the catalog,
-and no manifest uses the names `edit` or `nav`. The core also reserves
-`side@1` (10.2), `many@1` (6.8) and `upload@1` (11.1) in the same way; no
-manifest uses the names `side`, `many` or `upload`. Nor does a manifest use
-a core action kind (`open`, `submit`, `dismiss`) as a name (6.1.1).
+The core caps are a closed list: `edit@1` (a client that applies edit
+frames, 9.1), `nav@1` (a client that follows navigation, 10.1), `many@1`
+(6.8) and `upload@1` (11.1). They are not vocabulary types and are not in
+the catalog. A future core cap is added to this list.
 
 A client lists the vocabulary action kinds it runs (6.1.3) in its caps,
 like any other type name.
+
+#### 18.2.2 Tokens
+
+A list grows with the types a client renders, and it travels in the same
+request line as `path`. A client SHOULD send a token instead, once it has
+one. A token is 1 to 64 characters of `A-Z a-z 0-9 - _ :`.
+
+The **caps hash** of a list is a token the client computes itself: the
+names, sorted by code point, without duplicates, joined by `,`, hashed
+with SHA-256, cut to the first 16 bytes, and encoded as base64url without
+padding, after `h:`. Every client of one build has the same hash.
+
+1. The client sends its caps hash.
+2. A server that does not know the token answers 409 with a Problem of
+   code `caps-unknown` (section 11), before it acts on the request. A
+   retried `submit` is therefore safe.
+3. The client sends `POST {base}/caps` with `{"caps": [names]}`. The
+   server answers `{"caps": token}`.
+4. The client retries the request with that token and uses it from then
+   on. It MAY store it, keyed by server and build.
+
+The body of `POST {base}/caps` is at most 64 KiB and holds at most 1024
+names, parsed like a list. A body whose media type is not
+`application/json` gives 415; any other body that breaks a rule gives 400.
+A server keeps only the names its catalog or the core defines. The
+endpoint needs no sign-in, so a deployment SHOULD rate limit it like any
+such endpoint; the libraries do not.
+
+The token a server returns stands for a **subset** of the posted names.
+It never stands for a type the client did not post: such caps would make
+the server leave out the baseline content a client needs (section 18.3).
+A token carries no authority and does not identify a user.
+
+#### 18.2.3 Profiles and modes
+
+A server keeps **pinned profiles**: lists it expects, such as those of its
+own client builds, keyed by their caps hash. Pinned profiles are never
+forgotten. The empty list, the baseline only, is always pinned.
+
+When a server gets `POST {base}/caps`, it answers with:
+
+- the caps hash of the posted list, when a pinned profile has that hash,
+  or when it stores the list (below); or else
+- the caps hash of the **largest pinned profile that is a subset** of the
+  posted list. Ties go to the profile whose hash is first in code-point
+  order.
+
+A server stores a list only under the hash it computes itself. The
+operator picks a mode; the protocol is the same in each, so a client
+cannot tell which one is in use:
+
+| Mode | Stores | An unknown list gets |
+|---|---|---|
+| Open (default) | Pinned profiles and a size-bounded LRU of other lists | Its own hash |
+| Mixed | Pinned profiles and a small LRU; when it is full, nothing more | Its own hash, or a subset profile when the LRU is full |
+| Closed | Pinned profiles only | A subset profile |
+
+A client whose list was forgotten gets `caps-unknown` and posts again.
+Nothing fails.
 
 ### 18.3 Server rules
 
@@ -1684,25 +2132,31 @@ like any other type name.
 - Every lens draws the baseline types too. A server MAY mix baseline types
   into a page with any lens.
 - A server that falls back to the baseline for a type MUST carry anything
-  the user must see into the baseline type, for example as `entry@1`
+  the user must see into the baseline type, for example as `halyard.entry@1`
   fields or text.
 - The server parses caps once per stream and uses them for every frame of
   that stream.
 - A server applies the type fallback first. It then leaves out or removes
   what the caps do not allow: navigation members without `nav@1` (10.1),
-  `side` without `side@1` (10.2), `many` without `many@1` (6.8) and actions
+  region entries whose type is not in the caps (10.2), `many` without `many@1` (6.8) and actions
   with a `file` input without `upload@1` (6.5.2). This second pass is the
   caps fallback. It does the same to the frame of an outcome.
 
 ### 18.4 Client rules
 
 - A client sends the names of the types it renders, including any lens and
-  any decoration, and the action kinds it runs.
+  any decoration, and the action kinds it runs. It builds them from the
+  vocabularies it registered, never by hand, and lists caps for a
+  vocabulary only when it also has every vocabulary in its `requires`.
 - A block type, markup kind or link kind the client does not render is
   drawn as an unsupported placeholder that shows its label. The client
   reports it, for example in a console or log. With caps in use, this
   points to a server bug.
 - A lens the client does not render gives the outline.
+- A type of a vocabulary the client never registered is an unknown type
+  like any other. A client never breaks on content it does not understand;
+  the page gets poorer, and stays valid.
+- A client answers `caps-unknown` as 18.2.2 says.
 
 ## 19. Tolerant reading
 
@@ -1737,8 +2191,8 @@ Blocks and markup carry an optional `decor`: a list of decorations,
 outermost first.
 
 ```json
-{"id": "blocked", "kind": "lane@1", "label": "Blocked",
- "decor": [{"name": "surface@1", "props": {"variant": "well", "tone": "danger"}}]}
+{"id": "blocked", "kind": "halyard-ui.lane@1", "label": "Blocked",
+ "decor": [{"name": "halyard-ui.surface@1", "props": {"variant": "well", "tone": "danger"}}]}
 ```
 
 | Field | Required | Meaning |

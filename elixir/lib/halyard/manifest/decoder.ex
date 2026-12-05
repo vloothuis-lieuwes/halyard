@@ -34,8 +34,13 @@ defmodule Halyard.Manifest.MemberType do
   def struct?(base), do: base not in @scalars
 
   defp valid_base?(s) when s in @scalars, do: true
-  defp valid_base?("halyard." <> rest), do: Halyard.TypeName.name?(rest)
-  defp valid_base?(s), do: Halyard.TypeName.name?(s)
+
+  defp valid_base?(s) do
+    case String.split(s, ".", parts: 2) do
+      [name] -> Halyard.TypeName.name?(name)
+      [v, name] -> Halyard.TypeName.name?(v) and Halyard.TypeName.name?(name)
+    end
+  end
 end
 
 defmodule Halyard.Manifest.Decoder do
@@ -111,7 +116,7 @@ defmodule Halyard.Manifest.Decoder do
   def default_of(m, %Member{default: d} = mem) do
     cache = Process.get(@cache)
 
-    case cache && Map.fetch(cache, mem) do
+    case cache && Map.fetch(cache, {m.vocabulary, mem}) do
       {:ok, result} ->
         result
 
@@ -122,7 +127,9 @@ defmodule Halyard.Manifest.Decoder do
             _ -> :none
           end
 
-        if cache, do: Process.put(@cache, Map.put(Process.get(@cache), mem, result))
+        if cache,
+          do: Process.put(@cache, Map.put(Process.get(@cache), {m.vocabulary, mem}, result))
+
         result
     end
   end
@@ -180,8 +187,8 @@ defmodule Halyard.Manifest.Decoder do
     do: {nil, false, add(probs, path, "type")}
 
   defp single(m, base, _values, v, path, probs) do
-    case Manifest.struct_def(m, base) do
-      {:ok, s, _} when is_map(v) -> members(m, s.members, v, path, probs)
+    case Manifest.struct_owner(m, base) do
+      {:ok, s, _, owner} when is_map(v) -> members(owner, s.members, v, path, probs)
       _ -> {nil, false, add(probs, path, "type")}
     end
   end

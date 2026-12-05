@@ -47,15 +47,15 @@ private struct Offline: Error {}
 
 private func board(_ position: String = "p1") -> Page {
     var p = Page(path: "/board", title: "Board", position: position)
-    var a = Block(id: "A", type: "entry@1", label: "Alpha",
+    var a = Block(id: "A", type: "halyard.entry@1", label: "Alpha",
         props: ["fields": .array([.object(["field": .string("priority"), "label": .string("P"), "value": .string("high")])])])
     a.class = "c"
     a.v = ["status": "s1"]
-    p.blocks = [a, Block(id: "B", type: "entry@1", label: "Beta")]
-    var todo = Markup(id: "todo", kind: "section")
+    p.blocks = [a, Block(id: "B", type: "halyard.entry@1", label: "Beta")]
+    var todo = Markup(id: "todo", kind: "halyard.section@1")
     todo.start = "A"
     todo.end = "B"
-    p.markup = [todo, Markup(id: "done", kind: "section")]
+    p.markup = [todo, Markup(id: "done", kind: "halyard.section@1")]
     var move = Action(id: "move", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
     move.optimistic = "move"
     move.touches = ["status"]
@@ -130,7 +130,7 @@ private func priority(_ p: Page?) -> String? {
     let s = try await loaded(client)
     let reload = Task { try await s.apply(Frame(position: "p5", reload: true)) }
     let patch = Task {
-        try await s.apply(Frame(position: "p6", base: "p5", patch: Patch(blocks: [Block(id: "B", type: "entry", label: "B6")])))
+        try await s.apply(Frame(position: "p6", base: "p5", patch: Patch(blocks: [Block(id: "B", type: "halyard.entry@1", label: "B6")])))
     }
     try await reload.value
     try await patch.value
@@ -182,8 +182,10 @@ private func priority(_ p: Page?) -> String? {
     await still.set(streams: [{ _, _ in .static }])
     let t = try await loaded(still)
     await t.watch()
+    #expect(r.isStatic == false)
     #expect(t.gone == nil)
     #expect(await still.positions == ["p1"])
+    #expect(t.isStatic)
 }
 
 private actor GoneOnReload: SessionClient {

@@ -13,7 +13,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -42,13 +42,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -59,7 +59,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -67,7 +67,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -75,7 +75,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -89,7 +89,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -182,7 +182,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -211,7 +211,7 @@
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -220,7 +220,7 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           }
@@ -228,7 +228,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -236,7 +236,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -244,7 +244,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "start": "B",
@@ -260,7 +260,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -350,7 +350,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -379,13 +379,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -396,7 +396,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -404,7 +404,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -412,7 +412,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -426,7 +426,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -522,7 +522,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -551,13 +551,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -568,7 +568,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -576,7 +576,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -584,7 +584,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -598,7 +598,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -688,7 +688,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -717,13 +717,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -734,7 +734,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -742,7 +742,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -750,7 +750,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -764,7 +764,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -862,7 +862,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -891,13 +891,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -908,7 +908,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -916,7 +916,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -924,7 +924,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -938,7 +938,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1028,7 +1028,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1057,13 +1057,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1074,7 +1074,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1082,7 +1082,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1090,7 +1090,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1104,7 +1104,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1204,7 +1204,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1233,13 +1233,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1250,7 +1250,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1258,7 +1258,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1266,7 +1266,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1280,7 +1280,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1377,7 +1377,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1406,13 +1406,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1423,7 +1423,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1431,7 +1431,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1439,7 +1439,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1453,7 +1453,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1553,7 +1553,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1582,13 +1582,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1599,7 +1599,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1607,7 +1607,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1615,7 +1615,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1629,7 +1629,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1727,7 +1727,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1756,13 +1756,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1773,7 +1773,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1781,7 +1781,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1789,7 +1789,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1803,7 +1803,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1900,7 +1900,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -1929,13 +1929,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -1946,7 +1946,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -1954,7 +1954,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -1962,7 +1962,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -1976,7 +1976,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2078,7 +2078,7 @@
         "blocks": [
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -2087,13 +2087,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -2124,14 +2124,14 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "at": "C"
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -2139,7 +2139,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "start": "B",
@@ -2155,7 +2155,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2245,7 +2245,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -2274,13 +2274,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -2291,7 +2291,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -2299,7 +2299,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -2307,7 +2307,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -2321,7 +2321,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2425,7 +2425,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -2454,7 +2454,7 @@
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -2463,7 +2463,7 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           }
@@ -2471,7 +2471,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -2479,7 +2479,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -2487,7 +2487,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column",
             "start": "B",
@@ -2503,7 +2503,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2593,7 +2593,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -2622,13 +2622,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -2639,7 +2639,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -2647,7 +2647,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -2655,7 +2655,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -2669,7 +2669,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2756,7 +2756,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -2785,13 +2785,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -2802,7 +2802,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -2810,7 +2810,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -2818,7 +2818,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -2832,7 +2832,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2922,7 +2922,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "demo.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -2945,7 +2945,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -2960,7 +2960,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3102,10 +3102,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -3128,7 +3128,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -3159,7 +3159,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "demo.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -3182,7 +3182,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -3197,7 +3197,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3244,7 +3244,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "demo.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -3267,7 +3267,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -3282,7 +3282,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3424,10 +3424,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -3450,7 +3450,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -3486,7 +3486,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "x.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -3509,7 +3509,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -3524,7 +3524,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3573,7 +3573,7 @@
       "expect": null
     },
     {
-      "name": "set on a baseline type without a version",
+      "name": "set on a baseline type",
       "op": "optimistic",
       "page": {
         "halyard": "2.0",
@@ -3583,7 +3583,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "x.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -3606,7 +3606,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -3621,7 +3621,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3675,7 +3675,7 @@
         "blocks": [
           {
             "id": "K",
-            "type": "card@1",
+            "type": "x.card@1",
             "label": "Kay",
             "class": "c",
             "props": {
@@ -3698,7 +3698,7 @@
           },
           {
             "id": "M",
-            "type": "mystery@1",
+            "type": "x.mystery@1",
             "label": "Em",
             "class": "c",
             "props": {
@@ -3713,7 +3713,7 @@
           },
           {
             "id": "E",
-            "type": "entry",
+            "type": "halyard.entry@1",
             "label": "Ee",
             "class": "c",
             "props": {
@@ -3748,6 +3748,524 @@
           }
         }
       }
+    },
+    {
+      "name": "bulk drop moves each subject in order",
+      "op": "optimistic",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "field": "effort",
+                  "label": "Effort",
+                  "value": "1"
+                },
+                {
+                  "field": "flag",
+                  "label": "Flag",
+                  "value": "false"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "priority": "p1",
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "A",
+            "end": "B",
+            "axis": "column"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "C",
+            "end": "C",
+            "axis": "column"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "optimistic": "move",
+            "many": true,
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "edit",
+            "kind": "submit",
+            "label": "Edit",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "span",
+            "kind": "submit",
+            "label": "Span",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "span",
+            "submit": true
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "Plain",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "to": "/look"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "edit",
+              "span",
+              "plain"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "*"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "C",
+          "A"
+        ],
+        "target": "lane:done"
+      },
+      "expect": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          },
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "field": "effort",
+                  "label": "Effort",
+                  "value": "1"
+                },
+                {
+                  "field": "flag",
+                  "label": "Flag",
+                  "value": "false"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "priority": "p1",
+              "status": "s1"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "B",
+            "end": "B",
+            "axis": "column"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "at": "C",
+            "axis": "column"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "C",
+            "end": "A",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "optimistic": "move",
+            "many": true,
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "edit",
+            "kind": "submit",
+            "label": "Edit",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "span",
+            "kind": "submit",
+            "label": "Span",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "span",
+            "submit": true
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "Plain",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "to": "/look"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "edit",
+              "span",
+              "plain"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "*"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "subjects on a drop without many",
+      "op": "optimistic",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                },
+                {
+                  "field": "effort",
+                  "label": "Effort",
+                  "value": "1"
+                },
+                {
+                  "field": "flag",
+                  "label": "Flag",
+                  "value": "false"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "priority": "p1",
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "A",
+            "end": "B",
+            "axis": "column"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "C",
+            "end": "C",
+            "axis": "column"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "target": {
+                "kind": "halyard.section@1"
+              },
+              "gesture": "drop"
+            },
+            "optimistic": "move",
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "edit",
+            "kind": "submit",
+            "label": "Edit",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "submit": true
+          },
+          {
+            "id": "span",
+            "kind": "submit",
+            "label": "Span",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "span",
+            "submit": true
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "Plain",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "look",
+            "kind": "open",
+            "label": "Look",
+            "scope": {
+              "level": "block"
+            },
+            "optimistic": "set",
+            "to": "/look"
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "edit",
+              "span",
+              "plain"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "*"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "C",
+          "A"
+        ],
+        "target": "lane:done"
+      },
+      "expect": null
     }
   ]
 }

@@ -13,7 +13,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha",
             "props": {
               "fields": [
@@ -32,13 +32,13 @@
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta",
             "class": "c2"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Gamma",
             "props": {
               "text": "Some text"
@@ -49,7 +49,7 @@
         "markup": [
           {
             "id": "lane:todo",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Todo",
             "axis": "column",
             "start": "A",
@@ -57,7 +57,7 @@
           },
           {
             "id": "lane:doing",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing",
             "axis": "column",
             "start": "C",
@@ -65,7 +65,7 @@
           },
           {
             "id": "lane:done",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Done",
             "axis": "column"
           }
@@ -84,12 +84,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ]
@@ -107,14 +107,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "A",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "x",
             "axis": "column",
             "start": "A",
@@ -135,7 +135,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
@@ -171,14 +171,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L",
             "axis": "column",
             "start": "Z",
@@ -199,14 +199,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L",
             "axis": "column",
             "at": "Z"
@@ -226,14 +226,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L",
             "axis": "column",
             "parent": "nope",
@@ -255,21 +255,21 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "x",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "X",
             "axis": "column",
             "parent": "y"
           },
           {
             "id": "y",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Y",
             "axis": "column",
             "parent": "x"
@@ -289,14 +289,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "start": "A"
           }
         ]
@@ -314,19 +314,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "B"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L",
             "axis": "column",
             "start": "B",
@@ -347,19 +347,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "B"
           }
         ],
         "markup": [
           {
             "id": "p",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "P",
             "axis": "column",
             "start": "A",
@@ -367,7 +367,7 @@
           },
           {
             "id": "c",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "C",
             "axis": "column",
             "parent": "p",
@@ -389,19 +389,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "B"
           }
         ],
         "markup": [
           {
             "id": "p",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "P",
             "axis": "column",
             "start": "A",
@@ -409,7 +409,7 @@
           },
           {
             "id": "c",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "C",
             "axis": "column",
             "parent": "p",
@@ -430,24 +430,24 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "B"
           },
           {
             "id": "C",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "C"
           }
         ],
         "markup": [
           {
             "id": "x",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "X",
             "axis": "column",
             "start": "A",
@@ -455,7 +455,7 @@
           },
           {
             "id": "y",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Y",
             "axis": "column",
             "start": "B",
@@ -476,19 +476,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "A"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "B"
           }
         ],
         "markup": [
           {
             "id": "l",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L",
             "axis": "column",
             "start": "A",

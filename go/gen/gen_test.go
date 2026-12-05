@@ -156,7 +156,7 @@ func TestNames(t *testing.T) {
 		if c[0] == "struct" {
 			got = exported(c[1])
 		} else {
-			tn, err := manifest.ParseTypeName(c[1])
+			tn, err := manifest.ParseTypeName("x." + c[1])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -174,7 +174,7 @@ func TestTUIGolden(t *testing.T) {
 	m := readManifest(t, "testdata/demo.json")
 	code, err := TUI(m, "app", "example.com/app/demo")
 	compare(t, "testdata/demo_tui.go.txt", code, err, tuiDemoCmd)
-	for _, want := range []string{"func RegisterDemo(", "tui.Block(r, demo.TypeCardV1, demo.DecodeCardV1, viewDemoCardV1)", "tui.Markup(r, demo.TypeLaneV1", "tui.Link(r, demo.TypeDependsV1", "// Not drawn by the terminal client: lens board@1"} {
+	for _, want := range []string{"func RegisterDemo(", "tui.Block(r, demo.TypeCardV1, demo.DecodeCardV1, viewDemoCardV1)", "tui.Markup(r, demo.TypeLaneV1", "tui.Link(r, demo.TypeDependsV1", "// Not drawn by the terminal client: lens demo.board@1"} {
 		if !strings.Contains(string(code), want) {
 			t.Errorf("scaffold lacks %q", want)
 		}
@@ -250,7 +250,7 @@ func TestLitAliasAvoidsReservedWords(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Contains(code, []byte(`import * as vocab from "./x.js";`)) {
+		if !bytes.Contains(code, []byte(`export const vocab: Vocabulary`)) {
 			t.Errorf("vocabulary %s: alias not replaced:\n%s", voc, code)
 		}
 	}

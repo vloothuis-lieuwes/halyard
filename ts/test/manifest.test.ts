@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   baseline,
-  canonical,
   Catalog,
   decodeProps,
   filterActionKinds,
@@ -11,26 +10,37 @@ import {
   SubmitQueue,
   parseCaps,
   Resolver,
-  sameType,
+  parseTypeName,
+  isCoreWord,
+  capsHash,
   type Page,
 } from "../src/index.js";
 import { decodeCardV1, decodeGlowV1, decorations, encodeCardV1, manifest as demo, names } from "./demo.gen.js";
 
 describe("type names", () => {
-  it("canonicalizes", () => {
-    expect(canonical("card")).toBe("card@1");
-    expect(canonical("card@2")).toBe("card@2");
-    expect(canonical("Card")).toBe("Card");
-    expect(sameType("card", "card@1")).toBe(true);
-    expect(sameType("card@2", "card@1")).toBe(false);
+  it("accepts only vocab.name@major", () => {
+    expect(parseTypeName("halyard-ui.card@2")).toEqual({ vocab: "halyard-ui", name: "card", major: 2 });
+    for (const bad of ["card", "card@1", "ui.card", "a.b.c@1", ".x@1", "x.@1", "x.y@", "x.y@01", "X.y@1", "x.y@1@2"]) {
+      expect(parseTypeName(bad), bad).toBeNull();
+    }
+    expect(isCoreWord("open")).toBe(true);
+    expect(isCoreWord("demo.open@1")).toBe(false);
   });
 });
 
 describe("caps", () => {
   it("formats and parses", () => {
-    expect(formatCaps([...names, "card"])).toBe("board@1,card@1,depends@1,edge@1,glow@1,lane@1");
-    expect(parseCaps("card,entry@1")).toEqual(["card@1", "entry@1"]);
+    expect(formatCaps([...names, "demo.card@1"])).toBe("demo.board@1,demo.card@1,demo.depends@1,demo.edge@1,demo.glow@1,demo.lane@1");
+    expect(parseCaps("demo.card@1,halyard.entry@1,nav@1,later@1")).toEqual(["demo.card@1", "halyard.entry@1", "nav@1"]);
+    expect(parseCaps("card,entry@1")).toBeNull();
     expect(parseCaps("a,,b")).toBeNull();
+  });
+
+  it("hashes like the spec", () => {
+    expect(capsHash([])).toBe("h:47DEQpj8HBSa-_TImW-5JA");
+    expect(capsHash(["ui.card@1"])).toBe("h:u3ejseM92G0bjY33c6m8bQ");
+    const long = Array.from({ length: 300 }, (_, i) => `v.t${i}@1`);
+    expect(capsHash(long)).toMatch(/^h:[A-Za-z0-9_-]{22}$/);
   });
 });
 
@@ -38,22 +48,46 @@ describe("catalog", () => {
   const cat = new Catalog([demo]);
 
   it("lists the baseline first", () => {
-    expect(cat.types()[0]).toEqual({ kind: "block", name: "entry@1" });
-    expect(cat.caps()).toEqual(["card@1", "lane@1", "depends@1", "board@1", "edge@1", "glow@1"]);
-    expect(cat.kind("card")).toBe("block");
+    expect(cat.types()[0]).toEqual({ kind: "block", name: "halyard.entry@1" });
+    expect(cat.caps()).toEqual([...names]);
+    expect(cat.kind("demo.card@1")).toBe("block");
+    expect(cat.kind("card@1")).toBeNull();
     expect(new Catalog([baseline.manifest, demo]).manifests).toHaveLength(2);
   });
 
-  it("rejects a type name given twice", () => {
-    const clash = { halyardManifest: 1, vocabulary: "x", markup: { "card@1": {} } };
-    expect(() => new Catalog([demo, clash])).toThrow(/card@1/);
+  it("orders manifests by vocabulary", () => {
+    const z = { halyardManifest: 1, vocabulary: "zz" };
+    const a = { halyardManifest: 1, vocabulary: "aa" };
+    expect(new Catalog([z, demo, a]).manifests.map((m) => m.vocabulary)).toEqual(["halyard", "aa", "demo", "zz"]);
+  });
+
+  it("rejects a vocabulary given twice or named halyard", () => {
     expect(() => new Catalog([demo, demo])).toThrow(/twice/);
+    expect(() => new Catalog([{ halyardManifest: 1, vocabulary: "halyard" }])).toThrow(/halyard/);
+  });
+
+  it("checks requires and references", () => {
+    const ext = (extra: object) => ({ halyardManifest: 1, vocabulary: "ext", ...extra });
+    const lens = { lenses: { "l@1": { blocks: ["demo.card@1"] } } };
+    expect(() => new Catalog([demo, ext(lens)])).toThrow(/requires/);
+    expect(new Catalog([demo, ext({ ...lens, requires: ["demo"] })]).kind("ext.l@1")).toBe("lens");
+    expect(() => new Catalog([ext({ ...lens, requires: ["demo"] })])).toThrow(/not in the set/);
+    expect(() => new Catalog([demo, ext({ lenses: { "l@1": { blocks: ["card@1"] } } })])).toThrow(/full type name/);
+    expect(() => new Catalog([ext({ requires: ["halyard"] })])).toThrow(/not allowed/);
+    const a = { halyardManifest: 1, vocabulary: "a", requires: ["b"] };
+    const b2 = { halyardManifest: 1, vocabulary: "b", requires: ["a"] };
+    expect(() => new Catalog([a, b2])).toThrow(/cycle/);
+    const span = { blocks: { "x@1": { props: { s: { type: "demo.span", role: "core" } } } } };
+    expect(() => new Catalog([demo, ext(span)])).toThrow(/requires/);
+    const c = new Catalog([demo, ext({ ...span, requires: ["demo"] })]);
+    expect(c.decode("block", "ext.x@1", { s: { start: "a" } })).toMatchObject({ ok: true, value: { s: { start: "a", end: "" } } });
+    expect(new Catalog([ext({ decorations: { "d@1": { appliesTo: ["other.thing@1"] } } })]).kind("ext.d@1")).toBe("decoration");
   });
 
   it("qualifies prop types", () => {
-    expect(cat.propTypes("card")).toMatchObject({ facts: "list<halyard.field>", span: "demo.span", count: "integer" });
-    expect(cat.propTypes("depends@1")).toBeNull();
-    expect(cat.decode("link", "card@1", {})).toBeNull();
+    expect(cat.propTypes("demo.card@1")).toMatchObject({ facts: "list<halyard.field>", span: "demo.span", count: "integer" });
+    expect(cat.propTypes("demo.depends@1")).toBeNull();
+    expect(cat.decode("link", "demo.card@1", {})).toBeNull();
   });
 });
 
@@ -72,16 +106,16 @@ describe("generated code", () => {
 
   it("decodes decorations", () => {
     const cat = new Catalog([demo]);
-    expect(decorations).toEqual(["edge@1", "glow@1"]);
+    expect(decorations).toEqual(["demo.edge@1", "demo.glow@1"]);
     expect(decodeGlowV1({ tone: "loud" })).toEqual({ value: { tone: "neutral" }, problems: [{ path: "/tone", code: "value" }], ok: true });
-    expect(cat.decorationApplies("edge@1", "markup", "lane")).toBe(true);
-    expect(cat.decorationApplies("edge@1", "markup", "section@1")).toBe(false);
-    expect(cat.decorationApplies("glow@1", "link", "related@1")).toBe(false);
-    expect(cat.decorationApplies("card@1", "block", "card@1")).toBe(false);
+    expect(cat.decorationApplies("demo.edge@1", "markup", "demo.lane@1")).toBe(true);
+    expect(cat.decorationApplies("demo.edge@1", "markup", "halyard.section@1")).toBe(false);
+    expect(cat.decorationApplies("demo.glow@1", "link", "halyard.related@1")).toBe(false);
+    expect(cat.decorationApplies("demo.card@1", "block", "demo.card@1")).toBe(false);
   });
 
   it("reports a missing core member", () => {
-    const r = decodeProps(demo, "block", "card", null)!;
+    const r = decodeProps(demo, "block", "demo.card@1", null)!;
     expect(r.ok).toBe(false);
     expect(r.problems).toEqual([{ path: "/owner", code: "missing" }]);
   });
@@ -99,7 +133,7 @@ describe("set with a types lookup", () => {
     path: "/p",
     title: "P",
     position: "1",
-    blocks: [{ id: "K", type: "card@1", props: { owner: "a", facts: [{ field: "f", label: "F", value: "old" }] } }],
+    blocks: [{ id: "K", type: "demo.card@1", props: { owner: "a", facts: [{ field: "f", label: "F", value: "old" }] } }],
     actions: [{ id: "set", kind: "submit", label: "Set", scope: { level: "field", field: "f" }, optimistic: "set" }],
   });
   const submit = { path: "/p", position: "1", action: "set", subject: "K", values: { value: "new" } };
@@ -138,27 +172,27 @@ describe("action kinds", () => {
     blocks: [],
     actions: [
       { id: "go", kind: "open", label: "Go", scope: { level: "page" }, to: "/go" },
-      { id: "set", kind: "settings@1", label: "Settings", scope: { level: "page" } },
-      { id: "share", kind: "share@1", label: "Share", scope: { level: "page" } },
+      { id: "set", kind: "device.settings@1", label: "Settings", scope: { level: "page" } },
+      { id: "share", kind: "x.share@1", label: "Share", scope: { level: "page" } },
     ],
   };
 
   it("lists action kinds after decorations", () => {
     const types = new Catalog([device]).types();
     expect(types.slice(-2)).toEqual([
-      { kind: "decoration", name: "dot@1" },
-      { kind: "action", name: "settings@1" },
+      { kind: "decoration", name: "device.dot@1" },
+      { kind: "action", name: "device.settings@1" },
     ]);
   });
 
   it("takes caps as a predicate", () => {
-    const r = new Resolver(page, { catalog: new Catalog([device]), caps: (n) => n === "settings@1" });
+    const r = new Resolver(page, { catalog: new Catalog([device]), caps: (n) => n === "device.settings@1" });
     expect(r.pageActions().map((a) => a.id)).toEqual(["go", "set"]);
     expect(new Resolver(page).pageActions().map((a) => a.id)).toEqual(["go"]);
   });
 
   it("leaves out vocabulary kinds outside the caps", () => {
-    expect(filterActionKinds(page, ["settings"]).actions!.map((a) => a.id)).toEqual(["go", "set"]);
-    expect(filterActionKinds(page, ["settings@1", "share@1"])).toBe(page);
+    expect(filterActionKinds(page, ["device.settings@1"]).actions!.map((a) => a.id)).toEqual(["go", "set"]);
+    expect(filterActionKinds(page, ["device.settings@1", "x.share@1"])).toBe(page);
   });
 });

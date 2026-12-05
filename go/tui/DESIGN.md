@@ -55,10 +55,11 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   nested markup indented, then links. A page whose lens is registered and
   whose shape passes the lens's check is drawn by the lens instead
   (section 4.1). An unknown lens or a failed check draws the list.
-- Layout: the side page (or the shell nav) on the left; on the right the
-  screens of the stack, the key hints of page actions that have a key
+- Layout: the leading regions (or the shell nav) on the left; in the
+  middle the screens of the stack, the key hints of page actions that have a key
   (the toolbar), the filter line (the first query form among the page
-  actions, with the page's current query; `/` opens it), then the page.
+  actions, with the page's current query; `/` opens it), then the page;
+  the trailing regions on the right.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected block, `a` opens the action menu of the
   selection, `p` the page actions, `e` the field actions, `esc` or
@@ -129,14 +130,34 @@ it while the page has the same lens.
   addresses over 2048 bytes (tested).
   `LensEnv.Choose` shows a menu, such as the links of a text.
 
-### 4.3 Side page, bulk actions, inputs
+### 4.3 Regions, bulk actions, inputs
 
-- Side page (core 10.2, `side@1`): the left pane shows the side page of
-  the top screen with its own stream, kept while the path stays the same.
-  Its navigation replaces the stack; its outcome `to` does too. When an
-  open form has unsaved edits the app asks first. `ctrl+b` moves to the
-  side pane even with a form open. A side page that is gone or fails to
-  load is not shown; the shell nav shows instead.
+- Caps (core 18.2): the registered types, by full type name such as
+  `tasks.task@1`, make the caps. The client sends their caps hash. On a
+  409 `caps-unknown` it posts the list to `{base}/caps` and retries,
+  streams included, with the token the server returns.
+- Regions (core 10.2): `Region(r, name, placement, rule)` registers a
+  region type of a vocabulary with its placement (`Leading` or
+  `Trailing`) and navigation rule (`push` or `reset`). Only registered
+  types go into caps; none is registered by default. Region entries of
+  other types are dropped and logged. Each region keeps its region stack
+  of paths, and only the page it shows has a page view and a stream: the
+  top of the stack, or the region's `path` when the stack is empty.
+  Regions with the same id, type and path keep their stack when the
+  screen changes (`halyard.RegionKeep`); while the top page loads, the
+  regions stay. Leading regions draw in the left pane, trailing regions
+  in a right column, several on one side one above the other. An `open`
+  action with `region` uses `halyard.RegionOpen`. Navigation and outcomes
+  from a region page use `halyard.RegionNavigate` with the region's rule;
+  a dismiss closes the top page. An outcome applies only while its page
+  is still the top of its region stack. Submits send no stack. `esc` in
+  a focused region closes its top page; `tab`, `shift+tab` and `ctrl+b`
+  (also from a form) cycle the focus through the nav or leading regions,
+  the main screen and the trailing regions. A region page that is gone
+  (403, 404, 410 or a `gone` frame) is removed from its stack; when it
+  was the region's `path`, the region stays empty until the regions
+  change. Before navigation or opening in a region drops a form with
+  unsaved edits, the app asks.
 - Bulk actions (core 6.8, `many@1`): when the page has bulk actions, space
   marks blocks, `a` offers the bulk actions that apply to every marked
   block, and the submit sends `subjects`. No optimistic change.
@@ -163,7 +184,7 @@ where the token goes. The network is untrusted.
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
 | A lens prints server text it got another way, or builds a path from cleaned text. | Lenses get the cleaned page for drawing and the raw page only to build paths; `LensEnv` holds no session, client or token. Tests drive every vocabulary lens with hostile text in labels, text and values. |
-| A side page or relation source leads off-server. | Side paths, relation sources and download paths must pass `halyard.ValidPath` and hold no `#`; downloads must stay on the base's origin (tested). |
+| A region page or relation source leads off-server. | Region paths, `to` values opened in a region, relation sources and download paths must pass `halyard.ValidPath` (relation sources and downloads also hold no `#`); downloads must stay on the base's origin (tested). |
 | A download overwrites or plants a file, or never ends. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL`, at most 1 GiB, and removed when the limit is passed. A download that receives no bytes for a minute ends. All tested. Residual: a slow but steady download runs until it ends or the app quits; there is no cancel key. |
 | A server makes the app open a harmful address. | Only `http`, `https` or a server path open, at most 2048 bytes of printable ASCII without spaces or quotes, so no control, bidi or other non-ASCII character can make the shown address differ from the opened one. The user sees the whole address, wrapped, and confirms. The opener gets one argument; no shell. Tested. |
 | An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The size and regular-file checks are tested. |

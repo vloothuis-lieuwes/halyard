@@ -11,9 +11,10 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
-// The layout follows the web shell: the side pane (or the shell nav) on
-// the left; on the right the page title with the toolbar's key hints, the
-// filter line, then the page; a status line at the bottom.
+// The layout follows the web shell: the leading regions (or the shell nav)
+// on the left; in the middle the page title with the toolbar's key hints,
+// the filter line, then the page; the trailing regions on the right; a
+// status line at the bottom.
 
 func (m *model) render() string {
 	if m.width == 0 {
@@ -22,23 +23,32 @@ func (m *model) render() string {
 	bodyH := max(4, m.height-1)
 	var left string
 	leftW := 0
+	lead, trail := m.shownRegions(Leading), m.shownRegions(Trailing)
 	switch {
-	case m.sideShown():
+	case len(lead) > 0:
 		leftW = min(34, max(22, m.width/4))
 		title := "Halyard"
 		if m.shell != nil && m.shell.Title != "" {
 			title = m.shell.Title
 		}
 		head := lipgloss.NewStyle().MaxWidth(leftW).Render(Styles.Title.Render(title))
-		left = head + "\n" + m.renderPage(m.side, leftW, bodyH-1)
-	case m.shell != nil && len(m.shell.Nav) > 0:
+		left = head + "\n" + m.renderRegions(lead, leftW, bodyH-1)
+	case m.hasNav():
 		left = m.renderNav()
 		leftW = lipgloss.Width(left)
 	}
-	mainW := max(20, m.width-leftW-2)
-	if leftW == 0 {
-		mainW = m.width
+	rightW := 0
+	if len(trail) > 0 {
+		rightW = min(40, max(22, m.width/4))
 	}
+	mainW := m.width
+	if leftW > 0 {
+		mainW -= leftW + 2
+	}
+	if rightW > 0 {
+		mainW -= rightW + 2
+	}
+	mainW = max(20, mainW)
 
 	head := m.header(mainW)
 	if f := m.filterLine(mainW); f != "" {
@@ -63,13 +73,21 @@ func (m *model) render() string {
 	rule := Styles.Dim.Render(strings.Repeat("─", mainW))
 	main := head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
 	main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
+	sep := func(focused bool) string {
+		if focused {
+			return Styles.Marker.Render(strings.Repeat("│\n", bodyH-1) + "│")
+		}
+		return Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
+	}
+	if rightW > 0 {
+		right := lipgloss.NewStyle().Width(rightW).MaxWidth(rightW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(trail, rightW, bodyH))
+		rg := m.focusedRegion()
+		main = lipgloss.JoinHorizontal(lipgloss.Top, main, " "+sep(rg != nil && rg.place == Trailing)+" ", right)
+	}
 	if left != "" {
 		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
-		sep := Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
-		if m.navFocus {
-			sep = Styles.Marker.Render(strings.Repeat("│\n", bodyH-1) + "│")
-		}
-		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep+" ", main)
+		rg := m.focusedRegion()
+		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(m.focus == focusNav || rg != nil && rg.place == Leading)+" ", main)
 	}
 	return main + "\n" + m.footer()
 }
@@ -78,11 +96,12 @@ func (m *model) render() string {
 // of the page actions that have a key (the toolbar).
 func (m *model) header(width int) string {
 	title := "Halyard"
-	if m.shell != nil && m.shell.Title != "" && !m.sideShown() {
+	leading := len(m.shownRegions(Leading)) > 0
+	if m.shell != nil && m.shell.Title != "" && !leading {
 		title = m.shell.Title
 	}
 	h := Styles.Title.Render(title)
-	if m.sideShown() {
+	if leading {
 		h = ""
 	}
 	if pv := m.top(); pv != nil {
@@ -230,15 +249,12 @@ func (m *model) footer() string {
 		}
 		status = " · " + status
 	}
-	focused := pv
-	if m.navFocus && m.sideShown() {
-		focused = m.side
-	}
+	focused := m.focusedPV()
 	var hints string
 	switch {
 	case focused != nil && len(focused.marked) > 0:
 		hints = fmt.Sprintf("%d selected · space mark · a bulk actions · esc clear", len(focused.marked))
-	case m.navFocus:
+	case m.focus == focusNav:
 		hints = "enter open · tab page · ? help · q quit"
 	default:
 		hints = "enter open · a actions · e edit · p page"
@@ -248,7 +264,33 @@ func (m *model) footer() string {
 		if focused != nil && focused.queryAction() != nil {
 			hints += " · / filter"
 		}
-		hints += " · esc back · tab side · ? help · q quit"
+		switch rg := m.focusedRegion(); {
+		case rg != nil && len(rg.paths) > 0:
+			hints += " · esc close"
+		case rg != nil:
+			hints += " · esc main"
+		default:
+			hints += " · esc back"
+		}
+		hints += " · tab pane · ? help · q quit"
 	}
 	return lipgloss.NewStyle().MaxWidth(m.width).Render(state + status + Styles.Dim.Render("  "+hints))
+}
+
+// renderRegions draws regions rs one above the other in width by height
+// cells, with a rule between them.
+func (m *model) renderRegions(rs []*region, width, height int) string {
+	n := len(rs)
+	gaps := n - 1
+	each := max(1, (height-gaps)/n)
+	var parts []string
+	for i, rg := range rs {
+		h := each
+		if i == n-1 {
+			h = max(1, height-gaps-each*(n-1))
+		}
+		body := m.renderPage(rg.pv, width, h)
+		parts = append(parts, lipgloss.NewStyle().MaxWidth(width).Height(h).MaxHeight(h).Render(body))
+	}
+	return strings.Join(parts, "\n"+Styles.Dim.Render(strings.Repeat("─", width))+"\n")
 }

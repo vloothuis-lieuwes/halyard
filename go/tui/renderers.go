@@ -47,17 +47,19 @@ type Renderers struct {
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
 	lenses    map[string]lensReg
+	regions   map[string]regionReg
 	log       *slog.Logger
 }
 
 // NewRenderers returns renderers for the baseline.
 func NewRenderers() *Renderers {
 	r := &Renderers{
-		blocks: map[string]blockView{},
-		markup: map[string]func(MarkupItem) string{},
-		links:  map[string]func(LinkItem) string{},
-		lenses: map[string]lensReg{},
-		log:    slog.New(slog.DiscardHandler),
+		blocks:  map[string]blockView{},
+		markup:  map[string]func(MarkupItem) string{},
+		links:   map[string]func(LinkItem) string{},
+		lenses:  map[string]lensReg{},
+		regions: map[string]regionReg{},
+		log:     slog.New(slog.DiscardHandler),
 	}
 	r.cat = manifest.MustCatalog()
 	Block(r, baseline.TypeEntryV1, baseline.DecodeEntryV1, viewEntry)
@@ -81,7 +83,7 @@ func (r *Renderers) mustKnow(k manifest.Kind, name string) string {
 	if !ok || kind != k {
 		panic(fmt.Sprintf("tui: %s %s is not in a registered vocabulary", k, name))
 	}
-	return manifest.Canonical(name)
+	return name
 }
 
 // Block draws blocks of type typ with view. decode is the generated decoder
@@ -107,26 +109,55 @@ func Link(r *Renderers, kind string, view func(LinkItem) string) {
 	r.links[r.mustKnow(manifest.KindLink, kind)] = view
 }
 
+// Placement is where a region type draws (spec 10.2).
+type Placement string
+
+// Placements of a region type: left of the main screen, or right of it.
+const (
+	Leading  Placement = "leading"
+	Trailing Placement = "trailing"
+)
+
+type regionReg struct {
+	place Placement
+	rule  string
+}
+
+// Region draws regions of type name at place. rule is the type's
+// navigation rule, [halyard.RegionPush] or [halyard.RegionReset]. Only
+// registered region types are listed in caps; none is registered by
+// default. It panics on an unknown place or rule.
+func Region(r *Renderers, name string, place Placement, rule string) {
+	if place != Leading && place != Trailing || rule != halyard.RegionPush && rule != halyard.RegionReset {
+		panic(fmt.Sprintf("tui: region %s: bad placement or rule", name))
+	}
+	r.regions[r.mustKnow(manifest.KindRegion, name)] = regionReg{place: place, rule: rule}
+}
+
 // Remove stops drawing type name, so it is no longer claimed. The server
 // then sends its baseline fallback. Baseline types cannot be removed.
 func (r *Renderers) Remove(name string) {
-	n := manifest.Canonical(name)
+	n := name
 	delete(r.blocks, n)
 	delete(r.markup, n)
 	delete(r.links, n)
 	delete(r.lenses, n)
+	delete(r.regions, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Caps returns the registered types and lenses, plus [halyard.EditCap]
-// (the session applies edit frames), and the core features the app
-// supports: side pages, bulk actions and uploads.
+// Caps returns the registered types, lenses and region types, plus
+// [halyard.EditCap] (the session applies edit frames), and the core
+// features the app supports: bulk actions and uploads.
 func (r *Renderers) Caps() manifest.Caps {
-	names := []string{halyard.EditCap, halyard.SideCap, halyard.ManyCap, halyard.UploadCap}
+	names := []string{halyard.EditCap, halyard.ManyCap, halyard.UploadCap}
 	for n := range r.lenses {
+		names = append(names, n)
+	}
+	for n := range r.regions {
 		names = append(names, n)
 	}
 	for n := range r.blocks {
@@ -157,7 +188,7 @@ func (r *Renderers) Catalog() *manifest.Catalog { return r.cat }
 // block draws b. A panic in a renderer is recovered and the block shows as
 // unsupported.
 func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out string) {
-	view, ok := r.blocks[manifest.Canonical(b.Type)]
+	view, ok := r.blocks[b.Type]
 	if ok {
 		func() {
 			defer func() {
@@ -177,10 +208,10 @@ func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out strin
 }
 
 func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
-	if view, ok := r.markup[manifest.Canonical(m.Kind)]; ok {
+	if view, ok := r.markup[m.Kind]; ok {
 		return view(MarkupItem{Markup: m, Width: width, Depth: depth})
 	}
-	if manifest.SameType(m.Kind, baseline.TypeSectionV1) {
+	if m.Kind == baseline.TypeSectionV1 {
 		return Styles.Section.Render(m.Name())
 	}
 	r.log.Warn("unsupported markup", "kind", Line(m.Kind))
@@ -188,10 +219,10 @@ func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
 }
 
 func (r *Renderers) link(l *halyard.Link, from, to string, width int) string {
-	if view, ok := r.links[manifest.Canonical(l.Kind)]; ok {
+	if view, ok := r.links[l.Kind]; ok {
 		return view(LinkItem{Link: l, From: from, To: to, Width: width})
 	}
-	if manifest.SameType(l.Kind, baseline.TypeRelatedV1) {
+	if l.Kind == baseline.TypeRelatedV1 {
 		return Styles.Dim.Render(l.Name()+": ") + from + " → " + to
 	}
 	r.log.Warn("unsupported link", "kind", Line(l.Kind))

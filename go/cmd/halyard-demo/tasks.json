@@ -1,24 +1,192 @@
 {
   "halyardManifest": 1,
   "vocabulary": "tasks",
-  "doc": "Tasks and notes for the Halyard demo.",
+  "doc": "Tasks, notes, posters and headlines for the Halyard demo.",
+  "structs": {
+    "shot": {
+      "doc": "One more picture of a poster.",
+      "members": {
+        "palette": {
+          "type": "enum",
+          "values": [
+            "dusk",
+            "ocean",
+            "forest",
+            "ember",
+            "mono"
+          ],
+          "default": "dusk",
+          "doc": "The colours of the picture."
+        },
+        "symbol": {
+          "type": "enum",
+          "values": [
+            "sparkles",
+            "mountain.2.fill",
+            "moon.stars.fill",
+            "leaf.fill",
+            "flame.fill",
+            "wind",
+            "sailboat.fill",
+            "camera.macro"
+          ],
+          "default": "sparkles",
+          "doc": "The SF Symbol in the picture."
+        },
+        "caption": {
+          "type": "string",
+          "default": "",
+          "doc": "A line about the picture."
+        }
+      }
+    }
+  },
   "blocks": {
     "task@1": {
       "doc": "A task.",
       "props": {
-        "status": {"type": "enum", "values": ["todo", "doing", "done"], "default": "todo", "doc": "Where the task is."},
-        "priority": {"type": "enum", "values": ["low", "normal", "high"], "default": "normal", "doc": "How urgent it is."},
-        "due": {"type": "string", "default": "", "doc": "Due day, YYYY-MM-DD. Empty: none."},
-        "fields": {"type": "list<halyard.field>", "default": [], "doc": "Labelled values, such as the owner."}
+        "status": {
+          "type": "enum",
+          "values": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "default": "todo",
+          "doc": "Where the task is."
+        },
+        "priority": {
+          "type": "enum",
+          "values": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "default": "normal",
+          "doc": "How urgent it is."
+        },
+        "due": {
+          "type": "string",
+          "default": "",
+          "doc": "Due day, YYYY-MM-DD. Empty: none."
+        },
+        "fields": {
+          "type": "list<halyard.field>",
+          "default": [],
+          "doc": "Labelled values, such as the owner."
+        }
       }
     },
     "note@1": {
       "doc": "A note on a task.",
       "props": {
-        "text": {"type": "string", "role": "core", "doc": "The note."},
-        "author": {"type": "string", "default": "", "doc": "Who wrote it."},
-        "pinned": {"type": "boolean", "default": false, "doc": "Shown first."}
+        "text": {
+          "type": "string",
+          "role": "core",
+          "doc": "The note."
+        },
+        "author": {
+          "type": "string",
+          "default": "",
+          "doc": "Who wrote it."
+        },
+        "pinned": {
+          "type": "boolean",
+          "default": false,
+          "doc": "Shown first."
+        }
       }
+    },
+    "poster@1": {
+      "doc": "A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.",
+      "props": {
+        "subtitle": {
+          "type": "string",
+          "default": "",
+          "doc": "A line under the title."
+        },
+        "palette": {
+          "type": "enum",
+          "values": [
+            "dusk",
+            "ocean",
+            "forest",
+            "ember",
+            "mono"
+          ],
+          "default": "dusk",
+          "doc": "The colours of the picture."
+        },
+        "symbol": {
+          "type": "enum",
+          "values": [
+            "sparkles",
+            "mountain.2.fill",
+            "moon.stars.fill",
+            "leaf.fill",
+            "flame.fill",
+            "wind",
+            "sailboat.fill",
+            "camera.macro"
+          ],
+          "default": "sparkles",
+          "doc": "The SF Symbol in the picture."
+        },
+        "size": {
+          "type": "enum",
+          "values": [
+            "card",
+            "hero"
+          ],
+          "default": "card",
+          "doc": "card: a thumbnail with the title below. hero: a large picture with the title on top."
+        },
+        "shots": {
+          "type": "list<shot>",
+          "default": [],
+          "doc": "More pictures of the same series, shown full screen from a hero poster."
+        }
+      }
+    },
+    "headline@1": {
+      "doc": "A title for display. The title is the block's label.",
+      "props": {
+        "kicker": {
+          "type": "string",
+          "default": "",
+          "doc": "A short line above the title."
+        },
+        "palette": {
+          "type": "enum",
+          "values": [
+            "dusk",
+            "ocean",
+            "forest",
+            "ember",
+            "mono"
+          ],
+          "default": "dusk",
+          "doc": "The colours of the title."
+        },
+        "size": {
+          "type": "enum",
+          "values": [
+            "line",
+            "display"
+          ],
+          "default": "line",
+          "doc": "line: a plain title in a list. display: large display type with a slow colour shift."
+        }
+      }
+    }
+  },
+  "decorations": {
+    "parallax@1": {
+      "doc": "The picture shifts slightly while the page scrolls.",
+      "appliesTo": [
+        "tasks.poster@1"
+      ],
+      "props": {}
     }
   }
 }

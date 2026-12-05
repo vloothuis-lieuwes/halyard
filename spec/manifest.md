@@ -37,7 +37,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   }}},
   "links": {"depends@1": {"doc": "The source waits for the target."}},
   "lenses": {"board@1": {"doc": "Columns of cards.", "props": {},
-    "blocks": ["card@1"], "markup": ["lane@1"], "links": ["depends@1"]}},
+    "blocks": ["demo.card@1"], "markup": ["demo.lane@1"], "links": ["demo.depends@1"]}},
   "decorations": {"surface@1": {"doc": "A background, border and inset.",
     "appliesTo": ["block", "markup"], "props": {
       "variant": {"type": "enum", "values": ["plain", "card", "well"], "default": "plain", "doc": "The kind of surface."}
@@ -56,7 +56,8 @@ is the source tree of the baseline vocabulary (core section 17), and
 | Member | Required | Meaning |
 |---|---|---|
 | `halyardManifest` | yes | The manifest format version. Always `1`. |
-| `vocabulary` | yes | The vocabulary name. Matches `[a-z][a-z0-9-]*`. |
+| `vocabulary` | yes | The vocabulary name. Matches `[a-z][a-z0-9-]*`. `halyard` names the baseline only. Names that start with `halyard-` are reserved for first-party vocabularies. |
+| `requires` | no | The other vocabularies this one refers to: a list of vocabulary names, without duplicates (2.7). |
 | `doc` | no | Text for people. |
 | `structs` | no | Struct name to struct. |
 | `blocks` | no | Type name to block type. |
@@ -65,14 +66,20 @@ is the source tree of the baseline vocabulary (core section 17), and
 | `lenses` | no | Type name to lens. |
 | `decorations` | no | Type name to decoration (core section 20). |
 | `actions` | no | Type name to action kind (core 6.1.3). |
+| `regions` | no | Type name to region type (core 10.2). |
 
 ### 2.2 Types
 
-The keys of `blocks`, `markup`, `links`, `lenses`, `decorations` and
-`actions` are type names in canonical form, such as `card@1` (core 2.1). A
-name MUST appear once in a manifest, across all six maps. The name part of
-a type name MUST NOT be a core action kind (`open`, `submit`, `dismiss`)
-or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
+The keys of `blocks`, `markup`, `links`, `lenses`, `decorations`,
+`actions` and `regions` are short type names: a name part and a major,
+such as `card@1`. The type's full name puts the manifest's `vocabulary`
+in front: in a manifest with `"vocabulary": "demo"`, the key `card@1`
+defines `demo.card@1` (core 2.1). A short name MUST appear once in a
+manifest, across all seven maps.
+
+Every other reference to a type is a full type name, also within the same
+manifest: a target in `appliesTo`, a lens's `blocks`, `markup` and
+`links`, and a fallback's `to`. A short name there is an error.
 
 | Member | Meaning |
 |---|---|
@@ -81,7 +88,7 @@ or a reserved cap name (`edit`, `nav`, `side`, `many`, `upload`).
 | `reserved` | Member names that were removed. They MUST NOT be used again. |
 | `blocks`, `markup`, `links` | Lenses only. The type names the lens draws. Advisory: a client sets caps per type, and every lens draws the baseline too. |
 | `appliesTo` | Decorations only. The items the decoration applies to (2.2.1). |
-| `fallback` | Block types, markup kinds and link kinds only. How the type becomes an older type (section 6). |
+| `fallback` | Block types, markup kinds, link kinds and region types only. How the type becomes an older type (section 6). |
 
 A lens's `props` are the page's `props` (core section 2). A decoration's
 `props` are the `props` of each entry in `decor` (core section 20.1). An
@@ -89,18 +96,26 @@ action kind's `props` are the `props` of each action of that kind (core
 6.1.3). The `doc` of an action kind MUST say what the kind does and what
 data, if any, leaves the client.
 
+A region type's `props` are the `props` of each region entry of that type
+(core 10.2.1). Its `doc` MUST say what the region is for and where it goes
+on a wide screen, what it becomes on a small screen, how it draws its
+region stack, and whether navigation from it pushes onto the screen stack
+or resets it (core 10.2.5).
+
 #### 2.2.1 appliesTo
 
 `appliesTo` is a list of targets. A target is `block` (every block), `markup`
-(every markup entry), or a type name in canonical form, such as `lane@1`.
+(every markup entry), or a full type name, such as `demo.lane@1`.
 The decoration applies to an item when a target matches it. When
 `appliesTo` is absent, the decoration applies to every block and every
 markup entry. A decoration never applies to a link, a lens or another
 decoration.
 
 The list MUST NOT be empty and MUST NOT list a target twice. A type name in
-it MAY belong to another vocabulary. When it belongs to a manifest of the
-same set (section 3), it MUST be a block type or a markup kind.
+it MAY belong to any vocabulary, also one that is not in `requires`: a
+decoration can target types of optional vocabularies. A target that no
+manifest of the set defines matches nothing. When it belongs to a manifest
+of the set (section 3), it MUST be a block type or a markup kind.
 
 ### 2.3 Structs
 
@@ -115,6 +130,7 @@ A struct is a named record type that members can use. Its key matches
 
 A struct is frozen once released: a change that breaks its readers needs a
 new struct name (section 5).
+A struct name never contains `@` or `.`.
 
 ### 2.4 Members
 
@@ -154,31 +170,48 @@ Rules:
 | `enum` | a string listed in `values` |
 | `list<T>` | an array whose elements are of type `T` |
 | `<struct>` | an object, decoded against the struct named in this manifest |
-| `halyard.<struct>` | an object, decoded against a struct of the baseline |
+| `<vocab>.<struct>` | an object, decoded against a struct of vocabulary `<vocab>`, which is `halyard` or in `requires` (2.7) |
 
 `T` in `list<T>` is any type except a list: `list<list<...>>` is not
 allowed. A struct MUST NOT contain itself, directly or through other
-structs or lists. In the baseline vocabulary, `halyard.<struct>` names a
-struct of the same manifest, so it counts.
+structs or lists, also across manifests. `<vocab>.<struct>` with the
+manifest's own vocabulary names a struct of the same manifest.
 
 ### 2.6 Validity
 
 A manifest is valid when it follows 2.1 to 2.5 and:
 
 - every type name, struct name and member name matches its grammar;
-- every struct a member names exists;
+- every struct a member names in the same manifest exists;
 - no name in `reserved` is also a member of the same type or struct, and
-  `reserved` has no duplicates.
+  `reserved` has no duplicates;
+- every reference to another vocabulary, other than in `appliesTo`, names
+  `halyard` or a vocabulary in `requires`.
+
+### 2.7 requires
+
+`requires` lists the vocabularies whose types or structs the manifest
+refers to. `halyard` is always implied and MUST NOT be listed, nor the
+manifest's own vocabulary. `requires` has no version: the majors of type
+names already say what breaks.
 
 ## 3. Catalog
 
-A server uses a set of manifests: the baseline first, then the others. The
-set is valid when every manifest is valid and no type name appears twice in
-the set, in any kind. Two manifests MUST NOT have the same `vocabulary`.
-Every type name in an `appliesTo` that the set defines MUST be a block type
-or a markup kind.
+A server uses a set of manifests: the baseline first, then the others in
+code-point order of their `vocabulary`. The set is valid when:
 
-The catalog (core 18.1) lists every type of the set. `GET {base}/manifests`
+- every manifest is valid;
+- no two manifests have the same `vocabulary`, and only the baseline is
+  named `halyard`;
+- every vocabulary in a `requires` is in the set, and `requires` forms no
+  cycle;
+- every reference to another vocabulary, other than in `appliesTo`,
+  resolves to a type or struct of the set, of the right kind;
+- every type name in an `appliesTo` that the set defines is a block type
+  or a markup kind.
+
+Type names are unique across the set because each includes its
+vocabulary. The catalog (core 18.1) lists every type of the set. `GET {base}/manifests`
 answers `{"manifests": [...]}` with every manifest of the set, the baseline
 first.
 
@@ -276,6 +309,7 @@ Docs never break: changes to `doc` are not findings.
 | Add an action kind or a new major version of an action kind | ok |
 | Widen a decoration's `appliesTo`: add a target, or remove `appliesTo` | ok |
 | Add, change or remove `fallback` | ok |
+| Remove a vocabulary from `requires` | ok |
 | Remove an optional member without reserving its name | breaking |
 | Change an optional member's default | breaking |
 | Change an optional member's type, including a list's element type | breaking |
@@ -292,12 +326,13 @@ Docs never break: changes to `doc` are not findings.
 | Remove a struct | breaking |
 | Use a reserved name as a member | breaking |
 | Remove a name from `reserved` | breaking |
-| Change the vocabulary name or the manifest format version | breaking |
+| Add a vocabulary to `requires` | breaking: it changes which sets are valid |
+| Change the vocabulary name or the manifest format version | breaking: a new name renames every type |
 
 A decoration's props, and an action kind's props, follow the same rules as
 any type's members. A
 target that is removed from `appliesTo` does not narrow it when a category
-that is still listed covers it, such as `lane@1` replaced by `markup`.
+that is still listed covers it, such as `demo.lane@1` replaced by `markup`.
 
 Struct members follow the same rules as type members. A struct member
 going optional to core is breaking; core to optional is ok. A change to a
@@ -326,11 +361,11 @@ Clients ignore `fallback`. It never appears on the wire.
 "card@2": {"props": {"status": {"type": "enum", "values": ["open", "late"], "default": "open"},
                      "owners": {"type": "list<owner>", "default": []}},
   "fallback": [
-    {"to": "card@1", "props": {
+    {"to": "demo.card@1", "props": {
       "tone": {"from": "/props/status", "map": {"late": "warning"}, "else": "neutral"},
       "facts": {"each": "/props/owners", "to": {"object": {
         "field": {"value": "owner"}, "label": {"value": "Owner"}, "value": {"from": "/name"}}}}}},
-    {"to": "entry@1", "props": {"text": {"template": "Status: {/props/status}"}}}
+    {"to": "halyard.entry@1", "props": {"text": {"template": "Status: {/props/status}"}}}
   ]}
 ```
 
@@ -345,10 +380,12 @@ Clients ignore `fallback`. It never appears on the wire.
 
 Rules:
 
-- Only block types, markup kinds and link kinds have a `fallback`.
+- Only block types, markup kinds, link kinds and region types have a
+  `fallback`.
 - The list MUST NOT be empty, MUST NOT have more than 8 entries, and MUST
   NOT name a target twice. No entry names the type itself.
-- `to` MUST be a type of the same set (section 3) and of the same kind.
+- `to` MUST be a full type name of the same kind, defined by the same
+  manifest, by the baseline, or by a vocabulary in `requires`.
 - Every key of `props` MUST be a member of the target. Every core member
   of the target MUST be a key of `props`.
 - A set MUST NOT contain a fallback cycle.
@@ -360,7 +397,8 @@ An expression gives one JSON value, or nothing. Its input is
 
 - `label` is the item's effective label: its `label`, or when that is
   absent or empty, the id for a block or markup entry and the name part of
-  the kind for a link (core 3, 4, 5).
+  the kind for a link (core 3, 4, 5). A region entry has no label; its
+  effective label is its `id`, and a fallback cannot change it.
 - `props` is the item's props decoded against its type (section 4).
 
 An expression is an object with exactly one of these members:
@@ -421,8 +459,12 @@ gives the item. Only the first 8 candidates can ever be tried, so a server
 builds no more than those. With at most 8 entries per type and 4 steps,
 finding them visits at most 4680 entries. It stops after 8 entry
 applications per item; a step that two candidates share counts each time. When no candidate succeeds, the
-item becomes the **last resort**: `entry@1`, `section@1` or `related@1`
+item becomes the **last resort**: `halyard.entry@1`, `halyard.section@1` or `halyard.related@1`
 for its kind, with its effective label and no props.
+
+A region entry has no last resort. When no candidate succeeds, the server
+removes it (core 10.2.2). It logs this only when a candidate failed, not
+when the type has no route.
 
 When no candidate succeeds, the server logs the item id, the step where
 it stopped and a reason, never values. With strict checking (4.4) this is an
@@ -435,8 +477,9 @@ targets first, so the client gets the highest version in its caps.
 
 A fallback replaces an item's type or kind, `label` and `props`. It keeps
 every other member: `id`, `class`, `v`, `parent`, `start`, `end`, `at`,
-`axis`, `from` and `to`. A decoration that does not apply to the new type
-is left out (core 20.2). A fallback never adds, removes or moves an item.
+`axis`, `from` and `to`, and a region entry's `path`. A decoration that does not apply to the new type
+is left out (core 20.2). A fallback never adds, removes or moves an item,
+except a region entry with no route (6.4).
 
 Then, for each action whose `target` is a selector (core 6.2), and for
 each of its members `type` (over blocks) and `kind` (over markup) with
@@ -474,7 +517,8 @@ as a provider does.
 ### 6.7 Where it applies
 
 A server applies the fallback to every page a provider returns, before
-strict checking and diffing, and to a page frame in an outcome. It drops
+strict checking and diffing, to the shell's `regions`, and to a page frame
+in an outcome. It drops
 a patch or edit frame of an outcome that holds an item of a type that is
 not renderable, in `blocks`, `markup` or edit `ops`. A stored outcome
 then gets the page after the submit.
@@ -500,14 +544,14 @@ demo/
 ```
 
 1. `vocabulary.json` is required. It holds only `halyardManifest`,
-   `vocabulary` and `doc`.
-2. The directories `structs`, `blocks`, `markup`, `links`, `lenses` and
-   `decorations` are optional. Each file in one is a map entry of the
+   `vocabulary`, `requires` and `doc`.
+2. The directories `structs`, `blocks`, `markup`, `links`, `lenses`,
+   `decorations`, `actions` and `regions` are optional. Each file in one is a map entry of the
    member of that name: the file name without `.json` is the key, and the
    content is the value.
-3. Keys follow the rules of section 2, so a type file is named in
-   canonical form, such as `card@1.json`. `Card@1.json` and `card.json`
-   are errors.
+3. Keys follow the rules of section 2, so a type file is named by its
+   short name, such as `card@1.json`. `Card@1.json`, `card.json` and
+   `demo.card@1.json` are errors.
 4. Any other entry is an error: unknown files and directories, nested
    directories, files without `.json`, symbolic links and other
    non-regular files. A tool skips entries whose name starts with `.`.

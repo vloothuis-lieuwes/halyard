@@ -1,4 +1,4 @@
-import { formatCaps } from "./caps.js";
+import { capsHash, formatCaps, isCapsToken } from "./caps.js";
 import type { Manifest, TypeRef } from "./manifest.js";
 import { readFrames, streamStatus } from "./sse.js";
 import type { Frame, Outcome, Page, Problem, Shell, Submit } from "./types.js";
@@ -13,12 +13,20 @@ export interface ClientOptions {
   /** The fetch to use. Default: the global fetch. */
   fetch?: typeof fetch;
   /**
-   * The types the client renders, sent as caps (spec 18). The baseline is
-   * implied. Add `EDIT_CAP` when frames go through `applyFrame`, as in
-   * `PageSession`, so the server may send edit frames (spec 9.1).
+   * The types the client renders (spec 18). The baseline is implied. Add
+   * `EDIT_CAP` when frames go through `applyFrame`, as in `PageSession`, so
+   * the server may send edit frames (spec 9.1). The client sends their caps
+   * hash and posts the list when the server does not know it (spec 18.2.2).
    */
   caps?: readonly string[];
+  /** A caps token from an earlier run, sent instead of the caps hash. Default: the caps hash. */
+  capsToken?: string;
+  /** Called when the server gives a new caps token, so the caller may store it. */
+  onCapsToken?: (token: string) => void;
 }
+
+/** The Problem code of a caps token the server does not know (spec 18.2.2). */
+export const CAPS_UNKNOWN = "caps-unknown";
 
 /** A non-2xx answer from the server. */
 export class ProblemError extends Error {
@@ -38,20 +46,77 @@ export class HalyardClient {
   private readonly base: string;
   private readonly token: string | (() => string | undefined) | undefined;
   private readonly fetch: typeof fetch;
-  private readonly caps: string;
+  private readonly capsNames: readonly string[];
+  private readonly onCapsToken: ((token: string) => void) | undefined;
+  private capsToken: string;
+  private posting: Promise<void> | null = null;
 
   constructor(opts: ClientOptions) {
     if (!opts.base) throw new Error("halyard client: empty base URL");
     this.base = opts.base.replace(/\/+$/, "");
     this.token = opts.token;
     this.fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
-    this.caps = formatCaps(opts.caps ?? []);
+    const list = formatCaps(opts.caps ?? []);
+    this.capsNames = list ? list.split(",") : [];
+    this.capsToken = this.capsNames.length === 0 ? "" : opts.capsToken && isCapsToken(opts.capsToken) ? opts.capsToken : capsHash(this.capsNames);
+    this.onCapsToken = opts.onCapsToken;
+  }
+
+  /** The caps token the client sends: empty when it renders the baseline only. */
+  get caps(): string {
+    return this.capsToken;
   }
 
   private query(params: Record<string, string>): URLSearchParams {
     const q = new URLSearchParams(params);
-    if (this.caps) q.set("caps", this.caps);
+    if (this.capsToken) q.set("caps", this.capsToken);
     return q;
+  }
+
+  /**
+   * Posts the caps list and keeps the token the server answers (spec
+   * 18.2.2). Concurrent callers share one POST.
+   */
+  private postCaps(signal?: AbortSignal): Promise<void> {
+    this.posting ??= (async () => {
+      try {
+        const res = await this.fetch(`${this.base}/caps`, {
+          method: "POST",
+          headers: this.headers("application/json", true),
+          body: JSON.stringify({ caps: this.capsNames }),
+          signal: signal ?? null,
+        });
+        if (!res.ok) return await this.fail(res);
+        const t = ((await res.json()) as { caps?: unknown }).caps;
+        if (typeof t !== "string" || !isCapsToken(t)) throw new Error("halyard client: caps answer has no token");
+        this.capsToken = t;
+        this.onCapsToken?.(t);
+      } finally {
+        this.posting = null;
+      }
+    })();
+    return this.posting;
+  }
+
+  /**
+   * Sends the request make builds. On 409 with `caps-unknown` it posts the
+   * caps and sends the request once more with the new token (spec 18.2.2).
+   * Any other answer is returned as is.
+   */
+  private async send(make: () => [string, RequestInit], signal?: AbortSignal): Promise<Response> {
+    const [url, init] = make();
+    const res = await this.fetch(url, init);
+    if (res.status !== 409 || this.capsNames.length === 0) return res;
+    let problem: Problem;
+    try {
+      problem = (await res.json()) as Problem;
+    } catch {
+      throw new ProblemError(409, { code: "unavailable", detail: res.statusText });
+    }
+    if (problem?.code !== CAPS_UNKNOWN) throw new ProblemError(409, problem);
+    await this.postCaps(signal);
+    const [url2, init2] = make();
+    return this.fetch(url2, init2);
   }
 
   private headers(accept: string, json = false): Record<string, string> {
@@ -72,16 +137,19 @@ export class HalyardClient {
     throw new ProblemError(res.status, problem);
   }
 
-  private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.fetch(this.base + path, init);
+  private async json<T>(path: string | (() => string), init: RequestInit = {}): Promise<T> {
+    const url = (): string => this.base + (typeof path === "string" ? path : path());
+    const res = await this.send(() => [url(), init], init.signal ?? undefined);
     if (!res.ok) return this.fail(res);
     return (await res.json()) as T;
   }
 
-  /** Fetches the shell. The caps decide whether it carries `side` (spec 10.2). */
+  /** Fetches the shell. The caps decide which `regions` it carries (spec 10.2.2). */
   shell(signal?: AbortSignal): Promise<Shell> {
-    const q = this.query({}).toString();
-    return this.json(q ? `/shell?${q}` : "/shell", { headers: this.headers("application/json"), signal: signal ?? null });
+    return this.json(() => {
+      const q = this.query({}).toString();
+      return q ? `/shell?${q}` : "/shell";
+    }, { headers: this.headers("application/json"), signal: signal ?? null });
   }
 
   /**
@@ -117,13 +185,12 @@ export class HalyardClient {
 
   /** Fetches a page. Throws {@link ProblemError} on 404. */
   page(path: string, signal?: AbortSignal): Promise<Page> {
-    const q = this.query({ path });
-    return this.json(`/page?${q}`, { headers: this.headers("application/json"), signal: signal ?? null });
+    return this.json(() => `/page?${this.query({ path })}`, { headers: this.headers("application/json"), signal: signal ?? null });
   }
 
   /** Sends a submit. A refusal is an Outcome, not an error. */
   submit(s: Submit, signal?: AbortSignal): Promise<Outcome> {
-    return this.json(`/submit?${this.query({})}`, {
+    return this.json(() => `/submit?${this.query({})}`, {
       method: "POST",
       headers: this.headers("application/json", true),
       body: JSON.stringify(s),
@@ -144,12 +211,11 @@ export class HalyardClient {
     signal?: AbortSignal,
     onOpen?: () => void,
   ): Promise<"static" | void> {
-    const q = this.query({ path, position });
     try {
-      const res = await this.fetch(`${this.base}/stream?${q}`, {
-        headers: this.headers("text/event-stream"),
-        signal: signal ?? null,
-      });
+      const res = await this.send(
+        () => [`${this.base}/stream?${this.query({ path, position })}`, { headers: this.headers("text/event-stream"), signal: signal ?? null }],
+        signal,
+      );
       const answer = streamStatus(res.status);
       if (answer === "static") {
         await res.body?.cancel();

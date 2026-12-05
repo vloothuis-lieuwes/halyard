@@ -21,8 +21,19 @@ export interface Page {
   actions?: Action[];
   classes?: Record<string, Class>;
   warnings?: Problem[];
-  /** The path of the side page (spec 10.2). Sent only when the caps hold `side@1`. */
-  side?: string;
+  /** The regions of this screen (spec 10.2). Absent: the shell's. Empty: none. */
+  regions?: Region[];
+}
+
+/** One region entry (spec 10.2.1): a place beside the screen where the client shows live pages. */
+export interface Region {
+  /** Unique in the list; matches `[a-z][a-z0-9-]*`. Actions name it. */
+  id: string;
+  /** A region type name, sent only when the caps hold it. */
+  type: string;
+  /** The page the region shows when its region stack is empty. */
+  path?: string;
+  props?: Props;
 }
 
 /** One item on a page (spec 3). */
@@ -129,6 +140,10 @@ export interface Action {
   intent?: Intent;
   /** Kind `dismiss`: the path to go back to. Takes placeholders (spec 6.6). */
   until?: string;
+  /** Kind `open`: the id of a region to open `to` in (spec 10.2.3). */
+  region?: string;
+  /** Kind `open`: the client may fetch the filled `to` early (spec 10.3). Absent: no prefetch. */
+  prefetch?: PrefetchLevel;
   /** A bulk action: may be submitted with `subjects` (spec 6.8). Sent only when the caps hold `many@1`. */
   many?: boolean;
   props?: Props;
@@ -176,6 +191,8 @@ export interface Class {
   actions?: string[];
   edit?: string[];
   drop?: string[];
+  /** The group key for bulk selection (spec 6.3, 6.8). */
+  select?: string;
 }
 
 /** A refusal or a warning (spec 8). */
@@ -200,6 +217,8 @@ export interface Submit {
   stack?: Screen[];
   /** The block ids of a bulk submit, instead of `subject` (spec 6.8). */
   subjects?: string[];
+  /** For each subject of a bulk submit, its preconditions (spec 6.8). */
+  subjectPreconditions?: Record<string, Record<string, string>>;
 }
 
 /** The answer to a submit (spec 7.2). */
@@ -263,8 +282,8 @@ export interface Shell {
   title: string;
   home?: string;
   nav: NavItem[];
-  /** The side page of screens whose page names none (spec 10.2). Sent only when the caps hold `side@1`. */
-  side?: string;
+  /** The regions of screens whose page declares none (spec 10.2). */
+  regions?: Region[];
 }
 
 /** One navigation entry. */
@@ -272,6 +291,8 @@ export interface NavItem {
   label: string;
   path: string;
   group?: string;
+  /** The client may fetch `path` early (spec 10.3). Absent: no prefetch. */
+  prefetch?: PrefetchLevel;
 }
 
 /** Returns a deep copy of a JSON value. */
@@ -288,3 +309,6 @@ export function nameOf(x: { id: string; label?: string }): string {
 export function linkName(l: Link): string {
   return l.label || (parseTypeName(l.kind)?.name ?? l.kind);
 }
+
+/** How early a client may fetch a path (spec 10.3). Any other value on the wire means no prefetch. */
+export type PrefetchLevel = "intent" | "visible";

@@ -6,8 +6,10 @@ saves typing: it builds the pages and copies them. It does not implement the
 algorithms it tests. Run: python3 tools/genvectors.py
 """
 import copy
+import hashlib
 import json
 import os
+import re
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "spec", "vectors")
 
@@ -56,12 +58,12 @@ ACTIONS = [
     {"id": "new", "kind": "submit", "label": "New", "scope": {"level": "page"}, "submit": True},
     {"id": "needs-subject", "kind": "open", "label": "Mine", "scope": {"level": "page"}, "to": "/item/{subject}"},
     {"id": "open", "kind": "open", "label": "Open", "scope": {"level": "block"}, "to": "/item/{id}"},
-    {"id": "start", "kind": "submit", "label": "Start", "scope": {"level": "block", "target": {"type": "entry"}}, "submit": True, "touches": ["status"]},
+    {"id": "start", "kind": "submit", "label": "Start", "scope": {"level": "block", "target": {"type": "entry@1"}}, "submit": True, "touches": ["status"]},
     {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-    {"id": "add-here", "kind": "submit", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section"}}, "submit": True},
+    {"id": "add-here", "kind": "submit", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section@1"}}, "submit": True},
     {"id": "clear", "kind": "submit", "label": "Clear", "scope": {"level": "markup", "target": "lane:done"}, "submit": True},
-    {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
-    {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
+    {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry@1"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
+    {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section@1"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
     {"id": "odd", "kind": "open", "label": "Odd", "to": "/odd", "scope": {"level": "block", "target": {"color": "red"}}},
     {"id": "doing-only", "kind": "open", "label": "Doing only", "scope": {"level": "block", "target": {"parent": "lane:doing"}}, "to": "/x/{id}"},
 ]
@@ -97,6 +99,59 @@ def swim():
     ])
 
 
+BASELINE_TYPES = {"entry": "halyard", "section": "halyard", "related": "halyard"}
+CORE_CAPS = {"edit", "nav", "many", "upload"}
+TYPE_MAPS = ("blocks", "markup", "links", "lenses", "decorations", "actions", "regions")
+_TOKEN = re.compile(r"(?<![\w.@])([a-z][a-z0-9-]*)@([0-9]+)(?![\w@])")
+
+
+def _vocabs(case):
+    """Name part to vocabulary for the types a case can name."""
+    v = dict(BASELINE_TYPES)
+    for m in case.get("manifests") or []:
+        if not isinstance(m, dict) or not isinstance(m.get("vocabulary"), str):
+            continue
+        for k in TYPE_MAPS:
+            for key in (m.get(k) or {}):
+                if isinstance(key, str):
+                    v.setdefault(key.split("@")[0], m["vocabulary"])
+    return v
+
+
+def _qualify_text(text, v):
+    def sub(mt):
+        name = mt.group(1)
+        if name in CORE_CAPS:
+            return mt.group(0)
+        return v.get(name, "x") + "." + mt.group(0)
+    return _TOKEN.sub(sub, text)
+
+
+def _qualify(x, v, key=None, in_manifest=False):
+    """Qualifies every type name in x (design note vocabulary-split 2.1)."""
+    if isinstance(x, dict):
+        is_manifest = "halyardManifest" in x
+        out = {}
+        for k, val in x.items():
+            if is_manifest and k in TYPE_MAPS and isinstance(val, dict):
+                out[k] = {tk: _qualify(tv, v, None, True) for tk, tv in val.items()}
+            else:
+                out[k] = _qualify(val, v, k, in_manifest or is_manifest)
+        return out
+    if isinstance(x, list):
+        return [_qualify(i, v, key, in_manifest) for i in x]
+    if isinstance(x, str):
+        return _qualify_text(x, v)
+    return x
+
+
+def qualify_doc(doc):
+    if not isinstance(doc, dict) or "cases" not in doc:
+        return doc
+    out = dict(doc)
+    out["cases"] = [_qualify(c, _vocabs(c)) if not c.get("raw_names") else
+                    {k: val for k, val in c.items() if k != "raw_names"} for c in doc["cases"]]
+    return out
 RAW_DEFAULTS = {"currency": "", "kind": "", "raw": ""}
 
 
@@ -106,6 +161,7 @@ def fd(**kw):
 
 
 def write(name, doc):
+    doc = qualify_doc(doc)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, name + ".json"), "w") as f:
         json.dump(doc, f, indent=2, ensure_ascii=False)
@@ -162,7 +218,7 @@ def validate_vectors():
 def outline_vectors():
     b = board()
     b["links"] = [{"id": "d1", "kind": "related@1", "from": "A", "to": "C"},
-                  {"id": "d2", "kind": "related", "label": "blocks", "from": "C", "to": "A"},
+                  {"id": "d2", "kind": "related@1", "label": "blocks", "from": "C", "to": "A"},
                   {"id": "d3", "kind": "depends@2", "from": "B", "to": "C"},
                   {"id": "d4", "kind": "related@1", "from": "A", "to": "Z"}]
     b["warnings"] = [{"code": "invalid", "detail": "Check this"}]
@@ -176,8 +232,8 @@ def outline_vectors():
     decorated = board()
     decorated["blocks"][0]["decor"] = [{"name": "glow@1", "props": {"tone": "warning"}}, {"name": "sparkle@9"}]
     decorated["markup"][1]["decor"] = [{"name": "edge@1", "props": {"width": 2}}]
-    untitled = page("/u", [{"id": "X", "type": "entry"}, {"id": "Y", "type": "entry@1", "label": ""}],
-                    [{"id": "m", "kind": "section", "start": "X", "end": "Y"}])
+    untitled = page("/u", [{"id": "X", "type": "entry@1"}, {"id": "Y", "type": "entry@1", "label": ""}],
+                    [{"id": "m", "kind": "section@1", "start": "X", "end": "Y"}])
     tolerant = page("/t", [{"id": "T", "type": "entry@1", "label": "Tolerant", "props": {
         "text": 42,
         "fields": [{"label": "Good", "value": "yes"}, {"value": "no label"}, "junk",
@@ -215,7 +271,7 @@ def outline_vectors():
          "expect": "- Tolerant\n  Good: yes\n"},
         {"name": "unsupported types", "op": "outline", "page": unsupported, "expect": (
             "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n"
-            "# sec\n  - ! card@1: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
+            "# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
     ]})
 
 
@@ -618,7 +674,7 @@ def op_page():
         {"field": "flag", "label": "Flag", "value": "false"},
     ]
     p["actions"] = [
-        {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move"},
+        {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section@1"}}, "submit": True, "optimistic": "move"},
         {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
         {"id": "edit", "kind": "submit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
         {"id": "span", "kind": "submit", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
@@ -741,7 +797,7 @@ def decode_vectors():
           ok(dict(CARD_DEFAULTS, owner="ann", spans=[{"start": "s", "end": ""}]), [
               {"path": "/span/start", "code": "missing"}, {"path": "/spans/0/start", "code": "missing"}])),
         d("unknown props are ignored", {"owner": "ann", "title": "Old", "extra": [1]}, ok(dict(CARD_DEFAULTS, owner="ann"))),
-        d("type name without a version", {"owner": "ann"}, ok(dict(CARD_DEFAULTS, owner="ann")), type="card"),
+        d("a name without a vocabulary or version is no type", {"owner": "ann"}, None, type="card"),
         d("unknown type", {}, None, type="card@2"),
         d("wrong kind", {}, None, kind="markup"),
         d("markup kind", {"count": "x"}, ok({"count": -1}, [{"path": "/count", "code": "type"}]), type="lane@1", kind="markup"),
@@ -756,7 +812,7 @@ def decode_vectors():
           ok({"text": "", "fields": [fd(label="D", value="1h", raw="PT1H")]}, [{"path": "/fields/0/kind", "code": "value"}]),
           type="entry@1", manifests=False),
         d("baseline section", {"x": 1}, ok({}), type="section@1", kind="markup", manifests=False),
-        d("baseline link", None, ok({}), type="related", kind="link", manifests=False),
+        d("baseline link", None, ok({}), type="related@1", kind="link", manifests=False),
         d("decoration", {"tone": "loud"}, ok({"tone": "neutral"}, [{"path": "/tone", "code": "value"}]),
           type="glow@1", kind="decoration"),
         d("decoration with the wrong kind", {}, None, type="glow@1", kind="block"),
@@ -779,8 +835,9 @@ def decor_vectors():
     edge = lambda w: {"name": "edge@1", "props": {"width": w}}
     write("decor", {"name": "decor", "description": "Which decorations a client draws on an item (spec 20.3).", "cases": [
         c("defaults fill props", "block", "entry@1", [{"name": "glow@1"}], [glow()]),
-        c("order is kept, outermost first", "block", "card@1", [{"name": "edge@1", "props": {"width": 2}}, {"name": "glow"}],
+        c("order is kept, outermost first", "block", "card@1", [{"name": "edge@1", "props": {"width": 2}}, {"name": "glow@1"}],
           [edge(2), glow()]),
+        c("a bare name is no decoration", "block", "card@1", [{"name": "glow"}], []),
         c("absent decor", "block", "entry@1", None, []),
         c("outside caps is dropped", "block", "entry@1", [{"name": "glow@1"}, {"name": "edge@1", "props": {"width": 1}}],
           [edge(1)], caps="edge@1"),
@@ -788,7 +845,7 @@ def decor_vectors():
         c("unknown is dropped", "block", "entry@1", [{"name": "sparkle@1"}, {"name": "glow@2"}, {"name": "Not A Name"}],
           [], caps="glow@1,sparkle@1,glow@2"),
         c("a type that is not a decoration is dropped", "block", "entry@1", [{"name": "card@1"}], [], caps="card@1"),
-        c("applies to a listed type", "markup", "lane", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
+        c("applies to a listed type", "markup", "lane@1", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
         c("applies to a listed category", "block", "entry@1", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
         c("outside appliesTo is dropped", "markup", "section@1", [{"name": "edge@1", "props": {"width": 3}}, {"name": "glow@1"}],
           [glow()]),
@@ -855,6 +912,14 @@ FB = {
         }, "fallback": [{"to": "section@1", "label": {"template": "{/label} ({/props/count}, {/props/ratio})"}}]},
     },
     "links": {"blocks@2": {"doc": "Blocks.", "props": {}, "fallback": [{"to": "related@1"}]}},
+    "regions": {
+        "pane@1": {"doc": "A pane.", "props": {"label": {"type": "string", "default": "", "doc": "Label."}}},
+        "pane@2": {"doc": "A pane.", "props": {
+            "title": {"type": "string", "role": "core", "doc": "Title."},
+            "wide": {"type": "boolean", "default": False, "doc": "Wide."},
+        }, "fallback": [{"to": "pane@1", "props": {"label": {"from": "/props/title"}}}]},
+        "dock@1": {"doc": "No fallback.", "props": {}},
+    },
     "decorations": {
         "hl@1": {"doc": "Highlight.", "appliesTo": ["task@2"], "props": {}},
         "glow@1": {"doc": "Glow.", "props": {}},
@@ -864,8 +929,11 @@ FB = {
 
 def fallback_vectors():
     def c(name, caps, blocks, expect_blocks=None, markup=None, links=None, actions=None,
-          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False):
+          expect_markup=None, expect_links=None, expect_actions=None, strict=False, error=False,
+          regions=None, expect_regions=None):
         pg = page("/f", blocks, markup)
+        if regions is not None:
+            pg["regions"] = regions
         if links:
             pg["links"] = links
         if actions:
@@ -884,6 +952,8 @@ def fallback_vectors():
             exp["links"] = expect_links
         if expect_actions is not None:
             exp["actions"] = expect_actions
+        if expect_regions is not None:
+            exp["regions"] = expect_regions
         out["expect"] = exp
         return out
 
@@ -955,17 +1025,17 @@ def fallback_vectors():
           [{"id": "T2", "type": "task@2"}], [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}],
           markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
           actions=[sel("a1", {"type": "task@2"}), sel("a2", {"kind": "col@2"}), sel("a3", {"class": "c1"}),
-                   sel("a4", {"type": "task"})],
+                   sel("a4", {"type": "task@1"})],
           expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
           expect_actions=[sel("a1", {"type": "task@1"}), sel("a2", {"kind": "section@1"}), sel("a3", {"class": "c1"}),
-                          sel("a4", {"type": "task", "unmatched": "fallback"})]),
+                          sel("a4", {"type": "task@1", "unmatched": "fallback"})]),
         c("a selector that would widen never matches", "",
           [{"id": "T2", "type": "task@2"}, entry],
           [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
-          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry"}), sel("a3", {"type": "lonely@1"}),
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry@1"}), sel("a3", {"type": "lonely@1"}),
                    sel("a4", {"parent": ""})],
           expect_actions=[sel("a1", {"type": "entry@1", "unmatched": "fallback"}),
-                          sel("a2", {"type": "entry", "unmatched": "fallback"}),
+                          sel("a2", {"type": "entry@1", "unmatched": "fallback"}),
                           sel("a3", {"type": "lonely@1"}), sel("a4", {"parent": ""})]),
         c("both selector members are checked", "",
           [{"id": "T2", "type": "task@2"}, entry],
@@ -974,6 +1044,23 @@ def fallback_vectors():
           actions=[sel("a1", {"type": "task@2", "kind": "col@2"})],
           expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
           expect_actions=[sel("a1", {"type": "entry@1", "kind": "section@1", "unmatched": "fallback"})]),
+        c("region types fall back, and a region with no route is removed", "pane@1",
+          [entry], regions=[
+              {"id": "a", "type": "pane@2", "path": "/a", "props": {"title": "Nav", "wide": True}},
+              {"id": "b", "type": "pane@1"},
+              {"id": "c", "type": "dock@1", "path": "/c"},
+              {"id": "d", "type": "mystery@3"}],
+          expect_regions=[{"id": "a", "type": "pane@1", "path": "/a", "props": {"label": "Nav"}},
+                          {"id": "b", "type": "pane@1"}]),
+        c("no renderable region type: none are left", "", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": "Nav"}}], expect_regions=[]),
+        c("a region with no route is not an error under strict checking", "", [entry],
+          regions=[{"id": "c", "type": "dock@1"}], strict=True, expect_regions=[]),
+        c("a region whose fallback fails is removed", "pane@1", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": 7}}, {"id": "b", "type": "pane@1"}],
+          expect_regions=[{"id": "b", "type": "pane@1"}]),
+        c("a region whose fallback fails is an error under strict checking", "pane@1", [entry],
+          regions=[{"id": "a", "type": "pane@2", "props": {"title": 7}}], strict=True, error=True),
         c("a widening selector is an error under strict checking", "",
           [{"id": "T2", "type": "task@2"}, entry], actions=[sel("a1", {"type": "task@2"})], strict=True, error=True),
         c("placeholders that read a changed prop are unmatched", "task@1",
@@ -988,28 +1075,71 @@ def fallback_vectors():
     ]})
 
 
+def caps_hash(names):
+    """The caps hash (design vocabulary-split 2.5): canonical names, sorted,
+    without duplicates, joined by commas, SHA-256 cut to 128 bits, base64url
+    without padding, after "h:"."""
+    import base64
+    text = ",".join(sorted(set(names)))
+    digest = hashlib.sha256(text.encode("utf-8")).digest()[:16]
+    return "h:" + base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+
+
 def caps_vectors():
-    c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect}
-    f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect}
-    many = ",".join("t%d@1" % i for i in range(257))
-    write("caps", {"name": "caps", "description": "Parsing and formatting caps (spec 18.2).", "cases": [
+    c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect, "raw_names": True}
+    f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect, "raw_names": True}
+    h = lambda name, names: {"name": name, "op": "caps_hash", "names": names, "expect": caps_hash(names), "raw_names": True}
+    v = lambda name, caps, expect: {"name": name, "op": "caps_value", "caps": caps, "expect": expect, "raw_names": True}
+    sn = lambda name, profiles, posted, expect: {"name": name, "op": "caps_snap", "profiles": profiles, "posted": posted,
+                                                "expect": expect, "raw_names": True}
+    many = ",".join("v.t%d@1" % i for i in range(257))
+    big = "v." + "b" * 4092 + "@1"
+    ui = ["ui.board@1", "ui.card@1", "ui.table@1"]
+    write("caps", {"name": "caps", "description": "Parsing caps, caps hashes and profiles (spec 18.2).", "cases": [
         c("empty means baseline only", "", []),
-        c("a list of names", "entry@1,card@1,board@1", ["board@1", "card@1", "entry@1"]),
-        c("a name without a version is canonical", "card", ["card@1"]),
-        c("duplicates collapse", "card@1,card,card@2", ["card@1", "card@2"]),
-        c("upper case is refused", "Card@1", None),
-        c("version zero is refused", "card@0", None),
-        c("leading zero is refused", "card@01", None),
-        c("ten-digit version is refused", "card@1234567890", None),
-        c("empty name is refused", "card@1,,entry@1", None),
-        c("trailing comma is refused", "card@1,", None),
-        c("white space is refused", "card@1, entry@1", None),
-        c("bad characters are refused", "card@1;drop", None),
+        c("a list of names", "halyard.entry@1,ui.card@1,ui.board@1", ["halyard.entry@1", "ui.board@1", "ui.card@1"]),
+        c("core caps are bare", "nav@1,edit@1,ui.card@1", ["edit@1", "nav@1", "ui.card@1"]),
+        c("an unknown bare cap is ignored", "later@1,ui.card@1", ["ui.card@1"]),
+        c("a name without a version is refused", "ui.card", None),
+        c("a bare name@major is an unknown core cap", "card@1", []),
+        c("a bare word is refused", "card", None),
+        c("two dots are refused", "a.b.c@1", None),
+        c("an empty vocabulary is refused", ".card@1", None),
+        c("an empty name is refused", "ui.@1", None),
+        c("an empty version is refused", "ui.card@", None),
+        c("two versions are refused", "ui.card@1@2", None),
+        c("duplicates collapse", "ui.card@1,ui.card@1,ui.card@2", ["ui.card@1", "ui.card@2"]),
+        c("upper case is refused", "UI.card@1", None),
+        c("version zero is refused", "ui.card@0", None),
+        c("leading zero is refused", "ui.card@01", None),
+        c("ten-digit version is refused", "ui.card@1234567890", None),
+        c("empty entry is refused", "ui.card@1,,halyard.entry@1", None),
+        c("trailing comma is refused", "ui.card@1,", None),
+        c("white space is refused", "ui.card@1, halyard.entry@1", None),
+        c("bad characters are refused", "ui.card@1;drop", None),
         c("257 names are refused", many, None),
-        c("more than 4096 bytes is refused", "a" + "b" * 4096, None),
-        c("4096 bytes is accepted", "a" + "b" * 4093 + "@1", ["a" + "b" * 4093 + "@1"]),
-        f("format sorts and canonicalizes", ["entry@1", "card", "board@1", "card@1"], "board@1,card@1,entry@1"),
+        c("more than 4096 bytes is refused", "v." + "b" * 4093 + "@1", None),
+        c("4096 bytes is accepted", big, [big]),
+        f("format sorts", ["halyard.entry@1", "ui.card@1", "ui.board@1", "ui.card@1"], "halyard.entry@1,ui.board@1,ui.card@1"),
         f("format of nothing", [], ""),
+        h("hash of nothing", []),
+        h("hash of one name", ["ui.card@1"]),
+        h("hash of a list", ui),
+        {"name": "hash ignores order and duplicates", "op": "caps_hash", "raw_names": True,
+         "names": ["ui.table@1", "ui.card@1", "ui.board@1", "ui.card@1"], "expect": caps_hash(ui)},
+        v("absent is the baseline", "", {"kind": "list", "names": []}),
+        v("a list", "ui.card@1", {"kind": "list", "names": ["ui.card@1"]}),
+        v("a hash token", caps_hash(ui), {"kind": "token", "token": caps_hash(ui)}),
+        v("a server token", "s:Zk3q9a1bX0c", {"kind": "token", "token": "s:Zk3q9a1bX0c"}),
+        v("a token over 64 characters is refused", "s:" + "a" * 63, None),
+        v("a token with a bad character is refused", "s:a/b", None),
+        sn("a known list is its own profile", [ui, ["ui.card@1"]], ui, caps_hash(ui)),
+        sn("the largest subset wins", [ui, ["ui.card@1"], ["ui.card@1", "ui.table@1"]],
+           ["ui.card@1", "ui.table@1", "x.chart@1"], caps_hash(["ui.card@1", "ui.table@1"])),
+        sn("a profile with an unlisted type is never chosen", [ui], ["ui.card@1"], caps_hash([])),
+        sn("the empty profile is always there", [], ["ui.card@1"], caps_hash([])),
+        sn("ties go to the smaller hash", [["ui.card@1"], ["ui.board@1"]], ["ui.board@1", "ui.card@1", "x.y@1"],
+           min(caps_hash(["ui.card@1"]), caps_hash(["ui.board@1"]))),
     ]})
 
 
@@ -1021,7 +1151,7 @@ def set_vectors():
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
         {"id": "M", "type": "mystery@1", "label": "Em", "class": "c", "props": {
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
-        {"id": "E", "type": "entry", "label": "Ee", "class": "c", "props": {
+        {"id": "E", "type": "entry@1", "label": "Ee", "class": "c", "props": {
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
     ], [])
     demo_page["actions"] = [
@@ -1044,7 +1174,7 @@ def set_vectors():
         o("set uses the manifest's field lists", "K", after("K", "facts"), [DEMO]),
         o("set on a type the client does not know waits", "M", None, [DEMO]),
         o("set on a vocabulary type without its manifest waits", "K", None, []),
-        o("set on a baseline type without a version", "E", after("E", "fields"), []),
+        o("set on a baseline type", "E", after("E", "fields"), []),
     ]
 
 
@@ -1062,6 +1192,9 @@ def nav_vectors():
     fa = lambda name, item, expect: {"name": name, "op": "nav_fallback_action", "item": item, "expect": expect}
     st = lambda **kw: dict({"outcome": "stored"}, **kw)
     write("nav", {"name": "nav", "description": "Navigation: the stack, the stack on a submit, and the fallback without nav@1 (spec 10.1).", "cases": [
+        fa("prefetch is removed from a dismiss turned into open", act(kind="dismiss", to="/a", prefetch="intent"),
+           act(kind="open", to="/a")),
+        fa("prefetch stays on open", act(kind="open", to="/a", intent="task", prefetch="visible"), act(kind="open", to="/a", prefetch="visible")),
         n("drill pushes", S("/a"), {"to": "/b"}, S("/a", "/b")),
         n("absent intent is drill", S("/a"), {"to": "/b", "intent": "drill"}, S("/a", "/b")),
         n("unknown intent is drill", S("/a"), {"to": "/b", "intent": "sheet"}, S("/a", "/b")),
@@ -1285,35 +1418,79 @@ def query_vectors():
     ]})
 
 
-def side_vectors():
-    sp = lambda name, side, shell, expect: {
-        "name": name, "op": "side_path",
-        "page": page("/x", [], [], **({} if side is None else {"side": side})),
-        "shell": dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if shell is None else {"side": shell})),
-        "expect": expect}
+def regions_vectors():
+    sh = lambda regions=None: dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if regions is None else {"regions": regions}))
+    R = lambda id, typ="pane@1", path=None, **kw: dict({"id": id, "type": typ}, **({} if path is None else {"path": path}), **kw)
+    ro = lambda name, regions, shell, expect: {
+        "name": name, "op": "regions_of",
+        "page": page("/x", [], [], **({} if regions is None else {"regions": regions})),
+        "shell": sh(shell), "expect": expect}
+    nav, peek, det = R("nav", "pane@1", "/_side"), R("peek"), R("detail", "pane@2", props={"title": "Details"})
+    many = [R("r%d" % i) for i in range(33)]
+    op = lambda to, region=None, **kw: dict({"id": "o", "kind": "open", "label": "O", "scope": {"level": "block"}, "to": to},
+                                            **({} if region is None else {"region": region}), **kw)
+    oc = lambda name, frm, action, stacks, expect: {
+        "name": name, "op": "region_open", "regions": [nav, peek, det], "stacks": stacks, "from": frm,
+        "open": action, "expect": expect}
     S = lambda *ps: [{"path": x} if isinstance(x, str) else {"path": x[0], "intent": x[1]} for x in ps]
-    n = lambda name, stack, nav, expect: {"name": name, "op": "side_navigate", "stack": stack, "nav": nav,
-                                          "home": "/home", "expect": expect}
-    write("side", {"name": "side", "description": "The side page: which path a screen uses, and navigation from the side page (spec 10.2).", "cases": [
-        sp("the page's side wins", "/s/x/_side", "/_side", "/s/x/_side"),
-        sp("the shell's side is the default", None, "/_side", "/_side"),
-        sp("an empty side is absent", "", "/_side", "/_side"),
-        sp("no side anywhere", None, None, None),
-        sp("a page side with two slashes is dropped", "//evil.example/x", "/_side", None),
-        sp("a page side with a scheme is dropped", "https://evil.example/", None, None),
-        sp("a relative shell side is dropped", None, "side", None),
-        sp("a control character is dropped", "/s/\n/x", "/_side", None),
-        n("to replaces the whole stack", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
-        n("intent is ignored", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
-        n("replace intent is ignored too", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
-        n("to the current path still resets", S("/a", "/b"), {"to": "/b"}, S("/b")),
-        n("dismiss has no effect", S("/a", "/b"), {"dismiss": True}, S("/a", "/b")),
-        n("dismiss until has no effect", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b")),
-        n("dismiss with to only opens to", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c")),
-        n("an empty stack gets to", [], {"to": "/c"}, S("/c")),
-        n("no navigation", S("/a"), {}, S("/a")),
-        n("a bad to is ignored", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
-        n("a tab in to is ignored", S("/a"), {"to": "/\t/evil.example"}, S("/a")),
+    n = lambda name, rule, stack, nav_, expect, close=False: {
+        "name": name, "op": "region_navigate", "rule": rule, "stack": stack, "nav": nav_,
+        "expect": {"stack": expect, "close": close}}
+    k = lambda name, old, new, stacks, expect: {"name": name, "op": "region_keep", "before": old, "after": new,
+                                                "stacks": stacks, "expect": expect}
+    write("regions", {"name": "regions", "description": "Regions: which regions a screen has, opening a page in a region, navigation from a region and what a screen change keeps (spec 10.2).", "cases": [
+        ro("the page's regions win", [nav], [peek], [nav]),
+        ro("the shell's regions are the default", None, [nav, peek], [nav, peek]),
+        ro("an empty list means no regions", [], [nav], []),
+        ro("no regions anywhere", None, None, []),
+        ro("a bad id is dropped", [R("Nav"), R(""), R("1a"), R("a_b"), R("ok-1")], None, [R("ok-1")]),
+        ro("a repeated id is dropped, the first stays", [R("a", "pane@1"), R("a", "pane@2"), R("b")], None,
+           [R("a", "pane@1"), R("b")]),
+        ro("a bad path is dropped", [R("a", path="//evil.example/x"), R("b", path="https://evil.example/"),
+                                     R("c", path="/s/\n/x".replace("\\n", "\n")), R("d", path="side"), R("e", path="/ok")], None,
+           [R("e", path="/ok")]),
+        ro("an empty path is absent", [R("a", path="")], None, [R("a")]),
+        ro("a missing type is dropped", [{"id": "a"}, R("b")], None, [R("b")]),
+        ro("at most 32 entries are used", many, None, many[:32]),
+        oc("from the screen, a region open replaces the region stack", None, op("/e/1", "detail"),
+           {"detail": ["/e/9", "/e/8"]}, {"nav": [], "peek": [], "detail": ["/e/1"]}),
+        oc("from the same region, it pushes", "peek", op("/e/2", "peek"),
+           {"peek": ["/list"]}, {"nav": [], "peek": ["/list", "/e/2"], "detail": []}),
+        oc("from the region's own path, it pushes onto an empty stack", "nav", op("/e/2", "nav"),
+           {}, {"nav": ["/e/2"], "peek": [], "detail": []}),
+        oc("from another region, it replaces", "nav", op("/list", "peek"),
+           {"peek": ["/old", "/e/2"]}, {"nav": [], "peek": ["/list"], "detail": []}),
+        oc("intent is ignored", None, op("/e/1", "detail", intent="task"),
+           {}, {"nav": [], "peek": [], "detail": ["/e/1"]}),
+        oc("an unknown region opens a screen", None, op("/e/1", "nowhere", intent="task"), {}, None),
+        oc("no region opens a screen", "peek", op("/e/1"), {}, None),
+        oc("a bad to is ignored", None, op("//evil.example", "detail"),
+           {"detail": ["/e/9"]}, {"nav": [], "peek": [], "detail": ["/e/9"]}),
+        oc("a control character in to is ignored", None, op("/\t/evil".replace("\\t", "\t"), "detail"),
+           {}, {"nav": [], "peek": [], "detail": []}),
+        n("reset replaces the screen stack", "reset", S("/a", ("/t", "task")), {"to": "/c"}, S("/c")),
+        n("reset ignores intent", "reset", S("/a"), {"to": "/c", "intent": "task"}, S("/c")),
+        n("an unknown rule resets", None, S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/c")),
+        n("push drills", "push", S("/a"), {"to": "/c"}, S("/a", "/c")),
+        n("push keeps a task intent", "push", S("/a"), {"to": "/c", "intent": "task"}, S("/a", ("/c", "task"))),
+        n("push with replace replaces the current screen", "push", S("/a", "/b"), {"to": "/c", "intent": "replace"}, S("/a", "/c")),
+        n("push to the current path pushes nothing", "push", S("/a", "/b"), {"to": "/b"}, S("/a", "/b")),
+        n("dismiss closes the region page", "push", S("/a", "/b"), {"dismiss": True}, S("/a", "/b"), True),
+        n("dismiss until only closes", "reset", S("/a", "/b"), {"dismiss": True, "until": "/a"}, S("/a", "/b"), True),
+        n("dismiss with to closes and opens to", "reset", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c"), True),
+        n("no navigation", "reset", S("/a"), {}, S("/a")),
+        n("until without dismiss has no effect", "push", S("/a"), {"until": "/x"}, S("/a")),
+        n("a bad navigation to is ignored", "reset", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
+        n("a bad to with dismiss ignores the whole navigation", "reset", S("/a"), {"dismiss": True, "to": "/\t/x".replace("\\t", "\t")}, S("/a")),
+        k("the same id, type and path keep their stack", [nav, peek, det],
+          [R("nav", "pane@1", "/_side"), R("peek"), R("detail", "pane@2", props={"title": "Other"})],
+          {"nav": ["/a"], "peek": ["/b", "/c"], "detail": ["/d"]},
+          {"nav": ["/a"], "peek": ["/b", "/c"], "detail": ["/d"]}),
+        k("a new path starts again", [nav], [R("nav", "pane@1", "/s/x/_side")], {"nav": ["/a"]}, {"nav": []}),
+        k("a new type starts again", [peek], [R("peek", "pane@2")], {"peek": ["/a"]}, {"peek": []}),
+        k("a new id starts empty", [peek], [R("look")], {"peek": ["/a"]}, {"look": []}),
+        k("a removed region is gone", [nav, peek], [nav], {"nav": ["/a"], "peek": ["/b"]}, {"nav": ["/a"]}),
+        k("an absent path and an empty path are the same", [R("a")], [R("a", path="")], {"a": ["/x"]}, {"a": ["/x"]}),
     ]})
 
 
@@ -1385,11 +1562,11 @@ def caps_fallback_vectors():
                   {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
         {"id": "new", "kind": "open", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
     ]
-    p = page("/list", [card("A", "Alpha")], [], side="/s/x/_side", actions=acts)
+    regions = [{"id": "nav", "type": "pane@1", "path": "/s/x/_side"}, {"id": "detail", "type": "pane@2", "props": {"title": "D"}}]
+    p = page("/list", [card("A", "Alpha")], [], regions=regions, actions=acts)
     def strip(side=False, many=False, upload=False, nav=False):
         q = copy.deepcopy(p)
-        if not side:
-            del q["side"]
+        q["regions"] = [r for r in q["regions"] if r["type"] == "pane@1"] if side == "pane@1" else (q["regions"] if side else [])
         out = []
         for a in q["actions"]:
             if not many:
@@ -1402,19 +1579,22 @@ def caps_fallback_vectors():
         q["actions"] = out
         return q
     c = lambda name, caps, expect: {"name": name, "op": "caps_fallback", "page": p, "caps": caps, "expect": expect}
-    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "side": "/_side"}
-    plain = {k: v for k, v in shell.items() if k != "side"}
+    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "regions": regions}
+    plain = {k: v for k, v in shell.items() if k != "regions"}
+    one = dict(shell, regions=regions[:1])
     cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
-    write("caps-fallback", {"name": "caps-fallback", "description": "What a server leaves out or removes for the caps of the request: side@1, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
+    write("caps-fallback", {"name": "caps-fallback", "description": "What a server leaves out or removes for the caps of the request: region types, many@1, upload@1 and nav@1 (spec 10.2, 6.8, 6.5.2, 10.1).", "cases": [
         c("baseline only", "", strip()),
-        c("side@1 keeps side", "side@1", strip(side=True)),
+        c("a region type in the caps keeps its regions", "pane@1", strip(side="pane@1")),
+        c("all region types keep every region", "pane@1,pane@2", strip(side=True)),
         c("many@1 keeps many", "many@1", strip(many=True)),
         c("upload@1 keeps file inputs", "upload@1", strip(upload=True)),
         c("nav@1 keeps intents", "nav@1", strip(nav=True)),
-        c("all caps keep everything", "many@1,nav@1,side@1,upload@1", p),
-        cs("the shell without side@1", "", plain),
-        cs("the shell with side@1", "side@1", shell),
-        cs("other caps do not keep side", "nav@1,many@1", plain),
+        c("all caps keep everything", "many@1,nav@1,pane@1,pane@2,upload@1", p),
+        cs("the shell without region types", "", plain),
+        cs("the shell with one region type", "pane@1", one),
+        cs("the shell with every region type", "pane@1,pane@2", shell),
+        cs("other caps keep no regions", "nav@1,many@1", plain),
     ]})
 
 
@@ -1628,6 +1808,84 @@ def scale_vectors():
     write("scale", {"name": "scale", "description": "Large generated inputs, with a check that work grows about linearly. See README.", "cases": cases})
 
 
+def prefetch_vectors():
+    def op(id, to, level="block", prefetch="intent", **kw):
+        scope = {"level": level}
+        for k in ("target", "field", "gesture"):
+            if k in kw:
+                scope[k] = kw.pop(k)
+        a = {"id": id, "kind": "open", "label": id, "scope": scope}
+        if to:
+            a["to"] = to
+        if prefetch is not None:
+            a["prefetch"] = prefetch
+        a.update(kw)
+        return a
+
+    def c(name, expect, actions=None, shell=None, **kw):
+        p = board()
+        p["actions"] = actions or []
+        p.update(kw)
+        out = {"name": name, "op": "prefetch_paths", "page": p, "expect": expect}
+        if shell is not None:
+            out["shell"] = {"halyard": "2.1", "title": "T", "nav": shell}
+        return out
+
+    items = {p: "intent" for p in ("/item/A", "/item/B", "/item/C")}
+    form = [{"name": "q", "label": "Text", "type": "text"}]
+    def lv(*paths):
+        return {p: "intent" for p in paths}
+
+    # 18 marked actions; the ones that cannot count do not use up the 16.
+    many = [op("g", "/g", "gesture", gesture="drag"), op("q", "/q", "page", form=form),
+            op("n", "/n", "page", prefetch=None)]
+    many += [op("a%d" % i, "/a/%d" % i, "page") for i in range(18)]
+
+    write("prefetch", {"name": "prefetch", "description": "Which paths may be prefetched and at which level (spec 10.3).", "cases": [
+        c("a block action gives one path per block", items, [op("open", "/item/{id}")]),
+        c("visible is a level", {p: "visible" for p in items}, [op("open", "/item/{id}", prefetch="visible")]),
+        c("absent means no prefetch", {}, [op("open", "/item/{id}", prefetch=None)]),
+        c("a boolean means no prefetch", {}, [dict(op("open", "/item/{id}"), prefetch=True)]),
+        c("another string means no prefetch", {}, [op("open", "/item/{id}", prefetch="always")]),
+        c("a value of another type means no prefetch", {}, [dict(op("open", "/item/{id}"), prefetch={"level": "intent"}),
+                                                            dict(op("n", "/n", "page"), prefetch=1)]),
+        c("visible wins over intent on a shared path", {p: "visible" for p in items},
+          [op("a", "/item/{id}"), op("b", "/item/{id}", prefetch="visible"), op("c", "/item/{id}")]),
+        c("a submit never counts", {}, [{"id": "s", "kind": "submit", "label": "S", "to": "/s", "prefetch": "visible", "scope": {"level": "page"}}]),
+        c("a dismiss never counts", {}, [{"id": "d", "kind": "dismiss", "label": "D", "to": "/d", "prefetch": "visible", "scope": {"level": "page"}}]),
+        c("a query form never counts", {}, [op("q", "/search", "page", form=form)]),
+        c("an empty form counts as none", lv("/e"), [op("e", "/e", "page", form=[])]),
+        c("gesture actions never count", {}, [op("g", "/g/{id}", "gesture", gesture="drag"),
+                                              op("h", "/h/{id}", "gesture", gesture="drop")]),
+        c("a selector limits the blocks", lv("/item/A", "/item/C"), [op("open", "/item/{id}", target={"class": "c1"})]),
+        c("an unknown selector member matches nothing", {}, [op("open", "/item/{id}", target={"color": "red"})]),
+        c("another action without it does not veto a shared path", items,
+          [op("peek", "/item/{id}", prefetch=None), op("open", "/item/{id}")]),
+        c("markup, field and page actions count", lv("/f/A", "/f/B", "/f/C", "/lane/lane%3Adone", "/new"),
+          [op("lane", "/lane/{id}", "markup", target="lane:done"),
+           op("field", "/f/{id}", "field", field="priority"), op("new", "/new", "page")]),
+        c("an action with a missing placeholder gives nothing", {}, [op("m", "/s/{subject}", "page")]),
+        c("a region action counts", lv("/d"), [op("d", "/d", "page", region="detail")]),
+        c("a path off the server never counts", lv("/ok"),
+          [op("a", "//evil.example/x", "page"), op("b", "https://evil.example/", "page"), op("c", "/ok", "page")]),
+        c("shell entries count by their own member", {"/board": "intent", "/item/A": "visible", "/item/B": "intent", "/item/C": "intent"},
+          [op("open", "/item/{id}")],
+          shell=[{"label": "Board", "path": "/board", "prefetch": "intent"}, {"label": "About", "path": "/about"},
+                 {"label": "Flag", "path": "/flag", "prefetch": True},
+                 {"label": "Bad", "path": "//x", "prefetch": "visible"},
+                 {"label": "Same", "path": "/item/A", "prefetch": "visible"}]),
+        c("a template or path over 2048 bytes never counts", lv("/ok"),
+          [op("t", "/" + "t" * 2048, "page"), op("v", "/v/{subject}/{subject}", "page"),
+           op("ok", "/ok", "page")],
+          shell=[{"label": "Long", "path": "/" + "n" * 2048, "prefetch": "intent"}],
+          subject="x" * 2000),
+        c("a to over 2048 bytes in UTF-8 does not use one of the 16", lv("/ok"),
+          [op("u%d" % i, "/" + "\u00e9" * 1100, "page") for i in range(16)] + [op("ok", "/ok", "page")]),
+        c("only the first 16 actions that can count are read", dict(lv(*["/a/%d" % i for i in range(16)]), **{"/nav": "intent"}),
+          many, shell=[{"label": "Nav", "path": "/nav", "prefetch": "intent"}]),
+    ]})
+
+
 def pair_vectors():
     def b(id, match=None, **kw):
         x = card(id, id)
@@ -1777,7 +2035,7 @@ if __name__ == "__main__":
     sse_vectors()
     stream_vectors()
     nav_vectors()
-    side_vectors()
+    regions_vectors()
     check_vectors()
     caps_fallback_vectors()
     relation_vectors()
@@ -1791,6 +2049,7 @@ if __name__ == "__main__":
     optimistic_vectors()
     order_vectors()
     pair_vectors()
+    prefetch_vectors()
     robust_vectors()
     scale_vectors()
     print("wrote", sorted(os.listdir(OUT)))

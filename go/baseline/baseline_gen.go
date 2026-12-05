@@ -89,9 +89,9 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 
 // Type names of vocabulary halyard.
 const (
-	TypeEntryV1   = "entry@1"
-	TypeSectionV1 = "section@1"
-	TypeRelatedV1 = "related@1"
+	TypeEntryV1   = "halyard.entry@1"
+	TypeSectionV1 = "halyard.section@1"
+	TypeRelatedV1 = "halyard.related@1"
 )
 
 // Names lists every type name of vocabulary halyard, for caps.

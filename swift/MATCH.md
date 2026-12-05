@@ -20,7 +20,7 @@ Superseded by spec 4.5; kept as the spike tried it.
 An optional member `match` on blocks, markup and the page.
 
 ```json
-{"id": "T-4", "type": "task@1", "label": "Try magic move", "match": "task:T-4"}
+{"id": "T-4", "type": "tasks.task@1", "label": "Try magic move", "match": "task:T-4"}
 ```
 
 - `match` is an opaque string of at most 128 bytes. Clients compare it for
@@ -156,7 +156,7 @@ write path below.
   key, compared byte for byte. Keys on screens with other paths therefore do
   not pair. The navigator records which item opened each screen; back and
   swipe back reverse the zoom. A page that is gone or forbidden loses its
-  record, so it does not zoom back. Side pages are not sources. Before
+  record, so it does not zoom back. Region pages are not sources. Before
   iOS 18, and on macOS, the push is the usual one. The zoom grows the row
   into the whole page; it does not move it into the matching item.
 - HalyardUI, within a page: rows inside markup keep their identity across
@@ -175,3 +175,51 @@ write path below.
   goes through the server's submit check (tested: it works on the board and
   is refused on a task page). Its chaos also moves tasks between lanes, so a
   live page shows inserts, moves and removals.
+
+## 8. Showcase demo
+
+Two demo screens show moves on richer content:
+
+- **Gallery.** Cards with a thumbnail and the title below it. Opening one
+  zooms into a poster: a large picture with the title on top.
+- **Stories.** Plain titles. Opening one zooms into a page whose title is
+  set large, in display type, with a slowly shifting colour.
+
+Design:
+
+- The tasks vocabulary gains `poster@1` (`subtitle`, `palette`, `symbol`,
+  `size`) and `headline@1` (`kicker`, `palette`, `size`). `size` is
+  `card` or `hero` for posters and `line` or `display` for headlines, so one
+  type draws both ends of a move. The title is the block's label.
+- The pictures are drawn by the client: a gradient from a named palette and
+  an SF Symbol. `palette` and `symbol` are enums in the manifest. The server
+  sends no image URLs or image data.
+- The example app registers a view for each type; other clients draw them
+  with the generic view, as a label and fields. A client without the types
+  in its caps gets `entry@1` blocks.
+- Each item carries `match: "poster:<id>"` or `"story:<id>"` on the list and
+  on its page, so the zoom pairs them.
+
+Threat model:
+
+| Threat | Mitigation |
+|---|---|
+| Images track the user or load hostile content. | No remote images. The art is a gradient and an SF Symbol chosen from enums the manifest lists; any other value decodes to the default. |
+| Text from the server is shown as markup. | Titles and subtitles are shown with `Text(verbatim:)`. |
+| The colour shift harms users sensitive to motion. | It stops when reduced motion is on, and it changes hue only, slowly, with no flashing. |
+| New write paths. | None: the new pages have no submit actions. |
+
+Design review: decided with Jeroen in chat that the demo should show a card
+to poster move and a title to display-type move. Drawing art on the client
+instead of loading images was chosen to keep the demo free of network
+images; real vocabularies that need photos would add an image type with
+its own threat model.
+
+Small motion on top of the zoom, in the example app only: a card or story row shrinks
+while pressed, and the title and the line above it rise into place after the
+zoom. Both are off with reduced motion. A press runs the block's own open
+action, as a tap on the row does, so there is no new input or write path.
+
+Posters also carry the `parallax@1` decoration: the symbol shifts at most
+18 points while the page scrolls, and not at all with reduced motion. The
+decoration has no props, so the server can only turn it on or off.
