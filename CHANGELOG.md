@@ -18,6 +18,11 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   including a text-authoritative native color picker.
 - Form actions may provide `submitLabel` for the form's submit button,
   independently of the action label; missing or empty uses the action label.
+- A client fetches a screen's page again when the screen becomes current
+  again, unless it kept the page's live stream open while hidden. It shows
+  the old page meanwhile (core 10.1).
+- After a stored outcome, a client fetches each static region page it
+  shows again (core 10.2.5).
 
 - Bulk selection (core 6.8, design `spec/design/selection.md`): a class
   may carry a `select` group key, and one selection holds one key. Only

@@ -1239,6 +1239,15 @@ entries, and reads an unknown intent as `drill`.
   its page and shows the outcome's `warnings`. When navigation only pushes,
   the `frame` still applies to the screen underneath, and `focus` is
   dropped.
+- When a screen becomes current again, for example when the user goes
+  back, the client MUST fetch its page again, unless it held the page's
+  stream open and live the whole time the screen was hidden. A page whose
+  stream answered 204 is fetched again too. So a client may close the
+  streams of screens it does not show. The client SHOULD show the page it
+  has at once and replace it when the fetch answers, rather than show a
+  loading state. It may animate the changes, as the platform suits. The
+  user may act on the old page meanwhile: preconditions (7.1) catch any
+  change the fetch would have shown.
 - When a revealed screen's page answers 404 or 410, or its stream sends
   `gone` with code `not_found`, the client dismisses it as well, also when
   the user goes back. A 403 or another problem is shown in place. When
@@ -1395,6 +1404,10 @@ A region is not part of the screen stack.
   type resets. A `to` that breaks the path rules of 10.1 is ignored.
 - The client applies an outcome's navigation and `focus` only while the
   page the submit came from is still the top of its region stack.
+- After a `stored` outcome of any submit, the client fetches each region
+  page it shows again when that page's stream answered 204, because no
+  stream will show the write. It shows the page it has until the fetch
+  answers, as in 10.1.
 - Before navigation or opening a page in a region drops a form with
   unsaved edits, the client asks the user.
 
