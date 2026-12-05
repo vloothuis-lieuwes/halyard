@@ -10,10 +10,10 @@ import (
 func preconditionPage() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/b", Position: "1", Subject: "board",
 		Blocks: []halyard.Block{
-			{ID: "t1", Type: "entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
-			{ID: "t2", Type: "entry@1"},
+			{ID: "t1", Type: "halyard.entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
+			{ID: "t2", Type: "halyard.entry@1"},
 		},
-		Markup: []halyard.Markup{{ID: "lane", Kind: "section@1", Start: "t1", End: "t2"}},
+		Markup: []halyard.Markup{{ID: "lane", Kind: "halyard.section@1", Start: "t1", End: "t2"}},
 	}
 }
 

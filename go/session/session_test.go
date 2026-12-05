@@ -63,13 +63,13 @@ func board(pos string, owner string) *halyard.Page {
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: pos,
 		Blocks: []halyard.Block{
-			{ID: "a", Type: "entry@1", Label: "A", Class: "c", V: map[string]string{"owner": "1"},
+			{ID: "a", Type: "halyard.entry@1", Label: "A", Class: "c", V: map[string]string{"owner": "1"},
 				Props: halyard.Props{"fields": []any{map[string]any{"field": "owner", "label": "Owner", "value": owner}}}},
-			{ID: "b", Type: "entry@1", Label: "B", Class: "c"},
+			{ID: "b", Type: "halyard.entry@1", Label: "B", Class: "c"},
 		},
 		Markup: []halyard.Markup{
-			{ID: "todo", Kind: "section@1", Start: "a", End: "a"},
-			{ID: "done", Kind: "section@1", Start: "b", End: "b"},
+			{ID: "todo", Kind: "halyard.section@1", Start: "a", End: "a"},
+			{ID: "done", Kind: "halyard.section@1", Start: "b", End: "b"},
 		},
 		Actions: []halyard.Action{
 			{ID: "owner", Label: "Owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},

@@ -22,43 +22,48 @@ defmodule Halyard.FallbackTest do
 
   describe "manifest validation" do
     for {name, entries, want} <- [
-          {"ok", ~s({"to": "old@1", "props": {"x": {"from": "/props/x"}}}), nil},
+          {"ok", ~s({"to": "fb.old@1", "props": {"x": {"from": "/props/x"}}}), nil},
           {"empty", "", "fallback is empty"},
-          {"self", ~s({"to": "new@1"}), "names the type itself"},
-          {"twice", ~s({"to": "entry@1"}, {"to": "entry@1"}), "listed twice"},
-          {"bad name", ~s({"to": "Old"}), "not a type name"},
-          {"two members", ~s({"to": "entry@1", "props": {"text": {"value": "a", "from": "/x"}}}),
+          {"self", ~s({"to": "fb.new@1"}), "names the type itself"},
+          {"twice", ~s({"to": "halyard.entry@1"}, {"to": "halyard.entry@1"}), "listed twice"},
+          {"bad name", ~s({"to": "Old"}), "not a full type name"},
+          {"two members",
+           ~s({"to": "halyard.entry@1", "props": {"text": {"value": "a", "from": "/x"}}}),
            "exactly one"},
-          {"no member", ~s({"to": "entry@1", "props": {"text": {}}}), "exactly one"},
+          {"no member", ~s({"to": "halyard.entry@1", "props": {"text": {}}}), "exactly one"},
           {"else without map",
-           ~s({"to": "entry@1", "props": {"text": {"from": "/x", "else": "a"}}}),
+           ~s({"to": "halyard.entry@1", "props": {"text": {"from": "/x", "else": "a"}}}),
            "else needs map"},
           {"map without from",
-           ~s({"to": "entry@1", "props": {"text": {"value": "a", "map": {}}}}), "belong to from"},
-          {"each without to", ~s({"to": "entry@1", "props": {"fields": {"each": "/x"}}}),
+           ~s({"to": "halyard.entry@1", "props": {"text": {"value": "a", "map": {}}}}),
+           "belong to from"},
+          {"each without to", ~s({"to": "halyard.entry@1", "props": {"fields": {"each": "/x"}}}),
            "each needs to"},
           {"to without each",
-           ~s({"to": "entry@1", "props": {"text": {"value": "a", "to": {"value": 1}}}}),
+           ~s({"to": "halyard.entry@1", "props": {"text": {"value": "a", "to": {"value": 1}}}}),
            "to belongs to each"},
           {"nested each",
-           ~s({"to": "entry@1", "props": {"fields": {"each": "/a", "to": {"object": {"x": {"each": "/b", "to": {"value": 1}}}}}}}),
+           ~s({"to": "halyard.entry@1", "props": {"fields": {"each": "/a", "to": {"object": {"x": {"each": "/b", "to": {"value": 1}}}}}}}),
            "each inside each"},
-          {"bad pointer", ~s({"to": "entry@1", "props": {"text": {"from": "props/x"}}}),
+          {"bad pointer", ~s({"to": "halyard.entry@1", "props": {"text": {"from": "props/x"}}}),
            "bad JSON pointer"},
-          {"bad escape", ~s({"to": "entry@1", "props": {"text": {"from": "/a~2"}}}),
+          {"bad escape", ~s({"to": "halyard.entry@1", "props": {"text": {"from": "/a~2"}}}),
            "bad JSON pointer"},
-          {"open template", ~s({"to": "entry@1", "props": {"text": {"template": "a {/x"}}}),
-           "unclosed"},
-          {"lone brace", ~s({"to": "entry@1", "props": {"text": {"template": "{/x}}"}}}),
+          {"open template",
+           ~s({"to": "halyard.entry@1", "props": {"text": {"template": "a {/x"}}}), "unclosed"},
+          {"lone brace", ~s({"to": "halyard.entry@1", "props": {"text": {"template": "{/x}}"}}}),
            "lone }"},
-          {"template pointer", ~s({"to": "entry@1", "props": {"text": {"template": "{x}"}}}),
+          {"template pointer",
+           ~s({"to": "halyard.entry@1", "props": {"text": {"template": "{x}"}}}),
            "bad JSON pointer"},
-          {"escapes", ~s({"to": "entry@1", "props": {"text": {"template": "{{a}} {/x}"}}}), nil},
-          {"null expression", ~s({"to": "entry@1", "props": {"text": null}}), "null expression"},
+          {"escapes",
+           ~s({"to": "halyard.entry@1", "props": {"text": {"template": "{{a}} {/x}"}}}), nil},
+          {"null expression", ~s({"to": "halyard.entry@1", "props": {"text": null}}),
+           "null expression"},
           {"null entry", "null", "fallback 0: null"},
-          {"unknown member", ~s({"to": "entry@1", "when": 1}), "bad JSON"},
+          {"unknown member", ~s({"to": "halyard.entry@1", "when": 1}), "bad JSON"},
           {"unknown expression member",
-           ~s({"to": "entry@1", "props": {"text": {"value": "a", "if": 1}}}), "bad JSON"}
+           ~s({"to": "halyard.entry@1", "props": {"text": {"value": "a", "if": 1}}}), "bad JSON"}
         ] do
       @entries entries
       @want want
@@ -70,7 +75,7 @@ defmodule Halyard.FallbackTest do
     test "only block types, markup kinds and link kinds have a fallback" do
       {:error, msg} =
         Manifest.parse(
-          ~s({"halyardManifest": 1, "vocabulary": "fb", "lenses": {"l@1": {"fallback": [{"to": "m@1"}]}}})
+          ~s({"halyardManifest": 1, "vocabulary": "fb", "lenses": {"l@1": {"fallback": [{"to": "fb.m@1"}]}}})
         )
 
       assert msg =~ "only a block type"
@@ -79,12 +84,12 @@ defmodule Halyard.FallbackTest do
     test "to_map round-trips fallback" do
       src =
         fb_manifest(
-          ~s({"to": "old@1", "label": {"template": "{/label}!"}, "doc": "d", "props": {"x": {"from": "/props/x", "map": {"a": null}, "else": "z"}}}, {"to": "entry@1", "props": {"text": {"object": {"n": {"value": null}, "e": {"each": "/props/x", "to": {"from": ""}}}}}})
+          ~s({"to": "fb.old@1", "label": {"template": "{/label}!"}, "doc": "d", "props": {"x": {"from": "/props/x", "map": {"a": null}, "else": "z"}}}, {"to": "halyard.entry@1", "props": {"text": {"object": {"n": {"value": null}, "e": {"each": "/props/x", "to": {"from": ""}}}}}})
         )
 
       {:ok, m} = Manifest.parse(src)
       map = Manifest.to_map(m)
-      assert map["blocks"]["new@1"] == JSON.decode!(src)["blocks"]["new@1"]
+      assert map["blocks"]["fb.new@1"] == JSON.decode!(src)["blocks"]["fb.new@1"]
       assert {:ok, ^m} = Manifest.parse(map)
       assert {:ok, ^m} = Manifest.parse(JSON.encode!(m))
     end
@@ -92,13 +97,14 @@ defmodule Halyard.FallbackTest do
 
   describe "catalog checks" do
     for {name, entries, want} <- [
-          {"ok", ~s({"to": "old@1", "props": {"x": {"from": "/props/x"}}}), nil},
-          {"not in set", ~s({"to": "gone@1"}), "not in the set"},
-          {"other kind", ~s({"to": "lane@1"}), "target is a markup"},
+          {"ok", ~s({"to": "fb.old@1", "props": {"x": {"from": "/props/x"}}}), nil},
+          {"not in set", ~s({"to": "fb.gone@1"}), "not in the set"},
+          {"other kind", ~s({"to": "fb.lane@1"}), "target is a markup"},
           {"unknown member",
-           ~s({"to": "old@1", "props": {"x": {"value": "a"}, "z": {"value": 1}}}),
+           ~s({"to": "fb.old@1", "props": {"x": {"value": "a"}, "z": {"value": 1}}}),
            "z is not a member"},
-          {"core not given", ~s({"to": "old@1", "props": {"y": {"value": "a"}}}), "core member x"}
+          {"core not given", ~s({"to": "fb.old@1", "props": {"y": {"value": "a"}}}),
+           "core member x"}
         ] do
       @entries entries
       @want want
@@ -112,7 +118,7 @@ defmodule Halyard.FallbackTest do
     test "a fallback cycle" do
       m =
         Manifest.parse!(~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {
-          "a@1": {"fallback": [{"to": "b@1"}]}, "b@1": {"fallback": [{"to": "a@1"}]}}}))
+          "a@1": {"fallback": [{"to": "fb.b@1"}]}, "b@1": {"fallback": [{"to": "fb.a@1"}]}}}))
 
       assert {:error, msg} = Catalog.new([m])
       assert msg =~ "cycle"
@@ -121,17 +127,17 @@ defmodule Halyard.FallbackTest do
     test "candidates have at most 4 steps" do
       m =
         Manifest.parse!(~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {
-          "c@6": {"fallback": [{"to": "c@5"}]}, "c@5": {"fallback": [{"to": "c@4"}]},
-          "c@4": {"fallback": [{"to": "c@3"}]}, "c@3": {"fallback": [{"to": "c@2"}]},
-          "c@2": {"fallback": [{"to": "entry@1"}]}}}))
+          "c@6": {"fallback": [{"to": "fb.c@5"}]}, "c@5": {"fallback": [{"to": "fb.c@4"}]},
+          "c@4": {"fallback": [{"to": "fb.c@3"}]}, "c@3": {"fallback": [{"to": "fb.c@2"}]},
+          "c@2": {"fallback": [{"to": "halyard.entry@1"}]}}}))
 
       cat = Catalog.new!([m])
-      assert [route] = Catalog.candidates(cat, "c@5", %Caps{})
+      assert [route] = Catalog.candidates(cat, "fb.c@5", %Caps{})
       assert length(route) == 4
-      assert Catalog.candidates(cat, "c@6", %Caps{}) == []
-      assert Catalog.declares?(cat, :block, "c@6", "c@5")
-      refute Catalog.declares?(cat, :block, "c@6", "c@4")
-      refute Catalog.declares?(cat, :markup, "c@6", "c@5")
+      assert Catalog.candidates(cat, "fb.c@6", %Caps{}) == []
+      assert Catalog.declares?(cat, :block, "fb.c@6", "fb.c@5")
+      refute Catalog.declares?(cat, :block, "fb.c@6", "fb.c@4")
+      refute Catalog.declares?(cat, :markup, "fb.c@6", "fb.c@5")
     end
 
     test "a type has at most 8 entries" do
@@ -147,7 +153,8 @@ defmodule Halyard.FallbackTest do
     end
 
     test "the widest set gives at most 8 candidates" do
-      name = fn level, i -> "l#{level}-#{i}@1" end
+      key = fn level, i -> "l#{level}-#{i}@1" end
+      name = fn level, i -> "fb." <> key.(level, i) end
       entries = fn level -> Enum.map(0..7, &%{"to" => name.(level, &1)}) end
 
       blocks =
@@ -155,17 +162,17 @@ defmodule Halyard.FallbackTest do
           level <- 1..3,
           i <- 0..7,
           into: %{"root@1" => %{"fallback" => entries.(1)}},
-          do: {name.(level, i), %{"fallback" => entries.(level + 1)}}
+          do: {key.(level, i), %{"fallback" => entries.(level + 1)}}
         )
-        |> Map.merge(Map.new(0..7, &{name.(4, &1), %{}}))
+        |> Map.merge(Map.new(0..7, &{key.(4, &1), %{}}))
 
       m = Manifest.parse!(%{"halyardManifest" => 1, "vocabulary" => "fb", "blocks" => blocks})
       cat = Catalog.new!([m])
       {:ok, caps} = Caps.new([name.(4, 7)])
-      got = Catalog.candidates(cat, "root@1", caps)
+      got = Catalog.candidates(cat, "fb.root@1", caps)
       assert length(got) in 1..8
       assert length(hd(got)) == 4
-      assert Catalog.candidates(cat, "root@1", %Caps{}) == []
+      assert Catalog.candidates(cat, "fb.root@1", %Caps{}) == []
     end
   end
 
@@ -214,7 +221,7 @@ defmodule Halyard.FallbackTest do
   @code_manifest ~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {
     "card@1": {"props": {"who": {"type": "string", "role": "core"}}},
     "card@2": {"props": {"owner": {"type": "string", "default": "nobody"}},
-      "fallback": [{"to": "card@1", "props": {"who": {"from": "/props/owner"}}}, {"to": "entry@1"}]}
+      "fallback": [{"to": "fb.card@1", "props": {"who": {"from": "/props/owner"}}}, {"to": "halyard.entry@1"}]}
   }})
 
   defp code_catalog, do: Catalog.new!([Manifest.parse!(@code_manifest)])
@@ -242,18 +249,18 @@ defmodule Halyard.FallbackTest do
         {:ok, item.label <> "!", %{"who" => "code"}}
       end
 
-      code = [{"card@2", "card@1", fun}]
+      code = [{"fb.card@2", "fb.card@1", fun}]
       assert Fallback.check(code_catalog(), code) == :ok
 
       {:ok, p} =
-        Fallback.page(code_catalog(), caps(["card@1"]), one_page("card@2"),
+        Fallback.page(code_catalog(), caps(["fb.card@1"]), one_page("fb.card@2"),
           code: code,
           context: :ctx
         )
 
-      assert [%Block{type: "card@1", label: "Alpha!", props: %{"who" => "code"}}] = p.blocks
+      assert [%Block{type: "fb.card@1", label: "Alpha!", props: %{"who" => "code"}}] = p.blocks
       assert_received {:item, :ctx, item}
-      assert %Fallback.Item{id: "A", type: "card@2", label: "Alpha"} = item
+      assert %Fallback.Item{id: "A", type: "fb.card@2", label: "Alpha"} = item
       assert item.props["owner"] == "nobody"
     end
 
@@ -269,12 +276,12 @@ defmodule Halyard.FallbackTest do
         me = self()
 
         {:ok, p} =
-          Fallback.page(code_catalog(), caps(["card@1"]), one_page("card@2"),
-            code: [{"card@2", "card@1", unquote(fun)}],
+          Fallback.page(code_catalog(), caps(["fb.card@1"]), one_page("fb.card@2"),
+            code: [{"fb.card@2", "fb.card@1", unquote(fun)}],
             report: &send(me, {:problem, &1})
           )
 
-        assert [%Block{type: "entry@1"}] = p.blocks
+        assert [%Block{type: "halyard.entry@1"}] = p.blocks
         refute_received {:problem, _}
       end
     end
@@ -283,11 +290,11 @@ defmodule Halyard.FallbackTest do
       ok = fn _, _ -> {:ok, "", %{}} end
 
       for c <- [
-            {"card@1", "entry@1", ok},
-            {"card@2", "related@1", ok},
-            {"card", "card@1", ok},
-            {"card@2", "card@1", nil},
-            {"card@2", "card@1", fn _ -> :ok end},
+            {"fb.card@1", "halyard.entry@1", ok},
+            {"fb.card@2", "halyard.related@1", ok},
+            {"card", "fb.card@1", ok},
+            {"fb.card@2", "fb.card@1", nil},
+            {"fb.card@2", "fb.card@1", fn _ -> :ok end},
             :nope
           ] do
         assert {:error, _} = Fallback.check(code_catalog(), [c]), inspect(c)
@@ -298,45 +305,47 @@ defmodule Halyard.FallbackTest do
   test "the budget of entry applications" do
     src = ~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {
       "need@1": {"props": {"x": {"type": "string", "role": "core"}}},
-      "w@1": {"fallback": [{"to": "w@2"}, {"to": "w@3"}, {"to": "w@4"}, {"to": "w@5"}, {"to": "w@6"}]},
-      "w@2": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-      "w@3": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-      "w@4": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-      "w@5": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-      "w@6": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]}}})
+      "w@1": {"fallback": [{"to": "fb.w@2"}, {"to": "fb.w@3"}, {"to": "fb.w@4"}, {"to": "fb.w@5"}, {"to": "fb.w@6"}]},
+      "w@2": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+      "w@3": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+      "w@4": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+      "w@5": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+      "w@6": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]}}})
 
     me = self()
     cat = Catalog.new!([Manifest.parse!(src)])
 
     {:ok, p} =
-      Fallback.page(cat, caps(["need@1"]), one_page("w@1"), report: &send(me, {:problem, &1}))
+      Fallback.page(cat, caps(["fb.need@1"]), one_page("fb.w@1"),
+        report: &send(me, {:problem, &1})
+      )
 
-    assert [%Block{type: "entry@1"}] = p.blocks
+    assert [%Block{type: "halyard.entry@1"}] = p.blocks
     assert_received {:problem, %Fallback.Problem{id: "A", reason: :budget}}
     refute_received {:problem, _}
   end
 
   test "selectors follow the rewritten type" do
-    sel = %{"type" => "card@2"}
-    page = %{one_page("card@2") | actions: [%Action{id: "a", scope: %Scope{target: sel}}]}
-    {:ok, out} = Fallback.page(code_catalog(), caps(["card@1"]), page)
-    assert [%Action{scope: %Scope{target: %{"type" => "card@1"}}}] = out.actions
-    assert {:ok, ^page} = Fallback.page(code_catalog(), caps(["card@2"]), page)
+    sel = %{"type" => "fb.card@2"}
+    page = %{one_page("fb.card@2") | actions: [%Action{id: "a", scope: %Scope{target: sel}}]}
+    {:ok, out} = Fallback.page(code_catalog(), caps(["fb.card@1"]), page)
+    assert [%Action{scope: %Scope{target: %{"type" => "fb.card@1"}}}] = out.actions
+    assert {:ok, ^page} = Fallback.page(code_catalog(), caps(["fb.card@2"]), page)
   end
 
   test "strict checking fails the last resort" do
     assert {:error, :fallback} =
-             Fallback.page(code_catalog(), %Caps{}, one_page("nope@1"), strict: true)
+             Fallback.page(code_catalog(), %Caps{}, one_page("fb.nope@1"), strict: true)
   end
 
   test "frames" do
     cat = code_catalog()
-    c = caps(["card@1"])
+    c = caps(["fb.card@1"])
 
     patch = %Frame{
       position: "2",
       base: "1",
-      patch: %Halyard.Patch{blocks: [%Block{id: "A", type: "card@2"}]}
+      patch: %Halyard.Patch{blocks: [%Block{id: "A", type: "fb.card@2"}]}
     }
 
     assert Fallback.frame(cat, c, patch) == {:ok, nil}
@@ -345,7 +354,7 @@ defmodule Halyard.FallbackTest do
       position: "2",
       base: "1",
       edit: %Halyard.Edit{
-        ops: [%Halyard.Op{op: "insert", block: %Block{id: "B", type: "card@2"}}]
+        ops: [%Halyard.Op{op: "insert", block: %Block{id: "B", type: "fb.card@2"}}]
       }
     }
 
@@ -354,7 +363,7 @@ defmodule Halyard.FallbackTest do
     raw = %Frame{
       position: "2",
       base: "1",
-      edit: %{"ops" => [%{"op" => "insert", "block" => %{"id" => "B", "type" => "card@2"}}]}
+      edit: %{"ops" => [%{"op" => "insert", "block" => %{"id" => "B", "type" => "fb.card@2"}}]}
     }
 
     assert Fallback.frame(cat, c, raw) == {:ok, nil}
@@ -362,13 +371,13 @@ defmodule Halyard.FallbackTest do
     ok = %Frame{
       position: "2",
       base: "1",
-      patch: %Halyard.Patch{blocks: [%Block{id: "A", type: "card@1"}]}
+      patch: %Halyard.Patch{blocks: [%Block{id: "A", type: "fb.card@1"}]}
     }
 
     assert Fallback.frame(cat, c, ok) == {:ok, ok}
 
-    {:ok, page} = Fallback.frame(cat, c, %Frame{position: "2", page: one_page("card@2")})
-    assert [%Block{type: "card@1"}] = page.page.blocks
+    {:ok, page} = Fallback.frame(cat, c, %Frame{position: "2", page: one_page("fb.card@2")})
+    assert [%Block{type: "fb.card@1"}] = page.page.blocks
   end
 
   describe "Halyard.Plug" do
@@ -386,7 +395,9 @@ defmodule Halyard.FallbackTest do
            path: path,
            title: "P",
            position: "1",
-           blocks: [%Block{id: "A", type: "card@2", label: "Alpha", props: %{"owner" => "Ann"}}]
+           blocks: [
+             %Block{id: "A", type: "fb.card@2", label: "Alpha", props: %{"owner" => "Ann"}}
+           ]
          }}
       end
 
@@ -399,7 +410,7 @@ defmodule Halyard.FallbackTest do
              position: "2",
              base: "1",
              patch: %Halyard.Patch{
-               blocks: [%Block{id: "A", type: "card@2", props: %{"owner" => "Bo"}}]
+               blocks: [%Block{id: "A", type: "fb.card@2", props: %{"owner" => "Bo"}}]
              }
            }
          }}
@@ -409,7 +420,7 @@ defmodule Halyard.FallbackTest do
     @vocab ~s({"halyardManifest": 1, "vocabulary": "fb", "blocks": {
       "card@1": {"props": {"who": {"type": "string", "role": "core"}}},
       "card@2": {"props": {"owner": {"type": "string", "default": "nobody"}},
-        "fallback": [{"to": "card@1", "props": {"who": {"from": "/props/owner"}}}]}
+        "fallback": [{"to": "fb.card@1", "props": {"who": {"from": "/props/owner"}}}]}
     }})
 
     defp plug_opts(extra \\ []) do
@@ -433,35 +444,35 @@ defmodule Halyard.FallbackTest do
     end
 
     test "applies the fallback to pages" do
-      body = call(:get, "/page?path=/p&caps=card@1")
-      assert body =~ ~s("type":"card@1")
+      body = call(:get, "/page?path=/p&caps=fb.card@1")
+      assert body =~ ~s("type":"fb.card@1")
       assert body =~ ~s("who":"Ann")
-      assert call(:get, "/page?path=/p&caps=card@2") =~ ~s("type":"card@2")
+      assert call(:get, "/page?path=/p&caps=fb.card@2") =~ ~s("type":"fb.card@2")
     end
 
     test "drops an unrenderable patch frame" do
-      body = call(:post, "/submit?caps=card@1", ~s({"path": "/p", "action": "x"}))
+      body = call(:post, "/submit?caps=fb.card@1", ~s({"path": "/p", "action": "x"}))
       refute body =~ ~s("patch")
-      assert body =~ ~s("type":"card@1")
+      assert body =~ ~s("type":"fb.card@1")
     end
 
     test "refuses an undeclared code fallback" do
       assert_raise ArgumentError, ~r/not a declared step/, fn ->
-        plug_opts(fallbacks: [{"card@2", "entry@1", fn _, _ -> {:ok, "", %{}} end}])
+        plug_opts(fallbacks: [{"fb.card@2", "halyard.entry@1", fn _, _ -> {:ok, "", %{}} end}])
       end
     end
 
     test "passes the conn to code fallbacks and logs no values" do
       fun = fn %Plug.Conn{}, _item -> {:error, "fb-secret-7c1"} end
-      o = plug_opts(fallbacks: [{"card@2", "card@1", fun}], validate: false)
+      o = plug_opts(fallbacks: [{"fb.card@2", "fb.card@1", fun}], validate: false)
 
       log =
         capture_log(fn ->
-          conn = Halyard.Plug.call(Plug.Test.conn(:get, "/page?path=/p&caps=card@1"), o)
-          assert conn.resp_body =~ ~s("type":"entry@1")
+          conn = Halyard.Plug.call(Plug.Test.conn(:get, "/page?path=/p&caps=fb.card@1"), o)
+          assert conn.resp_body =~ ~s("type":"halyard.entry@1")
         end)
 
-      assert log =~ ~s(fallback id="A" from="card@2" to="card@1" reason=code_failed)
+      assert log =~ ~s(fallback id="A" from="fb.card@2" to="fb.card@1" reason=code_failed)
       refute log =~ "fb-secret-7c1"
       refute log =~ ~s("Ann")
     end

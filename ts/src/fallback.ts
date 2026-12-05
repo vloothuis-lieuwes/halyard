@@ -1,5 +1,6 @@
 import { baselineCatalog, type Catalog, type FallbackEntry, type FallbackExpr, type Kind } from "./manifest.js";
-import { canonical } from "./typename.js";
+import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
+import { namePart } from "./typename.js";
 import { clone, type Action, type Decoration, type Frame, type Page, type Props, type Region, type Shell } from "./types.js";
 
 /** The most steps of a fallback route (spec/manifest.md 6.4). */
@@ -178,10 +179,10 @@ export function templateText(v: unknown): string {
 
 /** The renderable types of caps: the caps names and the baseline (spec/manifest.md 6.4). */
 function renderable(caps: Iterable<string>): (name: string) => boolean {
-  const names = new Set([...caps].map(canonical));
+  const names = new Set([...caps]);
   const base = baselineCatalog();
   return (name) => {
-    const n = canonical(name);
+    const n = name;
     return names.has(n) || base.kind(n) !== null;
   };
 }
@@ -193,7 +194,7 @@ function renderable(caps: Iterable<string>): (name: string) => boolean {
  */
 export function fallbackCandidates(catalog: Catalog, name: string, caps: Iterable<string>): FallbackStep[][] {
   const renders = renderable(caps);
-  const n = canonical(name);
+  const n = name;
   return renders(n) ? [] : candidates(catalog, n, renders, MAX_ROUTE, MAX_APPLICATIONS);
 }
 
@@ -223,13 +224,13 @@ function candidates(
 }
 
 /** The last resort per kind. A region type has none: the entry is removed (spec/manifest.md 6.4). */
-const LAST_RESORT: Record<ItemKind, string | null> = { block: "entry@1", markup: "section@1", link: "related@1", region: null };
+const LAST_RESORT: Record<ItemKind, string | null> = { block: BASELINE_ENTRY, markup: BASELINE_SECTION, link: BASELINE_RELATED, region: null };
 
 type ItemKind = "block" | "markup" | "link" | "region";
 
 /** The label an item shows when its label is absent: the id, or for a link the name part of its kind (core 3, 4, 5). */
 function defaultLabel(k: ItemKind, id: string, typ: string): string {
-  return k === "link" ? canonical(typ).split("@")[0]! : id;
+  return k === "link" ? (namePart(typ) ?? typ) : id;
 }
 
 interface Item {
@@ -266,7 +267,7 @@ class Run {
     if (this.renders(it.typ)) return;
     it.rewritten = true;
     const effective = it.label || defaultLabel(it.kind, it.id, it.typ);
-    const typ = canonical(it.typ);
+    const typ = it.typ;
     let budget = MAX_APPLICATIONS;
     let fail: { reason: FallbackReason; from: string; to: string } = { reason: "no_route", from: typ, to: "" };
     let routes = this.memo.get(typ);
@@ -474,12 +475,12 @@ function matchKept(items: readonly Item[], sel: Record<string, unknown>, member:
   if (!Object.hasOwn(sel, member)) return true;
   const given = sel[member];
   if (typeof given !== "string") return true;
-  const x = canonical(given);
-  const final = (it: Item): string => (it.rewritten ? it.newTyp : canonical(it.typ));
+  const x = given;
+  const final = (it: Item): string => (it.rewritten ? it.newTyp : it.typ);
   const before = new Set<string>();
   const types = new Set<string>();
   for (const it of items) {
-    if (canonical(it.typ) === x) {
+    if (it.typ === x) {
       before.add(it.id);
       types.add(final(it));
     }

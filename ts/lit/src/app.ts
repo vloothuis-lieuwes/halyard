@@ -29,7 +29,7 @@ import { fileTransport, type FileTransport } from "./files.js";
 import { keyActions, moveFocus } from "./keys.js";
 import { formDialog } from "./form.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
-import { Renderers } from "./renderers.js";
+import { Renderers, type Vocabulary } from "./renderers.js";
 import { actionMenu, headerActions, notices, pageBody, streamBadge, t } from "./views.js";
 
 interface ScreenState {
@@ -210,7 +210,22 @@ export class HalyardAppElement extends LitElement {
     return Object.defineProperty({ ...h }, "files", { get: () => app.transport, enumerable: true }) as ScreenHost;
   }
 
+  /** Adds the stylesheet of each registered vocabulary to the element's root once. */
+  private addStylesheets(): void {
+    const root = this.getRootNode();
+    const target = root instanceof ShadowRoot ? root : document.head;
+    for (const [name, css] of this.renderers.stylesheets) {
+      const have = [...target.querySelectorAll("style[data-hy-vocabulary]")].some((el) => el.getAttribute("data-hy-vocabulary") === name);
+      if (have) continue;
+      const el = document.createElement("style");
+      el.setAttribute("data-hy-vocabulary", name);
+      el.textContent = css;
+      target.append(el);
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("renderers")) this.addStylesheets();
     // The client reads the token for every request, so a new token needs no restart.
     if (
       changed.has("server") ||
@@ -968,6 +983,38 @@ export class HalyardAppElement extends LitElement {
 }
 
 if (!customElements.get("halyard-app")) customElements.define("halyard-app", HalyardAppElement);
+
+/** Options of {@link createApp}. */
+export interface AppOptions {
+  /** The vocabularies the app draws, besides the baseline. Caps come from them. */
+  vocabularies?: readonly Vocabulary[];
+  /** See {@link HalyardAppElement.server}. */
+  server?: string;
+  /** See {@link HalyardAppElement.routing}. */
+  routing?: Routing;
+  /** See {@link HalyardAppElement.token}. */
+  token?: string;
+}
+
+/**
+ * Creates a `halyard-app` element whose renderers hold the baseline and
+ * the given vocabularies (design vocabulary-split 5). Throws when the
+ * vocabularies do not form a valid set (see {@link Renderers.use}). Insert
+ * the element into the document to start it.
+ *
+ * ```ts
+ * document.body.append(createApp({ vocabularies: [ui, charts], server: "/halyard" }));
+ * ```
+ */
+export function createApp(opts: AppOptions = {}): HalyardAppElement {
+  const renderers = new Renderers({ vocabularies: opts.vocabularies ?? [] });
+  const app = document.createElement("halyard-app");
+  app.renderers = renderers;
+  if (opts.routing !== undefined) app.routing = opts.routing;
+  if (opts.token !== undefined) app.token = opts.token;
+  if (opts.server !== undefined) app.server = opts.server;
+  return app;
+}
 
 declare global {
   interface HTMLElementTagNameMap {

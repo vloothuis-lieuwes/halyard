@@ -4875,7 +4875,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task"
+                "type": "fb.task@1"
               }
             },
             "submit": true
@@ -4950,7 +4950,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task",
+                "type": "fb.task@1",
                 "unmatched": "fallback"
               }
             },
@@ -5310,7 +5310,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true
@@ -5382,7 +5382,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry",
+                "type": "halyard.entry@1",
                 "unmatched": "fallback"
               }
             },

@@ -64,10 +64,11 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
 
 @Test func sendsEncodedQueryCapsAndToken() async throws {
     let server = try await StubServer { _ in response("200 OK", #"{"path":"/b","title":"B","position":"a"}"#) }
-    let client = try HalyardClient(base: server.url, caps: ["card", "board@1", "card@1"], token: { "tok" })
+    let client = try HalyardClient(base: server.url, caps: ["ui.card@1", "ui.board@1", "ui.card@1"], token: { "tok" })
     #expect(try await client.page("/b c+d&e").title == "B")
     let request = try #require(server.log.all.first)
-    #expect(request.hasPrefix("GET /page?path=%2Fb%20c%2Bd%26e&caps=board%401%2Ccard%401 "))
+    let hash = Caps.hash(["ui.board@1", "ui.card@1"])
+    #expect(request.hasPrefix("GET /page?path=%2Fb%20c%2Bd%26e&caps=\(escape(hash)) "))
     #expect(request.contains("Authorization: Bearer tok"))
     #expect(request.contains("Origin: \(server.url.absoluteString.dropLast())"))
 }
@@ -151,8 +152,8 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     var size = 0
     var i = 0
     while size < Limits.bytes - 200 {
-        let b = #"{"id":"b\#(i)","type":"entry@1"},"#
-        let m = #"{"id":"m\#(i)","kind":"section","at":"b\#(i)"},"#
+        let b = #"{"id":"b\#(i)","type":"halyard.entry@1"},"#
+        let m = #"{"id":"m\#(i)","kind":"halyard.section@1","at":"b\#(i)"},"#
         size += b.utf8.count + m.utf8.count
         blocks.append(b)
         markup.append(m)
@@ -180,11 +181,11 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
 }
 
 @Test func decodesRegionsAndCoreTwoOneInputs() throws {
-    let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","regions":[{"id":"nav","type":"sidebar@1","path":"/s/x/_side"},{"id":7}],"blocks":[],"#
+    let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","regions":[{"id":"nav","type":"halyard-ui.sidebar@1","path":"/s/x/_side"},{"id":7}],"blocks":[],"#
         + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true,"#
         + #""form":[{"name":"p","label":"P","type":"relation","source":"/pick"},{"name":"b","label":"B","type":"longtext","format":"markdown"}]}]}"#
     let p = try decodeJSON(Page.self, from: Data(json.utf8))
-    #expect(p.regions?.first == Region(id: "nav", type: "sidebar@1", path: "/s/x/_side"))
+    #expect(p.regions?.first == Region(id: "nav", type: "halyard-ui.sidebar@1", path: "/s/x/_side"))
     #expect(regionsOf(p, nil).count == 1)
     #expect(p.actions?.first?.many == true)
     #expect(p.actions?.first?.form?.first?.source == "/pick")
@@ -212,4 +213,20 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     let client = try HalyardClient(base: URL(string: "http://127.0.0.1:1/")!)
     await #expect(throws: URLError.self) { try await client.download("//evil.example/x") }
     await #expect(throws: URLError.self) { try await client.download("https://evil.example/x") }
+}
+
+@Test func postsCapsWhenTheServerDoesNotKnowTheToken() async throws {
+    let server = try await StubServer { request in
+        if request.hasPrefix("POST /caps ") { return response("200 OK", #"{"caps":"s:abc"}"#) }
+        if request.contains("caps=s%3Aabc ") { return response("200 OK", #"{"path":"/b","title":"B","position":"a"}"#) }
+        return response("409 Conflict", #"{"code":"caps-unknown"}"#)
+    }
+    let client = try HalyardClient(base: server.url, caps: ["ui.card@1", "edit@1"])
+    #expect(try await client.page("/b").title == "B")
+    #expect(try await client.page("/b").title == "B")
+    let log = server.log.all
+    #expect(log.count == 4)
+    #expect(log[0].contains("caps=\(escape(Caps.hash(["edit@1", "ui.card@1"]))) "))
+    #expect(log[1].hasPrefix("POST /caps ") && log[1].hasSuffix(#"{"caps":["edit@1","ui.card@1"]}"#))
+    #expect(log[3].contains("caps=s%3Aabc "))
 }

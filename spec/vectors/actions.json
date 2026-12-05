@@ -104,7 +104,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -128,7 +128,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -151,7 +151,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -168,7 +168,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -329,7 +329,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -353,7 +353,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -376,7 +376,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -393,7 +393,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -555,7 +555,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -579,7 +579,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -602,7 +602,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -619,7 +619,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -782,7 +782,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -806,7 +806,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -829,7 +829,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -846,7 +846,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1010,7 +1010,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1034,7 +1034,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -1057,7 +1057,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1074,7 +1074,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1237,7 +1237,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1261,7 +1261,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -1284,7 +1284,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1301,7 +1301,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1466,7 +1466,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1490,7 +1490,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -1513,7 +1513,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1530,7 +1530,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1693,7 +1693,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1717,7 +1717,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -1740,7 +1740,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1757,7 +1757,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -1918,7 +1918,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1942,7 +1942,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -1965,7 +1965,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -1982,7 +1982,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2146,7 +2146,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2170,7 +2170,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -2193,7 +2193,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2210,7 +2210,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2376,7 +2376,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2400,7 +2400,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -2423,7 +2423,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2440,7 +2440,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2621,7 +2621,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2645,7 +2645,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -2668,7 +2668,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2685,7 +2685,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -2862,7 +2862,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2886,7 +2886,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -2909,7 +2909,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -2926,7 +2926,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,
@@ -3089,7 +3089,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -3113,7 +3113,7 @@
             "scope": {
               "level": "markup",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -3136,7 +3136,7 @@
               "level": "field",
               "field": "priority",
               "target": {
-                "type": "entry"
+                "type": "halyard.entry@1"
               }
             },
             "submit": true,
@@ -3153,7 +3153,7 @@
               "level": "gesture",
               "gesture": "drop",
               "target": {
-                "kind": "section"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true,

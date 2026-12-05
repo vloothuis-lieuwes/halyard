@@ -92,6 +92,8 @@ type vectorCase struct {
 	Rule      *string           `json:"rule"`
 	Before    []Region          `json:"before"`
 	After     []Region          `json:"after"`
+	Profiles  [][]string        `json:"profiles"`
+	Posted    []string          `json:"posted"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -256,6 +258,22 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = append([]Decorated{}, ds...)
 	case "format_caps":
 		got = manifest.FormatCaps(c.Names)
+	case "caps_hash":
+		got = manifest.CapsHash(c.Names)
+	case "caps_value":
+		if v, err := manifest.ParseCapsValue(c.Caps); err == nil {
+			if v.Token != "" {
+				got = map[string]any{"kind": "token", "token": v.Token}
+			} else {
+				got = map[string]any{"kind": "list", "names": v.List.Names()}
+			}
+		}
+	case "caps_snap":
+		var profiles []manifest.Caps
+		for _, p := range c.Profiles {
+			profiles = append(profiles, mustCaps(t, p))
+		}
+		got = manifest.SnapCaps(profiles, mustCaps(t, c.Posted))
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
 	case "pair":
@@ -501,4 +519,13 @@ func decodeChunks(t *testing.T, chunks []string) []*Frame {
 		}
 		out = append(out, f)
 	}
+}
+
+func mustCaps(t *testing.T, names []string) manifest.Caps {
+	t.Helper()
+	c, err := manifest.NewCaps(names...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

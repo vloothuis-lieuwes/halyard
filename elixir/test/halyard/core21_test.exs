@@ -16,7 +16,7 @@ defmodule Halyard.Core21Test do
          %Shell{
            halyard: "2.1",
            title: "T",
-           regions: [%Region{id: "nav", type: "sidebar@1", path: "/_side"}]
+           regions: [%Region{id: "nav", type: "ui.sidebar@1", path: "/_side"}]
          }}
 
     @impl true
@@ -37,8 +37,8 @@ defmodule Halyard.Core21Test do
       path: "/list",
       title: "List",
       position: "1",
-      regions: [%Region{id: "info", type: "flyout@1", path: "/s/x/_side"}],
-      blocks: [%Block{id: "A", type: "entry@1", class: "c"}],
+      regions: [%Region{id: "info", type: "ui.flyout@1", path: "/s/x/_side"}],
+      blocks: [%Block{id: "A", type: "halyard.entry@1", class: "c"}],
       classes: %{"c" => %Class{actions: ["close", "attach"]}},
       actions: [
         %Action{id: "close", label: "Close", scope: block, kind: "submit", many: true},
@@ -63,8 +63,8 @@ defmodule Halyard.Core21Test do
   test "the shell carries only the region types in the caps" do
     refute Map.has_key?(get("/shell") |> decode(), "regions")
 
-    assert [%{"id" => "nav", "type" => "sidebar@1", "path" => "/_side"}] =
-             get("/shell?caps=sidebar@1") |> decode() |> Map.get("regions")
+    assert [%{"id" => "nav", "type" => "ui.sidebar@1", "path" => "/_side"}] =
+             get("/shell?caps=ui.sidebar@1") |> decode() |> Map.get("regions")
 
     assert get("/shell?caps=Bad!").status == 400
   end
@@ -75,7 +75,7 @@ defmodule Halyard.Core21Test do
     assert [%{"id" => "close"} = a] = p["actions"]
     refute Map.has_key?(a, "many")
 
-    p = get("/page?path=/list&caps=flyout@1,many@1,upload@1") |> decode()
+    p = get("/page?path=/list&caps=ui.flyout@1,many@1,upload@1") |> decode()
     assert [%{"id" => "info", "path" => "/s/x/_side"}] = p["regions"]
     assert Enum.map(p["actions"], & &1["id"]) == ["close", "attach"]
 

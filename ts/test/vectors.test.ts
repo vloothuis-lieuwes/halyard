@@ -4,9 +4,11 @@ import {
   applyFallback,
   applyFrame,
   Catalog,
-  canonical,
   decorFor,
   formatCaps,
+  capsHash,
+  capsSnap,
+  parseCapsValue,
   parseCaps,
   type Kind,
   diff,
@@ -170,10 +172,16 @@ function run(c: VectorCase): unknown {
       return parseCaps(c.caps!);
     case "decor": {
       const caps = new Set(parseCaps(c.caps ?? ""));
-      return decorFor(new Catalog(c.manifests), (n) => caps.has(canonical(n)), c.kind as "block" | "markup", c.type!, c.decor);
+      return decorFor(new Catalog(c.manifests), (n) => caps.has(n), c.kind as "block" | "markup", c.type!, c.decor);
     }
     case "format_caps":
       return formatCaps(c.names!);
+    case "caps_hash":
+      return capsHash(c.names!);
+    case "caps_value":
+      return parseCapsValue(c.caps!);
+    case "caps_snap":
+      return capsSnap(c.profiles!, c.posted!);
     case "sse": {
       const p = new SSEParser();
       return c.chunks!.flatMap((ch) => p.push(ch));
@@ -229,6 +237,12 @@ function run(c: VectorCase): unknown {
   }
 }
 
+/**
+ * Vectors that contradict the spec, by file and case name, with the reason.
+ * They run as expected failures, so a fixed vector shows up here.
+ */
+const SUSPECT: Record<string, string> = {};
+
 for (const file of loadVectors()) {
   describe(file.name, () => {
     for (const c of file.cases) {
@@ -236,7 +250,8 @@ for (const file of loadVectors()) {
         it(c.name, () => runScale(c), 120_000);
         continue;
       }
-      it(c.name, async () => {
+      const test = SUSPECT[`${file.name}/${c.name}`] ? it.fails : it;
+      test(c.name, async () => {
         expect(JSON.parse(JSON.stringify(await run(c)) ?? "null")).toStrictEqual(c.expect);
       });
     }

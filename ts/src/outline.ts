@@ -1,6 +1,6 @@
 import { decodeEntryV1 } from "./baseline.gen.js";
 import { tree, type TreeNode } from "./tree.js";
-import { canonical, sameType } from "./typename.js";
+import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
 import { linkName, nameOf, type Block, type Page } from "./types.js";
 
 /**
@@ -16,7 +16,7 @@ export function outline(page: Page): string {
     const from = names.get(l.from);
     const to = names.get(l.to);
     if (from === undefined || to === undefined) continue;
-    const head = sameType(l.kind, "related@1") ? `link ${linkName(l)}` : `link ! ${canonical(l.kind)}`;
+    const head = l.kind === BASELINE_RELATED ? `link ${linkName(l)}` : `link ! ${l.kind}`;
     lines.push(`${head}: ${from} -> ${to}`);
   }
   for (const w of page.warnings ?? []) lines.push(`warning ${w.code}: ${w.detail ?? ""}`);
@@ -28,7 +28,7 @@ function walk(n: TreeNode, depth: number, lines: string[]): void {
   for (const c of n.children) {
     if (c.markup) {
       const m = c.markup;
-      lines.push(sameType(m.kind, "section@1") ? `${ind}# ${nameOf(m)}` : `${ind}# ! ${canonical(m.kind)}: ${nameOf(m)}`);
+      lines.push(m.kind === BASELINE_SECTION ? `${ind}# ${nameOf(m)}` : `${ind}# ! ${m.kind}: ${nameOf(m)}`);
       walk(c, depth + 1, lines);
     } else if (c.block) {
       blockLines(c.block, ind, lines);
@@ -37,9 +37,9 @@ function walk(n: TreeNode, depth: number, lines: string[]): void {
 }
 
 function blockLines(b: Block, ind: string, lines: string[]): void {
-  const e = sameType(b.type, "entry@1") ? decodeEntryV1(b.props) : null;
+  const e = b.type === BASELINE_ENTRY ? decodeEntryV1(b.props) : null;
   if (!e?.ok) {
-    lines.push(`${ind}- ! ${canonical(b.type)}: ${nameOf(b)}`);
+    lines.push(`${ind}- ! ${b.type}: ${nameOf(b)}`);
     return;
   }
   lines.push(`${ind}- ${nameOf(b)}`);

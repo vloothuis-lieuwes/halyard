@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
@@ -70,7 +71,7 @@ type Fallback struct {
 func (f *Fallback) Check() error {
 	for _, c := range f.Code {
 		k, _, ok := f.Catalog.Lookup(c.From)
-		if c.Map == nil || !ok || c.From != manifest.Canonical(c.From) || c.To != manifest.Canonical(c.To) || !f.Catalog.Declares(k, c.From, c.To) {
+		if c.Map == nil || !ok || !manifest.IsTypeName(c.From) || !manifest.IsTypeName(c.To) || !f.Catalog.Declares(k, c.From, c.To) {
 			return fmt.Errorf("halyard: code fallback %s -> %s is not a declared step", c.From, c.To)
 		}
 	}
@@ -78,9 +79,9 @@ func (f *Fallback) Check() error {
 }
 
 var lastResort = map[manifest.Kind]string{
-	manifest.KindBlock:  "entry@1",
-	manifest.KindMarkup: "section@1",
-	manifest.KindLink:   "related@1",
+	manifest.KindBlock:  baseline.TypeEntryV1,
+	manifest.KindMarkup: baseline.TypeSectionV1,
+	manifest.KindLink:   baseline.TypeRelatedV1,
 }
 
 func (f *Fallback) code(s manifest.Step) FallbackFunc {
@@ -109,8 +110,10 @@ func defaultLabel(k manifest.Kind, id, typ string) string {
 		return id
 	}
 	if k == manifest.KindLink {
-		name, _, _ := strings.Cut(manifest.Canonical(typ), "@")
-		return name
+		if name := manifest.NamePart(typ); name != "" {
+			return name
+		}
+		return typ
 	}
 	return id
 }
@@ -142,7 +145,7 @@ func (f *Fallback) rewrite(ctx context.Context, caps manifest.Caps, memo map[str
 		memo[it.typ] = cands
 	}
 	budget := manifest.MaxApplications
-	reason, from, to := ReasonNoRoute, manifest.Canonical(it.typ), ""
+	reason, from, to := ReasonNoRoute, it.typ, ""
 candidates:
 	for _, route := range cands {
 		label, props := effective, map[string]any(it.props)
@@ -394,17 +397,16 @@ func matchKept(items []*fbItem, sel map[string]string, member string) bool {
 	if !has {
 		return true
 	}
-	x = manifest.Canonical(x)
 	final := func(it *fbItem) string {
 		if it.rewritten {
 			return it.newTyp
 		}
-		return manifest.Canonical(it.typ)
+		return it.typ
 	}
 	before := map[string]bool{}
 	types := map[string]bool{}
 	for _, it := range items {
-		if manifest.Canonical(it.typ) == x {
+		if it.typ == x {
 			before[it.id] = true
 			types[final(it)] = true
 		}

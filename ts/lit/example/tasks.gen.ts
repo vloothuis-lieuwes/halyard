@@ -67,7 +67,7 @@ export const manifest: Manifest = {
 };
 
 /** Every type name of vocabulary tasks, for caps. */
-export const names = ["note@1", "task@1"] as const;
+export const names = ["tasks.note@1", "tasks.task@1"] as const;
 
 /** The props of block note@1. A note on a task. */
 export interface NoteV1 {

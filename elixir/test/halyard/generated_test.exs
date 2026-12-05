@@ -5,11 +5,11 @@ defmodule Halyard.GeneratedTest do
   alias Halyard.Demo.{CardV1, EdgeV1, Span}
 
   test "the generated manifest is the demo manifest" do
-    path = Path.expand("../../../go/gen/testdata/demo.json", __DIR__)
+    path = Path.expand("../support/demo.json", __DIR__)
     assert Halyard.Manifest.parse(File.read!(path)) == {:ok, Halyard.Demo.manifest()}
-    assert "card@1" in Halyard.Demo.names()
-    assert Halyard.Demo.decorations() == ["edge@1", "glow@1"]
-    assert CardV1.type_name() == "card@1" and CardV1.kind() == :block
+    assert "demo.card@1" in Halyard.Demo.names()
+    assert Halyard.Demo.decorations() == ["demo.edge@1", "demo.glow@1"]
+    assert CardV1.type_name() == "demo.card@1" and CardV1.kind() == :block
   end
 
   test "decode fills defaults and reports problems" do

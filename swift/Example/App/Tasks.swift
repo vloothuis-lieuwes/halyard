@@ -71,7 +71,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block note@1. A note on a task.
     public struct NoteV1: BlockProps, Equatable {
-        public static let typeName = "note@1"
+        public static let typeName = "tasks.note@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         /// Who wrote it.
         public var author: String
@@ -90,7 +90,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block task@1. A task.
     public struct TaskV1: BlockProps, Equatable {
-        public static let typeName = "task@1"
+        public static let typeName = "tasks.task@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         public enum PriorityValue: String, Sendable, CaseIterable {
             case low

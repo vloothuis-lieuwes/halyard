@@ -24,7 +24,7 @@ func tree(extra fstest.MapFS) fstest.MapFS {
 		"blocks/.gitkeep":       file(""),
 		"decorations/.keep":     file(""),
 		"markup/lane@1.json":    file(`{"props": {}}`),
-		"lenses/board@1.json":   file(`{"blocks": ["card@1"]}`),
+		"lenses/board@1.json":   file(`{"blocks": ["d.card@1"]}`),
 		"structs/.hidden/x.txt": file("ignored"),
 	}
 	for k, v := range extra {
@@ -132,7 +132,7 @@ func TestBundle(t *testing.T) {
 
 func TestBundleKeepsFallbackTemplates(t *testing.T) {
 	m := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "blocks": {
-	  "card@2": {"props": {"title": {"type": "string", "role": "core"}}, "fallback": [{"to": "entry@1",
+	  "card@2": {"props": {"title": {"type": "string", "role": "core"}}, "fallback": [{"to": "halyard.entry@1",
 	    "props": {"text": {"template": "<{/props/title}>"}}}]}}}`)
 	b, err := m.Bundle()
 	if err != nil {

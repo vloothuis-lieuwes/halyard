@@ -10,7 +10,7 @@ struct HalyardExampleApp: App {
     var renderers: Renderers {
         // Every type of the tasks vocabulary is drawn from its manifest.
         var r = Renderers(vocabularies: [Tasks.self])
-        // task@1 gets its own view; note@1 keeps the generic one.
+        // tasks.task@1 gets its own view; tasks.note@1 keeps the generic one.
         r.block(Tasks.TaskV1.self) { TaskView(item: $0) }
         return r
     }

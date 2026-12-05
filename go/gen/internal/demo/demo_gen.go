@@ -114,10 +114,10 @@ const manifestJSON = `{
 				}
 			},
 			"blocks": [
-				"card@1"
+				"demo.card@1"
 			],
 			"markup": [
-				"lane@1"
+				"demo.lane@1"
 			]
 		}
 	},
@@ -133,7 +133,7 @@ const manifestJSON = `{
 			},
 			"appliesTo": [
 				"block",
-				"lane@1"
+				"demo.lane@1"
 			]
 		},
 		"glow@1": {
@@ -158,12 +158,12 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 
 // Type names of vocabulary demo.
 const (
-	TypeCardV1    = "card@1"
-	TypeLaneV1    = "lane@1"
-	TypeDependsV1 = "depends@1"
-	TypeBoardV1   = "board@1"
-	TypeEdgeV1    = "edge@1"
-	TypeGlowV1    = "glow@1"
+	TypeCardV1    = "demo.card@1"
+	TypeLaneV1    = "demo.lane@1"
+	TypeDependsV1 = "demo.depends@1"
+	TypeBoardV1   = "demo.board@1"
+	TypeEdgeV1    = "demo.edge@1"
+	TypeGlowV1    = "demo.glow@1"
 )
 
 // Names lists every type name of vocabulary demo, for caps.

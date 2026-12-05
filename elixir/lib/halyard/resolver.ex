@@ -124,7 +124,7 @@ defmodule Halyard.Resolver do
   def runs?(%__MODULE__{}, %Action{kind: k}) when k in ["submit", "dismiss"], do: true
 
   def runs?(%__MODULE__{} = r, %Action{kind: k} = a) do
-    Action.vocabulary_kind?(k) and TypeName.parse(k) != :error and
+    TypeName.valid?(k) and
       Caps.has?(r.caps, k) and
       match?({:ok, %{ok: true}}, Catalog.decode(r.catalog, :action, k, a.props))
   end

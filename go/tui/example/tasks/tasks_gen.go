@@ -76,8 +76,8 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 
 // Type names of vocabulary tasks.
 const (
-	TypeNoteV1 = "note@1"
-	TypeTaskV1 = "task@1"
+	TypeNoteV1 = "tasks.note@1"
+	TypeTaskV1 = "tasks.task@1"
 )
 
 // Names lists every type name of vocabulary tasks, for caps.
@@ -163,8 +163,8 @@ func (v TaskV1) Encode() map[string]any {
 	m := map[string]any{
 		"due":      v.Due,
 		"fields":   manifest.ListValue(v.Fields, baseline.Field.Encode),
-		"priority": v.Priority,
-		"status":   v.Status,
+		"priority": manifest.EnumOr(v.Priority, "normal"),
+		"status":   manifest.EnumOr(v.Status, "todo"),
 	}
 	return m
 }

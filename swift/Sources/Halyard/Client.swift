@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A non-2xx answer from the server.
 public struct ProblemError: Error, Equatable, Sendable {
@@ -73,18 +74,26 @@ public protocol FileClient: Sendable {
     func download(_ path: String) async throws -> (data: Data, name: String?)
 }
 
+/// The Problem code of a caps token the server does not know (spec 11, 18.2.2).
+public let capsUnknown = "caps-unknown"
+
 /// Talks to a Halyard server over the HTTP binding (spec 11).
 public final class HalyardClient: SessionClient, FileClient {
     private let base: String
     /// The server's own origin, such as `https://rela.example.com`, sent as `Origin` (see `init`).
     public let origin: String
-    private let caps: String
+    /// The caps names, sorted and without duplicates. Empty: baseline only.
+    private let capsNames: [String]
+    /// The caps token sent now: the caps hash, or one the server returned (spec 18.2.2).
+    private let capsToken: OSAllocatedUnfairLock<String>
     private let token: (@Sendable () async -> String?)?
     private let session: URLSession
 
     /// - Parameters:
     ///   - base: Base URL of the server.
-    ///   - caps: The types the client renders. The baseline is implied.
+    ///   - caps: The types and core caps the client renders. The baseline is
+    ///     implied. The client sends their caps hash, and posts the list when
+    ///     the server does not know it (spec 18.2.2).
     ///   - allowInsecure: Allow plain `http` to hosts other than loopback.
     ///   - token: Sent as a bearer token when it returns a value.
     public init(
@@ -105,7 +114,8 @@ public final class HalyardClient: SessionClient, FileClient {
         let defaultPort = origin.scheme == "https" ? 443 : 80
         self.origin = "\(origin.scheme)://\(origin.host.contains(":") ? "[\(origin.host)]" : origin.host)"
             + (origin.port == defaultPort ? "" : ":\(origin.port)")
-        self.caps = Caps.format(caps)
+        capsNames = Caps.format(caps).split(separator: ",").map(String.init)
+        capsToken = OSAllocatedUnfairLock(initialState: Caps.hash(capsNames))
         self.token = token
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -121,8 +131,8 @@ public final class HalyardClient: SessionClient, FileClient {
         async throws -> URLRequest
     {
         var query = query
-        if !caps.isEmpty, route != "/catalog", route != "/manifests", route != "/upload" {
-            query.append(("caps", caps))
+        if !capsNames.isEmpty, ["/shell", "/page", "/submit", "/stream"].contains(route) {
+            query.append(("caps", capsToken.withLock { $0 }))
         }
         var text = base + route
         if !query.isEmpty { text += "?" + query.map { "\($0)=\(escape($1))" }.joined(separator: "&") }
@@ -160,8 +170,30 @@ public final class HalyardClient: SessionClient, FileClient {
         return try decodeJSON(type, from: await read(bytes))
     }
 
+    /// Runs send; when the server does not know the caps token, posts the
+    /// caps list and runs send once more with the new token (spec 18.2.2).
+    /// The server refuses before it acts, so a retried submit is safe.
+    private func withCaps<T>(_ send: () async throws -> T) async throws -> T {
+        do {
+            return try await send()
+        } catch let e as ProblemError where e.status == 409 && e.problem.code == capsUnknown && !capsNames.isEmpty {
+            try await postCaps()
+            return try await send()
+        }
+    }
+
+    /// Posts the caps list and keeps the token the server answers.
+    private func postCaps() async throws {
+        struct Body: Encodable { let caps: [String] }
+        struct Answer: Decodable { let caps: String }
+        let body = try JSONEncoder().encode(Body(caps: capsNames))
+        let answer = try await json(Answer.self, request("/caps", [], accept: "application/json", body: body))
+        guard Caps.isToken(answer.caps) else { throw DataError.badCapsToken }
+        capsToken.withLock { $0 = answer.caps }
+    }
+
     public func shell() async throws -> Shell {
-        try await json(Shell.self, request("/shell", [], accept: "application/json"))
+        try await withCaps { try await json(Shell.self, request("/shell", [], accept: "application/json")) }
     }
 
     /// Every type the server knows (spec 18.1).
@@ -177,13 +209,15 @@ public final class HalyardClient: SessionClient, FileClient {
     }
 
     public func page(_ path: String) async throws -> Page {
-        try await json(Page.self, request("/page", [("path", path)], accept: "application/json"))
+        try await withCaps { try await json(Page.self, request("/page", [("path", path)], accept: "application/json")) }
     }
 
     /// Sends a submit. A refusal is an `Outcome`, not an error.
     public func submit(_ s: Submit) async throws -> Outcome {
         let body = try JSONEncoder().encode(s)
-        return try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
+        return try await withCaps {
+            try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
+        }
     }
 
     public func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
@@ -224,12 +258,19 @@ public final class HalyardClient: SessionClient, FileClient {
         onFrame: @escaping @Sendable (Frame) async throws -> Void
     ) async throws -> StreamEnd {
         do {
-            var r = try await request("/stream", [("path", path), ("position", position)], accept: "text/event-stream")
-            // The spec requires no heartbeat, so a quiet stream must not time out.
-            r.timeoutInterval = 24 * 60 * 60
-            let (bytes, response) = try await session.bytes(for: r)
+            let (bytes, status) = try await withCaps {
+                var r = try await request("/stream", [("path", path), ("position", position)], accept: "text/event-stream")
+                // The spec requires no heartbeat, so a quiet stream must not time out.
+                r.timeoutInterval = 24 * 60 * 60
+                let (bytes, response) = try await session.bytes(for: r)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if status == 409 {
+                    defer { bytes.task.cancel() }
+                    throw await failure(status, bytes)
+                }
+                return (bytes, status)
+            }
             defer { bytes.task.cancel() }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             switch StreamAnswer(status: status) {
             case .static: return .static
             case .frames: break

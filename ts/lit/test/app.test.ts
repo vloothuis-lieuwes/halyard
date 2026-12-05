@@ -13,7 +13,7 @@ function pages(): Record<string, Page> {
       path: "/list",
       title: "List",
       position: "1",
-      blocks: [{ id: "a", type: "entry@1", label: '<img src=x onerror="alert(1)">', props: { text: "‮evil" } }],
+      blocks: [{ id: "a", type: "halyard.entry@1", label: '<img src=x onerror="alert(1)">', props: { text: "‮evil" } }],
       actions: [
         { id: "add", kind: "open", label: "Add", scope: { level: "page" }, to: "/new", intent: "task" },
         { id: "evil", kind: "open", label: "Evil", scope: { level: "page" }, to: "//evil.test/x" },
@@ -487,22 +487,22 @@ describe("<halyard-app>", () => {
       blocks: { "boom@1": { props: {} } },
       decorations: { "glow@1": {} },
     });
-    r.block("boom@1", (p) => ({ value: p, problems: [], ok: true }), () => {
+    r.block("x.boom@1", (p) => ({ value: p, problems: [], ok: true }), () => {
       throw new Error("server text");
     });
-    r.decoration("glow@1", (p) => ({ value: p, problems: [], ok: true }), () => {
+    r.decoration("x.glow@1", (p) => ({ value: p, problems: [], ok: true }), () => {
       throw new Error("server text");
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const markup = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, kind: "section@1", start: "b", end: "b", ...(i ? { parent: `m${i - 1}` } : {}) }));
+    const markup = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, kind: "halyard.section@1", start: "b", end: "b", ...(i ? { parent: `m${i - 1}` } : {}) }));
     server.pages["/list"] = {
       halyard: "2.1",
       path: "/list",
       title: "Deep",
       position: "1",
       blocks: [
-        { id: "b", type: "entry@1", label: "Bottom", decor: [{ name: "glow@1" }] },
-        { id: "c", type: "boom@1", label: "Boom" },
+        { id: "b", type: "halyard.entry@1", label: "Bottom", decor: [{ name: "x.glow@1" }] },
+        { id: "c", type: "x.boom@1", label: "Boom" },
       ],
       markup,
     };
@@ -514,5 +514,21 @@ describe("<halyard-app>", () => {
     for (let el = app.querySelector('[data-hy-id="b"]'); el; el = el.parentElement) if (el.matches("section.hy-markup")) depth++;
     expect(depth).toBe(64);
     expect(warn.mock.calls.flat().join(" ")).not.toContain("server text");
+  });
+});
+
+describe("createApp", () => {
+  it("registers vocabularies and adds each stylesheet once", async () => {
+    const { createApp } = await import("../src/app.js");
+    const v = { manifest: { halyardManifest: 1, vocabulary: "styled" }, stylesheet: ".styled{color:red}" };
+    const a = createApp({ vocabularies: [v] });
+    const b = createApp({ vocabularies: [v] });
+    document.body.append(a, b);
+    await a.updateComplete;
+    await b.updateComplete;
+    expect(document.head.querySelectorAll('style[data-hy-vocabulary="styled"]')).toHaveLength(1);
+    expect(a.renderers.catalog.manifest("styled")).toBeDefined();
+    a.remove();
+    b.remove();
   });
 });

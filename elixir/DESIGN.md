@@ -17,7 +17,8 @@ client sees them.
   the same empty members as Go. Decoding refuses the same wrong JSON types.
 - Manifests: strict parsing, validation, tolerant decoding of props with
   problems, and the catalog of a set of manifests.
-- Caps: parsing with the limits of spec 18.2, and formatting.
+- Caps: lists and tokens with the limits of spec 18.2, the caps hash,
+  formatting, and `Halyard.Caps.Store` for tokens (18.2.2, 18.2.3).
 - The core functions: the markup tree, validation, flattening, action
   resolution, placeholders, frames and the diff rule, optimistic changes,
   the outline and the event-stream parser.
@@ -62,8 +63,9 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Outline` | `render/1`. | `frame.go` |
 | `Halyard.SSE` | A parser that takes chunks and returns frames, and `encode/1` for one frame. | `sse.go` |
 | `Halyard.Decor` | `decor_for/5`, `trim/3`. | `decor.go` |
-| `Halyard.TypeName` | `parse/1`, `canonical/1`, `same?/2`. | `manifest/typename.go` |
-| `Halyard.Caps` | `parse/1`, `new/1`, `has?/2`, `names/1`, `to_string/1`, `format/1`. | `manifest/caps.go` |
+| `Halyard.TypeName` | `parse/1` (`vocab.name@major`), `valid?/1`, `short?/1`, `name_part/1`, `same?/2` (byte equality). | `manifest/typename.go` |
+| `Halyard.Caps` | `parse_value/1`, `parse/1`, `new/1`, `has?/2`, `names/1`, `to_string/1`, `format/1`, `hash/1`, `snap/2`, `profiles/1`. |
+| `Halyard.Caps.Store` | `start_link/1`, `lookup/2`, `post/2`: pinned profiles and a bounded LRU in ETS; modes `:open` (default), `:mixed`, `:closed`. The `:halyard` application starts `Halyard.Caps.Store.Default` in `:open`, which `Halyard.Plug` uses unless `:caps_store` says otherwise (`nil`: closed). | `manifest/caps.go` |
 | `Halyard.Manifest` | The manifest structs, `parse/1`, `parse!/1`, `validate/1`, `decode/4`, `names/1`. `Halyard.Manifest.Result` and `Halyard.Manifest.Problem`. | `manifest/manifest.go`, `decode.go`, `validate.go` |
 | `Halyard.Manifest.Values` | Helpers for the code that `Halyard.Vocabulary` defines. | `manifest/values.go` |
 | `Halyard.Vocabulary` | Defines typed structs for a manifest at compile time. See `DESIGN-vocabulary.md`. | `halyard gen` |
@@ -150,6 +152,7 @@ into strings before it reads them.
 | `GET /manifests` | 200 with the manifests, computed once in `init/1`. |
 | `GET /page?path=&caps=` | 200 with the page. |
 | `POST /submit?caps=` | 200 with the outcome, also when refused. |
+| `POST /caps` with `{"caps": [names]}` | 200 with `{"caps": token}` (spec 18.2.2). |
 | `GET /stream?path=&position=&caps=` | 200 `text/event-stream`, or 204 for a static page. |
 | `POST /upload` | 200 with `{"id": ...}`, only for a provider with `upload/5` (spec 11.1). |
 
@@ -158,6 +161,7 @@ The status codes and Problem bodies are the Go server's:
 | Case | Status | Body |
 |---|---|---|
 | Bad caps, or `caps` given twice | 400 | `{"code":"invalid","detail":"Malformed caps."}` |
+| A caps token the server does not know | 409 | `{"code":"caps-unknown","detail":"Unknown caps token."}`, before the provider is called |
 | Bad submit body, body over the limit, empty `path` or `action` | 400 | `{"code":"invalid","detail":"Malformed submit."}` |
 | Provider returns `:not_found` | 404 | `{"code":"not_found","detail":"No such page."}` |
 | Provider returns `:forbidden` | 403 | `{"code":"forbidden","detail":"You do not have access to this page."}` |
@@ -224,6 +228,7 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | A client chooses an operation or bypasses classes. | A submit carries an action id only. `Halyard.Server.check/2` re-resolves the action against the page the server builds now, and refuses with `unknown_action`. Classes stay hints. |
 | A client with an old page, or one that omits preconditions, overwrites a newer value. | `check_preconditions/2` compares tokens with the page the server builds now and refuses with `stale`. `require_preconditions/3` (opt-in) refuses a missing token for a touched field with `invalid`. Neither is atomic: the data source still compares in its write. |
 | A shared cache serves one user's page to another. | Every answer carries `Cache-Control: no-store`. |
+| `POST /caps` fills server memory with lists. | The body is at most 64 KiB and 1024 names. `Halyard.Caps.Store` keeps at most `:max` lists (LRU) besides the pinned profiles; `:mixed` stops storing when full and `:closed` stores nothing. A list is stored only under the hash the store computes. A returned token stands for a subset of the posted names, so caps never fail open. Rate limiting is left to the application, like every endpoint without sign-in. |
 | Caps change which data a user sees. | The provider gets the caps only to choose types. The behaviour docs say to authorize before mapping to types. |
 | A placeholder value changes the shape of a path. | `Halyard.Resolver.fill/4` percent-encodes every byte outside the unreserved set and refuses `.` and `..`. |
 | A query form value changes the shape of a path. | `Halyard.Resolver.query/5` percent-encodes names and values with the same rule. |
@@ -281,7 +286,8 @@ These are deliberate. None changes a vector result.
 Before writing code, each Go server behaviour was checked against this
 design:
 
-- caps: byte and name limits, grammar, duplicate parameter, no echo;
+- caps: byte and name limits, grammar, duplicate parameter, no echo,
+  unknown tokens (409), `POST /caps`, store modes and LRU bound;
 - the generic 500 for a failed strict check, on page, submit frame and
   stream, with the problems sent to the log only;
 - the reload frame when the page after a submit cannot be built;

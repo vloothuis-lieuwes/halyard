@@ -37,14 +37,14 @@ type scaleInput struct {
 func scalePage(blocks int) *Page {
 	p := &Page{Halyard: "2.1", Path: "/scale", Title: "Scale", Position: "1", Blocks: make([]Block, blocks)}
 	for i := range p.Blocks {
-		p.Blocks[i] = Block{ID: fmt.Sprint("b", i), Type: "entry@1", Label: fmt.Sprint("Item ", i)}
+		p.Blocks[i] = Block{ID: fmt.Sprint("b", i), Type: "halyard.entry@1", Label: fmt.Sprint("Item ", i)}
 	}
 	return p
 }
 
 func flatPage(n int) *Page {
 	p := scalePage(n)
-	p.Markup = []Markup{{ID: "s", Kind: "section@1", Label: "All", Start: "b0", End: fmt.Sprint("b", n-1)}}
+	p.Markup = []Markup{{ID: "s", Kind: "halyard.section@1", Label: "All", Start: "b0", End: fmt.Sprint("b", n-1)}}
 	return p
 }
 
@@ -65,14 +65,14 @@ func buildScale(t *testing.T, g scaleGen) scaleInput {
 	case "sections":
 		p := scalePage(g.S * g.K)
 		for j := range g.S {
-			p.Markup = append(p.Markup, Markup{ID: fmt.Sprint("s", j), Kind: "section@1", Label: fmt.Sprint("Section ", j),
+			p.Markup = append(p.Markup, Markup{ID: fmt.Sprint("s", j), Kind: "halyard.section@1", Label: fmt.Sprint("Section ", j),
 				Start: fmt.Sprint("b", j*g.K), End: fmt.Sprint("b", j*g.K+g.K-1)})
 		}
 		return scaleInput{page: p}
 	case "deep":
 		p := scalePage(1)
 		for j := range g.D {
-			m := Markup{ID: fmt.Sprint("m", j), Kind: "section@1", Label: fmt.Sprint("Level ", j), Start: "b0", End: "b0"}
+			m := Markup{ID: fmt.Sprint("m", j), Kind: "halyard.section@1", Label: fmt.Sprint("Level ", j), Start: "b0", End: "b0"}
 			if j > 0 {
 				m.Parent = fmt.Sprint("m", j-1)
 			}

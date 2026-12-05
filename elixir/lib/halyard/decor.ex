@@ -1,11 +1,11 @@
 defmodule Halyard.Decor do
   @moduledoc "Decorations (spec 20): which ones a client draws, and trimming a page to the caps."
 
-  alias Halyard.{Caps, Catalog, Decoration, Page, TypeName}
+  alias Halyard.{Caps, Catalog, Decoration, Page}
 
   @doc """
   Returns the decorations a client draws on an item of `kind` (`:block`
-  or `:markup`) and type `typ`, outermost first, as `%{"name" => canonical
+  or `:markup`) and type `typ`, outermost first, as `%{"name" =>
   name, "props" => decoded props}`. It drops a decoration outside the caps,
   one that is not a decoration of the catalog or does not apply to the
   item, and one whose props fail to decode.
@@ -18,7 +18,7 @@ defmodule Halyard.Decor do
         Caps.has?(caps, d.name),
         Catalog.decoration_applies?(cat, d.name, kind, typ),
         {:ok, %{ok: true, value: v}} <- [Catalog.decode(cat, :decoration, d.name, d.props)],
-        do: %{"name" => TypeName.canonical(d.name), "props" => v}
+        do: %{"name" => d.name, "props" => v}
   end
 
   @doc """

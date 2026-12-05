@@ -65,7 +65,7 @@ defmodule Halyard.CoreTest do
       position: "1",
       actions: [
         %Action{id: "s", kind: "submit", label: "S", scope: scope},
-        %Action{id: "v", kind: "settings@1", label: "V", scope: scope}
+        %Action{id: "v", kind: "x.settings@1", label: "V", scope: scope}
       ]
     }
 
@@ -84,14 +84,19 @@ defmodule Halyard.CoreTest do
     assert a.scope.target == %{"type" => 1}
     assert JSON.decode!(Halyard.encode!(a))["scope"]["target"] == %{"type" => 1}
 
-    p = %Page{blocks: [%Block{id: "b", type: "entry@1"}], actions: [a]}
+    p = %Page{blocks: [%Block{id: "b", type: "halyard.entry@1"}], actions: [a]}
     {:ok, r} = Resolver.new(p)
     assert Resolver.block_actions(r, "b") == []
   end
 
   test "escape and fill" do
     assert Resolver.escape("a b/ü~") == "a%20b%2F%C3%BC~"
-    p = %Page{subject: "s", blocks: [%Block{id: "b", type: "entry@1", props: %{"slug" => ".."}}]}
+
+    p = %Page{
+      subject: "s",
+      blocks: [%Block{id: "b", type: "halyard.entry@1", props: %{"slug" => ".."}}]
+    }
+
     {:ok, r} = Resolver.new(p)
     assert Resolver.fill(r, %Action{to: "/x/{id}/{subject}"}, "b", "") == {:ok, "/x/b/s"}
     assert Resolver.fill(r, %Action{to: "/x/{props.slug}"}, "b", "") == :error
@@ -122,7 +127,7 @@ defmodule Halyard.CoreTest do
       blocks: [
         %Block{
           id: "b",
-          type: "entry@1",
+          type: "halyard.entry@1",
           props: %{"fields" => [%{"field" => "n", "label" => "N", "value" => ""}]}
         }
       ],

@@ -3050,7 +3050,7 @@
       "name": "baseline link",
       "op": "decode",
       "kind": "link",
-      "type": "related",
+      "type": "halyard.related@1",
       "props": null,
       "expect": {
         "ok": true,

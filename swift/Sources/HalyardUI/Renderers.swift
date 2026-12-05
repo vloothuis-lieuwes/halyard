@@ -39,7 +39,7 @@ public struct Renderers {
     public mutating func block<P: BlockProps, V: View>(
         _ type: P.Type, @ViewBuilder _ view: @escaping (BlockItem<P>) -> V
     ) {
-        blocks[TypeName.canonical(P.typeName)] = { block, context in
+        blocks[P.typeName] = { block, context in
             guard let props = P.decode(block.props) else { return nil }
             return AnyView(view(BlockItem(block: block, props: props, context: context)))
         }
@@ -49,7 +49,7 @@ public struct Renderers {
     public mutating func markup<P: MarkupProps, V: View>(
         _ type: P.Type, @ViewBuilder _ view: @escaping (MarkupItem<P>) -> V
     ) {
-        markup[TypeName.canonical(P.typeName)] = { m, context in
+        markup[P.typeName] = { m, context in
             guard let props = P.decode(m.props) else { return nil }
             return AnyView(view(MarkupItem(markup: m, props: props, context: context)))
         }
@@ -59,7 +59,7 @@ public struct Renderers {
     public mutating func lens<P: LensProps, V: View>(
         _ type: P.Type, @ViewBuilder _ view: @escaping (LensItem<P>) -> V
     ) {
-        lenses[TypeName.canonical(P.typeName)] = { page, root, context in
+        lenses[P.typeName] = { page, root, context in
             guard let props = P.decode(page.props) else { return nil }
             return AnyView(view(LensItem(page: page, props: props, root: root, context: context)))
         }
@@ -69,7 +69,7 @@ public struct Renderers {
     public mutating func link<P: LinkProps, V: View>(
         _ type: P.Type, @ViewBuilder _ view: @escaping (LinkItem<P>) -> V
     ) {
-        links[TypeName.canonical(P.typeName)] = { l, context in
+        links[P.typeName] = { l, context in
             guard let props = P.decode(l.props) else { return nil }
             return AnyView(view(LinkItem(link: l, props: props, context: context)))
         }
@@ -79,7 +79,7 @@ public struct Renderers {
     public mutating func decoration<P: DecorationProps, V: View>(
         _ type: P.Type, @ViewBuilder _ view: @escaping (AnyView, P) -> V
     ) {
-        decorations[TypeName.canonical(P.typeName)] = { content, props in AnyView(view(content, P(props))) }
+        decorations[P.typeName] = { content, props in AnyView(view(content, P(props))) }
     }
 
     /// Adds an optimistic kind beyond `move` and `set` (spec 6.7).
@@ -92,13 +92,12 @@ public struct Renderers {
     /// type must be a region type of a registered vocabulary; only then is it
     /// in caps.
     public mutating func region(_ type: String, placement: RegionPlacement, rule: String = regionReset) {
-        regionTypes[TypeName.canonical(type)] = RegionStyle(placement: placement, rule: rule)
+        regionTypes[type] = RegionStyle(placement: placement, rule: rule)
     }
 
     /// How a region type is drawn, or nil when it is not drawn.
     func regionStyle(_ type: String) -> RegionStyle? {
-        let name = TypeName.canonical(type)
-        return catalog.kind(name) == .region ? regionTypes[name] : nil
+        catalog.kind(type) == .region ? regionTypes[type] : nil
     }
 
     /// Whether the client draws region entry r: its type is drawn and its
@@ -134,11 +133,10 @@ public struct Renderers {
     }
 
     func draws(_ kind: Kind, _ type: String) -> Bool {
-        let name = TypeName.canonical(type)
-        return switch kind {
-        case .lens: lenses[name] != nil
-        case .decoration: decorations[name] != nil
-        default: catalog.kind(name) == kind
+        switch kind {
+        case .lens: lenses[type] != nil
+        case .decoration: decorations[type] != nil
+        default: catalog.kind(type) == kind
         }
     }
 
@@ -276,7 +274,7 @@ public struct LensItem<P> {
     public func header(for markup: Markup) -> some View { MarkupHeader(markup: markup).environment(context) }
     /// The registered view of a link, or nil when none is registered.
     public func view(for link: Halyard.Link) -> AnyView? {
-        context.renderers.links[TypeName.canonical(link.kind)]?(link, context)
+        context.renderers.links[link.kind]?(link, context)
     }
     /// A block as a block renderer sees it, or nil when its props do not decode as P.
     public func blockItem<B: BlockProps>(_ block: Block, as type: B.Type) -> BlockItem<B>? {

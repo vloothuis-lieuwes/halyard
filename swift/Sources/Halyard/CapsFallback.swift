@@ -1,5 +1,5 @@
 private func has(_ caps: [String], _ name: String) -> Bool {
-    caps.contains { TypeName.canonical($0) == name }
+    caps.contains { $0 == name }
 }
 
 /// p as a server sends it to a client whose caps lack `nav@1` (spec 10.1).
@@ -16,7 +16,7 @@ public func navFallbackPage(_ p: Page) -> Page {
 /// with a `file` input (6.5.2).
 public func capsFallbackPage(_ p: Page, _ caps: [String]) -> Page {
     var out = has(caps, navCap) ? p : navFallbackPage(p)
-    out.regions = out.regions.map { $0.filter { has(caps, TypeName.canonical($0.type)) } }
+    out.regions = out.regions.map { $0.filter { has(caps, $0.type) } }
     let many = has(caps, manyCap)
     let upload = has(caps, uploadCap)
     if let actions = out.actions, (!many && actions.contains { $0.many != nil })
@@ -35,6 +35,6 @@ public func capsFallbackPage(_ p: Page, _ caps: [String]) -> Page {
 /// caps are removed (spec 10.2.2).
 public func capsFallbackShell(_ s: Shell, _ caps: [String]) -> Shell {
     var out = s
-    out.regions = s.regions.map { $0.filter { has(caps, TypeName.canonical($0.type)) } }
+    out.regions = s.regions.map { $0.filter { has(caps, $0.type) } }
     return out
 }

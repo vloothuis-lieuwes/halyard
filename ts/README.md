@@ -30,8 +30,8 @@ Core functions:
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
 | `streamStatus(status)` | 11 | What to do with a stream answer: `frames`, `static`, `gone` or `retry`. |
 | `outline(page)` | 13 | The canonical outline text, over the baseline. |
-| `canonical(name)`, `sameType(a, b)`, `parseTypeName(name)` | 2.1 | Type names. |
-| `formatCaps(names)`, `parseCaps(value)` | 18 | The caps value, or the names in it. |
+| `parseTypeName(name)`, `isTypeName(name)`, `namePart(name)`, `isCoreWord(word)` | 2.1, 6.1.1 | Type names: only `vocab.name@major`, compared byte for byte. `BASELINE_ENTRY`, `BASELINE_SECTION` and `BASELINE_RELATED` are the baseline types. |
+| `formatCaps(names)`, `parseCaps(list)`, `parseCapsValue(value)`, `capsHash(names)`, `capsSnap(profiles, posted)` | 18.2 | A caps list, the names a server keeps from it, a list or a token, the caps hash (synchronous SHA-256), and the token a closed-mode server answers to `POST {base}/caps`. |
 | `filterActionKinds(page, caps)`, `filterActionKindsFrame(frame, caps)` | 18.3 | For a server: the page without actions of a vocabulary kind outside the caps. |
 | `escape(value)` | 6.6 | The percent-encoded value. |
 | `parseQuery(path)` | 6.5.1 | The query of a path as ordered pairs, with repeated names kept. |
@@ -49,17 +49,24 @@ const catalog = new Catalog(await client.manifests());
 const r = catalog.decode("block", block.type, block.props); // {value, problems, ok} or null
 ```
 
-`Catalog` holds the baseline and the given manifests. A baseline manifest in
-the list is skipped, so the server's list can be passed as is. It has
+`Catalog` holds the baseline and the given manifests, the baseline first and
+the others in code-point order of their vocabulary. The baseline manifest
+object in the list is skipped, so the server's list can be passed as is;
+another manifest named `halyard` throws. It has
 `types()`, `kind(name)`, `decode(kind, name, props)`, `propTypes` and
 `caps()`. `decodeProps` and `encodeProps` work on one manifest.
 `baselineCatalog()` is the baseline only. The namespace `baseline` holds the
 generated baseline code, such as `baseline.decodeEntryV1`.
 
-The constructor throws on a type or vocabulary given twice and on a
-fallback that does not fit the set: a target outside it or of another
-kind, props that do not fit the target, or a cycle (`spec/manifest.md`
-6.1). It does not check each manifest on its own.
+Map keys are short (`card@1`); the full name is the vocabulary, `.` and the
+key (`demo.card@1`). Every other reference is a full name. The constructor
+throws when the set is not valid (`spec/manifest.md` 3): a vocabulary given
+twice, a `requires` that lists `halyard`, is not in the set or forms a
+cycle, a lens list, member struct or fallback target that names a
+vocabulary outside `halyard`, its own and `requires`, or does not resolve,
+an `appliesTo` type of the set that is not a block or markup type, and a
+fallback with props that do not fit the target or a cycle (6.1). It does
+not check members and defaults of each manifest on its own.
 
 Type fallback (`spec/manifest.md` 6), for tools and tests that act as a
 server:
@@ -91,7 +98,11 @@ const page = await client.page("/board/tickets");
 await client.stream(page.path, page.position, (frame) => { /* ... */ }, signal);
 ```
 
-`caps` are sent with every page, submit and stream request. `token` may be
+The client sends the caps hash of `caps` with every shell, page, submit and
+stream request (spec 18.2.2). On 409 with code `caps-unknown` it posts the
+list to `POST {base}/caps`, retries with the token the server answers and
+keeps it; a stream reconnects at once. `capsToken` starts from a stored
+token, and `onCapsToken` reports a new one. `token` may be
 a function; it is then called for every request. `catalog()` and
 `manifests()` fetch the server's types and manifests. `stream` stops after a
 `gone` frame. Its optional `onOpen` runs once the

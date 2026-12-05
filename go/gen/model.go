@@ -40,10 +40,12 @@ type nameModel struct {
 }
 
 type recordModel struct {
-	GoName   string
-	TSName   string
-	Kind     string
-	Name     string
+	GoName string
+	TSName string
+	Kind   string
+	Name   string
+	// Short is the map key of a type, such as card@1; for a struct, its name.
+	Short    string
 	Const    string
 	Doc      string
 	FromFunc string
@@ -117,7 +119,7 @@ func (b *builder) claim(ident, owner string) error {
 
 func (b *builder) structRecord(name string, s *manifest.Struct) (recordModel, error) {
 	goName := exported(name)
-	r := recordModel{GoName: goName, TSName: goName, Name: name, Doc: oneLine(s.Doc), FromFunc: goName + "FromValue"}
+	r := recordModel{GoName: goName, TSName: goName, Name: name, Short: name, Doc: oneLine(s.Doc), FromFunc: goName + "FromValue"}
 	if err := b.claim(goName, "struct "+name); err != nil {
 		return r, err
 	}
@@ -129,7 +131,7 @@ func (b *builder) typeRecord(ref manifest.TypeRef) (recordModel, error) {
 	goName := exported(tn.Name) + "V" + strconv.Itoa(tn.Major)
 	t, _ := b.m.Type(ref.Kind, ref.Name)
 	r := recordModel{
-		GoName: goName, TSName: goName, Kind: string(ref.Kind), Name: ref.Name, Const: "Type" + goName,
+		GoName: goName, TSName: goName, Kind: string(ref.Kind), Name: ref.Name, Short: tn.Short(), Const: "Type" + goName,
 		Doc: oneLine(t.Doc), FromFunc: lowerFirst(goName) + "FromValue",
 	}
 	if err := b.claim(goName, string(ref.Kind)+" "+ref.Name); err != nil {

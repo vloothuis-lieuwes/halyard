@@ -31,7 +31,7 @@ public struct Resolver: Sendable {
     public init(_ page: Page, catalog: Catalog = .baseline, caps: [String] = []) throws {
         self.page = page
         self.catalog = catalog
-        self.caps = Set(caps.map(TypeName.canonical))
+        self.caps = Set(caps)
         root = try tree(page)
         var seen: Set<ID> = []
         for a in page.actions ?? [] where !seen.insert(a.id).inserted { throw InvalidPage(.duplicateID, a.id) }
@@ -89,8 +89,8 @@ public struct Resolver: Sendable {
         case "open"?: return !(a.to ?? "").isEmpty
         case "submit"?: return true
         case "dismiss"?: return !gesture
-        case let k? where k.contains("@") && !gesture:
-            guard TypeName(k) != nil, caps.contains(TypeName.canonical(k)) else { return false }
+        case let k? where TypeName(k) != nil && !gesture:
+            guard caps.contains(k) else { return false }
             return catalog.decode(.action, k, a.props.map { .object($0) })?.ok ?? false
         default: return false
         }

@@ -1,10 +1,10 @@
 import {
   baseline,
-  canonical,
   Catalog,
   decorFor,
   EDIT_CAP,
   NAV_CAP,
+  parseTypeName,
   type Action,
   type Block,
   type DecodeResult,
@@ -23,6 +23,7 @@ import {
   type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
+import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
 import type { TemplateResult } from "lit";
 import type { OpenMode } from "./context.js";
 import type { FileTransport } from "./files.js";
@@ -241,11 +242,35 @@ export interface LensOptions<P> {
 }
 
 /**
+ * A vocabulary package (design vocabulary-split 5): its manifest, the views
+ * of its own types and its stylesheet. Importing a package registers
+ * nothing; pass the object to {@link Renderers.use} or `createApp`.
+ */
+export interface Vocabulary {
+  /** The vocabulary's manifest. Its `vocabulary` names it. */
+  readonly manifest: Manifest;
+  /**
+   * Registers the views of the vocabulary's types on r. Registering a type
+   * that its own manifest does not declare throws.
+   */
+  readonly renderers?: (r: Renderers) => void;
+  /** CSS for the views. The app adds it to the document once. */
+  readonly stylesheet?: string;
+}
+
+/** Options of the {@link Renderers} constructor. */
+export interface RenderersOptions {
+  /** The vocabularies to register, as {@link Renderers.use} does. */
+  vocabularies?: readonly Vocabulary[];
+}
+
+/**
  * The types a client draws and how. Caps come from here, so a client never
  * claims a type it cannot draw.
  *
- * The baseline is always registered. Add a vocabulary's manifest with
- * {@link Renderers.vocabulary}, then register a view per type; `halyard gen
+ * The baseline is always registered. Register vocabulary objects with
+ * {@link Renderers.use}. An app may also add a manifest with
+ * {@link Renderers.vocabulary} and register a view per type; `halyard gen
  * -lit` writes that code. A type with no registered view is not claimed,
  * so the server sends its baseline fallback.
  *
@@ -269,6 +294,10 @@ export interface RegionOptions {
 export class Renderers {
   private manifests: Manifest[] = [];
   private cat = new Catalog();
+  /** The vocabulary whose views are being registered, or null outside {@link Renderers.use}. */
+  private scope: string | null = null;
+  /** @internal The stylesheets of the registered vocabularies, by vocabulary name. */
+  readonly stylesheets = new Map<string, string>();
   /** @internal The registered views by kind and canonical name. */
   readonly views = {
     block: new Map<string, Draw<Block>>(),
@@ -292,10 +321,11 @@ export class Renderers {
     return this;
   }
 
-  constructor() {
-    this.views.block.set("entry@1", (b, host) => host.generic(b));
-    this.views.markup.set("section@1", () => null);
-    this.views.link.set("related@1", null);
+  constructor(opts: RenderersOptions = {}) {
+    this.views.block.set(BASELINE_ENTRY, (b, host) => host.generic(b));
+    this.views.markup.set(BASELINE_SECTION, () => null);
+    this.views.link.set(BASELINE_RELATED, null);
+    if (opts.vocabularies) this.use(...opts.vocabularies);
   }
 
   /** The baseline and the added manifests. */
@@ -303,18 +333,50 @@ export class Renderers {
     return this.cat;
   }
 
-  /** Adds a vocabulary's manifest, as `halyard gen -ts` exports it. It claims nothing by itself. */
-  vocabulary(m: Manifest): this {
-    if (this.manifests.some((x) => x.vocabulary === m.vocabulary)) return this;
-    this.cat = new Catalog([...this.manifests, m]);
-    this.manifests.push(m);
+  /**
+   * Adds manifests, as `halyard gen -ts` exports them. They claim nothing by
+   * themselves. Throws on a vocabulary that is already registered, one named
+   * `halyard`, and a set that is not valid, such as a `requires` that is
+   * not registered (spec/manifest.md 3).
+   */
+  vocabulary(...ms: Manifest[]): this {
+    const names = new Set(this.manifests.map((x) => x.vocabulary));
+    for (const m of ms) {
+      if (m.vocabulary === BASELINE_VOCABULARY) throw new Error("halyard: the baseline vocabulary halyard is always registered");
+      if (names.has(m.vocabulary)) throw new Error(`halyard: vocabulary ${m.vocabulary} is registered twice`);
+      names.add(m.vocabulary);
+    }
+    this.cat = new Catalog([...this.manifests, ...ms]);
+    this.manifests.push(...ms);
+    return this;
+  }
+
+  /**
+   * Registers vocabulary objects (design vocabulary-split 5): their
+   * manifests, as {@link Renderers.vocabulary} does, then the views of each.
+   * Throws as {@link Renderers.vocabulary} does, and when a vocabulary
+   * registers a view for a type its own manifest does not declare.
+   */
+  use(...vocabularies: readonly Vocabulary[]): this {
+    this.vocabulary(...vocabularies.map((v) => v.manifest));
+    for (const v of vocabularies) {
+      this.scope = v.manifest.vocabulary;
+      try {
+        v.renderers?.(this);
+      } finally {
+        this.scope = null;
+      }
+      if (v.stylesheet) this.stylesheets.set(v.manifest.vocabulary, v.stylesheet);
+    }
     return this;
   }
 
   private need(kind: Kind, name: string): string {
-    const n = canonical(name);
-    if (this.cat.kind(n) !== kind) throw new Error(`halyard: ${name} is not a ${kind} type of an added vocabulary`);
-    return n;
+    if (this.cat.kind(name) !== kind) throw new Error(`halyard: ${name} is not a ${kind} type of an added vocabulary`);
+    if (this.scope !== null && parseTypeName(name)?.vocab !== this.scope) {
+      throw new Error(`halyard: vocabulary ${this.scope} registers ${name}, which its own manifest does not declare`);
+    }
+    return name;
   }
 
   /** Draws blocks of type name with view. A block whose props fail to decode shows as unsupported. */
@@ -385,7 +447,7 @@ export class Renderers {
 
   /** The options of region type name, or undefined when it is not registered. */
   regionOptions(name: string): RegionOptions | undefined {
-    const n = canonical(name);
+    const n = name;
     return this.cat.kind(n) === "region" ? this.views.region.get(n) : undefined;
   }
 
@@ -407,21 +469,21 @@ export class Renderers {
 
   /** Stops claiming a type, so the server sends its fallback. */
   remove(name: string): this {
-    const n = canonical(name);
+    const n = name;
     for (const m of Object.values(this.views)) m.delete(n);
     return this;
   }
 
   /** The names to send as caps: the registered types beyond the baseline, `edit@1` and `nav@1`. */
   get caps(): string[] {
-    const base = new Set<string>(baseline.names);
+    const base = new Set<string>(baseline.names as readonly string[]);
     const names = Object.values(this.views).flatMap((m) => [...m.keys()]);
     return [...names.filter((n) => !base.has(n)), EDIT_CAP, NAV_CAP];
   }
 
   /** Reports whether the client draws type name of kind k. */
   draws(k: Kind, name: string): boolean {
-    const n = canonical(name);
+    const n = name;
     // This client runs no vocabulary action kinds (spec 6.1.3).
     return k !== "action" && this.views[k].has(n) && this.cat.kind(n) === k;
   }

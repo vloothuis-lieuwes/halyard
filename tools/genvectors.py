@@ -58,12 +58,12 @@ ACTIONS = [
     {"id": "new", "kind": "submit", "label": "New", "scope": {"level": "page"}, "submit": True},
     {"id": "needs-subject", "kind": "open", "label": "Mine", "scope": {"level": "page"}, "to": "/item/{subject}"},
     {"id": "open", "kind": "open", "label": "Open", "scope": {"level": "block"}, "to": "/item/{id}"},
-    {"id": "start", "kind": "submit", "label": "Start", "scope": {"level": "block", "target": {"type": "entry"}}, "submit": True, "touches": ["status"]},
+    {"id": "start", "kind": "submit", "label": "Start", "scope": {"level": "block", "target": {"type": "entry@1"}}, "submit": True, "touches": ["status"]},
     {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-    {"id": "add-here", "kind": "submit", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section"}}, "submit": True},
+    {"id": "add-here", "kind": "submit", "label": "Add", "scope": {"level": "markup", "target": {"kind": "section@1"}}, "submit": True},
     {"id": "clear", "kind": "submit", "label": "Clear", "scope": {"level": "markup", "target": "lane:done"}, "submit": True},
-    {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
-    {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
+    {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority", "target": {"type": "entry@1"}}, "submit": True, "optimistic": "set", "touches": ["priority"]},
+    {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section@1"}}, "submit": True, "optimistic": "move", "touches": ["status"]},
     {"id": "odd", "kind": "open", "label": "Odd", "to": "/odd", "scope": {"level": "block", "target": {"color": "red"}}},
     {"id": "doing-only", "kind": "open", "label": "Doing only", "scope": {"level": "block", "target": {"parent": "lane:doing"}}, "to": "/x/{id}"},
 ]
@@ -653,7 +653,7 @@ def op_page():
         {"field": "flag", "label": "Flag", "value": "false"},
     ]
     p["actions"] = [
-        {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section"}}, "submit": True, "optimistic": "move"},
+        {"id": "move", "kind": "submit", "label": "Move", "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "section@1"}}, "submit": True, "optimistic": "move"},
         {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "optimistic": "set"},
         {"id": "edit", "kind": "submit", "label": "Edit", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
         {"id": "span", "kind": "submit", "label": "Span", "scope": {"level": "block"}, "submit": True, "optimistic": "span"},
@@ -786,7 +786,7 @@ def decode_vectors():
         d("baseline entry", {"text": "hi", "fields": [{"label": "L"}]},
           ok({"text": "hi", "fields": [{"field": "", "label": "L", "value": ""}]}), type="entry@1", manifests=False),
         d("baseline section", {"x": 1}, ok({}), type="section@1", kind="markup", manifests=False),
-        d("baseline link", None, ok({}), type="related", kind="link", manifests=False),
+        d("baseline link", None, ok({}), type="related@1", kind="link", manifests=False),
         d("decoration", {"tone": "loud"}, ok({"tone": "neutral"}, [{"path": "/tone", "code": "value"}]),
           type="glow@1", kind="decoration"),
         d("decoration with the wrong kind", {}, None, type="glow@1", kind="block"),
@@ -999,17 +999,17 @@ def fallback_vectors():
           [{"id": "T2", "type": "task@2"}], [{"id": "T2", "type": "task@1", "props": {"status": "open", "facts": [], "slug": ""}}],
           markup=[{"id": "m1", "kind": "col@2", "at": "T2"}],
           actions=[sel("a1", {"type": "task@2"}), sel("a2", {"kind": "col@2"}), sel("a3", {"class": "c1"}),
-                   sel("a4", {"type": "task"})],
+                   sel("a4", {"type": "task@1"})],
           expect_markup=[{"id": "m1", "kind": "section@1", "label": "m1 (0, 0.5)", "at": "T2"}],
           expect_actions=[sel("a1", {"type": "task@1"}), sel("a2", {"kind": "section@1"}), sel("a3", {"class": "c1"}),
-                          sel("a4", {"type": "task", "unmatched": "fallback"})]),
+                          sel("a4", {"type": "task@1", "unmatched": "fallback"})]),
         c("a selector that would widen never matches", "",
           [{"id": "T2", "type": "task@2"}, entry],
           [{"id": "T2", "type": "entry@1", "props": {"text": "open {due} : 0 pts, done false", "fields": []}}, entry],
-          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry"}), sel("a3", {"type": "lonely@1"}),
+          actions=[sel("a1", {"type": "task@2"}), sel("a2", {"type": "entry@1"}), sel("a3", {"type": "lonely@1"}),
                    sel("a4", {"parent": ""})],
           expect_actions=[sel("a1", {"type": "entry@1", "unmatched": "fallback"}),
-                          sel("a2", {"type": "entry", "unmatched": "fallback"}),
+                          sel("a2", {"type": "entry@1", "unmatched": "fallback"}),
                           sel("a3", {"type": "lonely@1"}), sel("a4", {"parent": ""})]),
         c("both selector members are checked", "",
           [{"id": "T2", "type": "task@2"}, entry],
@@ -1067,7 +1067,7 @@ def caps_vectors():
     sn = lambda name, profiles, posted, expect: {"name": name, "op": "caps_snap", "profiles": profiles, "posted": posted,
                                                 "expect": expect, "raw_names": True}
     many = ",".join("v.t%d@1" % i for i in range(257))
-    big = "v." + "b" * 4091 + "@1"
+    big = "v." + "b" * 4092 + "@1"
     ui = ["ui.board@1", "ui.card@1", "ui.table@1"]
     write("caps", {"name": "caps", "description": "Parsing caps, caps hashes and profiles (spec 18.2).", "cases": [
         c("empty means baseline only", "", []),
@@ -1075,7 +1075,7 @@ def caps_vectors():
         c("core caps are bare", "nav@1,edit@1,ui.card@1", ["edit@1", "nav@1", "ui.card@1"]),
         c("an unknown bare cap is ignored", "later@1,ui.card@1", ["ui.card@1"]),
         c("a name without a version is refused", "ui.card", None),
-        c("a name without a vocabulary is refused", "card@1", None),
+        c("a bare name@major is an unknown core cap", "card@1", []),
         c("a bare word is refused", "card", None),
         c("two dots are refused", "a.b.c@1", None),
         c("an empty vocabulary is refused", ".card@1", None),
@@ -1092,7 +1092,7 @@ def caps_vectors():
         c("white space is refused", "ui.card@1, halyard.entry@1", None),
         c("bad characters are refused", "ui.card@1;drop", None),
         c("257 names are refused", many, None),
-        c("more than 4096 bytes is refused", "v." + "b" * 4092 + "@1", None),
+        c("more than 4096 bytes is refused", "v." + "b" * 4093 + "@1", None),
         c("4096 bytes is accepted", big, [big]),
         f("format sorts", ["halyard.entry@1", "ui.card@1", "ui.board@1", "ui.card@1"], "halyard.entry@1,ui.board@1,ui.card@1"),
         f("format of nothing", [], ""),

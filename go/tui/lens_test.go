@@ -203,7 +203,7 @@ var testManifest = func() *manifest.Manifest {
 func lensRenderers(views *[]*testLens, fits func(*halyard.Page) bool) *Renderers {
 	r := NewRenderers()
 	r.Vocabulary(testManifest)
-	Lens(r, "strip@1", fits, func(env LensEnv) LensView {
+	Lens(r, "t.strip@1", fits, func(env LensEnv) LensView {
 		l := &testLens{env: env}
 		*views = append(*views, l)
 		return l
@@ -213,13 +213,13 @@ func lensRenderers(views *[]*testLens, fits func(*halyard.Page) bool) *Renderers
 
 func TestLensHook(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
-	p.Lens = "strip@1"
+	p.Lens = "t.strip@1"
 	p.Actions = []halyard.Action{nav("open", "/other?id={id}")}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/other": page("/other", "Other", entry("x", "X"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	var views []*testLens
 	r := lensRenderers(&views, func(*halyard.Page) bool { return true })
-	if !r.Caps().Has("strip@1") || !r.Caps().Has(halyard.ManyCap) || !r.Caps().Has(halyard.UploadCap) {
+	if !r.Caps().Has("t.strip@1") || !r.Caps().Has(halyard.ManyCap) || !r.Caps().Has(halyard.UploadCap) {
 		t.Fatalf("caps %v", r.Caps().Names())
 	}
 	h := newMulti(t, s, r)
@@ -244,7 +244,7 @@ func TestLensHook(t *testing.T) {
 
 func TestLensShapeFallback(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Lens = "strip@1"
+	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	var views []*testLens
@@ -255,7 +255,7 @@ func TestLensShapeFallback(t *testing.T) {
 	}
 	// An unknown lens draws the list too.
 	p2 := page("/q", "Q", entry("a", "Alpha"))
-	p2.Lens = "nope@1"
+	p2.Lens = "t.nope@1"
 	s.pages["/q"] = p2
 	h.m.open("/q", false)
 	h.until("Q")
@@ -263,12 +263,12 @@ func TestLensShapeFallback(t *testing.T) {
 
 func TestLensPanicFallsBackToList(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Lens = "strip@1"
+	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	r := NewRenderers()
 	r.Vocabulary(testManifest)
-	Lens(r, "strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return panicLens{} })
+	Lens(r, "t.strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return panicLens{} })
 	h := newMulti(t, s, r)
 	h.until("Alpha")
 }
@@ -292,13 +292,13 @@ func TestRelationSourceMustBeAServerPath(t *testing.T) {
 	}
 }
 
-// regionRenderers registers pane@1 (leading, reset) and peek@1 (trailing,
+// regionRenderers registers t.pane@1 (leading, reset) and t.peek@1 (trailing,
 // push).
 func regionRenderers() *Renderers {
 	r := NewRenderers()
 	r.Vocabulary(testManifest)
-	Region(r, "pane@1", Leading, halyard.RegionReset)
-	Region(r, "peek@1", Trailing, halyard.RegionPush)
+	Region(r, "t.pane@1", Leading, halyard.RegionReset)
+	Region(r, "t.peek@1", Trailing, halyard.RegionPush)
 	return r
 }
 
@@ -324,15 +324,15 @@ func (h *harness) wait(ok func() bool) {
 }
 
 func TestRegionCapsOnlyRegistered(t *testing.T) {
-	if NewRenderers().Caps().Has("pane@1") {
+	if NewRenderers().Caps().Has("t.pane@1") {
 		t.Fatal("a region type is listed without being registered")
 	}
 	r := regionRenderers()
-	if !r.Caps().Has("pane@1") || !r.Caps().Has("peek@1") {
+	if !r.Caps().Has("t.pane@1") || !r.Caps().Has("t.peek@1") {
 		t.Fatalf("caps %v", r.Caps().Names())
 	}
-	r.Remove("peek@1")
-	if r.Caps().Has("peek@1") {
+	r.Remove("t.peek@1")
+	if r.Caps().Has("t.peek@1") {
 		t.Fatal("removed region type still listed")
 	}
 }
@@ -345,10 +345,10 @@ func TestLeadingResetRegion(t *testing.T) {
 		"/s1": page("/s1", "Bugs page", entry("x", "X")), "/s2": page("/s2", "Board page", entry("y", "Y")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "/_side"}}}
+		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
 	h := newMulti(t, s, regionRenderers())
 	h.until("Board")
-	if !strings.Contains(s.caps, "pane@1") {
+	if s.caps != regionRenderers().Caps().Hash() {
 		t.Fatalf("shell caps %q", s.caps)
 	}
 	h.key("enter")
@@ -376,10 +376,10 @@ func TestLeadingResetRegion(t *testing.T) {
 	s.mu.Lock()
 	s.pages["/_side2"] = other
 	sp := page("/s3", "Space page", entry("q", "Q"))
-	sp.Regions = []halyard.Region{{ID: "nav", Type: "pane@1", Path: "/_side2"}}
+	sp.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side2"}}
 	s.pages["/s3"] = sp
 	bad := page("/s4", "Bad side", entry("q", "Q"))
-	bad.Regions = []halyard.Region{{ID: "nav", Type: "pane@1", Path: "//evil.example/x"}, {ID: "x", Type: "nope@1", Path: "/_side"}}
+	bad.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "//evil.example/x"}, {ID: "x", Type: "t.nope@1", Path: "/_side"}}
 	s.pages["/s4"] = bad
 	none := page("/s5", "No regions", entry("q", "Q"))
 	none.Regions = []halyard.Region{}
@@ -409,7 +409,7 @@ func TestTrailingPushRegion(t *testing.T) {
 	show := nav("show", "/e/{id}")
 	show.Region = "peek"
 	p.Actions = []halyard.Action{show}
-	p.Regions = []halyard.Region{{ID: "peek", Type: "peek@1"}}
+	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1"}}
 	ea := page("/e/a", "Detail A", entry("a1", "More of A"))
 	more := nav("more", "/f/{id}")
 	more.Region = "peek"
@@ -471,7 +471,7 @@ func TestTrailingPushRegion(t *testing.T) {
 
 func TestRegionOutcomes(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
-	p.Regions = []halyard.Region{{ID: "peek", Type: "peek@1", Path: "/_peek"}}
+	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1", Path: "/_peek"}}
 	pk := page("/_peek", "Peek", entry("k", "Kappa"))
 	pk.Actions = []halyard.Action{
 		{ID: "go", Label: "Go", Kind: halyard.KindSubmit, Key: "y", Scope: halyard.Scope{Level: halyard.LevelPage}},
@@ -507,7 +507,7 @@ func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 		Form: []halyard.Input{{Name: "t", Label: "Text", Type: "text"}}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": page("/s1", "Bugs page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "/_side"}}}
+		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
 	h := newMulti(t, s, regionRenderers())
 	h.until("Board")
 	h.key("p")
@@ -693,7 +693,7 @@ func TestTransferLimits(t *testing.T) {
 // grows with the page around a lens.
 func TestLensWorstCaseFrame(t *testing.T) {
 	p := page("/p", "P")
-	p.Lens = "strip@1"
+	p.Lens = "t.strip@1"
 	for i := range 60000 {
 		p.Blocks = append(p.Blocks, entry(fmt.Sprintf("b%d", i), "B"))
 	}
@@ -704,7 +704,7 @@ func TestLensWorstCaseFrame(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	r := NewRenderers()
 	r.Vocabulary(testManifest)
-	Lens(r, "strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return &cheapLens{} })
+	Lens(r, "t.strip@1", func(*halyard.Page) bool { return true }, func(LensEnv) LensView { return &cheapLens{} })
 	h := newMulti(t, s, r)
 	h.until("CHEAP")
 	for _, k := range []string{"right", "left", "?", "x"} {

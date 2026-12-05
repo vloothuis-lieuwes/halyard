@@ -76,7 +76,7 @@ describe("schema documents", () => {
   });
 
   it("accepts a catalog", () => {
-    const doc = { types: [{ kind: "block", name: "entry@1" }] };
+    const doc = { types: [{ kind: "block", name: "halyard.entry@1" }] };
     expect(catalog(doc) ? null : catalog.errors).toBeNull();
   });
 });

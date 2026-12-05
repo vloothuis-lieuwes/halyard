@@ -220,6 +220,18 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "format_caps"} = c), do: Caps.format(c["names"] || [])
 
+  defp run(%{"op" => "caps_hash"} = c), do: Caps.hash(c["names"])
+
+  defp run(%{"op" => "caps_value"} = c) do
+    case Caps.parse_value(c["caps"]) do
+      {:ok, {:list, caps}} -> %{"kind" => "list", "names" => Caps.names(caps)}
+      {:ok, {:token, t}} -> %{"kind" => "token", "token" => t}
+      {:error, _} -> nil
+    end
+  end
+
+  defp run(%{"op" => "caps_snap"} = c), do: Caps.snap(Caps.profiles(c["profiles"]), c["posted"])
+
   defp run(%{"op" => "decor"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
     {:ok, kind} = Manifest.kind(c["kind"])
@@ -440,14 +452,19 @@ defmodule Halyard.ScaleVectorsTest do
       title: "Scale",
       position: "1",
       blocks:
-        for(i <- 0..(blocks - 1)//1, do: %Block{id: "b#{i}", type: "entry@1", label: "Item #{i}"})
+        for(
+          i <- 0..(blocks - 1)//1,
+          do: %Block{id: "b#{i}", type: "halyard.entry@1", label: "Item #{i}"}
+        )
     }
   end
 
   defp flat_page(n) do
     %{
       scale_page(n)
-      | markup: [%Markup{id: "s", kind: "section@1", label: "All", start: "b0", end: "b#{n - 1}"}]
+      | markup: [
+          %Markup{id: "s", kind: "halyard.section@1", label: "All", start: "b0", end: "b#{n - 1}"}
+        ]
     }
   end
 
@@ -465,7 +482,7 @@ defmodule Halyard.ScaleVectorsTest do
       for j <- 0..(s - 1)//1 do
         %Markup{
           id: "s#{j}",
-          kind: "section@1",
+          kind: "halyard.section@1",
           label: "Section #{j}",
           start: "b#{j * k}",
           end: "b#{j * k + k - 1}"
@@ -480,7 +497,7 @@ defmodule Halyard.ScaleVectorsTest do
       for j <- 0..(d - 1)//1 do
         %Markup{
           id: "m#{j}",
-          kind: "section@1",
+          kind: "halyard.section@1",
           label: "Level #{j}",
           start: "b0",
           end: "b0",

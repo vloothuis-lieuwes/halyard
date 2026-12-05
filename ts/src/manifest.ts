@@ -1,5 +1,7 @@
 import { manifest as baselineManifest } from "./baseline.gen.js";
-import { canonical } from "./typename.js";
+import { BASELINE_VOCABULARY } from "./baseline.js";
+import { byCodePoint } from "./caps.js";
+import { isTypeName, parseTypeName } from "./typename.js";
 
 /** The kinds of type a manifest declares. */
 export type Kind = "block" | "markup" | "link" | "lens" | "decoration" | "action" | "region";
@@ -64,6 +66,8 @@ export interface FallbackExpr {
 export interface Manifest {
   halyardManifest: number;
   vocabulary: string;
+  /** The other vocabularies this one refers to (spec/manifest.md 2.7). `halyard` is implied. */
+  requires?: string[];
   doc?: string;
   structs?: Record<string, Struct>;
   blocks?: Record<string, TypeDef>;
@@ -128,10 +132,26 @@ export function typesOf(m: Manifest, k: Kind): Record<string, TypeDef> {
   return m[KIND_MAP[k]] ?? {};
 }
 
+/** Returns the short name (map key) of a type of m: name without the `vocabulary.` prefix. A short name is returned as is. */
+function shortName(m: Manifest, name: string): string | null {
+  const p = `${m.vocabulary}.`;
+  if (name.startsWith(p)) return name.slice(p.length);
+  return name.includes(".") ? null : name;
+}
+
+/** Looks up a manifest by vocabulary name. */
+type Lookup = (vocabulary: string) => Manifest | undefined;
+
+const baselineOnly: Lookup = (v) => (v === BASELINE_VOCABULARY ? baselineManifest : undefined);
+
+/**
+ * Looks up the type of kind k named name in m. name is a full type name of
+ * m's vocabulary or a short name (a map key).
+ */
 function typeDef(m: Manifest, k: Kind, name: string): TypeDef | null {
   const types = typesOf(m, k);
-  const n = canonical(name);
-  return Object.hasOwn(types, n) ? types[n]! : null;
+  const n = shortName(m, name);
+  return n !== null && Object.hasOwn(types, n) ? types[n]! : null;
 }
 
 function splitType(t: string): { list: boolean; base: string } {
@@ -139,8 +159,16 @@ function splitType(t: string): { list: boolean; base: string } {
   return m ? { list: true, base: m[1]! } : { list: false, base: t };
 }
 
-function structOf(m: Manifest, base: string): { s: Struct; m: Manifest } | null {
-  const [owner, name] = base.startsWith("halyard.") ? [baselineManifest, base.slice(8)] : [m, base];
+function structOf(m: Manifest, base: string, lookup: Lookup): { s: Struct; m: Manifest } | null {
+  const dot = base.indexOf(".");
+  let owner: Manifest | undefined = m;
+  let name = base;
+  if (dot >= 0) {
+    const v = base.slice(0, dot);
+    name = base.slice(dot + 1);
+    owner = v === m.vocabulary ? m : v === BASELINE_VOCABULARY || (m.requires ?? []).includes(v) ? lookup(v) : undefined;
+  }
+  if (!owner) return null;
   const structs = owner.structs ?? {};
   return Object.hasOwn(structs, name) ? { s: structs[name]!, m: owner } : null;
 }
@@ -156,6 +184,8 @@ function pointer(s: string): string {
 class Decoder {
   readonly problems: DecodeProblem[] = [];
 
+  constructor(private readonly lookup: Lookup) {}
+
   members(m: Manifest, ms: Record<string, Member>, obj: Record<string, unknown>, path: string): [Record<string, unknown>, boolean] {
     const out: Record<string, unknown> = {};
     let valid = true;
@@ -168,7 +198,7 @@ class Decoder {
       else if (mem.role === "core") this.problems.push({ path: p, code: "missing" });
       if (good) out[name] = v;
       else if (mem.role === "core") valid = false;
-      else if (mem.default !== undefined) out[name] = new Decoder().value(m, mem, mem.default, "")[0];
+      else if (mem.default !== undefined) out[name] = new Decoder(this.lookup).value(m, mem, mem.default, "")[0];
     }
     return [out, valid];
   }
@@ -199,7 +229,7 @@ class Decoder {
         if (typeof v !== "string") return this.bad(path, "type");
         return values?.includes(v) ? [v, true] : this.bad(path, "value");
     }
-    const st = structOf(m, base);
+    const st = structOf(m, base, this.lookup);
     if (!st || !isObject(v)) return this.bad(path, "type");
     return this.members(st.m, st.s.members ?? {}, v, path);
   }
@@ -210,21 +240,20 @@ class Decoder {
   }
 }
 
-function byCodePoint(a: string, b: string): number {
-  const x = [...a].map((c) => c.codePointAt(0)!);
-  const y = [...b].map((c) => c.codePointAt(0)!);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
-  return x.length - y.length;
-}
-
 /**
  * Decodes props against the type of kind k named name in manifest m
  * (spec/manifest.md 4). Returns null when m has no such type.
  */
-export function decodeProps<T = Record<string, unknown>>(m: Manifest, k: Kind, name: string, props: unknown): DecodeResult<T> | null {
+export function decodeProps<T = Record<string, unknown>>(
+  m: Manifest,
+  k: Kind,
+  name: string,
+  props: unknown,
+  lookup: Lookup = baselineOnly,
+): DecodeResult<T> | null {
   const t = typeDef(m, k, name);
   if (!t) return null;
-  const d = new Decoder();
+  const d = new Decoder(lookup);
   const [value, ok] = d.members(m, t.props ?? {}, isObject(props) ? props : {}, "");
   return { value: value as T, problems: d.problems, ok };
 }
@@ -233,25 +262,25 @@ export function decodeProps<T = Record<string, unknown>>(m: Manifest, k: Kind, n
  * Returns the props of a typed value of the type of kind k named name: every
  * declared member, an absent optional struct left out (spec/manifest.md 4.3).
  */
-export function encodeProps(m: Manifest, k: Kind, name: string, v: object): Record<string, unknown> {
+export function encodeProps(m: Manifest, k: Kind, name: string, v: object, lookup: Lookup = baselineOnly): Record<string, unknown> {
   const t = typeDef(m, k, name);
   if (!t) throw new Error(`halyard: ${k} ${name} is not in manifest ${m.vocabulary}`);
-  return encodeMembers(m, t.props ?? {}, v as Record<string, unknown>);
+  return encodeMembers(m, t.props ?? {}, v as Record<string, unknown>, lookup);
 }
 
-function encodeMembers(m: Manifest, ms: Record<string, Member>, v: Record<string, unknown>): Record<string, unknown> {
+function encodeMembers(m: Manifest, ms: Record<string, Member>, v: Record<string, unknown>, lookup: Lookup): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const name of Object.keys(ms).sort(byCodePoint)) {
-    if (v[name] !== undefined) out[name] = encodeValue(m, ms[name]!.type, v[name]);
+    if (v[name] !== undefined) out[name] = encodeValue(m, ms[name]!.type, v[name], lookup);
   }
   return out;
 }
 
-function encodeValue(m: Manifest, type: string, v: unknown): unknown {
+function encodeValue(m: Manifest, type: string, v: unknown, lookup: Lookup): unknown {
   const t = splitType(type);
   const one = (x: unknown): unknown => {
-    const st = SCALARS.has(t.base) ? null : structOf(m, t.base);
-    return st && isObject(x) ? encodeMembers(st.m, st.s.members ?? {}, x) : x;
+    const st = SCALARS.has(t.base) ? null : structOf(m, t.base, lookup);
+    return st && isObject(x) ? encodeMembers(st.m, st.s.members ?? {}, x, lookup) : x;
   };
   return t.list && Array.isArray(v) ? v.map(one) : one(v);
 }
@@ -259,13 +288,17 @@ function encodeValue(m: Manifest, type: string, v: unknown): unknown {
 function qualify(m: Manifest, type: string): string {
   const t = splitType(type);
   if (SCALARS.has(t.base)) return type;
-  const q = t.base.startsWith("halyard.") ? t.base : `${m.vocabulary}.${t.base}`;
+  const q = t.base.includes(".") ? t.base : `${m.vocabulary}.${t.base}`;
   return t.list ? `list<${q}>` : q;
 }
 
-/** Returns every type name of m in catalog order: kinds in order, names sorted. */
+/** Returns every full type name of m in catalog order: kinds in order, names sorted by code point. */
 export function typeRefs(m: Manifest): TypeRef[] {
-  return KINDS.flatMap((kind) => Object.keys(typesOf(m, kind)).sort().map((name) => ({ kind, name })));
+  return KINDS.flatMap((kind) =>
+    Object.keys(typesOf(m, kind))
+      .sort(byCodePoint)
+      .map((key) => ({ kind, name: `${m.vocabulary}.${key}` })),
+  );
 }
 
 interface Owned {
@@ -274,43 +307,143 @@ interface Owned {
   t: TypeDef;
 }
 
+const VOCAB = /^[a-z][a-z0-9-]*$/;
+const SHORT_NAME = /^[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$/;
+
 /**
- * The manifests a client uses, the baseline first (spec/manifest.md 3). It
- * trusts each manifest on its own: `halyard gen` and the server check them.
- * It checks what spans the set: names given twice and fallback targets.
+ * The manifests a client or server uses, the baseline first, then the others
+ * in code-point order of their vocabulary (spec/manifest.md 3). It trusts
+ * the members of each manifest: `halyard gen` and the server check them. It
+ * checks names, references and what spans the set.
  */
 export class Catalog {
   readonly manifests: readonly Manifest[];
   private readonly owner = new Map<string, Owned>();
+  private readonly byVocabulary = new Map<string, Manifest>();
+  private readonly lookup: Lookup = (v) => this.byVocabulary.get(v);
 
   /**
-   * Builds a catalog of the baseline and ms. Throws on a vocabulary or type
-   * name given twice, and on a fallback whose target is not in the set, is
-   * of another kind, or does not fit the target's members, and on a
-   * fallback cycle (spec/manifest.md 6.1).
+   * Builds a catalog of the baseline and ms. Throws when the set is not
+   * valid (spec/manifest.md 3): a vocabulary given twice or another
+   * manifest named `halyard`, a bad type name or reference, a `requires`
+   * that is not in the set or forms a cycle, and a fallback whose target is
+   * not allowed, is of another kind, or does not fit the target's members,
+   * or forms a cycle (spec/manifest.md 6.1).
    */
   constructor(ms: readonly Manifest[] = []) {
-    const all = [baselineManifest, ...ms.filter((m) => m.vocabulary !== baselineManifest.vocabulary)];
-    const vocabularies = new Set<string>();
+    const others = ms.filter((m) => m !== baselineManifest);
+    for (const m of others) {
+      if (!VOCAB.test(m.vocabulary)) throw new Error(`halyard: bad vocabulary name ${JSON.stringify(m.vocabulary)}`);
+      if (m.vocabulary === BASELINE_VOCABULARY) throw new Error("halyard: only the baseline is named halyard");
+    }
+    const all = [baselineManifest, ...[...others].sort((x, y) => byCodePoint(x.vocabulary, y.vocabulary))];
     for (const m of all) {
-      if (vocabularies.has(m.vocabulary)) throw new Error(`halyard: vocabulary ${m.vocabulary} given twice`);
-      vocabularies.add(m.vocabulary);
+      if (this.byVocabulary.has(m.vocabulary)) throw new Error(`halyard: vocabulary ${m.vocabulary} given twice`);
+      this.byVocabulary.set(m.vocabulary, m);
+    }
+    for (const m of all) {
+      this.checkRequires(m);
+      for (const k of KINDS) {
+        for (const key of Object.keys(typesOf(m, k))) {
+          if (!SHORT_NAME.test(key)) throw new Error(`halyard: ${m.vocabulary}: bad type name ${JSON.stringify(key)}`);
+        }
+      }
       for (const ref of typeRefs(m)) this.add(m, ref);
     }
     this.manifests = all;
+    this.checkRequiresCycles();
+    for (const m of all) this.checkReferences(m);
     this.checkFallbacks();
+  }
+
+  private checkRequires(m: Manifest): void {
+    const seen = new Set<string>();
+    for (const v of m.requires ?? []) {
+      const where = `halyard: ${m.vocabulary}: requires ${v}`;
+      if (v === BASELINE_VOCABULARY || v === m.vocabulary) throw new Error(`${where}: not allowed`);
+      if (seen.has(v)) throw new Error(`${where}: given twice`);
+      seen.add(v);
+      if (!this.byVocabulary.has(v)) throw new Error(`${where}: not in the set`);
+    }
+  }
+
+  private checkRequiresCycles(): void {
+    const state = new Map<string, "open" | "done">();
+    const visit = (v: string): void => {
+      const st = state.get(v);
+      if (st === "done") return;
+      if (st === "open") throw new Error(`halyard: requires forms a cycle through ${v}`);
+      state.set(v, "open");
+      for (const r of this.byVocabulary.get(v)?.requires ?? []) visit(r);
+      state.set(v, "done");
+    };
+    for (const m of this.manifests) visit(m.vocabulary);
+  }
+
+  /** Reports whether m may refer to vocabulary v outside appliesTo (spec/manifest.md 2.6). */
+  private reaches(m: Manifest, v: string): boolean {
+    return v === m.vocabulary || v === BASELINE_VOCABULARY || (m.requires ?? []).includes(v);
+  }
+
+  /** Checks a full type name that m refers to: it must be of kind k, in a vocabulary m reaches, and in the set. */
+  private checkRef(m: Manifest, where: string, name: string, k: Kind): void {
+    const t = parseTypeName(name);
+    if (!t) throw new Error(`${where}: ${JSON.stringify(name)} is not a full type name`);
+    if (!this.reaches(m, t.vocab)) throw new Error(`${where}: ${name}: vocabulary ${t.vocab} is not in requires`);
+    const o = this.owner.get(name);
+    if (!o) throw new Error(`${where}: ${name} is not in the set`);
+    if (o.kind !== k) throw new Error(`${where}: ${name} is a ${o.kind}`);
+  }
+
+  private checkReferences(m: Manifest): void {
+    for (const k of KINDS) {
+      const types = typesOf(m, k);
+      for (const key of Object.keys(types).sort(byCodePoint)) {
+        const t = types[key]!;
+        const where = `halyard: ${k} ${m.vocabulary}.${key}`;
+        if (k === "lens") {
+          for (const n of t.blocks ?? []) this.checkRef(m, `${where}: blocks`, n, "block");
+          for (const n of t.markup ?? []) this.checkRef(m, `${where}: markup`, n, "markup");
+          for (const n of t.links ?? []) this.checkRef(m, `${where}: links`, n, "link");
+        }
+        for (const a of t.appliesTo ?? []) {
+          if (a === "block" || a === "markup") continue;
+          if (!isTypeName(a)) throw new Error(`${where}: appliesTo ${JSON.stringify(a)} is not a full type name`);
+          const o = this.owner.get(a);
+          if (o && o.kind !== "block" && o.kind !== "markup") throw new Error(`${where}: appliesTo ${a} is a ${o.kind}`);
+        }
+        this.checkMembers(m, where, t.props ?? {});
+      }
+    }
+    for (const [name, st] of Object.entries(m.structs ?? {}).sort(([x], [y]) => byCodePoint(x, y))) {
+      if (name.includes(".") || name.includes("@")) throw new Error(`halyard: ${m.vocabulary}: bad struct name ${JSON.stringify(name)}`);
+      this.checkMembers(m, `halyard: struct ${m.vocabulary}.${name}`, st.members ?? {});
+    }
+  }
+
+  private checkMembers(m: Manifest, where: string, ms: Record<string, Member>): void {
+    for (const [name, mem] of Object.entries(ms)) {
+      const base = splitType(mem.type).base;
+      if (SCALARS.has(base)) continue;
+      const dot = base.indexOf(".");
+      if (dot >= 0 && !this.reaches(m, base.slice(0, dot))) {
+        throw new Error(`${where}: ${name}: vocabulary ${base.slice(0, dot)} is not in requires`);
+      }
+      if (!structOf(m, base, this.lookup)) throw new Error(`${where}: ${name}: no struct ${base}`);
+    }
   }
 
   private checkFallbacks(): void {
     for (const m of this.manifests) {
       for (const k of FALLBACK_KINDS) {
         const types = typesOf(m, k);
-        for (const name of Object.keys(types).sort()) {
-          const list = types[name]!.fallback ?? [];
+        for (const key of Object.keys(types).sort(byCodePoint)) {
+          const name = `${m.vocabulary}.${key}`;
+          const list = types[key]!.fallback ?? [];
           if (list.length > MAX_FALLBACK_ENTRIES) {
             throw new Error(`halyard: ${k} ${name}: fallback has more than ${MAX_FALLBACK_ENTRIES} entries`);
           }
-          for (const f of list) this.checkFallback(k, name, f);
+          for (const f of list) this.checkFallback(m, k, name, f);
         }
       }
     }
@@ -319,8 +452,11 @@ export class Catalog {
     }
   }
 
-  private checkFallback(k: Kind, name: string, f: FallbackEntry): void {
+  private checkFallback(m: Manifest, k: Kind, name: string, f: FallbackEntry): void {
     const where = `halyard: ${k} ${name}: fallback to ${f.to}`;
+    const t = parseTypeName(f.to);
+    if (!t) throw new Error(`${where}: target is not a full type name`);
+    if (!this.reaches(m, t.vocab)) throw new Error(`${where}: vocabulary ${t.vocab} is not in requires`);
     const o = this.owner.get(f.to);
     if (!o) throw new Error(`${where}: target is not in the set`);
     if (o.kind !== k) throw new Error(`${where}: target is a ${o.kind}`);
@@ -346,13 +482,18 @@ export class Catalog {
 
   /** The fallback entries of the type named name: empty when it has none or is not in the catalog. */
   fallbackOf(name: string): readonly FallbackEntry[] {
-    return this.owner.get(canonical(name))?.t.fallback ?? [];
+    return this.owner.get(name)?.t.fallback ?? [];
   }
 
   private add(m: Manifest, ref: TypeRef): void {
     const prev = this.owner.get(ref.name);
-    if (prev) throw new Error(`halyard: type ${ref.name} is in ${prev.m.vocabulary} and ${m.vocabulary}`);
+    if (prev) throw new Error(`halyard: type ${ref.name} is given twice in ${m.vocabulary}`);
     this.owner.set(ref.name, { kind: ref.kind, m, t: typeDef(m, ref.kind, ref.name)! });
+  }
+
+  /** The manifest of vocabulary v, or undefined when it is not in the catalog. */
+  manifest(v: string): Manifest | undefined {
+    return this.byVocabulary.get(v);
   }
 
   /** Every type, in catalog order (spec 18.1). */
@@ -362,28 +503,27 @@ export class Catalog {
 
   /** The kind of the type named name, or null when it is not in the catalog. */
   kind(name: string): Kind | null {
-    return this.owner.get(canonical(name))?.kind ?? null;
+    return this.owner.get(name)?.kind ?? null;
   }
 
   /** Decodes props against the type of kind k named name. Null when the catalog has no such type. */
   decode<T = Record<string, unknown>>(k: Kind, name: string, props: unknown): DecodeResult<T> | null {
-    const o = this.owner.get(canonical(name));
-    return o && o.kind === k ? decodeProps<T>(o.m, k, name, props) : null;
+    const o = this.owner.get(name);
+    return o && o.kind === k ? decodeProps<T>(o.m, k, name, props, this.lookup) : null;
   }
 
   /** Reports whether name is a decoration of the catalog that applies to an item of kind k and type typ (spec 20). */
   decorationApplies(name: string, k: Kind, typ: string): boolean {
-    const o = this.owner.get(canonical(name));
+    const o = this.owner.get(name);
     if (!o || o.kind !== "decoration" || (k !== "block" && k !== "markup")) return false;
     const targets = o.t.appliesTo;
     if (!targets) return true;
-    const c = canonical(typ);
-    return targets.some((a) => a === k || canonical(a) === c);
+    return targets.some((a) => a === k || a === typ);
   }
 
   /** See {@link PropTypes}. */
   readonly propTypes: PropTypes = (blockType) => {
-    const o = this.owner.get(canonical(blockType));
+    const o = this.owner.get(blockType);
     if (!o || o.kind !== "block") return null;
     const out: Record<string, string> = {};
     for (const [name, mem] of Object.entries(o.t.props ?? {})) out[name] = qualify(o.m, mem.type);

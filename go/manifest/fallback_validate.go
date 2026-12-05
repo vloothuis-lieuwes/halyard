@@ -28,9 +28,8 @@ func (v *validator) fallbacks(k Kind, name, where string, t *Type) {
 			v.fail(at, "null")
 			continue
 		}
+		v.ref(at, "to", f.To)
 		switch {
-		case !isCanonical(f.To):
-			v.fail(at, "to %q is not a type name name@major", f.To)
 		case f.To == name:
 			v.fail(at, "to names the type itself")
 		case seen[f.To]:

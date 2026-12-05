@@ -1,12 +1,6 @@
-import { Renderers } from "@sourcehaven/halyard-lit";
-import "@sourcehaven/halyard-lit/app";
+import { createApp } from "@sourcehaven/halyard-lit/app";
 import "@sourcehaven/halyard-lit/style.css";
 import "./example.css";
-import { registerTasks } from "./renderers.js";
+import { tasks } from "./renderers.js";
 
-const r = new Renderers();
-registerTasks(r);
-
-const app = document.querySelector("halyard-app")!;
-app.renderers = r;
-app.server = "/halyard";
+document.querySelector("#app")!.append(createApp({ vocabularies: [tasks], server: "/halyard" }));

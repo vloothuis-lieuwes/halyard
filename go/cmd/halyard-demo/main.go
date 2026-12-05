@@ -128,15 +128,15 @@ func (s *store) page(path, title string) *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: path, Title: title, Position: fmt.Sprint(s.position)}
 }
 
-// block draws a task as task@1, or as entry@1 for a client without it.
+// block draws a task as tasks.task@1, or as halyard.entry@1 for a client without it.
 func (t *task) block(caps manifest.Caps) halyard.Block {
 	fields := []any{map[string]any{"field": "owner", "label": "Owner", "value": t.owner}}
 	// The same key on the board and on the task's page pairs the two for a move.
 	b := halyard.Block{ID: t.id, Label: t.title, Class: "task", Match: "task:" + t.id, V: map[string]string{
 		"status": fmt.Sprint(t.version), "owner": fmt.Sprint(t.version),
 	}}
-	if caps.Has("task@1") {
-		b.Type = "task@1"
+	if caps.Has("tasks.task@1") {
+		b.Type = "tasks.task@1"
 		b.Props = halyard.Props{"status": t.status, "priority": t.priority, "due": t.due, "fields": fields}
 		return b
 	}
@@ -144,7 +144,7 @@ func (t *task) block(caps manifest.Caps) halyard.Block {
 	if t.due != "" {
 		fields = append(fields, map[string]any{"label": "Due", "value": t.due})
 	}
-	b.Type = "entry@1"
+	b.Type = "halyard.entry@1"
 	b.Props = halyard.Props{"fields": fields}
 	return b
 }
@@ -168,7 +168,7 @@ func choices(values []string) []halyard.Choice {
 func (s *store) board(caps manifest.Caps) *halyard.Page {
 	p := s.page("/board", "Board")
 	for _, st := range statuses {
-		m := halyard.Markup{ID: "lane:" + st.id, Kind: "section@1", Label: st.label}
+		m := halyard.Markup{ID: "lane:" + st.id, Kind: "halyard.section@1", Label: st.label}
 		for _, t := range s.tasks {
 			if t.status == st.id {
 				p.Blocks = append(p.Blocks, t.block(caps))
@@ -193,7 +193,7 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
-				Target: &halyard.Target{Selector: map[string]string{"kind": "section"}}}},
+				Target: &halyard.Target{Selector: map[string]string{"kind": "halyard.section@1"}}}},
 		ownerAction(),
 		{ID: "remove", Label: "Delete", Weight: "decline", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
@@ -213,17 +213,17 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 	p.Blocks = []halyard.Block{t.block(caps)}
 	for i, n := range t.notes {
 		b := halyard.Block{ID: fmt.Sprintf("%s/note/%d", t.id, i), Label: "Note"}
-		if caps.Has("note@1") {
-			b.Type = "note@1"
+		if caps.Has("tasks.note@1") {
+			b.Type = "tasks.note@1"
 			b.Props = halyard.Props{"text": n, "author": "Ann", "pinned": i == 0}
 		} else {
-			b.Type = "entry@1"
+			b.Type = "halyard.entry@1"
 			b.Props = halyard.Props{"text": n}
 		}
 		p.Blocks = append(p.Blocks, b)
 	}
 	if len(t.notes) > 0 {
-		p.Markup = []halyard.Markup{{ID: "notes", Kind: "section@1", Label: "Notes",
+		p.Markup = []halyard.Markup{{ID: "notes", Kind: "halyard.section@1", Label: "Notes",
 			Start: p.Blocks[1].ID, End: p.Blocks[len(p.Blocks)-1].ID}}
 	}
 	for _, id := range t.related {
@@ -231,7 +231,7 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 			b := r.block(caps)
 			b.Class = ""
 			p.Blocks = append(p.Blocks, b)
-			p.Links = append(p.Links, halyard.Link{ID: "rel:" + id, Kind: "related@1", From: t.id, To: id})
+			p.Links = append(p.Links, halyard.Link{ID: "rel:" + id, Kind: "halyard.related@1", From: t.id, To: id})
 		}
 	}
 	p.Actions = []halyard.Action{
@@ -252,9 +252,9 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 
 func about() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/about", Title: "About", Position: "1", Blocks: []halyard.Block{
-		{ID: "what", Type: "entry@1", Label: "What this is", Props: halyard.Props{
+		{ID: "what", Type: "halyard.entry@1", Label: "What this is", Props: halyard.Props{
 			"text": "A Halyard demo server. The board changes by itself every few seconds."}},
-		{ID: "static", Type: "entry@1", Label: "This page", Props: halyard.Props{
+		{ID: "static", Type: "halyard.entry@1", Label: "This page", Props: halyard.Props{
 			"text": "This page is static: the server answers its stream with 204."}},
 	}}
 }

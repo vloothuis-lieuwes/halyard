@@ -27,7 +27,7 @@ private struct ScaleInput {
 }
 
 private func blocksJSON(_ count: Int) -> String {
-    (0..<count).map { #"{"id":"b\#($0)","type":"entry@1","label":"Item \#($0)"}"# }.joined(separator: ",")
+    (0..<count).map { #"{"id":"b\#($0)","type":"halyard.entry@1","label":"Item \#($0)"}"# }.joined(separator: ",")
 }
 
 private func pageJSON(blocks: Int, markup: [String], actions: [String] = []) -> String {
@@ -35,7 +35,7 @@ private func pageJSON(blocks: Int, markup: [String], actions: [String] = []) -> 
 }
 
 private func flatJSON(_ n: Int) -> String {
-    pageJSON(blocks: n, markup: [#"{"id":"s","kind":"section@1","label":"All","start":"b0","end":"b\#(n - 1)"}"#])
+    pageJSON(blocks: n, markup: [#"{"id":"s","kind":"halyard.section@1","label":"All","start":"b0","end":"b\#(n - 1)"}"#])
 }
 
 private func cut(_ text: String, _ size: Int) -> [[UInt8]] {
@@ -51,15 +51,15 @@ private func build(_ g: ScaleGen) throws -> ScaleInput {
     case "flat": return try page(flatJSON(g.n))
     case "sections":
         return try page(pageJSON(blocks: g.s * g.k, markup: (0..<g.s).map { j in
-            #"{"id":"s\#(j)","kind":"section@1","label":"Section \#(j)","start":"b\#(j * g.k)","end":"b\#(j * g.k + g.k - 1)"}"#
+            #"{"id":"s\#(j)","kind":"halyard.section@1","label":"Section \#(j)","start":"b\#(j * g.k)","end":"b\#(j * g.k + g.k - 1)"}"#
         }))
     case "deep":
         return try page(pageJSON(blocks: 1, markup: (0..<g.d).map { j in
             let parent = j > 0 ? #","parent":"m\#(j - 1)""# : ""
-            return #"{"id":"m\#(j)","kind":"section@1","label":"Level \#(j)","start":"b0","end":"b0"\#(parent)}"#
+            return #"{"id":"m\#(j)","kind":"halyard.section@1","label":"Level \#(j)","start":"b0","end":"b0"\#(parent)}"#
         }))
     case "actions":
-        return try page(pageJSON(blocks: 1, markup: [#"{"id":"s","kind":"section@1","label":"All","start":"b0","end":"b0"}"#],
+        return try page(pageJSON(blocks: 1, markup: [#"{"id":"s","kind":"halyard.section@1","label":"All","start":"b0","end":"b0"}"#],
             actions: (0..<g.n).map { #"{"id":"a\#($0)","label":"Action \#($0)","scope":{"level":"page"},"submit":true}"# }))
     case "stream":
         let text = (0..<g.frames).map { "event: frame\ndata: {\"position\": \"\($0)\", \"reload\": true}\n\n" }.joined()

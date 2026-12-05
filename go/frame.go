@@ -223,10 +223,10 @@ func writeNodes(sb *strings.Builder, n *Node, depth int) {
 			writeBlock(sb, c.Block, ind)
 			continue
 		}
-		if manifest.SameType(c.Markup.Kind, baseline.TypeSectionV1) {
+		if c.Markup.Kind == baseline.TypeSectionV1 {
 			sb.WriteString(ind + "# " + c.Markup.Name() + "\n")
 		} else {
-			sb.WriteString(ind + "# ! " + manifest.Canonical(c.Markup.Kind) + ": " + c.Markup.Name() + "\n")
+			sb.WriteString(ind + "# ! " + c.Markup.Kind + ": " + c.Markup.Name() + "\n")
 		}
 		writeNodes(sb, c, depth+1)
 	}
@@ -234,12 +234,12 @@ func writeNodes(sb *strings.Builder, n *Node, depth int) {
 
 func writeBlock(sb *strings.Builder, b *Block, ind string) {
 	var e baseline.EntryV1
-	ok := manifest.SameType(b.Type, baseline.TypeEntryV1)
+	ok := (b.Type == baseline.TypeEntryV1)
 	if ok {
 		e, _, ok = baseline.DecodeEntryV1(b.Props)
 	}
 	if !ok {
-		sb.WriteString(ind + "- ! " + manifest.Canonical(b.Type) + ": " + b.Name() + "\n")
+		sb.WriteString(ind + "- ! " + b.Type + ": " + b.Name() + "\n")
 		return
 	}
 	sb.WriteString(ind + "- " + b.Name() + "\n")
@@ -266,8 +266,8 @@ func writeLinks(sb *strings.Builder, p *Page) {
 			continue
 		}
 		head := "link " + l.Name()
-		if !manifest.SameType(l.Kind, baseline.TypeRelatedV1) {
-			head = "link ! " + manifest.Canonical(l.Kind)
+		if !(l.Kind == baseline.TypeRelatedV1) {
+			head = "link ! " + l.Kind
 		}
 		sb.WriteString(head + ": " + from + " -> " + to + "\n")
 	}

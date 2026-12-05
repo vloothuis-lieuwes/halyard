@@ -30,9 +30,6 @@ defmodule Halyard.Manifest.Validator do
     end
   end
 
-  # Core action kinds and reserved cap names (spec 6.1.1, 18.2).
-  @reserved ~w(open submit dismiss edit nav many upload)
-
   def errors(%Manifest{} = m) do
     for p <- problems(m), do: "manifest #{m.vocabulary}: #{p.where}: #{p.message}"
   end
@@ -73,9 +70,51 @@ defmodule Halyard.Manifest.Validator do
           ),
         else: errs
 
-    if TypeName.name?(m.vocabulary),
-      do: errs,
-      else: fail(errs, m, "vocabulary", "bad name #{inspect(m.vocabulary)}", @name_hint)
+    errs =
+      if TypeName.name?(m.vocabulary),
+        do: errs,
+        else: fail(errs, m, "vocabulary", "bad name #{inspect(m.vocabulary)}", @name_hint)
+
+    {errs, _} =
+      Enum.reduce(m.requires, {errs, MapSet.new()}, fn r, {errs, seen} ->
+        errs =
+          cond do
+            not TypeName.name?(r) -> fail(errs, m, "requires", "bad name #{inspect(r)}")
+            r == "halyard" -> fail(errs, m, "requires", "halyard is implied; leave it out")
+            r == m.vocabulary -> fail(errs, m, "requires", "lists the manifest's own vocabulary")
+            MapSet.member?(seen, r) -> fail(errs, m, "requires", "#{inspect(r)} twice")
+            true -> errs
+          end
+
+        {errs, MapSet.put(seen, r)}
+      end)
+
+    errs
+  end
+
+  # A full type name whose vocabulary is the manifest's own, halyard, or in
+  # requires (manifest.md 2.1, 2.7).
+  defp ref(m, where, what, name, errs) do
+    case TypeName.parse(name) do
+      :error ->
+        fail(
+          errs,
+          m,
+          where,
+          "#{what} #{inspect(name)} is not a full type name vocab.name@major",
+          "Write it as #{inspect(full_hint(m, name))}."
+        )
+
+      {:ok, {v, _, _}} ->
+        if v in [m.vocabulary, "halyard" | m.requires],
+          do: errs,
+          else:
+            fail(errs, m, where, "#{what} #{inspect(name)}: vocabulary #{v} is not in requires")
+    end
+  end
+
+  defp full_hint(m, name) do
+    if TypeName.short?(name), do: m.vocabulary <> "." <> name, else: "vocab.name@1"
   end
 
   defp struct_def(m, name, nil, errs), do: fail(errs, m, "struct " <> name, "null")
@@ -97,7 +136,7 @@ defmodule Halyard.Manifest.Validator do
     where = "#{k} #{name}"
 
     errs =
-      if TypeName.canonical?(name),
+      if TypeName.short?(name),
         do: errs,
         else:
           fail(
@@ -107,15 +146,6 @@ defmodule Halyard.Manifest.Validator do
             "type name must be name@major",
             "Write it as #{inspect(major_hint(name))}."
           )
-
-    errs =
-      case TypeName.parse(name) do
-        {:ok, {base, _}} when base in @reserved ->
-          fail(errs, m, where, "the name #{inspect(base)} is reserved by the core")
-
-        _ ->
-          errs
-      end
 
     errs =
       case Map.fetch(seen, name) do
@@ -167,17 +197,17 @@ defmodule Halyard.Manifest.Validator do
 
           errs =
             cond do
-              not TypeName.canonical?(f.to) ->
-                fail(errs, m, at, "to #{inspect(f.to)} is not a type name name@major")
+              not TypeName.valid?(f.to) ->
+                ref(m, at, "to", f.to, errs)
 
-              f.to == name ->
+              f.to == m.vocabulary <> "." <> name ->
                 fail(errs, m, at, "to names the type itself")
 
               MapSet.member?(seen, f.to) ->
                 fail(errs, m, at, "to #{inspect(f.to)} is listed twice")
 
               true ->
-                errs
+                ref(m, at, "to", f.to, errs)
             end
 
           errs = if f.label, do: expr(m, at <> ": label", f.label, false, errs), else: errs
@@ -304,12 +334,12 @@ defmodule Halyard.Manifest.Validator do
             a in ["block", "markup"] ->
               errs
 
-            not TypeName.canonical?(a) ->
+            not TypeName.valid?(a) ->
               fail(
                 errs,
                 m,
                 where,
-                "appliesTo entry #{inspect(a)} is neither block, markup nor a type name name@major"
+                "appliesTo entry #{inspect(a)} is neither block, markup nor a full type name vocab.name@major"
               )
 
             true ->
@@ -337,11 +367,7 @@ defmodule Halyard.Manifest.Validator do
           ),
         else: errs
 
-    Enum.reduce(lists, errs, fn n, errs ->
-      if TypeName.parse(n) == :error,
-        do: fail(errs, m, where, "bad listed type #{inspect(n)}"),
-        else: errs
-    end)
+    Enum.reduce(lists, errs, fn n, errs -> ref(m, where, "listed type", n, errs) end)
   end
 
   defp members(m, where, ms, reserved, errs) do
@@ -417,11 +443,36 @@ defmodule Halyard.Manifest.Validator do
 
         errs = values(m, where, base, mem.values, errs)
 
-        if MemberType.struct?(base) and Manifest.struct_def(m, base) == :error do
-          fail(errs, m, where, "unknown struct #{inspect(base)}", struct_hint(m, base))
-        else
-          defaults(m, where, {list, base}, t, mem, errs)
+        foreign = foreign_vocabulary(m, base)
+
+        cond do
+          foreign != nil and foreign not in m.requires ->
+            fail(
+              errs,
+              m,
+              where,
+              "struct #{inspect(base)}: vocabulary #{foreign} is not in requires"
+            )
+
+          # A struct of a required vocabulary is checked by the catalog.
+          foreign != nil and not Map.has_key?(m.required, foreign) ->
+            errs
+
+          MemberType.struct?(base) and Manifest.struct_def(m, base) == :error ->
+            fail(errs, m, where, "unknown struct #{inspect(base)}", struct_hint(m, base))
+
+          true ->
+            defaults(m, where, {list, base}, t, mem, errs)
         end
+    end
+  end
+
+  # The vocabulary of a qualified struct name when it is neither the
+  # manifest's own nor halyard; nil otherwise.
+  defp foreign_vocabulary(m, base) do
+    case String.split(base, ".", parts: 2) do
+      [v, _] when v not in ["halyard"] and v != m.vocabulary -> v
+      _ -> nil
     end
   end
 
@@ -614,7 +665,7 @@ defmodule Halyard.Manifest.Validator do
 
   defp major_hint(name) do
     case TypeName.parse(name) do
-      {:ok, {n, major}} -> "#{n}@#{major}"
+      {:ok, {_v, n, major}} -> "#{n}@#{major}"
       :error -> "name@1"
     end
   end
@@ -694,9 +745,13 @@ defmodule Halyard.Manifest.Validator do
     end
   end
 
-  # halyard.x names a local struct only in the baseline vocabulary.
-  defp local("halyard." <> rest, %Manifest{vocabulary: "halyard"}), do: rest
-  defp local(base, _m), do: base
+  # <vocab>.x names a local struct when vocab is the manifest's own.
+  defp local(base, m) do
+    case String.split(base, ".", parts: 2) do
+      [v, rest] when v == m.vocabulary -> rest
+      _ -> base
+    end
+  end
 
   defp visit(m, name, state) do
     case Map.get(state, name) do
