@@ -102,7 +102,7 @@ func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 	}}, nil
 }
 
-// Topics makes /about static: it never changes.
+// Topics makes /about and the showcase pages static: they never change.
 func (p provider) Topics(_ context.Context, path string) ([]string, error) {
 	if path == "/about" || isShowcase(path) {
 		return nil, server.ErrStatic

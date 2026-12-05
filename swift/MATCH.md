@@ -215,7 +215,7 @@ instead of loading images was chosen to keep the demo free of network
 images; real vocabularies that need photos would add an image type with
 its own threat model.
 
-Small motion on top of the zoom, in the example app only: a card shrinks
+Small motion on top of the zoom, in the example app only: a card or story row shrinks
 while pressed, and the title and the line above it rise into place after the
 zoom. Both are off with reduced motion. A press runs the block's own open
 action, as a tap on the row does, so there is no new input or write path.
