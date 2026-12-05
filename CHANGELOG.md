@@ -8,7 +8,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Form actions may provide `submitLabel` for the form's submit button,
   independently of the action label; missing or empty uses the action label.
 - A client fetches a screen's page again when the screen becomes current
-  again, unless it kept the page's live stream open while hidden (core 10.1).
+  again, unless it kept the page's live stream open while hidden. It shows
+  the old page meanwhile (core 10.1).
 
 - Actions have a `kind` (core 6.1). It replaces `submit: true` and the
   action member `dismiss`. Core kinds are `open`, `submit` and `dismiss`.

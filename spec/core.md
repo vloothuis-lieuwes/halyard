@@ -1136,7 +1136,11 @@ entries, and reads an unknown intent as `drill`.
   back, the client MUST fetch its page again, unless it held the page's
   stream open and live the whole time the screen was hidden. A page whose
   stream answered 204 is fetched again too. So a client may close the
-  streams of screens it does not show.
+  streams of screens it does not show. The client SHOULD show the page it
+  has at once and replace it when the fetch answers, rather than show a
+  loading state. It may animate the changes, as the platform suits. The
+  user may act on the old page meanwhile: preconditions (7.1) catch any
+  change the fetch would have shown.
 - When a revealed screen's page answers 404 or 410, or its stream sends
   `gone` with code `not_found`, the client dismisses it as well, also when
   the user goes back. A 403 or another problem is shown in place. When
