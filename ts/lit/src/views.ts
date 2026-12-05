@@ -1,3 +1,4 @@
+import { msg, formatNumber, formatRaw } from "./i18n.js";
 import { BASELINE_FORM, FIELD_LIST, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -34,8 +35,8 @@ export function humanize(name: string): string {
 export function describe(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   if (typeof v === "string") return v;
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  if (typeof v === "number") return String(v);
+  if (typeof v === "boolean") return v ? msg("yes") : msg("no");
+  if (typeof v === "number") return formatNumber(v);
   if (Array.isArray(v)) return v.map(describe).filter((s): s is string => !!s).join(", ");
   if (typeof v === "object") {
     return Object.keys(v)
@@ -139,7 +140,7 @@ function closeMenu(e: Event): void {
 }
 
 /** A menu of actions on subject: the page when subject is undefined. The twin of a drop gesture lists its targets. */
-export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = "Actions"): View {
+export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions")): View {
   if (actions.length === 0) return nothing;
   const markup = ctx.session.page?.markup ?? [];
   const item = (a: Action): TemplateResult => {
@@ -220,7 +221,7 @@ export function fieldLine(ctx: PageContext, id: string, f: baseline.Field): Temp
   return html`<div class="hy-field">
     <dt>${t(f.label)}</dt>
     <dd>
-      ${t(f.value)}
+      ${t(formatRaw(f.kind, f.raw, f.currency) ?? f.value)}
       ${actions.length === 1
         ? html`<button type="button" class="hy-icon-button" title=${actions[0]!.label} aria-label=${actions[0]!.label}
             @click=${() => ctx.perform(actions[0]!, id, { field: f.field })}>✎</button>`
@@ -295,7 +296,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     @dragend=${drag ? () => ((ctx.dragging = null), ctx.update()) : nothing}
     @click=${click}>
     ${bulk
-      ? html`<input type="checkbox" class="hy-choose" aria-label=${`Choose ${name}`} .checked=${live(chosen)}
+      ? html`<input type="checkbox" class="hy-choose" aria-label=${msg("chooseItem", name)} .checked=${live(chosen)}
           @change=${(e: Event) => ctx.choose(b.id, (e.target as HTMLInputElement).checked)} />`
       : nothing}
     <div class="hy-content">${drawBlock(ctx, b)}</div>
@@ -436,7 +437,7 @@ function links(ctx: PageContext, page: Page): View {
   if (list.length === 0) return nothing;
   const r = ctx.renderers;
   return html`<section class="hy-links">
-    <div class="hy-markup-header" role="heading" aria-level="2">Links</div>
+    <div class="hy-markup-header" role="heading" aria-level="2">${msg("links")}</div>
     <ul class="hy-blocks">
       ${list.map((l) => {
         const from = names.get(l.from)!;
@@ -464,7 +465,7 @@ function listLayout(ctx: PageContext, page: Page, root: TreeNode): TemplateResul
   return html`
     ${pageNotices(ctx, page)}
     ${bulkBar(ctx)}
-    ${root.children.length === 0 ? html`<p class="hy-empty">Nothing here.</p>` : nodes(ctx, root.children, 0)}${links(ctx, page)}
+    ${root.children.length === 0 ? html`<p class="hy-empty">${msg("nothingHere")}</p>` : nodes(ctx, root.children, 0)}${links(ctx, page)}
   `;
 }
 
@@ -478,14 +479,14 @@ export function pageNotices(ctx: PageContext, page: Page): TemplateResult {
 export function bulkBar(ctx: PageContext): View {
   if (ctx.chosen.length === 0) return nothing;
   const actions = ctx.chosenActions();
-  return html`<div class="hy-bulk" role="toolbar" aria-label="Chosen items">
-    <span>${ctx.chosen.length} chosen</span>
+  return html`<div class="hy-bulk" role="toolbar" aria-label=${msg("chosenItems")}>
+    <span>${msg("chosen", formatNumber(ctx.chosen.length))}</span>
     ${actions.map(
       ({ action: a, subjects }) => html`<button type="button" class=${weightClass(a)} ?disabled=${ctx.isRunning(a.id)}
-        @click=${() => ctx.performMany(a)}>${t(a.label)}${subjects.length < ctx.chosen.length ? ` (${subjects.length} of ${ctx.chosen.length})` : ""}</button>`,
+        @click=${() => ctx.performMany(a)}>${t(a.label)}${subjects.length < ctx.chosen.length ? ` ${msg("nOfM", formatNumber(subjects.length), formatNumber(ctx.chosen.length))}` : ""}</button>`,
     )}
-    ${actions.length === 0 ? html`<span class="hy-caption">No action applies to them.</span>` : nothing}
-    <button type="button" class="hy-icon-button" aria-label="Clear the choice" @click=${() => ((ctx.chosen = []), ctx.update())}>✕</button>
+    ${actions.length === 0 ? html`<span class="hy-caption">${msg("noActionApplies")}</span>` : nothing}
+    <button type="button" class="hy-icon-button" aria-label=${msg("clearChoice")} @click=${() => ((ctx.chosen = []), ctx.update())}>✕</button>
   </div>`;
 }
 
@@ -494,25 +495,25 @@ export function pageBody(ctx: PageContext): View {
   const s = ctx.session;
   if (s.gone) {
     return html`<div class="hy-unavailable" role="alert">
-      <div class="hy-label">Not available</div>
-      <p>${t(s.gone.detail || "This page is no longer available.")}</p>
+      <div class="hy-label">${msg("notAvailable")}</div>
+      <p>${t(s.gone.detail || msg("pageGone"))}</p>
     </div>`;
   }
   const page = s.page;
   if (!page) {
     return s.streamError
-      ? html`<div class="hy-unavailable" role="alert"><div class="hy-label">Cannot load the page</div><p>Trying again.</p></div>`
-      : html`<div class="hy-loading" role="status">Loading…</div>`;
+      ? html`<div class="hy-unavailable" role="alert"><div class="hy-label">${msg("cannotLoad")}</div><p>${msg("tryingAgain")}</p></div>`
+      : html`<div class="hy-loading" role="status">${msg("loading")}</div>`;
   }
   // Chosen blocks that left the page are no longer chosen (spec 6.8).
   ctx.pruneChosen();
   // A page with a newer major version is drawn as its outline (spec 14).
   if (typeof page.halyard === "string" && Number(page.halyard.split(".")[0]) > Number(VERSION.split(".")[0])) {
-    return html`<p class="hy-notices hy-warnings" role="status">This page is newer than this app understands. It is shown in a simple form.</p>
+    return html`<p class="hy-notices hy-warnings" role="status">${msg("newerPage")}</p>
       <pre class="hy-outline">${outline(page)}</pre>`;
   }
   const r = ctx.resolver;
-  if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">This page cannot be shown</div></div>`;
+  if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">${msg("cannotShow")}</div></div>`;
   return lensOrList(ctx, page, r);
 }
 
@@ -559,16 +560,16 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
 export function streamBadge(ctx: PageContext): TemplateResult {
   const s = ctx.session;
   const [cls, text] = s.gone
-    ? ["hy-gone", "Gone"]
+    ? ["hy-gone", msg("stateGone")]
     : s.pending.length > 0
-      ? ["hy-sending", "Sending"]
+      ? ["hy-sending", msg("stateSending")]
       : s.stream === "live"
-        ? ["hy-live", "Live"]
+        ? ["hy-live", msg("stateLive")]
         : s.stream === "reconnecting"
-          ? ["hy-connecting", "Reconnecting"]
+          ? ["hy-connecting", msg("stateReconnecting")]
           : s.stream === "connecting" || !s.page
             ? // A stream opens on every navigation; hy-opening hides the badge while that is quick.
-              ["hy-connecting hy-opening", "Connecting"]
-            : ["hy-static", "Static"];
+              ["hy-connecting hy-opening", msg("stateConnecting")]
+            : ["hy-static", msg("stateStatic")];
   return html`<span class="hy-badge ${cls}" role="status">${text}</span>`;
 }

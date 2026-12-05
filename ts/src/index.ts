@@ -26,3 +26,4 @@ export * from "./upload.js";
 export * from "./capsFallback.js";
 export * from "./pair.js";
 export * from "./raw.js";
+export * from "./locale.js";

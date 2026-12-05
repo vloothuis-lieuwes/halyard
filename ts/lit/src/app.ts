@@ -1,3 +1,4 @@
+import { localeOf, msg, setLocale } from "./i18n.js";
 import {
   HalyardClient,
   navKeys,
@@ -325,7 +326,7 @@ export class HalyardAppElement extends LitElement {
     try {
       base = checkBase(this.server, this.allowInsecure);
     } catch {
-      this.failure = "The server address must use HTTPS.";
+      this.failure = msg("serverHttps");
       this.requestUpdate();
       return;
     }
@@ -347,12 +348,16 @@ export class HalyardAppElement extends LitElement {
       shell = await client.shell();
     } catch {
       if (gen !== this.generation) return;
-      this.failure = "Cannot reach the server.";
+      this.failure = msg("cannotReach");
       this.requestUpdate();
       return;
     }
     if (gen !== this.generation) return;
     this.shell = shell;
+    const locale = localeOf(shell);
+    setLocale(locale);
+    if (locale.locale) this.setAttribute("lang", locale.locale);
+    else this.removeAttribute("lang");
     const nav = new Navigator(this.routing);
     this.nav = nav;
     this.unsubscribe = nav.subscribe(() => this.sync());
@@ -532,7 +537,7 @@ export class HalyardAppElement extends LitElement {
   /** Asks before work in a form with unsaved edits is lost. */
   private mayDiscard(): boolean {
     if (this.dirtyForms.size === 0) return true;
-    if (!window.confirm("Discard unsaved changes?")) return false;
+    if (!window.confirm(msg("discardChanges"))) return false;
     this.dirtyForms.clear();
     for (const s of this.screens.values()) s.ctx.clearTyped();
     for (const v of this.regionViews.values()) v.ctx.clearTyped();
@@ -544,7 +549,7 @@ export class HalyardAppElement extends LitElement {
     const v = this.regionViews.get(id);
     const ids = v ? v.ctx.dirtyIds().filter((x) => this.dirtyForms.has(x)) : [];
     if (ids.length === 0) return true;
-    if (!window.confirm("Discard unsaved changes?")) return false;
+    if (!window.confirm(msg("discardChanges"))) return false;
     this.forget(v!.ctx);
     return true;
   }
@@ -793,7 +798,7 @@ export class HalyardAppElement extends LitElement {
       ${r.depth
         ? html`<header class="hy-region-header">
             <span class="hy-region-title">${t(title)}</span>
-            <button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => this.closeRegionTop(r.id)}>✕</button>
+            <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeRegionTop(r.id)}>✕</button>
           </header>`
         : nothing}
       ${keyed(regionKey(r.id) + ctx.session.path, html`<div class="hy-region-page">${pageBody(ctx)}</div>`)}
@@ -882,12 +887,12 @@ export class HalyardAppElement extends LitElement {
   /** The sidebar: the leading regions, or the shell's navigation when the screen names none (spec 10.2). */
   private sidebar(): TemplateResult {
     const leading = this.placed("leading");
-    return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"} ?inert=${!!this.presenting}>
+    return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? msg("navigation")} ?inert=${!!this.presenting}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
       ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </nav>
-    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" ?inert=${!!this.presenting}
+    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label=${msg("resizeSidebar")} ?inert=${!!this.presenting}
       tabindex="0" aria-valuemin=${SIDEBAR_MIN} aria-valuemax=${SIDEBAR_MAX} aria-valuenow=${this.sidebarWidth ?? nothing}
       @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>`;
   }
@@ -1079,17 +1084,17 @@ export class HalyardAppElement extends LitElement {
   /** Palette entries: shell entries, entries of leading region pages, then the actions of the current page. */
   private paletteItems(): PaletteItem[] {
     const out: PaletteItem[] = [];
-    for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || "Go to", run: () => this.resetTo(item.path) });
+    for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || msg("goTo"), run: () => this.resetTo(item.path) });
     for (const { r, ctx } of this.placed("leading")) {
       // A held page from an earlier session takes no actions.
       if (!ctx || this.regionViews.get(r.id)?.ctx !== ctx) continue;
       for (const b of ctx.session.page!.blocks) {
         const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to);
-        if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => ctx.perform(a, b.id) });
+        if (a) out.push({ label: b.label || b.id, group: msg("goTo"), run: () => ctx.perform(a, b.id) });
       }
     }
     const s = this.keyScreen();
-    if (s) for (const a of s.ctx.pageActions()) out.push({ label: a.label, group: "Actions", run: () => s.ctx.perform(a) });
+    if (s) for (const a of s.ctx.pageActions()) out.push({ label: a.label, group: msg("actions"), run: () => s.ctx.perform(a) });
     return out;
   }
 
@@ -1106,10 +1111,10 @@ export class HalyardAppElement extends LitElement {
       close();
       i?.run();
     };
-    return html`<dialog class="hy-dialog hy-palette" aria-label="Command palette"
+    return html`<dialog class="hy-dialog hy-palette" aria-label=${msg("commandPalette")}
       ${ref(openModal)}
       @cancel=${(e: Event) => (e.preventDefault(), close())}>
-      <input type="text" class="hy-palette-input" aria-label="Search" placeholder="Go to or do…" autofocus
+      <input type="text" class="hy-palette-input" aria-label=${msg("search")} placeholder=${msg("paletteHint")} autofocus
         .value=${p.query}
         @input=${(e: Event) => ((p.query = (e.target as HTMLInputElement).value), (p.at = 0), this.requestUpdate())}
         @keydown=${(e: KeyboardEvent) => {
@@ -1127,7 +1132,7 @@ export class HalyardAppElement extends LitElement {
           (i, n) => html`<li role="option" aria-selected=${n === at ? "true" : "false"} class=${n === at ? "hy-active" : ""}
             @click=${() => run(i)}><span>${t(i.label)}</span><span class="hy-caption">${t(i.group)}</span></li>`,
         )}
-        ${items.length === 0 ? html`<li class="hy-caption">Nothing found.</li>` : nothing}
+        ${items.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
       </ul>
     </dialog>`;
   }
@@ -1144,28 +1149,28 @@ export class HalyardAppElement extends LitElement {
       this.requestUpdate();
     };
     const row = (k: string, what: TemplateResult | string): TemplateResult => html`<div class="hy-field"><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`;
-    return html`<dialog class="hy-dialog" aria-label="Keyboard shortcuts"
+    return html`<dialog class="hy-dialog" aria-label=${msg("keyboardShortcuts")}
       ${ref(openModal)}
       @cancel=${(e: Event) => (e.preventDefault(), close())}>
-      <h2>Keyboard shortcuts</h2>
+      <h2>${msg("keyboardShortcuts")}</h2>
       <dl class="hy-fields">
-        ${row("↑ ↓", "Move between items")}
-        ${row("Enter", "Open the selected item")}
-        ${row("Esc", "Clear the selection or close")}
-        ${row("⌘K / Ctrl K", "Command palette")}
-        ${row("?", "This list")}
-        ${this.hasQueryInput(s) ? row("/", "Search on this page") : nothing}
+        ${row("↑ ↓", msg("keyMove"))}
+        ${row("Enter", msg("keyOpen"))}
+        ${row("Esc", msg("keyClear"))}
+        ${row("⌘K / Ctrl K", msg("commandPalette"))}
+        ${row("?", msg("keyThis"))}
+        ${this.hasQueryInput(s) ? row("/", msg("keySearch")) : nothing}
         ${[...navKeys(this.shell)].map(([k, path]) => row(`g ${k}`, t(this.shell!.nav.find((n) => n.key === k && n.path === path)!.label)))}
         ${own.map(([a]) => row(a.key!, t(a.label)))}
       </dl>
-      <div class="hy-buttons"><button type="button" @click=${close}>Close</button></div>
+      <div class="hy-buttons"><button type="button" @click=${close}>${msg("close")}</button></div>
     </dialog>`;
   }
 
   /** Main page actions as buttons, the rest in a menu (spec 6.1.5). */
   private pageActions(ctx: PageContext): TemplateResult {
     const all = headerActions(ctx);
-    return html`${actionButtons(ctx, all.filter((a) => a.weight === "main"))}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, "Page actions")}`;
+    return html`${actionButtons(ctx, all.filter((a) => a.weight === "main"))}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, msg("pageActions"))}`;
   }
 
   private header(s: ScreenState, leave: TemplateResult | typeof nothing): TemplateResult {
@@ -1181,9 +1186,9 @@ export class HalyardAppElement extends LitElement {
   private screen(s: ScreenState, task: boolean): TemplateResult | ReturnType<typeof keyed> {
     const nav = this.nav!;
     const leave = task
-      ? html`<button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => nav.dismissEntry(s.entry.key)}>✕</button>`
+      ? html`<button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => nav.dismissEntry(s.entry.key)}>✕</button>`
       : nav.isCurrent(s.entry.key) && nav.stack.length > 1
-        ? html`<button type="button" class="hy-icon-button hy-back" aria-label="Back" @click=${() => nav.back()}>‹</button>`
+        ? html`<button type="button" class="hy-icon-button hy-back" aria-label=${msg("back")} @click=${() => nav.back()}>‹</button>`
         : nothing;
     // Until its page arrives, a screen that replaced another shows the old one (spec 10.1).
     const on = s.prev && !ready(s.ctx) ? s.prev : s;
@@ -1207,7 +1212,7 @@ export class HalyardAppElement extends LitElement {
         ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
             <h2>${t(ask.action.confirm ?? "")}</h2>
             <div class="hy-buttons">
-              <button type="button" autofocus @click=${no}>Cancel</button>
+              <button type="button" autofocus @click=${no}>${msg("cancel")}</button>
               <button type="button" class=${weightClass(ask.action)} @click=${() => {
                 ctx.confirming = null;
                 ask.run();
@@ -1220,7 +1225,7 @@ export class HalyardAppElement extends LitElement {
         ? html`<dialog class="hy-dialog" ${ref(openModal)}
             @cancel=${(e: Event) => (e.preventDefault(), (ctx.targets = null), this.requestUpdate())}>
             <h2>${t(req.action.label)}</h2>
-            ${req.targets.length === 0 ? html`<p>There is nowhere to move this.</p>` : nothing}
+            ${req.targets.length === 0 ? html`<p>${msg("nowhereToMove")}</p>` : nothing}
             <div class="hy-targets">
               ${req.targets.map(
                 (x) => html`<button type="button" @click=${() => {
@@ -1229,7 +1234,7 @@ export class HalyardAppElement extends LitElement {
                 }}>${t(x.label)}</button>`,
               )}
             </div>
-            <div class="hy-buttons"><button type="button" @click=${() => ((ctx.targets = null), this.requestUpdate())}>Cancel</button></div>
+            <div class="hy-buttons"><button type="button" @click=${() => ((ctx.targets = null), this.requestUpdate())}>${msg("cancel")}</button></div>
           </dialog>`
         : nothing}
     `;
@@ -1239,21 +1244,21 @@ export class HalyardAppElement extends LitElement {
     if (this.failure) {
       return html`<div class="hy-app"><div class="hy-unavailable" role="alert">
         <div class="hy-label">${this.failure}</div>
-        <button type="button" @click=${() => this.retry()}>Try again</button>
+        <button type="button" @click=${() => this.retry()}>${msg("tryAgain")}</button>
       </div></div>`;
     }
-    if (!this.shell || !this.nav) return html`<div class="hy-app"><div class="hy-loading" role="status">Loading…</div></div>`;
+    if (!this.shell || !this.nav) return html`<div class="hy-app"><div class="hy-loading" role="status">${msg("loading")}</div></div>`;
     const [baseKey, taskKey] = this.visible();
     const base = baseKey ? this.screens.get(baseKey) : undefined;
     const task = taskKey ? this.screens.get(taskKey) : undefined;
     const baseIsTask = base?.entry.intent === "task";
     const trailing = this.placed("trailing");
     return html`<div class=${trailing.length ? "hy-app hy-has-trailing" : "hy-app"}>
-      ${this.progress ? html`<div class="hy-progress" role="progressbar" aria-label="Loading"></div>` : nothing}
+      ${this.progress ? html`<div class="hy-progress" role="progressbar" aria-label=${msg("loading")}></div>` : nothing}
       ${this.palette ? this.paletteDialog() : nothing}
       ${this.shortcuts ? this.shortcutsDialog() : nothing}
       ${this.presenting
-        ? html`<button type="button" class="hy-deck-exit" @click=${() => this.stopPresenting()}>Exit presentation</button>`
+        ? html`<button type="button" class="hy-deck-exit" @click=${() => this.stopPresenting()}>${msg("exitPresentation")}</button>`
         : nothing}
       ${this.sidebar()}
       <main class="hy-main-area">
@@ -1270,7 +1275,7 @@ export class HalyardAppElement extends LitElement {
           (n) => html`<div class="hy-toast">
             <div>${n.text}</div>
             ${notices(n.problems, true)}
-            <button type="button" class="hy-icon-button" aria-label="Dismiss" @click=${() => this.dropNotice(n.id)}>✕</button>
+            <button type="button" class="hy-icon-button" aria-label=${msg("dismiss")} @click=${() => this.dropNotice(n.id)}>✕</button>
           </div>`,
         )}
       </div>
