@@ -70,17 +70,33 @@
         "to": {"$ref": "#/$defs/matcher"},
         "answer": {"$ref": "#/$defs/answer"},
         "checkpoint": {"type": "string", "minLength": 1},
+        "do": {"$ref": "#/$defs/do"},
         "display": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "announced": {"type": "array", "items": {"type": "string"}, "description": "The notices the client announced since the run began, in order (core 7.3 rule 19)."},
         "gone": {"type": ["string", "null"]},
         "warn": {"type": "boolean"},
         "never": {"type": "array", "items": {"$ref": "#/$defs/matcher"}},
         "note": {"type": "string"}
       },
       "oneOf": [
-        {"required": ["on", "answer"], "not": {"anyOf": [{"required": ["to"]}, {"required": ["checkpoint"]}]}},
-        {"required": ["to", "answer"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["checkpoint"]}]}},
-        {"required": ["checkpoint"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["to"]}, {"required": ["answer"]}]}}
+        {"required": ["on", "answer"], "not": {"anyOf": [{"required": ["to"]}, {"required": ["checkpoint"]}, {"required": ["do"]}, {"required": ["announced"]}]}},
+        {"required": ["to", "answer"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["checkpoint"]}, {"required": ["do"]}, {"required": ["announced"]}]}},
+        {"required": ["checkpoint"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["to"]}, {"required": ["do"]}, {"required": ["answer"]}]}},
+        {"required": ["do"], "not": {"anyOf": [{"required": ["on"]}, {"required": ["to"]}, {"required": ["checkpoint"]}, {"required": ["answer"]}, {"required": ["announced"]}]}}
       ]
+    },
+    "do": {
+      "description": "Asks the client to perform an action of the page it shows.",
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {"type": "string", "minLength": 1},
+        "subject": {"type": "string"},
+        "target": {"type": "string"},
+        "field": {"type": "string"},
+        "values": {"type": "object"}
+      }
     },
     "answer": {
       "type": "object",

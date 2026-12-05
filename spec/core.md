@@ -926,14 +926,21 @@ and the page as it now is.
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `dismiss` | `true`: dismiss the screen the submit came from (10.1). |
 | `until` | With `dismiss`: the path to go back to (10.1). |
+| `notice` | Plain text: what the write did, for announcement and logs. Stored outcomes only. |
 
 A refused outcome has no navigation. The client ignores `to`, `intent`,
-`dismiss` and `until` on it.
+`dismiss` and `until` on it. It also ignores `notice` on it.
 
 The outcome's `frame` MUST include the effect of the write: a server builds
 it from a read that sees its own write, not from a lagging replica. A
 stored outcome of an action with `touches` SHOULD carry a frame that holds
 the subject block, so that the client can take its new tokens (7.3).
+
+A `notice` is one line of at most 256 characters (Unicode code points),
+with no control characters, in the language of the page's other text. It
+does not replace content: a server MUST NOT put in `notice` what the page
+the outcome leads to does not show. It does not replace `warnings` either:
+a problem the write was stored with goes in `warnings`.
 
 ### 7.3 Client rules
 
@@ -1027,6 +1034,20 @@ order they arrive, whether they come from the stream or from an outcome.
 18. After its frame is applied, or after the fetch, the client selects the
     outcome's `focus` if it is on the page, the page is still open, and the
     user has made no newer submit on it.
+19. **Notice.** Only a parsed `stored` outcome has a notice; rules 5, 12
+    and 17 give none. A client SHOULD announce the notice to assistive
+    technology, for example through a polite live region, once the
+    screen the outcome leads to is shown: after the frame or fetch of
+    rules 13 and 14, or after the navigation of 10.1 opens or reveals its
+    screen. It does not wait for a frame that navigation drops. When
+    `focus` applies too, it announces the notice after the focus move. It
+    announces the notice before the warnings, and each notice at most
+    once. It MAY drop or merge a notice not yet announced when a newer
+    outcome's notice arrives. It MAY also show the notice, such as in a
+    toast, and MAY write it to a local log, but does not send it to
+    remote logs or telemetry. Before any of this, it replaces control
+    characters and bidi controls (U+200E, U+200F, U+202A to U+202E, U+2066
+    to U+2069) with spaces and cuts the text to 256 characters.
 
 **Problems and closed pages.** A refused outcome's problems are kept with
 the submit's subject. They are cleared when the user makes a new submit
@@ -1035,7 +1056,8 @@ the page is closed. Queued submits outlive the page that made them: when
 the user leaves a page, its queued submits are still sent. Their answers
 update tokens (rule 10), but no frame is applied and no fetch made for a
 closed page. The client reports every answer and every dropped submit, so
-that a refused save is never lost silently.
+that a refused save is never lost silently. A report of a stored answer
+SHOULD use its `notice`, with its warnings.
 
 ## 8. Problems
 
@@ -1234,8 +1256,9 @@ entries, and reads an unknown intent as `drill`.
 - The client applies an outcome's navigation and `focus` only when the
   entry the submit came from is still the current entry. A late outcome
   does not move a user who has moved on.
-- The client shows `refused` problems and `warnings` even when the
-  submit's screen is no longer current, for example as a notice.
+- The client shows `refused` problems and `warnings`, and announces a
+  stored outcome's `notice` (7.3), even when the submit's screen is no
+  longer current, for example in a status line.
 - When navigation dismisses or replaces the submit's screen, the client
   drops the outcome's `frame` and `focus`. The new current screen fetches
   its page and shows the outcome's `warnings`. When navigation only pushes,
@@ -1760,9 +1783,10 @@ inputs only to clients whose caps hold `many@1` and `upload@1`. A 2.0
 client sees a `relation` input as `text`, ignores `regions` and opens the
 `to` of an action with `region` as a screen. Core 2.1 also adds prefetch
 (10.3): the `prefetch` member and request marker. Other clients
-ignore the member.
-Core 2.1 adds typed values to `halyard.field` (17): `kind`, `raw` and
-`currency`. A 2.0 client ignores them and shows `value`.
+ignore the member. Core 2.1 also adds the outcome member `notice`
+(7.2). A 2.0 client ignores it. Core 2.1 adds typed values to
+`halyard.field` (17): `kind`, `raw` and `currency`. A 2.0 client ignores
+them and shows `value`.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
@@ -1796,6 +1820,11 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
 - `order` and the client queue (7.3) are hints. A server MUST NOT depend
   on the order in which submits arrive for authority or validity. A client
   that ignores the queue gains nothing that 7.1 does not already check.
+- An outcome's `notice` is text, never markup or a link. A client does
+  not turn ids or URLs in it into links, and cleans it of control and
+  bidi characters before it shows, announces or logs it (7.3), so it
+  cannot forge log lines or terminal output. It names the user's records,
+  so a client does not send it to remote logs.
 - A client never resends a submit whose result is unknown (7.3), so an
   action does not run twice without the user asking.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve

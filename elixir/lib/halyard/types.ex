@@ -473,6 +473,10 @@ defmodule Halyard.Outcome do
   @moduledoc """
   The answer to a submit (spec 7.2). `outcome` is `"stored"` or `"refused"`.
 
+  `notice` says what a stored write did, for announcement and logs (spec
+  7.2). `Halyard.Plug` drops it from refused outcomes and cleans it
+  (`Halyard.Notice`).
+
   `topics` is for the server only and is never encoded. After a stored
   outcome `Halyard.Plug` notifies `Halyard.Hub` with these topics. Name
   every topic whose pages the submit may change, including list or
@@ -491,7 +495,8 @@ defmodule Halyard.Outcome do
       focus: {"focus", :string, :omitempty},
       intent: {"intent", :string, :omitempty},
       dismiss: {"dismiss", :bool, :omitempty},
-      until: {"until", :string, :omitempty}
+      until: {"until", :string, :omitempty},
+      notice: {"notice", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -504,6 +509,7 @@ defmodule Halyard.Outcome do
           intent: String.t(),
           dismiss: boolean(),
           until: String.t(),
+          notice: String.t(),
           topics: [String.t()]
         }
 end

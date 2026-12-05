@@ -315,6 +315,27 @@ describe("PageSession", () => {
     expect(s.focus).toBeNull();
   });
 
+  it("announces a stored notice once, after the frame and focus", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const got: string[] = [];
+    const s: PageSession = open(c, {
+      onNotice: (n) => {
+        expect(s.pending).toHaveLength(0);
+        expect(s.confirmed?.position).toBe("p2");
+        expect(s.focus).toBe("B");
+        got.push(n);
+      },
+    });
+    await s.load();
+    c.answer = async () => ({ outcome: "stored", focus: "B", notice: "Moved\u202e A.", frame: { position: "p2", base: "p1", patch: {} } });
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(got).toEqual(["Moved  A."]);
+    c.answer = async () => ({ outcome: "refused", refused: [{ code: "stale" }], notice: "x" });
+    await s.submit(s.page!.actions![0]!, { subject: "A", target: "lane:done" });
+    expect(got).toEqual(["Moved  A."]);
+  });
+
   it("stops streaming and submitting after a gone frame", async () => {
     const c = new FakeClient();
     c.pages = [board()];
