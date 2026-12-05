@@ -85,6 +85,13 @@ Only registered region types go in the caps. Leading regions show in the
 sidebar instead of the shell's `nav`; trailing regions show after the main
 screen.
 
+The sidebar has a drag handle on its edge (`.hy-sidebar-resize`, a
+`separator`). Drag it, or focus it and use the arrow keys (Shift for bigger
+steps, Home and End for the limits), to set a width from 160 to 560 CSS
+pixels; double-click resets it. The app sets `--hy-sidebar` on itself and
+keeps the width in `localStorage` under `halyard.sidebarWidth`, a layout
+preference only. A stored value that is not a number is ignored.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or
