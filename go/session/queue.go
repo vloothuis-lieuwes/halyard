@@ -459,8 +459,10 @@ func (q *Queue) finish(e *Entry, r Result) {
 		ls = append(ls, fn)
 	}
 	q.mu.Unlock()
-	close(e.done)
+	// Listeners hear the result before a waiter sees it, so an event is
+	// never reported after the submit returns.
 	for _, fn := range ls {
 		fn(ev)
 	}
+	close(e.done)
 }
