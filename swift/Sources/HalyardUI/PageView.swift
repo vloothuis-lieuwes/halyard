@@ -4,6 +4,7 @@ import SwiftUI
 /// One page, kept live while it is shown. It loads the page, follows the
 /// stream and stops when the view goes away or the app goes to the background.
 public struct PageView: View {
+    @Environment(\.halyardStrings) private var s
     @State private var context: PageContext
     private let epoch: Int
     private let prefetcher: Prefetcher?
@@ -46,17 +47,17 @@ public struct PageView: View {
         Group {
             if let gone = session.gone {
                 ContentUnavailableView {
-                    Label("Not available", systemImage: "eye.slash")
+                    Label(s(.notAvailable), systemImage: "eye.slash")
                 } description: {
-                    Text(verbatim: gone.detail ?? "This page is no longer available.")
+                    Text(verbatim: gone.detail ?? s(.pageGone))
                 }
             } else if let page = session.page {
                 PageContent(page: page)
             } else if session.streamError != nil {
                 ContentUnavailableView {
-                    Label("Cannot load the page", systemImage: "wifi.exclamationmark")
+                    Label(s(.cannotLoad), systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text("Trying again.")
+                    Text(verbatim: s(.tryingAgain))
                 }
             } else {
                 ProgressView()
@@ -65,9 +66,9 @@ public struct PageView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if session.stale, session.held != nil {
                 HStack {
-                    Label("Not up to date", systemImage: "exclamationmark.triangle")
+                    Label(s(.notUpToDate), systemImage: "exclamationmark.triangle")
                     Spacer()
-                    Button("Try again") { Task { _ = try? await session.load() } }
+                    Button(s(.tryAgain)) { Task { _ = try? await session.load() } }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
@@ -106,6 +107,8 @@ public struct PageView: View {
             if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }
             context.pruneSelection()
         }
+        .onAppear { context.strings = s }
+        .onChange(of: s) { context.strings = s }
         .onChange(of: session.gone) {
             if let gone = session.gone { onGone(gone) }
         }
@@ -128,7 +131,7 @@ public struct PageView: View {
             }
         }
         .confirmationDialog(
-            Text(verbatim: context.bulkConfirm.map { "\($0.action.label): \($0.subjects.count) items" } ?? ""),
+            Text(verbatim: context.bulkConfirm.map { s.items($0.action.label, $0.subjects.count) } ?? ""),
             isPresented: Binding(get: { context.bulkConfirm != nil }, set: { if !$0 { context.bulkConfirm = nil } }),
             titleVisibility: .visible,
             presenting: context.bulkConfirm
@@ -137,19 +140,19 @@ public struct PageView: View {
                 Text(verbatim: context.bulkLabel(c.action.label, c.subjects.count))
             }
         } message: { _ in
-            Text("The selection changed. Run the action on these items?")
+            Text(verbatim: s(.selectionChanged))
         }
         .modifier(ActionConfirmDialog(context: context))
-        .alert(Text("Error"), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
+        .alert(Text(verbatim: s(.error)), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
         } message: {
             Text(verbatim: context.error ?? "")
         }
-        .alert(Text("Open this link?"),
+        .alert(Text(verbatim: s(.openLink)),
             isPresented: Binding(get: { context.external != nil }, set: { if !$0 { context.external = nil } }),
             presenting: context.external
         ) { url in
-            Button("Open") { systemOpen(url) }
-            Button("Cancel", role: .cancel) {}
+            Button(s(.open)) { systemOpen(url) }
+            Button(s(.cancel), role: .cancel) {}
         } message: { url in
             Text(verbatim: url.absoluteString)
         }
@@ -169,6 +172,7 @@ private struct TaskKey: Hashable {
 /// The page actions in the toolbar: `main` actions as buttons, the rest in a
 /// menu. Bulk actions add a select button.
 struct PageToolbar: ToolbarContent {
+    @Environment(\.halyardStrings) private var s
     @Environment(PageContext.self) private var context
 
     var body: some ToolbarContent {
@@ -189,7 +193,7 @@ struct PageToolbar: ToolbarContent {
                 }
             }
             if !context.bulkActions.isEmpty {
-                Button(context.selecting ? "Done" : "Select") {
+                Button(context.selecting ? s(.done) : s(.select)) {
                     context.selecting.toggle()
                     if !context.selecting { context.setSelection([]) }
                 }
@@ -207,12 +211,13 @@ struct PageToolbar: ToolbarContent {
 
 /// The bulk actions for the selection (spec 6.8).
 struct BulkBar: View {
+    @Environment(\.halyardStrings) private var s
     @Environment(PageContext.self) private var context
 
     var body: some View {
         let entries = context.bulkEntries
         HStack {
-            Text("\(context.selection.count) selected").foregroundStyle(.secondary)
+            Text(verbatim: s.selected(context.selection.count)).foregroundStyle(.secondary)
             Spacer()
             ForEach(entries, id: \.action.id) { e in
                 Button(role: isDanger(e.action) ? .destructive : nil) {
@@ -231,6 +236,7 @@ struct BulkBar: View {
 
 /// The page body: a registered lens, or the list layout.
 struct PageContent: View {
+    @Environment(\.halyardStrings) private var s
     let page: Page
     @Environment(PageContext.self) private var context
 
@@ -243,7 +249,7 @@ struct PageContent: View {
                 ListLayout(page: page, root: root)
             }
         } else {
-            ContentUnavailableView("This page cannot be shown", systemImage: "exclamationmark.triangle")
+            ContentUnavailableView(s(.cannotShow), systemImage: "exclamationmark.triangle")
         }
     }
 }
@@ -413,6 +419,7 @@ private struct Decorated: ViewModifier {
 
 /// The page's links, by kind.
 struct Links: View {
+    @Environment(\.halyardStrings) private var s
     let page: Page
     @Environment(PageContext.self) private var context
 
@@ -420,14 +427,14 @@ struct Links: View {
         let names = Dictionary(page.blocks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let links = (page.links ?? []).filter { names[$0.from] != nil && names[$0.to] != nil }
         if !links.isEmpty {
-            Section("Links") {
+            Section(s(.links)) {
                 ForEach(Array(links.enumerated()), id: \.offset) { _, l in
                     if let custom = context.renderers.links[l.kind], let v = custom(l, context) {
                         v
                     } else {
                     VStack(alignment: .leading) {
                         Text(verbatim: "\(names[l.from] ?? "") → \(names[l.to] ?? "")")
-                        Text(verbatim: context.renderers.draws(.link, l.kind) ? l.name : "Unsupported: \(l.kind)")
+                        Text(verbatim: context.renderers.draws(.link, l.kind) ? l.name : "\(s(.unsupported)): \(l.kind)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     }
@@ -458,20 +465,21 @@ struct Notices: View {
 
 /// Shows whether the page is live.
 struct StreamBadge: View {
+    @Environment(\.halyardStrings) private var s
     let state: StreamState
     let pending: Bool
 
     var body: some View {
         if pending {
-            ProgressView().accessibilityLabel("Sending")
+            ProgressView().accessibilityLabel(s(.sending))
         } else {
             switch state {
             case .live:
                 Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
-                    .accessibilityLabel("Live")
+                    .accessibilityLabel(s(.live))
             case .connecting, .reconnecting:
                 Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
-                    .accessibilityLabel("Connecting")
+                    .accessibilityLabel(s(.connecting))
             case .idle:
                 EmptyView()
             }

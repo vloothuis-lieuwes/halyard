@@ -61,6 +61,7 @@ struct BlockContent: View {
 /// Draws any block from its manifest: label, then every declared prop that
 /// has a value. Field lists show their fields with their field actions.
 struct GenericBlock: View {
+    @Environment(\.halyardStrings) private var s
     let block: Block
     let catalog: Catalog
     let props: Props
@@ -76,7 +77,7 @@ struct GenericBlock: View {
                     ForEach(Array(props[name].list.enumerated()), id: \.offset) { _, entry in
                         FieldLine(subject: block.id, field: Baseline.Field(Optional(entry).object))
                     }
-                } else if let text = describe(props[name]), !text.isEmpty {
+                } else if let text = describe(props[name], s), !text.isEmpty {
                     if name == "text" {
                         Text(verbatim: text).font(.body).foregroundStyle(.secondary)
                     } else {
@@ -133,19 +134,21 @@ public struct FieldLine: View {
 
 /// A block or markup the client cannot draw (spec 18.4).
 struct Unsupported: View {
+    @Environment(\.halyardStrings) private var s
     let label: String
     let type: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: label).font(.headline)
-            Text(verbatim: "Unsupported: \(type)").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: "\(s(.unsupported)): \(type)").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
 
 /// A "more" menu with actions.
 public struct ActionMenu: View {
+    @Environment(\.halyardStrings) private var s
     let actions: [Action]
     var subject: ID?
 
@@ -159,7 +162,7 @@ public struct ActionMenu: View {
         Menu {
             ActionButtons(actions: actions, subject: subject)
         } label: {
-            Image(systemName: "ellipsis.circle").accessibilityLabel("Actions")
+            Image(systemName: "ellipsis.circle").accessibilityLabel(s(.actions))
         }
         .buttonStyle(.borderless)
     }
@@ -213,15 +216,15 @@ struct ActionButtons: View {
 func isDanger(_ a: Action) -> Bool { a.weight == "danger" }
 
 /// The text of a decoded prop, or nil when it is not shown.
-func describe(_ value: JSONValue?) -> String? {
+func describe(_ value: JSONValue?, _ s: UIStrings = .en) -> String? {
     switch value {
     case nil, .null?: nil
     case .string(let s)?: s
-    case .bool(let b)?: b ? "Yes" : "No"
+    case .bool(let b)?: b ? s(.yes) : s(.no)
     case .number(let n)?: n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
-    case .array(let a)?: a.compactMap(describe).filter { !$0.isEmpty }.joined(separator: ", ")
+    case .array(let a)?: a.compactMap { describe($0, s) }.filter { !$0.isEmpty }.joined(separator: ", ")
     case .object(let o)?:
-        o.keys.sorted().compactMap { k in describe(o[k]).flatMap { $0.isEmpty ? nil : "\(humanize(k)): \($0)" } }
+        o.keys.sorted().compactMap { k in describe(o[k], s).flatMap { $0.isEmpty ? nil : "\(humanize(k)): \($0)" } }
             .joined(separator: ", ")
     }
 }

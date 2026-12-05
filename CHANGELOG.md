@@ -3,6 +3,9 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- The shell may carry `lang` (BCP 47) and `timeZone` (IANA) (core 10).
+  Lit, the TUI and SwiftUI write their own text from English and Dutch
+  tables and format instants in that zone.
 - Navigation keys (core 10.4): a shell `nav` entry may carry a one-character
   `key`. Lit and the TUI open it on `g` then the key; SwiftUI on macOS and
   iPadOS on Command-Shift and the key. In Lit, `/` focuses the
