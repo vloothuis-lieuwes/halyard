@@ -31,18 +31,26 @@ class FakeServer {
   /** When set, the server knows only the caps token "s:1" and answers 409 caps-unknown to others. */
   strictCaps = false;
   postedCaps: string[][] = [];
+  /** The caps token the server gives; a restart gives a new one and forgets the old. */
+  capsToken = "s:1";
+  /** Ends the open streams, as a server that stops does. */
+  private readonly ends = new Set<() => void>();
   answer: (s: Submit) => Promise<Outcome> = async () => ({ outcome: "stored" });
 
+  /** While set, every request fails as on a server that is down. */
+  down = false;
+
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (this.down) throw new TypeError("Failed to fetch");
     const u = new URL(String(input));
     this.urls.push(String(input));
     const json = (v: unknown, status = 200): Response => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
     if (u.pathname === "/h/caps") {
       this.postedCaps.push((JSON.parse(String(init?.body)) as { caps: string[] }).caps);
-      return json({ caps: "s:1" });
+      return json({ caps: this.capsToken });
     }
     const caps = u.searchParams.get("caps");
-    if (this.strictCaps && caps && caps !== "s:1") return json({ code: "caps-unknown" }, 409);
+    if (this.strictCaps && caps && caps !== this.capsToken) return json({ code: "caps-unknown" }, 409);
     switch (u.pathname) {
       case "/h/shell":
         return json(shell);
@@ -57,9 +65,19 @@ class FakeServer {
         if (this.staticPaths.has(u.searchParams.get("path") ?? "")) return new Response(null, { status: 204 });
         // A live stream that never sends, until the client aborts it.
         const signal = init?.signal;
+        const ends = this.ends;
+        const sp = u.searchParams.get("path") ?? "";
+        const pg = this.pages[sp];
+        const frame = pg && u.searchParams.get("position") !== pg.position ? { position: pg.position, page: { ...pg, path: sp } } : null;
         const body = new ReadableStream({
           start(c) {
-            signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+            if (frame) c.enqueue(new TextEncoder().encode(`event: frame\ndata: ${JSON.stringify(frame)}\n\n`));
+            const end = (): void => {
+              ends.delete(end);
+              c.close();
+            };
+            ends.add(end);
+            signal?.addEventListener("abort", () => (ends.delete(end), c.error(new DOMException("aborted", "AbortError"))));
           },
         });
         return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -72,6 +90,12 @@ class FakeServer {
     }
     return json({ code: "not_found" }, 404);
   };
+
+  /** Restarts the server: open streams end and the caps tokens it gave are unknown. */
+  restart(): void {
+    this.capsToken = `s:${Number(this.capsToken.slice(2)) + 1}`;
+    for (const end of [...this.ends]) end();
+  }
 }
 
 async function settle(app: HalyardAppElement): Promise<void> {
@@ -316,6 +340,33 @@ describe("<halyard-app> shell", () => {
     release();
     await settle(app);
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("shows the region pages again after a server restart forgets the caps token", async () => {
+    server.strictCaps = true;
+    server.pages["/list"]!.regions = [
+      { id: "nav", type: "panes.sidebar@1", path: "/menu" },
+      { id: "info", type: "panes.inspector@1", path: "/info" },
+    ];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
+    server.pages["/info"] = page("/info", { blocks: [{ id: "i", type: "halyard.entry@1", label: "Details" }] });
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Go other");
+    expect(app.querySelector('[data-hy-region="info"]')?.textContent).toContain("Details");
+    server.down = true;
+    server.restart();
+    for (const k of Object.keys(server.pages)) server.pages[k] = { ...server.pages[k]!, position: "r2" };
+    await new Promise((r) => setTimeout(r, 300));
+    server.down = false;
+    // The streams reconnect after the backoff.
+    await new Promise((r) => setTimeout(r, 1500));
+    await settle(app);
+    expect(server.postedCaps.length).toBeGreaterThan(1);
+    expect(titles(app)).toContain("/list");
+    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Go other");
+    expect(app.querySelector('[data-hy-region="nav"]')?.hasAttribute("inert")).toBe(false);
+    expect(app.querySelector('[data-hy-region="info"]')?.textContent).toContain("Details");
   });
 
   it("opens an action's page in a trailing region, and closes it", async () => {
