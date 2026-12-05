@@ -26,7 +26,17 @@ private actor Gate: SessionClient, PrefetchClient {
         levels.append(level)
         return try await ask()
     }
-    func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
+    nonisolated func accessChanged() async -> Bool { false }
+    nonisolated func onAccessChange(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void { {} }
+
+    private var submitting: CheckedContinuation<Outcome, Never>?
+    func submit(_ s: Submit) async throws -> Outcome { await withCheckedContinuation { submitting = $0 } }
+    func answerSubmit() async {
+        while submitting == nil { await Task.yield() }
+        submitting?.resume(returning: Outcome(outcome: "stored"))
+        submitting = nil
+        for _ in 0..<100 { await Task.yield() }
+    }
     func stream(
         path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
         onFrame: @escaping @Sendable (Frame) async throws -> Void
@@ -184,4 +194,204 @@ struct PrefetchTests {
         await settle()
         #expect(s.held == nil && s.page == nil)
     }
+
+    /// Waits for work that crosses to the network and back.
+    private func until(_ done: () -> Bool) async throws {
+        while !done() { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func aNewTokenOrA401DropsThroughHalyardClient() async throws {
+        final class Token: @unchecked Sendable { var value = "a" }
+        let token = Token()
+        let body = #"{"halyard":"2.1","path":"/a","title":"A","position":"p1","blocks":[]}"#
+        let server = try await StubServer { request in
+            request.contains("denied")
+                ? response("401 Unauthorized", #"{"code":"unauthorized"}"#) : response("200 OK", body)
+        }
+        let client = try HalyardClient(base: server.url, token: { token.value })
+        let p = Prefetcher(queue: SubmitQueue(client: client), client: client)
+        func fill(_ n: Int) async throws {
+            #expect(p.prefetch("/a"))
+            try await until { p.counts[.intent]?.prefetched == n }
+        }
+        // A new token on another request. The claim itself then sees no change.
+        try await fill(1)
+        token.value = "b"
+        _ = try await client.page("/other")
+        await settle()
+        #expect(await p.claim("/a") == nil)
+        // A new token that no request has sent yet.
+        try await fill(2)
+        token.value = "c"
+        #expect(await p.claim("/a") == nil)
+        try await fill(3)
+        await #expect(throws: ProblemError.self) { try await client.page("/denied") }
+        await settle()
+        #expect(await p.claim("/a") == nil)
+        try await fill(4)
+        #expect(await p.claim("/a") != nil)
+    }
+
+    @Test func aSubmitDropsWhenSentAndAtItsOutcome() async throws {
+        let gate = Gate()
+        let queue = SubmitQueue(client: gate)
+        let p = Prefetcher(queue: queue, client: gate)
+        let page = try held()
+        func fill() async {
+            #expect(p.prefetch("/a"))
+            await gate.answer(.success(page))
+        }
+        await fill()
+        let entry = try queue.add(Submit(path: "/a", position: "p1", action: "x"), touches: [], queued: true,
+            key: "/a", readSeq: 0)
+        await settle()
+        #expect(await p.claim("/a") == nil)
+        // Fetched while the submit is in flight: gone at the outcome.
+        await fill()
+        await gate.answerSubmit()
+        _ = await queue.result(entry)
+        #expect(await p.claim("/a") == nil)
+    }
+
+    @Test func reloadAndGoneFramesDrop() async throws {
+        let page = try held()
+        for frame in [Frame(position: "p1", reload: true),
+            Frame(position: "p1", gone: Problem(code: "not_found"))]
+        {
+            let gate = Gate()
+            let queue = SubmitQueue(client: gate)
+            let p = Prefetcher(queue: queue, client: gate)
+            let session = PageSession(client: gate, path: "/a", queue: queue)
+            let load = Task { _ = try await session.load() }
+            await gate.answer(.success(page))
+            try await load.value
+            #expect(p.prefetch("/b"))
+            await gate.answer(.success(page))
+            let apply = Task { try await session.apply(frame) }
+            if frame.reload == true { await gate.answer(.success(page)) }
+            try await apply.value
+            #expect(await p.claim("/b") == nil)
+        }
+    }
+
+    @Test func aHeldPageTimesOut() async throws {
+        let s = PageSession(client: Slow(), path: "/a", holdTimeout: .milliseconds(20))
+        #expect(s.hold(try held()))
+        await #expect(throws: SessionError.timedOut) { try await s.load() }
+        #expect(s.stale && s.held != nil)
+    }
+
+    @Test func aClientThatCannotReportAccessHoldsNothing() throws {
+        struct Plain: SessionClient {
+            func page(_ path: String) async throws -> Page { throw URLError(.cancelled) }
+            func submit(_ s: Submit) async throws -> Outcome { throw URLError(.cancelled) }
+            func stream(
+                path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+                onFrame: @escaping @Sendable (Frame) async throws -> Void
+            ) async throws -> StreamEnd { .static }
+        }
+        #expect(!PageSession(client: Plain(), path: "/a").hold(try held()))
+    }
+
+    @Test func aHeldPageOffersNoActions() throws {
+        var page = try held()
+        page.blocks = [Block(id: "A", type: "entry@1", label: "A")]
+        page.markup = [Markup(id: "m", kind: "section", label: "M")]
+        var open = Action(id: "open", kind: "open", label: "Open", scope: Scope(level: "block"), to: "/i/{id}")
+        open.prefetch = .visible
+        page.actions = [open,
+            Action(id: "new", kind: "submit", label: "New", scope: Scope(level: "page")),
+            Action(id: "add", kind: "submit", label: "Add", scope: Scope(level: "markup"))]
+        let session = PageSession(client: Gate(), path: "/a")
+        var opened = 0
+        let context = PageContext(session: session, renderers: Renderers()) { _, _ in opened += 1 }
+        #expect(session.hold(page))
+        #expect(context.pageActions.isEmpty && context.blockActions("A").isEmpty)
+        #expect(context.markupActions("m").isEmpty && context.fieldActions("A", "f").isEmpty)
+        #expect(context.bulkActions.isEmpty && context.bulkEntries.isEmpty)
+        #expect(context.prefetchPath(open, subject: "A") == nil && context.visiblePath("A") == nil)
+        context.perform(open, subject: "A")
+        context.open("/i/A")
+        #expect(opened == 0)
+    }
+
+    @Test func aScreenPrefetchesThreeVisiblePaths() {
+        let n = Navigator()
+        n.start(Shell(halyard: "2.1", title: "T", home: "/home", nav: nil))
+        var sent: [String] = []
+        func visible(_ path: String, sends: Bool = true) {
+            n.prefetchVisible(path, at: 0) {
+                if sends { sent.append(path) }
+                return sends
+            }
+        }
+        visible("/refused", sends: false)  // Costs nothing.
+        n.prefetchedByIntent("/intent", at: 0)  // Uses no budget.
+        for path in ["/intent", "/1", "/1", "/2"] { visible(path) }
+        #expect(n.hasVisibleBudget(at: 0))
+        for path in ["/3", "/4"] { visible(path) }
+        #expect(sent == ["/1", "/2", "/3"] && !n.hasVisibleBudget(at: 0))
+        // Going on and back does not restore it.
+        n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+        n.truncate(to: 1)
+        visible("/5")
+        #expect(sent.count == 3)
+    }
+
+    @Test func retryAfterValues() throws {
+        #expect(retryAfter("5") == .seconds(5))
+        #expect(retryAfter(" 120 ") == .seconds(120))
+        #expect(retryAfter("999999999999999999999999") == .seconds(86_400))
+        #expect(retryAfter("100000") == .seconds(86_400))
+        for bad in [nil, "", "0", "-5", "soon", "1.5", "Wed, 21 Oct 2015 07:28:00 GMT"] as [String?] {
+            #expect(retryAfter(bad) == nil, "\(bad ?? "nil")")
+        }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "GMT")
+        f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        let wait = try #require(retryAfter(f.string(from: Date(timeIntervalSinceNow: 90))))
+        #expect(wait > .seconds(80) && wait <= .seconds(90))
+    }
+
+    @Test func theLatestTokenFunctionIsUsed() async throws {
+        let tokens = TokenSource()
+        tokens.set { "a" }
+        let client = try HalyardClient(base: URL(string: "https://example.test")!, token: { await tokens.token() })
+        #expect(await client.accessChanged() == false)
+        tokens.set { "b" }
+        #expect(await client.accessChanged())
+    }
+}
+
+/// A client whose page never arrives, and that stops when cancelled.
+private struct Slow: SessionClient, PrefetchClient {
+    func page(_ path: String) async throws -> Page {
+        try await Task.sleep(for: .seconds(60))
+        throw URLError(.timedOut)
+    }
+    func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page { try await page(path) }
+    func accessChanged() async -> Bool { false }
+    func onAccessChange(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void { {} }
+    func submit(_ s: Submit) async throws -> Outcome { throw URLError(.cancelled) }
+    func stream(
+        path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void
+    ) async throws -> StreamEnd { .static }
+}
+
+/// Off the main actor, which other tests wait for.
+@Test func pathsOfALargePageStayWithin16PerBlock() throws {
+    var page = try held()
+    page.blocks = (0..<1000).map { Block(id: ID("b\($0)"), type: "entry@1", label: "B") }
+    page.actions = (0..<1000).map {
+        var a = Action(id: ID("a\($0)"), kind: "open", label: "A", scope: Scope(level: "block"), to: "/\($0)/{id}")
+        a.prefetch = .intent
+        return a
+    }
+    let r = try Resolver(page)
+    var count = 0
+    let took = ContinuousClock().measure { count = r.prefetchPaths().count }
+    #expect(count == 16 * 1000)
+    #expect(took < .seconds(20))
 }

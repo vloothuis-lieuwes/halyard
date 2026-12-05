@@ -132,7 +132,8 @@ export class Resolver {
 
   /**
    * The paths a client may fetch early (spec 10.3), from the offered actions
-   * of the page and the shell's nav entries, each with its highest level.
+   * of the page and the shell's nav entries, each with its highest level. Only the first 16 actions that can count are
+   * read, which bounds the result by the page size.
    */
   prefetchPaths(shell?: Shell | null): Record<string, PrefetchLevel> {
     const out = new Map<string, PrefetchLevel>();
@@ -140,8 +141,15 @@ export class Resolver {
       if (path === null || !validPath(path)) return;
       if (level === "visible" || (level === "intent" && !out.has(path))) out.set(path, level);
     };
-    for (const a of this.actions) {
-      if (a.prefetch === undefined || a.kind !== "open" || !a.to || a.form?.length) continue;
+    const marked = this.actions.filter(
+      (a) =>
+        (a.prefetch === "intent" || a.prefetch === "visible") &&
+        a.kind === "open" &&
+        !!a.to &&
+        !a.form?.length &&
+        ["page", "markup", "block", "field"].includes(a.scope.level),
+    );
+    for (const a of marked.slice(0, 16)) {
       const { level, target } = a.scope;
       if (level === "page") add(this.fill(a, this.page.subject ?? ""), a.prefetch);
       else if (level === "markup") {

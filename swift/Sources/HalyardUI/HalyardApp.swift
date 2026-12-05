@@ -14,10 +14,66 @@ import SwiftUI
 /// as a sheet. Pages stop their streams while the app is in the background
 /// and reconnect when it returns.
 public struct HalyardApp: View {
-    private let client: HalyardClient?
-    /// One submit queue for the client (spec 7.3).
+    private let server: URL
+    private let renderers: Renderers
+    private let allowInsecure: Bool
+    private let token: (@Sendable () async -> String?)?
+    private let settings: (() -> Void)?
+    private let start: String?
+    private let visiblePrefetch: Bool
+
+    /// - Parameters:
+    ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
+    ///     A new server starts the app afresh.
+    ///   - token: Sent as a bearer token when it returns a value. Return the
+    ///     same string until the credentials change: a new one drops pages
+    ///     fetched early (spec 10.3).
+    ///   - settings: When set, the sidebar offers a settings button that calls it.
+    ///   - start: The first screen instead of the shell's home, such as a restored path.
+    ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
+    ///     the server grants level `visible` (spec 10.3). iOS 18 and later.
+    @MainActor
+    public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
+        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil,
+        visiblePrefetch: Bool = false)
+    {
+        self.server = server
+        self.renderers = renderers
+        self.allowInsecure = allowInsecure
+        self.token = token
+        self.settings = settings
+        self.start = start
+        self.visiblePrefetch = visiblePrefetch
+    }
+
+    public var body: some View {
+        // The client, queue and held pages belong to one server and one set
+        // of types (spec 10.3): another gets new ones.
+        HalyardRoot(server: server, renderers: renderers, allowInsecure: allowInsecure, token: token,
+            settings: settings, start: start, visiblePrefetch: visiblePrefetch)
+            .id([server.absoluteString, String(allowInsecure)] + renderers.caps.sorted())
+    }
+}
+
+/// The token function of the latest `HalyardApp` value, for a client that
+/// outlives it.
+final class TokenSource: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fn: (@Sendable () async -> String?)?
+
+    func set(_ new: (@Sendable () async -> String?)?) { lock.withLock { fn = new } }
+    func token() async -> String? { await lock.withLock { fn }?() }
+}
+
+/// `HalyardApp` for one server.
+private struct HalyardRoot: View {
+    /// Kept in state with the queue and prefetcher, which use it.
+    @State private var client: HalyardClient?
+    @State private var tokens: TokenSource
+    private let token: (@Sendable () async -> String?)?
     /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
     @Namespace private var moves
+    /// One submit queue for the client (spec 7.3).
     @State private var queue: SubmitQueue?
     /// Pages fetched early (spec 10.3).
     @State private var prefetcher: Prefetcher?
@@ -38,21 +94,11 @@ public struct HalyardApp: View {
     @State private var trailingHidden = false
     @Environment(\.scenePhase) private var phase
 
-    /// - Parameters:
-    ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
-    ///   - token: Sent as a bearer token when it returns a value. Return the
-    ///     same string until the credentials change: a new one drops pages
-    ///     fetched early (spec 10.3).
-    ///   - settings: When set, the sidebar offers a settings button that calls it.
-    ///   - start: The first screen instead of the shell's home, such as a restored path.
-    ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
-    ///     the server grants level `visible` (spec 10.3). iOS 18 and later.
-    @MainActor
-    public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
-        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil,
-        visiblePrefetch: Bool = false)
+    init(server: URL, renderers: Renderers, allowInsecure: Bool, token: (@Sendable () async -> String?)?,
+        settings: (() -> Void)?, start: String?, visiblePrefetch: Bool)
     {
         self.renderers = renderers
+        self.token = token
         self.settings = settings
         self.start = start
         self.visiblePrefetch = visiblePrefetch
@@ -60,10 +106,14 @@ public struct HalyardApp: View {
         navigator.accepts = { renderers.accepts($0) }
         navigator.rule = { renderers.regionStyle($0)?.rule }
         _navigator = State(initialValue: navigator)
+        let tokens = TokenSource()
+        tokens.set(token)
+        _tokens = State(initialValue: tokens)
         // PageSession applies every frame through applyFrame, so it takes edit frames too.
-        client = try? HalyardClient(base: server,
+        let client = try? HalyardClient(base: server,
             caps: renderers.caps + [editCap, navCap, manyCap, uploadCap],
-            allowInsecure: allowInsecure, token: token)
+            allowInsecure: allowInsecure, token: { await tokens.token() })
+        _client = State(initialValue: client)
         let queue = client.map { SubmitQueue(client: $0) }
         _queue = State(initialValue: queue)
         // Only iOS prefetches: a small screen on a slower network gains from it.
@@ -72,7 +122,10 @@ public struct HalyardApp: View {
         #endif
     }
 
-    public var body: some View {
+    var body: some View {
+        // A newer token function takes over; a different token then drops
+        // held pages.
+        let _ = tokens.set(token)
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
                 moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch)
@@ -112,12 +165,6 @@ public struct HalyardApp: View {
                 // so a view that appears again does not report twice.
                 let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
                 defer { unsubscribe() }
-                // A 401 or new token on any request drops held pages (spec 10.3).
-                let held = prefetcher
-                let forget = client.onAccessChange {
-                    Task { @MainActor in held?.drop() }
-                }
-                defer { forget() }
                 await load(client)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(3600))

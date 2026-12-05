@@ -108,14 +108,19 @@ public struct Resolver: Sendable {
 
     /// The paths a client may fetch early (spec 10.3), from the offered
     /// actions of the page and the shell's nav entries, each with its highest
-    /// level.
+    /// level. Only the first 16 actions that can count are read, which bounds
+    /// the result by the page size.
     public func prefetchPaths(_ shell: Shell? = nil) -> [String: PrefetchLevel] {
         var out: [String: PrefetchLevel] = [:]
         func add(_ path: String, _ level: PrefetchLevel?) {
             guard let level, level.rank > (out[path]?.rank ?? 0), validPath(path) else { return }
             out[path] = level
         }
-        for a in actions where (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty {
+        let marked = actions.lazy.filter { a in
+            (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty
+                && ["page", "markup", "block", "field"].contains(a.scope.level)
+        }
+        for a in marked.prefix(16) {
             let subjects: [ID] = switch a.scope.level {
             case "page": [page.subject ?? ""]
             case "markup": markup.values.filter { matches(a.scope.target, markup: $0) }.map(\.id)

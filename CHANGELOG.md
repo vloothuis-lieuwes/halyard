@@ -10,6 +10,10 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `visiblePrefetch: true`, for rows on screen (iOS 18). The web client and
   TUI fetch as usual. Go servers read the marker with `server.Prefetch`,
   Elixir with `Halyard.Plug.prefetch/1`.
+  Resolvers read only the first 16 marked actions of a page.
+- Operators: no server library rate-limits prefetches, counts them
+  separately or stops them from extending a session. Do this yourself, in the
+  application or its proxy.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
 - Form actions may provide `submitLabel` for the form's submit button,

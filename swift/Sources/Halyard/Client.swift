@@ -79,11 +79,18 @@ public protocol FileClient: Sendable {
 /// A Retry-After header, seconds or an HTTP date, as a wait.
 func retryAfter(_ value: String?) -> Duration? {
     guard let value = value?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
-    if let n = Int(value) { return n > 0 ? .seconds(min(n, 86_400)) : nil }
+    // A number too large for Int is still a long wait.
+    if value.allSatisfy({ $0.isASCII && $0.isNumber }) {
+        let n = Int(value) ?? .max
+        return n > 0 ? .seconds(min(n, 86_400)) : nil
+    }
+    if Int(value) != nil { return nil }
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-    return f.date(from: value).map { .seconds(max(0, $0.timeIntervalSinceNow)) }
+    // A date that has passed says nothing about how long to wait.
+    guard let wait = f.date(from: value)?.timeIntervalSinceNow, wait > 0 else { return nil }
+    return .seconds(min(wait, 86_400))
 }
 
 /// Listeners for a change of what the user may see.

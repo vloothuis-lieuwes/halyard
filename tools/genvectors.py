@@ -1708,6 +1708,11 @@ def prefetch_vectors():
     def lv(*paths):
         return {p: "intent" for p in paths}
 
+    # 18 marked actions; the ones that cannot count do not use up the 16.
+    many = [op("g", "/g", "gesture", gesture="drag"), op("q", "/q", "page", form=form),
+            op("n", "/n", "page", prefetch=None)]
+    many += [op("a%d" % i, "/a/%d" % i, "page") for i in range(18)]
+
     write("prefetch", {"name": "prefetch", "description": "Which paths may be prefetched and at which level (spec 10.3).", "cases": [
         c("a block action gives one path per block", items, [op("open", "/item/{id}")]),
         c("visible is a level", {p: "visible" for p in items}, [op("open", "/item/{id}", prefetch="visible")]),
@@ -1741,6 +1746,8 @@ def prefetch_vectors():
                  {"label": "Flag", "path": "/flag", "prefetch": True},
                  {"label": "Bad", "path": "//x", "prefetch": "visible"},
                  {"label": "Same", "path": "/item/A", "prefetch": "visible"}]),
+        c("only the first 16 actions that can count are read", dict(lv(*["/a/%d" % i for i in range(16)]), **{"/nav": "intent"}),
+          many, shell=[{"label": "Nav", "path": "/nav", "prefetch": "intent"}]),
     ]})
 
 

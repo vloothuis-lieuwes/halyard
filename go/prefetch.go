@@ -6,6 +6,9 @@ import "encoding/json"
 // value other than the two constants means no prefetch.
 type PrefetchLevel string
 
+// maxPrefetchActions is how many marked actions of a page count (spec 10.3).
+const maxPrefetchActions = 16
+
 const (
 	// PrefetchIntent allows a fetch when the user shows intent to choose.
 	PrefetchIntent PrefetchLevel = "intent"
@@ -36,7 +39,8 @@ func (l PrefetchLevel) rank() int {
 
 // PrefetchPaths returns the paths a client may fetch early (spec 10.3), from
 // the offered actions of the page and from the shell's nav entries, each
-// with its highest level. shell may be nil.
+// with its highest level. Only the first 16 actions that can count are
+// read, which bounds the result by the page size. shell may be nil.
 func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 	out := map[string]PrefetchLevel{}
 	add := func(l PrefetchLevel, path string, ok bool) {
@@ -44,9 +48,19 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			out[path] = l
 		}
 	}
+	counted := 0
 	for i := range r.p.Actions {
+		if counted == maxPrefetchActions {
+			break
+		}
 		a := &r.p.Actions[i]
 		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" {
+			continue
+		}
+		switch a.Scope.Level {
+		case LevelPage, LevelMarkup, LevelBlock, LevelField:
+			counted++
+		default:
 			continue
 		}
 		fill := func(id string) {

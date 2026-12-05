@@ -151,6 +151,9 @@ defmodule Halyard.Resolver do
       end
   end
 
+  # How many marked actions of a page count for prefetch (spec 10.3).
+  @max_prefetch_actions 16
+
   @doc """
   Returns the paths a client may fetch early (spec 10.3), from the offered
   actions of the page and the nav entries of `shell`: a map from path to its
@@ -158,10 +161,13 @@ defmodule Halyard.Resolver do
   """
   @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: %{String.t() => String.t()}
   def prefetch_paths(%__MODULE__{} = r, shell \\ nil) do
+    marked =
+      r.page.actions
+      |> Stream.filter(&prefetch_marked?/1)
+      |> Enum.take(@max_prefetch_actions)
+
     from_actions =
-      for %Action{prefetch: level, kind: "open", form: []} = a <- r.page.actions,
-          level in ["intent", "visible"],
-          a.to != "",
+      for %Action{prefetch: level} = a <- marked,
           subject <- prefetch_subjects(r, a),
           {:ok, path} <- [fill(r, a, subject, "")] do
         {path, level}
@@ -179,6 +185,11 @@ defmodule Halyard.Resolver do
         else: acc
     end)
   end
+
+  defp prefetch_marked?(%Action{prefetch: p, kind: "open", form: [], to: to, scope: scope}),
+    do: p in ["intent", "visible"] and to != "" and scope.level in ~w(page markup block field)
+
+  defp prefetch_marked?(_), do: false
 
   defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]
 

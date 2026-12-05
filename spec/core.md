@@ -1427,6 +1427,12 @@ scope level `gesture`. A client ignores it elsewhere. A path that breaks the
 path rules of 10.1 never counts. To allow it for some blocks only, a server
 targets the action with a selector (6.2).
 
+Only the first 16 actions of the page, in page order, that have a level,
+kind `open`, no form and a scope level other than `gesture` count. The rest
+are ignored, so the work and the number of paths grow only with the size of
+the page. Levels that a client does not know are not counted either. `nav`
+entries do not use up this number.
+
 **Request.** A prefetch is a page request with `prefetch=intent` or
 `prefetch=visible` in the query. The server MUST authorize it and build the
 page exactly as without it. It MAY use the marker for logs, metrics and
@@ -1854,8 +1860,10 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   Servers SHOULD serve Halyard over HTTP/2 (section 11).
 - Prefetch (10.3) is off unless the server allows it, and the marker is no
   access control: authorization applies to every page request. A held page
-  may be up to 30 seconds old, so content may be seen after access was
-  withdrawn, until the fetch on open answers. It is kept in memory only and
+  may be up to 30 seconds old when opened, so content may be seen after
+  access was withdrawn, until the fetch on open answers. When that fetch
+  fails other than with 401, 403, 404 or 410, the page may stay on screen,
+  marked as not up to date, with no time limit. It is kept in memory only and
   dropped on a change of credentials. Access records may show views that
   never happened; the marker tells them apart. A prefetch tells the server
   what the user pointed at, and at level `visible` where the user stopped

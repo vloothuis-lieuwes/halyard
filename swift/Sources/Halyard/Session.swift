@@ -132,16 +132,18 @@ public final class PageSession {
 
     /// Shows a page fetched early until the session's first fetch answers
     /// (spec 10.3). The session never sends its position and takes no submit
-    /// on it. False when the session already has a page or is gone, or p is
-    /// invalid.
+    /// on it. False when the session already has a page or is gone, p is
+    /// invalid, or the client is no `PrefetchClient` and so cannot tell when
+    /// the page must be dropped.
     @discardableResult
     public func hold(_ p: Page) -> Bool {
-        guard confirmed == nil, gone == nil, validate(p) == nil else { return false }
+        guard confirmed == nil, gone == nil, validate(p) == nil, let access = client as? any PrefetchClient
+        else { return false }
         held = p
         stale = false
         if forgetAccess == nil {
             // A held page goes when the credentials change or a request answers 401.
-            forgetAccess = (client as? HalyardClient)?.onAccessChange { [weak self] in
+            forgetAccess = access.onAccessChange { [weak self] in
                 Task { @MainActor in self?.dropHeld() }
             }
         }

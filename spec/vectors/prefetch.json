@@ -1836,6 +1836,325 @@
           }
         ]
       }
+    },
+    {
+      "name": "only the first 16 actions that can count are read",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "g",
+            "kind": "open",
+            "label": "g",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "to": "/g",
+            "prefetch": "intent"
+          },
+          {
+            "id": "q",
+            "kind": "open",
+            "label": "q",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/q",
+            "prefetch": "intent",
+            "form": [
+              {
+                "name": "q",
+                "label": "Text",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "n",
+            "kind": "open",
+            "label": "n",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/n"
+          },
+          {
+            "id": "a0",
+            "kind": "open",
+            "label": "a0",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/0",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a1",
+            "kind": "open",
+            "label": "a1",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/1",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a2",
+            "kind": "open",
+            "label": "a2",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/2",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a3",
+            "kind": "open",
+            "label": "a3",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/3",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a4",
+            "kind": "open",
+            "label": "a4",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/4",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a5",
+            "kind": "open",
+            "label": "a5",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/5",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a6",
+            "kind": "open",
+            "label": "a6",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/6",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a7",
+            "kind": "open",
+            "label": "a7",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/7",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a8",
+            "kind": "open",
+            "label": "a8",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/8",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a9",
+            "kind": "open",
+            "label": "a9",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/9",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a10",
+            "kind": "open",
+            "label": "a10",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/10",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a11",
+            "kind": "open",
+            "label": "a11",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/11",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a12",
+            "kind": "open",
+            "label": "a12",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/12",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a13",
+            "kind": "open",
+            "label": "a13",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/13",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a14",
+            "kind": "open",
+            "label": "a14",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/14",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a15",
+            "kind": "open",
+            "label": "a15",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/15",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a16",
+            "kind": "open",
+            "label": "a16",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/16",
+            "prefetch": "intent"
+          },
+          {
+            "id": "a17",
+            "kind": "open",
+            "label": "a17",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/a/17",
+            "prefetch": "intent"
+          }
+        ]
+      },
+      "expect": {
+        "/a/0": "intent",
+        "/a/1": "intent",
+        "/a/2": "intent",
+        "/a/3": "intent",
+        "/a/4": "intent",
+        "/a/5": "intent",
+        "/a/6": "intent",
+        "/a/7": "intent",
+        "/a/8": "intent",
+        "/a/9": "intent",
+        "/a/10": "intent",
+        "/a/11": "intent",
+        "/a/12": "intent",
+        "/a/13": "intent",
+        "/a/14": "intent",
+        "/a/15": "intent",
+        "/nav": "intent"
+      },
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [
+          {
+            "label": "Nav",
+            "path": "/nav",
+            "prefetch": "intent"
+          }
+        ]
+      }
     }
   ]
 }

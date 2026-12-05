@@ -1,12 +1,13 @@
 # Prefetch and partial pages
 
-Status: stage 1 with levels and visible prefetch is implemented on the
-branch `jv/prefetch`, not merged. It is part of core 2.1 (10.3), which is the
-rule where this note differs. Stage 2 is not implemented.
+Status: stage 1 with levels and visible prefetch is implemented. It is part
+of core 2.1 (10.3), which is the rule where this note differs. Stage 2 is not
+implemented.
 
 Decision: only the SwiftUI client on iOS prefetches. A phone has a small
 screen and often a slower network, so the gain is worth the load. The web
-client does a normal fetch. The protocol is the same in every library.
+client does a normal fetch. The protocol is the same in every library. This
+decision was not design reviewed.
 
 ## Problem
 
@@ -50,7 +51,8 @@ A path may be prefetched when a `nav` entry, or at least one offered action
 tolerantly: a value of another type or string means no prefetch, and never
 rejects the page.
 The highest level wins: `visible`, then `intent`. An action without the
-member does not veto.
+member does not veto. Only the first 16 actions of a page that can count are
+read (core 10.3).
 
 A page request already MUST NOT change data (core 11), so a prefetch cannot
 mark anything as read or done. `prefetch` says that the server accepts the
@@ -125,7 +127,9 @@ Opening a held page:
 
 When that fetch answers 401, 403, 404 or 410, the client removes the held
 page. On any other failure it marks the page as not up to date, offers no
-actions and offers a retry.
+actions and offers a retry. Such a page may stay on screen with no time
+limit, until a fetch answers, the credentials change or the user leaves. The
+30 seconds limit only how long a page waits to be opened.
 
 ### Changes since the review
 
@@ -152,18 +156,29 @@ The note was written before action kinds, query forms and regions landed.
 - Swift has `Prefetcher` and `PageSession.hold`. `HalyardApp` prefetches on
   iOS only. A press and visible rows need iOS 18; pointer hover works on 17.
   Keyboard focus is not reported.
-- At most 2 intent requests and 1 visible request are in flight, and 8 pages
-  are held. After 429 or 503 the wait is `Retry-After` (default 30 s, at most
+- A new intent request is sent only while fewer than 2 that intent owns are
+  in flight, and a visible one only while nothing is. Intent that takes over
+  a visible request can make 3 that intent owns. At most 8 pages are held or
+  asked for. After 429 or 503 the wait is `Retry-After` (default 30 s, at most
   5 minutes).
 - The app's token must stay the same until the credentials change. A client
-  that signs a new token for each request gets no prefetch.
+  that signs a new token for each request gets no use from prefetch: the
+  requests are still sent and their answers dropped, which only adds load.
+- `PrefetchClient` requires `accessChanged` and `onAccessChange`, with no
+  default, so a wrapper client has to pass them on. A `PageSession` whose
+  client is not one holds no page.
+- `HalyardApp` makes a new client, queue and prefetcher for a new server,
+  `allowInsecure` or set of types. A new `token` function is used at once.
+- `HalyardApp` has no switch for intent prefetch, and intent does not look at
+  low-data or low-power state. Only visible prefetch does.
 - A touch shorter than 100 ms sends no prefetch; the screen fetches at once.
 - A screen replaced in place (10.1) keeps its budget of visible paths.
 - Custom lenses that do not draw rows with `BlockRow` get neither press
   intent nor visible prefetch.
 - `Prefetcher.counts` holds the counts of Measuring. Nothing reports them.
-- No server library refuses prefetches or counts them separately. That is
-  left to the application or its proxy.
+- No server library rate-limits prefetches, counts them separately or stops
+  them from extending a session. That is left to the application or its
+  proxy.
 
 ## Stage 2: partial pages
 
@@ -213,25 +228,27 @@ left out of the partial page too.
 
 | Threat | Mitigation |
 |---|---|
-| Prefetch multiplies server load. | Off unless the server allows it. Intent signals and in-flight limits in the client. The server may refuse with 429 or 503. |
+| A page with many blocks and many marked actions makes the client compute and keep a huge set of paths. | Only the first 16 actions that can count are read. |
+| Prefetch multiplies server load. | Off unless the server allows it. Intent signals and in-flight limits in the client. The server may refuse with 429 or 503. A client that signs a new token per request sends prefetches it then drops. |
 | Visible prefetch multiplies requests with no user action, for example on a live board that reorders. | A separate level, off unless the app enables it. 3 paths per screen entry, each once, 1 in flight. A hostile or faulty client can ignore this. |
 | Access records show pages the user only scrolled past. | The marker. A server whose records matter does not grant `visible` there. |
 | Which items were visible tells the server what the user looked at. | At most 3 granted paths per screen entry. This still shows where the user stopped scrolling. The app may leave it off. |
 | Visible prefetch spends mobile data or battery. | Off by default. Skipped on an expensive or constrained network and in low power mode. The web client does not prefetch. |
+| A user cannot turn intent prefetch off in `HalyardApp`, and it runs on low-data networks and in low power mode. | Remaining risk. Only navigation the server marked is fetched. |
 | A hostile client skips the marker or fetches what is not marked. | `prefetch` is no control. Authorization applies to every page request. The core requires no rate limit on page requests, so this load risk remains. |
 | Access records show views that never happened. | The `prefetch` request marker. |
-| A prefetch reveals the user's interest, such as a hover, to the server. | Only for navigation the server marked. A client may turn prefetch off, for example to save data. |
-| A held page is shown after access was withdrawn, or to another user. | 30 seconds at most, memory only, and fetched again on open. A 401, 403, 404 or 410 removes it. Content up to 30 seconds old may be seen before that answer. |
+| A prefetch reveals the user's interest, such as a hover, to the server. | Only for navigation the server marked. A client may ignore `prefetch`; `HalyardApp` has no switch for intent. |
+| A held page is shown after access was withdrawn, or to another user. | Held at most 30 seconds before it is opened, memory only, and fetched again on open. A 401, 403, 404 or 410 removes it. When that fetch fails otherwise, the page stays on screen, marked as not up to date, with no time limit. |
 | A request in flight answers after a sign-out or a submit. | Dropping also cancels requests in flight and discards late answers. |
 | Hover or focus keeps an idle session alive. | The server SHOULD NOT extend a session on a prefetch request. A server that does, or a client that omits the marker, still can. |
 | Prefetches use up the rate limit, so the real tap is refused. | The server SHOULD use a separate budget, and clients back off on 429 or 503. With a shared budget the risk remains. |
 | A prefetched path leaves the server's origin. | The client checks the path; it is only a query value of a request to the base URL. |
 | A shared cache serves one user's page to another. | Core 15 already forbids it. |
-| Anonymous users of an open server share one rate bucket, so one can block the others' prefetches. | A refused prefetch only costs speed. The budget MUST be separate from that of ordinary requests to keep it so. |
-| Prefetches occupy a shared connection pool. | The client's in-flight limit. Servers SHOULD refuse prefetches first under load. |
-| Several instances count separately, or a shared limit store is slow. | Remaining risk: limits may be higher than set. A server SHOULD refuse the prefetch rather than wait for the store. |
-| A huge or odd `limit`. | Values outside 1 to 200 give 400. |
-| Acting on a partial page targets the wrong state. | No actions, no submits and no frames on a partial page. |
+| Anonymous users of an open server share one rate bucket, so one can block the others' prefetches. | A refused prefetch only costs speed. The budget SHOULD be separate from that of ordinary requests to keep it so. |
+| Prefetches occupy a shared connection pool. | The client's in-flight limit. A server MAY refuse prefetches. |
+| Several instances count separately, or a shared limit store is slow. | Remaining risk: limits may be higher than set. A server MAY refuse the prefetch rather than wait for the store. |
+| Stage 2: a huge or odd `limit`. | Values outside 1 to 200 give 400. |
+| Stage 2: acting on a partial page targets the wrong state. | No actions, no submits and no frames on a partial page. |
 
 ## Alternatives
 

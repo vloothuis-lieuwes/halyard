@@ -5,10 +5,11 @@ public protocol PrefetchClient: Sendable {
     func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page
     /// True when the credentials differ from those seen before.
     func accessChanged() async -> Bool
-}
-
-extension PrefetchClient {
-    public func accessChanged() async -> Bool { false }
+    /// Calls fn when what the user may see can have changed: new credentials
+    /// or a 401. Returns a function that removes fn. A wrapper of a client
+    /// must pass this and `accessChanged` on, or held pages outlive a change.
+    @discardableResult
+    func onAccessChange(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void
 }
 
 /// Fetches pages before the user chooses them and holds them in memory (spec
@@ -61,7 +62,7 @@ public final class Prefetcher {
         self.client = client
         self.now = now
         queue.onInvalidate { [weak self] in self?.drop() }
-        (client as? HalyardClient)?.onAccessChange { [weak self] in
+        client.onAccessChange { [weak self] in
             Task { @MainActor in self?.drop() }
         }
     }
