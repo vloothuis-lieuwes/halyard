@@ -788,26 +788,29 @@ client whose platform cannot mark zones while dragging uses the twin.
 server checks it in this order:
 
 1. **Shape.** It holds at most 500 ids, none twice and none empty, and has
-   no `subject`, `field` or `preconditions`. A breach is refused with
+   no `subject`, `field` or `preconditions`. Every key of
+   `subjectPreconditions` is one of `subjects`. A breach is refused with
    `invalid`.
 2. **Action.** The action must be a bulk action. Otherwise it is refused
-   with `unknown_action`.
+   with `unknown_action`, naming the first subject.
 3. **Target.** A bulk drop has a `target`; any other bulk action has
-   none. A breach is refused with `unknown_action`.
+   none. A breach is refused with `unknown_action`, naming the first
+   subject.
 4. **Subjects.** The action must apply to each subject, as in 7.1, for
    `target` when there is one. Otherwise it is refused with
    `unknown_action`, naming the first such subject.
 5. **Preconditions.** `subjectPreconditions` maps a subject id to the
    preconditions of that subject (7). The server checks each as in rules
-   3 and 5 of 7.1, with the subject named in each problem. A key that is
-   not one of `subjects` is refused with `invalid`.
+   3 and 5 of 7.1, with the subject named in each problem.
 
 A missing or hidden subject or target gets the same `unknown_action` as
 one the action does not apply to. The server checks authority for each
 subject; this is a provider obligation (15). `values` apply to every
 subject.
 
-A client SHOULD send `subjectPreconditions` for each subject and each
+A submit without `subjects` has no `subjectPreconditions`; the server
+refuses one that has with `invalid`. A client SHOULD send
+`subjectPreconditions` for each subject and each
 field in the action's `touches` that has a token on that block.
 
 **Outcome.** In the outcome, a problem about one subject names it in
