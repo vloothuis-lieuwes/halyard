@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { baseline, EDIT_CAP, NAV_CAP, type Input, type Manifest } from "@sourcehaven/halyard";
-import { ancestors, boundedFetch, checkBase, dispositionName, downloadURL, hashFor, sanitizeName, MAX_BODY, Navigator, pathFromHash, readForm, Renderers, TooLarge } from "../src/index.js";
+import { baseline, EDIT_CAP, NAV_CAP, type FormInput, type Manifest } from "@sourcehaven/halyard";
+import { ancestors, boundedFetch, checkBase, dispositionName, downloadURL, hashFor, sanitizeName, MAX_BODY, Navigator, pathFromHash, checkInputs, Renderers, TooLarge } from "../src/index.js";
 
 const tasks: Manifest = {
   halyardManifest: 1,
@@ -230,70 +230,30 @@ describe("Navigator", () => {
   });
 });
 
-describe("readForm", () => {
-  function form(inputs: Input[], set: (f: HTMLFormElement) => void): ReturnType<typeof readForm> {
-    const f = document.createElement("form");
-    inputs.forEach((input, i) => {
-      if (input.type === "multichoice") {
-        for (const c of input.choices ?? []) {
-          const el = document.createElement("input");
-          el.type = "checkbox";
-          el.value = c.value;
-          el.dataset.hyInput = String(i);
-          f.append(el);
-        }
-        return;
-      }
-      const el = document.createElement("input");
-      el.type = input.type === "boolean" ? "checkbox" : "text";
-      el.dataset.hyInput = String(i);
-      f.append(el);
-    });
-    set(f);
-    return readForm(f, inputs, false);
-  }
-  const el = (f: HTMLFormElement, i: number, n = 0): HTMLInputElement => f.querySelectorAll<HTMLInputElement>(`[data-hy-input="${i}"]`)[n]!;
-
-  it("reads typed values", () => {
-    const inputs: Input[] = [
-      { name: "qty", label: "Qty", type: "number" },
-      { name: "ok", label: "OK", type: "boolean" },
-      { name: "tags", label: "Tags", type: "multichoice", choices: [{ value: "a", label: "A" }, { value: "b", label: "B" }] },
-      { name: "note", label: "Note", type: "text" },
-      { name: "empty", label: "Empty", type: "number" },
-    ];
-    const r = form(inputs, (f) => {
-      el(f, 0).value = " 2.5 ";
-      el(f, 1).checked = true;
-      el(f, 2, 1).checked = true;
-      el(f, 3).value = "";
-    });
-    expect(r).toEqual({ values: { qty: 2.5, ok: true, tags: ["b"], note: "" } });
+describe("checkInputs", () => {
+  const input = (name: string, props: Record<string, unknown>): FormInput => ({
+    block: { id: `in:${name}`, type: "halyard.input@1", label: name },
+    props: baseline.decodeInputV1({ name, ...props }).value,
   });
 
   it("checks hints, lengths in code points", () => {
-    const inputs: Input[] = [
-      { name: "n", label: "N", type: "number", min: 1, max: 9, step: 2 },
-      { name: "t", label: "T", type: "text", maxLength: 2 },
-      { name: "u", label: "U", type: "text", maxLength: 2, pattern: "(a+)+$" },
-      { name: "r", label: "R", type: "text", required: true },
+    const inputs = [
+      input("n", { input: "number", min: "1", max: "9", step: "2" }),
+      input("t", { maxLength: 2 }),
+      input("u", { maxLength: 2, pattern: "(a+)+$" }),
+      input("r", { required: true }),
+      input("ok", { input: "number", min: "x" }),
+      input("ro", { required: true, readonly: true }),
     ];
-    const r = form(inputs, (f) => {
-      el(f, 0).value = "4";
-      el(f, 1).value = "abc";
-      el(f, 2).value = "😀😀";
-      el(f, 3).value = "  ";
-    });
-    expect("errors" in r && Object.keys(r.errors).sort()).toEqual(["0", "1", "3"]);
+    const typed: Record<string, unknown> = { n: "4", t: "abc", u: "😀😀", r: "  ", ok: "-3" };
+    const errors = checkInputs(inputs, (i) => typed[i.props.name] ?? "");
+    expect(Object.keys(errors).sort()).toEqual(["in:n", "in:r", "in:t"]);
   });
 
-  it("sends numbers of a query form as text", () => {
-    const f = document.createElement("form");
-    const e = document.createElement("input");
-    e.dataset.hyInput = "0";
-    e.value = "3";
-    f.append(e);
-    expect(readForm(f, [{ name: "n", label: "N", type: "number" }], true)).toEqual({ values: { n: "3" } });
+  it("asks for at least one choice of a required multichoice", () => {
+    const inputs = [input("m", { input: "multichoice", required: true })];
+    expect(checkInputs(inputs, () => [""])).toEqual({ "in:m": "Choose at least one." });
+    expect(checkInputs(inputs, () => ["a"])).toEqual({});
   });
 });
 

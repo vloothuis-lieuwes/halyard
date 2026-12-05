@@ -1,10 +1,10 @@
-import { FIELD_LIST, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { BASELINE_FORM, FIELD_LIST, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
-import { filterBar } from "./form.js";
+import { formElement, inputBlock } from "./form.js";
 import type { Host, View } from "./renderers.js";
 
 /** The name of an error, never its message, which may hold server text. */
@@ -87,6 +87,7 @@ export function hostFor(ctx: PageContext): Host {
     presenting: () => ctx.presenting(),
     present: () => ctx.present(),
     generic: (b) => genericBlock(ctx, b),
+    input: (b) => inputBlock(ctx, b),
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
     block: (b) => drawBlock(ctx, b),
@@ -142,7 +143,7 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
   if (actions.length === 0) return nothing;
   const markup = ctx.session.page?.markup ?? [];
   const item = (a: Action): TemplateResult => {
-    const targets = isDrop(a) && !(a.form?.length ?? 0) ? (ctx.resolver?.dropTargets(a.id, subject ?? "") ?? []) : [];
+    const targets = isDrop(a) ? (ctx.resolver?.dropTargets(a.id, subject ?? "") ?? []) : [];
     if (targets.length > 0) {
       return html`<div class="hy-menu-group" role="group" aria-label=${a.label}>
         <div class="hy-menu-heading">${t(a.label)}</div>
@@ -362,8 +363,14 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResul
   v ??= unsupported(m.label || m.id, m.kind);
   return html`<div class="hy-markup-header" role="heading" aria-level=${Math.min(level + 2, 6)}>
     <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor)}</div>
-    ${actionMenu(ctx, ctx.markupActions(m.id), m.id)}
+    ${actionMenu(ctx, ctx.markupActions(m.id).filter((a) => !ctx.resolver?.isFormAction(a, m.id)), m.id)}
   </div>`;
+}
+
+/** Whether m is a form drawn as a form element: form markup without a form ancestor (spec 6.5). */
+function isOuterForm(ctx: PageContext, m: Markup): boolean {
+  const r = ctx.resolver;
+  return m.kind === BASELINE_FORM && !!r && r.formOf(m.id) === null;
 }
 
 function markupSection(ctx: PageContext, n: TreeNode, depth: number, nest: number): TemplateResult {
@@ -372,8 +379,9 @@ function markupSection(ctx: PageContext, n: TreeNode, depth: number, nest: numbe
   const target = !!dropAction(ctx, m.id);
   return html`<section class="hy-markup ${target ? "hy-drop-target" : ""}" data-hy-id=${m.id}
     @dragover=${d.over} @drop=${d.drop}>
-    ${markupHeader(ctx, m, depth)}
-    ${nodes(ctx, n.children, depth + 1, nest)}
+    ${isOuterForm(ctx, m)
+      ? formElement(ctx, m, html`${markupHeader(ctx, m, depth)}${nodes(ctx, n.children, depth + 1, nest)}`)
+      : html`${markupHeader(ctx, m, depth)}${nodes(ctx, n.children, depth + 1, nest)}`}
   </section>`;
 }
 
@@ -398,7 +406,8 @@ function nodes(ctx: PageContext, list: TreeNode[], depth: number, nest = 0): Vie
         // at this depth. Layout nested deeper than MAX_DEPTH is drawn flat.
         out.push(nest + depth >= MAX_DEPTH ? flatBlocks(ctx, n.children) : html`${nodes(ctx, n.children, depth, nest + 1)}`);
       } else if (nest + depth >= MAX_DEPTH) {
-        out.push(html`${markupHeader(ctx, n.markup, depth)}${flatBlocks(ctx, n.children)}`);
+        const flat = html`${markupHeader(ctx, n.markup, depth)}${flatBlocks(ctx, n.children)}`;
+        out.push(isOuterForm(ctx, n.markup) ? formElement(ctx, n.markup, flat) : flat);
       } else {
         out.push(markupSection(ctx, n, depth, nest));
       }
@@ -504,7 +513,7 @@ export function pageBody(ctx: PageContext): View {
   }
   const r = ctx.resolver;
   if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">This page cannot be shown</div></div>`;
-  return html`${ctx.presenting() ? nothing : filterBar(ctx, claimedBy(ctx, page))}${lensOrList(ctx, page, r)}`;
+  return lensOrList(ctx, page, r);
 }
 
 /** The page actions a registered lens draws itself, so the header and filter bar leave them out. */
@@ -514,12 +523,12 @@ export function claimedBy(ctx: PageContext, page: Page): ReadonlySet<string> {
   return ctx.renderers.draws("lens", name) ? (ctx.renderers.claims.get(name)?.(page) ?? new Set()) : new Set();
 }
 
-/** The page actions for the header: not query forms, not claimed by the lens. */
+/** The page actions for the header: those the lens does not claim. */
 export function headerActions(ctx: PageContext): import("@sourcehaven/halyard").Action[] {
   const page = ctx.session.page;
   if (!page) return [];
   const claimed = claimedBy(ctx, page);
-  return ctx.pageActions().filter((a) => !isQueryForm(a) && !claimed.has(a.id));
+  return ctx.pageActions().filter((a) => !claimed.has(a.id));
 }
 
 function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyard").Resolver): View {

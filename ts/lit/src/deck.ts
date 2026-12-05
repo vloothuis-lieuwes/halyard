@@ -1,5 +1,4 @@
 import type { Page, TreeNode } from "@sourcehaven/halyard";
-import { isQueryForm } from "@sourcehaven/halyard";
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { LensItem, LensOptions, View } from "./renderers.js";
@@ -53,7 +52,7 @@ export function deckLens<P>(it: LensItem<P>): View {
       <span class="hy-caption" role="status">${at + 1} of ${all.length}</span>
       ${button("Next", 1)}
       <span class="hy-deck-actions">
-        ${it.pageActions.filter((a) => !isQueryForm(a)).map(
+        ${it.pageActions.map(
           (a) => html`<button type="button" class=${weightClass(a)}
             ?disabled=${host.running(a.id)} @click=${() => it.perform(a)}>${t(a.label)}</button>`,
         )}
@@ -66,6 +65,6 @@ export function deckLens<P>(it: LensItem<P>): View {
 /** The options to register {@link deckLens} with. A page without steps is drawn without the lens. */
 export const deckOptions: LensOptions<unknown> = {
   check: hasSteps,
-  // The lens draws the page actions itself; query forms stay in the filter bar.
-  claims: (page) => new Set(hasSteps(page) ? (page.actions ?? []).filter((a) => !isQueryForm(a)).map((a) => a.id) : []),
+  // The lens draws the page actions itself.
+  claims: (page) => new Set(hasSteps(page) ? (page.actions ?? []).map((a) => a.id) : []),
 };

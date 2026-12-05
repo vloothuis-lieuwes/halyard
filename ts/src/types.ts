@@ -61,6 +61,8 @@ export interface Markup {
   end?: string;
   at?: string;
   props?: Props;
+  /** Version tokens per field, for the preconditions of a form action (spec 4, 6.5). */
+  v?: Record<string, string>;
   decor?: Decoration[];
 }
 
@@ -123,10 +125,6 @@ export interface Action {
   scope: Scope;
   /** A keyboard hint. Does not apply to vocabulary kinds (spec 6.1.4). */
   key?: string;
-  /** Kinds `open` (a query form, spec 6.5.1) and `submit`. */
-  form?: Input[];
-  /** Label for a form's submit button; absent or empty uses label. */
-  submitLabel?: string;
   /** Kind submit: a question asked before sending (spec 6.1.5). */
   confirm?: string;
   /** Kind `submit`. */
@@ -157,28 +155,6 @@ export type Intent = "drill" | "task" | "replace" | (string & {});
 export interface Screen {
   path: string;
   intent?: Intent;
-}
-
-/** One form input (spec 6.5). */
-export interface Input {
-  name: string;
-  label: string;
-  type: "text" | "longtext" | "choice" | "multichoice" | "date" | "number" | "boolean" | "relation" | "file" | (string & {});
-  required?: boolean;
-  value?: unknown;
-  choices?: Choice[];
-  /** Hints (spec 6.5). Advisory only: the server checks every value itself. */
-  min?: number;
-  max?: number;
-  step?: number;
-  minLength?: number;
-  maxLength?: number;
-  /** An I-Regexp (RFC 9485). Never a security check; must not block the UI. */
-  pattern?: string;
-  /** For `relation`: the path of the page that lists the choices (spec 6.5.2). */
-  source?: string;
-  /** For `longtext`: the kind of text, such as `markdown` (spec 6.5.2). Unknown formats are ignored. */
-  format?: "markdown" | (string & {});
 }
 
 /** One option of a choice input. */

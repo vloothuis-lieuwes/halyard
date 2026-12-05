@@ -14,8 +14,32 @@ export interface Nav {
   until?: string;
 }
 
-/** The navigation of an outcome. A refused outcome has none (spec 7.2). */
+/** The problem code of a refusal that asks the user for input (spec 7.2). */
+export const NEEDS_INPUT = "needs_input";
+
+/** How many `needs_input` outcomes in a row a client follows (spec 7.2). */
+export const NEEDS_INPUT_LIMIT = 8;
+
+/**
+ * Returns the path a refused outcome asks for input at (spec 7.2): the
+ * outcome has exactly one problem, of code `needs_input`, and a `to` that
+ * follows the path rules of 10.1. Otherwise null: the outcome is an
+ * ordinary refusal.
+ */
+export function needsInput(o: Outcome): string | null {
+  if (o.outcome !== "refused" || !Array.isArray(o.refused) || o.refused.length !== 1) return null;
+  const p: unknown = o.refused[0];
+  if (typeof p !== "object" || p === null || (p as { code?: unknown }).code !== NEEDS_INPUT) return null;
+  return typeof o.to === "string" && validPath(o.to) ? o.to : null;
+}
+
+/**
+ * The navigation of an outcome. A refused outcome has none, except one that
+ * asks for input: it opens `to` with intent `task` (spec 7.2).
+ */
 export function outcomeNav(o: Outcome): Nav {
+  const ask = needsInput(o);
+  if (ask !== null) return { to: ask, intent: "task" };
   if (o.outcome !== "stored") return {};
   return { to: o.to, intent: o.intent, dismiss: o.dismiss, until: o.until };
 }

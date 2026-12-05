@@ -1,4 +1,4 @@
-import type { Block, Frame, Outcome, Submit } from "./types.js";
+import type { Block, Frame, Markup, Outcome, Submit } from "./types.js";
 
 /** The answer to an earlier queued submit of the same client (spec 7.3). */
 export interface OwnAnswer {
@@ -9,22 +9,28 @@ export interface OwnAnswer {
 }
 
 /**
- * The block with this id in a frame: in `page.blocks`, `patch.blocks`,
- * `edit.blocks` or the `block` of an `insert` op. A later entry wins, as
- * when the frame is applied.
+ * The block with this id in a frame, or else the markup with this id (the
+ * subject of a form action, spec 6.5): in `page`, `patch`, `edit` or the
+ * `block` or `markup` of an `insert` op. A later entry wins, as when the
+ * frame is applied.
  */
-export function frameBlock(frame: Frame | undefined, id: string): Block | undefined {
+export function frameBlock(frame: Frame | undefined, id: string): Block | Markup | undefined {
   if (!frame) return undefined;
-  const last = (bs: readonly Block[] | undefined): Block | undefined => {
-    let found: Block | undefined;
+  const last = <T extends { id: string }>(bs: readonly T[] | undefined): T | undefined => {
+    let found: T | undefined;
     for (const b of bs ?? []) if (b.id === id) found = b;
     return found;
   };
-  if (frame.page) return last(frame.page.blocks);
-  if (frame.patch) return last(frame.patch.blocks);
+  if (frame.page) return last(frame.page.blocks) ?? last(frame.page.markup);
+  if (frame.patch) return last(frame.patch.blocks) ?? last(frame.patch.markup);
   if (frame.edit) {
-    const inserted = (frame.edit.ops ?? []).filter((o) => o.op === "insert" && o.block).map((o) => o.block!);
-    return last(frame.edit.blocks) ?? last(inserted);
+    const ops = (frame.edit.ops ?? []).filter((o) => o.op === "insert");
+    return (
+      last(frame.edit.blocks) ??
+      last(ops.filter((o) => o.block).map((o) => o.block!)) ??
+      last(frame.edit.markup) ??
+      last(ops.filter((o) => o.markup).map((o) => o.markup!))
+    );
   }
   return undefined;
 }

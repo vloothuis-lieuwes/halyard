@@ -1,7 +1,9 @@
 import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
 import { isTypeName } from "./typename.js";
-import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
+import { initialValue, MAX_PATH, queryValues, submitValue, type FormValuesResult, type QueryResult } from "./query.js";
+import { decodeInputV1, type InputV1 } from "./baseline.gen.js";
+import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
 import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
 import { validPath } from "./nav.js";
 import { isLayout } from "./types.js";
@@ -41,6 +43,8 @@ export class Resolver {
   private readonly catalog: Catalog;
   private readonly hasCap: (name: string) => boolean;
   private readonly decoded = new WeakMap<Action, boolean>();
+  private readonly nodes = new Map<string, TreeNode>();
+  private readonly forms = new Map<string, FormInput[] | null>();
 
   /**
    * Resolves the page's tree. Throws InvalidPage on an invalid page. Without
@@ -68,6 +72,7 @@ export class Resolver {
         } else if (c.markup) {
           this.parent.set(c.markup.id, parent);
           this.markup.set(c.markup.id, c.markup);
+          this.nodes.set(c.markup.id, c);
           walk(c, c.markup.id);
         }
       }
@@ -126,9 +131,74 @@ export class Resolver {
   private usable(a: Action, subject: string, target: string): boolean {
     if (!this.runs(a)) return false;
     if (a.kind === "dismiss" && a.until && this.fillUntil(a, subject, target) === null) return false;
+    const form = this.isFormAction(a, subject);
+    if (form && !this.formInputs(subject)) return false;
     if ((a.kind !== "open" && a.kind !== "dismiss") || !a.to) return true;
     const filled = this.fill(a, subject, target);
-    return filled !== null && (!isQueryForm(a) || queryOK(a, filled));
+    if (filled === null) return false;
+    // A query form (spec 6.5.1): no `#` in the filled `to`, no file input.
+    return !form || (!filled.includes("#") && !this.formInputs(subject)!.some((i) => i.props.input === "file"));
+  }
+
+  /** Reports whether id is form markup (spec 6.5). */
+  isForm(id: string): boolean {
+    return this.markup.get(id)?.kind === BASELINE_FORM;
+  }
+
+  /**
+   * Reports whether a is a form action on subject: kind `submit` or `open`
+   * with markup scope, where subject is form markup (spec 6.5).
+   */
+  isFormAction(a: Action, subject: string): boolean {
+    return (a.kind === "submit" || a.kind === "open") && a.scope.level === "markup" && this.isForm(subject);
+  }
+
+  /** Reports whether a is a query form on subject: an open form action (spec 6.5.1). */
+  isQueryForm(a: Action, subject: string): boolean {
+    return a.kind === "open" && this.isFormAction(a, subject);
+  }
+
+  /**
+   * Returns the form that holds block or markup id: its outermost form
+   * ancestor, or null (spec 6.5). The inputs of an inner form belong to the
+   * outer form.
+   */
+  formOf(id: string): string | null {
+    let found: string | null = null;
+    for (let p = this.parent.get(id); p; p = this.parent.get(p)) if (this.isForm(p)) found = p;
+    return found;
+  }
+
+  /**
+   * Returns the inputs of form id in block order, with their decoded props,
+   * or null when the form offers no form action (spec 6.5): it is not form
+   * markup, has no label, has a form ancestor, has an empty or repeated
+   * input name, or an input whose props do not decode.
+   */
+  formInputs(id: string): FormInput[] | null {
+    if (this.forms.has(id)) return this.forms.get(id)!;
+    let out: FormInput[] | null = null;
+    const m = this.markup.get(id);
+    if (m && m.kind === BASELINE_FORM && m.label && this.formOf(id) === null) {
+      out = [];
+      const seen = new Set<string>();
+      const walk = (n: TreeNode): boolean => {
+        for (const c of n.children) {
+          if (c.markup) {
+            if (!walk(c)) return false;
+          } else if (c.block?.type === BASELINE_INPUT) {
+            const d = decodeInputV1(c.block.props);
+            if (!d.ok || !d.value.name || seen.has(d.value.name)) return false;
+            seen.add(d.value.name);
+            out!.push({ block: c.block, props: d.value });
+          }
+        }
+        return true;
+      };
+      if (!walk(this.nodes.get(id)!)) out = null;
+    }
+    this.forms.set(id, out);
+    return out;
   }
 
   /**
@@ -147,7 +217,6 @@ export class Resolver {
         (a.prefetch === "intent" || a.prefetch === "visible") &&
         a.kind === "open" &&
         !!a.to &&
-        !a.form?.length &&
         encoder.encode(a.to).length <= MAX_PATH &&
         ["page", "markup", "block", "field"].includes(a.scope.level),
     );
@@ -165,7 +234,7 @@ export class Resolver {
       else if (level === "markup") {
         for (const { id } of this.page.markup ?? []) {
           const m = this.markup.get(id);
-          if (m && this.matchMarkup(target, m)) fill(a.to!, id, a.prefetch);
+          if (m && this.matchMarkup(target, m) && !this.isForm(id)) fill(a.to!, id, a.prefetch);
         }
       } else if (level === "block" || level === "field") {
         for (const { id } of this.page.blocks) {
@@ -207,7 +276,7 @@ export class Resolver {
       if (a.scope.gesture === "drop") return this.targetsFor(a, b).length > 0;
       if (a.scope.gesture === "drag")
         return (
-          this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a) && !isQueryForm(a)
+          this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a)
         );
       return false;
     });
@@ -220,7 +289,7 @@ export class Resolver {
     const cls = this.classOf(b);
     return this.actions.filter((a) => {
       if (a.scope.level !== "field" || a.scope.field !== field || !this.matchBlock(a.scope.target, b)) return false;
-      if (a.kind === "submit" && !cls?.edit?.includes(field)) return false;
+      if (!cls?.edit?.includes(field)) return false;
       return this.usable(a, id, "");
     });
   }
@@ -290,14 +359,14 @@ export class Resolver {
   }
 
   /**
-   * Builds the path a query form opens (spec 6.5.1). values holds what the
-   * user entered by input name. A name absent from values takes the
-   * input's initial value; null clears it.
+   * Builds the path query form a on form subject opens (spec 6.5.1). values
+   * holds what the user entered by input name. A name absent from values
+   * takes the input's initial value; null clears it. A `readonly` input
+   * always gives its initial value.
    */
   query(a: Action, subject: string, target = "", values: Record<string, unknown> = {}): QueryResult {
-    if (!isQueryForm(a)) return { ok: false, reason: "not_offered" };
-    const filled = this.fill(a, subject, target);
-    if (filled === null || !queryOK(a, filled)) return { ok: false, reason: "not_offered" };
+    if (!this.isQueryForm(a, subject) || !this.markupActions(subject).includes(a)) return { ok: false, reason: "not_offered" };
+    const filled = this.fill(a, subject, target)!;
     // n is the byte length of the path so far. Pairs stop being encoded once
     // it passes MAX_PATH, so the work is bounded whatever the input size; an
     // escaped value is never shorter than the raw one.
@@ -306,9 +375,8 @@ export class Resolver {
     let n = bytes(filled);
     let missing = false;
     let tooLong = n > MAX_PATH;
-    for (const input of a.form ?? []) {
-      const v = Object.hasOwn(values, input.name) ? values[input.name] : input.value;
-      const vs = queryValues(input.type, v);
+    for (const { props: input } of this.formInputs(subject)!) {
+      const vs = inputPairs(input, values);
       if (vs === null) return { ok: false, reason: "not_offered" };
       if (input.required && vs.length === 0) missing = true;
       for (const s of vs) {
@@ -328,16 +396,40 @@ export class Resolver {
     return { ok: true, path };
   }
 
+  /**
+   * Returns the `values` a submit form action on form id sends (spec 6.5),
+   * keyed by input name: a boolean for `boolean`, a list for `multichoice`
+   * and a string otherwise. values holds what the user entered, as for
+   * {@link Resolver.query}.
+   */
+  formValues(id: string, values: Record<string, unknown> = {}): FormValuesResult {
+    const inputs = this.formInputs(id);
+    if (!inputs) return { ok: false, reason: "not_offered" };
+    const out: Record<string, unknown> = {};
+    let missing = false;
+    for (const { props: input } of inputs) {
+      const vs = inputPairs(input, values);
+      if (vs === null) return { ok: false, reason: "not_offered" };
+      if (input.required && vs.length === 0) missing = true;
+      out[input.name] = submitValue(input.input, vs);
+    }
+    return missing ? { ok: false, reason: "required" } : { ok: true, values: out };
+  }
+
   private subjectProp(id: string, prop: string): string {
     const props = this.blocks.get(id)?.props ?? this.markup.get(id)?.props;
     const v = props?.[prop];
     return typeof v === "string" ? v : "";
   }
 
-  /** Returns the subject block's version tokens for the fields a submit action touches. */
+  /**
+   * Returns the subject's version tokens for the fields a submit action
+   * touches: of the subject block, or of the form markup for a form action
+   * (spec 6.5).
+   */
   preconditions(a: Action, subject: string): Record<string, string> {
     if (a.kind !== "submit") return {};
-    const b = this.blocks.get(subject);
+    const b = this.blocks.get(subject) ?? this.markup.get(subject);
     const out: Record<string, string> = {};
     for (const f of a.touches ?? []) {
       const t = b?.v?.[f];
@@ -345,4 +437,16 @@ export class Resolver {
     }
     return out;
   }
+}
+
+/** One input of a form: its block and decoded props (spec 6.5). */
+export interface FormInput {
+  block: Block;
+  props: InputV1;
+}
+
+/** The pairs input gives with the user's values, or null for a value of the wrong shape (spec 6.5.1). */
+function inputPairs(input: InputV1, values: Record<string, unknown>): string[] | null {
+  const v = !input.readonly && Object.hasOwn(values, input.name) ? values[input.name] : initialValue(input);
+  return queryValues(input.input, v);
 }

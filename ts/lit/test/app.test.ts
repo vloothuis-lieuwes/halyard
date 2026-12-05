@@ -13,11 +13,15 @@ function pages(): Record<string, Page> {
       path: "/list",
       title: "List",
       position: "1",
-      blocks: [{ id: "a", type: "halyard.entry@1", label: '<img src=x onerror="alert(1)">', props: { text: "‮evil" } }],
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: '<img src=x onerror="alert(1)">', props: { text: "‮evil" } },
+        { id: "in:q", type: "halyard.input@1", label: "Search", props: { name: "q" } },
+      ],
+      markup: [{ id: "f:filter", kind: "halyard.form@1", label: "Filter", start: "in:q", end: "in:q" }],
       actions: [
         { id: "add", kind: "open", label: "Add", scope: { level: "page" }, to: "/new", intent: "task" },
         { id: "evil", kind: "open", label: "Evil", scope: { level: "page" }, to: "//evil.test/x" },
-        { id: "filter", kind: "open", label: "Filter", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
+        { id: "filter", kind: "open", label: "Filter", scope: { level: "markup", target: "f:filter" }, to: "/list", intent: "replace" },
         { id: "open", kind: "open", label: "Open", scope: { level: "page" }, to: "/item" },
       ],
     },
@@ -27,10 +31,11 @@ function pages(): Record<string, Page> {
       path: "/new",
       title: "New item",
       position: "1",
-      blocks: [],
+      blocks: [{ id: "in:name", type: "halyard.input@1", label: "Name", props: { name: "name" } }],
+      markup: [{ id: "f:new", kind: "halyard.form@1", label: "New item", start: "in:name", end: "in:name" }],
       actions: [
         { id: "save", kind: "submit", label: "Save", scope: { level: "page" } },
-        { id: "name", kind: "submit", label: "Name", scope: { level: "page" }, form: [{ name: "name", label: "Name", type: "text" }] },
+        { id: "name", kind: "submit", label: "Name", weight: "main", scope: { level: "markup", target: "f:new" } },
         { id: "cancel", kind: "dismiss", label: "Cancel", scope: { level: "page" } },
       ],
     },
@@ -85,6 +90,36 @@ function menuItem(app: HalyardAppElement, scope: Element | Document, label: stri
   return b;
 }
 
+/** Gives page p a form "f:new" over one input block per entry of inputs. */
+function setInputs(p: Page, inputs: { label: string; props: Record<string, unknown> }[]): void {
+  p.blocks = inputs.map((x) => ({ id: `in:${String(x.props.name)}`, type: "halyard.input@1", label: x.label, props: x.props }));
+  p.markup = [{ id: "f:new", kind: "halyard.form@1", label: "New item", start: p.blocks[0]!.id, end: p.blocks.at(-1)!.id }];
+}
+
+/** Types v into el as the user does. */
+function type(el: HTMLInputElement | HTMLTextAreaElement, v: string): void {
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** The button of a form action, drawn after the form's blocks. */
+function formButton(form: Element, label: string): HTMLButtonElement {
+  const b = [...form.querySelectorAll<HTMLButtonElement>(":scope > .hy-buttons > button")].find((x) => x.textContent?.trim() === label);
+  if (!b) throw new Error(`no form button ${label} in ${form.innerHTML.slice(0, 2000)}`);
+  return b;
+}
+
+/** Opens the task page "/new" and returns its form. */
+async function openNew(app: HalyardAppElement): Promise<HTMLFormElement> {
+  menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+  await settle(app);
+  return app.querySelector<HTMLFormElement>("dialog.hy-task form.hy-form")!;
+}
+
+function dirty(app: HalyardAppElement): boolean {
+  return (app as unknown as { dirtyForms: Set<string> }).dirtyForms.size > 0;
+}
+
 function titles(app: HalyardAppElement): string[] {
   return [...app.querySelectorAll(".hy-title")].map((h) => h.textContent!.trim());
 }
@@ -122,81 +157,82 @@ describe("<halyard-app>", () => {
     expect(text?.textContent).toBe("‮evil");
   });
 
-  it.each([
-    ["custom", "Create", "Create"],
-    ["absent", undefined, "Name"],
-    ["empty", "", "Name"],
-  ])("uses the %s submit label in a dialog without changing its opener or title", async (_case, submitLabel, expected) => {
-    server.pages["/new"]!.actions![1]!.submitLabel = submitLabel;
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+  it("draws a form's actions after its last block, and Enter runs its main action", async () => {
+    setInputs(server.pages["/new"]!, [{ label: "Name", props: { name: "name", help: "Your full name." } }]);
+    const form = await openNew(app);
+    expect(form.querySelector(".hy-help")?.textContent).toBe("Your full name.");
+    const buttons = form.querySelector(":scope > .hy-buttons")!;
+    expect(buttons.previousElementSibling?.contains(form.querySelector("input"))).toBe(true);
+    expect([...buttons.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Name"]);
+    // A form action is not a header or menu action.
+    expect(app.querySelector("dialog.hy-task .hy-header")?.textContent).not.toContain("Name");
+    const input = form.querySelector<HTMLInputElement>("input")!;
+    type(input, "Ada");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!;
-    const form = dialog.querySelector<HTMLFormElement>("form")!;
-    const title = form.querySelector("h2")!;
-    expect(title.textContent?.trim()).toBe("Name");
-    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(button.textContent?.trim()).toBe(expected);
-    form.querySelector<HTMLInputElement>("input")!.value = "Ada";
-    button.click();
-    await settle(app);
-    expect(server.submits[0]).toMatchObject({ action: "name", values: { name: "Ada" } });
+    expect(server.submits[0]).toMatchObject({ action: "name", subject: "f:new", values: { name: "Ada" } });
   });
+
+  it("keeps what the user typed when a frame replaces the input block", async () => {
+    const form = await openNew(app);
+    const input = form.querySelector<HTMLInputElement>("input")!;
+    type(input, "typed");
+    server.answer = async () => ({
+      outcome: "stored",
+      frame: { position: "2", base: "1", patch: { blocks: [{ id: "in:name", type: "halyard.input@1", label: "Name", props: { name: "name", value: "server" } }] } },
+    });
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Save").click();
+    await settle(app);
+    expect(form.querySelector<HTMLInputElement>("input")!.value).toBe("typed");
+  });
+
+  it("opens the page of a needs_input refusal as a task and shows no error", async () => {
+    server.pages["/ask"] = { halyard: "2.1", path: "/ask", title: "Why", position: "1", blocks: [] };
+    server.answer = async () => ({ outcome: "refused", refused: [{ code: "needs_input", detail: "Say why." }], to: "/ask" });
+    menuItem(app, await openNew(app).then(() => app.querySelector("dialog.hy-task")!), "Save").click();
+    await settle(app);
+    expect(titles(app).at(-1)).toBe("Why");
+    expect(app.querySelector("dialog.hy-task .hy-title")?.textContent).toBe("Why");
+    expect(app.querySelector(".hy-refused")).toBeNull();
+  });
+
   it("keeps core text inputs when a custom text renderer is registered", async () => {
     app.renderers.input("text", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "name", label: "Name", type: "text", value: "hello" }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Name", props: { name: "name", value: "hello" } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     expect(text.value).toBe("hello");
     expect(form.querySelector('input[type="color"]')).toBeNull();
-    text.value = "ordinary text";
-    form.requestSubmit();
+    type(text, "ordinary text");
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ name: "ordinary text" });
   });
   it("marks a longtext textarea with its format", async () => {
-    server.pages["/new"]!.actions![1]!.form = [
-      { name: "body", label: "Body", type: "longtext", format: "markdown" },
-      { name: "note", label: "Note", type: "longtext" },
-    ];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const areas = app.querySelectorAll<HTMLTextAreaElement>("dialog.hy-form-dialog textarea");
+    setInputs(server.pages["/new"]!, [
+      { label: "Body", props: { name: "body", input: "longtext", format: "markdown" } },
+      { label: "Note", props: { name: "note", input: "longtext" } },
+    ]);
+    const form = await openNew(app);
+    const areas = form.querySelectorAll<HTMLTextAreaElement>("textarea");
     expect(areas[0]!.dataset.hyFormat).toBe("markdown");
     expect(areas[1]!.hasAttribute("data-hy-format")).toBe(false);
   });
   it("falls back to text for an unregistered unknown input", async () => {
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    expect(app.querySelector('dialog.hy-form-dialog input[type="text"]')).not.toBeNull();
-    expect(app.querySelector('dialog.hy-form-dialog input[type="color"]')).toBeNull();
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color" } }]);
+    const form = await openNew(app);
+    expect(form.querySelector('input[type="text"]')).not.toBeNull();
+    expect(form.querySelector('input[type="color"]')).toBeNull();
   });
   it.each([
     ["preview and cancel", "#123456", "#abcdef", false, false, "#123456"],
     ["unchanged apply", "#123456", "#123456", true, false, "#123456"],
     ["changed apply", "#123456", "#abcdef", true, true, "#abcdef"],
     ["padded text apply", " #123456 ", "#123456", true, true, "#123456"],
-  ] as const)("%s protects only actual text edits", async (_case, initial, preview, apply, dirty, expected) => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
+  ] as const)("%s protects only actual text edits", async (_case, initial, preview, apply, edited, expected) => {
     app.renderers.input("spectra.color", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", value: initial }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color", value: initial } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
     await settle(app);
@@ -212,19 +248,12 @@ describe("<halyard-app>", () => {
     button.click();
     await settle(app);
     expect(text.value).toBe(expected);
-    form.querySelector<HTMLButtonElement>(':scope > .hy-buttons > button[type="button"]')!.click();
-    await settle(app);
-    expect(confirm).toHaveBeenCalledTimes(dirty ? 1 : 0);
-    expect(app.querySelector("dialog.hy-form-dialog") !== null).toBe(dirty);
+    expect(dirty(app)).toBe(edited);
   });
   it("submits an optional blank color as blank, not the native picker default", async () => {
     app.renderers.input("spectra.color", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color" } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
     await settle(app);
@@ -236,42 +265,33 @@ describe("<halyard-app>", () => {
     form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
       .dispatchEvent(new Event("cancel", { cancelable: true }));
     await settle(app);
-    expect(app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!.open).toBe(true);
+    expect(form.isConnected).toBe(true);
     expect(text.value).toBe("");
-    form.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: "" });
   });
   it("applies the unchanged black picker value to an empty field only on confirmation", async () => {
     app.renderers.input("spectra.color", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color" } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     expect(text.value).toBe("");
     form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
     await settle(app);
     form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
     expect(text.value).toBe("#000000");
-    form.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: "#000000" });
   });
   it("shows a whitespace-padded HEX in the picker without changing submitted text", async () => {
     app.renderers.input("spectra.color", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color" } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
-    text.value = " #6750A4 ";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    type(text, " #6750A4 ");
     await settle(app);
     expect(text.value).toBe(" #6750A4 ");
     choose.click();
@@ -282,39 +302,32 @@ describe("<halyard-app>", () => {
     form.querySelector<HTMLDialogElement>("dialog.hy-color-dialog")!
       .dispatchEvent(new Event("cancel", { cancelable: true }));
     await settle(app);
-    form.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: " #6750A4 " });
   });
 
-
   it("uses an explicitly registered color companion without replacing text authority", async () => {
     app.renderers.input("spectra.color", colorInput);
-    server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color", required: true }];
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color", required: true } }]);
+    const form = await openNew(app);
     const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
     const choose = form.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!;
     expect(text.value).toBe("");
     expect(form.textContent).toContain("No color selected.");
     const guidanceId = text.getAttribute("aria-describedby")!;
     expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("No color selected.");
-    form.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits).toHaveLength(0);
     expect(form.textContent).toContain("Fill this in.");
-    text.value = "invalid";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    type(text, "invalid");
     await settle(app);
     expect(text.value).toBe("invalid");
     expect(form.textContent).toContain("Enter a six-digit HEX color");
     expect(text.getAttribute("aria-describedby")).toBe(guidanceId);
     expect(form.querySelector(`#${guidanceId}`)?.textContent).toBe("Enter a six-digit HEX color or choose a color.");
-    text.value = "#123456";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    type(text, "#123456");
     await settle(app);
     choose.click();
     await settle(app);
@@ -330,11 +343,10 @@ describe("<halyard-app>", () => {
     expect(text.value).toBe("#123456");
     form.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
     expect(text.value).toBe("#abcdef");
-    form.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ color: "#abcdef" });
   });
-
 
   it("opens a task as a dialog, sends the stack and follows a dismiss outcome", async () => {
     menuItem(app, app.querySelector(".hy-header")!, "Add").click();
@@ -410,12 +422,11 @@ describe("<halyard-app>", () => {
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     server.pages["/list?q=x"] = { ...server.pages["/list"]!, path: "/list?q=x", title: "Filtered" };
-    server.pages["/item"]!.actions = [{ id: "f", kind: "open", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Q", type: "text" }] }];
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
-    const form = app.querySelector<HTMLFormElement>(".hy-filters form")!;
-    form.querySelector<HTMLInputElement>("input")!.value = "x";
-    form.requestSubmit();
+    const form = app.querySelector<HTMLFormElement>("form.hy-form")!;
+    type(form.querySelector<HTMLInputElement>("input")!, "x");
+    formButton(form, "Filter").click();
     await settle(app);
     expect(titles(app)).toEqual(["Filtered"]);
     expect(app.querySelector(".hy-back")).toBeNull();
@@ -429,31 +440,47 @@ describe("<halyard-app>", () => {
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
     const screen = app.querySelector(".hy-screen")!;
-    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
     input.focus();
-    input.value = "ab";
+    type(input, "ab");
     input.setSelectionRange(1, 1);
     let open!: () => void;
     server.gate = new Promise((r) => (open = r));
-    input.form!.requestSubmit();
+    formButton(input.form!, "Filter").click();
+    input.focus();
     await settle(app);
     // The old page stays while the new one loads.
     expect(app.querySelector(".hy-loading")).toBeNull();
     expect(titles(app)).toEqual(["List"]);
     // Typing goes on while it loads.
-    input.value = "abc";
+    type(input, "abc");
     input.setSelectionRange(2, 2);
     open();
     server.gate = null;
     await settle(app);
     expect(titles(app)).toEqual(["Filtered"]);
     expect(app.querySelector(".hy-screen")).toBe(screen);
-    expect(app.querySelector(".hy-filters input")).toBe(input);
+    expect(app.querySelector("form.hy-form input")).toBe(input);
     expect(document.activeElement).toBe(input);
     expect(input.value).toBe("abc");
     expect(input.selectionStart).toBe(2);
     // Replaced, not pushed: there is nothing to go back to but the stack below.
     expect(app.querySelector(".hy-back")).toBeNull();
+  });
+
+  it("applies a form that refines its own page while the user types", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      server.pages["/list?q=a"] = { ...server.pages["/list"]!, path: "/list?q=a", title: "Filtered" };
+      const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+      type(input, "a");
+      expect(titles(app)).toEqual(["List"]);
+      vi.advanceTimersByTime(260);
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle(app);
+    expect(titles(app)).toEqual(["Filtered"]);
   });
 
   it("replaces the history entry for a query form", async () => {
@@ -469,9 +496,9 @@ describe("<halyard-app>", () => {
     server.pages["/list?q=x"] = { ...server.pages["/list"]!, path: "/list?q=x", title: "Filtered" };
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
-    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
-    input.value = "x";
-    input.form!.requestSubmit();
+    const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+    type(input, "x");
+    formButton(input.form!, "Filter").click();
     await settle(app);
     expect(titles(app)).toEqual(["Filtered"]);
     expect(push).not.toHaveBeenCalled();
@@ -480,15 +507,16 @@ describe("<halyard-app>", () => {
   });
 
   it("opens a query form for another page by its intent, so back returns", async () => {
-    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", scope: { level: "page" }, to: "/search", form: [{ name: "q", label: "Q", type: "text" }] }];
+    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", scope: { level: "markup", target: "f:filter" }, to: "/search" }];
     server.pages["/search?q=x"] = { halyard: "2.1", path: "/search?q=x", title: "Results", position: "1", blocks: [] };
+    server.pages["/list"]!.actions.push({ id: "open", kind: "open", label: "Open", scope: { level: "page" }, to: "/item" });
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
-    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
-    input.value = "x";
-    input.form!.requestSubmit();
+    const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+    type(input, "x");
+    formButton(input.form!, "Search").click();
     await settle(app);
     expect(titles(app)).toEqual(["Results"]);
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
@@ -512,19 +540,19 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-screen")).toBe(screen);
   });
 
-  it("keeps a form open with a refusal that names its input", async () => {
-    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
-    await settle(app);
-    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
-    await settle(app);
+  it("shows a refusal that names an input next to it, and keeps the values", async () => {
+    const form = await openNew(app);
+    type(form.querySelector<HTMLInputElement>("input")!, "A");
     server.answer = async () => ({ outcome: "refused", refused: [{ code: "invalid", path: "/values/name", detail: "Too short." }] });
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
-    expect(app.querySelector("dialog.hy-form-dialog .hy-error")?.textContent).toBe("Too short.");
+    expect(form.querySelector(".hy-error")?.textContent).toBe("Too short.");
     server.answer = async () => ({ outcome: "refused", refused: [{ code: "invalid", detail: "No." }] });
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    formButton(form, "Name").click();
     await settle(app);
-    expect(app.querySelector("dialog.hy-form-dialog")).toBeNull();
+    expect(form.querySelector(".hy-error")).toBeNull();
+    expect(form.querySelector<HTMLInputElement>("input")!.value).toBe("A");
+    expect(app.querySelector("dialog.hy-task .hy-refused")?.textContent).toContain("No.");
   });
 
   it("shows warnings of a stored outcome from a screen the user left", async () => {

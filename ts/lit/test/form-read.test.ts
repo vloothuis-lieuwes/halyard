@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PageSession, SubmitQueue, type Frame, type Outcome, type Page, type Submit } from "@sourcehaven/halyard";
+import { PageSession, SubmitQueue, type Outcome, type Page, type Submit } from "@sourcehaven/halyard";
 import { PageContext, type ScreenHost } from "../src/context.js";
 import { Renderers } from "../src/index.js";
 
@@ -8,9 +8,15 @@ const page = (): Page => ({
   path: "/board",
   title: "Board",
   position: "p1",
-  blocks: [{ id: "A", type: "halyard.entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "high" }] }, v: { priority: "t1" } }],
-  classes: { c1: { edit: ["priority"] } },
-  actions: [{ id: "prio", kind: "submit", label: "Priority", scope: { level: "field", field: "priority" }, touches: ["priority"] }],
+  blocks: [
+    { id: "A", type: "halyard.entry@1", label: "Alpha", props: { fields: [{ field: "priority", label: "Priority", value: "high" }] } },
+    { id: "in:p", type: "halyard.input@1", label: "Priority", props: { name: "priority", value: "high" } },
+  ],
+  markup: [{ id: "f", kind: "halyard.form@1", label: "Priority", start: "in:p", end: "in:p", v: { priority: "t1" } }],
+  actions: [
+    { id: "prio", kind: "submit", label: "Priority", scope: { level: "markup", target: "f" }, touches: ["priority"] },
+    { id: "edit", kind: "open", label: "Edit", scope: { level: "field", field: "priority" }, to: "/edit", intent: "task" },
+  ],
 });
 
 class Client {
@@ -43,22 +49,25 @@ const host = (): ScreenHost =>
     dirty() {},
   }) as ScreenHost;
 
-describe("PageContext field form", () => {
-  it("sends the token of the page the form opened on after a live update (issue 33)", async () => {
+describe("PageContext forms", () => {
+  it("sends the form's values by name and its tokens as preconditions", async () => {
     const c = new Client();
     const session = new PageSession(new SubmitQueue(c as never), "/board");
     await session.load();
     const ctx = new PageContext("k", session, new Renderers(), host());
-    ctx.perform(session.page!.actions![0]!, "A");
-    const form = ctx.form!;
-    expect(form.inputs[0]?.value).toBe("high");
-    const frame: Frame = {
-      position: "p2",
-      base: "p1",
-      patch: { blocks: [{ id: "A", type: "halyard.entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "medium" }] }, v: { priority: "t2" } }] },
-    };
-    await session.apply(frame);
-    await ctx.send(form.action, { ...form.perf, values: { value: "low" } }, form);
-    expect(c.submits[0]?.preconditions).toEqual({ priority: "t1" });
+    ctx.setTyped("in:p", "low");
+    ctx.performForm(session.page!.actions![0]!, "f");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.submits[0]).toMatchObject({ action: "prio", subject: "f", values: { priority: "low" }, preconditions: { priority: "t1" } });
+    // A stored submit clears what the user typed.
+    expect(ctx.typed.has("in:p")).toBe(false);
+  });
+
+  it("offers a field action of any kind only for a field the class lists in edit", async () => {
+    const c = new Client();
+    const session = new PageSession(new SubmitQueue(c as never), "/board");
+    await session.load();
+    const ctx = new PageContext("k", session, new Renderers(), host());
+    expect(ctx.fieldActions("A", "priority")).toEqual([]);
   });
 });

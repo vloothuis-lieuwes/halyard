@@ -78,15 +78,27 @@ app.server = "/halyard";
   navigation action. A `drop` gesture's twin is a submenu of its targets,
   by label. Blocks with a drop action can also be dragged onto a target
   section with the mouse.
-- Forms show in a modal `<dialog>`, one input per row: text, long text,
-  choice as a select, multichoice as checkboxes, boolean as a checkbox,
-  date and number as native inputs. `min`, `max`, `step`, `minLength` and
-  `maxLength` are checked before submit, lengths in code points.
-  `pattern` is ignored: browsers have no linear-time regular expression
-  engine (spec 6.5).
-- A form stays open until its outcome. Problems whose path names an input
-  (`/values/<name>`) show next to it; other problems show above the page,
-  with the subject block marked. Warnings show the same way, dimmed.
+- **Forms (spec 6.5).** Form markup is drawn as a `<form>` in the page.
+  Input blocks are drawn in it like other blocks, one per row, with their
+  label, `help` and message: text, long text, choice as a select,
+  multichoice as checkboxes, boolean as a checkbox, date and number as
+  native inputs. An input outside a form is read-only. The form's actions
+  are buttons after its last block, never in the header or a menu. Enter in
+  a one-line input runs the form's only `main` action. `min`, `max`,
+  `step`, `minLength` and `maxLength` are checked first, lengths in code
+  points. `pattern` is ignored: browsers have no linear-time regular
+  expression engine.
+- What the user typed is kept per input block id until a stored submit of
+  its form or the screen closes; a frame does not overwrite it. A submit
+  sends the values of its own form only, typed by input type, with the
+  form's `v` tokens as preconditions. Problems whose path names an input
+  (`/values/<name>`) show next to it and the values stay; other problems
+  show above the page. Warnings show the same way, dimmed.
+- **Asking for input (spec 7.2).** A refusal with exactly one problem of
+  code `needs_input` and a valid `to` opens `to` as a task, only while the
+  submit's screen is current, and shows no error. After 8 in a row without
+  another user action the client shows the problem instead. A field action
+  or bulk action sends no values; the server asks when it needs some.
 - A status badge shows the stream state: live, connecting, reconnecting,
   static or gone.
 - A renderer gets the typed props, the block, its actions, `perform` and
@@ -128,12 +140,14 @@ app.server = "/halyard";
 - **Relation inputs (spec 6.5.2).** The user types; after 200 ms the client
   fetches `source` with `q` and offers at most 50 blocks of that page.
   Without a usable source the input is text.
-- **Query forms (spec 6.5.1)** show as a filter bar above the page. Text
-  applies 250 ms after typing stops, the other inputs at once. A path on
-  the same page (only the query differs) replaces the screen in place
-  (spec 10.1); another path opens by the action's intent: the old page stays until the
-  new one arrives, and the bar keeps its elements, so focus and caret stay.
-  A layout that opens a tab with `ctx.open(path, "replace")` works the same.
+- **Query forms (spec 6.5.1).** An open form action opens its path with
+  the form's values. A path on the same page (only the query differs)
+  replaces the screen in place (spec 10.1): the old page stays until the
+  new one arrives, and the form keeps its elements and typed values, so
+  focus and caret stay. Another path opens by the action's intent. A form
+  whose only action is a query form on its own page applies while the user
+  types: text 250 ms after typing stops, the other inputs at once. A layout
+  that opens a tab with `ctx.open(path, "replace")` works the same.
 - **Deck.** `deckLens` with `deckOptions` shows one step at a time: each
   labelled top-level markup (looking through layout markup) and loose
   block, then the links. Its Present button covers the app window, without
@@ -141,12 +155,8 @@ app.server = "/halyard";
   the command palette is off, and the app draws the exit control. Escape,
   leaving the page, a gone page or a failed lens end it. Left, Right, Page
   Up and Page Down change steps.
-- **Form pages.** A page with no lens, no markup, at most one block
-  without field lists and exactly one main page action with a form draws
-  that form in the page. A decline page action without a form is its
-  Cancel button.
-- **Unsaved edits.** A form with a changed input is dirty. Closing it, a
-  shell entry, closing or replacing a region page, and leaving the document ask first.
+- **Unsaved edits.** A form with a changed input is dirty. A shell entry,
+  closing or replacing a region page, and leaving the document ask first.
 - **Hidden tabs.** When the tab is hidden, the streams close. When it is
   shown again, the visible pages are fetched again and their streams
   reopen.

@@ -1,8 +1,8 @@
 import {
   HalyardClient,
-  isQueryForm,
   navKeys,
   MANY_CAP,
+  NEEDS_INPUT_LIMIT,
   PageSession,
   ProblemError,
   regionNavigate,
@@ -29,7 +29,6 @@ import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
 import { keyActions, moveFocus } from "./keys.js";
-import { formDialog } from "./form.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
@@ -175,6 +174,8 @@ export class HalyardAppElement extends LitElement {
   private readonly reported = new Set<string>();
   /** Forms with unsaved edits. */
   private readonly dirtyForms = new Set<string>();
+  /** needs_input outcomes followed in a row (spec 7.2). */
+  private asks = 0;
   private progress = false;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: { query: string; at: number } | null = null;
@@ -196,6 +197,15 @@ export class HalyardAppElement extends LitElement {
       else this.dirtyForms.delete(id);
     },
     stored: () => this.reloadStaticRegions(),
+    asked: (reset: boolean) => {
+      // needs_input hops in a row, per client, with no other user action in between (spec 7.2).
+      if (reset) this.asks = 0;
+      else if (this.asks < NEEDS_INPUT_LIMIT) {
+        this.asks++;
+        return true;
+      } else return false;
+      return true;
+    },
   };
   private readonly host: ScreenHost = this.withFiles({
     ...this.services,
@@ -419,7 +429,7 @@ export class HalyardAppElement extends LitElement {
       if (held && e === nav.current) {
         s.prev = held;
         s.view = held.view;
-        s.ctx.adoptFilters(held.ctx);
+        s.ctx.adoptTyped(held.ctx);
         held = undefined;
       }
       this.screens.set(e.key, s);
@@ -444,8 +454,7 @@ export class HalyardAppElement extends LitElement {
 
   /** Drops the unsaved-edit marks of a screen that goes away: its forms go with it. */
   private forget(ctx: PageContext): void {
-    if (ctx.form) this.dirtyForms.delete(ctx.form.id);
-    ctx.form = null;
+    for (const id of ctx.dirtyIds()) this.dirtyForms.delete(id);
   }
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
@@ -537,15 +546,15 @@ export class HalyardAppElement extends LitElement {
     if (this.dirtyForms.size === 0) return true;
     if (!window.confirm("Discard unsaved changes?")) return false;
     this.dirtyForms.clear();
-    for (const s of this.screens.values()) s.ctx.form = null;
-    for (const v of this.regionViews.values()) v.ctx.form = null;
+    for (const s of this.screens.values()) s.ctx.clearTyped();
+    for (const v of this.regionViews.values()) v.ctx.clearTyped();
     return true;
   }
 
   /** Asks before the page region id shows is dropped while one of its forms has unsaved edits (spec 10.2.5). */
   private mayDropRegion(id: string): boolean {
     const v = this.regionViews.get(id);
-    const ids = v ? [v.ctx.form?.id].filter((x): x is string => !!x && this.dirtyForms.has(x)) : [];
+    const ids = v ? v.ctx.dirtyIds().filter((x) => this.dirtyForms.has(x)) : [];
     if (ids.length === 0) return true;
     if (!window.confirm("Discard unsaved changes?")) return false;
     this.forget(v!.ctx);
@@ -1000,7 +1009,7 @@ export class HalyardAppElement extends LitElement {
       if (this.presenting) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
-      if (busy?.form || busy?.targets || busy?.confirming || [...this.regionViews.values()].some((v) => v.ctx.form || v.ctx.targets || v.ctx.confirming)) return;
+      if (busy?.targets || busy?.confirming || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming)) return;
       e.preventDefault();
       this.palette = this.palette ? null : { query: "", at: 0 };
       this.requestUpdate();
@@ -1008,7 +1017,7 @@ export class HalyardAppElement extends LitElement {
     }
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
-    if (!s || s.ctx.form || s.ctx.targets || s.ctx.confirming) return;
+    if (!s || s.ctx.targets || s.ctx.confirming) return;
     // g then a navigation key opens that shell entry (spec 10.4).
     const g = this.gAt && Date.now() - this.gAt < 2000;
     this.gAt = 0;
@@ -1087,7 +1096,7 @@ export class HalyardAppElement extends LitElement {
       // A held page from an earlier session takes no actions.
       if (!ctx || this.regionViews.get(r.id)?.ctx !== ctx) continue;
       for (const b of ctx.session.page!.blocks) {
-        const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to && !isQueryForm(x));
+        const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to);
         if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => ctx.perform(a, b.id) });
       }
     }
@@ -1206,7 +1215,6 @@ export class HalyardAppElement extends LitElement {
     const ask = ctx.confirming;
     const no = (): void => ((ctx.confirming = null), this.requestUpdate());
     return html`
-      ${ctx.form ? formDialog(ctx, ctx.form) : nothing}
       ${ask
         ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
             <h2>${t(ask.action.confirm ?? "")}</h2>

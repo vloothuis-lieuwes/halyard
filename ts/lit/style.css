@@ -649,27 +649,12 @@ halyard-app a.hy-open {
   background: var(--hy-accent-soft);
 }
 
-.hy-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+.hy-form > .hy-buttons {
+  margin-top: 0.5rem;
 }
 
-.hy-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: flex-end;
-}
-
-.hy-filter .hy-input {
-  margin-bottom: 0;
-}
-
-.hy-inline-form {
-  max-width: 32rem;
-  margin-top: 1rem;
+.hy-input .hy-help {
+  margin: 0.25rem 0 0;
 }
 
 .hy-sidebar .hy-region {
