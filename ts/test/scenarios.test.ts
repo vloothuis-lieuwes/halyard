@@ -73,11 +73,24 @@ function matches(s: PageSession, exp: NonNullable<Report["open"]>["expect"]): bo
   return true;
 }
 
-/** Waits until the session shows what the checkpoint expects, or gives up after 2 s and reports what it has. */
-async function settle(s: PageSession, exp: NonNullable<Report["open"]>["expect"]): Promise<void> {
-  const until = Date.now() + 2000;
-  while (!matches(s, exp) && Date.now() < until) await sleep(10);
+/** Resolves once ok(s) holds, checked on every session change, or after 2 s so the server can report what it has. */
+function until(s: PageSession, ok: (s: PageSession) => boolean): Promise<void> {
+  if (ok(s)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(done, 2000);
+    const off = s.subscribe(() => {
+      if (ok(s)) done();
+    });
+  });
 }
+
+/** Waits until the session shows what the checkpoint expects. */
+const settle = (s: PageSession, exp: NonNullable<Report["open"]>["expect"]): Promise<void> => until(s, () => matches(s, exp));
 
 /** Plays one run of a scenario with a PageSession and returns the server's report. */
 async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClient) => SessionClient = (c) => c): Promise<Report> {
@@ -99,6 +112,8 @@ async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClie
       const act = r.open?.do;
       if (act && r.open?.step !== undefined && !done.has(r.open.step)) {
         done.add(r.open.step);
+        // The server records its page answer before the session has applied it.
+        await until(session, (x) => !!x.page?.actions?.some((y) => y.id === act.action));
         const a = session.page?.actions?.find((x) => x.id === act.action);
         if (a) {
           const { action: _, ...perf } = act;
