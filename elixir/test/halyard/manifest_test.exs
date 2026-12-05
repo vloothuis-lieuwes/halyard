@@ -82,8 +82,36 @@ defmodule Halyard.ManifestTest do
     {"bad vocabulary", ~s({"halyardManifest": 1, "vocabulary": "D"}), "vocabulary"},
     {"format", ~s({"halyardManifest": 2, "vocabulary": "d"}), "halyardManifest"},
     {"decoration",
-     ~s({"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "lane@1"]}}}),
+     ~s({"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "d.lane@1", "other.card@1"]}}}),
      ""},
+    {"short appliesTo",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["lane@1"]}}}),
+     "neither"},
+    {"qualified key", ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"d.x@1": {}}}),
+     "name@major"},
+    {"short lens list",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "lenses": {"x@1": {"blocks": ["y@1"]}}}),
+     "not a full type name"},
+    {"lens list outside requires",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "lenses": {"x@1": {"blocks": ["ui.card@1"]}}}),
+     "vocabulary ui is not in requires"},
+    {"lens list in requires",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "requires": ["ui"], "lenses": {"x@1": {"blocks": ["ui.card@1", "halyard.entry@1", "d.y@1"]}}}),
+     ""},
+    {"requires halyard", ~s({"halyardManifest": 1, "vocabulary": "d", "requires": ["halyard"]}),
+     "implied"},
+    {"requires itself", ~s({"halyardManifest": 1, "vocabulary": "d", "requires": ["d"]}),
+     "own vocabulary"},
+    {"requires twice", ~s({"halyardManifest": 1, "vocabulary": "d", "requires": ["a", "a"]}),
+     "twice"},
+    {"requires a bad name", ~s({"halyardManifest": 1, "vocabulary": "d", "requires": ["A"]}),
+     "bad name"},
+    {"struct outside requires",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"props": {"s": {"type": "ui.span"}}}}}),
+     "vocabulary ui is not in requires"},
+    {"fallback to a short name",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"fallback": [{"to": "entry@1"}]}}}),
+     "not a full type name"},
     {"appliesTo on a block",
      ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"appliesTo": ["block"]}}}),
      "only a decoration"},
@@ -105,20 +133,9 @@ defmodule Halyard.ManifestTest do
     {"action kind name clash",
      ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "actions": {"x@1": {}}}),
      "also used"},
-    {"action kind named after a core kind",
-     ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}}),
-     ~s("open" is reserved)},
-    {"block named after a core kind",
-     ~s({"halyardManifest": 1, "vocabulary": "d", "blocks": {"dismiss@2": {}}}),
-     ~s("dismiss" is reserved)},
-    {"type named after a reserved cap",
-     ~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"nav@1": {}}}),
-     ~s("nav" is reserved)},
-    {"edit is reserved", ~s({"halyardManifest": 1, "vocabulary": "d", "links": {"edit@1": {}}}),
-     ~s("edit" is reserved)},
-    {"submit is reserved",
-     ~s({"halyardManifest": 1, "vocabulary": "d", "lenses": {"submit@1": {}}}),
-     ~s("submit" is reserved)},
+    {"core words are names like any other",
+     ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}, "blocks": {"dismiss@2": {}}, "markup": {"nav@1": {}}, "links": {"edit@1": {}}, "lenses": {"submit@1": {}}}),
+     ""},
     {"appliesTo on an action kind",
      ~s({"halyardManifest": 1, "vocabulary": "d", "actions": {"x@1": {"appliesTo": ["block"]}}}),
      "only a decoration"}
@@ -156,95 +173,149 @@ defmodule Halyard.ManifestTest do
   test "catalog" do
     c = Catalog.new!([parse!(@demo)])
     types = Catalog.types(c)
-    assert hd(types) == {:block, "entry@1"}
+    assert hd(types) == {:block, "halyard.entry@1"}
 
     assert Enum.take(types, -3) == [
-             {:link, "depends@1"},
-             {:decoration, "glow@1"},
-             {:action, "permission@1"}
+             {:link, "demo.depends@1"},
+             {:decoration, "demo.glow@1"},
+             {:action, "demo.permission@1"}
            ]
 
-    assert {:ok, :action, _} = Catalog.lookup(c, "permission@1")
+    assert {:ok, :action, _} = Catalog.lookup(c, "demo.permission@1")
 
     assert {:ok, %{ok: true}} =
-             Catalog.decode(c, :action, "permission@1", %{"permission" => "camera"})
+             Catalog.decode(c, :action, "demo.permission@1", %{"permission" => "camera"})
 
-    assert Catalog.catalog_json(c) =~ ~s({"kind":"action","name":"permission@1"})
-    assert {:ok, :block, _} = Catalog.lookup(c, "card")
+    assert Catalog.catalog_json(c) =~ ~s({"kind":"action","name":"demo.permission@1"})
 
-    assert Catalog.prop_types(c, "card@1") ==
+    for short <- ["card", "card@1", "demo.card"],
+        do: assert(Catalog.lookup(c, short) == :error, short)
+
+    assert Catalog.prop_types(c, "demo.card@1") ==
              {:ok, %{"fields" => "list<halyard.field>", "span" => "demo.span", "n" => "integer"}}
 
-    assert Catalog.prop_types(c, "depends@1") == :error
-    assert Catalog.decode(c, :link, "card@1", %{}) == :error
+    assert Catalog.prop_types(c, "demo.depends@1") == :error
+    assert Catalog.decode(c, :link, "demo.card@1", %{}) == :error
 
     assert String.starts_with?(
              Catalog.catalog_json(c),
-             ~s({"types":[{"kind":"block","name":"entry@1"})
+             ~s({"types":[{"kind":"block","name":"halyard.entry@1"})
            )
 
     assert %{"manifests" => [%{"vocabulary" => "halyard"}, %{"vocabulary" => "demo"}]} =
              Catalog.manifests_map(c)
   end
 
+  defp m(vocab, rest \\ ""),
+    do: parse!(~s({"halyardManifest": 1, "vocabulary": "#{vocab}"#{rest}}))
+
   test "catalog refuses clashes and invalid manifests" do
-    dup_type = parse!(~s({"halyardManifest": 1, "vocabulary": "other", "markup": {"card@1": {}}}))
-    dup_vocab = parse!(~s({"halyardManifest": 1, "vocabulary": "demo"}))
-    base_clash = parse!(~s({"halyardManifest": 1, "vocabulary": "x", "blocks": {"entry@1": {}}}))
+    # The same short name in two vocabularies is two types.
+    other = m("other", ~s(, "markup": {"card@1": {}}))
+    assert {:ok, c} = Catalog.new([parse!(@demo), other])
+    assert {:ok, :markup, _} = Catalog.lookup(c, "other.card@1")
+    assert {:ok, _} = Catalog.new([m("x", ~s(, "blocks": {"entry@1": {}}))])
 
-    for ms <- [
-          [parse!(@demo), dup_type],
-          [parse!(@demo), dup_vocab],
-          [base_clash],
-          [nil],
-          [%Manifest{halyard_manifest: 2, vocabulary: "x"}]
+    for {ms, want} <- [
+          {[parse!(@demo), m("demo")], "given twice"},
+          {[m("halyard")], "only the baseline"},
+          {[m("a", ~s(, "requires": ["b"]))], "requires b, which is not in the set"},
+          {[m("a", ~s(, "requires": ["b"])), m("b", ~s(, "requires": ["a"]))], "cycle"},
+          {[m("a", ~s(, "requires": ["b"], "lenses": {"l@1": {"blocks": ["b.nope@1"]}})), m("b")],
+           "b.nope@1 is not a block type"},
+          {[
+             m(
+               "a",
+               ~s(, "requires": ["b"], "blocks": {"x@1": {"props": {"s": {"type": "b.nope"}}}})
+             ),
+             m("b")
+           ], "unknown struct"},
+          {[
+             m("a", ~s(, "requires": ["b"], "blocks": {"x@1": {"fallback": [{"to": "b.y@1"}]}})),
+             m("b", ~s(, "markup": {"y@1": {}}))
+           ], "target is a markup"},
+          {[nil], "not a manifest"},
+          {[%Manifest{halyard_manifest: 2, vocabulary: "x"}], "halyardManifest"}
         ] do
-      assert {:error, _} = Catalog.new(ms)
+      assert {:error, msg} = Catalog.new(ms)
+      assert msg =~ want
     end
+  end
 
-    assert {:error, msg} = Catalog.new([parse!(@demo), dup_type])
-    assert msg =~ "type card@1 is in demo and other"
+  test "catalog order and references across vocabularies" do
+    b =
+      m(
+        "b",
+        ~s(, "structs": {"span": {"members": {"start": {"type": "string", "default": "s"}}}}, "blocks": {"card@1": {"props": {"n": {"type": "integer", "role": "core"}}}})
+      )
+
+    a =
+      m(
+        "a",
+        ~s(, "requires": ["b"], "blocks": {"x@1": {"props": {"s": {"type": "list<b.span>", "default": [{}]}}, "fallback": [{"to": "b.card@1", "props": {"n": {"value": 1}}}]}}, "lenses": {"l@1": {"blocks": ["b.card@1", "a.x@1"]}}, "decorations": {"d@1": {"appliesTo": ["zz.unknown@1"]}})
+      )
+
+    c = Catalog.new!([b, a])
+    assert Enum.map(Catalog.manifests(c), & &1.vocabulary) == ["halyard", "a", "b"]
+
+    assert {:ok, %{ok: true, value: %{"s" => [%{"start" => "s"}]}}} =
+             Catalog.decode(c, :block, "a.x@1", %{})
+
+    assert {:ok, %{value: %{"s" => [%{"start" => "t"}]}}} =
+             Catalog.decode(c, :block, "a.x@1", %{"s" => [%{"start" => "t"}]})
+
+    assert Catalog.prop_types(c, "a.x@1") == {:ok, %{"s" => "list<b.span>"}}
+    assert Catalog.decoration_applies?(c, "a.d@1", :block, "zz.unknown@1")
+    refute Catalog.decoration_applies?(c, "a.d@1", :block, "halyard.entry@1")
   end
 
   test "caps" do
-    {:ok, c} = Caps.parse("card,depends@2")
+    {:ok, c} = Caps.parse("d.card@1,d.depends@2,nav@1,later@1")
 
     for {name, want} <- [
-          {"card@1", true},
-          {"card", true},
-          {"depends@1", false},
-          {"depends@2", true},
-          {"entry", true},
-          {"related@1", true},
-          {"x@1", false}
+          {"d.card@1", true},
+          {"card@1", false},
+          {"d.depends@1", false},
+          {"d.depends@2", true},
+          {"halyard.entry@1", true},
+          {"entry@1", false},
+          {"halyard.related@1", true},
+          {"nav@1", true},
+          {"later@1", false},
+          {"x.x@1", false}
         ] do
       assert Caps.has?(c, name) == want, name
     end
 
-    assert Caps.to_string(c) == "card@1,depends@2"
+    assert Caps.to_string(c) == "d.card@1,d.depends@2,nav@1"
 
     for bad <- [
-          "Card",
-          "a,,b",
+          "d.Card@1",
+          "d.a@1,,d.b@1",
           ",",
-          "a@0",
-          "a\n",
-          String.duplicate("a,", 256) <> "a",
-          String.duplicate("a", 4097)
+          "d.a@0",
+          "d.a@1\n",
+          "d.card",
+          String.duplicate("d.a@1,", 256) <> "d.a@1",
+          "d." <> String.duplicate("a", 4093) <> "@1"
         ] do
-      assert Caps.parse(bad) == {:error, :bad_caps}
+      assert Caps.parse(bad) == {:error, :bad_caps}, bad
     end
 
-    assert {:ok, _} = Caps.parse(String.duplicate("a,", 255) <> "a")
-    assert Caps.format(["b@1", "a", "b"]) == "a@1,b@1"
-    assert Caps.baseline_names() == ["entry@1", "related@1", "section@1"]
+    assert {:ok, _} = Caps.parse(String.duplicate("d.a@1,", 255) <> "d.a@1")
+    assert {:ok, _} = Caps.parse("d." <> String.duplicate("a", 4092) <> "@1")
+    assert Caps.format(["d.b@1", "d.a@1", "d.b@1"]) == "d.a@1,d.b@1"
+    assert Caps.parse_value("h:abc") == {:ok, {:token, "h:abc"}}
+    assert Caps.parse_value("h/abc") == {:error, :bad_caps}
+    assert Caps.parse_value(String.duplicate("a", 65)) == {:error, :bad_caps}
+    assert Caps.baseline_names() == ["halyard.entry@1", "halyard.related@1", "halyard.section@1"]
   end
 
   test "decode takes Elixir values and atom keys" do
     m = parse!(@demo)
 
     {:ok, r} =
-      Manifest.decode(m, :block, "card@1", %{
+      Manifest.decode(m, :block, "demo.card@1", %{
         n: 4,
         fields: [%{field: "f", label: "F", value: "v"}],
         span: %{start: "x"}
@@ -260,38 +331,40 @@ defmodule Halyard.ManifestTest do
     m = parse!(@demo)
 
     for v <- [18_014_398_509_481_984.0, 1.5, 9_007_199_254_740_993] do
-      {:ok, r} = Manifest.decode(m, :block, "card@1", %{"n" => v})
+      {:ok, r} = Manifest.decode(m, :block, "demo.card@1", %{"n" => v})
       assert [%{code: "type"}] = r.problems
       assert r.value["n"] == 0
     end
 
-    {:ok, r} = Manifest.decode(m, :block, "card@1", %{"n" => 3.0})
+    {:ok, r} = Manifest.decode(m, :block, "demo.card@1", %{"n" => 3.0})
     assert r.value["n"] === 3
   end
 
   test "decoration applies" do
     m =
       parse!(~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
-        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["lane@1", "block"]}}}))
+        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}}}))
 
     cat = Catalog.new!([m])
 
     for {decor, kind, typ, want} <- [
-          {"all@1", :block, "entry@1", true},
-          {"all", :markup, "lane", true},
-          {"all@1", :link, "related@1", false},
-          {"lanes@1", :markup, "lane", true},
-          {"lanes@1", :markup, "section@1", false},
-          {"lanes@1", :block, "anything@3", true},
-          {"lane@1", :markup, "lane@1", false},
-          {"nope@1", :block, "entry@1", false}
+          {"d.all@1", :block, "halyard.entry@1", true},
+          {"d.all@1", :markup, "d.lane@1", true},
+          {"all@1", :markup, "d.lane@1", false},
+          {"d.all@1", :link, "halyard.related@1", false},
+          {"d.lanes@1", :markup, "d.lane@1", true},
+          {"d.lanes@1", :markup, "lane@1", false},
+          {"d.lanes@1", :markup, "halyard.section@1", false},
+          {"d.lanes@1", :block, "x.anything@3", true},
+          {"d.lane@1", :markup, "d.lane@1", false},
+          {"d.nope@1", :block, "halyard.entry@1", false}
         ] do
       assert Catalog.decoration_applies?(cat, decor, kind, typ) == want, decor
     end
 
     bad =
       parse!(
-        ~s({"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["related@1"]}}})
+        ~s({"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["halyard.related@1"]}}})
       )
 
     assert {:error, msg} = Catalog.new([bad])
@@ -363,7 +436,10 @@ defmodule Halyard.ManifestTest do
       )
 
     items = List.duplicate(%{}, 1000)
-    {time, {:ok, r}} = :timer.tc(fn -> Manifest.decode(m, :block, "b@1", %{"items" => items}) end)
+
+    {time, {:ok, r}} =
+      :timer.tc(fn -> Manifest.decode(m, :block, "d.b@1", %{"items" => items}) end)
+
     assert time < 200_000
     assert length(r.value["items"]) == 1000
     assert length(List.last(r.value["items"])["x"]) == 9000

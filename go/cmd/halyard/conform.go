@@ -209,6 +209,7 @@ func (r *conformer) run() {
 	for _, c := range goodCaps() {
 		r.check("caps "+c.name+": accepted", func() error { return r.checkGoodCaps(c.value) })
 	}
+	r.check("caps: token flow with POST /caps", r.checkCapsToken)
 	r.check("submit: unknown action refused with unknown_action", r.checkUnknownAction)
 	r.check("stream: first frame", r.checkStream)
 	r.check("stream: 404 for a missing page", func() error {
@@ -431,10 +432,16 @@ func (r *conformer) typesOK(caps string, f *halyard.Frame) error {
 	if r.catalog == nil {
 		return nil
 	}
-	c, err := manifest.ParseCaps(caps)
+	v, err := manifest.ParseCapsValue(caps)
 	if err != nil {
 		return err
 	}
+	if v.Token != "" {
+		// What a token stands for is the server's choice: a subset of
+		// the posted list, which this check does not know.
+		return nil
+	}
+	c := v.List
 	if probs := server.CheckFrame(r.catalog, c, f); len(probs) > 0 {
 		return fmt.Errorf("with caps %q: %s", caps, strings.Join(probs, "; "))
 	}
@@ -531,6 +538,8 @@ func (r *conformer) checkMissing() error {
 
 type capsCase struct{ name, value string }
 
+// names returns n type names joined by commas, each size bytes long and
+// the last one last bytes long.
 func names(n, size int, last int) string {
 	parts := make([]string, n)
 	for i := range parts {
@@ -538,35 +547,78 @@ func names(n, size int, last int) string {
 		if i == n-1 {
 			l = last
 		}
-		parts[i] = echoMarker + strings.Repeat("x", l-len(echoMarker))
+		head := "x." + echoMarker
+		if l < len(head)+3 {
+			head = "x.e"
+		}
+		parts[i] = head + strings.Repeat("x", l-len(head)-2) + "@1"
 	}
 	return strings.Join(parts, ",")
 }
 
 func badCaps() []capsCase {
 	return []capsCase{
-		{"upper case", "Conform-Echo@1"},
-		{"leading zero", echoMarker + "@01"},
-		{"major zero", echoMarker + "@0"},
-		{"major of 10 digits", echoMarker + "@1234567890"},
-		{"empty major", echoMarker + "@"},
-		{"empty name", echoMarker + ",,entry@1"},
-		{"trailing comma", echoMarker + ",entry@1,"},
-		{"white space", echoMarker + ", entry@1"},
+		{"upper case", "x.Conform-Echo@1"},
+		{"leading zero", "x." + echoMarker + "@01"},
+		{"major zero", "x." + echoMarker + "@0"},
+		{"major of 10 digits", "x." + echoMarker + "@1234567890"},
+		{"empty major", "x." + echoMarker + "@"},
+		{"two dots", "a.b." + echoMarker + "@1"},
+		{"empty vocabulary", "." + echoMarker + "@1"},
+		{"no major", "x." + echoMarker + ",halyard.entry@1"},
+		{"empty name", echoMarker + ",,halyard.entry@1"},
+		{"trailing comma", echoMarker + ",halyard.entry@1,"},
+		{"white space", echoMarker + ", halyard.entry@1"},
 		{"4097 bytes", names(128, 31, 33)},
 		{"257 names", names(257, 14, 14)},
+		{"bad token", echoMarker + "/x"},
+		{"token of 65 characters", echoMarker + strings.Repeat("x", 65-len(echoMarker))},
 	}
 }
 
 func goodCaps() []capsCase {
 	return []capsCase{
 		{"absent", ""},
-		{"baseline name without major", "entry"},
-		{"duplicates", "entry@1,entry,entry@1"},
-		{"unknown names", "halyard-conform-unknown@7,entry@1"},
+		{"unknown core cap", "halyard-conform-later@1,halyard.entry@1"},
+		{"duplicates", "halyard.entry@1,halyard.entry@1"},
+		{"unknown names", "halyard-conform.unknown@7,halyard.entry@1"},
 		{"4096 bytes", names(128, 31, 32)},
 		{"256 names", names(256, 14, 14)},
+		{"empty profile token", manifest.CapsHash(nil)},
 	}
+}
+
+// checkCapsToken checks the token flow (spec 18.2.2): an unknown token
+// gives 409 caps-unknown, and the token POST {base}/caps returns is
+// accepted.
+func (r *conformer) checkCapsToken() error {
+	path, err := r.livePath()
+	if err != nil {
+		return err
+	}
+	list := []string{"halyard-conform.token@1", "nav@1"}
+	if err := r.checkProblemStatus("/page?"+query(path, "", "h:halyard-conform-unknown-token"), http.StatusConflict, halyard.CodeCapsUnknown); err != nil {
+		return err
+	}
+	body, _ := json.Marshal(map[string][]string{"caps": list})
+	a, err := r.do("POST", "/caps", body)
+	if err != nil {
+		return err
+	}
+	if a.status != http.StatusOK {
+		return fmt.Errorf("POST /caps: status %d, want 200", a.status)
+	}
+	var out struct {
+		Caps string `json:"caps"`
+	}
+	if err := json.Unmarshal(a.body, &out); err != nil {
+		return fmt.Errorf("POST /caps: %v", err)
+	}
+	if v, err := manifest.ParseCapsValue(out.Caps); err != nil || v.Token == "" {
+		return fmt.Errorf("POST /caps: bad token %q", out.Caps)
+	}
+	_, err = r.getPage(path, out.Caps)
+	return err
 }
 
 func (r *conformer) checkBadCaps(endpoint, caps string) error {

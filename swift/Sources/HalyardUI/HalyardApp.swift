@@ -1,26 +1,88 @@
 import Halyard
 import SwiftUI
 
-/// A whole Halyard client: the side page or the shell's navigation beside a
-/// stack of live screens.
+/// A whole Halyard client: leading regions or the shell's navigation, a
+/// stack of live screens, and trailing regions after it.
 ///
 ///     HalyardApp(server: url, renderers: Renderers(vocabularies: [Tasks.self]))
 ///
-/// On a wide screen the side page is the sidebar of a split view. On a
-/// phone the sidebar is a list that pushes screens. A `task` screen shows
+/// Leading regions (spec 10.2) fill the sidebar of a split view; without
+/// them the sidebar is the shell `nav`. On a phone the sidebar is a list
+/// that pushes screens. Trailing regions show in an inspector: a column on
+/// a wide screen, a sheet on a compact one. Register region types with
+/// `Renderers.region`. A `task` screen shows
 /// as a sheet. Pages stop their streams while the app is in the background
 /// and reconnect when it returns.
 public struct HalyardApp: View {
-    private let client: HalyardClient?
-    /// One submit queue for the client (spec 7.3).
+    private let server: URL
+    private let renderers: Renderers
+    private let allowInsecure: Bool
+    private let token: (@Sendable () async -> String?)?
+    private let settings: (() -> Void)?
+    private let start: String?
+    private let visiblePrefetch: Bool
+
+    /// - Parameters:
+    ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
+    ///     A new server starts the app afresh.
+    ///   - token: Sent as a bearer token when it returns a value. Return the
+    ///     same string until the credentials change: a new one drops pages
+    ///     fetched early (spec 10.3).
+    ///   - settings: When set, the sidebar offers a settings button that calls it.
+    ///   - start: The first screen instead of the shell's home, such as a restored path.
+    ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
+    ///     the server grants level `visible` (spec 10.3). iOS 18 and later.
+    @MainActor
+    public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
+        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil,
+        visiblePrefetch: Bool = false)
+    {
+        self.server = server
+        self.renderers = renderers
+        self.allowInsecure = allowInsecure
+        self.token = token
+        self.settings = settings
+        self.start = start
+        self.visiblePrefetch = visiblePrefetch
+    }
+
+    public var body: some View {
+        // The client, queue and held pages belong to one server and one set
+        // of types (spec 10.3): another gets new ones.
+        HalyardRoot(server: server, renderers: renderers, allowInsecure: allowInsecure, token: token,
+            settings: settings, start: start, visiblePrefetch: visiblePrefetch)
+            .id([server.absoluteString, String(allowInsecure)] + renderers.caps.sorted())
+    }
+}
+
+/// The token function of the latest `HalyardApp` value, for a client that
+/// outlives it.
+final class TokenSource: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fn: (@Sendable () async -> String?)?
+
+    func set(_ new: (@Sendable () async -> String?)?) { lock.withLock { fn = new } }
+    func token() async -> String? { await lock.withLock { fn }?() }
+}
+
+/// `HalyardApp` for one server.
+private struct HalyardRoot: View {
+    /// Kept in state with the queue and prefetcher, which use it.
+    @State private var client: HalyardClient?
+    @State private var tokens: TokenSource
+    private let token: (@Sendable () async -> String?)?
     /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
     @Namespace private var moves
+    /// One submit queue for the client (spec 7.3).
     @State private var queue: SubmitQueue?
+    /// Pages fetched early (spec 10.3).
+    @State private var prefetcher: Prefetcher?
     /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
     @State private var notice: String?
     private let renderers: Renderers
     private let settings: (() -> Void)?
     private let start: String?
+    private let visiblePrefetch: Bool
     @State private var navigator = Navigator()
     @State private var shell: Shell?
     @State private var failed = false
@@ -28,31 +90,45 @@ public struct HalyardApp: View {
     /// The sidebar stays visible on wide screens, as in the web layout.
     @State private var visibility = NavigationSplitViewVisibility.all
     @State private var epoch = 0
+    /// The user hid the trailing regions that show only their own path.
+    @State private var trailingHidden = false
     @Environment(\.scenePhase) private var phase
 
-    /// - Parameters:
-    ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
-    ///   - token: Sent as a bearer token when it returns a value.
-    ///   - settings: When set, the sidebar offers a settings button that calls it.
-    ///   - start: The first screen instead of the shell's home, such as a restored path.
-    @MainActor
-    public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
-        token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil)
+    init(server: URL, renderers: Renderers, allowInsecure: Bool, token: (@Sendable () async -> String?)?,
+        settings: (() -> Void)?, start: String?, visiblePrefetch: Bool)
     {
         self.renderers = renderers
+        self.token = token
         self.settings = settings
         self.start = start
+        self.visiblePrefetch = visiblePrefetch
+        let navigator = Navigator()
+        navigator.accepts = { renderers.accepts($0) }
+        navigator.rule = { renderers.regionStyle($0)?.rule }
+        _navigator = State(initialValue: navigator)
+        let tokens = TokenSource()
+        tokens.set(token)
+        _tokens = State(initialValue: tokens)
         // PageSession applies every frame through applyFrame, so it takes edit frames too.
-        client = try? HalyardClient(base: server,
-            caps: renderers.caps + [editCap, navCap, sideCap, manyCap, uploadCap],
-            allowInsecure: allowInsecure, token: token)
-        _queue = State(initialValue: client.map { SubmitQueue(client: $0) })
+        let client = try? HalyardClient(base: server,
+            caps: renderers.caps + [editCap, navCap, manyCap, uploadCap],
+            allowInsecure: allowInsecure, token: { await tokens.token() })
+        _client = State(initialValue: client)
+        let queue = client.map { SubmitQueue(client: $0) }
+        _queue = State(initialValue: queue)
+        // Only iOS prefetches: a small screen on a slower network gains from it.
+        #if os(iOS)
+        _prefetcher = State(initialValue: client.flatMap { c in queue.map { Prefetcher(queue: $0, client: c) } })
+        #endif
     }
 
-    public var body: some View {
+    var body: some View {
+        // A newer token function takes over; a different token then drops
+        // held pages.
+        let _ = tokens.set(token)
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
-                moves: moves)
+                moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch)
             NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
@@ -68,6 +144,9 @@ public struct HalyardApp: View {
             } detail: {
                 if !navigator.stack.isEmpty {
                     ScreenStack(host: host, start: 0)
+                        .inspector(isPresented: trailingShown) { trailing(host) }
+                        .onChange(of: navigator.regionStacks) { trailingHidden = false }
+                        .onChange(of: navigator.regions) { trailingHidden = false }
                 } else if failed {
                     ContentUnavailableView {
                         Label("Cannot reach the server", systemImage: "wifi.exclamationmark")
@@ -102,13 +181,11 @@ public struct HalyardApp: View {
             }
             .environment(\.halyardActive, phase != .background)
             .confirmationDialog("Discard unsaved changes?",
-                isPresented: Binding(get: { navigator.pendingReset != nil }, set: { if !$0 { navigator.pendingReset = nil } }),
+                isPresented: Binding(get: { navigator.pending != nil }, set: { if !$0 { navigator.pending = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Discard", role: .destructive) {
-                    if let p = navigator.pendingReset { navigator.reset(p, force: true) }
-                }
-                Button("Keep editing", role: .cancel) { navigator.pendingReset = nil }
+                Button("Discard", role: .destructive) { navigator.confirmPending() }
+                Button("Keep editing", role: .cancel) { navigator.pending = nil }
             }
         } else {
             ContentUnavailableView {
@@ -119,13 +196,48 @@ public struct HalyardApp: View {
         }
     }
 
+    private func placed(_ p: RegionPlacement) -> [Region] {
+        navigator.regions.filter { renderers.regionStyle($0.type)?.placement == p && navigator.regionPath($0) != nil }
+    }
+
     @ViewBuilder
     private func sidebar(_ host: Host) -> some View {
-        if let side = navigator.side, navigator.sideGone != side {
-            SidePane(host: host, path: side)
+        let leading = placed(.leading)
+        if leading.isEmpty {
+            ShellNav(shell: shell, navigator: navigator, prefetcher: prefetcher)
         } else {
-            ShellNav(shell: shell, navigator: navigator)
+            regionColumn(host, leading)
         }
+    }
+
+    @ViewBuilder
+    private func regionColumn(_ host: Host, _ list: [Region]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
+                if i > 0 { Divider() }
+                RegionPane(host: host, region: r)
+            }
+        }
+    }
+
+    /// The inspector shows while a trailing region shows a page. Hiding it
+    /// closes what the user opened in it and hides the regions' own pages.
+    private var trailingShown: Binding<Bool> {
+        Binding(
+            get: { !placed(.trailing).isEmpty && (!trailingHidden || placed(.trailing).contains { navigator.regionDepth($0.id) >= 0 }) },
+            set: { on in
+                guard !on else { return }
+                navigator.emptyRegions(placed(.trailing).map(\.id))
+                trailingHidden = true
+            })
+    }
+
+    @ViewBuilder
+    private func trailing(_ host: Host) -> some View {
+        regionColumn(host, placed(.trailing))
+            #if os(macOS)
+            .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+            #endif
     }
 
     /// Reports refusals, unknown results and dropped submits of pages the user has left.
@@ -159,10 +271,16 @@ public struct HalyardApp: View {
     }
 }
 
-/// The shell's static navigation, for servers without side pages.
+/// The shell's static navigation, when the screen has no leading regions.
 struct ShellNav: View {
     let shell: Shell?
     let navigator: Navigator
+    var prefetcher: Prefetcher?
+
+    /// The path of item when it may be prefetched and is not the one shown.
+    private func early(_ item: NavItem) -> String? {
+        (item.prefetch == .intent || item.prefetch == .visible) && navigator.stack != [Screen(path: item.path)] ? item.path : nil
+    }
 
     var body: some View {
         List {
@@ -173,6 +291,8 @@ struct ShellNav: View {
                             Text(verbatim: item.label)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
+                                .modifier(PrefetchIntent(path: { early(item) },
+                                    intent: { prefetcher?.prefetch($0) }, leave: { prefetcher?.cancel($0) }))
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)

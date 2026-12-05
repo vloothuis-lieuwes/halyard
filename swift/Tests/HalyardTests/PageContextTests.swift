@@ -33,14 +33,14 @@ private actor StubClient: SessionClient {
 
 private func board() -> Page {
     var p = Page(path: "/board", title: "Board", position: "1")
-    var a = Block(id: "A", type: "entry@1", label: "Alpha",
+    var a = Block(id: "A", type: "halyard.entry@1", label: "Alpha",
         props: ["fields": .array([.object(["field": .string("owner"), "label": .string("Owner"), "value": .string("Ann")])])])
     a.class = "c"
     p.blocks = [a]
-    var todo = Markup(id: "todo", kind: "section", label: "To do")
+    var todo = Markup(id: "todo", kind: "halyard.section@1", label: "To do")
     todo.start = "A"
     todo.end = "A"
-    p.markup = [todo, Markup(id: "done", kind: "section", label: "Done")]
+    p.markup = [todo, Markup(id: "done", kind: "halyard.section@1", label: "Done")]
     let open = Action(id: "open", kind: "open", label: "Open", scope: Scope(level: "block"), to: "/item/{id}")
     let move = Action(id: "move", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
     let owner = Action(id: "owner", kind: "submit", label: "Owner", scope: Scope(level: "field", field: "owner"))

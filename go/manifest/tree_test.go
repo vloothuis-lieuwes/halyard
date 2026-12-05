@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func tree(extra fstest.MapFS) fstest.MapFS {
 		"blocks/.gitkeep":       file(""),
 		"decorations/.keep":     file(""),
 		"markup/lane@1.json":    file(`{"props": {}}`),
-		"lenses/board@1.json":   file(`{"blocks": ["card@1"]}`),
+		"lenses/board@1.json":   file(`{"blocks": ["d.card@1"]}`),
 		"structs/.hidden/x.txt": file("ignored"),
 	}
 	for k, v := range extra {
@@ -132,7 +133,7 @@ func TestBundle(t *testing.T) {
 
 func TestBundleKeepsFallbackTemplates(t *testing.T) {
 	m := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "blocks": {
-	  "card@2": {"props": {"title": {"type": "string", "role": "core"}}, "fallback": [{"to": "entry@1",
+	  "card@2": {"props": {"title": {"type": "string", "role": "core"}}, "fallback": [{"to": "halyard.entry@1",
 	    "props": {"text": {"template": "<{/props/title}>"}}}]}}}`)
 	b, err := m.Bundle()
 	if err != nil {
@@ -190,7 +191,8 @@ func TestErrorsEscapeControlCharacters(t *testing.T) {
 }
 
 // TestParseFSWorstCase reads the largest tree in its worst form: as many
-// files as the budget allows. It logs time and bundle size.
+// files as the budget allows. It limits allocations per file, which do not
+// depend on the machine, and wall-clock time when the race detector is off.
 func TestParseFSWorstCase(t *testing.T) {
 	if testing.Short() {
 		t.Skip("large tree")
@@ -201,6 +203,8 @@ func TestParseFSWorstCase(t *testing.T) {
 		// Each file is "{}"; ".json" names do not count against the budget.
 		fsys["links/l"+strconv.Itoa(i)+"@1.json"] = file(`{}`)
 	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
 	start := time.Now()
 	m, err := ParseFS(fsys)
 	if err != nil {
@@ -211,9 +215,23 @@ func TestParseFSWorstCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := time.Since(start)
-	t.Logf("%d files: %v, bundle %d bytes", n, d, len(b))
-	if d > 20*time.Second {
-		t.Fatalf("too slow: %v", d)
+	runtime.ReadMemStats(&after)
+	allocs := float64(after.Mallocs-before.Mallocs) / float64(n)
+	bytesPer := float64(after.TotalAlloc-before.TotalAlloc) / float64(n)
+	t.Logf("%d files: %v, %.1f allocs and %.0f bytes per file, bundle %d bytes", n, d, allocs, bytesPer, len(b))
+	// About 17 allocations, 2.6 KB and a 21-byte bundle entry per file today.
+	if allocs > 25 {
+		t.Errorf("too many allocations: %.1f per file", allocs)
+	}
+	if len(b) > 32*n {
+		t.Errorf("bundle too large: %d bytes", len(b))
+	}
+	if bytesPer > 4096 {
+		t.Errorf("too much memory: %.0f bytes per file", bytesPer)
+	}
+	// About 2.5s on a laptop without the race detector.
+	if !raceEnabled && d > 10*time.Second {
+		t.Errorf("too slow: %v", d)
 	}
 	if _, err := ParseFS(fstest.MapFS{"vocabulary.json": fsys["vocabulary.json"], "links/over@1.json": file(" {}"), "links/l0@1.json": file(strings.Repeat(" ", MaxSourceFile-40) + "{}")}); err == nil {
 		t.Fatal("over budget: want error")

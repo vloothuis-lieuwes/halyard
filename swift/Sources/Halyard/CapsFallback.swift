@@ -1,5 +1,5 @@
 private func has(_ caps: [String], _ name: String) -> Bool {
-    caps.contains { TypeName.canonical($0) == name }
+    caps.contains { $0 == name }
 }
 
 /// p as a server sends it to a client whose caps lack `nav@1` (spec 10.1).
@@ -11,12 +11,12 @@ public func navFallbackPage(_ p: Page) -> Page {
 }
 
 /// p as a server sends it for caps: without `nav@1` the nav fallback (10.1);
-/// without `side@1` no `side` (10.2); without `many@1` no `many`, so bulk
+/// region entries whose type is not in caps removed, an emptied list stays empty (10.2.2); without `many@1` no `many`, so bulk
 /// actions stay single-block actions (6.8); without `upload@1` no actions
 /// with a `file` input (6.5.2).
 public func capsFallbackPage(_ p: Page, _ caps: [String]) -> Page {
     var out = has(caps, navCap) ? p : navFallbackPage(p)
-    if !has(caps, sideCap) { out.side = nil }
+    out.regions = out.regions.map { $0.filter { has(caps, $0.type) } }
     let many = has(caps, manyCap)
     let upload = has(caps, uploadCap)
     if let actions = out.actions, (!many && actions.contains { $0.many != nil })
@@ -31,9 +31,10 @@ public func capsFallbackPage(_ p: Page, _ caps: [String]) -> Page {
     return out
 }
 
-/// s as a server sends it for caps: without `side@1`, no `side` (spec 10.2).
+/// s as a server sends it for caps: region entries whose type is not in
+/// caps are removed (spec 10.2.2).
 public func capsFallbackShell(_ s: Shell, _ caps: [String]) -> Shell {
     var out = s
-    if !has(caps, sideCap) { out.side = nil }
+    out.regions = s.regions.map { $0.filter { has(caps, $0.type) } }
     return out
 }

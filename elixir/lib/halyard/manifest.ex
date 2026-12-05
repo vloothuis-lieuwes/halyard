@@ -45,10 +45,10 @@ end
 
 defmodule Halyard.Manifest.Type do
   @moduledoc """
-  A block type, markup kind, link kind, lens, decoration or action kind
-  (manifest.md 2.2).
+  A block type, markup kind, link kind, lens, decoration, action kind or
+  region type (manifest.md 2.2).
   `applies_to` is for decorations only; nil means every block and markup.
-  `fallback` is for block types, markup kinds and link kinds only
+  `fallback` is for block types, markup kinds, link kinds and region types only
   (manifest.md 6); nil when absent.
   """
   use Halyard.Wire,
@@ -81,9 +81,8 @@ defmodule Halyard.Manifest.Type do
   def applies?(%__MODULE__{applies_to: nil}, _kind, _typ), do: true
 
   def applies?(%__MODULE__{applies_to: targets}, kind, typ) do
-    c = Halyard.TypeName.canonical(typ)
     k = Atom.to_string(kind)
-    Enum.any?(targets, &(&1 == k or Halyard.TypeName.canonical(&1) == c))
+    Enum.any?(targets, &(&1 == k or &1 == typ))
   end
 end
 
@@ -119,6 +118,7 @@ defmodule Halyard.Manifest do
     fields: [
       halyard_manifest: {"halyardManifest", :int, :always},
       vocabulary: {"vocabulary", :string, :always},
+      requires: {"requires", {:list, :string}, :omitempty},
       doc: {"doc", :string, :omitempty},
       structs: {"structs", {:map, {:struct, Halyard.Manifest.Struct}}, :omitempty},
       blocks: {"blocks", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
@@ -126,16 +126,21 @@ defmodule Halyard.Manifest do
       links: {"links", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
       lenses: {"lenses", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
       decorations: {"decorations", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
-      actions: {"actions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty}
-    ]
+      actions: {"actions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty},
+      regions: {"regions", {:map, {:struct, Halyard.Manifest.Type}}, :omitempty}
+    ],
+    # The manifests of `requires`, by vocabulary, set by Halyard.Catalog.
+    local: [required: %{}]
 
   alias Halyard.Manifest.{Decoder, Validator}
 
-  @type kind :: :block | :markup | :link | :lens | :decoration | :action
+  @type kind :: :block | :markup | :link | :lens | :decoration | :action | :region
   @type types :: %{optional(String.t()) => Halyard.Manifest.Type.t() | nil}
   @type t :: %__MODULE__{
           halyard_manifest: integer(),
           vocabulary: String.t(),
+          requires: [String.t()],
+          required: %{optional(String.t()) => t()},
           doc: String.t(),
           structs: %{optional(String.t()) => Halyard.Manifest.Struct.t() | nil},
           blocks: types(),
@@ -143,10 +148,11 @@ defmodule Halyard.Manifest do
           links: types(),
           lenses: types(),
           decorations: types(),
-          actions: types()
+          actions: types(),
+          regions: types()
         }
 
-  @kinds [:block, :markup, :link, :lens, :decoration, :action]
+  @kinds [:block, :markup, :link, :lens, :decoration, :action, :region]
   @kind_names Map.new(@kinds, &{Atom.to_string(&1), &1})
 
   @doc "The manifest format this package reads."
@@ -223,37 +229,68 @@ defmodule Halyard.Manifest do
   def types_of(m, :lens), do: m.lenses
   def types_of(m, :decoration), do: m.decorations
   def types_of(m, :action), do: m.actions
+  def types_of(m, :region), do: m.regions
 
-  @doc "Returns the type of kind `kind` named `name`, in any type-name form."
+  @doc "Returns the type of kind `kind` with the full name `name`."
   @spec type(t(), kind(), String.t()) :: {:ok, Halyard.Manifest.Type.t()} | :error
   def type(m, kind, name) do
-    case Map.fetch(types_of(m, kind), Halyard.TypeName.canonical(name)) do
-      {:ok, %Halyard.Manifest.Type{} = t} -> {:ok, t}
+    with {:ok, key} <- key(m, name),
+         {:ok, %Halyard.Manifest.Type{} = t} <- Map.fetch(types_of(m, kind), key) do
+      {:ok, t}
+    else
       _ -> :error
     end
   end
 
-  @doc "Returns every type of the manifest in catalog order, as `{kind, name}`."
+  @doc "Returns the manifest key of the full type name `name`, when the manifest's vocabulary owns it."
+  @spec key(t(), String.t()) :: {:ok, String.t()} | :error
+  def key(%__MODULE__{vocabulary: v}, name) when is_binary(name) do
+    prefix = v <> "."
+
+    if String.starts_with?(name, prefix),
+      do: {:ok, binary_part(name, byte_size(prefix), byte_size(name) - byte_size(prefix))},
+      else: :error
+  end
+
+  def key(_m, _name), do: :error
+
+  @doc "Returns every type of the manifest in catalog order, as `{kind, full name}`."
   @spec names(t()) :: [{kind(), String.t()}]
   def names(m) do
-    for k <- @kinds, name <- m |> types_of(k) |> Map.keys() |> Enum.sort(), do: {k, name}
+    for k <- @kinds,
+        key <- m |> types_of(k) |> Map.keys() |> Enum.sort(),
+        do: {k, m.vocabulary <> "." <> key}
   end
 
   @doc """
   Returns the struct a struct base names and its qualified name
-  `vocabulary.name`. `halyard.<name>` names a struct of the baseline.
+  `vocabulary.name`. A bare name is a struct of the same manifest;
+  `<vocab>.<name>` names a struct of the manifest itself, of the baseline,
+  or of a vocabulary in `requires` (manifest.md 2.5).
   """
   @spec struct_def(t(), String.t()) :: {:ok, Halyard.Manifest.Struct.t(), String.t()} | :error
   def struct_def(m, base) do
-    {src, name} =
-      case base do
-        "halyard." <> rest when m.vocabulary != "halyard" -> {Halyard.Baseline.manifest(), rest}
-        "halyard." <> rest -> {m, rest}
-        _ -> {m, base}
+    case struct_owner(m, base) do
+      {:ok, s, q, _owner} -> {:ok, s, q}
+      :error -> :error
+    end
+  end
+
+  @doc false
+  # As struct_def/2, with the manifest that defines the struct.
+  def struct_owner(m, base) do
+    src =
+      case String.split(base, ".", parts: 2) do
+        [name] -> {m, name}
+        [v, name] when v == m.vocabulary -> {m, name}
+        ["halyard", name] -> {Halyard.Baseline.manifest(), name}
+        [v, name] -> if v in m.requires, do: {Map.get(m.required, v), name}, else: nil
       end
 
-    case Map.fetch(src.structs, name) do
-      {:ok, %Halyard.Manifest.Struct{} = s} -> {:ok, s, src.vocabulary <> "." <> name}
+    with {%__MODULE__{} = src, name} <- src,
+         {:ok, %Halyard.Manifest.Struct{} = s} <- Map.fetch(src.structs, name) do
+      {:ok, s, src.vocabulary <> "." <> name, src}
+    else
       _ -> :error
     end
   end

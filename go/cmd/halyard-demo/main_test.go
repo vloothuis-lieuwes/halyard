@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 func serve(t *testing.T) (*httptest.Server, *store) {
@@ -45,7 +46,7 @@ func getPage(t *testing.T, srv *httptest.Server, path, caps string) (int, *halya
 func submit(t *testing.T, srv *httptest.Server, s halyard.Submit) *halyard.Outcome {
 	t.Helper()
 	body, _ := json.Marshal(s)
-	res, err := http.Post(srv.URL+"/halyard/submit?caps=task@1", "application/json; charset=utf-8", strings.NewReader(string(body)))
+	res, err := http.Post(srv.URL+"/halyard/submit?caps=tasks.task@1", "application/json; charset=utf-8", strings.NewReader(string(body)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +64,8 @@ func submit(t *testing.T, srv *httptest.Server, s halyard.Submit) *halyard.Outco
 // Every page passes the server's strict check, with and without the tasks vocabulary.
 func TestPagesPassStrictChecks(t *testing.T) {
 	srv, _ := serve(t)
-	for _, caps := range []string{"", "note@1,task@1"} {
-		for _, path := range []string{"/board", "/about", "/task/T-1", "/task/T-4"} {
+	for _, caps := range []string{"", "tasks.headline@1,tasks.note@1,tasks.poster@1,tasks.task@1"} {
+		for _, path := range []string{"/board", "/about", "/task/T-1", "/task/T-4", "/gallery", "/poster/tide", "/stories", "/story/color"} {
 			code, p := getPage(t, srv, path, caps)
 			if code != http.StatusOK {
 				t.Fatalf("%s with caps %q: status %d", path, caps, code)
@@ -72,9 +73,17 @@ func TestPagesPassStrictChecks(t *testing.T) {
 			if err := halyard.Validate(p); err != nil {
 				t.Fatalf("%s: %v", path, err)
 			}
-			want := "entry@1"
-			if caps != "" && path != "/about" {
-				want = "task@1"
+			want := "halyard.entry@1"
+			if caps != "" {
+				switch {
+				case path == "/about":
+				case path == "/gallery" || strings.HasPrefix(path, "/poster/"):
+					want = "tasks.poster@1"
+				case path == "/stories" || strings.HasPrefix(path, "/story/"):
+					want = "tasks.headline@1"
+				default:
+					want = "tasks.task@1"
+				}
 			}
 			if p.Blocks[0].Type != want {
 				t.Fatalf("%s with caps %q: first block is %s", path, caps, p.Blocks[0].Type)
@@ -100,7 +109,7 @@ func TestAboutIsStatic(t *testing.T) {
 
 func TestSubmits(t *testing.T) {
 	srv, s := serve(t)
-	board := func() *halyard.Page { _, p := getPage(t, srv, "/board", "task@1"); return p }
+	board := func() *halyard.Page { _, p := getPage(t, srv, "/board", "tasks.task@1"); return p }
 	pos := board().Position
 
 	// A move without a lane is refused, and the task stays on the board.
@@ -108,7 +117,7 @@ func TestSubmits(t *testing.T) {
 	if out.Outcome != "refused" {
 		t.Fatalf("move without target: %s", out.Outcome)
 	}
-	if code, _ := getPage(t, srv, "/task/T-3", "task@1"); code != http.StatusOK {
+	if code, _ := getPage(t, srv, "/task/T-3", "tasks.task@1"); code != http.StatusOK {
 		t.Fatalf("task page after a refused move: %d", code)
 	}
 
@@ -131,7 +140,7 @@ func TestSubmits(t *testing.T) {
 	}
 
 	// Deleting a task opens the board; a note on the deleted task is refused, not a crash.
-	_, item := getPage(t, srv, "/task/T-5", "task@1")
+	_, item := getPage(t, srv, "/task/T-5", "tasks.task@1")
 	out = submit(t, srv, halyard.Submit{Path: "/task/T-5", Position: item.Position, Action: "delete"})
 	if out.Outcome != "stored" || out.To != "/board" {
 		t.Fatalf("delete: %+v", out)
@@ -193,8 +202,8 @@ func TestRefusesOtherSites(t *testing.T) {
 // page, so a client can move one into the other (spec 4.5).
 func TestMatchKeysPairBoardAndTask(t *testing.T) {
 	srv, _ := serve(t)
-	_, board := getPage(t, srv, "/board", "task@1")
-	_, item := getPage(t, srv, "/task/T-2", "task@1")
+	_, board := getPage(t, srv, "/board", "tasks.task@1")
+	_, item := getPage(t, srv, "/task/T-2", "tasks.task@1")
 	var onBoard any
 	for _, b := range board.Blocks {
 		if b.ID == "T-2" {
@@ -210,12 +219,12 @@ func TestMatchKeysPairBoardAndTask(t *testing.T) {
 // on a board task, and is refused where the page does not offer it.
 func TestRemove(t *testing.T) {
 	srv, s := serve(t)
-	_, item := getPage(t, srv, "/task/T-4", "task@1")
+	_, item := getPage(t, srv, "/task/T-4", "tasks.task@1")
 	out := submit(t, srv, halyard.Submit{Path: "/task/T-4", Position: item.Position, Action: "remove", Subject: "T-4"})
 	if out.Outcome != "refused" || out.Refused[0].Code != halyard.CodeUnknownAction || s.find("T-4") == nil {
 		t.Fatalf("remove on a task page: %+v", out)
 	}
-	_, board := getPage(t, srv, "/board", "task@1")
+	_, board := getPage(t, srv, "/board", "tasks.task@1")
 	out = submit(t, srv, halyard.Submit{Path: "/board", Position: board.Position, Action: "remove", Subject: "T-4"})
 	if out.Outcome != "stored" || s.find("T-4") != nil {
 		t.Fatalf("remove on the board: %+v", out)
@@ -230,6 +239,22 @@ func TestRemove(t *testing.T) {
 
 func getBoard(t *testing.T, srv *httptest.Server) *halyard.Page {
 	t.Helper()
-	_, p := getPage(t, srv, "/board", "task@1")
+	_, p := getPage(t, srv, "/board", "tasks.task@1")
 	return p
+}
+
+func TestOnlyHeroPostersHaveShots(t *testing.T) {
+	caps, err := manifest.ParseCaps("tasks.poster@1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{"/gallery": false, "/poster/tide": true} {
+		p, ok := showcasePage(path, caps)
+		if !ok {
+			t.Fatal("no page", path)
+		}
+		if _, got := p.Blocks[0].Props["shots"]; got != want {
+			t.Errorf("%s: shots = %v, want %v", path, got, want)
+		}
+	}
 }

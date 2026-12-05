@@ -15,8 +15,9 @@ defmodule Halyard.Wire do
   @moduledoc false
 
   # The field codec behind the wire structs. A struct lists its fields as
-  # `key: {json_name, type, mode}`. `mode` is `:always` or `:omitempty`, as
-  # in the Go struct tags. Types:
+  # `key: {json_name, type, mode}`. `mode` is `:always`, `:omitempty` or
+  # `:omitnil`, as in the Go struct tags. `:omitnil` leaves a member out only
+  # when it is nil, as Go's `omitzero` on a slice: an empty list is written. Types:
   #
   #   :string, :bool, :int  a JSON scalar; null reads as the zero value
   #   :number               a JSON number; null and missing read as nil, so 0 is kept
@@ -171,7 +172,7 @@ defmodule Halyard.Wire do
     Enum.reduce(fields, %{}, fn {key, {name, type, mode}}, acc ->
       x = fetch(v, key, mode)
 
-      if mode != :always and empty?(type, x),
+      if omit?(mode, type, x),
         do: acc,
         else: Map.put(acc, name, out(type, x))
     end)
@@ -184,12 +185,16 @@ defmodule Halyard.Wire do
     members =
       for {key, {name, type, mode}} <- fields,
           x = fetch(v, key, mode),
-          mode == :always or not empty?(type, x) do
+          not omit?(mode, type, x) do
         [encoder.(name, encoder), ?:, encoder.(json_value(type, x), encoder)]
       end
 
     [?{, Enum.intersperse(members, ?,), ?}]
   end
+
+  defp omit?(:always, _type, _x), do: false
+  defp omit?(:omitnil, _type, x), do: x == nil
+  defp omit?(_mode, type, x), do: empty?(type, x)
 
   defp fetch(v, _key, {:derived, fun}), do: apply(v.__struct__, fun, [v])
   defp fetch(v, key, _mode), do: Map.fetch!(v, key)

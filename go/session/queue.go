@@ -361,6 +361,9 @@ func (q *Queue) next() *Entry {
 	if len(e.req.Submit.Preconditions) > 0 {
 		e.req.Submit.Preconditions = halyard.RefreshPreconditions(&e.req.Submit, own)
 	}
+	if len(e.req.Submit.SubjectPreconditions) > 0 {
+		e.req.Submit.SubjectPreconditions = halyard.RefreshSubjectPreconditions(&e.req.Submit, own)
+	}
 	q.markSent(e)
 	return e
 }

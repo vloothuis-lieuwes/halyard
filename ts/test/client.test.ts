@@ -1,23 +1,38 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { escape, HalyardClient, ProblemError, readFrames, SSEParser, type Frame } from "../src/index.js";
+import { capsHash, escape, HalyardClient, ProblemError, readFrames, SSEParser, type Frame } from "../src/index.js";
 
 const page = { halyard: "2.0", path: "/b", title: "B", position: "a", blocks: [] };
 let base = "";
 let lastAuth: string | undefined;
 let lastBody = "";
 const seenCaps: (string | null)[] = [];
+/** Caps tokens the test server knows. Null: it takes any caps. */
+let knownCaps: Set<string> | null = null;
+const posted: unknown[] = [];
 
 function handle(req: IncomingMessage, res: ServerResponse): void {
   lastAuth = req.headers.authorization;
   const url = new URL(req.url ?? "/", "http://x");
-  seenCaps.push(url.searchParams.get("caps"));
   const json = (code: number, v: unknown): void => {
     res.writeHead(code, { "Content-Type": "application/json" });
     res.end(JSON.stringify(v));
   };
-  if (url.pathname === "/catalog") return json(200, { types: [{ kind: "block", name: "entry@1" }] });
+  if (url.pathname === "/caps" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d: Buffer) => (body += d.toString()));
+    req.on("end", () => {
+      posted.push(JSON.parse(body));
+      knownCaps?.add("s:short");
+      json(200, { caps: "s:short" });
+    });
+    return;
+  }
+  const caps = url.searchParams.get("caps");
+  seenCaps.push(caps);
+  if (caps && knownCaps && !knownCaps.has(caps)) return json(409, { code: "caps-unknown" });
+  if (url.pathname === "/catalog") return json(200, { types: [{ kind: "block", name: "halyard.entry@1" }] });
   if (url.pathname === "/manifests") return json(200, { manifests: [{ halyardManifest: 1, vocabulary: "halyard" }] });
   if (url.pathname === "/shell") return json(200, { halyard: "2.0", title: "T", nav: [] });
   if (url.pathname === "/page") {
@@ -74,19 +89,40 @@ describe("HalyardClient", () => {
   });
 
   it("sends caps on page, submit and stream", async () => {
-    const cc = new HalyardClient({ base, caps: ["card", "board@1", "card@1"] });
+    const names = ["demo.card@1", "demo.board@1", "demo.card@1"];
+    const hash = capsHash(names);
+    const cc = new HalyardClient({ base, caps: names });
     seenCaps.length = 0;
     await cc.page("/b c");
     await cc.submit({ path: "/b", position: "a", action: "x" });
     await cc.stream("/gone", "p1", () => {});
-    expect(seenCaps).toEqual(["board@1,card@1", "board@1,card@1", "board@1,card@1"]);
+    expect(seenCaps).toEqual([hash, hash, hash]);
     seenCaps.length = 0;
     await c().page("/b c");
     expect(seenCaps).toEqual([null]);
   });
 
+  it("posts its caps on caps-unknown and keeps the new token", async () => {
+    knownCaps = new Set();
+    posted.length = 0;
+    seenCaps.length = 0;
+    const tokens: string[] = [];
+    try {
+      const cc = new HalyardClient({ base, caps: ["demo.card@1", "nav@1"], onCapsToken: (t) => tokens.push(t) });
+      await cc.page("/b c");
+      await cc.submit({ path: "/b", position: "a", action: "x" });
+      await cc.stream("/gone", "p1", () => {});
+      expect(posted).toEqual([{ caps: ["demo.card@1", "nav@1"] }]);
+      expect(seenCaps).toEqual([capsHash(["demo.card@1", "nav@1"]), "s:short", "s:short", "s:short"]);
+      expect(tokens).toEqual(["s:short"]);
+      expect(cc.caps).toBe("s:short");
+    } finally {
+      knownCaps = null;
+    }
+  });
+
   it("fetches the catalog and the manifests", async () => {
-    expect(await c().catalog()).toEqual([{ kind: "block", name: "entry@1" }]);
+    expect(await c().catalog()).toEqual([{ kind: "block", name: "halyard.entry@1" }]);
     expect((await c().manifests())[0]!.vocabulary).toBe("halyard");
   });
 

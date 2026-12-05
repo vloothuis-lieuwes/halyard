@@ -65,9 +65,9 @@ type Options struct {
 type Performance struct {
 	Subject, Target, Field string
 	Values                 map[string]any
-	// Subjects are the selected block ids of a bulk action, instead of
-	// Subject (spec 6.8). No optimistic change and no preconditions are
-	// sent.
+	// Subjects are the block ids of a bulk action, instead of Subject
+	// (spec 6.8). Target goes with them for a bulk drop. Each subject's
+	// preconditions are sent as SubjectPreconditions.
 	Subjects []string
 }
 
@@ -656,7 +656,19 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	}
 	sub := halyard.Submit{Path: from.Path, Position: from.Position, Action: a.ID, Values: perf.Values}
 	if len(perf.Subjects) > 0 {
-		sub.Subjects = slices.Clone(perf.Subjects)
+		sub.Subjects, sub.Target = slices.Clone(perf.Subjects), perf.Target
+		if len(a.Touches) > 0 {
+			if r, err := halyard.NewResolver(from); err == nil {
+				for _, id := range perf.Subjects {
+					if pre := r.Preconditions(a, id); len(pre) > 0 {
+						if sub.SubjectPreconditions == nil {
+							sub.SubjectPreconditions = map[string]map[string]string{}
+						}
+						sub.SubjectPreconditions[id] = pre
+					}
+				}
+			}
+		}
 	} else {
 		sub.Subject, sub.Target, sub.Field = perf.Subject, perf.Target, perf.Field
 		if perf.Subject != "" && len(a.Touches) > 0 {

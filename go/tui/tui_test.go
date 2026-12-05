@@ -50,11 +50,11 @@ const evil = "\x1b]52;c;cHduZWQ=\x07\x1b[2J\u009b31m\u202egnp.exe\u2028"
 func evilPage() *halyard.Page {
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: "/p", Title: "T" + evil, Position: "1",
-		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "L" + evil, Class: "c",
+		Blocks: []halyard.Block{{ID: "b", Type: "halyard.entry@1", Label: "L" + evil, Class: "c",
 			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}},
-			{ID: "i" + evil, Type: "entry@1"}},
-		Markup: []halyard.Markup{{ID: "m", Kind: "section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "section@1", Start: "i" + evil, End: "i" + evil}},
-		Links:  []halyard.Link{{ID: "l", Kind: "related@1", From: "b", To: "i" + evil}},
+			{ID: "i" + evil, Type: "halyard.entry@1"}},
+		Markup: []halyard.Markup{{ID: "m", Kind: "halyard.section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "halyard.section@1", Start: "i" + evil, End: "i" + evil}},
+		Links:  []halyard.Link{{ID: "l", Kind: "halyard.related@1", From: "b", To: "i" + evil}},
 		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
 			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
@@ -88,18 +88,18 @@ func TestRenderersCaps(t *testing.T) {
 	r := NewRenderers()
 	m := manifest.MustParse([]byte(`{"halyardManifest":1,"vocabulary":"x","blocks":{"card@1":{"props":{"n":{"type":"integer","default":0}}}}}`))
 	r.Vocabulary(m)
-	Block(r, "card@1", func(p map[string]any) (int, []manifest.Problem, bool) { return 0, nil, true },
+	Block(r, "x.card@1", func(p map[string]any) (int, []manifest.Problem, bool) { return 0, nil, true },
 		func(it Item[int]) string { panic("boom") })
 	c := r.Caps()
-	if !c.Has("card@1") || !c.Has(halyard.EditCap) {
+	if !c.Has("x.card@1") || !c.Has(halyard.EditCap) {
 		t.Fatalf("caps %q", c.String())
 	}
-	out := r.block(&halyard.Block{ID: "b", Type: "card@1", Label: "B"}, 40, false)
-	if !strings.Contains(out, "! card@1") {
+	out := r.block(&halyard.Block{ID: "b", Type: "x.card@1", Label: "B"}, 40, false)
+	if !strings.Contains(out, "! x.card@1") {
 		t.Fatalf("panic not shown as unsupported: %q", out)
 	}
-	r.Remove("card@1")
-	if r.Caps().Has("card@1") {
+	r.Remove("x.card@1")
+	if r.Caps().Has("x.card@1") {
 		t.Fatal("removed type still claimed")
 	}
 	defer func() {
@@ -350,7 +350,7 @@ func TestAppSubmitAndFocus(t *testing.T) {
 			{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha", Class: "c"},
 			{ID: "b", Type: baseline.TypeEntryV1, Label: "Beta", Class: "c"},
 		},
-		Markup: []halyard.Markup{{ID: "todo", Kind: "section@1", Label: "To do", Start: "a", End: "a"}, {ID: "done", Kind: "section@1", Label: "Done", Start: "b", End: "b"}},
+		Markup: []halyard.Markup{{ID: "todo", Kind: "halyard.section@1", Label: "To do", Start: "a", End: "a"}, {ID: "done", Kind: "halyard.section@1", Label: "Done", Start: "b", End: "b"}},
 		Actions: []halyard.Action{
 			{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Key: "m",
 				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
@@ -447,11 +447,11 @@ func TestAppGone(t *testing.T) {
 
 func TestDepthCap(t *testing.T) {
 	p := &halyard.Page{Halyard: halyard.Version, Path: "/d", Title: "D", Position: "1",
-		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Deep"}}}
+		Blocks: []halyard.Block{{ID: "b", Type: "halyard.entry@1", Label: "Deep"}}}
 	parent := ""
 	for i := range 100 {
 		id := fmt.Sprintf("m%d", i)
-		p.Markup = append(p.Markup, halyard.Markup{ID: id, Kind: "section@1", Parent: parent, Start: "b", End: "b"})
+		p.Markup = append(p.Markup, halyard.Markup{ID: id, Kind: "halyard.section@1", Parent: parent, Start: "b", End: "b"})
 		parent = id
 	}
 	h := newHarness(t, p, nil)
@@ -471,7 +471,7 @@ func TestDepthCap(t *testing.T) {
 func TestWorstCaseRender(t *testing.T) {
 	many := &halyard.Page{Halyard: halyard.Version, Path: "/many", Title: "Many", Position: "1"}
 	for i := range 60000 {
-		many.Blocks = append(many.Blocks, halyard.Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1", Label: fmt.Sprintf("B%d", i)})
+		many.Blocks = append(many.Blocks, halyard.Block{ID: fmt.Sprintf("b%d", i), Type: "halyard.entry@1", Label: fmt.Sprintf("B%d", i)})
 	}
 	for i := range 2000 {
 		many.Actions = append(many.Actions, halyard.Action{ID: fmt.Sprintf("a%d", i), Label: "Action", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}})
@@ -482,7 +482,7 @@ func TestWorstCaseRender(t *testing.T) {
 		fields[i] = map[string]any{"label": "F", "value": "v"}
 	}
 	long := &halyard.Page{Halyard: halyard.Version, Path: "/long", Title: "Long", Position: "1",
-		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Long", Props: halyard.Props{
+		Blocks: []halyard.Block{{ID: "b", Type: "halyard.entry@1", Label: "Long", Props: halyard.Props{
 			"text":   strings.Repeat("界\n", 1<<20),
 			"fields": append([]any{map[string]any{"label": "L", "value": strings.Repeat("x", 1<<20)}}, fields...),
 		}}}}

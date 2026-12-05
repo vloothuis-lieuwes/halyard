@@ -182,6 +182,6 @@ text vocabulary.
 
 1. Decided: core 10.1 now requires a fetch when a hidden screen becomes
    current again, unless its live stream stayed open.
-2. Decided: core 10.2 now makes a stored outcome fetch a static side
-   page again.
+2. Decided: core 10.2.5 now makes a stored outcome fetch a static
+   region page, such as a sidebar, again.
 3. Is "unavailable with a reason" worth a proposal?

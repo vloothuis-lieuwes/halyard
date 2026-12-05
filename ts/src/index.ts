@@ -1,5 +1,7 @@
 export * from "./types.js";
 export * from "./typename.js";
+export * from "./baseline.js";
+export { sha256 } from "./sha256.js";
 export * from "./caps.js";
 export * from "./manifest.js";
 export * from "./decor.js";
@@ -17,7 +19,7 @@ export * from "./client.js";
 export * from "./order.js";
 export * from "./queue.js";
 export * from "./session.js";
-export * from "./side.js";
+export * from "./regions.js";
 export * from "./bulk.js";
 export * from "./upload.js";
 export * from "./capsFallback.js";

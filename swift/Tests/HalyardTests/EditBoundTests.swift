@@ -6,7 +6,7 @@ import Testing
 /// n root blocks and an edit of k moves, each moving block i after block i-1.
 private func boundPage(_ n: Int, _ k: Int) -> (Page, Frame) {
     var page = Page(path: "/b", title: "B", position: "p1")
-    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "entry@1") }
+    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "halyard.entry@1") }
     let ops: [JSONValue] = (0..<k).map { i in
         let j = i % n
         var op: [String: JSONValue] = ["op": .string("move"), "id": .string("b\(j)")]
@@ -35,7 +35,7 @@ private func boundPage(_ n: Int, _ k: Int) -> (Page, Frame) {
 /// overflows the stack.
 @Test func deeplyNestedInsertsReload() {
     var page = Page(path: "/b", title: "B", position: "p1")
-    page.blocks = [Block(id: "b", type: "entry@1")]
+    page.blocks = [Block(id: "b", type: "halyard.entry@1")]
     func nest(_ levels: Int) -> Frame {
         let ops: [JSONValue] = (0..<levels).map { i in
             var op: [String: JSONValue] = [
@@ -59,11 +59,11 @@ private func boundPage(_ n: Int, _ k: Int) -> (Page, Frame) {
 /// each move must not walk the markup's children.
 func wideMarkupEdit(_ n: Int) -> (Page, Frame) {
     var page = Page(path: "/b", title: "B", position: "p1")
-    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "entry@1") }
-    var wide = Markup(id: "w", kind: "section")
+    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "halyard.entry@1") }
+    var wide = Markup(id: "w", kind: "halyard.section@1")
     wide.start = "b0"
     wide.end = ID("b\(n - 1)")
-    var inner = Markup(id: "e", kind: "section")
+    var inner = Markup(id: "e", kind: "halyard.section@1")
     inner.parent = "w"
     page.markup = [wide, inner]
     let ops = [JSONValue](repeating: .object(["op": .string("move"), "id": .string("w")]), count: maxOps(page))
@@ -73,7 +73,7 @@ func wideMarkupEdit(_ n: Int) -> (Page, Frame) {
 /// A frame that replaces every block of the page.
 func fullReplaceEdit(_ n: Int) -> (Page, Frame) {
     var page = Page(path: "/b", title: "B", position: "p1")
-    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "entry@1") }
+    page.blocks = (0..<n).map { Block(id: ID("b\($0)"), type: "halyard.entry@1") }
     let blocks = page.blocks.map { b -> Block in
         var b = b
         b.label = "new"

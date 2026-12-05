@@ -40,6 +40,8 @@ type submittedMsg struct {
 	out    *halyard.Outcome
 	err    error
 	bulk   bool
+	// subjects are the blocks a bulk submit was sent for.
+	subjects []string
 }
 
 // pageView is one open page.
@@ -76,8 +78,12 @@ type pageView struct {
 	markupByID map[string]*halyard.Markup
 	// marked holds the blocks selected for a bulk action (spec 6.8).
 	marked map[string]bool
-	// side is set on the side page (spec 10.2).
-	side bool
+	// markKey is the group key of the bulk selection while it is not
+	// empty (spec 6.8).
+	markKey string
+	// region is the id of the region showing this page, or "" for a
+	// screen (spec 10.2).
+	region string
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools string
@@ -121,15 +127,15 @@ type model struct {
 	width  int
 	height int
 
-	shell    *halyard.Shell
-	navSel   int
-	navFocus bool
+	shell  *halyard.Shell
+	navSel int
+	// focus is what has the keyboard: "" the main screen, focusNav the
+	// shell nav, else the id of a region.
+	focus string
 
-	// side is the side page (spec 10.2), shown in place of the shell nav;
-	// sidePath is its path, sideHidden set when it answered gone.
-	side       *pageView
-	sidePath   string
-	sideHidden bool
+	// regions are the regions of the current screen (spec 10.2), in
+	// display order.
+	regions []*region
 	// xfer uploads and downloads files with the user's credentials.
 	xfer *transfer
 	// start is the first page, instead of the shell's home.
@@ -165,14 +171,14 @@ func (m *model) open(path string, replace bool) {
 		m.setError("The server sent a path the app cannot open.")
 		return
 	}
-	pv := m.newPageView(path, false)
+	pv := m.newPageView(path, "")
 	if replace && len(m.stack) > 0 {
 		m.top().close()
 		m.stack[len(m.stack)-1] = pv
 	} else {
 		m.stack = append(m.stack, pv)
 	}
-	m.navFocus = false
+	m.focus = ""
 	m.status = ""
 }
 
@@ -193,9 +199,9 @@ func (pv *pageView) close() {
 }
 
 // newPageView starts a page view and its stream.
-func (m *model) newPageView(path string, side bool) *pageView {
+func (m *model) newPageView(path, region string) *pageView {
 	ctx, cancel := context.WithCancel(m.ctx)
-	pv := &pageView{cancel: cancel, side: side}
+	pv := &pageView{cancel: cancel, region: region}
 	pv.sess = session.New(m.queue(), path, session.Options{
 		Types: m.r.PropTypes,
 		// The session calls this from any goroutine, including Update's own
@@ -231,7 +237,9 @@ func (m *model) openNav(path string) {
 
 func (m *model) back() {
 	if len(m.stack) <= 1 {
-		m.navFocus = true
+		if m.hasNav() {
+			m.focus = focusNav
+		}
 		return
 	}
 	m.top().close()
@@ -272,11 +280,7 @@ func (m *model) refresh(pv *pageView) {
 	for i := range p.Markup {
 		pv.markupByID[p.Markup[i].ID] = &p.Markup[i]
 	}
-	for id := range pv.marked {
-		if pv.blockByID[id] == nil {
-			delete(pv.marked, id)
-		}
-	}
+	pv.pruneMarks(res)
 	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
 	for _, pr := range pv.snap.Problems {
@@ -358,25 +362,27 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if home != "" {
 			m.open(home, false)
 		} else {
-			m.navFocus = true
+			m.focus = focusNav
 		}
 		return m, nil
 	case changedMsg:
 		msg.pv.notified.Store(false)
-		switch {
-		case msg.pv == m.side:
+		if rg := m.regionOf(msg.pv); rg != nil {
 			m.refresh(msg.pv)
-		case slices.Contains(m.stack, msg.pv):
+			if msg.pv.snap.Gone != nil {
+				m.failed(rg)
+			}
+		} else if slices.Contains(m.stack, msg.pv) {
 			m.refresh(msg.pv)
 			if msg.pv == m.top() {
-				m.syncSide()
+				m.syncRegions()
 			}
 		}
 		return m, nil
 	case submittedMsg:
 		return m, m.submitted(msg)
 	case watchFailedMsg:
-		if msg.pv == m.top() || msg.pv == m.side {
+		if msg.pv == m.top() || m.regionOf(msg.pv) != nil {
 			m.setError("This page stopped updating after an internal error. Press r to reload.")
 		}
 		return m, nil
@@ -411,11 +417,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		if msg.String() == "ctrl+b" {
-			m.toggleFocus()
+			m.cycleFocus(1)
 			return m, nil
 		}
-		// With the side pane focused, an open form waits.
-		if m.form != nil && !(m.navFocus && m.sideShown()) {
+		// With a region focused, an open form waits.
+		if m.form != nil && m.focusedRegion() == nil {
 			done, cmd := m.form.update(m, msg)
 			if done {
 				m.form = nil
@@ -443,17 +449,17 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "?":
 		m.help = true
 		return nil
-	case "tab", "shift+tab":
-		m.toggleFocus()
+	case "tab":
+		m.cycleFocus(1)
+		return nil
+	case "shift+tab":
+		m.cycleFocus(-1)
 		return nil
 	}
-	pv := m.top()
-	if m.navFocus {
-		if !m.sideShown() {
-			return m.navKey(s)
-		}
-		pv = m.side
+	if m.focus == focusNav {
+		return m.navKey(s)
 	}
+	pv := m.focusedPV()
 	if pv == nil {
 		return nil
 	}
@@ -471,8 +477,14 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		case len(pv.marked) > 0:
 			clear(pv.marked)
 			pv.drawn = map[drawKey][]string{}
-		case pv.side:
-			m.navFocus = false
+		case pv.region != "":
+			// esc closes the top page of the region stack, or leaves the
+			// region.
+			if rg := m.regionOf(pv); rg != nil && len(rg.paths) > 0 {
+				m.closeTop(rg)
+			} else {
+				m.focus = ""
+			}
 		default:
 			m.back()
 		}
@@ -541,7 +553,7 @@ func (m *model) navKey(s string) tea.Cmd {
 		m.openNav(m.shell.Nav[m.navSel].Path)
 	case "esc":
 		if len(m.stack) > 0 {
-			m.navFocus = false
+			m.focus = ""
 		}
 	}
 	return nil
@@ -792,6 +804,12 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 		// Opened after the current menu closes.
 		return func() tea.Msg { return openMenuMsg{&menu{title: a.Label, items: items}} }
 	}
+	if a.Kind == halyard.KindDismiss {
+		if rg := m.regionOf(pv); rg != nil {
+			m.closeTop(rg)
+		}
+		return nil
+	}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
@@ -866,8 +884,11 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 				m.setError("Fill in the required inputs.")
 			case err != nil:
 				m.setError("This search cannot be opened.")
+			case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
+				// A query on its own page replaces the screen in place (spec 6.5.1).
+				m.open(to, true)
 			default:
-				return m.goTo(pv, to)
+				return m.goTo(pv, to, raw.Region)
 			}
 			return nil
 		})
@@ -878,7 +899,7 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 	if !ok {
 		return nil
 	}
-	return m.goTo(pv, to)
+	return m.goTo(pv, to, raw.Region)
 }
 
 // rawAction returns the action as the server sent it.
@@ -900,7 +921,8 @@ func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance
 }
 
 func (m *model) submitted(msg submittedMsg) tea.Cmd {
-	if msg.pv != m.side && !slices.Contains(m.stack, msg.pv) {
+	rg := m.regionOf(msg.pv)
+	if rg == nil && !slices.Contains(m.stack, msg.pv) {
 		// Every submit of the app ends here, so the result of one from a
 		// page the user has left is never lost silently (spec 7.3).
 		m.leftSubmit(msg)
@@ -920,17 +942,14 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.bulk {
-		clear(msg.pv.marked)
-		msg.pv.drawn = map[drawKey][]string{}
+		msg.pv.unmarkDone(msg.subjects, msg.out.Warnings)
 	}
 	m.setInfo(Line(msg.action.Label) + ": done.")
-	if msg.pv == m.side {
-		// Side page outcomes reset the stack; their frame applied to the
-		// side page only (spec 10.2).
-		if msg.out.To != "" {
-			return m.reset(msg.out.To)
-		}
-		return nil
+	if rg != nil {
+		// A region page is still the top of its stack here. Its outcome
+		// follows the region's rule; its frame applied to it only (spec
+		// 10.2.5).
+		return m.regionNav(rg, msg.out.Nav())
 	}
 	if msg.out.To != "" && msg.pv == m.top() {
 		gone := msg.pv.snap.Gone != nil
@@ -1015,7 +1034,7 @@ func (m *model) renderNav() string {
 		label := n.Label
 		active := len(m.stack) > 0 && m.stack[0].sess.Path() == n.Path
 		switch {
-		case m.navFocus && i == m.navSel:
+		case m.focus == focusNav && i == m.navSel:
 			label = Styles.Marker.Render("› ") + Styles.NavActive.Render(label)
 		case active:
 			label = "  " + Styles.NavActive.Render(label)
@@ -1231,8 +1250,11 @@ const helpText = `Keys
   space        select for a bulk action
   /            filter
   r            reload
-  esc          back, or clear the selection
-  tab, ctrl+b  side pane (ctrl+b also from a form)
+  esc          back, or clear the selection; in a region,
+               close its top page
+  tab, ctrl+b  next pane: nav, regions, main (ctrl+b also
+               from a form)
+  shift+tab    previous pane
   q            quit
 
 An action's own key runs it on the selection.
@@ -1261,4 +1283,11 @@ func (m *model) leftSubmit(msg submittedMsg) {
 		}
 		m.setError(text)
 	}
+}
+
+// samePage reports whether two paths differ at most in their query.
+func samePage(a, b string) bool {
+	a, _, _ = strings.Cut(a, "?")
+	b, _, _ = strings.Cut(b, "?")
+	return a == b
 }

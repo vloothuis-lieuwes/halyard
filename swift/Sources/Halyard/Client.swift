@@ -1,13 +1,17 @@
 import Foundation
+import os
 
 /// A non-2xx answer from the server.
 public struct ProblemError: Error, Equatable, Sendable {
     public let status: Int
     public let problem: Problem
+    /// The Retry-After of the answer, when it had one.
+    public let retryAfter: Duration?
 
-    public init(status: Int, problem: Problem) {
+    public init(status: Int, problem: Problem, retryAfter: Duration? = nil) {
         self.status = status
         self.problem = problem
+        self.retryAfter = retryAfter
     }
 }
 
@@ -73,18 +77,89 @@ public protocol FileClient: Sendable {
     func download(_ path: String) async throws -> (data: Data, name: String?)
 }
 
+/// The Problem code of a caps token the server does not know (spec 11, 18.2.2).
+public let capsUnknown = "caps-unknown"
+
+/// A Retry-After header, seconds or an HTTP date, as a wait.
+func retryAfter(_ value: String?) -> Duration? {
+    guard let value = value?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
+    // A number too large for Int is still a long wait.
+    if value.allSatisfy({ $0.isASCII && $0.isNumber }) {
+        let n = Int(value) ?? .max
+        return n > 0 ? .seconds(min(n, 86_400)) : nil
+    }
+    if Int(value) != nil { return nil }
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+    // A date that has passed says nothing about how long to wait.
+    guard let wait = f.date(from: value)?.timeIntervalSinceNow, wait > 0 else { return nil }
+    return .seconds(min(wait, 86_400))
+}
+
+/// Listeners for a change of what the user may see.
+private final class AccessListeners: @unchecked Sendable {
+    private let lock = NSLock()
+    private var listeners: [UUID: @Sendable () -> Void] = [:]
+    private var sent: String??
+
+    func add(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        let key = UUID()
+        lock.withLock { listeners[key] = fn }
+        return { [weak self] in
+            guard let self else { return }
+            lock.withLock { listeners[key] = nil }
+        }
+    }
+
+    func changed() {
+        for fn in lock.withLock({ Array(listeners.values) }) { fn() }
+    }
+
+    /// Records the token of a request and reports a change from the one before.
+    @discardableResult
+    func sending(_ token: String?) -> Bool {
+        let differs = lock.withLock {
+            defer { sent = .some(token) }
+            return sent.map { $0 != token } ?? false
+        }
+        if differs { changed() }
+        return differs
+    }
+}
+
 /// Talks to a Halyard server over the HTTP binding (spec 11).
-public final class HalyardClient: SessionClient, FileClient {
+public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
     private let base: String
     /// The server's own origin, such as `https://rela.example.com`, sent as `Origin` (see `init`).
     public let origin: String
-    private let caps: String
+    /// The caps names, sorted and without duplicates. Empty: baseline only.
+    private let capsNames: [String]
+    /// The caps token sent now: the caps hash, or one the server returned (spec 18.2.2).
+    private let capsToken: OSAllocatedUnfairLock<String>
     private let token: (@Sendable () async -> String?)?
     private let session: URLSession
+    private let access = AccessListeners()
+
+    /// Calls fn when what the user may see can have changed: a request
+    /// answers 401, or the token differs from the one sent before. Held pages
+    /// are then dropped (spec 10.3). Returns a function that removes fn.
+    @discardableResult
+    public func onAccessChange(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        access.add(fn)
+    }
+
+    /// Reads the token now, without sending a request. True when it differs
+    /// from the one seen before; the listeners are then told.
+    public func accessChanged() async -> Bool {
+        access.sending(await token?())
+    }
 
     /// - Parameters:
     ///   - base: Base URL of the server.
-    ///   - caps: The types the client renders. The baseline is implied.
+    ///   - caps: The types and core caps the client renders. The baseline is
+    ///     implied. The client sends their caps hash, and posts the list when
+    ///     the server does not know it (spec 18.2.2).
     ///   - allowInsecure: Allow plain `http` to hosts other than loopback.
     ///   - token: Sent as a bearer token when it returns a value.
     public init(
@@ -105,7 +180,8 @@ public final class HalyardClient: SessionClient, FileClient {
         let defaultPort = origin.scheme == "https" ? 443 : 80
         self.origin = "\(origin.scheme)://\(origin.host.contains(":") ? "[\(origin.host)]" : origin.host)"
             + (origin.port == defaultPort ? "" : ":\(origin.port)")
-        self.caps = Caps.format(caps)
+        capsNames = Caps.format(caps).split(separator: ",").map(String.init)
+        capsToken = OSAllocatedUnfairLock(initialState: Caps.hash(capsNames))
         self.token = token
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -121,8 +197,8 @@ public final class HalyardClient: SessionClient, FileClient {
         async throws -> URLRequest
     {
         var query = query
-        if !caps.isEmpty, route != "/catalog", route != "/manifests", route != "/upload" {
-            query.append(("caps", caps))
+        if !capsNames.isEmpty, ["/shell", "/page", "/submit", "/stream"].contains(route) {
+            query.append(("caps", capsToken.withLock { $0 }))
         }
         var text = base + route
         if !query.isEmpty { text += "?" + query.map { "\($0)=\(escape($1))" }.joined(separator: "&") }
@@ -135,7 +211,9 @@ public final class HalyardClient: SessionClient, FileClient {
             r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        if let t = await token?() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let t = await token?()
+        access.sending(t)
+        if let t { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         return r
     }
 
@@ -148,20 +226,46 @@ public final class HalyardClient: SessionClient, FileClient {
         return data
     }
 
-    private func failure(_ status: Int, _ bytes: URLSession.AsyncBytes) async -> ProblemError {
+    private func failure(_ response: URLResponse, _ bytes: URLSession.AsyncBytes) async -> ProblemError {
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        if status == 401 { access.changed() }
         let problem = try? decodeJSON(Problem.self, from: await read(bytes))
-        return ProblemError(status: status, problem: problem ?? Problem(code: "unavailable"))
+        return ProblemError(status: status, problem: problem ?? Problem(code: "unavailable"),
+            retryAfter: retryAfter(http?.value(forHTTPHeaderField: "Retry-After")))
     }
 
     private func json<T: Decodable>(_ type: T.Type, _ request: URLRequest) async throws -> T {
         let (bytes, response) = try await session.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw await failure(status, bytes) }
+        guard (200..<300).contains(status) else { throw await failure(response, bytes) }
         return try decodeJSON(type, from: await read(bytes))
     }
 
+    /// Runs send; when the server does not know the caps token, posts the
+    /// caps list and runs send once more with the new token (spec 18.2.2).
+    /// The server refuses before it acts, so a retried submit is safe.
+    private func withCaps<T>(_ send: () async throws -> T) async throws -> T {
+        do {
+            return try await send()
+        } catch let e as ProblemError where e.status == 409 && e.problem.code == capsUnknown && !capsNames.isEmpty {
+            try await postCaps()
+            return try await send()
+        }
+    }
+
+    /// Posts the caps list and keeps the token the server answers.
+    private func postCaps() async throws {
+        struct Body: Encodable { let caps: [String] }
+        struct Answer: Decodable { let caps: String }
+        let body = try JSONEncoder().encode(Body(caps: capsNames))
+        let answer = try await json(Answer.self, request("/caps", [], accept: "application/json", body: body))
+        guard Caps.isToken(answer.caps) else { throw DataError.badCapsToken }
+        capsToken.withLock { $0 = answer.caps }
+    }
+
     public func shell() async throws -> Shell {
-        try await json(Shell.self, request("/shell", [], accept: "application/json"))
+        try await withCaps { try await json(Shell.self, request("/shell", [], accept: "application/json")) }
     }
 
     /// Every type the server knows (spec 18.1).
@@ -177,13 +281,23 @@ public final class HalyardClient: SessionClient, FileClient {
     }
 
     public func page(_ path: String) async throws -> Page {
-        try await json(Page.self, request("/page", [("path", path)], accept: "application/json"))
+        try await withCaps { try await json(Page.self, request("/page", [("path", path)], accept: "application/json")) }
+    }
+
+    /// Fetches a page the user has not chosen yet, marked with
+    /// `prefetch=<level>` (spec 10.3). Fetch only a path of
+    /// `Resolver.prefetchPaths`, at its level or at `intent`.
+    public func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page {
+        try await json(Page.self,
+            request("/page", [("path", path), ("prefetch", level.rawValue)], accept: "application/json"))
     }
 
     /// Sends a submit. A refusal is an `Outcome`, not an error.
     public func submit(_ s: Submit) async throws -> Outcome {
         let body = try JSONEncoder().encode(s)
-        return try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
+        return try await withCaps {
+            try await json(Outcome.self, request("/submit", [], accept: "application/json", body: body))
+        }
     }
 
     public func upload(_ data: Data, filename: String, mimeType: String) async throws -> String {
@@ -214,7 +328,7 @@ public final class HalyardClient: SessionClient, FileClient {
         let (bytes, response) = try await session.bytes(for: r)
         let http = response as? HTTPURLResponse
         let status = http?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw await failure(status, bytes) }
+        guard (200..<300).contains(status) else { throw await failure(response, bytes) }
         let data = try await read(bytes)
         return (data, http.flatMap { filename(fromDisposition: $0.value(forHTTPHeaderField: "Content-Disposition")) })
     }
@@ -224,16 +338,23 @@ public final class HalyardClient: SessionClient, FileClient {
         onFrame: @escaping @Sendable (Frame) async throws -> Void
     ) async throws -> StreamEnd {
         do {
-            var r = try await request("/stream", [("path", path), ("position", position)], accept: "text/event-stream")
-            // The spec requires no heartbeat, so a quiet stream must not time out.
-            r.timeoutInterval = 24 * 60 * 60
-            let (bytes, response) = try await session.bytes(for: r)
-            defer { bytes.task.cancel() }
+            let (bytes, response) = try await withCaps {
+                var r = try await request("/stream", [("path", path), ("position", position)], accept: "text/event-stream")
+                // The spec requires no heartbeat, so a quiet stream must not time out.
+                r.timeoutInterval = 24 * 60 * 60
+                let (bytes, response) = try await session.bytes(for: r)
+                if (response as? HTTPURLResponse)?.statusCode == 409 {
+                    defer { bytes.task.cancel() }
+                    throw await failure(response, bytes)
+                }
+                return (bytes, response)
+            }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            defer { bytes.task.cancel() }
             switch StreamAnswer(status: status) {
             case .static: return .static
             case .frames: break
-            case .gone, .retry: throw await failure(status, bytes)
+            case .gone, .retry: throw await failure(response, bytes)
             }
             await onOpen()
             var parser = SSEParser()

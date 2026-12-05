@@ -63,18 +63,18 @@ func (f *fake) Page(ctx context.Context, path string, caps manifest.Caps) (*haly
 func (f *fake) blocks(caps manifest.Caps) []halyard.Block {
 	out := []halyard.Block{f.block(caps)}
 	if f.extra {
-		out = append(out, halyard.Block{ID: "B", Type: "entry@1", Label: "extra"})
+		out = append(out, halyard.Block{ID: "B", Type: "halyard.entry@1", Label: "extra"})
 	}
 	return out
 }
 
 func (f *fake) block(caps manifest.Caps) halyard.Block {
-	b := halyard.Block{ID: "A", Type: "entry@1", Label: f.label, Class: "c"}
+	b := halyard.Block{ID: "A", Type: "halyard.entry@1", Label: f.label, Class: "c"}
 	switch {
 	case f.bad:
 		b.Props = halyard.Props{"text": 3}
-	case caps.Has("card@1"):
-		b.Type, b.Props = "card@1", halyard.Props{"owner": "ann"}
+	case caps.Has("demo.card@1"):
+		b.Type, b.Props = "demo.card@1", halyard.Props{"owner": "ann"}
 	}
 	return b
 }
@@ -195,16 +195,16 @@ func TestCapsChooseTypes(t *testing.T) {
 	f := &fake{label: "one"}
 	c, ctx := start(t, f, server.Options{Catalog: demoCatalog(t), Validate: true})
 	base, err := c.Page(ctx, "/b")
-	if err != nil || base.Blocks[0].Type != "entry@1" {
+	if err != nil || base.Blocks[0].Type != "halyard.entry@1" {
 		t.Fatalf("baseline page: %v %+v", err, base)
 	}
-	caps, _ := manifest.NewCaps("card", "other@2")
+	caps, _ := manifest.NewCaps("demo.card@1", "demo.other@2")
 	c.SetCaps(caps)
 	full, err := c.Page(ctx, "/b")
-	if err != nil || full.Blocks[0].Type != "card@1" || full.Blocks[0].ID != base.Blocks[0].ID {
+	if err != nil || full.Blocks[0].Type != "demo.card@1" || full.Blocks[0].ID != base.Blocks[0].ID {
 		t.Fatalf("full page: %v %+v", err, full)
 	}
-	if strings.Join(f.caps, ",") != "card@1,other@2" {
+	if strings.Join(f.caps, ",") != "demo.card@1" {
 		t.Fatalf("caps: %v", f.caps)
 	}
 }
@@ -219,7 +219,7 @@ func TestCatalogAndManifests(t *testing.T) {
 	for _, ty := range types {
 		names = append(names, string(ty.Kind)+":"+ty.Name)
 	}
-	if !strings.Contains(strings.Join(names, ","), "block:card@1") || !strings.Contains(strings.Join(names, ","), "block:entry@1") {
+	if !strings.Contains(strings.Join(names, ","), "block:demo.card@1") || !strings.Contains(strings.Join(names, ","), "block:halyard.entry@1") {
 		t.Fatalf("catalog: %v", names)
 	}
 	ms, err := c.Manifests(ctx)

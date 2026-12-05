@@ -102,8 +102,8 @@ defmodule Halyard.AccessTest do
       title: "X",
       position: "1",
       blocks: [
-        %Block{id: "A", type: "entry@1", class: "c"},
-        %Block{id: "B", type: "entry@1", class: "c"}
+        %Block{id: "A", type: "halyard.entry@1", class: "c"},
+        %Block{id: "B", type: "halyard.entry@1", class: "c"}
       ],
       classes: %{"c" => %Class{actions: ["close", "attach", "link"]}},
       actions: [
@@ -314,7 +314,7 @@ defmodule Halyard.AccessTest do
       path: "/x",
       title: "X",
       position: "1",
-      blocks: Enum.map(ids, &%Block{id: &1, type: "entry@1", class: "c"}),
+      blocks: Enum.map(ids, &%Block{id: &1, type: "halyard.entry@1", class: "c"}),
       classes: %{"c" => %Class{actions: ["close"]}},
       actions: [%Action{id: "close", label: "Close", scope: block, kind: "submit", many: true}]
     }

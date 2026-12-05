@@ -93,6 +93,8 @@ public enum DataError: Error, Equatable {
     case tooLarge
     case tooDeep
     case badFrame
+    /// The server answered a caps token that breaks the token rules (spec 18.2.2).
+    case badCapsToken
 }
 
 /// Decodes JSON from a server, refusing data over the limits.

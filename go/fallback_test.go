@@ -11,7 +11,7 @@ import (
 const codeManifest = `{"halyardManifest": 1, "vocabulary": "fb", "blocks": {
   "card@1": {"props": {"who": {"type": "string", "role": "core"}}},
   "card@2": {"props": {"owner": {"type": "string", "default": "nobody"}},
-    "fallback": [{"to": "card@1", "props": {"who": {"from": "/props/owner"}}}, {"to": "entry@1"}]}
+    "fallback": [{"to": "fb.card@1", "props": {"who": {"from": "/props/owner"}}}, {"to": "halyard.entry@1"}]}
 }}`
 
 func fbCatalog(t *testing.T, src string) *manifest.Catalog {
@@ -32,9 +32,9 @@ func onePage(typ string) *Page {
 }
 
 func TestCodeFallbackReplacesStep(t *testing.T) {
-	caps, _ := manifest.NewCaps("card@1")
+	caps, _ := manifest.NewCaps("fb.card@1")
 	var seen FallbackItem
-	fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "card@2", To: "card@1",
+	fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "fb.card@2", To: "fb.card@1",
 		Map: func(_ context.Context, it FallbackItem) (string, Props, error) {
 			seen = it
 			return it.Label + "!", Props{"who": "code"}, nil
@@ -42,15 +42,15 @@ func TestCodeFallbackReplacesStep(t *testing.T) {
 	if err := fb.Check(); err != nil {
 		t.Fatal(err)
 	}
-	p, err := fb.Page(t.Context(), caps, onePage("card@2"))
+	p, err := fb.Page(t.Context(), caps, onePage("fb.card@2"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b := p.Blocks[0]
-	if b.Type != "card@1" || b.Label != "Alpha!" || b.Props["who"] != "code" {
+	if b.Type != "fb.card@1" || b.Label != "Alpha!" || b.Props["who"] != "code" {
 		t.Fatalf("got %+v", b)
 	}
-	if seen.ID != "A" || seen.Type != "card@2" || seen.Props["owner"] != "nobody" {
+	if seen.ID != "A" || seen.Type != "fb.card@2" || seen.Props["owner"] != "nobody" {
 		t.Fatalf("item %+v", seen)
 	}
 }
@@ -62,15 +62,15 @@ func TestCodeFallbackFailureFallsThrough(t *testing.T) {
 		"bad":   func(context.Context, FallbackItem) (string, Props, error) { return "x", Props{"who": 3}, nil },
 	} {
 		t.Run(name, func(t *testing.T) {
-			caps, _ := manifest.NewCaps("card@1")
+			caps, _ := manifest.NewCaps("fb.card@1")
 			var probs []FallbackProblem
-			fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "card@2", To: "card@1", Map: fn}},
+			fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "fb.card@2", To: "fb.card@1", Map: fn}},
 				Report: func(p FallbackProblem) { probs = append(probs, p) }}
-			p, err := fb.Page(t.Context(), caps, onePage("card@2"))
+			p, err := fb.Page(t.Context(), caps, onePage("fb.card@2"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p.Blocks[0].Type != "entry@1" || len(probs) != 0 {
+			if p.Blocks[0].Type != "halyard.entry@1" || len(probs) != 0 {
 				t.Fatalf("got %+v, problems %v", p.Blocks[0], probs)
 			}
 		})
@@ -78,17 +78,17 @@ func TestCodeFallbackFailureFallsThrough(t *testing.T) {
 }
 
 func TestCodeFallbackCanceled(t *testing.T) {
-	caps, _ := manifest.NewCaps("card@1")
+	caps, _ := manifest.NewCaps("fb.card@1")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	called := false
-	fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "card@2", To: "card@1",
+	fb := &Fallback{Catalog: fbCatalog(t, codeManifest), Code: []CodeFallback{{From: "fb.card@2", To: "fb.card@1",
 		Map: func(context.Context, FallbackItem) (string, Props, error) {
 			called = true
 			return "", Props{"who": "x"}, nil
 		}}}}
-	p, _ := fb.Page(ctx, caps, onePage("card@2"))
-	if called || p.Blocks[0].Type != "entry@1" {
+	p, _ := fb.Page(ctx, caps, onePage("fb.card@2"))
+	if called || p.Blocks[0].Type != "halyard.entry@1" {
 		t.Fatalf("called %v, got %+v", called, p.Blocks[0])
 	}
 }
@@ -97,10 +97,10 @@ func TestFallbackCheck(t *testing.T) {
 	cat := fbCatalog(t, codeManifest)
 	ok := func(context.Context, FallbackItem) (string, Props, error) { return "", nil, nil }
 	for _, c := range []CodeFallback{
-		{From: "card@1", To: "entry@1", Map: ok},
-		{From: "card@2", To: "related@1", Map: ok},
-		{From: "card", To: "card@1", Map: ok},
-		{From: "card@2", To: "card@1"},
+		{From: "fb.card@1", To: "halyard.entry@1", Map: ok},
+		{From: "fb.card@2", To: "halyard.related@1", Map: ok},
+		{From: "card", To: "fb.card@1", Map: ok},
+		{From: "fb.card@2", To: "fb.card@1"},
 	} {
 		if err := (&Fallback{Catalog: cat, Code: []CodeFallback{c}}).Check(); err == nil {
 			t.Errorf("%+v: no error", c)
@@ -109,62 +109,62 @@ func TestFallbackCheck(t *testing.T) {
 }
 
 func TestFallbackBudget(t *testing.T) {
-	// Each entry of w@1 leads to a type whose renderable entry fails, so
+	// Each entry of fb.w@1 leads to a type whose renderable entry fails, so
 	// the server spends its budget of entry applications.
 	src := `{"halyardManifest": 1, "vocabulary": "fb", "blocks": {
 	  "need@1": {"props": {"x": {"type": "string", "role": "core"}}},
-	  "w@1": {"fallback": [{"to": "w@2"}, {"to": "w@3"}, {"to": "w@4"}, {"to": "w@5"}, {"to": "w@6"}]},
-	  "w@2": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-	  "w@3": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-	  "w@4": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-	  "w@5": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]},
-	  "w@6": {"fallback": [{"to": "need@1", "props": {"x": {"from": "/no"}}}]}}}`
-	caps, _ := manifest.NewCaps("need@1")
+	  "w@1": {"fallback": [{"to": "fb.w@2"}, {"to": "fb.w@3"}, {"to": "fb.w@4"}, {"to": "fb.w@5"}, {"to": "fb.w@6"}]},
+	  "w@2": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+	  "w@3": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+	  "w@4": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+	  "w@5": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]},
+	  "w@6": {"fallback": [{"to": "fb.need@1", "props": {"x": {"from": "/no"}}}]}}}`
+	caps, _ := manifest.NewCaps("fb.need@1")
 	var probs []FallbackProblem
 	fb := &Fallback{Catalog: fbCatalog(t, src), Report: func(p FallbackProblem) { probs = append(probs, p) }}
-	p, err := fb.Page(t.Context(), caps, onePage("w@1"))
+	p, err := fb.Page(t.Context(), caps, onePage("fb.w@1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Blocks[0].Type != "entry@1" || len(probs) != 1 || probs[0].Reason != ReasonBudget {
+	if p.Blocks[0].Type != "halyard.entry@1" || len(probs) != 1 || probs[0].Reason != ReasonBudget {
 		t.Fatalf("got %+v, problems %v", p.Blocks[0], probs)
 	}
 }
 
 func TestFallbackKeepsInput(t *testing.T) {
-	caps, _ := manifest.NewCaps("card@1")
-	in := onePage("card@2")
-	in.Actions = []Action{{ID: "a", Scope: Scope{Level: LevelBlock, Target: &Target{Selector: map[string]string{"type": "card@2"}}}}}
+	caps, _ := manifest.NewCaps("fb.card@1")
+	in := onePage("fb.card@2")
+	in.Actions = []Action{{ID: "a", Scope: Scope{Level: LevelBlock, Target: &Target{Selector: map[string]string{"type": "fb.card@2"}}}}}
 	fb := &Fallback{Catalog: fbCatalog(t, codeManifest)}
 	out, err := fb.Page(t.Context(), caps, in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in.Blocks[0].Type != "card@2" || in.Actions[0].Scope.Target.Selector["type"] != "card@2" {
+	if in.Blocks[0].Type != "fb.card@2" || in.Actions[0].Scope.Target.Selector["type"] != "fb.card@2" {
 		t.Fatal("input changed")
 	}
-	if out.Actions[0].Scope.Target.Selector["type"] != "card@1" {
+	if out.Actions[0].Scope.Target.Selector["type"] != "fb.card@1" {
 		t.Fatal(out.Actions[0].Scope.Target)
 	}
 }
 
 func TestFallbackFrame(t *testing.T) {
-	caps, _ := manifest.NewCaps("card@1")
+	caps, _ := manifest.NewCaps("fb.card@1")
 	fb := &Fallback{Catalog: fbCatalog(t, codeManifest)}
-	patch := &Frame{Position: "2", Base: "1", Patch: &Patch{Blocks: []Block{{ID: "A", Type: "card@2"}}}}
+	patch := &Frame{Position: "2", Base: "1", Patch: &Patch{Blocks: []Block{{ID: "A", Type: "fb.card@2"}}}}
 	if got, _ := fb.Frame(t.Context(), caps, patch); got != nil {
 		t.Fatal("patch kept")
 	}
-	edit := &Frame{Position: "2", Base: "1", Edit: &Edit{Ops: []Op{{Op: "insert", Block: &Block{ID: "B", Type: "card@2"}}}}}
+	edit := &Frame{Position: "2", Base: "1", Edit: &Edit{Ops: []Op{{Op: "insert", Block: &Block{ID: "B", Type: "fb.card@2"}}}}}
 	if got, _ := fb.Frame(t.Context(), caps, edit); got != nil {
 		t.Fatal("edit kept")
 	}
-	ok := &Frame{Position: "2", Base: "1", Patch: &Patch{Blocks: []Block{{ID: "A", Type: "card@1"}}}}
+	ok := &Frame{Position: "2", Base: "1", Patch: &Patch{Blocks: []Block{{ID: "A", Type: "fb.card@1"}}}}
 	if got, _ := fb.Frame(t.Context(), caps, ok); got != ok {
 		t.Fatal("renderable patch dropped")
 	}
-	page := &Frame{Position: "2", Page: onePage("card@2")}
-	if got, _ := fb.Frame(t.Context(), caps, page); got.Page.Blocks[0].Type != "card@1" {
+	page := &Frame{Position: "2", Page: onePage("fb.card@2")}
+	if got, _ := fb.Frame(t.Context(), caps, page); got.Page.Blocks[0].Type != "fb.card@1" {
 		t.Fatal(got.Page.Blocks[0])
 	}
 }

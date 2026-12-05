@@ -6,17 +6,17 @@ import Testing
 
 @Test func matchKeysIgnoreDuplicatesEmptyAndLongKeys() {
     var p = Page(path: "/p", title: "P", position: "1")
-    var a = Block(id: "a", type: "entry@1")
+    var a = Block(id: "a", type: "halyard.entry@1")
     a.match = .string("task:1")
-    var b = Block(id: "b", type: "entry@1")
+    var b = Block(id: "b", type: "halyard.entry@1")
     b.match = .string("dup")
-    var c = Block(id: "c", type: "entry@1")
+    var c = Block(id: "c", type: "halyard.entry@1")
     c.match = .string("dup")
-    var d = Block(id: "d", type: "entry@1")
+    var d = Block(id: "d", type: "halyard.entry@1")
     d.match = .string(String(repeating: "x", count: 129))
-    var e = Block(id: "e", type: "entry@1")
+    var e = Block(id: "e", type: "halyard.entry@1")
     e.match = .string("")
-    var m = Markup(id: "m", kind: "section")
+    var m = Markup(id: "m", kind: "halyard.section@1")
     m.match = .string("lane")
     p.blocks = [a, b, c, d, e]
     p.markup = [m]
@@ -30,7 +30,7 @@ import Testing
 /// Ids that Swift's String treats as equal stay two rows and two zoom sources.
 @Test func identitiesCompareByteForByte() {
     var p = Page(path: "/p", title: "P", position: "1")
-    p.blocks = [Block(id: "\u{e9}", type: "entry@1"), Block(id: "e\u{301}", type: "entry@1")]
+    p.blocks = [Block(id: "\u{e9}", type: "halyard.entry@1"), Block(id: "e\u{301}", type: "halyard.entry@1")]
     #expect(validate(p) == nil)
     let keys = MatchKeys(p)
     #expect(Set(p.blocks.map { keys.identity(TreeNode(block: $0)) }).count == 2)
@@ -40,9 +40,9 @@ import Testing
 /// A key that stays while the id changes gives a new row, so a menu or
 /// focus never acts on another id (spec 4.5).
 @Test func aRowWithANewIdIsANewRow() {
-    var old = Block(id: "a", type: "entry@1")
+    var old = Block(id: "a", type: "halyard.entry@1")
     old.match = .string("task:1")
-    var new = Block(id: "b", type: "entry@1")
+    var new = Block(id: "b", type: "halyard.entry@1")
     new.match = .string("task:1")
     var p1 = Page(path: "/p", title: "P", position: "1")
     p1.blocks = [old]
@@ -56,7 +56,7 @@ import Testing
     let n = 100_000
     var old = Page(path: "/p", title: "P", position: "1")
     old.blocks = (0..<n).map { i in
-        var b = Block(id: ID("b\(i)"), type: "entry@1")
+        var b = Block(id: ID("b\(i)"), type: "halyard.entry@1")
         b.match = .string(String(repeating: "k", count: 120) + String(i))
         return b
     }

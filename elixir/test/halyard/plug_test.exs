@@ -28,12 +28,12 @@ defmodule Halyard.PlugTest do
         "/secret" -> {:error, :forbidden}
         "/boom" -> {:error, :db_down}
         "/raise" -> raise "secret detail"
-        "/bad" -> {:ok, page("1", "nope@1")}
+        "/bad" -> {:ok, page("1", "x.nope@1")}
         "/badprops" -> {:ok, bad_props()}
         "/reload" -> {:error, :reload}
         "/nav" -> {:ok, nav_page()}
         live when live in ["/live", "/race"] -> Agent.get(conn.assigns.agent, & &1)
-        _ -> {:ok, page("1", "entry@1")}
+        _ -> {:ok, page("1", "halyard.entry@1")}
       end
     end
 
@@ -65,15 +65,15 @@ defmodule Halyard.PlugTest do
     end
 
     def bad_props do
-      p = page("1", "entry@1")
-      %{p | blocks: [%Block{id: "a", type: "entry@1", props: %{"nope" => 1}}]}
+      p = page("1", "halyard.entry@1")
+      %{p | blocks: [%Block{id: "a", type: "halyard.entry@1", props: %{"nope" => 1}}]}
     end
 
     def nav_page do
       scope = %Halyard.Scope{level: "page"}
 
       %{
-        page("1", "entry@1")
+        page("1", "halyard.entry@1")
         | actions: [
             %Halyard.Action{id: "done", kind: "dismiss", label: "Done", scope: scope},
             %Halyard.Action{
@@ -92,7 +92,7 @@ defmodule Halyard.PlugTest do
               intent: "task"
             },
             %Halyard.Action{id: "save", kind: "submit", label: "Save", scope: scope},
-            %Halyard.Action{id: "notify", kind: "permission@1", label: "Notify", scope: scope}
+            %Halyard.Action{id: "notify", kind: "x.permission@1", label: "Notify", scope: scope}
           ]
       }
     end
@@ -104,7 +104,8 @@ defmodule Halyard.PlugTest do
     def topics(_conn, "/static"), do: {:error, :static}
 
     def topics(conn, "/race") do
-      Agent.update(conn.assigns.agent, fn _ -> {:ok, label(page("2", "entry@1"), "B")} end)
+      Agent.update(conn.assigns.agent, fn _ -> {:ok, label(page("2", "halyard.entry@1"), "B")} end)
+
       {:ok, []}
     end
 
@@ -145,15 +146,21 @@ defmodule Halyard.PlugTest do
   end
 
   test "page passes path and caps" do
-    body = get("/page?path=%2Fx&caps=card,glow@2") |> assert_json(200)
+    body = get("/page?path=%2Fx&caps=x.card@1,x.glow@2") |> assert_json(200)
     assert String.ends_with?(body, "}\n")
     assert {:ok, %Page{position: "1"}} = Halyard.decode(Page, body)
     assert_receive {:page, "/x", caps}
-    assert Caps.names(caps) == ["card@1", "glow@2"]
+    assert Caps.names(caps) == ["x.card@1", "x.glow@2"]
   end
 
   test "bad caps answer 400 without the value" do
-    for q <- ["caps=Card", "caps=a&caps=b", "caps=" <> String.duplicate("a", 4097), "caps=a%0A"] do
+    for q <- [
+          "caps=x.Card@1",
+          "caps=x.a@1&caps=x.b@1",
+          "caps=x." <> String.duplicate("a", 4093) <> "@1",
+          "caps=" <> String.duplicate("a", 65),
+          "caps=a%0A"
+        ] do
       assert get("/page?path=/x&" <> q) |> assert_json(400) == @bad_caps
       assert get("/stream?path=/x&" <> q) |> assert_json(400) == @bad_caps
 
@@ -162,6 +169,62 @@ defmodule Halyard.PlugTest do
     end
 
     refute_received {:page, _, _}
+  end
+
+  @caps_unknown %{"code" => "caps-unknown", "detail" => "Unknown caps token."}
+
+  test "an unknown caps token answers 409 before the provider acts" do
+    token = Caps.hash(["x.card@1"])
+
+    assert get("/page?path=/x&caps=" <> token) |> assert_json(409) |> JSON.decode!() ==
+             @caps_unknown
+
+    assert post("/submit?caps=" <> token, ~s({"path":"/x","action":"store"})) |> assert_json(409)
+    refute_received {:page, _, _}
+    refute_received {:submit, _, _}
+  end
+
+  defp post_caps(o, body), do: post("/caps", body, o) |> assert_json(200) |> JSON.decode!()
+
+  test "POST caps without a store answers a pinned subset profile" do
+    o = opts(caps_store: nil, caps_profiles: [["x.card@1"]])
+    card = Caps.hash(["x.card@1"])
+    assert post_caps(o, ~s({"caps": ["x.glow@2", "x.card@1", "nav@1"]})) == %{"caps" => card}
+    assert post_caps(o, ~s({"caps": ["x.glow@2"]})) == %{"caps" => Caps.hash([])}
+    assert get("/page?path=/x&caps=" <> card, o) |> assert_json(200)
+    assert get("/page?path=/x&caps=" <> Caps.hash([]), o) |> assert_json(200)
+
+    for bad <- [~s({"caps": ["Card"]}), ~s({"caps": "x.a@1"}), ~s([]), "{", ~s({"caps": [1]})] do
+      assert post("/caps", bad, o) |> assert_json(400) == @bad_caps
+    end
+
+    many = Enum.map_join(0..1024, ",", &~s("x.t#{&1}@1"))
+    assert post("/caps", ~s({"caps": [#{many}]}), o) |> assert_json(400)
+    assert post("/caps", String.duplicate(" ", 65_537), o) |> assert_json(400)
+  end
+
+  test "POST caps with an open store stores the list under its own hash" do
+    name = :"caps_store_#{System.unique_integer([:positive])}"
+    start_supervised!({Caps.Store, name: name})
+    o = opts(caps_store: name)
+    token = Caps.hash(["nav@1", "x.card@1"])
+    assert get("/page?path=/x&caps=" <> token, o) |> assert_json(409)
+    assert post_caps(o, ~s({"caps": ["x.card@1", "nav@1", "x.card@1"]})) == %{"caps" => token}
+    get("/page?path=/x&caps=" <> token, o) |> assert_json(200)
+    assert_received {:page, "/x", caps}
+    # x.card@1 is in no manifest of the catalog, so the store does not keep it.
+    assert Caps.names(caps) == ["nav@1"]
+  end
+
+  test "by default the plug stores lists in the open default store" do
+    o = opts(caps_profiles: [["x.card@1"]])
+    card = Caps.hash(["x.card@1"])
+    assert post_caps(o, ~s({"caps": ["x.card@1"]})) == %{"caps" => card}
+    names = ["x.card@1", "x.glow@#{System.unique_integer([:positive])}"]
+    token = Caps.hash(names)
+    assert get("/page?path=/x&caps=" <> token, o) |> assert_json(409)
+    assert post_caps(o, JSON.encode!(%{"caps" => names})) == %{"caps" => token}
+    get("/page?path=/x&caps=" <> token, o) |> assert_json(200)
   end
 
   test "a path over 2048 bytes answers 400 without the value" do
@@ -208,18 +271,18 @@ defmodule Halyard.PlugTest do
         assert get("/page?path=/badprops", opts(validate: true)) |> assert_json(500) == @failed
       end)
 
-    assert log =~ ~s(block a: prop "nope" is not declared by entry@1)
+    assert log =~ ~s(block a: prop "nope" is not declared by halyard.entry@1)
   end
 
   test "a type outside the catalog takes the last resort; validate fails it" do
     log =
       capture_log(fn ->
         body = get("/page?path=/bad") |> assert_json(200)
-        assert body =~ ~s("type":"entry@1")
-        refute body =~ "nope@1"
+        assert body =~ ~s("type":"halyard.entry@1")
+        refute body =~ "x.nope@1"
       end)
 
-    assert log =~ ~s(fallback id="a" from="nope@1" to="" reason=no_route)
+    assert log =~ ~s(fallback id="a" from="x.nope@1" to="" reason=no_route)
 
     capture_log(fn ->
       assert get("/page?path=/bad", opts(validate: true)) |> assert_json(500) == @failed
@@ -294,7 +357,7 @@ defmodule Halyard.PlugTest do
     assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new", "save"]
     assert Enum.at(p["actions"], 2)["intent"] == "task"
 
-    p = get("/page?path=/nav&caps=nav@1,permission@1") |> assert_json(200) |> JSON.decode!()
+    p = get("/page?path=/nav&caps=nav@1,x.permission@1") |> assert_json(200) |> JSON.decode!()
     assert Enum.map(p["actions"], & &1["id"]) == ["done", "back", "new", "save", "notify"]
 
     body = ~s({"path":"/x","action":"nav","stack":[{"path":"/p"},{"path":"/x","intent":"task"}]})
@@ -440,7 +503,7 @@ defmodule Halyard.PlugTest do
 
   test "stream sends the page, heartbeats, a diff and gone, then unsubscribes" do
     hub = start_hub()
-    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
     task = start_stream("/stream?path=/live&position=0", agent, opts(hub: hub, heartbeat: 10))
     assert_receive {:page, "/live", _}
     wait_subscribed(hub)
@@ -448,7 +511,7 @@ defmodule Halyard.PlugTest do
     Process.sleep(50)
 
     Agent.update(agent, fn _ ->
-      {:ok, %{Provider.page("2", "entry@1") | title: "P"} |> label("A")}
+      {:ok, %{Provider.page("2", "halyard.entry@1") | title: "P"} |> label("A")}
     end)
 
     Halyard.Hub.notify(hub)
@@ -472,12 +535,12 @@ defmodule Halyard.PlugTest do
 
   test "stream skips the first frame at the same position and reloads on an invalid page" do
     hub = start_hub()
-    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
     task = start_stream("/stream?path=/live&position=1", agent, opts(hub: hub, validate: true))
 
     assert_receive {:page, "/live", _}
     assert_receive {:page, "/live", _}
-    Agent.update(agent, fn _ -> {:ok, Provider.page("2", "nope@1")} end)
+    Agent.update(agent, fn _ -> {:ok, Provider.page("2", "x.nope@1")} end)
 
     log =
       capture_log(fn ->
@@ -485,7 +548,7 @@ defmodule Halyard.PlugTest do
         send(self(), {:conn, Task.await(task)})
       end)
 
-    assert log =~ "nope@1"
+    assert log =~ "x.nope@1"
 
     assert_received {:conn, conn}
     {:ok, frames, _} = SSE.feed(SSE.new(), conn.resp_body)
@@ -494,7 +557,7 @@ defmodule Halyard.PlugTest do
 
   test "stream topics" do
     hub = start_hub()
-    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
     task = start_stream("/stream?path=/other&position=1", agent, opts(hub: hub))
     wait_subscribed(hub)
     assert [{_, ["other"]}] = Registry.lookup(hub, :subscribers)
@@ -503,7 +566,7 @@ defmodule Halyard.PlugTest do
 
   test "stream sends a change made before it subscribed" do
     hub = start_hub()
-    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+    {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
     task = start_stream("/stream?path=/race&position=1", agent, opts(hub: hub))
     assert_receive {:page, "/race", _}
     assert_receive {:page, "/race", _}
@@ -523,7 +586,7 @@ defmodule Halyard.PlugTest do
   test "stream sends edits only when the caps hold edit@1" do
     for {query, edits?} <- [{"", false}, {"&caps=edit@1", true}] do
       hub = start_hub()
-      {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+      {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
       task = start_stream("/stream?path=/live&position=1" <> query, agent, opts(hub: hub))
       assert_receive {:page, "/live", _}
       wait_subscribed(hub)
@@ -531,7 +594,8 @@ defmodule Halyard.PlugTest do
       Process.sleep(50)
 
       Agent.update(agent, fn {:ok, p} ->
-        {:ok, %{p | position: "2", blocks: p.blocks ++ [%Block{id: "b", type: "entry@1"}]}}
+        {:ok,
+         %{p | position: "2", blocks: p.blocks ++ [%Block{id: "b", type: "halyard.entry@1"}]}}
       end)
 
       Halyard.Hub.notify(hub)
@@ -546,7 +610,7 @@ defmodule Halyard.PlugTest do
       assert frame.page != nil == not edits?
 
       assert {:ok, %Page{blocks: [_, %Block{id: "b"}]}} =
-               Halyard.Frames.apply_frame(Provider.page("1", "entry@1"), frame)
+               Halyard.Frames.apply_frame(Provider.page("1", "halyard.entry@1"), frame)
     end
   end
 
@@ -573,7 +637,7 @@ defmodule Halyard.PlugTest do
                  SSE.feed(SSE.new(), conn.resp_body)
 
         hub = start_hub()
-        {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "entry@1")} end)
+        {:ok, agent} = Agent.start_link(fn -> {:ok, Provider.page("1", "halyard.entry@1")} end)
         task = start_stream("/stream?path=/live&position=1", agent, opts(hub: hub))
         assert_receive {:page, "/live", _}
         assert_receive {:page, "/live", _}

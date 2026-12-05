@@ -8,6 +8,10 @@
   "additionalProperties": false,
   "properties": {
     "halyardManifest": {"const": 1},
+    "requires": {
+      "description": "Other vocabularies this one refers to (manifest.md 2.7).",
+      "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/name"}
+    },
     "vocabulary": {"$ref": "#/$defs/name"},
     "doc": {"type": "string"},
     "structs": {
@@ -20,28 +24,34 @@
     "links": {"$ref": "#/$defs/types"},
     "lenses": {
       "type": "object",
-      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "propertyNames": {"$ref": "#/$defs/shortTypeName"},
       "additionalProperties": {"$ref": "#/$defs/lens"}
     },
     "decorations": {
       "type": "object",
-      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "propertyNames": {"$ref": "#/$defs/shortTypeName"},
       "additionalProperties": {"$ref": "#/$defs/decoration"}
     },
-    "actions": {"$ref": "#/$defs/types"}
+    "actions": {"$ref": "#/$defs/types"},
+    "regions": {"$ref": "#/$defs/types"}
   },
   "$defs": {
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
-    "typeName": {
-      "description": "A type name in canonical form: name@major.",
+    "shortTypeName": {
+      "description": "A map key: name@major. The full name puts the vocabulary in front.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$"
     },
+    "typeName": {
+      "description": "A full type name: vocab.name@major (core 2.1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$"
+    },
     "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
     "memberType": {
-      "description": "string, integer, number, boolean, enum, list<T>, a struct of this manifest, or halyard.<struct>.",
+      "description": "string, integer, number, boolean, enum, list<T>, a struct of this manifest, or <vocab>.<struct>.",
       "type": "string",
-      "pattern": "^(list<)?(string|integer|number|boolean|enum|[a-z][a-z0-9-]*|halyard\\.[a-z][a-z0-9-]*)>?$"
+      "pattern": "^(list<)?(string|integer|number|boolean|enum|[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*)>?$"
     },
     "member": {
       "type": "object",
@@ -125,7 +135,7 @@
     },
     "types": {
       "type": "object",
-      "propertyNames": {"$ref": "#/$defs/typeName"},
+      "propertyNames": {"$ref": "#/$defs/shortTypeName"},
       "additionalProperties": {"$ref": "#/$defs/type"}
     },
     "typeList": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/typeName"}},

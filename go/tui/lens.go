@@ -27,8 +27,8 @@ type LensState struct {
 	Focused bool
 	// Marked holds the block ids selected for a bulk action (spec 6.8).
 	Marked map[string]bool
-	// Current is the path of the top screen without its query. A side page
-	// lens uses it to mark the current entry.
+	// Current is the path of the top screen without its query. A lens in
+	// a region uses it to mark the current entry.
 	Current string
 }
 
@@ -40,7 +40,8 @@ type LensEnv struct {
 	// a path, asks for a drop target or form values, or submits.
 	Perform func(a *halyard.Action, subject string) tea.Cmd
 	// Open opens a page path taken from LensPage.Raw. From the main page
-	// it pushes a screen; from the side page it replaces the stack.
+	// it pushes a screen; from a region page it follows the region type's
+	// rule (spec 10.2.5): push opens a screen, reset replaces the stack.
 	Open func(path string) tea.Cmd
 	// Reset replaces the whole stack with path, as a shell nav entry
 	// does. It asks first when a form has unsaved edits.
@@ -95,7 +96,7 @@ func (r *Renderers) lensFor(p *halyard.Page) (string, lensReg, bool) {
 	if p.Lens == "" {
 		return "", lensReg{}, false
 	}
-	name := manifest.Canonical(p.Lens)
+	name := p.Lens
 	l, ok := r.lenses[name]
 	if !ok {
 		return "", lensReg{}, false
