@@ -92,7 +92,8 @@ private struct SettleIn: ViewModifier {
 struct PosterView: View {
     let item: BlockItem<Tasks.PosterV1>
     @State private var showing = false
-    @Namespace private var cover
+    /// Where the hero picture is on screen; the slideshow moves out of it.
+    @State private var frame = CGRect.zero
 
     /// The slideshow takes the first 20 shots only (swift/SLIDESHOW.md).
     private var shots: [Tasks.Shot] { Array(item.props.shots.prefix(20)) }
@@ -114,33 +115,21 @@ struct PosterView: View {
                 .padding(.vertical, 4)
             }
         case .hero:
-            ZStack(alignment: .bottomLeading) {
+            ZStack {
                 PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 120)
-                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 4) {
-                    if !p.subtitle.isEmpty {
-                        Text(verbatim: p.subtitle.uppercased())
-                            .font(.caption.weight(.bold)).tracking(1.5)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .modifier(SettleIn(step: 0))
-                    }
-                    Text(verbatim: item.label)
-                        .font(.system(size: 40, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .minimumScaleFactor(0.6)
-                        .modifier(SettleIn(step: 1))
-                }
-                .padding(20)
+                HeroTitle(title: item.label, subtitle: p.subtitle, settles: true)
             }
             .frame(height: 420)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(alignment: .topTrailing) { if !shots.isEmpty { photosButton } }
-            .modifier(CoverSource(namespace: cover))
             .contentShape(Rectangle())
-            .onTapGesture { if !shots.isEmpty { showing = true } }
+            .onTapGesture { open() }
+            // The slideshow draws the picture while it is up.
+            .opacity(showing ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .fullScreenCover(isPresented: $showing) {
-                Slideshow(label: item.label, first: (p.palette.rawValue, p.symbol.rawValue), shots: shots)
-                    .modifier(CoverZoom(namespace: cover))
+                Slideshow(label: item.label, subtitle: p.subtitle, first: (p.palette.rawValue, p.symbol.rawValue), shots: shots, source: frame)
+                    .presentationBackground(.clear)
             }
             .onChange(of: shots.isEmpty) { _, empty in if empty { showing = false } }
         }
@@ -148,9 +137,15 @@ struct PosterView: View {
 }
 
 extension PosterView {
+    /// The cover appears at once; the slideshow animates the picture itself.
+    private func open() {
+        guard !shots.isEmpty else { return }
+        withoutAnimation { showing = true }
+    }
+
     /// Shows that the picture opens, and is the way in for VoiceOver.
     private var photosButton: some View {
-        Button { showing = true } label: {
+        Button { open() } label: {
             Label("\(shots.count + 1)", systemImage: "photo.on.rectangle")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.white)
@@ -163,50 +158,100 @@ extension PosterView {
     }
 }
 
-private struct CoverSource: ViewModifier {
-    let namespace: Namespace.ID
+private func withoutAnimation(_ body: () -> Void) {
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction, body)
+}
 
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 18, *) {
-            content.matchedTransitionSource(id: "slides", in: namespace)
-        } else {
-            content
+/// The shade and the titles on a hero picture.
+private struct HeroTitle: View {
+    let title: String
+    let subtitle: String
+    let settles: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
+                if !subtitle.isEmpty {
+                    Text(verbatim: subtitle.uppercased())
+                        .font(.caption.weight(.bold)).tracking(1.5)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .modifier(Settle(step: 0, on: settles))
+                }
+                Text(verbatim: title)
+                    .font(.system(size: 40, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.6)
+                    .modifier(Settle(step: 1, on: settles))
+            }
+            .padding(20)
         }
-        #else
-        content
-        #endif
     }
 }
 
-private struct CoverZoom: ViewModifier {
-    let namespace: Namespace.ID
+private struct Settle: ViewModifier {
+    let step: Int
+    let on: Bool
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 18, *) {
-            content.navigationTransition(.zoom(sourceID: "slides", in: namespace))
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
+        if on { content.modifier(SettleIn(step: step)) } else { content }
     }
 }
 
 /// The pictures of a poster, full screen, paged sideways. The first is the
-/// poster's own.
+/// poster's own. Opening moves the picture from `source` to the screen while
+/// the poster's titles fade out; closing does the reverse. A drag down or up
+/// moves the picture with the finger. With reduced motion it only fades.
 private struct Slideshow: View {
     let label: String
+    let subtitle: String
     let first: (palette: String, symbol: String)
     let shots: [Tasks.Shot]
+    let source: CGRect
     @State private var page: Int? = 0
+    /// 0: on the poster. 1: full screen.
+    @State private var progress: CGFloat = 0
+    /// True when the pager shows; else the moving picture does.
+    @State private var resting = false
+    @State private var drag = CGSize.zero
+    /// Set by the first movement of a drag: whether it is a vertical one.
+    @State private var vertical: Bool?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var current: Int { min(page ?? 0, shots.count) }
 
     var body: some View {
+        ZStack {
+            GeometryReader { geometry in
+                let screen = CGRect(origin: .zero, size: geometry.size)
+                let pulled = min(abs(drag.height) / screen.height, 1)
+                ZStack {
+                    Color.black.opacity(progress * (1 - pulled))
+                    pager
+                        .opacity(resting && drag == .zero ? 1 : 0)
+                    if !resting || drag != .zero {
+                        moving(in: screen, pulled: pulled)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+            // Outside the reader, so the controls stay inside the safe area.
+            chrome
+                .opacity(resting && drag == .zero ? 1 : 0)
+        }
+        .simultaneousGesture(pull)
+        .accessibilityAction(.escape) { close() }
+        .onAppear {
+            withAnimation(.spring(duration: 0.45)) { progress = 1 } completion: { resting = true }
+        }
+        // A live frame can shorten the list under the selected picture.
+        .onChange(of: shots.count) { _, count in if (page ?? 0) > count { page = count } }
+    }
+
+    private var pager: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(0...shots.count, id: \.self) { i in
@@ -218,14 +263,43 @@ private struct Slideshow: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $page)
         .scrollIndicators(.hidden)
+        .scrollDisabled(vertical == true)
         .ignoresSafeArea()
-        .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.largeTitle) }
-                .tint(.white)
-                .padding()
-                .accessibilityLabel("Close")
+    }
+
+    /// The picture on its way: the selected picture drawn at the size it has
+    /// now, with the poster's own face fading over it near the poster.
+    private func moving(in screen: CGRect, pulled: CGFloat) -> some View {
+        let t = reduceMotion ? 1 : progress
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
+        let scale = 1 - pulled * 0.4
+        let width = mix(source.width, screen.width * scale)
+        let height = mix(source.height, screen.height * scale)
+        let x = mix(source.midX, screen.midX + drag.width)
+        let y = mix(source.midY, screen.midY + drag.height)
+        return ZStack {
+            picture(current)
+            ZStack {
+                PosterArt(palette: first.palette, symbol: first.symbol, iconSize: 120)
+                    .environment(\.parallax, false)
+                HeroTitle(title: label, subtitle: subtitle, settles: false)
+            }
+            .opacity(reduceMotion ? 0 : 1 - progress)
+            .accessibilityHidden(true)
         }
-        .overlay(alignment: .bottom) {
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: mix(22, pulled > 0 ? 32 : 0), style: .continuous))
+        .position(x: x, y: y)
+        .opacity(reduceMotion ? progress : 1)
+        .allowsHitTesting(false)
+    }
+
+    private var chrome: some View {
+        ZStack {
+            Button { close() } label: { Image(systemName: "xmark.circle.fill").font(.largeTitle) }
+                .tint(.white)
+                .accessibilityLabel("Close")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             VStack(spacing: 6) {
                 if current > 0, !shots[current - 1].caption.isEmpty {
                     Text(verbatim: shots[current - 1].caption).lineLimit(3).multilineTextAlignment(.center)
@@ -234,12 +308,38 @@ private struct Slideshow: View {
             }
             .foregroundStyle(.white)
             .shadow(radius: 4)
-            .padding()
             .accessibilityHidden(true)
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .accessibilityAction(.escape) { dismiss() }
-        // A live frame can shorten the list under the selected picture.
-        .onChange(of: shots.count) { _, count in if (page ?? 0) > count { page = count } }
+        .padding()
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                let isVertical = vertical ?? (abs(value.translation.height) > abs(value.translation.width))
+                vertical = isVertical
+                if isVertical && resting { drag = value.translation }
+            }
+            .onEnded { value in
+                let far = abs(value.predictedEndTranslation.height) > 220
+                if vertical == true && resting && far {
+                    close()
+                } else {
+                    withAnimation(.spring(duration: 0.3)) { drag = .zero }
+                }
+                vertical = nil
+            }
+    }
+
+    private func close() {
+        resting = false
+        withAnimation(.spring(duration: 0.4)) {
+            progress = 0
+            drag = .zero
+        } completion: {
+            withoutAnimation { dismiss() }
+        }
     }
 
     private func picture(_ i: Int) -> some View {

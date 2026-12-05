@@ -30,14 +30,15 @@ spec, the runtimes or HalyardUI.
 - The button opens a `fullScreenCover`. It holds a horizontal paging scroll view (a paging `TabView` left white bars): first
   the hero picture, then the shots. The art is drawn by `PosterArt`, without
   parallax.
-- The cover uses the system zoom (`matchedTransitionSource` and
-  `navigationTransition(.zoom)`, iOS 18) with a namespace owned by
-  `PosterView`. iOS 17 gets the usual cover.
-- Dismissal: the system's drag down on the zoom, and a close button that is
-  always visible. Drag up is left out, because the system zoom is not known
-  to offer it and a custom gesture would compete with it.
-- The picture always zooms back into the hero, also after paging, because the
-  hero is the only source.
+- The cover is presented without the system animation and with a clear
+  background. The slideshow itself moves the picture from the hero's frame to
+  the full screen, while the poster's titles fade out. Closing is the reverse;
+  after paging, the selected picture cross-fades into the hero while it moves.
+  The system zoom was built first and dropped: it grows the whole cover and
+  cross-fades, so the picture does not move.
+- Dismissal: a drag down or up moves the picture with the finger and closes
+  past a threshold, and a close button is always visible.
+- Reduced motion: the picture fades in and out without moving.
 - A live frame can change `shots`. The selected picture stays within the
   list. When `shots` becomes empty, the button and the cover both go.
 - The cover belongs to a lazy list row. If the row is replaced or becomes
@@ -69,15 +70,10 @@ The server is trusted for content, not to run code or crash the app
 | A caption is read as markup or a link. | `Text(verbatim:)`. A long caption is cut after three lines. |
 | The cover hides that the page is gone or forbidden. | The cover belongs to the poster's row, so it should close when the row or page goes. To be tested for 403 and 404. |
 | The user cannot get out of the cover. | A close button on every iOS version, and the VoiceOver escape gesture. |
-| Motion harms sensitive users. | The system turns the zoom into a cross-fade. No automatic advance. |
+| Motion harms sensitive users. | The app fades the picture without moving it. No automatic advance. |
 | New write paths or new data leaving the device. | None. |
 
 ## 6. Checks before it is done
-
-First, a spike of the nesting: the cover adds a second zoom source inside a
-row that is already one, on a page that was itself zoomed in. Drag down must
-close only the cover, the later zoom back must still work, and a long press
-must still open the context menu. If this fails, the design is revisited.
 
 The showcase pages never change, so testing a page that goes away needs a
 test switch in the demo server that returns 403 or 404.
@@ -86,20 +82,13 @@ In the Simulator: open, page, close by button and by drag, cancel a drag,
 close after paging, reduced motion, and the page going away while the cover is
 open. In tests: the demo page sends shots only on the hero.
 
-Spike result (iPhone 18 Pro Simulator, local branch `jv/slideshow-spike`):
-the cover opens, pages, closes by the button, and closes by a slow drag down
-after paging, back to the poster page. A later swipe back reaches the Gallery.
-One fast drag down did not close it, and one earlier, slower swipe back did not
-register; both need a check by hand. The hero has no actions, so there is no
-context menu to keep. The art left white bars at the top and bottom; the build fixed this. Not tested: the zoom animation itself (only still
-screenshots), a cancelled drag, reduced motion and a page that goes away.
-
-Build result: the picture fills the screen and pages. When the page goes
-away (404) the cover closes. The screen then stays blank with a back button,
-with or without the cover, so this is existing HalyardUI behaviour and is not
-fixed here. The test switch is `-vanish 403|404`, then `killall -HUP
-halyard-demo`. Not tested: 403, reduced motion, VoiceOver, a cancelled drag
-and iOS 17.
+Result (iPhone 18 Pro Simulator): open, paging, drag down after paging and
+the move back work, seen in recordings. A page that goes away (404) closes the
+cover; the screen then stays blank with a back button, with or without the
+cover, so this is existing HalyardUI behaviour. The test switch is
+`-vanish 403|404`, then `killall -HUP halyard-demo`. Not tested: drag up, a
+cancelled drag, the close button on this version, 403, reduced motion,
+VoiceOver and iOS 17.
 
 ## 7. Design review
 
@@ -107,4 +96,5 @@ and iOS 17.
 |---|---|
 | What does the slideshow page through? | The poster's own shots, not all Gallery posters. |
 | App only, or a Halyard type? | App only, until a real vocabulary needs photos. |
-| Drag up to dismiss? | No. |
+| Drag up to dismiss? | Yes, as the drag is the app's own. |
+| System zoom or own transition? | Own, decided after seeing the zoom. |
