@@ -36,5 +36,6 @@ defmodule Halyard.Form do
   @spec initial(InputV1.t()) :: String.t() | boolean() | [String.t()]
   def initial(%InputV1{input: "multichoice", values: vs}), do: vs
   def initial(%InputV1{input: "boolean", value: v}), do: v == "true"
+  def initial(%InputV1{input: "file"}), do: ""
   def initial(%InputV1{value: v}), do: v
 end

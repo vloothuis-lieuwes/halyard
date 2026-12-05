@@ -36,7 +36,8 @@ public struct FormInput: Equatable, Sendable {
     /// The input type; an unknown or empty type is `text`.
     public var type: String { inputTypes.contains(props.input) ? props.input : "text" }
     public var required: Bool { props.required }
-    public var readonly: Bool { props.readonly }
+    /// A file input is never readonly (spec 6.5.2).
+    public var readonly: Bool { props.readonly && type != "file" }
 
     /// The initial value in the shape of a submit value (spec 6.5.1): a list
     /// for `multichoice`, a boolean for `boolean`, else a string.
@@ -44,6 +45,7 @@ public struct FormInput: Equatable, Sendable {
         switch type {
         case "multichoice": .array(props.values.map(JSONValue.string))
         case "boolean": .bool(props.value == "true")
+        case "file": .string("")
         default: .string(props.value)
         }
     }

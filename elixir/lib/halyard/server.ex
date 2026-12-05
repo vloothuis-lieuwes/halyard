@@ -293,7 +293,12 @@ defmodule Halyard.Server do
             do: [at <> "a file input without " <> Halyard.Upload.cap()],
             else: []
 
-        rel ++ file
+        preset =
+          if i.input == "file" and (i.value != "" or i.readonly),
+            do: [at <> "a file input with a value or readonly (6.5.2)"],
+            else: []
+
+        rel ++ file ++ preset
 
       _ ->
         []

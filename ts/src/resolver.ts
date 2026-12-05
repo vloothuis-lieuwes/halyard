@@ -190,7 +190,9 @@ export class Resolver {
             const d = decodeInputV1(c.block.props);
             if (!d.ok || !d.value.name || seen.has(d.value.name)) return false;
             seen.add(d.value.name);
-            out!.push({ block: c.block, props: d.value });
+            // A file input has no initial value and is never readonly (spec 6.5.2).
+            const props = d.value.input === "file" ? { ...d.value, value: "", readonly: false } : d.value;
+            out!.push({ block: c.block, props });
           }
         }
         return true;
