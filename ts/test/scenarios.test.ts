@@ -35,7 +35,12 @@ interface Check {
 interface Report {
   state: "running" | "done";
   verdict?: "pass" | "warn" | "fail";
-  open?: { checkpoint?: string; expect?: { outline?: string[]; gone?: string | null } };
+  open?: {
+    step?: number;
+    checkpoint?: string;
+    do?: { action: string; subject?: string; target?: string; field?: string; values?: Record<string, unknown> };
+    expect?: { outline?: string[]; gone?: string | null; announced?: string[] };
+  };
   checks: Check[];
 }
 
@@ -57,9 +62,13 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+const heard = new WeakMap<PageSession, string[]>();
+const announced = (s: PageSession): string[] => heard.get(s) ?? [];
+
 function matches(s: PageSession, exp: NonNullable<Report["open"]>["expect"]): boolean {
   if (s.pending.length) return false;
   if (exp?.outline && !(s.page && exp.outline.includes(outline(s.page)))) return false;
+  if (exp?.announced && exp.announced.length > announced(s).length) return false;
   if (exp?.gone !== undefined && (exp.gone === null ? s.gone !== null : s.gone?.code !== exp.gone)) return false;
   return true;
 }
@@ -77,13 +86,25 @@ async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClie
   if (variant) q.set("variant", variant);
   await json<unknown>(`${base}shell?${q}`);
   const client = new HalyardClient({ base, caps: e.caps ?? [] });
-  const session = new PageSession(new SubmitQueue(wrap(client)), e.home, { backoff: () => backoff });
+  const notices: string[] = [];
+  const session = new PageSession(new SubmitQueue(wrap(client)), e.home, { backoff: () => backoff, onNotice: (n) => notices.push(n) });
+  heard.set(session, notices);
+  const done = new Set<number>();
   const watching = session.watch().catch(() => {});
   const posted = new Set<string>();
   try {
     for (;;) {
       const r = await json<Report>(`${base}report`);
       if (r.state === "done") return r;
+      const act = r.open?.do;
+      if (act && r.open?.step !== undefined && !done.has(r.open.step)) {
+        done.add(r.open.step);
+        const a = session.page?.actions?.find((x) => x.id === act.action);
+        if (a) {
+          const { action: _, ...perf } = act;
+          session.submit(a, perf).catch(() => {});
+        }
+      }
       const id = r.open?.checkpoint;
       if (id && !posted.has(id)) {
         posted.add(id);
@@ -96,6 +117,7 @@ async function play(e: Entry, variant: string | undefined, wrap: (c: HalyardClie
             position: session.confirmed?.position ?? "",
             outline: session.page ? outline(session.page) : "",
             gone: session.gone,
+            announced: notices,
           }),
         });
         if (res.status !== 204) throw new Error(`observe ${id}: ${res.status}`);
@@ -134,6 +156,13 @@ describe.skipIf(!server)("scenarios", async () => {
         expect(r.verdict).not.toBe("fail");
       }, 30_000);
     }
+  }
+
+  for (const name of ["outcome-notice", "outcome-notice-refused", "outcome-notice-clean"]) {
+    it.concurrent(`${name} announces as expected`, async () => {
+      const r = await play(entries.find((x) => x.name === name)!, undefined);
+      expect(r.checks.find((c) => c.name === "checkpoint c1 announced")?.verdict).toBe("pass");
+    }, 30_000);
   }
 
   it.concurrent("a session that reconnects after a 403 fails stream-gone-status", async () => {

@@ -6,6 +6,7 @@ import { QueuedSubmit, SubmitDropped, type SessionClient, type SubmitQueue, type
 import { Resolver } from "./resolver.js";
 import type { Action, Frame, Outcome, Page, Problem, Screen, Submit } from "./types.js";
 import { stackToSend } from "./nav.js";
+import { noticeOf } from "./notice.js";
 
 export type { SessionClient } from "./queue.js";
 
@@ -37,6 +38,14 @@ export interface SessionOptions {
   types?: PropTypes;
   /** Milliseconds to wait before reconnect attempt n (from 0). Default: 500 ms doubling up to 30 s. */
   backoff?: (attempt: number) => number;
+  /**
+   * Called with the cleaned notice of a stored outcome (spec 7.3 rule 19),
+   * once its frame is applied or its page fetched and after `focus` is set.
+   * A UI announces it to assistive technology, for example in a polite live
+   * region. Submits of a closed page are not announced here; whoever reports
+   * them uses {@link noticeOf}.
+   */
+  onNotice?: (notice: string) => void;
 }
 
 /** State of the stream in {@link PageSession.watch}. */
@@ -89,6 +98,7 @@ export class PageSession {
   private made = 0;
   private readonly madeOf = new WeakMap<QueuedSubmit, number>();
   private watching: AbortController | null = null;
+  private readonly onNotice?: (notice: string) => void;
 
   constructor(
     private readonly queue: SubmitQueue,
@@ -99,6 +109,7 @@ export class PageSession {
     this.kinds = opts.kinds ?? {};
     this.types = opts.types;
     this.backoff = opts.backoff ?? defaultBackoff;
+    this.onNotice = opts.onNotice;
   }
 
   /** The submits of this page that are not confirmed yet, in the order made. */
@@ -497,6 +508,8 @@ export class PageSession {
       this.focus = out.focus;
       this.changed();
     }
+    const notice = noticeOf(out);
+    if (notice && !e.detached) this.onNotice?.(notice);
     return out;
   }
 

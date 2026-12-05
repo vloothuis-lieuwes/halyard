@@ -74,11 +74,22 @@ type step struct {
 	To         string          `json:"to,omitempty"`
 	Answer     *reply          `json:"answer,omitempty"`
 	Checkpoint string          `json:"checkpoint,omitempty"`
+	Do         *doAction       `json:"do,omitempty"`
 	Display    []string        `json:"display,omitempty"`
+	Announced  []string        `json:"announced,omitempty"`
 	Gone       json.RawMessage `json:"gone,omitempty"`
 	Warn       bool            `json:"warn,omitempty"`
 	Never      []string        `json:"never,omitempty"`
 	Note       string          `json:"note,omitempty"`
+}
+
+// doAction asks the client to perform an action of the page it shows.
+type doAction struct {
+	Action  string         `json:"action"`
+	Subject string         `json:"subject,omitempty"`
+	Target  string         `json:"target,omitempty"`
+	Field   string         `json:"field,omitempty"`
+	Values  map[string]any `json:"values,omitempty"`
 }
 
 type reply struct {
@@ -249,10 +260,19 @@ func (sc *scenario) checkStep(i int, st *step) error {
 			kinds++
 		}
 	}
-	if kinds != 1 {
-		return errors.New("a step has exactly one of on, to and checkpoint")
+	if st.Do != nil {
+		kinds++
+		if st.Do.Action == "" || st.Answer != nil {
+			return errors.New("do needs an action and has no answer")
+		}
 	}
-	if (st.Checkpoint == "") != (st.Answer != nil) {
+	if kinds != 1 {
+		return errors.New("a step has exactly one of on, to, do and checkpoint")
+	}
+	if st.Announced != nil && st.Checkpoint == "" {
+		return errors.New("announced belongs to a checkpoint")
+	}
+	if st.Do == nil && (st.Checkpoint == "") != (st.Answer != nil) {
 		return errors.New("on and to need an answer; a checkpoint has none")
 	}
 	for _, m := range append([]string{st.On, st.To}, st.Never...) {
@@ -426,6 +446,7 @@ type observation struct {
 	Position   string           `json:"position,omitempty"`
 	Outline    *string          `json:"outline,omitempty"`
 	Gone       *halyard.Problem `json:"gone,omitempty"`
+	Announced  []string         `json:"announced,omitempty"`
 }
 
 type pending struct {
@@ -989,6 +1010,9 @@ func (rn *playRun) play() {
 		case st.To != "":
 			ok = rn.playTo(i, st)
 			since = rn.logLen()
+		case st.Do != nil:
+			ok = rn.playDo(i, st)
+			since = rn.logLen()
 		default:
 			ok = rn.playCheckpoint(i, st)
 			since = rn.logLen()
@@ -1079,6 +1103,35 @@ func (rn *playRun) playOn(i int, st step) (bool, int) {
 	}
 }
 
+// playDo opens a do step and waits until the client sends a submit of
+// that action. A later on step answers it.
+func (rn *playRun) playDo(i int, st step) bool {
+	rn.mu.Lock()
+	from := len(rn.log)
+	rn.open = map[string]any{"step": i, "do": st.Do, "note": st.Note}
+	rn.mu.Unlock()
+	name := "do " + st.Do.Action
+	deadline := time.NewTimer(rn.srv.stepTimeout)
+	defer deadline.Stop()
+	for {
+		rn.mu.Lock()
+		for _, r := range rn.log[min(from, len(rn.log)):] {
+			if r.Kind == "submit" && r.Target == st.Do.Action {
+				rn.checks = append(rn.checks, check{Step: intp(i), Name: name, Verdict: "pass", Note: st.Note})
+				rn.mu.Unlock()
+				return true
+			}
+		}
+		rn.mu.Unlock()
+		select {
+		case <-rn.wake:
+		case <-deadline.C:
+			rn.add(check{Step: intp(i), Name: name, Verdict: "fail", Expected: "submit " + st.Do.Action, Got: "no submit within " + rn.srv.stepTimeout.String(), Note: st.Note})
+			return false
+		}
+	}
+}
+
 func (rn *playRun) playTo(i int, st step) bool {
 	m := mustMatcher(st.To)
 	rn.mu.Lock()
@@ -1119,6 +1172,9 @@ func (rn *playRun) playCheckpoint(i int, st step) bool {
 	}
 	if st.Gone != nil {
 		exp["gone"] = st.Gone
+	}
+	if st.Announced != nil {
+		exp["announced"] = st.Announced
 	}
 	open := map[string]any{"step": i, "checkpoint": st.Checkpoint, "note": st.Note, "expect": exp}
 	if len(st.Display) > 0 {
@@ -1178,6 +1234,13 @@ func (rn *playRun) judge(i int, st step, o *observation, outlines []string) {
 			v = "pass"
 		}
 		rn.add(check{Step: intp(i), Name: name + " gone", Verdict: v, Expected: st.Gone, Got: o.Gone, Note: st.Note})
+	}
+	if st.Announced != nil {
+		v := bad
+		if o.Announced != nil && slices.Equal(o.Announced, st.Announced) {
+			v = "pass"
+		}
+		rn.add(check{Step: intp(i), Name: name + " announced", Verdict: v, Expected: st.Announced, Got: o.Announced, Note: st.Note})
 	}
 }
 

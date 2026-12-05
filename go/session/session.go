@@ -59,6 +59,13 @@ type Options struct {
 	// OnChange is called after every change, without locks held. It must
 	// not block for long.
 	OnChange func()
+	// OnNotice is called with the cleaned notice of a stored outcome
+	// (spec 7.3 rule 19), once its frame is applied or its page fetched and
+	// after its focus is set, without locks held. A UI announces it to
+	// assistive technology, for example in a polite live region. Submits of
+	// a closed page are not announced here: [Queue.Subscribe] reports them,
+	// and [halyard.NoticeOf] gives their notice.
+	OnNotice func(notice string)
 }
 
 // Performance says where an action is performed and with which values.
@@ -801,6 +808,9 @@ func (s *Session) handle(ctx context.Context, e *Entry, r Result, subject string
 				s.focus = out.Focus
 			}
 		})
+	}
+	if n := halyard.NoticeOf(out); n != "" && s.opts.OnNotice != nil && !s.q.isDetached(e) {
+		s.opts.OnNotice(n)
 	}
 	return out, nil
 }

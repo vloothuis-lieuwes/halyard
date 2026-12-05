@@ -238,6 +238,8 @@ export interface Outcome {
   dismiss?: boolean;
   /** With `dismiss`: the path to go back to. */
   until?: string;
+  /** What a stored write did, for announcement and logs (spec 7.2). Clean it with {@link cleanNotice} before use. */
+  notice?: string;
 }
 
 /** Brings a page up to date (spec 9). Exactly one of page, patch, edit, reload and gone is set. */

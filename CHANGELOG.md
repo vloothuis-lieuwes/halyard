@@ -16,6 +16,11 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   application or its proxy.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
+- A stored outcome may carry `notice`: one line that says what the write
+  did (core 7.2). Clients announce it to assistive technology once the
+  outcome's screen is shown (7.3 rule 19). The Go and Elixir servers drop
+  it from refused outcomes and clean it. The Go session and the
+  TypeScript `PageSession` take an `OnNotice` / `onNotice` hook.
 - Form actions may provide `submitLabel` for the form's submit button,
   independently of the action label; missing or empty uses the action label.
 - A client fetches a screen's page again when the screen becomes current

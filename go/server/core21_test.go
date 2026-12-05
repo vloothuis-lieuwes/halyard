@@ -240,3 +240,34 @@ func TestCheckBulk(t *testing.T) {
 		t.Errorf("not a bulk action: %v", prob)
 	}
 }
+
+type noticeProvider struct {
+	sideProvider
+	out halyard.Outcome
+}
+
+func (p noticeProvider) Submit(context.Context, *halyard.Submit, manifest.Caps) (*halyard.Outcome, error) {
+	o := p.out
+	return &o, nil
+}
+
+func TestSubmitNotice(t *testing.T) {
+	for _, tc := range []struct {
+		out  halyard.Outcome
+		want string
+	}{
+		{halyard.Outcome{Outcome: halyard.Stored, Notice: "Created\nTKT-9." + strings.Repeat("x", 300)}, "Created TKT-9." + strings.Repeat("x", 242)},
+		{halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: halyard.CodeStale}}, Notice: "x"}, ""},
+	} {
+		req := httptest.NewRequest("POST", "/submit", strings.NewReader(`{"path":"/x","position":"1","action":"close","subject":"A"}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := serve(t, noticeProvider{out: tc.out}, Options{}, req)
+		var out halyard.Outcome
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		if out.Notice != tc.want {
+			t.Errorf("notice %q, want %q", out.Notice, tc.want)
+		}
+	}
+}
