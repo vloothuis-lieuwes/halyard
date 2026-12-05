@@ -61,8 +61,8 @@ public final class Prefetcher {
     {
         self.client = client
         self.now = now
-        queue.onInvalidate { [weak self] in self?.drop() }
-        client.onAccessChange { [weak self] in
+        _ = queue.onInvalidate { [weak self] in self?.drop() }
+        _ = client.onAccessChange { [weak self] in
             Task { @MainActor in self?.drop() }
         }
     }
