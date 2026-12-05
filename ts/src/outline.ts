@@ -1,7 +1,7 @@
 import { decodeEntryV1 } from "./baseline.gen.js";
 import { tree, type TreeNode } from "./tree.js";
 import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
-import { linkName, nameOf, type Block, type Page } from "./types.js";
+import { isLayout, linkName, nameOf, type Block, type Page } from "./types.js";
 
 /**
  * Renders the page's canonical outline over the baseline (spec 13). Types
@@ -28,6 +28,10 @@ function walk(n: TreeNode, depth: number, lines: string[]): void {
   for (const c of n.children) {
     if (c.markup) {
       const m = c.markup;
+      if (isLayout(m)) {
+        walk(c, depth, lines);
+        continue;
+      }
       lines.push(m.kind === BASELINE_SECTION ? `${ind}# ${nameOf(m)}` : `${ind}# ! ${m.kind}: ${nameOf(m)}`);
       walk(c, depth + 1, lines);
     } else if (c.block) {

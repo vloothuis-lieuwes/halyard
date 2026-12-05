@@ -53,6 +53,9 @@ func (r *Resolver) WithKinds(k Kinds) *Resolver {
 func (r *Resolver) Root() *Node { return r.root }
 
 func (r *Resolver) matchMarkup(t *Target, m *Markup) bool {
+	if m.Layout() {
+		return false
+	}
 	if t == nil {
 		return true
 	}

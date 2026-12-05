@@ -4,6 +4,7 @@ import { isTypeName } from "./typename.js";
 import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
 import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
 import { validPath } from "./nav.js";
+import { isLayout } from "./types.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
 const encoder = new TextEncoder();
@@ -87,6 +88,7 @@ export class Resolver {
   }
 
   private matchMarkup(t: Target | null | undefined, m: Markup): boolean {
+    if (isLayout(m)) return false;
     return this.matches(t, m.id, { kind: m.kind, parent: this.parent.get(m.id) });
   }
 

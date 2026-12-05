@@ -306,6 +306,11 @@ func (m *model) refresh(pv *pageView) {
 				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
 				continue
 			}
+			if c.Markup.Layout() {
+				// Layout markup (core 4): no row, no depth.
+				walk(c, depth)
+				continue
+			}
 			pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
 			walk(c, min(depth+1, maxDepth))
 		}

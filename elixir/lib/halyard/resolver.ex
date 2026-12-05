@@ -84,10 +84,14 @@ defmodule Halyard.Resolver do
   @spec root(t()) :: Node.t()
   def root(%__MODULE__{root: root}), do: root
 
-  defp match_markup(_r, nil, _m), do: true
-  defp match_markup(_r, id, m) when is_binary(id), do: id == m.id
+  defp match_markup(r, t, m) do
+    not Halyard.Markup.layout?(m) and match_markup_target(r, t, m)
+  end
 
-  defp match_markup(r, sel, m) do
+  defp match_markup_target(_r, nil, _m), do: true
+  defp match_markup_target(_r, id, m) when is_binary(id), do: id == m.id
+
+  defp match_markup_target(r, sel, m) do
     Enum.all?(sel, fn
       {"kind", v} when is_binary(v) -> TypeName.same?(m.kind, v)
       {"parent", v} -> Map.get(r.parent, m.id) == v

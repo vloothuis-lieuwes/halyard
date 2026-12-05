@@ -227,6 +227,10 @@ func writeNodes(sb *strings.Builder, n *Node, depth int) {
 			writeBlock(sb, c.Block, ind)
 			continue
 		}
+		if c.Markup.Layout() {
+			writeNodes(sb, c, depth)
+			continue
+		}
 		if c.Markup.Kind == baseline.TypeSectionV1 {
 			sb.WriteString(ind + "# " + c.Markup.Name() + "\n")
 		} else {

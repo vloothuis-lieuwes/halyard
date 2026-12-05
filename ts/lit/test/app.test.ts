@@ -588,7 +588,7 @@ describe("<halyard-app>", () => {
       throw new Error("server text");
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const markup = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, kind: "halyard.section@1", start: "b", end: "b", ...(i ? { parent: `m${i - 1}` } : {}) }));
+    const markup = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, kind: "halyard.section@1", label: `m${i}`, start: "b", end: "b", ...(i ? { parent: `m${i - 1}` } : {}) }));
     server.pages["/list"] = {
       halyard: "2.1",
       path: "/list",
@@ -608,6 +608,30 @@ describe("<halyard-app>", () => {
     for (let el = app.querySelector('[data-hy-id="b"]'); el; el = el.parentElement) if (el.matches("section.hy-markup")) depth++;
     expect(depth).toBe(64);
     expect(warn.mock.calls.flat().join(" ")).not.toContain("server text");
+  });
+
+  it("draws unlabelled markup as layout: no section or heading, deep nesting flat", async () => {
+    const markup = [
+      { id: "s", kind: "halyard.section@1", label: "Shown", start: "a", end: "b" },
+      ...Array.from({ length: 200 }, (_, i) => ({ id: `g${i}`, kind: "x.stack@1", start: "b", end: "b", parent: i ? `g${i - 1}` : "s" })),
+    ];
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Layout",
+      position: "1",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "First" },
+        { id: "b", type: "halyard.entry@1", label: "Deep" },
+      ],
+      markup,
+    };
+    app.renderers = new Renderers();
+    await settle(app);
+    expect(app.querySelector('[data-hy-id="b"]')?.textContent).toContain("Deep");
+    expect(app.querySelectorAll("section.hy-markup")).toHaveLength(1);
+    expect(app.querySelectorAll(".hy-markup-header")).toHaveLength(1);
+    expect(app.querySelector(".hy-unsupported")).toBeNull();
   });
 });
 

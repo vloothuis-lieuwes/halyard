@@ -51,7 +51,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -59,15 +58,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -138,7 +135,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -146,15 +142,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -225,7 +219,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -233,15 +226,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -307,7 +298,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -315,15 +305,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -390,7 +378,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -398,15 +385,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -473,7 +458,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -481,15 +465,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -568,7 +550,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -576,15 +557,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -675,7 +654,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -683,15 +661,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -758,7 +734,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -766,15 +741,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -841,7 +814,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -849,15 +821,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -931,7 +901,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -939,15 +908,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1017,7 +984,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1025,15 +991,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1112,7 +1076,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1120,15 +1083,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1201,7 +1162,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1209,15 +1169,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1287,7 +1245,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1295,15 +1252,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1383,7 +1338,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1391,15 +1345,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1494,7 +1446,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1502,15 +1453,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1577,7 +1526,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1585,15 +1533,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1663,7 +1609,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1671,15 +1616,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1768,7 +1711,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1776,15 +1718,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1886,7 +1826,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1894,15 +1833,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2003,7 +1940,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2011,15 +1947,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2248,7 +2182,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2256,15 +2189,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [

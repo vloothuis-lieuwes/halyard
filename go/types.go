@@ -64,7 +64,6 @@ type Markup struct {
 	Start  string       `json:"start,omitempty"`
 	End    string       `json:"end,omitempty"`
 	At     string       `json:"at,omitempty"`
-	Axis   string       `json:"axis,omitempty"`
 	Props  Props        `json:"props,omitempty"`
 	Decor  []Decoration `json:"decor,omitempty"`
 }
@@ -79,8 +78,12 @@ type Decoration struct {
 // Empty reports whether the markup covers no block.
 func (m Markup) Empty() bool { return m.Start == "" && m.End == "" }
 
-// Name returns the label, or the id when the label is empty.
-func (m *Markup) Name() string { return orID(m.Label, m.ID) }
+// Name returns the label. Markup labels have no default (spec 4).
+func (m *Markup) Name() string { return m.Label }
+
+// Layout reports whether the markup is layout: it has no label (spec 4).
+// Layout markup has no outline line, no depth and no actions.
+func (m *Markup) Layout() bool { return m.Label == "" }
 
 // Link is a typed edge between two blocks.
 type Link struct {

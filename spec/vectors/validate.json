@@ -51,7 +51,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -59,15 +58,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -116,7 +113,6 @@
             "id": "A",
             "kind": "halyard.section@1",
             "label": "x",
-            "axis": "column",
             "start": "A",
             "end": "A"
           }
@@ -180,7 +176,6 @@
             "id": "l",
             "kind": "halyard.section@1",
             "label": "L",
-            "axis": "column",
             "start": "Z",
             "end": "Z"
           }
@@ -208,7 +203,6 @@
             "id": "l",
             "kind": "halyard.section@1",
             "label": "L",
-            "axis": "column",
             "at": "Z"
           }
         ]
@@ -235,7 +229,6 @@
             "id": "l",
             "kind": "halyard.section@1",
             "label": "L",
-            "axis": "column",
             "parent": "nope",
             "start": "A",
             "end": "A"
@@ -264,14 +257,12 @@
             "id": "x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "parent": "y"
           },
           {
             "id": "y",
             "kind": "halyard.section@1",
             "label": "Y",
-            "axis": "column",
             "parent": "x"
           }
         ]
@@ -328,7 +319,6 @@
             "id": "l",
             "kind": "halyard.section@1",
             "label": "L",
-            "axis": "column",
             "start": "B",
             "end": "A"
           }
@@ -361,7 +351,6 @@
             "id": "p",
             "kind": "halyard.section@1",
             "label": "P",
-            "axis": "column",
             "start": "A",
             "end": "A"
           },
@@ -369,7 +358,6 @@
             "id": "c",
             "kind": "halyard.section@1",
             "label": "C",
-            "axis": "column",
             "parent": "p",
             "start": "B",
             "end": "B"
@@ -403,7 +391,6 @@
             "id": "p",
             "kind": "halyard.section@1",
             "label": "P",
-            "axis": "column",
             "start": "A",
             "end": "A"
           },
@@ -411,7 +398,6 @@
             "id": "c",
             "kind": "halyard.section@1",
             "label": "C",
-            "axis": "column",
             "parent": "p",
             "at": "B"
           }
@@ -449,7 +435,6 @@
             "id": "x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -457,7 +442,6 @@
             "id": "y",
             "kind": "halyard.section@1",
             "label": "Y",
-            "axis": "column",
             "start": "B",
             "end": "C"
           }
@@ -490,7 +474,6 @@
             "id": "l",
             "kind": "halyard.section@1",
             "label": "L",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "at": "B"
