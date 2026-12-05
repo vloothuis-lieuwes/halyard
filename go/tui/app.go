@@ -883,6 +883,9 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 				m.setError("Fill in the required inputs.")
 			case err != nil:
 				m.setError("This search cannot be opened.")
+			case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
+				// A query on its own page replaces the screen in place (spec 6.5.1).
+				m.open(to, true)
 			default:
 				return m.goTo(pv, to, raw.Region)
 			}
@@ -1280,4 +1283,11 @@ func (m *model) leftSubmit(msg submittedMsg) {
 		}
 		m.setError(text)
 	}
+}
+
+// samePage reports whether two paths differ at most in their query.
+func samePage(a, b string) bool {
+	a, _, _ = strings.Cut(a, "?")
+	b, _, _ = strings.Cut(b, "?")
+	return a == b
 }

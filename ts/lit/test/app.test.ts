@@ -44,6 +44,8 @@ class FakeServer {
 
   auth: (string | null)[] = [];
   forbidden = new Set<string>();
+  /** Page fetches wait for this, when set. */
+  gate: Promise<void> | null = null;
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const u = new URL(String(input));
@@ -53,6 +55,7 @@ class FakeServer {
       case "/h/shell":
         return json(shell);
       case "/h/page": {
+        if (this.gate) await this.gate;
         if (this.forbidden.has(u.searchParams.get("path") ?? "")) return json({ code: "forbidden", detail: "No access." }, 403);
         const p = this.pages[u.searchParams.get("path") ?? ""];
         return p ? json(p) : json({ code: "not_found" }, 404);
@@ -390,7 +393,7 @@ describe("<halyard-app>", () => {
     expect(server.auth.at(-1)).toBe("Bearer t2");
   });
 
-  it("opens a query form with the action's intent", async () => {
+  it("replaces the screen with a query form", async () => {
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     server.pages["/list?q=x"] = { ...server.pages["/list"]!, path: "/list?q=x", title: "Filtered" };
@@ -403,6 +406,97 @@ describe("<halyard-app>", () => {
     await settle(app);
     expect(titles(app)).toEqual(["Filtered"]);
     expect(app.querySelector(".hy-back")).toBeNull();
+  });
+
+  it("updates a query form in place: no loading state, focus and caret kept", async () => {
+    server.pages["/list"]!.actions = server.pages["/list"]!.actions!.map((a) => (a.id === "filter" ? { ...a, intent: undefined } : a));
+    server.pages["/list?q=ab"] = { ...server.pages["/list"]!, path: "/list?q=ab", title: "Filtered" };
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    const screen = app.querySelector(".hy-screen")!;
+    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    input.focus();
+    input.value = "ab";
+    input.setSelectionRange(1, 1);
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    input.form!.requestSubmit();
+    await settle(app);
+    // The old page stays while the new one loads.
+    expect(app.querySelector(".hy-loading")).toBeNull();
+    expect(titles(app)).toEqual(["List"]);
+    // Typing goes on while it loads.
+    input.value = "abc";
+    input.setSelectionRange(2, 2);
+    open();
+    server.gate = null;
+    await settle(app);
+    expect(titles(app)).toEqual(["Filtered"]);
+    expect(app.querySelector(".hy-screen")).toBe(screen);
+    expect(app.querySelector(".hy-filters input")).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("abc");
+    expect(input.selectionStart).toBe(2);
+    // Replaced, not pushed: there is nothing to go back to but the stack below.
+    expect(app.querySelector(".hy-back")).toBeNull();
+  });
+
+  it("replaces the history entry for a query form", async () => {
+    app.remove();
+    server.pages["/list"]!.actions = server.pages["/list"]!.actions!.map((a) => (a.id === "filter" ? { ...a, intent: undefined } : a));
+    history.replaceState(null, "", "/#/list");
+    app = document.createElement("halyard-app");
+    app.routing = "hash";
+    app.renderers = new Renderers();
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+    server.pages["/list?q=x"] = { ...server.pages["/list"]!, path: "/list?q=x", title: "Filtered" };
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    input.value = "x";
+    input.form!.requestSubmit();
+    await settle(app);
+    expect(titles(app)).toEqual(["Filtered"]);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalled();
+    expect(location.hash).toBe("#/list?q=x");
+  });
+
+  it("opens a query form for another page by its intent, so back returns", async () => {
+    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", scope: { level: "page" }, to: "/search", form: [{ name: "q", label: "Q", type: "text" }] }];
+    server.pages["/search?q=x"] = { halyard: "2.1", path: "/search?q=x", title: "Results", position: "1", blocks: [] };
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    input.value = "x";
+    input.form!.requestSubmit();
+    await settle(app);
+    expect(titles(app)).toEqual(["Results"]);
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["List"]);
+  });
+
+  it("keeps the old page on view when a tab replaces the screen", async () => {
+    server.pages["/item"] = { ...server.pages["/list"]!, path: "/item", title: "Other tab" };
+    const screen = app.querySelector(".hy-screen")!;
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    (app as unknown as { screens: Map<string, { ctx: { open(p: string, m: string): void } }> }).screens.values().next().value!.ctx.open("/item", "replace");
+    await settle(app);
+    expect(app.querySelector(".hy-loading")).toBeNull();
+    expect(titles(app)).toEqual(["List"]);
+    open();
+    server.gate = null;
+    await settle(app);
+    expect(titles(app)).toEqual(["Other tab"]);
+    expect(app.querySelector(".hy-screen")).toBe(screen);
   });
 
   it("keeps a form open with a refusal that names its input", async () => {
