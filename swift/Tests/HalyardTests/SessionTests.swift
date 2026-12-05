@@ -182,8 +182,10 @@ private func priority(_ p: Page?) -> String? {
     await still.set(streams: [{ _, _ in .static }])
     let t = try await loaded(still)
     await t.watch()
+    #expect(r.isStatic == false)
     #expect(t.gone == nil)
     #expect(await still.positions == ["p1"])
+    #expect(t.isStatic)
 }
 
 private actor GoneOnReload: SessionClient {

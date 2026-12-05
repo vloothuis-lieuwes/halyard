@@ -59,6 +59,8 @@ export interface ScreenHost {
    * such region; the action then opens to as a screen.
    */
   openRegion?(action: Action, to: string, from: string): boolean;
+  /** Called after any stored outcome, so pages no stream keeps fresh can be fetched again (spec 10.2.5). */
+  stored?(): void;
 }
 
 /** A form the user fills before a submit or a query. */
@@ -438,6 +440,7 @@ export class PageContext {
       return out;
     }
     this.closeForm(form);
+    this.host.stored?.();
     // A stored bulk action unchooses each sent block without a warning, with or without a form (spec 6.8).
     if (perf.subjects?.length && this.chosen.length) {
       const done = new Set(perf.subjects.filter((id) => !warnings.some((w) => w.subject === id)));

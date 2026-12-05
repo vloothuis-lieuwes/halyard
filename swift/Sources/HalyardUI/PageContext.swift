@@ -392,6 +392,7 @@ public final class PageContext {
             do {
                 let out = try await session.submit(action, perf)
                 if out.outcome == "stored" {
+                    NotificationCenter.default.post(name: .halyardStored, object: nil)
                     if let sent = perf.subjects {
                         // Keep the subjects the server warned about (spec 6.8).
                         let warned = Set((out.warnings ?? []).compactMap(\.subject))
@@ -495,4 +496,9 @@ func linkTarget(_ url: URL) -> LinkTarget? {
 /// The path without its query.
 func base(_ path: String) -> String {
     path.firstIndex(of: "?").map { String(path[..<$0]) } ?? path
+}
+
+extension Notification.Name {
+    /// Posted after every stored outcome, so static region pages fetch again (spec 10.2.5).
+    static let halyardStored = Notification.Name("halyard.stored")
 }
