@@ -209,8 +209,8 @@ struct ActionButtons: View {
     }
 }
 
-/// Whether an action is drawn as destructive: weight `decline` or `danger` (spec 6.1.5).
-func isDanger(_ a: Action) -> Bool { a.weight == "decline" || a.weight == "danger" }
+/// Whether an action is drawn as destructive: weight `danger` (spec 6.1.5).
+func isDanger(_ a: Action) -> Bool { a.weight == "danger" }
 
 /// The text of a decoded prop, or nil when it is not shown.
 func describe(_ value: JSONValue?) -> String? {

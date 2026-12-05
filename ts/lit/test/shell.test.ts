@@ -628,6 +628,22 @@ describe("<halyard-app> shell", () => {
     expect(menu).toEqual(["History"]);
   });
 
+  it("asks the confirm question before the form", async () => {
+    server.pages["/p"] = page("/p", {
+      actions: [{ id: "del", kind: "submit", label: "Delete", weight: "danger", confirm: "Sure?", scope: { level: "page" }, form: [{ name: "why", label: "Why", type: "text" }] }],
+    });
+    history.replaceState(null, "", "/p");
+    await mount();
+    app.querySelector<HTMLButtonElement>(".hy-header .hy-menu-item")!.click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-form-dialog")).toBeNull();
+    [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-confirm button")][1]!.click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-confirm")).toBeNull();
+    expect(app.querySelector("dialog.hy-form-dialog")).not.toBeNull();
+    expect(server.submits).toHaveLength(0);
+  });
+
   it.each([
     ["yes", true, 1],
     ["cancel", false, 0],

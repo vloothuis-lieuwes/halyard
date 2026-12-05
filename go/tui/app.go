@@ -887,8 +887,8 @@ func (m *model) confirmFirst(a *halyard.Action, question string, do func(*model)
 	return func() tea.Msg { return openMenuMsg{mn} }
 }
 
-// isDanger reports whether a is drawn as a negative action.
-func isDanger(a *halyard.Action) bool { return a.Weight == "decline" || a.Weight == "danger" }
+// isDanger reports whether a destroys data (weight danger, spec 6.1.5).
+func isDanger(a *halyard.Action) bool { return a.Weight == "danger" }
 
 // askForm shows the action's form, if any, then submits.
 func (m *model) askForm(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
