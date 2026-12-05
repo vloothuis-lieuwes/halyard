@@ -98,6 +98,8 @@ export interface TargetRequest {
 export class PageContext {
   form: FormRequest | null = null;
   targets: TargetRequest | null = null;
+  /** A submit action asking its `confirm` question; run sends it on yes (spec 6.1.5). */
+  confirming: { action: Action; run: () => void } | null = null;
   highlighted: string | null = null;
   /** The current step of a deck lens. */
   readonly deck = { id: "", at: 0 };
@@ -222,9 +224,10 @@ export class PageContext {
   }
 
   /** Runs a bulk action for the chosen blocks it applies to. No optimistic change is shown; it waits for the outcome (spec 6.8). */
-  performMany(action: Action): void {
+  performMany(action: Action, confirmed = false): void {
     const r = this.resolver;
     if (!r || !isBulk(action) || isBulkDrop(action)) return;
+    if (!confirmed && this.askConfirm(action, () => this.performMany(action, true))) return;
     const ids = applicableSubjects(r, action, this.chosen).slice(0, MAX_SUBJECTS);
     if (!ids.length) return;
     const perf: Performance = { subjects: ids };
@@ -273,7 +276,26 @@ export class PageContext {
     this.host.dirty(id, on);
   }
 
-  /** Runs an action: opens it, asks for its target or form, or submits it. */
+  private confirmed = false;
+
+  /** Asks action's `confirm` question, if any, and runs run on yes. Returns whether it asked. */
+  private askConfirm(action: Action, run: () => void): boolean {
+    if (!action.confirm) return false;
+    this.confirming = { action, run };
+    this.update();
+    return true;
+  }
+
+  private withConfirmed(f: () => void): void {
+    this.confirmed = true;
+    try {
+      f();
+    } finally {
+      this.confirmed = false;
+    }
+  }
+
+  /** Runs an action: asks its confirm question, opens it, asks for its target or form, or submits it. */
   perform(action: Action, subject?: string, opts: PerformOptions = {}): void {
     const r = this.resolver;
     if (!r) return;
@@ -294,6 +316,8 @@ export class PageContext {
     }
     // This client runs no vocabulary kinds, so the resolver offers no other kind.
     if (action.kind !== "submit") return;
+    // The question comes first, before a target or a form (spec 6.1.5).
+    if (!this.confirmed && this.askConfirm(action, () => this.withConfirmed(() => this.perform(action, subject, opts)))) return;
     if (action.scope.level === "gesture" && action.scope.gesture === "drop" && !target) {
       const markup = r.page.markup ?? [];
       const targets = r.dropTargets(action.id, subj).map((id) => {
@@ -353,8 +377,6 @@ export class PageContext {
     return { action, inputs, perf, errors: {}, id: `hy-f${++formCounter}` };
   }
 
-  /** The form of a form page, kept while the page shows it. */
-  inline: FormRequest | null = null;
   private filters = new Map<string, FormRequest>();
 
   /**
@@ -478,7 +500,7 @@ export class PageContext {
       const i = m ? form.inputs.findIndex((x) => x.name === m[1]!.replace(/~1/g, "/").replace(/~0/g, "~")) : -1;
       if (i >= 0) errors[i] = p.detail || p.code;
     }
-    if (Object.keys(errors).length === 0 || (this.form !== form && this.inline !== form)) return false;
+    if (Object.keys(errors).length === 0 || this.form !== form) return false;
     form.errors = errors;
     form.busy = false;
     this.update();
@@ -491,7 +513,6 @@ export class PageContext {
     form.busy = false;
     form.saving = false;
     if (this.form === form) this.form = null;
-    else if (this.inline === form && stored) this.inline = null;
     else {
       this.update();
       return;

@@ -77,14 +77,14 @@ export function regionOpen(regions: readonly Region[], stacks: RegionStacks, fro
  * Applies navigation n from a page in a region whose type has rule rule
  * (spec 10.2.5). Returns the new screen stack and whether the region's top
  * page closes. A dismiss closes it; `until` has no effect. A `to` opens by
- * intent under `push`, and otherwise replaces the stack with one drill
+ * intent under `push` or for intent `task`, and otherwise replaces the stack with one drill
  * entry. A bad `to` ignores the whole navigation. stack is not changed.
  */
 export function regionNavigate(rule: RegionRule | null | undefined, stack: readonly Screen[], n: Nav): { stack: Screen[]; close: boolean } {
   let out = stack.map((e) => ({ ...e }));
   if (n.to && !validPath(n.to)) return { stack: out, close: false };
   if (n.to) {
-    out = rule === "push" ? navigate(out, n.intent ? { to: n.to, intent: n.intent } : { to: n.to }, "") : [{ path: n.to }];
+    out = rule === "push" || n.intent === "task" ? navigate(out, n.intent ? { to: n.to, intent: n.intent } : { to: n.to }, "") : [{ path: n.to }];
   }
   return { stack: out, close: n.dismiss === true };
 }

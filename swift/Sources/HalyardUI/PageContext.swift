@@ -28,6 +28,13 @@ struct BulkConfirm: Identifiable {
     let target: ID?
 }
 
+/// An action whose `confirm` question waits for the user's answer (spec 6.1.5).
+struct ActionConfirm: Identifiable {
+    let id = UUID()
+    let action: Action
+    let run: () -> Void
+}
+
 /// What a page needs from the screen that shows it.
 struct ScreenHooks {
     /// The stack to send with a submit, oldest first; nil for a region page (spec 10.2.5).
@@ -82,6 +89,8 @@ public final class PageContext {
     /// Set it with `setSelection`, which keeps one group key (spec 6.8).
     private(set) var selection: Set<ID> = []
     var bulkConfirm: BulkConfirm?
+    /// The action asking its `confirm` question (spec 6.1.5).
+    var actionConfirm: ActionConfirm?
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
@@ -242,8 +251,12 @@ public final class PageContext {
 
     /// Runs a bulk action on its applicable selected blocks. shown is the
     /// set the bar showed; when it changed, the user confirms again (spec 6.8).
-    func performBulk(_ action: Action, shown: [ID]) {
+    func performBulk(_ action: Action, shown: [ID], confirmed: Bool = false) {
         guard !held, let resolver else { return }
+        if !confirmed, let q = action.confirm, !q.isEmpty {
+            actionConfirm = ActionConfirm(action: action) { [weak self] in self?.performBulk(action, shown: shown, confirmed: true) }
+            return
+        }
         let now = resolver.applicableSubjects(action, orderedSelection)
         guard !now.isEmpty else {
             error = "This action no longer applies to the selection."
@@ -297,7 +310,7 @@ public final class PageContext {
     /// Runs an action: opens it, asks for its target or form, or submits it.
     /// values are inputs a gesture already chose, such as a drop's `before`.
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
-        values: [String: JSONValue] = [:])
+        values: [String: JSONValue] = [:], confirmed: Bool = false)
     {
         guard let resolver = offering else { return }
         let subject = subject ?? resolver.page.subject ?? ""
@@ -314,6 +327,13 @@ public final class PageContext {
         // This client runs no vocabulary kinds, so the resolver offers no
         // other kind.
         guard action.kind == "submit" else { return }
+        if !confirmed, let q = action.confirm, !q.isEmpty {
+            // Asked once, before the target or the form (spec 6.1.5).
+            actionConfirm = ActionConfirm(action: action) { [weak self] in
+                self?.perform(action, subject: subject, target: target, field: field, values: values, confirmed: true)
+            }
+            return
+        }
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil {
             let list = resolver.dropTargets(action.id, subject).map { id in
                 (id, resolver.page.markup?.first { $0.id == id }?.name ?? id.string)

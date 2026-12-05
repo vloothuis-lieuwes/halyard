@@ -81,8 +81,11 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     n.applyRegion(Nav(to: "/x", dismiss: true), region: "detail", depth: 1, path: "/e/2")
     #expect(n.regionStacks["detail"] == ["/e/1"])
     #expect(n.stack.map(\.path) == ["/home", "/x"])
-    // A sidebar resets the screen stack.
-    n.applyRegion(Nav(to: "/y", intent: "task"), region: "nav", depth: -1, path: "/_side")
+    // A task from a sidebar opens over the current page (spec 10.2.5).
+    n.applyRegion(Nav(to: "/t", intent: "task"), region: "nav", depth: -1, path: "/_side")
+    #expect(n.stack.map(\.path) == ["/home", "/x", "/t"])
+    // Any other navigation from a sidebar resets the screen stack.
+    n.applyRegion(Nav(to: "/y"), region: "nav", depth: -1, path: "/_side")
     #expect(n.stack == [Screen(path: "/y")])
     n.closeRegion("detail")
     #expect(n.regionStacks["detail"] == [])

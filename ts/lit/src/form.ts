@@ -246,46 +246,6 @@ export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
   </dialog>`;
 }
 
-/** The form of a form page, drawn in the page. A decline page action without a form is its Cancel button. */
-export function inlineFormView(ctx: PageContext, action: Action): TemplateResult | ReturnType<typeof keyed> {
-  const page = ctx.session.page!;
-  let req = ctx.inline;
-  if (!req || req.action.id !== action.id) {
-    // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
-    const read = ctx.session.read();
-    const perf = { ...(page.subject ? { subject: page.subject } : {}), ...(read ? { read } : {}) };
-    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), perf);
-  }
-  const r = req;
-  const cancel = ctx.pageActions().find((a) => a.weight === "decline" && !a.form?.length);
-  const mark = (): void => {
-    if (!r.edited) {
-      r.edited = true;
-      ctx.dirty(r.id, true);
-    }
-  };
-  // A new request is a new form, so a form that starts again starts empty.
-  return keyed(r.id, html`<form class="hy-inline-form" novalidate aria-labelledby=${`${r.id}-title`} @input=${mark} @change=${mark}
-    @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, r, e.target as HTMLFormElement, true))}>
-    <h2 id=${`${r.id}-title`}>${t(action.label)}</h2>
-    ${action.help ? html`<p class="hy-help">${t(action.help)}</p>` : nothing}
-    ${fields(ctx, r)}
-    ${buttons(
-      ctx,
-      r,
-      cancel
-        ? html`<button type="button" @click=${() => {
-            // Cancel discards the edits on purpose.
-            ctx.dirty(r.id, false);
-            r.edited = false;
-            ctx.perform(cancel);
-          }}>${t(cancel.label)}</button>`
-        : nothing,
-    )}
-  </form>`);
-}
-
-
 /**
  * The page's query forms as a bar above the page (spec 6.5.1): text applies
  * after a pause in typing, the other inputs at once. Query forms the lens

@@ -200,7 +200,7 @@ struct ActionButtons: View {
                 Text(verbatim: a.label)
             }
         } else {
-            Button(role: a.weight == "decline" ? .destructive : nil) {
+            Button(role: isDanger(a) ? .destructive : nil) {
                 context.perform(a, subject: subject)
             } label: {
                 Text(verbatim: a.label)
@@ -208,6 +208,9 @@ struct ActionButtons: View {
         }
     }
 }
+
+/// Whether an action is drawn as destructive: weight `danger` (spec 6.1.5).
+func isDanger(_ a: Action) -> Bool { a.weight == "danger" }
 
 /// The text of a decoded prop, or nil when it is not shown.
 func describe(_ value: JSONValue?) -> String? {

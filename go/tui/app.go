@@ -693,7 +693,7 @@ func (m *model) itemFor(pv *pageView, a *halyard.Action, subject string) menuIte
 		key = ""
 	}
 	return menuItem{
-		label: a.Label, key: key, help: a.Help, decline: a.Weight == "decline",
+		label: a.Label, key: key, help: a.Help, decline: isDanger(a),
 		run: func(m *model) tea.Cmd { return m.perform(pv, a, subject) },
 	}
 }
@@ -868,22 +868,36 @@ func (m *model) performField(pv *pageView, a *halyard.Action, subject, field str
 	return func() tea.Msg { return openFormMsg{f} }
 }
 
-// ask shows the action's form, or a confirmation for a decline action,
-// then submits.
+// ask asks the action's confirm question, if any (spec 6.1.5), then shows
+// its form, then submits.
 func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
+	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd { return m.askForm(pv, a, perf) })
+}
+
+// confirmFirst runs do, after the user answers question with the action's
+// label. An empty question runs do at once.
+func (m *model) confirmFirst(a *halyard.Action, question string, do func(*model) tea.Cmd) tea.Cmd {
+	if question == "" {
+		return do(m)
+	}
+	mn := &menu{title: question, items: []menuItem{
+		{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
+		{label: a.Label, decline: isDanger(a), run: do},
+	}}
+	return func() tea.Msg { return openMenuMsg{mn} }
+}
+
+// isDanger reports whether a destroys data (weight danger, spec 6.1.5).
+func isDanger(a *halyard.Action) bool { return a.Weight == "danger" }
+
+// askForm shows the action's form, if any, then submits.
+func (m *model) askForm(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
 	if len(a.Form) > 0 {
 		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
 			perf.Values = values
 			return m.submit(pv, a, perf)
 		})
 		return func() tea.Msg { return openFormMsg{f} }
-	}
-	if a.Weight == "decline" {
-		mn := &menu{title: a.Label + "?", items: []menuItem{
-			{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
-			{label: a.Label, decline: true, run: func(m *model) tea.Cmd { return m.submit(pv, a, perf) }},
-		}}
-		return func() tea.Msg { return openMenuMsg{mn} }
 	}
 	return m.submit(pv, a, perf)
 }

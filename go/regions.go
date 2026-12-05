@@ -133,7 +133,8 @@ func RegionOpen(regions []Region, stacks RegionStacks, from string, a *Action) (
 // RegionNavigate applies navigation n from a page in a region whose type
 // has navigation rule rule (spec 10.2.5). It returns the new screen stack
 // and whether the region's top page closes. A dismiss closes it; until has
-// no effect. A to opens by intent when rule is RegionPush; otherwise it
+// no effect. A to opens by intent when rule is RegionPush or the intent is
+// task; otherwise it
 // replaces the stack with one drill entry. A bad to ignores the whole
 // navigation. stack is not changed.
 func RegionNavigate(rule string, stack []Screen, n Nav) ([]Screen, bool) {
@@ -142,7 +143,7 @@ func RegionNavigate(rule string, stack []Screen, n Nav) ([]Screen, bool) {
 		return out, false
 	}
 	if n.To != "" {
-		if rule == RegionPush {
+		if rule == RegionPush || n.Intent == IntentTask {
 			out = Navigate(out, Nav{To: n.To, Intent: n.Intent}, "")
 		} else {
 			out = []Screen{{Path: n.To}}

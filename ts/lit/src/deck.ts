@@ -3,7 +3,7 @@ import { isQueryForm } from "@sourcehaven/halyard";
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { LensItem, LensOptions, View } from "./renderers.js";
-import { t } from "./views.js";
+import { t, weightClass } from "./views.js";
 
 /**
  * The steps of a deck: labelled top-level markup and loose blocks, looking
@@ -54,7 +54,7 @@ export function deckLens<P>(it: LensItem<P>): View {
       ${button("Next", 1)}
       <span class="hy-deck-actions">
         ${it.pageActions.filter((a) => !isQueryForm(a)).map(
-          (a) => html`<button type="button" class=${a.weight === "main" ? "hy-main" : a.weight === "decline" ? "hy-decline" : ""}
+          (a) => html`<button type="button" class=${weightClass(a)}
             ?disabled=${host.running(a.id)} @click=${() => it.perform(a)}>${t(a.label)}</button>`,
         )}
       </span>

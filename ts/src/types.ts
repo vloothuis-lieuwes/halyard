@@ -119,7 +119,7 @@ export interface Action {
   kind: ActionKind;
   label: string;
   help?: string;
-  weight?: "main" | "other" | "decline" | (string & {});
+  weight?: "main" | "other" | "decline" | "danger" | (string & {});
   scope: Scope;
   /** A keyboard hint. Does not apply to vocabulary kinds (spec 6.1.4). */
   key?: string;
@@ -127,6 +127,8 @@ export interface Action {
   form?: Input[];
   /** Label for a form's submit button; absent or empty uses label. */
   submitLabel?: string;
+  /** Kind submit: a question asked before sending (spec 6.1.5). */
+  confirm?: string;
   /** Kind `submit`. */
   touches?: string[];
   /** Kind `submit`. */

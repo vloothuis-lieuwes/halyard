@@ -341,7 +341,7 @@ Every action has the **shared members**:
 | `kind` | yes | What the action does (6.1.1). |
 | `label` | yes | Short text. |
 | `help` | no | Longer text. |
-| `weight` | no | `main`, `other` (default) or `decline`. A hint for emphasis. |
+| `weight` | no | `main`, `other` (default), `decline` or `danger`. A hint for emphasis and placement (6.1.5). |
 | `scope` | yes | Where the action applies (6.2). |
 | `key` | no | A keyboard hint. It does not apply to vocabulary kinds (6.1.4). |
 | `props` | no | Vocabulary data. For a core kind they are free-form: no manifest declares them, and the core does not interpret them, such as how a drag maps to form values. For a vocabulary kind, the kind's manifest declares them (6.1.3). |
@@ -351,7 +351,7 @@ The other members belong to kinds:
 | Kind | Members | Effect |
 |---|---|---|
 | `open` | `to` (required), `form`, `submitLabel`, `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
-| `submit` | `form`, `submitLabel`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `submit` | `form`, `submitLabel`, `confirm`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
 
@@ -360,6 +360,7 @@ The other members belong to kinds:
 | `to` | A path to open. |
 | `form` | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
 | `submitLabel` | Label for the form submission button. When absent or empty, use `label`. Does not change the action's opening label or form title. |
+| `confirm` | A question the client asks the user before it sends the submit (6.1.5). |
 | `touches` | Fields of the subject block this action changes. Drives preconditions. |
 | `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
 | `order` | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
@@ -472,6 +473,30 @@ app. So:
    the clipboard, the client shows what it wrote.
 6. A client MAY refuse a vocabulary kind by its own policy. It then does
    not list it in its caps.
+
+#### 6.1.5 Weight and confirm
+
+`weight` says how prominent an action is:
+
+- `main`: a primary action of its scope. A client shows a page action of
+  weight `main` as a visible control, such as a header button with its
+  `key` hint, and not only in a menu.
+- `other`: an ordinary action. A client MAY put page actions of this
+  weight in an overflow menu.
+- `decline`: a negative choice that loses nothing, such as Cancel, Back
+  or Reject.
+- `danger`: an action that destroys or loses data, such as Delete. A
+  client MAY mark it, for example in red or with a warning icon.
+
+A client treats an unknown weight as `other`. In a form, the client shows
+the action's submit control in the form's footer, not in a menu.
+
+`confirm` is a question for the user, such as "Delete this task?". When a
+submit action has a non-empty `confirm`, the client asks it each time the
+user chooses the action, before it shows the form or sends the submit.
+The answers are the action's label and Cancel. On Cancel the client sends
+nothing. A client asks once for a submit of several blocks (6.8). A
+client does not ask without `confirm`, whatever the weight.
 
 ### 6.2 Scope
 
@@ -1464,8 +1489,10 @@ A region is not part of the screen stack.
   or of an outcome, follows the region type. A type that **pushes** opens
   `to` on the screen stack by `intent` (10.1, step 2). A type that
   **resets** replaces the screen stack with one entry `{to}`, intent
-  `drill`, as a shell `nav` entry does. A client that knows no rule for the
-  type resets. A `to` that breaks the path rules of 10.1 is ignored.
+  `drill`, as a shell `nav` entry does, unless `intent` is `task`: then it
+  opens `to` as a task on the current screen stack (10.1, step 2), so a
+  form or dialog from a sidebar opens over the current page. A client that
+  knows no rule for the type resets. A `to` that breaks the path rules of 10.1 is ignored.
 - The client applies an outcome's navigation and `focus` only while the
   page the submit came from is still the top of its region stack.
 - After a `stored` outcome of any submit, the client fetches each region
