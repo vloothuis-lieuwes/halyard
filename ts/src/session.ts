@@ -19,6 +19,14 @@ export interface Performance {
   stack?: readonly Screen[];
   /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
   subjects?: readonly string[];
+  /** The page the user's inputs came from, from {@link PageSession.read} when a form opened. Preconditions come from it, so a stream frame that arrives while the form is open does not lend its tokens to the form's old values (spec 7.3, rule 11). Default: the confirmed page at submit. */
+  read?: ReadPoint;
+}
+
+/** A confirmed page and its read point, taken by {@link PageSession.read}. */
+export interface ReadPoint {
+  readonly page: Page;
+  readonly seq: number;
 }
 
 /** Options for {@link PageSession}. */
@@ -110,6 +118,11 @@ export class PageSession {
   subscribe(fn: (s: PageSession) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** The confirmed page and its read point, for {@link Performance.read}, or null when no page is loaded. */
+  read(): ReadPoint | null {
+    return this.confirmed ? { page: this.confirmed, seq: this.readSeq } : null;
   }
 
   /** Returns {@link PageSession.focus} and clears it, so a UI selects each focus once. */
@@ -365,7 +378,7 @@ export class PageSession {
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
     if (!s.subjects && perf.subject && action.touches?.length) {
-      const pre = new Resolver(page).preconditions(action, perf.subject);
+      const pre = new Resolver(perf.read?.page ?? page).preconditions(action, perf.subject);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
     const touches = action.touches ?? [];
@@ -376,7 +389,7 @@ export class PageSession {
       touches,
       queued: touches.length > 0 || action.order !== "any",
       key: `${page.path}\n${subject}`,
-      readSeq: this.readSeq,
+      readSeq: perf.read ? Math.min(perf.read.seq, this.readSeq) : this.readSeq,
       ...(signal ? { signal } : {}),
     });
     this.madeOf.set(e, ++this.made);

@@ -251,7 +251,10 @@ export function inlineFormView(ctx: PageContext, action: Action): TemplateResult
   const page = ctx.session.page!;
   let req = ctx.inline;
   if (!req || req.action.id !== action.id) {
-    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), page.subject ? { subject: page.subject } : {});
+    // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
+    const read = ctx.session.read();
+    const perf = { ...(page.subject ? { subject: page.subject } : {}), ...(read ? { read } : {}) };
+    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), perf);
   }
   const r = req;
   const cancel = ctx.pageActions().find((a) => a.weight === "decline" && !a.form?.length);
