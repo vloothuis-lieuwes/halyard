@@ -405,7 +405,8 @@ public final class PageSession {
             warnings = out.warnings ?? []
             frame = frame ?? Frame(position: from.position, reload: true)
         } else {
-            problems = out.refused ?? []
+            // A server asking for input is not an error (spec 7.2).
+            problems = needsInput(out) == nil ? out.refused ?? [] : []
             warnings = []
         }
         // Rule 14: a frame older than the page now shown would undo newer data; fetch instead.

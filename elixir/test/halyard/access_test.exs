@@ -10,7 +10,8 @@ defmodule Halyard.AccessTest do
   import Plug.Test
   import Plug.Conn
 
-  alias Halyard.{Action, Block, Class, Input, Outcome, Page, Problem, Scope, Server, Submit}
+  alias Halyard.Baseline.InputV1
+  alias Halyard.{Action, Block, Class, Outcome, Page, Problem, Scope, Server, Submit}
   alias Halyard.UploadTokens
 
   defmodule Ref do
@@ -112,15 +113,13 @@ defmodule Halyard.AccessTest do
           id: "link",
           label: "Project",
           scope: block,
-          kind: "submit",
-          form: [%Input{name: "p", label: "Project", type: "relation", source: "/projects"}]
+          kind: "submit"
         },
         %Action{
           id: "attach",
           label: "Attach",
           scope: block,
-          kind: "submit",
-          form: [%Input{name: "f", label: "File", type: "file"}]
+          kind: "submit"
         }
       ]
     }
@@ -287,15 +286,15 @@ defmodule Halyard.AccessTest do
   end
 
   test "hostile JSON types in source and format do not decode" do
-    base = %{"name" => "p", "label" => "P"}
+    base = %{"name" => "p"}
 
     for bad <- [
-          %{"type" => "relation", "source" => 5},
-          %{"type" => "relation", "source" => ["/x"]},
-          %{"type" => "longtext", "format" => true},
-          %{"type" => "longtext", "format" => %{"kind" => "markdown"}}
+          %{"input" => "relation", "source" => 5},
+          %{"input" => "relation", "source" => ["/x"]},
+          %{"input" => "longtext", "format" => true},
+          %{"input" => "longtext", "format" => %{"kind" => "markdown"}}
         ] do
-      assert {:error, %Halyard.DecodeError{}} = Halyard.decode(Input, Map.merge(base, bad))
+      assert {:ok, %{source: "", format: ""}, [_]} = InputV1.decode(Map.merge(base, bad))
     end
   end
 

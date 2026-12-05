@@ -17,6 +17,7 @@ defmodule Halyard.Resolver do
     InvalidPage,
     Markup,
     Page,
+    Form,
     Query,
     Tree,
     TypeName
@@ -141,10 +142,7 @@ defmodule Halyard.Resolver do
     runs?(r, a) and
       case a.kind do
         "open" ->
-          case fill(r, a, subject, target) do
-            {:ok, filled} -> not Query.query_form?(a) or Query.ok?(a, filled)
-            :error -> false
-          end
+          match?({:ok, _}, fill(r, a, subject, target))
 
         "dismiss" ->
           (a.to == "" or match?({:ok, _}, fill(r, a, subject, target))) and
@@ -197,7 +195,7 @@ defmodule Halyard.Resolver do
     end)
   end
 
-  defp prefetch_marked?(%Action{prefetch: p, kind: "open", form: [], to: to, scope: scope}),
+  defp prefetch_marked?(%Action{prefetch: p, kind: "open", to: to, scope: scope}),
     do: p in ["intent", "visible"] and to != "" and scope.level in ~w(page markup block field)
 
   defp prefetch_marked?(_), do: false
@@ -205,7 +203,15 @@ defmodule Halyard.Resolver do
   defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]
 
   defp prefetch_subjects(r, %{scope: %{level: "markup", target: t}}),
-    do: for(%{id: id} <- r.page.markup || [], m = r.markup[id], match_markup(r, t, m), do: id)
+    do:
+      for(
+        %{id: id} <- r.page.markup || [],
+        m = r.markup[id],
+        match_markup(r, t, m),
+        # A query form's path depends on what the user enters.
+        not form?(m),
+        do: id
+      )
 
   defp prefetch_subjects(r, %{scope: %{level: level, target: t}})
        when level in ["block", "field"],
@@ -229,7 +235,7 @@ defmodule Halyard.Resolver do
       {:ok, m} ->
         Enum.filter(r.page.actions, fn a ->
           a.scope.level == "markup" and match_markup(r, a.scope.target, m) and
-            usable?(r, a, id, "")
+            usable?(r, a, id, "") and form_action_ok?(r, a, m)
         end)
 
       :error ->
@@ -261,7 +267,7 @@ defmodule Halyard.Resolver do
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drag"}} = a, b, cls),
     do:
       gesture_kind?(a) and runs?(r, a) and match_block(r, a.scope.target, b) and
-        class_has?(cls, :actions, a.id) and not Query.query_form?(a)
+        class_has?(cls, :actions, a.id)
 
   defp block_action?(_r, _a, _b, _cls), do: false
 
@@ -275,7 +281,7 @@ defmodule Halyard.Resolver do
         Enum.filter(r.page.actions, fn a ->
           a.scope.level == "field" and a.scope.field == field and
             match_block(r, a.scope.target, b) and
-            (a.kind != "submit" or class_has?(cls, :edit, field)) and usable?(r, a, id, "")
+            class_has?(cls, :edit, field) and usable?(r, a, id, "")
         end)
 
       :error ->
@@ -357,21 +363,123 @@ defmodule Halyard.Resolver do
     if ok, do: {:ok, IO.iodata_to_binary(out)}, else: :error
   end
 
+  @doc "Reports whether the markup is a form (spec 6.5)."
+  @spec form?(Markup.t()) :: boolean()
+  def form?(%Markup{kind: k}), do: TypeName.same?(k, Form.form_type())
+
   @doc """
-  Builds the path a query form opens (spec 6.5.1). `values` holds what
-  the user entered by input name. A name absent from `values` takes the
-  input's initial value; `nil` clears it. Returns `:error` when the action
-  is not a query form, its `to` cannot be filled, or a form or value breaks
-  the rules of spec 6.5.1. It does not check that the action applies to
-  `subject`: take the action from the action lists.
+  Returns the input blocks of form `id`: every input block in its subtree,
+  in block order (spec 6.5). It returns `[]` when `id` is not a form.
+  """
+  @spec form_inputs(t(), String.t()) :: [Block.t()]
+  def form_inputs(%__MODULE__{} = r, id) do
+    case Map.fetch(r.markup, id) do
+      {:ok, m} ->
+        if form?(m),
+          do: Enum.filter(r.page.blocks, &(Form.input?(&1) and under?(r, &1.id, id))),
+          else: []
+
+      :error ->
+        []
+    end
+  end
+
+  defp under?(r, item, id) do
+    case Map.get(r.parent, item, "") do
+      "" -> false
+      ^id -> true
+      p -> under?(r, p, id)
+    end
+  end
+
+  defp form_ancestor?(r, id) do
+    case Map.get(r.parent, id, "") do
+      "" -> false
+      p -> form?(r.markup[p]) or form_ancestor?(r, p)
+    end
+  end
+
+  @doc """
+  Returns the decoded inputs of form `id` with their blocks, in block
+  order, or `:error` when the form offers no form action (spec 6.5): it is
+  not a form, has no label, has a form ancestor, an input name is empty
+  or used twice, or an input's props do not decode.
+  """
+  @spec form_fields(t(), String.t()) ::
+          {:ok, [{Block.t(), Halyard.Baseline.InputV1.t()}]} | :error
+  def form_fields(%__MODULE__{} = r, id) do
+    with {:ok, m} <- Map.fetch(r.markup, id),
+         true <- form?(m) and not Markup.layout?(m) and not form_ancestor?(r, id),
+         {:ok, fields} <- decode_inputs(form_inputs(r, id)),
+         names = Enum.map(fields, &elem(&1, 1).name),
+         true <- "" not in names and length(Enum.uniq(names)) == length(names) do
+      {:ok, fields}
+    else
+      _ -> :error
+    end
+  end
+
+  defp decode_inputs(blocks) do
+    Enum.reduce_while(blocks, {:ok, []}, fn b, {:ok, acc} ->
+      case Form.decode(b) do
+        {:ok, i} -> {:cont, {:ok, [{b, i} | acc]}}
+        :error -> {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      :error -> :error
+    end
+  end
+
+  @doc """
+  Reports whether the action is a form action on markup `m`: kind `submit`
+  or `open` with markup scope on a form (spec 6.5).
+  """
+  @spec form_action?(Action.t(), Markup.t()) :: boolean()
+  def form_action?(%Action{kind: k, scope: %{level: "markup"}}, %Markup{} = m)
+      when k in ["open", "submit"],
+      do: form?(m)
+
+  def form_action?(%Action{}, %Markup{}), do: false
+
+  defp form_action_ok?(r, a, m) do
+    cond do
+      not form_action?(a, m) -> true
+      a.kind == "submit" -> form_fields(r, m.id) != :error
+      true -> match?({:ok, _, _}, query_form(r, a, m.id, ""))
+    end
+  end
+
+  # The filled `to` and the inputs of an open form action that may be
+  # offered as a query form (spec 6.5.1).
+  defp query_form(r, a, id, target) do
+    with true <- a.kind == "open" and a.scope.level == "markup",
+         {:ok, m} <- Map.fetch(r.markup, id),
+         true <- form_action?(a, m) and match_markup(r, a.scope.target, m),
+         {:ok, fields} <- form_fields(r, id),
+         {:ok, filled} <- fill(r, a, id, target),
+         false <- String.contains?(filled, "#"),
+         false <- Enum.any?(fields, fn {_, i} -> i.input == "file" end) do
+      {:ok, filled, fields}
+    else
+      _ -> :error
+    end
+  end
+
+  @doc """
+  Builds the path a query form opens (spec 6.5.1). `subject` is the form
+  id. `values` holds what the user entered by input name. A name absent
+  from `values` takes the input's initial value; `nil` clears it. A
+  `readonly` input always gives its initial value. Returns `:error` when
+  the action is not a query form on that form, its `to` cannot be filled,
+  or a form or value breaks the rules of spec 6.5 and 6.5.1.
   """
   @spec query(t(), Action.t(), String.t(), String.t(), %{optional(String.t()) => term()}) ::
           {:ok, String.t()} | :error | {:error, :required | :too_long}
   def query(%__MODULE__{} = r, %Action{} = a, subject, target, values) do
-    with true <- Query.query_form?(a),
-         {:ok, filled} <- fill(r, a, subject, target),
-         true <- Query.ok?(a, filled),
-         {:ok, pairs, missing, n} <- pairs(a.form, values, byte_size(filled)) do
+    with {:ok, filled, fields} <- query_form(r, a, subject, target),
+         {:ok, pairs, missing, n} <- pairs(fields, values, byte_size(filled)) do
       cond do
         missing -> {:error, :required}
         n > Query.max_path() -> {:error, :too_long}
@@ -387,12 +495,17 @@ defmodule Halyard.Resolver do
   # n is the length of the path so far. Pairs stop being encoded once it
   # passes the limit, so the work is bounded whatever the input size; an
   # escaped value is never shorter than the raw one.
-  defp pairs(form, values, n) do
+  defp pairs(fields, values, n) do
     max = Query.max_path()
 
-    form
-    |> Enum.reduce_while({:ok, [], false, n}, fn input, {:ok, acc, missing, n} ->
-      case Query.values(input.type, Map.get(values, input.name, input.value)) do
+    fields
+    |> Enum.reduce_while({:ok, [], false, n}, fn {_b, input}, {:ok, acc, missing, n} ->
+      value =
+        if input.readonly,
+          do: Form.initial(input),
+          else: Map.get(values, input.name, Form.initial(input))
+
+      case Query.values(input.input, value) do
         {:ok, vs} ->
           {acc, n} =
             Enum.reduce(vs, {acc, n}, fn v, {acc, n} ->
@@ -440,15 +553,13 @@ defmodule Halyard.Resolver do
   def escape(s), do: URI.encode(s, &URI.char_unreserved?/1)
 
   @doc """
-  Returns the subject block's version tokens for the fields the action
-  touches, or nil. Only an action of kind `submit` touches fields.
+  Returns the subject's version tokens for the fields the action touches,
+  or nil. The subject is a block, or the form of a form action (spec 6.5). Only an action of kind `submit` touches fields.
   """
   @spec preconditions(t(), Action.t(), String.t()) :: %{optional(String.t()) => String.t()} | nil
   def preconditions(%__MODULE__{} = r, %Action{kind: "submit", touches: touches}, subject) do
-    case Map.fetch(r.blocks, subject) do
-      {:ok, b} when touches != [] -> Map.take(b.v, touches)
-      _ -> nil
-    end
+    item = Map.get(r.blocks, subject) || Map.get(r.markup, subject)
+    if item != nil and touches != [], do: Map.take(item.v, touches)
   end
 
   def preconditions(%__MODULE__{}, %Action{}, _subject), do: nil

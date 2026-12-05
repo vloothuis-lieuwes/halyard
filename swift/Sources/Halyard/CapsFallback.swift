@@ -13,16 +13,17 @@ public func navFallbackPage(_ p: Page) -> Page {
 /// p as a server sends it for caps: without `nav@1` the nav fallback (10.1);
 /// region entries whose type is not in caps removed, an emptied list stays empty (10.2.2); without `many@1` no `many`, so bulk
 /// actions stay single-block actions (6.8); without `upload@1` no actions
-/// with a `file` input (6.5.2).
+/// on a form with a `file` input (6.5.2).
 public func capsFallbackPage(_ p: Page, _ caps: [String]) -> Page {
     var out = has(caps, navCap) ? p : navFallbackPage(p)
     out.regions = out.regions.map { $0.filter { has(caps, $0.type) } }
     let many = has(caps, manyCap)
     let upload = has(caps, uploadCap)
+    let r = upload ? nil : try? Resolver(p)
     if let actions = out.actions, (!many && actions.contains { $0.many != nil })
-        || (!upload && actions.contains { a in (a.form ?? []).contains { $0.type == "file" } }) {
+        || (r.map { r in actions.contains { r.targetsFileForm($0) } } ?? false) {
         out.actions = actions.compactMap { a in
-            if !upload && (a.form ?? []).contains(where: { $0.type == "file" }) { return nil }
+            if r?.targetsFileForm(a) == true { return nil }
             var a = a
             if !many { a.many = nil }
             return a

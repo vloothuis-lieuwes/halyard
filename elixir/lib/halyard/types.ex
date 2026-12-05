@@ -50,6 +50,7 @@ defmodule Halyard.Markup do
       end: {"end", :string, :omitempty},
       at: {"at", :string, :omitempty},
       props: {"props", :props, :omitempty},
+      v: {"v", {:map, :string}, :omitempty},
       decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
     ]
 
@@ -63,6 +64,7 @@ defmodule Halyard.Markup do
           end: String.t(),
           at: String.t(),
           props: map(),
+          v: %{optional(String.t()) => String.t()},
           decor: [Halyard.Decoration.t()]
         }
 
@@ -135,55 +137,6 @@ defmodule Halyard.Scope do
         }
 end
 
-defmodule Halyard.Choice do
-  @moduledoc "One option of a choice input."
-  use Halyard.Wire,
-    fields: [value: {"value", :string, :always}, label: {"label", :string, :always}]
-
-  @type t :: %__MODULE__{value: String.t(), label: String.t()}
-end
-
-defmodule Halyard.Input do
-  @moduledoc "One form input (spec 6.5)."
-  use Halyard.Wire,
-    fields: [
-      name: {"name", :string, :always},
-      label: {"label", :string, :always},
-      type: {"type", :string, :always},
-      required: {"required", :bool, :omitempty},
-      value: {"value", :any, :omitempty},
-      choices: {"choices", {:list, {:value, Halyard.Choice}}, :omitempty},
-      # Hints (spec 6.5). Advisory only: the server checks every value itself.
-      min: {"min", :number, :omitempty},
-      max: {"max", :number, :omitempty},
-      step: {"step", :number, :omitempty},
-      min_length: {"minLength", :int, :omitempty},
-      max_length: {"maxLength", :int, :omitempty},
-      pattern: {"pattern", :string, :omitempty},
-      # Core 2.1 (spec 6.5.2): the source page of a relation input, and the
-      # kind of text of a longtext input.
-      source: {"source", :string, :omitempty},
-      format: {"format", :string, :omitempty}
-    ]
-
-  @type t :: %__MODULE__{
-          name: String.t(),
-          label: String.t(),
-          type: String.t(),
-          required: boolean(),
-          value: term(),
-          choices: [Halyard.Choice.t()],
-          min: number() | nil,
-          max: number() | nil,
-          step: number() | nil,
-          min_length: non_neg_integer(),
-          max_length: non_neg_integer(),
-          pattern: String.t(),
-          source: String.t(),
-          format: String.t()
-        }
-end
-
 defmodule Halyard.Action do
   @moduledoc """
   Something the user may do (spec 6.1). `kind` says what it does: a core
@@ -204,8 +157,6 @@ defmodule Halyard.Action do
       weight: {"weight", :string, :omitempty},
       scope: {"scope", {:value, Halyard.Scope}, :always},
       key: {"key", :string, :omitempty},
-      form: {"form", {:list, {:value, Halyard.Input}}, :omitempty},
-      submit_label: {"submitLabel", :string, :omitempty},
       confirm: {"confirm", :string, :omitempty},
       touches: {"touches", {:list, :string}, :omitempty},
       optimistic: {"optimistic", :string, :omitempty},
@@ -227,8 +178,6 @@ defmodule Halyard.Action do
           weight: String.t(),
           scope: Halyard.Scope.t(),
           key: String.t(),
-          form: [Halyard.Input.t()],
-          submit_label: String.t(),
           confirm: String.t(),
           touches: [String.t()],
           optimistic: String.t(),
@@ -516,6 +465,20 @@ defmodule Halyard.Outcome do
           notice: String.t(),
           topics: [String.t()]
         }
+
+  @doc """
+  Returns a refused outcome that asks the user for input (spec 7.2): one
+  problem of code `needs_input` and `to`, the path of a page with a form.
+  The client opens `to` with intent `task`. Nothing was stored.
+  """
+  @spec needs_input(String.t(), String.t()) :: t()
+  def needs_input(to, detail \\ "More input is needed."),
+    do: %__MODULE__{
+      outcome: "refused",
+      refused: [%Halyard.Problem{code: "needs_input", detail: detail}],
+      to: to,
+      intent: "task"
+    }
 end
 
 defmodule Halyard.NavItem do

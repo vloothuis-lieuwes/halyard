@@ -4,7 +4,19 @@ defmodule Halyard.Core21Test do
   import Plug.Test
   import Plug.Conn
 
-  alias Halyard.{Action, Block, Class, Input, Outcome, Page, Region, Scope, Server, Shell, Submit}
+  alias Halyard.{
+    Action,
+    Block,
+    Class,
+    Markup,
+    Outcome,
+    Page,
+    Region,
+    Scope,
+    Server,
+    Shell,
+    Submit
+  }
 
   defmodule Provider do
     @behaviour Halyard.Provider
@@ -39,6 +51,7 @@ defmodule Halyard.Core21Test do
 
   def list do
     block = %Scope{level: "block"}
+    file = %{"name" => "f", "input" => "file"}
 
     %Page{
       halyard: "2.1",
@@ -46,16 +59,19 @@ defmodule Halyard.Core21Test do
       title: "List",
       position: "1",
       regions: [%Region{id: "info", type: "ui.flyout@1", path: "/s/x/_side"}],
-      blocks: [%Block{id: "A", type: "halyard.entry@1", class: "c"}],
-      classes: %{"c" => %Class{actions: ["close", "attach"]}},
+      blocks: [
+        %Block{id: "A", type: "halyard.entry@1", class: "c"},
+        %Block{id: "F", type: "halyard.input@1", label: "File", props: file}
+      ],
+      markup: [%Markup{id: "f", kind: "halyard.form@1", label: "Attach", start: "F", end: "F"}],
+      classes: %{"c" => %Class{actions: ["close"]}},
       actions: [
         %Action{id: "close", label: "Close", scope: block, kind: "submit", many: true},
         %Action{
           id: "attach",
           label: "Attach",
-          scope: block,
-          kind: "submit",
-          form: [%Input{name: "f", label: "File", type: "file"}]
+          scope: %Scope{level: "markup", target: "f"},
+          kind: "submit"
         }
       ]
     }
@@ -166,14 +182,16 @@ defmodule Halyard.Core21Test do
       list()
       | actions: [
           %Action{id: "x", label: "X", scope: scope, kind: "submit", many: true},
-          %Action{
-            id: "r",
-            label: "R",
-            scope: scope,
-            kind: "submit",
-            form: [%Input{name: "p", label: "P", type: "relation", source: "/p?q=1"}]
+          %Action{id: "r", label: "R", scope: scope, kind: "submit"}
+        ],
+        blocks: [
+          %Block{
+            id: "P",
+            type: "halyard.input@1",
+            props: %{"name" => "p", "input" => "relation", "source" => "/p?q=1"}
           }
-        ]
+        ],
+        markup: []
     }
 
     got = Enum.join(Server.check_page(Halyard.Catalog.baseline(), %Halyard.Caps{}, p), "\n")

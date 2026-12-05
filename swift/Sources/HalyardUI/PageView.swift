@@ -63,9 +63,6 @@ public struct PageView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if context.region == nil, session.gone == nil { FilterBar() }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
             if session.stale, session.held != nil {
                 HStack {
                     Label("Not up to date", systemImage: "exclamationmark.triangle")
@@ -112,7 +109,6 @@ public struct PageView: View {
         .onChange(of: session.gone) {
             if let gone = session.gone { onGone(gone) }
         }
-        .sheet(item: $context.form) { FormSheet(request: $0) }
         .confirmationDialog(
             Text(verbatim: context.targets?.action.label ?? ""),
             isPresented: Binding(get: { context.targets != nil }, set: { if !$0 { context.targets = nil } }),
@@ -171,13 +167,13 @@ private struct TaskKey: Hashable {
 }
 
 /// The page actions in the toolbar: `main` actions as buttons, the rest in a
-/// menu. Query forms are in the filter bar. Bulk actions add a select button.
+/// menu. Bulk actions add a select button.
 struct PageToolbar: ToolbarContent {
     @Environment(PageContext.self) private var context
 
     var body: some ToolbarContent {
         let session = context.session
-        let actions = context.pageActions.filter { !isQueryForm($0) }
+        let actions = context.pageActions
         ToolbarItemGroup(placement: .primaryAction) {
             StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
@@ -206,96 +202,6 @@ struct PageToolbar: ToolbarContent {
     private func shortcut(_ a: Action) -> KeyboardShortcut? {
         guard let k = a.key, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
         return KeyboardShortcut(KeyEquivalent(c), modifiers: .command)
-    }
-}
-
-/// The page's query forms as a bar of inputs under the title (spec 6.5.1).
-/// Changing a value opens the form's path at once.
-struct FilterBar: View {
-    @Environment(PageContext.self) private var context
-
-    var body: some View {
-        let forms = context.pageActions.filter { isQueryForm($0) && !($0.form ?? []).contains { $0.type == "file" } }
-        if !forms.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(forms) { form in QueryForm(action: form) }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-            }
-            .background(.bar)
-        }
-    }
-}
-
-/// One query form drawn inline: a search field, menus for choices, toggles.
-struct QueryForm: View {
-    let action: Action
-    @Environment(PageContext.self) private var context
-    @State private var text: [String: String] = [:]
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(Array((action.form ?? []).enumerated()), id: \.offset) { _, input in
-                field(input)
-            }
-        }
-    }
-
-    private func go(_ name: String, _ value: JSONValue?) {
-        context.openQuery(action, Performance(values: [name: value ?? .null]))
-    }
-
-    @ViewBuilder
-    private func field(_ input: Input) -> some View {
-        switch input.type {
-        case "choice":
-            let current = input.value?.stringValue ?? ""
-            Menu {
-                if input.required != true {
-                    Button { go(input.name, .null) } label: { Text("Any") }
-                }
-                ForEach(Array((input.choices ?? []).enumerated()), id: \.offset) { _, c in
-                    Button { go(input.name, .string(c.value)) } label: {
-                        if c.value == current { Label { Text(verbatim: c.label) } icon: { Image(systemName: "checkmark") } }
-                        else { Text(verbatim: c.label) }
-                    }
-                }
-            } label: {
-                let chosen = input.choices?.first { $0.value == current }?.label
-                Text(verbatim: "\(input.label): \(chosen ?? (input.required == true ? "Choose" : "Any"))")
-            }
-            .fixedSize()
-        case "multichoice":
-            let current = (input.value?.arrayValue ?? []).compactMap(\.stringValue)
-            Menu {
-                ForEach(Array((input.choices ?? []).enumerated()), id: \.offset) { _, c in
-                    Button {
-                        var next = current.filter { $0 != c.value }
-                        if !current.contains(c.value) { next.append(c.value) }
-                        go(input.name, .array(next.map(JSONValue.string)))
-                    } label: {
-                        if current.contains(c.value) { Label { Text(verbatim: c.label) } icon: { Image(systemName: "checkmark") } }
-                        else { Text(verbatim: c.label) }
-                    }
-                }
-            } label: {
-                Text(verbatim: current.isEmpty ? input.label : "\(input.label) (\(current.count))")
-            }
-            .fixedSize()
-        case "boolean":
-            Toggle(isOn: Binding(get: { input.value?.boolValue ?? false }, set: { go(input.name, .bool($0)) })) {
-                Text(verbatim: input.label)
-            }
-            .fixedSize()
-        default:
-            TextField(text: Binding(get: { text[input.name] ?? input.value?.stringValue ?? "" }, set: { text[input.name] = $0 }),
-                prompt: Text(verbatim: input.label)) { Text(verbatim: input.label) }
-                .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 160, maxWidth: 280)
-                .onSubmit { go(input.name, .string(text[input.name] ?? "")) }
-        }
     }
 }
 
@@ -370,6 +276,7 @@ struct ListLayout: View {
                     } else if let node = root.children.first(where: { $0.markup?.id == m.id }) {
                         Section {
                             Nodes(nodes: node.children, depth: 0)
+                            FormActions(form: m.id)
                         } header: {
                             MarkupHeader(markup: m).id(m.id)
                         }
@@ -434,6 +341,7 @@ struct Nodes: View {
             } else if let m = n.markup {
                 MarkupHeader(markup: m).padding(.leading, CGFloat(depth) * 16).id(m.id)
                 Nodes(nodes: n.children, depth: depth + 1)
+                FormActions(form: m.id).padding(.leading, CGFloat(depth + 1) * 16)
             }
         }
     }
@@ -446,7 +354,9 @@ struct MarkupHeader: View {
 
     var body: some View {
         let r = context.renderers
-        let actions = context.markupActions(markup.id)
+        // Form actions are drawn after the form's last block, not here (spec 6.5).
+        let form = Set(context.formActions(markup.id).map(\.id))
+        let actions = context.markupActions(markup.id).filter { !form.contains($0.id) }
         HStack {
             Group {
                 if let custom = r.markup[markup.kind], let v = custom(markup, context) {
@@ -462,6 +372,33 @@ struct MarkupHeader: View {
             if !actions.isEmpty { ActionMenu(actions: actions, subject: markup.id) }
         }
         .modifier(Decorated(markup: markup))
+    }
+}
+
+/// The actions of a form, after its last block, in action order (spec 6.5).
+struct FormActions: View {
+    let form: ID
+    @Environment(PageContext.self) private var context
+
+    var body: some View {
+        let actions = context.formActions(form)
+        if !actions.isEmpty {
+            HStack {
+                ForEach(actions) { a in
+                    if a.weight == "main" {
+                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a, subject: form) } label: {
+                            Text(verbatim: a.label)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a, subject: form) } label: {
+                            Text(verbatim: a.label)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
     }
 }
 

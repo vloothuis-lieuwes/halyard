@@ -25,12 +25,12 @@ The lens does not present its own cover. A spike (iPhone 18 Pro Simulator)
 showed that a form then stays hidden until the cover is closed. Instead the
 runtime would hide its own navigation around the page, so the page view keeps
 its forms, confirmations and alerts. Tried in Swift (iPhone 18 Pro Simulator): with only the navigation bar
-hidden, the block menu and the form sheet work and exit restores the bar. The
+hidden, the block menu and the form sheet (since removed: forms are now blocks) worked and exit restores the bar. The
 spike's server refuses the submit, and the lens showed nothing: a deck lens
 must draw `problems` itself (core 7.3). The status bar stayed visible. Not
 tried: alerts, confirmations, iPad's sidebar, and Lit.
 
-Open: whether a form may be drawn on the step itself instead of in a sheet.
+Forms are now part of the page (core 6.5), so a step can draw one.
 Query forms (core 6.5.1) are a candidate for "type and the page reacts"; not
 checked for this use.
 

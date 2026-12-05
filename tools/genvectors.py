@@ -376,8 +376,8 @@ def kind_vectors():
         c("kinds: drop targets of an open drop", "drop_targets", ["lane:x"], id="A", action="drop-open"),
         c("kinds: no drop targets without a class", "drop_targets", [], id="N", action="drop-open"),
         c("kinds: no drop targets for a vocabulary kind", "drop_targets", [], id="A", action="drop-local"),
-        c("kinds: field actions of kind open and vocabulary kinds need no class", "field_actions",
-          ["field-open", "field-local"], id="N", field="due"),
+        c("kinds: field actions of every kind need the field in edit", "field_actions",
+          [], id="N", field="due"),
     ]
 
 

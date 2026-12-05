@@ -84,6 +84,8 @@ public struct Markup: Codable, Equatable, Sendable, Identifiable {
     public var end: ID?
     public var at: ID?
     public var props: Props?
+    /// Version tokens per field, for the preconditions of a form (spec 6.5).
+    public var v: [ID: String]?
     public var decor: [Decoration]?
 
     public init(id: ID, kind: String, label: String? = nil) {
@@ -137,9 +139,6 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var weight: String?
     public var scope: Scope
     public var key: String?
-    public var form: [Input]?
-    /// Kinds `open` and `submit`: form confirmation label; absent or empty uses `label`.
-    public var submitLabel: String?
     /// Kind submit: a question asked before sending (spec 6.1.5).
     public var confirm: String?
     public var touches: [ID]?
@@ -191,39 +190,6 @@ public struct PrefetchLevel: RawRepresentable, Codable, Hashable, Sendable {
     }
 
     var rank: Int { self == .visible ? 2 : self == .intent ? 1 : 0 }
-}
-
-/// One form input (spec 6.5).
-public struct Input: Codable, Equatable, Sendable {
-    public var name: String
-    public var label: String
-    public var type: String
-    public var required: Bool?
-    public var value: JSONValue?
-    public var choices: [Choice]?
-    /// Hints (spec 6.5). Advisory only: the server checks every value.
-    public var min: Double?
-    public var max: Double?
-    public var step: Double?
-    public var minLength: Int?
-    public var maxLength: Int?
-    /// An I-Regexp (RFC 9485). Never a security check.
-    public var pattern: String?
-    /// For `relation`: the path of the page that lists the choices (spec 6.5.2).
-    public var source: String?
-    /// For `longtext`: the kind of text, such as `markdown` (spec 6.5.2).
-    public var format: String?
-
-    public init(name: String, label: String, type: String, required: Bool? = nil, value: JSONValue? = nil,
-        choices: [Choice]? = nil)
-    {
-        self.name = name
-        self.label = label
-        self.type = type
-        self.required = required
-        self.value = value
-        self.choices = choices
-    }
 }
 
 /// One option of a choice input.

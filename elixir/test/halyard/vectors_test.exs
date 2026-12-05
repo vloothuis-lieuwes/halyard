@@ -73,6 +73,9 @@ defmodule Halyard.VectorsTest do
     Enum.map(acts, & &1.id)
   end
 
+  defp run(%{"op" => "form_inputs"} = c),
+    do: resolver(c) |> Resolver.form_inputs(c["id"]) |> Enum.map(& &1.id)
+
   defp run(%{"op" => "prefetch_paths"} = c) do
     shell =
       if c["shell"] do
