@@ -1,6 +1,8 @@
 # Client-side logic
 
-Status: discussion note. Not a proposal. No spec or code changes.
+Status: decided 2026-12-05. Halyard keeps only the condition tree of
+`conditional-inputs.md` (option C). No expression language or data model.
+Option D waits for a real need.
 
 ## Question
 
