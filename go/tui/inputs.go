@@ -52,7 +52,7 @@ func (m *model) relationDone(msg relationMsg) {
 	msg.fd.err = ""
 	msg.fd.rel, msg.fd.relCur = msg.choices, 0
 	if len(msg.choices) == 0 {
-		msg.fd.err = "No matches."
+		msg.fd.err = T("No matches.")
 	}
 }
 
@@ -70,10 +70,10 @@ type uploadedMsg struct {
 // the inputs are in, if any.
 func (m *model) uploadAll(f *form, fields []*field, files map[string]string, values map[string]any, done func(*model, map[string]any) tea.Cmd) tea.Cmd {
 	if m.xfer == nil {
-		m.setError("This app cannot upload files.")
+		m.setError(T("This app cannot upload files."))
 		return nil
 	}
-	m.setInfo("Uploading…")
+	m.setInfo(T("Uploading…"))
 	return func() tea.Msg {
 		out := make(map[string]any, len(values))
 		for k, v := range values {

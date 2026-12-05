@@ -109,7 +109,7 @@ func (pv *pageView) enterAction(form string) *halyard.Action {
 func (m *model) editInput(pv *pageView, id string) tea.Cmd {
 	form := pv.inputForm[id]
 	if form == "" {
-		m.setInfo("This input is read-only.")
+		m.setInfo(T("This input is read-only."))
 		return nil
 	}
 	fields := pv.formFields(form)
@@ -168,11 +168,11 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 		to, err := pv.raw.Query(raw, form, typed)
 		switch {
 		case errors.Is(err, halyard.ErrTooLong):
-			m.setError("The input is too long.")
+			m.setError(T("The input is too long."))
 		case errors.Is(err, halyard.ErrRequired):
-			m.setError("Fill in the required inputs.")
+			m.setError(T("Fill in the required inputs."))
 		case err != nil:
-			m.setError("This search cannot be opened.")
+			m.setError(T("This search cannot be opened."))
 		case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
 			// A query on its own page replaces the screen in place (spec 6.5.1).
 			m.open(to, true)
@@ -185,10 +185,10 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 		values, err := pv.raw.FormValues(form, typed)
 		switch {
 		case errors.Is(err, halyard.ErrRequired):
-			m.setError("Fill in the required inputs.")
+			m.setError(T("Fill in the required inputs."))
 			return nil
 		case err != nil:
-			m.setError("This form cannot be sent.")
+			m.setError(T("This form cannot be sent."))
 			return nil
 		}
 		send := func(m *model, values map[string]any) tea.Cmd {

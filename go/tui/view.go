@@ -69,11 +69,17 @@ func Card(b *halyard.Block, width int, selected bool, rows ...Row) string {
 		case r.fields != nil:
 			for i, f := range r.fields {
 				if i == maxFields {
-					lines = append(lines, "  "+Styles.Dim.Render(fmt.Sprintf("and %d more", len(r.fields)-i)))
+					lines = append(lines, "  "+Styles.Dim.Render(fmt.Sprintf(T("and %d more"), len(r.fields)-i)))
 					break
 				}
 				if f.Value != "" {
-					lines = append(lines, "  "+Styles.Dim.Render(clip(f.Label, maxText)+": ")+clip(f.Value, maxText))
+					v := f.Value
+					if f.Kind == baseline.FieldKindInstant {
+						if s, ok := formatInstant(f.Raw); ok {
+							v = s
+						}
+					}
+					lines = append(lines, "  "+Styles.Dim.Render(clip(f.Label, maxText)+": ")+clip(v, maxText))
 				}
 			}
 		case r.text != "":
@@ -96,9 +102,9 @@ func Value(v any) string {
 		return x
 	case bool:
 		if x {
-			return "yes"
+			return T("yes")
 		}
-		return "no"
+		return T("no")
 	case int64:
 		return strconv.FormatInt(x, 10)
 	case float64:

@@ -59,9 +59,9 @@ func (m *model) render() string {
 	pv := m.top()
 	switch {
 	case m.help:
-		body = strings.Replace(helpText, "\n\nAny key", m.navKeysHelp()+"\n\nAny key", 1)
+		body = T(helpText) + m.navKeysHelp() + "\n\n" + T("Any key closes this help.")
 	case pv == nil:
-		body = Styles.Dim.Render("Loading…")
+		body = Styles.Dim.Render(T("Loading…"))
 	default:
 		body = m.renderPage(pv, mainW, pageH)
 	}
@@ -212,7 +212,7 @@ func (m *model) filterLine(width int) string {
 	if len(pairs) > 0 {
 		line += Styles.Dim.Render("  ") + strings.Join(pairs, "  ")
 	} else {
-		line += Styles.Dim.Render("  (none)")
+		line += Styles.Dim.Render(T("  (none)"))
 	}
 	return lipgloss.NewStyle().MaxWidth(width).Render(line)
 }
@@ -231,18 +231,18 @@ func (m *model) footer() string {
 	if pv != nil {
 		switch {
 		case pv.snap.Gone != nil:
-			state = Styles.Problem.Render("● gone")
+			state = Styles.Problem.Render(T("● gone"))
 		case pv.snap.Stream == session.Live:
-			state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render("● live")
+			state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render(T("● live"))
 		case pv.snap.Stream == session.Static:
-			state = Styles.Dim.Render("● static")
+			state = Styles.Dim.Render(T("● static"))
 		case pv.snap.Stream == session.Reconnecting:
-			state = Styles.Warning.Render("● reconnecting")
+			state = Styles.Warning.Render(T("● reconnecting"))
 		default:
-			state = Styles.Dim.Render("● connecting")
+			state = Styles.Dim.Render(T("● connecting"))
 		}
 		if pv.snap.Pending > 0 {
-			state += Styles.Dim.Render(fmt.Sprintf(" · %d pending", pv.snap.Pending))
+			state += Styles.Dim.Render(fmt.Sprintf(T(" · %d pending"), pv.snap.Pending))
 		}
 	}
 	status := m.status
@@ -256,26 +256,26 @@ func (m *model) footer() string {
 	var hints string
 	switch {
 	case focused != nil && len(focused.marked) > 0:
-		hints = fmt.Sprintf("%d selected · space mark · a bulk actions · esc clear", len(focused.marked))
+		hints = fmt.Sprintf(T("%d selected · space mark · a bulk actions · esc clear"), len(focused.marked))
 	case m.focus == focusNav:
-		hints = "enter open · tab page · ? help · q quit"
+		hints = T("enter open · tab page · ? help · q quit")
 	default:
-		hints = "enter open · a actions · e edit · p page"
+		hints = T("enter open · a actions · e edit · p page")
 		if focused != nil && focused.hasBulk() {
-			hints += " · space select"
+			hints += T(" · space select")
 		}
 		if focused != nil && focused.queryAction() != nil {
-			hints += " · / filter"
+			hints += T(" · / filter")
 		}
 		switch rg := m.focusedRegion(); {
 		case rg != nil && len(rg.paths) > 0:
-			hints += " · esc close"
+			hints += T(" · esc close")
 		case rg != nil:
-			hints += " · esc main"
+			hints += T(" · esc main")
 		default:
-			hints += " · esc back"
+			hints += T(" · esc back")
 		}
-		hints += " · tab pane · ? help · q quit"
+		hints += T(" · tab pane · ? help · q quit")
 	}
 	return lipgloss.NewStyle().MaxWidth(m.width).Render(state + status + Styles.Dim.Render("  "+hints))
 }
@@ -314,5 +314,5 @@ func (m *model) navKeysHelp() string {
 	if b.Len() == 0 {
 		return ""
 	}
-	return "\n\nGo to" + b.String()
+	return T("\n\nGo to") + b.String()
 }

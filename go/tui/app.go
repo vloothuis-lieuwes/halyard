@@ -189,7 +189,7 @@ func (m *model) top() *pageView {
 // A path that is not valid (spec 10.1) is not opened.
 func (m *model) open(path string, replace bool) {
 	if !halyard.ValidPath(path) {
-		m.setError("The server sent a path the app cannot open.")
+		m.setError(T("The server sent a path the app cannot open."))
 		return
 	}
 	pv := m.newPageView(path, "")
@@ -295,12 +295,12 @@ func (m *model) refresh(pv *pageView) {
 	p := cleanPage(pv.snap.Page)
 	res, err := halyard.NewResolver(p)
 	if err != nil {
-		m.setError("The server sent a page that is not valid.")
+		m.setError(T("The server sent a page that is not valid."))
 		return
 	}
 	raw, err := halyard.NewResolver(pv.snap.Page)
 	if err != nil {
-		m.setError("The server sent a page that is not valid.")
+		m.setError(T("The server sent a page that is not valid."))
 		return
 	}
 	pv.page, pv.res, pv.raw = p, res, raw
@@ -386,7 +386,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case shellMsg:
 		if msg.err != nil {
-			m.setError("Could not load the shell: " + errText(msg.err))
+			m.setError(T("Could not load the shell: ") + errText(msg.err))
 			return m, nil
 		}
 		s := *msg.shell
@@ -396,6 +396,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			s.Nav[i].Label, s.Nav[i].Group = Line(s.Nav[i].Label), Line(s.Nav[i].Group)
 		}
 		m.shell = &s
+		setLocale(s.Lang, s.TimeZone)
 		home := s.Home
 		if home == "" && len(s.Nav) > 0 {
 			home = s.Nav[0].Path
@@ -430,7 +431,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.submitted(msg)
 	case watchFailedMsg:
 		if msg.pv == m.top() || m.regionOf(msg.pv) != nil {
-			m.setError("This page stopped updating after an internal error. Press r to reload.")
+			m.setError(T("This page stopped updating after an internal error. Press r to reload."))
 		}
 		return m, nil
 	case openMenuMsg:
@@ -571,7 +572,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			m.move(pv, 0)
 		}
 	case "r":
-		m.setInfo("Reloading…")
+		m.setInfo(T("Reloading…"))
 		return func() tea.Msg {
 			if err := pv.sess.Load(m.ctx); err != nil {
 				return submittedMsg{pv: pv, err: err}
@@ -764,7 +765,7 @@ func (m *model) actionMenu(pv *pageView) {
 		return
 	}
 	if r.action != nil {
-		m.setInfo("Press enter to run " + r.action.Label + ".")
+		m.setInfo(fmt.Sprintf(T("Press enter to run %s."), r.action.Label))
 		return
 	}
 	items := m.grouped(pv, pv.actionsOf(r), r.id())
@@ -778,7 +779,7 @@ func (m *model) actionMenu(pv *pageView) {
 		name = r.markup.Name()
 	}
 	if len(items) == 0 {
-		m.setInfo("No actions on " + name + ".")
+		m.setInfo(fmt.Sprintf(T("No actions on %s."), name))
 		return
 	}
 	m.menu = &menu{title: name, items: items}
@@ -790,7 +791,7 @@ func (m *model) pageMenu(pv *pageView) {
 	}
 	items := m.grouped(pv, pv.res.PageActions(), pv.page.Subject)
 	if len(items) == 0 {
-		m.setInfo("This page has no actions.")
+		m.setInfo(T("This page has no actions."))
 		return
 	}
 	m.menu = &menu{title: pv.page.Title, items: items}
@@ -822,10 +823,10 @@ func (m *model) fieldMenu(pv *pageView) {
 	}
 	items := m.fieldItems(pv, r.block)
 	if len(items) == 0 {
-		m.setInfo("No fields to edit on " + r.block.Name() + ".")
+		m.setInfo(fmt.Sprintf(T("No fields to edit on %s."), r.block.Name()))
 		return
 	}
-	m.menu = &menu{title: "Edit " + r.block.Name(), items: items}
+	m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
 }
 
 // fieldValue returns the label and value of field key in the block's
@@ -875,7 +876,7 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 			}})
 		}
 		if len(items) == 0 {
-			m.setInfo("Nowhere to move it.")
+			m.setInfo(T("Nowhere to move it."))
 			return nil
 		}
 		// Opened after the current menu closes.
@@ -923,7 +924,7 @@ func (m *model) confirmFirst(a *halyard.Action, question string, do func(*model)
 		return do(m)
 	}
 	mn := &menu{title: question, items: []menuItem{
-		{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
+		{label: T("Cancel"), run: func(*model) tea.Cmd { return nil }},
 		{label: a.Label, decline: isDanger(a), run: do},
 	}}
 	return func() tea.Msg { return openMenuMsg{mn} }
@@ -989,7 +990,7 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		if cmd, ok := m.needsInput(msg, rg); ok {
 			return cmd
 		}
-		m.setError("Refused." + bulkProblem(msg))
+		m.setError(T("Refused.") + bulkProblem(msg))
 		return nil
 	}
 	if msg.form != "" {
@@ -1032,40 +1033,40 @@ func errText(err error) string {
 		if pe.Problem.Detail != "" {
 			return Line(clip(pe.Problem.Detail, maxText))
 		}
-		return fmt.Sprintf("The server answered %d %s.", pe.Status, Line(clip(pe.Problem.Code, 64)))
+		return fmt.Sprintf(T("The server answered %d %s."), pe.Status, Line(clip(pe.Problem.Code, 64)))
 	}
 	var ue *url.Error
 	if errors.As(err, &ue) {
-		return "Cannot reach the server."
+		return T("Cannot reach the server.")
 	}
 	switch {
 	case errors.Is(err, session.ErrGone):
-		return "This page is gone."
+		return T("This page is gone.")
 	case errors.Is(err, session.ErrQueueFull):
-		return "Too many changes are waiting. Try again shortly."
+		return T("Too many changes are waiting. Try again shortly.")
 	}
 	if d, ok := errors.AsType[*session.Dropped](err); ok {
 		switch d.Reason {
 		case session.DropRefused:
-			return "Not sent: an earlier change to the same item was refused."
+			return T("Not sent: an earlier change to the same item was refused.")
 		case session.DropUnknown:
-			return "Not sent: an earlier change has an unknown result."
+			return T("Not sent: an earlier change has an unknown result.")
 		case session.DropGone:
-			return "Not sent: the page is gone."
+			return T("Not sent: the page is gone.")
 		case session.DropCancelled:
-			return "Cancelled."
+			return T("Cancelled.")
 		}
-		return "Not sent."
+		return T("Not sent.")
 	}
 	if _, ok := errors.AsType[*session.Unknown](err); ok {
-		return "No answer from the server: the change may or may not be saved. The page is reloaded."
+		return T("No answer from the server: the change may or may not be saved. The page is reloaded.")
 	}
 	switch {
 	case errors.Is(err, context.Canceled):
 		return ""
 	}
 	// Other errors are internal: show a fixed text, never err.Error().
-	return "The request failed."
+	return T("The request failed.")
 }
 
 // View draws the app.
@@ -1110,17 +1111,17 @@ func (m *model) renderNav() string {
 func (m *model) renderPage(pv *pageView, width, height int) string {
 	if pv.snap.Gone != nil {
 		g := pv.snap.Gone
-		msg := "This page is no longer available."
+		msg := T("This page is no longer available.")
 		if g.Detail != "" {
 			msg = Clean(clip(g.Detail, maxText))
 		}
-		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(clip(g.Code, 64))+") · esc to go back")
+		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(clip(g.Code, 64))+") · "+T("esc to go back"))
 	}
 	if pv.page == nil {
 		if pv.snap.Err != nil {
 			return Styles.Problem.Render(errText(pv.snap.Err))
 		}
-		return Styles.Dim.Render("Loading…")
+		return Styles.Dim.Render(T("Loading…"))
 	}
 	problems := m.renderProblems(pv, width)
 	listH := height
@@ -1135,7 +1136,7 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 		return out
 	}
 	if len(pv.rows) == 0 {
-		return Styles.Dim.Render("Nothing here yet. p for page actions.")
+		return Styles.Dim.Render(T("Nothing here yet. p for page actions."))
 	}
 	sel := min(max(pv.sel, 0), len(pv.rows)-1)
 	if sel < pv.top {
@@ -1281,7 +1282,7 @@ func (m *model) renderProblems(pv *pageView, width int) string {
 	nProblems := len(pv.snap.Problems)
 	for i, p := range ps {
 		if i == most {
-			lines = append(lines, Styles.Dim.Render(fmt.Sprintf("and %d more", len(ps)-most)))
+			lines = append(lines, Styles.Dim.Render(fmt.Sprintf(T("and %d more"), len(ps)-most)))
 			break
 		}
 		text := name(p.Subject) + clip(problemText(p), maxText)
@@ -1323,9 +1324,7 @@ const helpText = `Keys
   q            quit
 
 An action's own key runs it on the selection. g then a
-navigation key opens that entry.
-
-Any key closes this help.`
+navigation key opens that entry.`
 
 var _ tea.Model = (*model)(nil)
 
@@ -1335,14 +1334,14 @@ func (m *model) leftSubmit(msg submittedMsg) {
 	switch {
 	case msg.err != nil:
 		if pe, ok := errors.AsType[*client.ProblemError](msg.err); ok && halyard.StreamStatus(pe.Status) == halyard.StreamGone {
-			m.setError("A change on a page you left was not saved: the page is gone.")
+			m.setError(T("A change on a page you left was not saved: the page is gone."))
 		} else if _, ok := errors.AsType[*session.Unknown](msg.err); ok {
-			m.setError("A change on a page you left got no answer: it may or may not be saved.")
+			m.setError(T("A change on a page you left got no answer: it may or may not be saved."))
 		} else {
-			m.setError("A change on a page you left was not sent.")
+			m.setError(T("A change on a page you left was not sent."))
 		}
 	case msg.out != nil && msg.out.Outcome != halyard.Stored:
-		text := "A change on a page you left was refused."
+		text := T("A change on a page you left was refused.")
 		// Only a problem with a code is shown, as on an open page.
 		if i := slices.IndexFunc(msg.out.Refused, func(p halyard.Problem) bool { return p.Code != "" }); i >= 0 {
 			text += " " + Line(clip(problemText(cleanProblems(msg.out.Refused[i : i+1])[0]), 512))
