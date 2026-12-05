@@ -126,3 +126,27 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(c.error != nil)
     #expect(await client.submits.isEmpty)
 }
+
+@MainActor @Test func aLensDropsTheSelectionOnAZone() async throws {
+    var page = board()
+    var b = Block(id: "B", type: "halyard.entry@1", label: "Beta")
+    b.class = "d"
+    page.blocks.append(b)
+    var bulk = Action(id: "bulk", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
+    bulk.many = true
+    page.actions?.append(bulk)
+    page.classes?["c"] = BlockClass(drop: ["*"])
+    page.classes?["d"] = BlockClass(drop: ["todo"])
+    let client = StubClient(page)
+    let (c, _) = try await context(client)
+    let lens = LensItem(page: page, props: (), root: TreeNode(), context: c)
+    #expect(lens.bulkDropZones(for: "A").isEmpty)
+    c.setSelection(["A", "B"])
+    #expect(lens.bulkDropZones(for: "A").map(\.target) == ["todo", "done"])
+    #expect(lens.bulkDropZones(for: "A").map(\.subjects) == [["A", "B"], ["A"]])
+    #expect(lens.bulkDrop("A", on: "done"))
+    try await Task.sleep(for: .milliseconds(50))
+    let s = await client.submits.first
+    #expect(s?.target == "done")
+    #expect(s?.subjects == ["A"])
+}
