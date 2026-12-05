@@ -7,6 +7,13 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `key`. Lit and the TUI open it on `g` then the key; SwiftUI on macOS and
   iPadOS on Command-Shift and the key. In Lit, `/` focuses the
   page's query input, and the shortcuts list shows the keys.
+- Forms are blocks (core 6.5). Actions lose `form` and `submitLabel`. A
+  form is markup of kind `halyard.form@1` over input blocks of type
+  `halyard.input@1`, which carry `help` and `readonly`. A submit or open
+  action scoped to the form sends its values or opens a query. A server
+  asks for more input by refusing with `needs_input` and a `to` the client
+  opens as a task (core 7.2). Field actions of every kind need the field
+  in the class's `edit`.
 - Actions: weight `danger`, and `confirm` on submit actions, which the
   client asks before sending (core 6.1.5). Page actions of weight `main`
   show as visible controls. Lit drops its form-page guess: an action's

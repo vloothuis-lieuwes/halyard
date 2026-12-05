@@ -31,7 +31,7 @@ def card(id, label, cls=None, fields=None, text=None, v=None):
 
 
 def lane(id, label, start=None, end=None, at=None, parent=None):
-    m = {"id": id, "kind": "section@1", "label": label, "axis": "column"}
+    m = {"id": id, "kind": "section@1", "label": label}
     if parent:
         m["parent"] = parent
     if start:
@@ -86,7 +86,7 @@ def board():
 
 
 def swim():
-    g = lambda id, t, s, e: {"id": id, "kind": "section@1", "label": t, "axis": "row", "start": s, "end": e}
+    g = lambda id, t, s, e: {"id": id, "kind": "section@1", "label": t, "start": s, "end": e}
     return page("/board?swim=priority", [card("A", "Alpha"), card("B", "Beta"), card("C", "Gamma"), card("D", "Delta")], [
         g("group:high", "High", "A", "B"),
         lane("lane:high:todo", "Todo", "A", parent="group:high"),
@@ -535,7 +535,7 @@ def edit_vectors():
     p["classes"] = copy.deepcopy(CLASSES)
     s = swim()
     delta = card("D", "Delta", "c2")
-    review = {"id": "lane:review", "kind": "section@1", "label": "Review", "axis": "column"}
+    review = {"id": "lane:review", "kind": "section@1", "label": "Review"}
     beta2 = copy.deepcopy(p["blocks"][1])
     beta2["label"] = "Beta 2"
     done1 = lane("lane:done", "Done", "B")

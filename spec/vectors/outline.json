@@ -51,7 +51,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -59,15 +58,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -168,7 +165,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -176,15 +172,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "links": [
@@ -258,7 +252,6 @@
             "id": "group:high",
             "kind": "halyard.section@1",
             "label": "High",
-            "axis": "row",
             "start": "A",
             "end": "B"
           },
@@ -266,7 +259,6 @@
             "id": "lane:high:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:high",
             "start": "A",
             "end": "A"
@@ -275,7 +267,6 @@
             "id": "lane:high:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -283,7 +274,6 @@
             "id": "lane:high:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:high",
             "start": "B",
             "end": "B"
@@ -292,7 +282,6 @@
             "id": "group:low",
             "kind": "halyard.section@1",
             "label": "Low",
-            "axis": "row",
             "start": "C",
             "end": "D"
           },
@@ -300,7 +289,6 @@
             "id": "lane:low:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:low",
             "at": "C"
           },
@@ -308,7 +296,6 @@
             "id": "lane:low:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:low",
             "start": "C",
             "end": "D"
@@ -317,7 +304,6 @@
             "id": "lane:low:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:low"
           }
         ]
@@ -377,7 +363,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -385,7 +370,6 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
@@ -393,7 +377,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "glow": true
           }
         ],
@@ -465,7 +448,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -473,7 +455,6 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C",
             "decor": [
@@ -488,15 +469,14 @@
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
       "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n"
     },
     {
-      "name": "no labels fall back to ids",
+      "name": "block labels fall back to ids, unlabelled markup is layout",
       "op": "outline",
       "page": {
         "halyard": "2.0",
@@ -523,7 +503,7 @@
           }
         ]
       },
-      "expect": "# m\n  - X\n  - Y\n"
+      "expect": "- X\n- Y\n"
     },
     {
       "name": "tolerant decode of entry props",
@@ -563,6 +543,316 @@
         ]
       },
       "expect": "- Tolerant\n  Good: yes\n"
+    },
+    {
+      "name": "unsupported types",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "x.card@2",
+            "label": "Beta",
+            "props": {
+              "tone": "warning"
+            }
+          },
+          {
+            "id": "C",
+            "type": "card"
+          },
+          {
+            "id": "D",
+            "type": "Not A Type",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@2",
+            "label": "Epsilon"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:a",
+            "kind": "x.lane@1",
+            "label": "Lane",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "sec",
+            "kind": "halyard.section@1",
+            "start": "C",
+            "end": "E",
+            "label": "sec"
+          }
+        ]
+      },
+      "expect": "# ! x.lane@1: Lane\n  - Alpha\n  - ! x.card@2: Beta\n# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! halyard.entry@2: Epsilon\n"
+    },
+    {
+      "name": "layout grid inside a section",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/l",
+        "title": "Layout",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "k1",
+            "type": "halyard.entry@1",
+            "label": "Revenue",
+            "props": {
+              "text": "€ 41k"
+            },
+            "decor": [
+              {
+                "name": "halyard-ui.span@1",
+                "props": {
+                  "cols": 2
+                }
+              }
+            ]
+          },
+          {
+            "id": "k2",
+            "type": "halyard.entry@1",
+            "label": "Orders",
+            "props": {
+              "text": "312"
+            }
+          },
+          {
+            "id": "k3",
+            "type": "halyard.entry@1",
+            "label": "Returns",
+            "props": {
+              "text": "9"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "kpis",
+            "kind": "halyard.section@1",
+            "label": "This week",
+            "start": "k1",
+            "end": "k3"
+          },
+          {
+            "id": "tiles",
+            "kind": "halyard-ui.grid@1",
+            "parent": "kpis",
+            "start": "k1",
+            "end": "k3",
+            "props": {
+              "cols": {
+                "compact": 1,
+                "expanded": 3
+              }
+            }
+          }
+        ]
+      },
+      "expect": "# This week\n  - Revenue\n    > € 41k\n  - Orders\n    > 312\n  - Returns\n    > 9\n"
+    },
+    {
+      "name": "split with layout and labelled children",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/l",
+        "title": "Layout",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "desc",
+            "type": "halyard.entry@1",
+            "label": "Description"
+          },
+          {
+            "id": "notes",
+            "type": "halyard.entry@1",
+            "label": "Notes"
+          },
+          {
+            "id": "meta",
+            "type": "halyard.entry@1",
+            "label": "Owner"
+          }
+        ],
+        "markup": [
+          {
+            "id": "page",
+            "kind": "halyard-ui.split@1",
+            "start": "desc",
+            "end": "meta"
+          },
+          {
+            "id": "main",
+            "kind": "halyard-ui.stack@1",
+            "parent": "page",
+            "start": "desc",
+            "end": "notes",
+            "decor": [
+              {
+                "name": "halyard-ui.weight@1",
+                "props": {
+                  "grow": 3
+                }
+              }
+            ]
+          },
+          {
+            "id": "side",
+            "kind": "halyard.section@1",
+            "label": "About",
+            "parent": "page",
+            "start": "meta",
+            "end": "meta"
+          }
+        ]
+      },
+      "expect": "- Description\n- Notes\n# About\n  - Owner\n"
+    },
+    {
+      "name": "nested layout keeps depth",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/l",
+        "title": "Layout",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "a",
+            "type": "halyard.entry@1",
+            "label": "A"
+          },
+          {
+            "id": "b",
+            "type": "halyard.entry@1",
+            "label": "B"
+          },
+          {
+            "id": "c",
+            "type": "halyard.entry@1",
+            "label": "C"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s",
+            "kind": "halyard.section@1",
+            "label": "S",
+            "start": "a",
+            "end": "c"
+          },
+          {
+            "id": "g1",
+            "kind": "halyard-ui.stack@1",
+            "parent": "s",
+            "start": "a",
+            "end": "c"
+          },
+          {
+            "id": "g2",
+            "kind": "halyard-ui.grid@1",
+            "parent": "g1",
+            "start": "b",
+            "end": "c",
+            "label": ""
+          },
+          {
+            "id": "t",
+            "kind": "halyard.section@1",
+            "label": "T",
+            "parent": "g2",
+            "start": "c",
+            "end": "c"
+          }
+        ]
+      },
+      "expect": "# S\n  - A\n  - B\n  # T\n    - C\n"
+    },
+    {
+      "name": "unlabelled markup of any kind is layout",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/l",
+        "title": "Layout",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "a",
+            "type": "halyard.entry@1",
+            "label": "A"
+          },
+          {
+            "id": "b",
+            "type": "halyard.entry@1",
+            "label": "B"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:x",
+            "kind": "halyard-ui.lane@1",
+            "start": "a",
+            "end": "a"
+          },
+          {
+            "id": "sec",
+            "kind": "halyard.section@1",
+            "start": "b",
+            "end": "b"
+          },
+          {
+            "id": "empty",
+            "kind": "halyard-ui.stack@1"
+          }
+        ]
+      },
+      "expect": "- A\n- B\n"
+    },
+    {
+      "name": "a blank label is a label",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/l",
+        "title": "Layout",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "a",
+            "type": "halyard.entry@1",
+            "label": "A"
+          }
+        ],
+        "markup": [
+          {
+            "id": "m",
+            "kind": "halyard.section@1",
+            "label": " ",
+            "start": "a",
+            "end": "a"
+          }
+        ]
+      },
+      "expect": "#  \n  - A\n"
     },
     {
       "name": "a form with inputs",
@@ -664,61 +954,6 @@
         ]
       },
       "expect": "- ! halyard.input@1: Nameless\n"
-    },
-    {
-      "name": "unsupported types",
-      "op": "outline",
-      "page": {
-        "halyard": "2.0",
-        "path": "/x",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "halyard.entry@1",
-            "label": "Alpha"
-          },
-          {
-            "id": "B",
-            "type": "x.card@2",
-            "label": "Beta",
-            "props": {
-              "tone": "warning"
-            }
-          },
-          {
-            "id": "C",
-            "type": "card"
-          },
-          {
-            "id": "D",
-            "type": "Not A Type",
-            "label": "Delta"
-          },
-          {
-            "id": "E",
-            "type": "halyard.entry@2",
-            "label": "Epsilon"
-          }
-        ],
-        "markup": [
-          {
-            "id": "lane:a",
-            "kind": "x.lane@1",
-            "label": "Lane",
-            "start": "A",
-            "end": "B"
-          },
-          {
-            "id": "sec",
-            "kind": "halyard.section@1",
-            "start": "C",
-            "end": "E"
-          }
-        ]
-      },
-      "expect": "# ! x.lane@1: Lane\n  - Alpha\n  - ! x.card@2: Beta\n# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! halyard.entry@2: Epsilon\n"
     }
   ]
 }

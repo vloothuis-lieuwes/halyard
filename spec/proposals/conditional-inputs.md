@@ -1,6 +1,7 @@
 # Proposal: conditional inputs
 
-Status: proposed for core 2.1-draft.
+Status: closed. Superseded by `forms-as-blocks.md`: a server asks for
+further input with a `needs_input` refusal (core 7.2).
 
 ## 1. Problem
 

@@ -35,7 +35,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -163,7 +162,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -291,7 +289,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -422,7 +419,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -556,7 +552,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -686,7 +681,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -818,7 +812,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -950,7 +943,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1081,7 +1073,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1213,7 +1204,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1344,7 +1334,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1475,7 +1464,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1606,7 +1594,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1737,7 +1724,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -1869,7 +1855,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -2000,7 +1985,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -2131,7 +2115,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -2230,7 +2213,7 @@
       }
     },
     {
-      "name": "subjects and target are invalid",
+      "name": "a target on a bulk action that is not a drop",
       "op": "check",
       "page": {
         "halyard": "2.0",
@@ -2262,7 +2245,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -2357,7 +2339,8 @@
         ]
       },
       "expect": {
-        "code": "invalid"
+        "code": "unknown_action",
+        "subject": "A"
       }
     },
     {
@@ -2393,7 +2376,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -2526,7 +2508,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -6697,7 +6678,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -6825,7 +6805,6 @@
             "id": "lane:all",
             "kind": "halyard.section@1",
             "label": "All",
-            "axis": "column",
             "start": "A",
             "end": "C"
           }
@@ -7077,6 +7056,2581 @@
             ]
           }
         }
+      }
+    },
+    {
+      "name": "a bulk drop",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "A",
+          "B"
+        ],
+        "target": "lane:done"
+      },
+      "expect": {
+        "action": "move"
+      }
+    },
+    {
+      "name": "a bulk drop names the subject that may not drop",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "A",
+          "B"
+        ],
+        "target": "lane:review"
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "B"
+      }
+    },
+    {
+      "name": "a bulk drop without a target",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "A",
+          "B"
+        ]
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "a bulk drop on a missing target",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "A"
+        ],
+        "target": "lane:zzz"
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "a bulk drop on a block without drop",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subjects": [
+          "A",
+          "G"
+        ],
+        "target": "lane:done"
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "G"
+      }
+    },
+    {
+      "name": "an unknown action with a target",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "nope",
+        "subjects": [
+          "A"
+        ],
+        "target": "lane:done"
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "A"
+      }
+    },
+    {
+      "name": "a single drop of a bulk drop",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "move",
+        "subject": "A",
+        "target": "lane:done"
+      },
+      "expect": {
+        "action": "move"
+      }
+    },
+    {
+      "name": "subject preconditions",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A",
+          "G"
+        ],
+        "subjectPreconditions": {
+          "A": {
+            "status": "s1"
+          },
+          "G": {
+            "status": "s7"
+          }
+        }
+      },
+      "expect": {
+        "action": "close"
+      }
+    },
+    {
+      "name": "subject preconditions for a subject not sent",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "A"
+        ],
+        "subjectPreconditions": {
+          "G": {
+            "status": "s7"
+          }
+        }
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "subject preconditions without subjects",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "close",
+        "subject": "A",
+        "subjectPreconditions": {
+          "A": {
+            "status": "s1"
+          }
+        }
+      },
+      "expect": {
+        "code": "invalid"
+      }
+    },
+    {
+      "name": "the group key is not checked",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "delete",
+        "subjects": [
+          "C"
+        ]
+      },
+      "expect": {
+        "action": "delete"
+      }
+    },
+    {
+      "name": "a block with a bad key is still a subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "t1",
+            "v": {
+              "status": "s1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "t2",
+            "v": {
+              "status": "s2"
+            }
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "f1"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "Delta"
+          },
+          {
+            "id": "E",
+            "type": "halyard.entry@1",
+            "label": "Epsilon",
+            "class": "n"
+          },
+          {
+            "id": "F",
+            "type": "halyard.entry@1",
+            "label": "Phi",
+            "class": "bad"
+          },
+          {
+            "id": "G",
+            "type": "halyard.entry@1",
+            "label": "Gimel",
+            "class": "t3",
+            "v": {
+              "status": "s7"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:open",
+            "kind": "halyard.section@1",
+            "label": "Open",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:review",
+            "kind": "halyard.section@1",
+            "label": "Review",
+            "start": "C",
+            "end": "E"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done",
+            "start": "F",
+            "end": "G"
+          }
+        ],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "assign",
+            "kind": "submit",
+            "label": "Assign",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "many": true
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "many": true,
+            "touches": [
+              "status"
+            ],
+            "optimistic": "move"
+          },
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "Peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ],
+        "classes": {
+          "t1": {
+            "actions": [
+              "close",
+              "assign"
+            ],
+            "drop": [
+              "lane:review",
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "t2": {
+            "actions": [
+              "assign"
+            ],
+            "drop": [
+              "lane:done"
+            ],
+            "select": "ticket"
+          },
+          "f1": {
+            "actions": [
+              "delete"
+            ],
+            "select": "file"
+          },
+          "n": {
+            "actions": [
+              "archive"
+            ]
+          },
+          "bad": {
+            "actions": [
+              "close"
+            ],
+            "select": "Bad Key"
+          },
+          "t3": {
+            "actions": [
+              "close"
+            ],
+            "select": "ticket"
+          }
+        }
+      },
+      "submit": {
+        "path": "/board",
+        "position": "p1",
+        "action": "close",
+        "subjects": [
+          "F",
+          "G"
+        ]
+      },
+      "expect": {
+        "action": "close"
       }
     }
   ]
