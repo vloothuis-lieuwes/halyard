@@ -95,3 +95,11 @@ An independent review found these. They replace the text above where they differ
   leaves it.
 - Forms open in a dialog. Inputs on the step come later.
 - The type is `tasks.deck@1` in the demo.
+
+## 9. Result
+
+The Lit deck is built on `jv/deck-lit`. All links form one final step. Query
+forms are hidden while presenting. Known gap: if the lens fails, the page
+actions it claimed are missing from the header. Not tried: narrow screens, dark
+mode, trailing regions, and a page that goes away while presenting. The Swift
+deck is not built, and the Swift example was not compiled after regeneration.
