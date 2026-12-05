@@ -130,6 +130,40 @@ describe("<halyard-app> shell", () => {
     history.replaceState(null, "", "/");
   });
 
+  it("resizes the sidebar with the keyboard, clamps it and remembers it", async () => {
+    localStorage.removeItem("halyard.sidebarWidth");
+    await mount();
+    const handle = app.querySelector<HTMLElement>(".hy-sidebar-resize")!;
+    expect(handle.getAttribute("role")).toBe("separator");
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    await settle(app);
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("560px");
+    expect(handle.getAttribute("aria-valuenow")).toBe("560");
+    expect(localStorage.getItem("halyard.sidebarWidth")).toBe("560");
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await settle(app);
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("544px");
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await settle(app);
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("160px");
+    handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await settle(app);
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("");
+    expect(localStorage.getItem("halyard.sidebarWidth")).toBeNull();
+  });
+
+  it("restores a stored sidebar width, clamped, and ignores one that is not a number", async () => {
+    localStorage.setItem("halyard.sidebarWidth", "9999");
+    await mount();
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("560px");
+    app.remove();
+    localStorage.setItem("halyard.sidebarWidth", "1px; color: red");
+    await mount();
+    expect(app.style.getPropertyValue("--hy-sidebar")).toBe("");
+    localStorage.removeItem("halyard.sidebarWidth");
+  });
+
   it("routes by URL path and makes navigation real links", async () => {
     await mount();
     expect(titles(app)).toEqual(["/list"]);

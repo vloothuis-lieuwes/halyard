@@ -19,12 +19,16 @@ public protocol MarkupProps: PropsType {}
 public protocol LinkProps: PropsType {}
 public protocol LensProps: PropsType {}
 public protocol DecorationProps: PropsType {}
+public protocol ActionProps: PropsType {}
+public protocol RegionProps: PropsType {}
 
 extension BlockProps { public static var kind: Kind { .block } }
 extension MarkupProps { public static var kind: Kind { .markup } }
 extension LinkProps { public static var kind: Kind { .link } }
 extension LensProps { public static var kind: Kind { .lens } }
 extension DecorationProps { public static var kind: Kind { .decoration } }
+extension ActionProps { public static var kind: Kind { .action } }
+extension RegionProps { public static var kind: Kind { .region } }
 
 extension PropsType {
     /// The typed props, or nil when a core member is missing or bad.

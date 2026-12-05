@@ -606,12 +606,17 @@ func TestFetchesJoinTheWaitingOne(t *testing.T) {
 	f.pageGate = gate
 	f.mu.Unlock()
 	errs := make(chan error, 4)
-	for range 4 {
-		go func() { errs <- s.Apply(ctx, &halyard.Frame{Position: "2", Reload: true}) }()
-	}
-	// One fetch runs and holds; the other three join one waiting fetch.
+	apply := func() { errs <- s.Apply(ctx, &halyard.Frame{Position: "2", Reload: true}) }
+	steps := func() int { s.mu.Lock(); defer s.mu.Unlock(); return s.steps }
+	// One fetch runs and holds; the other three take their places behind
+	// it and then join one waiting fetch.
+	go apply()
 	waitFor(t, func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.loads == 2 })
-	time.Sleep(20 * time.Millisecond)
+	base := steps()
+	for range 3 {
+		go apply()
+	}
+	waitFor(t, func() bool { return steps() == base+3 })
 	close(gate)
 	for range 4 {
 		if err := <-errs; err != nil {

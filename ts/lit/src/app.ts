@@ -228,6 +228,7 @@ export class HalyardAppElement extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.applySidebarWidth(readSidebarWidth());
     document.addEventListener("click", this.closeMenus);
     document.addEventListener("keydown", this.closeMenus);
     document.addEventListener("keydown", this.onKey);
@@ -886,8 +887,60 @@ export class HalyardAppElement extends LitElement {
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
       ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
-    </nav>`;
+    </nav>
+    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
+      tabindex="0" aria-valuemin=${SIDEBAR_MIN} aria-valuemax=${SIDEBAR_MAX} aria-valuenow=${this.sidebarWidth ?? nothing}
+      @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>`;
   }
+
+  /** The sidebar width in CSS pixels the user chose, or undefined for the stylesheet's width. */
+  private sidebarWidth: number | undefined = undefined;
+
+  private applySidebarWidth(w: number | undefined): void {
+    this.sidebarWidth = w;
+    if (w === undefined) this.style.removeProperty("--hy-sidebar");
+    else this.style.setProperty("--hy-sidebar", `${w}px`);
+  }
+
+  /** Sets, clamps and remembers the sidebar width; undefined resets it. */
+  private setSidebarWidth(w: number | undefined): void {
+    const v = w === undefined ? undefined : clampSidebar(w);
+    this.applySidebarWidth(v);
+    writeSidebarWidth(v);
+    this.requestUpdate();
+  }
+
+  private readonly onResizeStart = (e: PointerEvent): void => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget as HTMLElement;
+    const left = this.querySelector(".hy-sidebar")?.getBoundingClientRect().left ?? 0;
+    handle.setPointerCapture?.(e.pointerId);
+    this.classList.add("hy-resizing");
+    const move = (m: PointerEvent): void => this.applySidebarWidth(clampSidebar(m.clientX - left));
+    const end = (): void => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      this.classList.remove("hy-resizing");
+      this.setSidebarWidth(this.sidebarWidth);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+
+  private readonly onResizeKey = (e: KeyboardEvent): void => {
+    const step = e.shiftKey ? 64 : 16;
+    const now = this.sidebarWidth ?? this.querySelector(".hy-sidebar")?.getBoundingClientRect().width ?? 240;
+    if (e.key === "ArrowLeft") this.setSidebarWidth(now - step);
+    else if (e.key === "ArrowRight") this.setSidebarWidth(now + step);
+    else if (e.key === "Home") this.setSidebarWidth(SIDEBAR_MIN);
+    else if (e.key === "End") this.setSidebarWidth(SIDEBAR_MAX);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
 
   /** The shell's navigation, shown when no leading region shows a page. */
   private shellNav(): TemplateResult {
@@ -1219,5 +1272,35 @@ export function createApp(opts: AppOptions = {}): HalyardAppElement {
 declare global {
   interface HTMLElementTagNameMap {
     "halyard-app": HalyardAppElement;
+  }
+}
+
+/** Bounds of a user-chosen sidebar width, in CSS pixels. */
+export const SIDEBAR_MIN = 160;
+export const SIDEBAR_MAX = 560;
+const SIDEBAR_KEY = "halyard.sidebarWidth";
+
+function clampSidebar(w: number): number {
+  return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)));
+}
+
+/** The remembered width, or undefined when none is stored, it is not a finite number, or storage is unavailable. */
+function readSidebarWidth(): number | undefined {
+  try {
+    const raw = globalThis.localStorage?.getItem(SIDEBAR_KEY);
+    if (raw == null) return undefined;
+    const n = Number(raw);
+    return Number.isFinite(n) ? clampSidebar(n) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeSidebarWidth(w: number | undefined): void {
+  try {
+    if (w === undefined) globalThis.localStorage?.removeItem(SIDEBAR_KEY);
+    else globalThis.localStorage?.setItem(SIDEBAR_KEY, String(w));
+  } catch {
+    // Storage may be full or blocked; the width still applies for this page.
   }
 }

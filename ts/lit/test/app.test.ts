@@ -160,6 +160,19 @@ describe("<halyard-app>", () => {
     await settle(app);
     expect(server.submits[0]!.values).toEqual({ name: "ordinary text" });
   });
+  it("marks a longtext textarea with its format", async () => {
+    server.pages["/new"]!.actions![1]!.form = [
+      { name: "body", label: "Body", type: "longtext", format: "markdown" },
+      { name: "note", label: "Note", type: "longtext" },
+    ];
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Name").click();
+    await settle(app);
+    const areas = app.querySelectorAll<HTMLTextAreaElement>("dialog.hy-form-dialog textarea");
+    expect(areas[0]!.dataset.hyFormat).toBe("markdown");
+    expect(areas[1]!.hasAttribute("data-hy-format")).toBe(false);
+  });
   it("falls back to text for an unregistered unknown input", async () => {
     server.pages["/new"]!.actions![1]!.form = [{ name: "color", label: "Accent", type: "spectra.color" }];
     menuItem(app, app.querySelector(".hy-header")!, "Add").click();

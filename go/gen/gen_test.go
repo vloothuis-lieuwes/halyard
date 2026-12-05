@@ -267,3 +267,21 @@ func TestLitEscapesDocs(t *testing.T) {
 		t.Errorf("doc not escaped:\n%s", code)
 	}
 }
+
+func TestSwiftRegionAndActionKinds(t *testing.T) {
+	src := `{"halyardManifest": 1, "vocabulary": "x",
+	  "actions": {"star@1": {"doc": "Stars an item. Sends nothing else.", "props": {}}},
+	  "regions": {"panel@1": {"doc": "A panel.", "props": {"label": {"type": "string", "default": "Panel"}}}}}`
+	m, err := manifest.Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := Swift(m, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := code2str(code)
+	if !strings.Contains(s, "struct StarV1: ActionProps, Equatable") || !strings.Contains(s, "struct PanelV1: RegionProps, Equatable") {
+		t.Fatalf("protocols missing:\n%s", s)
+	}
+}

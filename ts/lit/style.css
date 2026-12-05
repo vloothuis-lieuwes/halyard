@@ -91,9 +91,19 @@ halyard-app :focus-visible {
   .hy-app.hy-has-trailing {
     grid-template-columns: 1fr;
   }
+
+  .hy-app > .hy-sidebar,
+  .hy-app > .hy-main-area,
+  .hy-app > .hy-regions-trailing {
+    grid-column: 1;
+    grid-row: auto;
+  }
 }
 
 .hy-sidebar {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
   background: var(--hy-surface);
   border-right: 1px solid var(--hy-border);
   padding: 1rem 0.75rem;
@@ -135,6 +145,8 @@ halyard-app .hy-nav-item[aria-current="page"] {
 }
 
 .hy-main-area {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
 }
 
@@ -661,6 +673,8 @@ halyard-app a.hy-open {
 }
 
 .hy-regions-trailing {
+  grid-column: 3;
+  grid-row: 1;
   background: var(--hy-surface);
   border-left: 1px solid var(--hy-border);
   padding: 1rem 0.75rem;
@@ -790,4 +804,37 @@ halyard-app .hy-deck-exit {
   top: 0.75rem;
   right: 0.75rem;
   z-index: 25;
+}
+
+/* A drag handle on the sidebar's right edge. It sits over the border so it takes no column. */
+.hy-sidebar-resize {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 6px;
+  margin-right: -3px;
+  cursor: col-resize;
+  z-index: 2;
+  touch-action: none;
+}
+
+.hy-sidebar-resize:hover,
+.hy-sidebar-resize:focus-visible,
+.hy-resizing .hy-sidebar-resize {
+  background: var(--hy-accent, var(--hy-border));
+  outline: none;
+}
+
+.hy-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+@media (max-width: 40rem) {
+  .hy-sidebar-resize {
+    display: none;
+  }
 }

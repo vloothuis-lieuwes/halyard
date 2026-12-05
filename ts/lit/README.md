@@ -85,12 +85,26 @@ Only registered region types go in the caps. Leading regions show in the
 sidebar instead of the shell's `nav`; trailing regions show after the main
 screen.
 
+The sidebar has a drag handle on its edge (`.hy-sidebar-resize`, a
+`separator`). Drag it, or focus it and use the arrow keys (Shift for bigger
+steps, Home and End for the limits), to set a width from 160 to 560 CSS
+pixels; double-click resets it. The app sets `--hy-sidebar` on itself and
+keeps the width in `localStorage` under `halyard.sidebarWidth`, a layout
+preference only. A stored value that is not a number is ignored.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or
 `innerHTML`, and never a server value in a `src`, `style` or `on*`
 attribute. Link to a page path only with `host.link` or `host.href`, and
 load an image only from `host.asset`.
+
+A form renders a `longtext` input as a `<textarea data-hy-input>`. When
+the input has a `format`, the textarea also carries it as
+`data-hy-format`, such as `data-hy-format="markdown"`. An app can put its
+own editor over such a textarea, matched by format. The editor keeps the
+textarea's `value` equal to its text, because the form reads that value
+on submit.
 
 Serve the app with a Content Security Policy that enforces Trusted Types
 (`require-trusted-types-for 'script'; trusted-types lit-html`), as the

@@ -156,7 +156,9 @@ type Session struct {
 
 	mu sync.Mutex
 	// tail is closed when the last step in order is done.
-	tail      chan struct{}
+	tail chan struct{}
+	// steps counts the places taken in the order; tests wait on it.
+	steps     int
 	confirmed *halyard.Page
 	page      *halyard.Page
 	entries   []*Entry
@@ -246,6 +248,7 @@ func (s *Session) reserve() (prev, done chan struct{}) {
 	defer s.mu.Unlock()
 	prev, done = s.tail, make(chan struct{})
 	s.tail = done
+	s.steps++
 	return prev, done
 }
 
@@ -399,6 +402,7 @@ func (s *Session) requestFetch(settle []*Entry) *fetchWait {
 	s.waiting = w
 	prev, done := s.tail, make(chan struct{})
 	s.tail = done
+	s.steps++
 	s.mu.Unlock()
 	go func() {
 		defer close(done)

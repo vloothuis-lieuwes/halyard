@@ -163,7 +163,8 @@ it while the page has the same lens.
   block, and the submit sends `subjects`. No optimistic change.
 - Inputs (core 6.5.2, `upload@1`): `relation` searches its source page
   with `q` as the user types and offers its blocks; `longtext` with
-  `format: markdown` gets a taller editor; `file` takes a local path and
+  `format: markdown` gets a taller editor and, when not focused, a
+  preview drawn with glamour (at most 10 lines); `file` takes a local path and
   uploads it before the submit. Downloads ask for a local path and never
   overwrite a file.
 
@@ -177,7 +178,9 @@ where the token goes. The network is untrusted.
 |---|---|
 | Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is cleaned before it is drawn: C0 and C1 control characters (including `ESC`, U+0085 and `DEL`) become U+FFFD, tabs and the separators U+2028 and U+2029 become spaces, and bidi overrides, embeddings and isolates are removed. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Forms clean their labels, choices and starting values where they draw them. Generated and custom renderers get cleaned props; the documentation says they must not print server text they get another way. A test drives the page, the page menu, a form, a refusal, the field editor and a gone page with text holding OSC 52, CSI, C1 CSI, BEL, a bidi override and U+2028, and checks that none reaches the screen. |
 | Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; tests cover the field editor and an action form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
-| Server text becomes formatting. | Lip Gloss draws text as is. Nothing is read as Markdown. |
+| Server text becomes formatting. | Lip Gloss draws text as is. Only the preview of a `longtext` input with `format: markdown` is read as Markdown (spec 6.5.2). |
+| A Markdown preview writes escape sequences, hyperlinks or images to the terminal, or runs raw HTML. | The text is cleaned (row above) before glamour sees it. glamour shows raw HTML as text with its tags removed and images as their alt text and address; no image protocol is enabled. Its output is filtered to keep only SGR colour and style sequences, so OSC 8 hyperlinks and every other sequence are removed. Character references such as `&#x9b;` decode after cleaning, so the output gets the same character rules. A test renders Markdown holding character references to C1, ESC, U+2028, U+0085 and a bidi override, OSC 52, CSI, C1 CSI, BEL, a bidi override, a script tag, a link and an image, and checks that only SGR reaches the output. |
+| Large or deeply nested Markdown stalls the app. | Render time grows with nesting depth. The preview renders at most 16 KiB and 200 lines, cuts each line's nesting prefix to 16 bytes, shows at most 10 lines, and is cached until the text or width changes. A test renders 1 MiB of nested brackets, emphasis, quotes, lists and indentation and checks time, lines and size. Residual: the cut nesting can change how deeply nested text looks. |
 | A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. A path that `halyard.ValidPath` rejects (not starting with one `/`, or holding a control character) is not opened (tested). A `to` never opens a URL; only `LensEnv.OpenURL` does, under the address row below. Besides that opener, the app runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
 | A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |
 | The token is sent to another host. | Redirects to another origin are refused. |
