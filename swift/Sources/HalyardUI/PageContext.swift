@@ -34,6 +34,14 @@ struct ScreenHooks {
     /// Opens path in the region with id (spec 10.2.3). False when the screen
     /// has no such region; the page then opens path by intent.
     var openRegion: (_ id: String, _ path: String) -> Bool = { _, _ in false }
+    /// The shell, whose nav entries may allow a prefetch.
+    var shell: () -> Shell? = { nil }
+    /// Whether the screen has a region with this id.
+    var hasRegion: (String) -> Bool = { _ in false }
+    /// The user shows intent to open a path that may be prefetched (spec 10.3).
+    var intent: (String) -> Void = { _ in }
+    /// The user moved away from a path.
+    var leave: (String) -> Void = { _ in }
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -57,7 +65,7 @@ public final class PageContext {
     var selecting = false
     var selection: Set<ID> = []
 
-    @ObservationIgnored private var cache: (position: String, pending: Int, resolver: Resolver?, keys: MatchKeys)?
+    @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
     /// The usable match keys of the shown page.
     var keys: MatchKeys {
@@ -83,43 +91,63 @@ public final class PageContext {
     }
 
     /// Opens a page path on top of this one.
-    func open(_ path: String) { hooks.navigate(Nav(to: path), false) }
+    func open(_ path: String) {
+        guard !held else { return }
+        hooks.navigate(Nav(to: path), false)
+    }
 
     /// Opens path as the new bottom of the stack.
     func reset(_ path: String) {
-        guard validPath(path) else { return }
+        guard validPath(path), !held else { return }
         hooks.reset(path)
     }
 
     /// The resolver of the shown page, or nil when the page is invalid.
     var resolver: Resolver? {
         guard let page = session.page else { return nil }
-        if let cache, cache.position == page.position, cache.pending == session.pending.count {
+        if let cache, cache.position == page.position, cache.held == held, cache.pending == session.pending.count {
             return cache.resolver
         }
         let r = try? Resolver(page)
         if r == nil { log.error("invalid page") }
-        cache = (page.position, session.pending.count, r, MatchKeys(page))
+        cache = (page.position, held, session.pending.count, r, MatchKeys(page))
         return r
     }
 
-    var pageActions: [Action] { resolver?.pageActions() ?? [] }
-    func blockActions(_ id: ID) -> [Action] { resolver?.blockActions(id) ?? [] }
-    func markupActions(_ id: ID) -> [Action] { resolver?.markupActions(id) ?? [] }
-    func fieldActions(_ id: ID, _ field: ID) -> [Action] { resolver?.fieldActions(id, field) ?? [] }
+    /// True while a held page shows: it offers no actions and ignores input (spec 10.3).
+    var held: Bool { session.held != nil }
+
+    /// The resolver for what the page offers, or nil on a held page.
+    private var offering: Resolver? { held ? nil : resolver }
+
+    var pageActions: [Action] { offering?.pageActions() ?? [] }
+    func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
+    func markupActions(_ id: ID) -> [Action] { offering?.markupActions(id) ?? [] }
+    func fieldActions(_ id: ID, _ field: ID) -> [Action] { offering?.fieldActions(id, field) ?? [] }
+
+    /// The path an action of kind `open` leads to as a screen, when it may be
+    /// prefetched. A region opens no screen, so it is not prefetched.
+    func prefetchPath(_ action: Action, subject: ID) -> String? {
+        guard action.kind == "open", !isQueryForm(action), let r = offering,
+            !(action.region.map(hooks.hasRegion) ?? false),
+            let path = r.fill(action, subject: subject), path != session.path,
+            r.prefetchPaths(hooks.shell()).contains(path)
+        else { return nil }
+        return path
+    }
 
     /// Block-level bulk actions (spec 6.8).
-    var bulkActions: [Action] { (session.page?.actions ?? []).filter(isBulk) }
+    var bulkActions: [Action] { held ? [] : (session.page?.actions ?? []).filter(isBulk) }
 
     /// The bulk actions that apply to every selected block.
     func bulkActions(for ids: Set<ID>) -> [Action] {
-        resolver?.bulkActions(ids.sorted { $0.string < $1.string }) ?? []
+        offering?.bulkActions(ids.sorted { $0.string < $1.string }) ?? []
     }
 
     /// Runs a bulk action on the selection: asks for its form, or submits it.
     func performBulk(_ action: Action) {
         let subjects = selection.sorted { $0.string < $1.string }
-        guard !subjects.isEmpty else { return }
+        guard !subjects.isEmpty, !held else { return }
         let perf = Performance(subjects: subjects)
         if let inputs = action.form, !inputs.isEmpty {
             form = FormRequest(action: action, inputs: inputs, performance: perf)
@@ -133,7 +161,7 @@ public final class PageContext {
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
         values: [String: JSONValue] = [:])
     {
-        guard let resolver else { return }
+        guard let resolver = offering else { return }
         let subject = subject ?? resolver.page.subject ?? ""
         if isQueryForm(action) {
             // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
@@ -206,7 +234,7 @@ public final class PageContext {
     /// Opens the path of a query form with the user's values. A path on the
     /// same page replaces the screen, so a filter bar does not grow the history.
     func openQuery(_ action: Action, _ perf: Performance) {
-        guard let resolver else { return }
+        guard let resolver = offering else { return }
         switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
         case .success(let path):
             // A query form with `region` opens its path in the region (spec 10.2.3).

@@ -260,6 +260,20 @@ struct Host {
     let epoch: Int
     /// The namespace of zoom transitions between screens.
     var moves: Namespace.ID?
+    var prefetcher: Prefetcher?
+
+    /// Adds what a page needs to report intent to open (spec 10.3).
+    @MainActor
+    func prefetching(_ hooks: ScreenHooks) -> ScreenHooks {
+        var h = hooks
+        let navigator = navigator
+        let prefetcher = prefetcher
+        h.shell = { navigator.shell }
+        h.hasRegion = { id in navigator.regions.contains { $0.id == id } }
+        h.intent = { prefetcher?.prefetch($0) }
+        h.leave = { prefetcher?.cancel($0) }
+        return h
+    }
 }
 
 /// The entries from start up to the next `task`, as a navigation stack. The
@@ -305,7 +319,7 @@ struct ScreenPage: View {
     var body: some View {
         let nav = host.navigator
         PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, queue: host.queue,
-            hooks: ScreenHooks(
+            prefetcher: host.prefetcher, hooks: host.prefetching(ScreenHooks(
             stack: { Array(nav.stack.prefix(index + 1)) },
             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
             reset: { nav.reset($0) },
@@ -313,7 +327,7 @@ struct ScreenPage: View {
             dirty: { nav.setDirty($0, at: index) },
             move: { source in nav.nextMove = source },
             openRegion: { id, to in nav.openRegion(id, to, from: nil) }
-        ), onGone: { problem in
+        )), onGone: { problem in
             nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })
@@ -350,12 +364,12 @@ struct RegionPane: View {
             let id = region.id
             PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: id,
                 queue: host.queue,
-                hooks: ScreenHooks(
+                hooks: host.prefetching(ScreenHooks(
                     navigate: { n, _ in nav.applyRegion(n, region: id, depth: depth, path: path) },
                     reset: { nav.reset($0) },
                     dirty: { nav.setRegionDirty($0, region: id) },
                     openRegion: { target, to in nav.openRegion(target, to, from: id) }
-                ), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
+                )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
             .id("\(id)/\(depth)/\(path)")
             .environment(\.halyardCurrentPath, nav.currentPath)
             .safeAreaInset(edge: .top, spacing: 0) {

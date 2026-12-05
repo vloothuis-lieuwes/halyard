@@ -19,6 +19,8 @@ public struct HalyardApp: View {
     /// Pairs items with the screens they open, for the zoom transition (spec 4.5).
     @Namespace private var moves
     @State private var queue: SubmitQueue?
+    /// Pages fetched early (spec 10.3).
+    @State private var prefetcher: Prefetcher?
     /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
     @State private var notice: String?
     private let renderers: Renderers
@@ -55,13 +57,15 @@ public struct HalyardApp: View {
         client = try? HalyardClient(base: server,
             caps: renderers.caps + [editCap, navCap, manyCap, uploadCap],
             allowInsecure: allowInsecure, token: token)
-        _queue = State(initialValue: client.map { SubmitQueue(client: $0) })
+        let queue = client.map { SubmitQueue(client: $0) }
+        _queue = State(initialValue: queue)
+        _prefetcher = State(initialValue: client.flatMap { c in queue.map { Prefetcher(queue: $0, client: c) } })
     }
 
     public var body: some View {
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
-                moves: moves)
+                moves: moves, prefetcher: prefetcher)
             NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
                 sidebar(host)
                     #if os(macOS)
@@ -98,6 +102,12 @@ public struct HalyardApp: View {
                 // so a view that appears again does not report twice.
                 let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
                 defer { unsubscribe() }
+                // A 401 or new token on any request drops held pages (spec 10.3).
+                let held = prefetcher
+                let forget = client.onAccessChange {
+                    Task { @MainActor in held?.drop() }
+                }
+                defer { forget() }
                 await load(client)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(3600))
@@ -137,7 +147,7 @@ public struct HalyardApp: View {
     private func sidebar(_ host: Host) -> some View {
         let leading = placed(.leading)
         if leading.isEmpty {
-            ShellNav(shell: shell, navigator: navigator)
+            ShellNav(shell: shell, navigator: navigator, prefetcher: prefetcher)
         } else {
             regionColumn(host, leading)
         }
@@ -208,6 +218,12 @@ public struct HalyardApp: View {
 struct ShellNav: View {
     let shell: Shell?
     let navigator: Navigator
+    var prefetcher: Prefetcher?
+
+    /// The path of item when it may be prefetched and is not the one shown.
+    private func early(_ item: NavItem) -> String? {
+        item.prefetch == true && navigator.stack != [Screen(path: item.path)] ? item.path : nil
+    }
 
     var body: some View {
         List {
@@ -219,7 +235,10 @@ struct ShellNav: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PrefetchButtonStyle { if let p = early(item) { prefetcher?.prefetch(p) } })
+                        .onHover { over in
+                            if let p = early(item) { over ? prefetcher?.prefetch(p) : prefetcher?.cancel(p) }
+                        }
                         .listRowBackground(base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
                     }
                 } header: {

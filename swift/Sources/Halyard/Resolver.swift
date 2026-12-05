@@ -106,6 +106,26 @@ public struct Resolver: Sendable {
         return !isQueryForm(a) || queryOK(a, filled)
     }
 
+    /// The paths a client may fetch early (spec 10.3), from the offered
+    /// actions of the page and the shell's nav entries: sorted, without
+    /// duplicates.
+    public func prefetchPaths(_ shell: Shell? = nil) -> [String] {
+        var out: Set<String> = []
+        for a in actions where a.prefetch == true && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty {
+            let subjects: [ID] = switch a.scope.level {
+            case "page": [page.subject ?? ""]
+            case "markup": markup.values.filter { matches(a.scope.target, markup: $0) }.map(\.id)
+            case "block", "field": blocks.values.filter { matches(a.scope.target, block: $0) }.map(\.id)
+            default: []
+            }
+            for s in subjects {
+                if let path = fill(a, subject: s), validPath(path) { out.insert(path) }
+            }
+        }
+        for item in shell?.nav ?? [] where item.prefetch == true && validPath(item.path) { out.insert(item.path) }
+        return out.sorted()
+    }
+
     public func pageActions() -> [Action] {
         actions.filter { $0.scope.level == "page" && usable($0, page.subject ?? "") }
     }

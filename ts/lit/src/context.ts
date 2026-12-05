@@ -18,6 +18,7 @@ import {
   type Performance,
   type Problem,
   type Screen,
+  type Shell,
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
 import type { PerformOptions, Renderers } from "./renderers.js";
@@ -54,6 +55,14 @@ export interface ScreenHost {
    * such region; the action then opens to as a screen.
    */
   openRegion?(action: Action, to: string, from: string): boolean;
+  /** Reports whether the current screen has a region with this id. */
+  hasRegion?(id: string): boolean;
+  /** The shell, whose nav entries may allow a prefetch. */
+  shell?(): Shell | null;
+  /** The user shows intent to open path, which may be prefetched (spec 10.3). `now` for a touch or press. */
+  intent?(path: string, now: boolean): void;
+  /** The user moved away from path. */
+  leave?(path: string): void;
 }
 
 /** A form the user fills before a submit or a query. */
@@ -104,6 +113,7 @@ export class PageContext {
   /** Subjects whose submit waits for its outcome; "" is the page. */
   readonly busy = new Map<string, number>();
   private cached: { page: Page; resolver: Resolver | null } | null = null;
+  private paths: { resolver: Resolver; shell: Shell | null; set: ReadonlySet<string> } | null = null;
 
   constructor(
     readonly key: string,
@@ -132,21 +142,52 @@ export class PageContext {
     return this.cached.resolver;
   }
 
+  /** True while the screen shows a held page: it offers no actions and ignores input (spec 10.3). */
+  get held(): boolean {
+    return !!this.session.held;
+  }
+
+  /** The resolver for what the page offers, or null on a held page. */
+  private get offering(): Resolver | null {
+    return this.held ? null : this.resolver;
+  }
+
+  /** The user shows intent to open path. It is prefetched only when the page or the shell allows it. */
+  intent(path: string, now = false): void {
+    const r = this.offering;
+    if (!r || !this.host.intent || path === this.host.current()) return;
+    const shell = this.host.shell?.() ?? null;
+    if (this.paths?.resolver !== r || this.paths.shell !== shell) this.paths = { resolver: r, shell, set: new Set(r.prefetchPaths(shell)) };
+    if (this.paths.set.has(path)) this.host.intent(path, now);
+  }
+
+  leave(path: string): void {
+    this.host.leave?.(path);
+  }
+
+  /** The path an action of kind `open` leads to as a screen, or null. A region opens no screen, so it is not prefetched. */
+  screenPath(action: Action, subject: string): string | null {
+    if (action.kind !== "open" || !action.to || isQueryForm(action)) return null;
+    if (action.region && this.host.hasRegion?.(action.region)) return null;
+    return this.offering?.fill(action, subject) ?? null;
+  }
+
   pageActions(): Action[] {
-    return this.resolver?.pageActions() ?? [];
+    return this.offering?.pageActions() ?? [];
   }
   blockActions(id: string): Action[] {
-    return this.resolver?.blockActions(id) ?? [];
+    return this.offering?.blockActions(id) ?? [];
   }
   markupActions(id: string): Action[] {
-    return this.resolver?.markupActions(id) ?? [];
+    return this.offering?.markupActions(id) ?? [];
   }
   fieldActions(id: string, field: string): Action[] {
-    return this.resolver?.fieldActions(id, field) ?? [];
+    return this.offering?.fieldActions(id, field) ?? [];
   }
 
   /** Opens path: on top of this screen, in its place, or as a new stack. */
   open(path: string, mode: OpenMode = "drill"): void {
+    if (this.held) return;
     if (mode === "reset") this.host.reset(path);
     else this.host.navigate(mode === "replace" ? { to: path, intent: "replace" } : { to: path }, this.key);
   }
@@ -165,12 +206,12 @@ export class PageContext {
 
   /** The bulk actions of the page (spec 6.8). */
   manyActions(): Action[] {
-    return (this.session.page?.actions ?? []).filter(isBulk);
+    return this.held ? [] : (this.session.page?.actions ?? []).filter(isBulk);
   }
 
   /** The bulk actions that apply to every chosen block. */
   chosenActions(): Action[] {
-    const r = this.resolver;
+    const r = this.offering;
     return r ? bulkActions(r, this.chosen) : [];
   }
 
@@ -190,6 +231,7 @@ export class PageContext {
 
   /** Runs a bulk action for the chosen blocks. No optimistic change is shown; it waits for the outcome (spec 6.8). */
   performMany(action: Action): void {
+    if (this.held) return;
     const ids = this.chosen.slice(0, MAX_SUBJECTS);
     if (!ids.length || !isBulk(action)) return;
     const perf: Performance = { subjects: ids };
@@ -245,7 +287,7 @@ export class PageContext {
 
   /** Runs an action: opens it, asks for its target or form, or submits it. */
   perform(action: Action, subject?: string, opts: PerformOptions = {}): void {
-    const r = this.resolver;
+    const r = this.offering;
     if (!r) return;
     const subj = subject ?? r.page.subject ?? "";
     const target = opts.target;
@@ -343,7 +385,7 @@ export class PageContext {
 
   /** Opens the path of a query form with the user's values. */
   openQuery(action: Action, perf: Performance): void {
-    const r = this.resolver;
+    const r = this.offering;
     if (!r) return;
     const q = r.query(action, perf.subject ?? "", perf.target ?? "", perf.values ?? {});
     if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target);

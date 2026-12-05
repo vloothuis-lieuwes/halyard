@@ -109,6 +109,7 @@ export class SubmitQueue {
   private inFlight: QueuedSubmit | null = null;
   private readonly answers: { answer: OwnAnswer; seq: number }[] = [];
   private readonly listeners = new Set<(e: QueueEvent) => void>();
+  private readonly invalid = new Set<() => void>();
   private seq = 0;
   private closed = false;
 
@@ -132,6 +133,21 @@ export class SubmitQueue {
   subscribe(fn: (e: QueueEvent) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /**
+   * Calls fn when pages fetched early may be out of date (spec 10.3): a
+   * submit is sent, its result is known, or {@link SubmitQueue.invalidate}
+   * is called. Returns a function that removes fn.
+   */
+  onInvalidate(fn: () => void): () => void {
+    this.invalid.add(fn);
+    return () => this.invalid.delete(fn);
+  }
+
+  /** Drops pages fetched early, for example on a user refresh. */
+  invalidate(): void {
+    for (const fn of this.invalid) fn();
   }
 
   /** A number that grows with every call, to order page installs and answers. */
@@ -209,7 +225,9 @@ export class SubmitQueue {
     e.unlisten();
     e.sent = true;
     e.sentSeq = this.tick();
+    this.invalidate();
     const r = await this.request(e.submit);
+    this.invalidate();
     e.answerSeq = this.tick();
     const s = e.submit;
     try {

@@ -1,0 +1,1392 @@
+{
+  "name": "prefetch",
+  "description": "Which paths may be prefetched (spec 10.3): sorted, without duplicates.",
+  "cases": [
+    {
+      "name": "a block action gives one path per block",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/item/A",
+        "/item/B",
+        "/item/C"
+      ]
+    },
+    {
+      "name": "the default is false",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "no",
+            "kind": "open",
+            "label": "no",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/x",
+            "prefetch": false
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a submit never counts",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "s",
+            "kind": "submit",
+            "label": "S",
+            "to": "/s",
+            "prefetch": true,
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a dismiss never counts",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "d",
+            "kind": "dismiss",
+            "label": "D",
+            "to": "/d",
+            "prefetch": true,
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a query form never counts",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "q",
+            "kind": "open",
+            "label": "q",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/search",
+            "prefetch": true,
+            "form": [
+              {
+                "name": "q",
+                "label": "Text",
+                "type": "text"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "an empty form counts as none",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "e",
+            "kind": "open",
+            "label": "e",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/e",
+            "prefetch": true,
+            "form": []
+          }
+        ]
+      },
+      "expect": [
+        "/e"
+      ]
+    },
+    {
+      "name": "gesture actions never count",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "g",
+            "kind": "open",
+            "label": "g",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "to": "/g/{id}",
+            "prefetch": true
+          },
+          {
+            "id": "h",
+            "kind": "open",
+            "label": "h",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop"
+            },
+            "to": "/h/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a selector limits the blocks",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "c1"
+              }
+            },
+            "to": "/item/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/item/A",
+        "/item/C"
+      ]
+    },
+    {
+      "name": "an unknown selector member matches nothing",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            },
+            "to": "/item/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "another action without it does not veto a shared path",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "peek",
+            "kind": "open",
+            "label": "peek",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": false
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/item/A",
+        "/item/B",
+        "/item/C"
+      ]
+    },
+    {
+      "name": "markup, field and page actions count",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "lane",
+            "kind": "open",
+            "label": "lane",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "to": "/lane/{id}",
+            "prefetch": true
+          },
+          {
+            "id": "field",
+            "kind": "open",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            },
+            "to": "/f/{id}",
+            "prefetch": true
+          },
+          {
+            "id": "new",
+            "kind": "open",
+            "label": "new",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/new",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/f/A",
+        "/f/B",
+        "/f/C",
+        "/lane/lane%3Adone",
+        "/new"
+      ]
+    },
+    {
+      "name": "an action with a missing placeholder gives nothing",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "m",
+            "kind": "open",
+            "label": "m",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/s/{subject}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a region action counts",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "d",
+            "kind": "open",
+            "label": "d",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/d",
+            "prefetch": true,
+            "region": "detail"
+          }
+        ]
+      },
+      "expect": [
+        "/d"
+      ]
+    },
+    {
+      "name": "a path off the server never counts",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a",
+            "kind": "open",
+            "label": "a",
+            "scope": {
+              "level": "page"
+            },
+            "to": "//evil.example/x",
+            "prefetch": true
+          },
+          {
+            "id": "b",
+            "kind": "open",
+            "label": "b",
+            "scope": {
+              "level": "page"
+            },
+            "to": "https://evil.example/",
+            "prefetch": true
+          },
+          {
+            "id": "c",
+            "kind": "open",
+            "label": "c",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/ok",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/ok"
+      ]
+    },
+    {
+      "name": "shell entries count by their own member",
+      "op": "prefetch_paths",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "section@1",
+            "label": "Todo",
+            "axis": "column",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "section@1",
+            "label": "Doing",
+            "axis": "column",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "section@1",
+            "label": "Done",
+            "axis": "column"
+          }
+        ],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "prefetch": true
+          }
+        ]
+      },
+      "expect": [
+        "/board",
+        "/item/A",
+        "/item/B",
+        "/item/C"
+      ],
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [
+          {
+            "label": "Board",
+            "path": "/board",
+            "prefetch": true
+          },
+          {
+            "label": "About",
+            "path": "/about"
+          },
+          {
+            "label": "Bad",
+            "path": "//x",
+            "prefetch": true
+          },
+          {
+            "label": "Same",
+            "path": "/item/A",
+            "prefetch": true
+          }
+        ]
+      }
+    }
+  ]
+}

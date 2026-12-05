@@ -6,6 +6,7 @@ import SwiftUI
 public struct PageView: View {
     @State private var context: PageContext
     private let epoch: Int
+    private let prefetcher: Prefetcher?
     private let onGone: (Problem) -> Void
     @Environment(\.halyardActive) private var active
     @Environment(\.openURL) private var systemOpen
@@ -22,13 +23,14 @@ public struct PageView: View {
 
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, region: String? = nil,
-        queue: SubmitQueue? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+        queue: SubmitQueue? = nil, prefetcher: Prefetcher? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
         // All pages of one client share its submit queue (spec 7.3).
         let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             region: region, hooks: hooks))
         self.epoch = epoch
+        self.prefetcher = prefetcher
         self.onGone = onGone
     }
 
@@ -44,6 +46,8 @@ public struct PageView: View {
                 }
             } else if let page = session.page {
                 PageContent(page: page)
+                    // A held page ignores input (spec 10.3).
+                    .allowsHitTesting(session.held == nil)
             } else if session.streamError != nil {
                 ContentUnavailableView {
                     Label("Cannot load the page", systemImage: "wifi.exclamationmark")
@@ -57,6 +61,18 @@ public struct PageView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if context.region == nil, session.gone == nil { FilterBar() }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if session.stale, session.held != nil {
+                HStack {
+                    Label("Not up to date", systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button("Try again") { Task { _ = try? await session.load() } }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
         }
@@ -67,10 +83,13 @@ public struct PageView: View {
         .toolbar { if context.region == nil { PageToolbar() } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
+            // A newly opened page may start from the one fetched early (spec 10.3).
+            if session.confirmed == nil, let held = prefetcher?.take(session.path) { session.hold(held) }
             await session.watch()
         }
-        .onChange(of: session.page?.position) {
-            if let page = session.page { context.hooks.shown(page) }
+        // A held page does not choose the regions.
+        .onChange(of: session.confirmed?.position) {
+            if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }
         }
         .onChange(of: session.gone) {
             if let gone = session.gone { onGone(gone) }
@@ -318,7 +337,10 @@ struct ListLayout: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
-            .refreshable { _ = try? await session.load() }
+            .refreshable {
+                session.submits.invalidate()
+                _ = try? await session.load()
+            }
             // Rows keep their identity across frames (match key, else id), so a
             // live insert, move or removal animates in place (spec 4.5).
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)

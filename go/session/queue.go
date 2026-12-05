@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -174,13 +176,14 @@ type Queue struct {
 	answers   []ownAnswer
 	listeners map[int]func(Event)
 	nextL     int
+	invalid   map[int]func()
 	seq       uint64
 	closed    bool
 }
 
 // NewQueue returns a queue that sends through c.
 func NewQueue(c Client, opts QueueOptions) *Queue {
-	q := &Queue{c: c, timeout: opts.Timeout, limit: opts.Limit, listeners: map[int]func(Event){}}
+	q := &Queue{c: c, timeout: opts.Timeout, limit: opts.Limit, listeners: map[int]func(Event){}, invalid: map[int]func(){}}
 	// A malformed option gets the default, so it cannot turn off a bound.
 	if q.timeout == 0 || q.timeout < 0 && q.timeout != NoTimeout {
 		q.timeout = DefaultTimeout
@@ -220,6 +223,33 @@ func (q *Queue) Subscribe(fn func(Event)) func() {
 		q.mu.Lock()
 		defer q.mu.Unlock()
 		delete(q.listeners, k)
+	}
+}
+
+// OnInvalidate calls fn when pages fetched early may be out of date (spec
+// 10.3): a submit is sent, its result is known, or [Queue.Invalidate] is
+// called. fn runs without the queue's lock held. It returns a function that
+// removes fn.
+func (q *Queue) OnInvalidate(fn func()) func() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.nextL++
+	k := q.nextL
+	q.invalid[k] = fn
+	return func() {
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		delete(q.invalid, k)
+	}
+}
+
+// Invalidate drops pages fetched early, for example on a user refresh.
+func (q *Queue) Invalidate() {
+	q.mu.Lock()
+	fns := slices.Collect(maps.Values(q.invalid))
+	q.mu.Unlock()
+	for _, fn := range fns {
+		fn()
 	}
 }
 
@@ -376,7 +406,9 @@ func (q *Queue) markSent(e *Entry) {
 }
 
 func (q *Queue) send(e *Entry) {
+	q.Invalidate()
 	r := q.request(e.req.Submit)
+	q.Invalidate()
 	s := e.req.Submit
 	q.mu.Lock()
 	q.seq++

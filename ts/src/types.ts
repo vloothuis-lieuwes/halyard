@@ -142,6 +142,8 @@ export interface Action {
   until?: string;
   /** Kind `open`: the id of a region to open `to` in (spec 10.2.3). */
   region?: string;
+  /** Kind `open`: the client may fetch the filled `to` early (spec 10.3). Default false. */
+  prefetch?: boolean;
   /** A bulk action: may be submitted with `subjects` (spec 6.8). Sent only when the caps hold `many@1`. */
   many?: boolean;
   props?: Props;
@@ -285,6 +287,8 @@ export interface NavItem {
   label: string;
   path: string;
   group?: string;
+  /** The client may fetch `path` early (spec 10.3). Default false. */
+  prefetch?: boolean;
 }
 
 /** Returns a deep copy of a JSON value. */

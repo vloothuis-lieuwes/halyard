@@ -153,6 +153,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var until: String?
     /// Kind `open`: the id of a region to open `to` in (spec 10.2.3).
     public var region: String?
+    /// Kind `open`: the client may fetch the filled `to` early (spec 10.3). Absent: false.
+    public var prefetch: Bool?
     /// The member libraries v0.1 read instead of `kind`. Servers v0.2 still
     /// write it on actions of kind `submit` (spec 6.1). Kept as read, never used.
     public var submit: Bool?
@@ -359,6 +361,8 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var label: String
     public var path: String
     public var group: String?
+    /// The client may fetch `path` early (spec 10.3). Absent: false.
+    public var prefetch: Bool?
 }
 
 /// The label, or the id when the label is empty.

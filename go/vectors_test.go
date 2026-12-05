@@ -299,6 +299,12 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
+	case "prefetch_paths":
+		r, err := NewResolver(c.Page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = r.PrefetchPaths(c.Shell)
 	case "regions_of":
 		got = RegionsOf(c.Page, c.Shell)
 	case "region_open":

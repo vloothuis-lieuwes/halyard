@@ -1,7 +1,8 @@
 # Prefetch and partial pages
 
-Status: proposed, revised after one design review (see the end). Not
-implemented. Target: core 2.x, before v1.
+Status: stage 1 is implemented and is part of core 2.1 (10.3), which is
+the rule where this note differs. Stage 2 is proposed and not implemented.
+Revised after one design review (see the end).
 
 ## Problem
 
@@ -27,13 +28,12 @@ runs, and preview data inside the current page.
 | Action | `prefetch` | Boolean, default `false`. The client MAY fetch the filled `to` before the user chooses the action. |
 | Shell `nav` entry | `prefetch` | The same for its `path`. |
 
-The member counts only on an action with `to`, without `submit` and without
+The member counts only on an action of kind `open` with an empty or absent
 `form`. Otherwise the client ignores it.
 
 The default is `false` so that the client fails closed, as with classes
 (core 6.3). To allow it for some blocks only, the server targets the action
-with a selector (6.2). An empty `form` counts as none. Gesture actions never
-count.
+with a selector (6.2). Gesture actions never count.
 
 A path may be prefetched when a `nav` entry, or at least one offered action
 (6.3, 6.6) on a subject, gives exactly that string and has `prefetch: true`.
@@ -62,8 +62,7 @@ Using a prefetch:
 - It SHOULD prefetch on a sign of intent, such as touch-down, hover or
   keyboard focus, and not for every item on screen.
 - It limits requests in flight, and cancels one the user moved away from.
-- It follows a path only under the path rules of navigation (core 10.1), and
-  checks that it resolves to the server's origin.
+- It follows a path only under the path rules of navigation (core 10.1).
 - A failed prefetch shows nothing. After 429 or 503 the client stops
   prefetching for a while, following `Retry-After`.
 
@@ -87,6 +86,39 @@ Opening a held page:
 When that fetch answers 401, 403, 404 or 410, the client removes the held
 page. On any other failure it marks the page as not up to date, offers no
 actions and offers a retry.
+
+### Changes since the review
+
+The note was written before action kinds, query forms and regions landed.
+
+- `submit` is now an action kind. Only kind `open` counts, so `dismiss` and
+  vocabulary kinds never do. This answers the open question on action kinds.
+- A server that turns a `dismiss` into an `open` for a client without
+  `nav@1` removes `prefetch`.
+- An `open` action with `region` may be marked. The Lit and SwiftUI clients
+  do not prefetch one when the screen has the region, because they do not
+  hold pages for regions.
+- The origin check on a path is gone from core: in the HTTP binding a path is
+  a query value of the page request, so it cannot change the origin.
+- A held page is never in the session's confirmed page, so it has no
+  position to send and no frame applies to it. It does not choose regions.
+
+### What the libraries do
+
+- Go, TypeScript and Swift have a `Prefetcher` and `PageSession.Hold`.
+  Elixir is a server library: it has the member, the resolver result and
+  `Halyard.Plug.prefetch?/1`.
+- At most 2 requests are in flight and 8 pages are held. After 429 or 503
+  they wait for `Retry-After` (default 30 s, at most 5 minutes). A browser
+  does not show `Retry-After` of another origin, so the default applies.
+- A change of token is seen when the next request is sent. The Lit element
+  also drops held pages when its `token` property changes. An app whose
+  token changes without a request calls `drop`.
+- Hover waits 65 ms in the Lit client. The SwiftUI client reports a touch
+  down and pointer hover on block rows and shell entries, not keyboard
+  focus. The TUI does not prefetch.
+- No server library refuses prefetches or counts them separately. That is
+  left to the application or its proxy.
 
 ## Stage 2: partial pages
 
@@ -144,7 +176,7 @@ left out of the partial page too.
 | A request in flight answers after a sign-out or a submit. | Dropping also cancels requests in flight and discards late answers. |
 | Hover or focus keeps an idle session alive. | The server SHOULD NOT extend a session on `prefetch=1`. A server that does, or a client that omits the marker, still can. |
 | Prefetches use up the rate limit, so the real tap is refused. | The server SHOULD use a separate budget, and clients back off on 429 or 503. With a shared budget the risk remains. |
-| A prefetched path leaves the server's origin. | The client checks the path and the origin before a request. |
+| A prefetched path leaves the server's origin. | The client checks the path; it is only a query value of a request to the base URL. |
 | A shared cache serves one user's page to another. | Core 15 already forbids it. |
 | Anonymous users of an open server share one rate bucket, so one can block the others' prefetches. | A refused prefetch only costs speed. The budget MUST be separate from that of ordinary requests to keep it so. |
 | Prefetches occupy a shared connection pool. | The client's in-flight limit. Servers SHOULD refuse prefetches first under load. |
@@ -162,10 +194,9 @@ left out of the partial page too.
 
 ## Test vectors and work
 
-Stage 1: `prefetch` in the types and schema, a resolver result that says
-whether a filled path may be prefetched, with vectors for submit, form,
-gesture, selector and shared-path cases, and the held-page rules in each
-client, with cases for late answers.
+Stage 1 (done): `prefetch` in the types and schema, a resolver result with
+the paths that may be prefetched (vectors `prefetch.json`), and the
+held-page rules in each client library, with tests for late answers.
 
 Stage 2: a `partial` function in each server library, with vectors for
 nested markup, empty markup (including one whose `at` block is cut), links,
@@ -175,8 +206,6 @@ classes and duplicate keys.
 
 - Should the server set the 30 second limit?
 - Should an outcome's `to` be prefetchable?
-- A planned change replaces `submit` with an action `kind`. The rule for
-  which actions count then needs restating.
 
 ## Design review
 

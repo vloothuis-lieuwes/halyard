@@ -3,6 +3,11 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Prefetch (core 10.3): `prefetch` on actions of kind `open` and on shell
+  `nav` entries, and page requests marked `prefetch=1`. Go, TypeScript and
+  Swift add a `Prefetcher` and held pages; the Lit and SwiftUI clients
+  prefetch on intent. Go servers read the marker with `server.IsPrefetch`,
+  Elixir with `Halyard.Plug.prefetch?/1`. The TUI does not prefetch.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
 - Form actions may provide `submitLabel` for the form's submit button,

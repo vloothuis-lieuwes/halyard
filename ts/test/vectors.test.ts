@@ -194,6 +194,8 @@ function run(c: VectorCase): unknown {
       return navFallbackOutcome(c.item as Outcome);
     case "nav_fallback_action":
       return navFallbackAction(c.item as Action);
+    case "prefetch_paths":
+      return new Resolver(c.page).prefetchPaths(c.shell);
     case "regions_of":
       return regionsOf(c.page, c.shell);
     case "region_open":

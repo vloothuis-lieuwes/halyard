@@ -120,6 +120,7 @@ func KindProblems(a *Action) []string {
 	wrong("intent", a.Intent != "", KindOpen, KindDismiss)
 	wrong("until", a.Until != "", KindDismiss)
 	wrong("region", a.Region != "", KindOpen)
+	wrong("prefetch", a.Prefetch, KindOpen)
 	if vocab && a.Key != "" {
 		out = append(out, at+"key does not apply to a vocabulary kind")
 	}

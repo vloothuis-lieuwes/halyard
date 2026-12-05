@@ -1064,6 +1064,9 @@ def nav_vectors():
     fa = lambda name, item, expect: {"name": name, "op": "nav_fallback_action", "item": item, "expect": expect}
     st = lambda **kw: dict({"outcome": "stored"}, **kw)
     write("nav", {"name": "nav", "description": "Navigation: the stack, the stack on a submit, and the fallback without nav@1 (spec 10.1).", "cases": [
+        fa("prefetch is removed from a dismiss turned into open", act(kind="dismiss", to="/a", prefetch=True),
+           act(kind="open", to="/a")),
+        fa("prefetch stays on open", act(kind="open", to="/a", intent="task", prefetch=True), act(kind="open", to="/a", prefetch=True)),
         n("drill pushes", S("/a"), {"to": "/b"}, S("/a", "/b")),
         n("absent intent is drill", S("/a"), {"to": "/b", "intent": "drill"}, S("/a", "/b")),
         n("unknown intent is drill", S("/a"), {"to": "/b", "intent": "sheet"}, S("/a", "/b")),
@@ -1677,6 +1680,59 @@ def scale_vectors():
     write("scale", {"name": "scale", "description": "Large generated inputs, with a check that work grows about linearly. See README.", "cases": cases})
 
 
+def prefetch_vectors():
+    def op(id, to, level="block", prefetch=True, **kw):
+        scope = {"level": level}
+        for k in ("target", "field", "gesture"):
+            if k in kw:
+                scope[k] = kw.pop(k)
+        a = {"id": id, "kind": "open", "label": id, "scope": scope}
+        if to:
+            a["to"] = to
+        if prefetch is not None:
+            a["prefetch"] = prefetch
+        a.update(kw)
+        return a
+
+    def c(name, expect, actions=None, shell=None, **kw):
+        p = board()
+        p["actions"] = actions or []
+        p.update(kw)
+        out = {"name": name, "op": "prefetch_paths", "page": p, "expect": expect}
+        if shell is not None:
+            out["shell"] = {"halyard": "2.1", "title": "T", "nav": shell}
+        return out
+
+    items = ["/item/A", "/item/B", "/item/C"]
+    form = [{"name": "q", "label": "Text", "type": "text"}]
+    write("prefetch", {"name": "prefetch", "description": "Which paths may be prefetched (spec 10.3): sorted, without duplicates.", "cases": [
+        c("a block action gives one path per block", items, [op("open", "/item/{id}")]),
+        c("the default is false", [], [op("open", "/item/{id}", prefetch=None), op("no", "/x", "page", prefetch=False)]),
+        c("a submit never counts", [], [{"id": "s", "kind": "submit", "label": "S", "to": "/s", "prefetch": True, "scope": {"level": "page"}}]),
+        c("a dismiss never counts", [], [{"id": "d", "kind": "dismiss", "label": "D", "to": "/d", "prefetch": True, "scope": {"level": "page"}}]),
+        c("a query form never counts", [], [op("q", "/search", "page", form=form)]),
+        c("an empty form counts as none", ["/e"], [op("e", "/e", "page", form=[])]),
+        c("gesture actions never count", [], [op("g", "/g/{id}", "gesture", gesture="drag"),
+                                              op("h", "/h/{id}", "gesture", gesture="drop")]),
+        c("a selector limits the blocks", ["/item/A", "/item/C"], [op("open", "/item/{id}", target={"class": "c1"})]),
+        c("an unknown selector member matches nothing", [], [op("open", "/item/{id}", target={"color": "red"})]),
+        c("another action without it does not veto a shared path", items,
+          [op("peek", "/item/{id}", prefetch=False), op("open", "/item/{id}")]),
+        c("markup, field and page actions count", ["/f/A", "/f/B", "/f/C", "/lane/lane%3Adone", "/new"],
+          [op("lane", "/lane/{id}", "markup", target="lane:done"),
+           op("field", "/f/{id}", "field", field="priority"), op("new", "/new", "page")]),
+        c("an action with a missing placeholder gives nothing", [], [op("m", "/s/{subject}", "page")]),
+        c("a region action counts", ["/d"], [op("d", "/d", "page", region="detail")]),
+        c("a path off the server never counts", ["/ok"],
+          [op("a", "//evil.example/x", "page"), op("b", "https://evil.example/", "page"), op("c", "/ok", "page")]),
+        c("shell entries count by their own member", ["/board", "/item/A", "/item/B", "/item/C"],
+          [op("open", "/item/{id}")],
+          shell=[{"label": "Board", "path": "/board", "prefetch": True}, {"label": "About", "path": "/about"},
+                 {"label": "Bad", "path": "//x", "prefetch": True},
+                 {"label": "Same", "path": "/item/A", "prefetch": True}]),
+    ]})
+
+
 def pair_vectors():
     def b(id, match=None, **kw):
         x = card(id, id)
@@ -1760,6 +1816,7 @@ if __name__ == "__main__":
     optimistic_vectors()
     order_vectors()
     pair_vectors()
+    prefetch_vectors()
     robust_vectors()
     scale_vectors()
     print("wrote", sorted(os.listdir(OUT)))

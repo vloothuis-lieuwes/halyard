@@ -211,6 +211,7 @@ defmodule Halyard.Action do
       intent: {"intent", :string, :omitempty},
       until: {"until", :string, :omitempty},
       region: {"region", :string, :omitempty},
+      prefetch: {"prefetch", :bool, :omitempty},
       many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
     ]
@@ -232,6 +233,7 @@ defmodule Halyard.Action do
           intent: String.t(),
           until: String.t(),
           region: String.t(),
+          prefetch: boolean(),
           many: boolean(),
           props: map()
         }
@@ -502,10 +504,16 @@ defmodule Halyard.NavItem do
     fields: [
       label: {"label", :string, :always},
       path: {"path", :string, :always},
-      group: {"group", :string, :omitempty}
+      group: {"group", :string, :omitempty},
+      prefetch: {"prefetch", :bool, :omitempty}
     ]
 
-  @type t :: %__MODULE__{label: String.t(), path: String.t(), group: String.t()}
+  @type t :: %__MODULE__{
+          label: String.t(),
+          path: String.t(),
+          group: String.t(),
+          prefetch: boolean()
+        }
 end
 
 defmodule Halyard.Shell do

@@ -151,6 +151,44 @@ defmodule Halyard.Resolver do
       end
   end
 
+  @doc """
+  Returns the paths a client may fetch early (spec 10.3), from the offered
+  actions of the page and the nav entries of `shell`: sorted, without
+  duplicates.
+  """
+  @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: [String.t()]
+  def prefetch_paths(%__MODULE__{} = r, shell \\ nil) do
+    from_actions =
+      for %Action{prefetch: true, kind: "open", form: []} = a <- r.page.actions,
+          a.to != "",
+          subject <- prefetch_subjects(r, a),
+          {:ok, path} <- [fill(r, a, subject, "")] do
+        path
+      end
+
+    from_nav =
+      case shell do
+        nil -> []
+        s -> for n <- s.nav, n.prefetch, do: n.path
+      end
+
+    (from_actions ++ from_nav)
+    |> Enum.filter(&Halyard.Nav.valid_path?/1)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]
+
+  defp prefetch_subjects(r, %{scope: %{level: "markup", target: t}}),
+    do: for({id, m} <- r.markup, match_markup(r, t, m), do: id)
+
+  defp prefetch_subjects(r, %{scope: %{level: level, target: t}})
+       when level in ["block", "field"],
+       do: for({id, b} <- r.blocks, match_block(r, t, b), do: id)
+
+  defp prefetch_subjects(_r, _a), do: []
+
   @doc "Returns the page-level actions."
   @spec page_actions(t()) :: [Action.t()]
   def page_actions(%__MODULE__{} = r) do

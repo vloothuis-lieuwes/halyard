@@ -175,6 +175,7 @@ func NavFallbackAction(a *Action) *Action {
 			return nil
 		}
 		c.Kind = KindOpen
+		c.Prefetch = false
 	}
 	c.Intent, c.Until = "", ""
 	return &c

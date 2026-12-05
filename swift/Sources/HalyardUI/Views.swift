@@ -15,6 +15,9 @@ struct BlockRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { if let primary { context.perform(primary, subject: block.id) } }
+                .modifier(PrefetchIntent(
+                    path: { primary.flatMap { context.prefetchPath($0, subject: block.id) } },
+                    intent: context.hooks.intent, leave: context.hooks.leave))
             if !actions.isEmpty { ActionMenu(actions: actions, subject: block.id) }
             if primary != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -258,4 +261,36 @@ public func actionGroups(_ actions: [Action]) -> [ActionGroup] {
         }
     }
     return out
+}
+
+/// Reports intent to open a path, for a prefetch (spec 10.3): a touch down,
+/// or a pointer that rests on the view.
+struct PrefetchIntent: ViewModifier {
+    let path: () -> String?
+    let intent: (String) -> Void
+    var leave: (String) -> Void = { _ in }
+
+    func body(content: Content) -> some View {
+        content
+            // Never performs: it only reports the press, and the tap still works.
+            .onLongPressGesture(minimumDuration: 3600, perform: {}, onPressingChanged: { down in
+                if down, let p = path() { intent(p) }
+            })
+            .onHover { over in
+                if let p = path() { over ? intent(p) : leave(p) }
+            }
+    }
+}
+
+/// A plain button that reports the press, for a prefetch.
+struct PrefetchButtonStyle: ButtonStyle {
+    let pressed: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .onChange(of: configuration.isPressed) { _, down in
+                if down { pressed() }
+            }
+    }
 }

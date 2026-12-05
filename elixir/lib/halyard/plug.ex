@@ -135,6 +135,17 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    @doc """
+    Reports whether the request is a prefetch: a page request with
+    `prefetch=1` (spec 10.3). It is a hint from the client for logs, metrics,
+    priority and not extending a session. It grants nothing: authorize and
+    build the page as without it.
+    """
+    @spec prefetch?(Plug.Conn.t()) :: boolean()
+    def prefetch?(%Plug.Conn{path_info: path_info} = conn) do
+      List.last(path_info) == "page" and "prefetch=1" in String.split(conn.query_string, "&")
+    end
+
     @doc "Returns the `Authorization` header of the request, or an empty string."
     @spec authorization(Plug.Conn.t()) :: String.t()
     def authorization(conn) do

@@ -52,6 +52,12 @@ public final class PageSession {
     public private(set) var confirmed: Page?
     /// The page to show.
     public private(set) var page: Page?
+    /// A page fetched early (spec 10.3), shown as `page` until the first fetch
+    /// answers. Offer no actions while it is set.
+    public private(set) var held: Page?
+    /// The fetch of a held page failed: show that it is not up to date and
+    /// offer a retry with `load`.
+    public private(set) var stale = false
     /// Problems of the last refused submit.
     public private(set) var problems: [Problem] = []
     /// Warnings of the last stored submit.
@@ -72,6 +78,7 @@ public final class PageSession {
     private let client: any SessionClient
     private let options: OptimisticOptions
     private let backoff: @Sendable (Int) -> Duration
+    private let holdTimeout: Duration
     /// The client's submit queue (spec 7.3), shared by its pages.
     public let submits: SubmitQueue
     /// The tick no later than the confirmed page's data (spec 7.3, rule 10).
@@ -85,8 +92,9 @@ public final class PageSession {
     public init(
         client: any SessionClient, path: String, options: OptimisticOptions = .init(),
         backoff: @escaping @Sendable (Int) -> Duration = { .milliseconds(min(30_000, 500 << min($0, 16))) },
-        queue: SubmitQueue? = nil, submitTimeout: Duration? = .seconds(30)
+        queue: SubmitQueue? = nil, submitTimeout: Duration? = .seconds(30), holdTimeout: Duration = .seconds(30)
     ) {
+        self.holdTimeout = holdTimeout
         self.submits = queue ?? SubmitQueue(client: client, timeout: submitTimeout)
         self.client = client
         self.path = path
@@ -114,8 +122,50 @@ public final class PageSession {
     }
 
     private func changed() {
-        page = confirmed.map { display($0, pending, options) }
+        page = confirmed.map { display($0, pending, options) } ?? held
         for listener in listeners.values { listener(self) }
+    }
+
+    /// Shows a page fetched early until the session's first fetch answers
+    /// (spec 10.3). The session never sends its position and takes no submit
+    /// on it. False when the session already has a page or is gone, or p is
+    /// invalid.
+    @discardableResult
+    public func hold(_ p: Page) -> Bool {
+        guard confirmed == nil, gone == nil, validate(p) == nil else { return false }
+        held = p
+        stale = false
+        changed()
+        return true
+    }
+
+    /// Gets the page. While a held page shows, the fetch has a time limit and
+    /// a failure changes what shows.
+    private func fetchPage() async throws -> Page {
+        guard held != nil else { return try await client.page(path) }
+        let client = client
+        let path = path
+        let limit = holdTimeout
+        do {
+            return try await withThrowingTaskGroup(of: Page.self) { group in
+                group.addTask { try await client.page(path) }
+                group.addTask {
+                    try await Task.sleep(for: limit)
+                    throw SessionError.timedOut
+                }
+                defer { group.cancelAll() }
+                return try await group.next()!
+            }
+        } catch {
+            if let e = error as? ProblemError, StreamAnswer(status: e.status) == .gone {
+                setGone(e.problem)
+            } else if held != nil, !(error is CancellationError) {
+                if (error as? ProblemError)?.status == 401 { held = nil } else { stale = true }
+                streamError = error
+                changed()
+            }
+            throw error
+        }
     }
 
     /// Fetches the page and replaces the confirmed page.
@@ -127,8 +177,10 @@ public final class PageSession {
     @discardableResult
     private func fetch() async throws -> Page {
         let read = submits.tick()
-        let p = try await client.page(path)
+        let p = try await fetchPage()
         confirmed = p
+        held = nil
+        stale = false
         readSeq = read
         installSeq = submits.tick()
         changed()
@@ -137,6 +189,7 @@ public final class PageSession {
 
     /// Applies a frame to the confirmed page. Frames apply one at a time, in the order given.
     public func apply(_ frame: Frame) async throws {
+        if frame.reload == true || frame.gone != nil { submits.invalidate() }
         try await enqueue { try await self.applyNow(frame) }
     }
 
@@ -172,6 +225,9 @@ public final class PageSession {
     private func setGone(_ problem: Problem) {
         gone = problem
         focus = nil
+        held = nil
+        stale = false
+        submits.invalidate()
         watching?.cancel()
         stream = .idle
         changed()
