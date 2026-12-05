@@ -1,6 +1,10 @@
 # Rich text: should Markdown be built into Halyard?
 
-Status: discussion note, 2026-12-05. No code has changed.
+Status: decided 2026-12-05. Jeroen chose option A, with Markdown pinned
+to CommonMark 0.31.2 (GFM extensions optional) and a glamour preview in
+the Go terminal client. A versioned format name (such as `markdown@2`) is
+added only if a second dialect is ever needed; no capability is needed,
+because an unknown format falls back to readable text.
 
 ## The question
 
