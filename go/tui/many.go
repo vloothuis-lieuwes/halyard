@@ -40,13 +40,13 @@ func (m *model) toggleMark(pv *pageView) {
 	case pv.marked[r.block.ID]:
 		delete(pv.marked, r.block.ID)
 	case !selectable:
-		m.setError("No bulk action applies to this item.")
+		m.setError(T("No bulk action applies to this item."))
 		return
 	case len(pv.marked) > 0 && key != pv.markKey:
-		m.setError("This item cannot be selected with the others.")
+		m.setError(T("This item cannot be selected with the others."))
 		return
 	case len(pv.marked) >= halyard.MaxSubjects:
-		m.setError(fmt.Sprintf("At most %d can be selected.", halyard.MaxSubjects))
+		m.setError(fmt.Sprintf(T("At most %d can be selected."), halyard.MaxSubjects))
 		return
 	default:
 		if len(pv.marked) == 0 {
@@ -117,7 +117,7 @@ func (m *model) bulkMenu(pv *pageView) {
 		items = append(items, it)
 	}
 	if len(items) == 0 {
-		m.setInfo("No action applies to the selection.")
+		m.setInfo(T("No action applies to the selection."))
 		return
 	}
 	m.menu = &menu{title: fmt.Sprintf("%d selected", len(ids)), items: items}

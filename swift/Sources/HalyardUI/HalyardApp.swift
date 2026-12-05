@@ -85,6 +85,8 @@ private struct HalyardRoot: View {
     private let visiblePrefetch: Bool
     @State private var navigator = Navigator()
     @State private var shell: Shell?
+    /// The client's own texts; they apply when the shell loads (spec 10).
+    private var s: UIStrings { UIStrings(shell: shell) }
     @State private var failed = false
     @State private var column = NavigationSplitViewColumn.sidebar
     /// The sidebar stays visible on wide screens, as in the web layout.
@@ -137,7 +139,7 @@ private struct HalyardRoot: View {
                     .toolbar {
                         if let settings {
                             ToolbarItem {
-                                Button(action: settings) { Label("Settings", systemImage: "gearshape") }
+                                Button(action: settings) { Label(s(.settings), systemImage: "gearshape") }
                             }
                         }
                     }
@@ -149,18 +151,21 @@ private struct HalyardRoot: View {
                         .onChange(of: navigator.regions) { trailingHidden = false }
                 } else if failed {
                     ContentUnavailableView {
-                        Label("Cannot reach the server", systemImage: "wifi.exclamationmark")
+                        Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
                     } actions: {
-                        Button("Try again") { Task { await load(client) } }
-                        if let settings { Button("Settings", action: settings) }
+                        Button(s(.tryAgain)) { Task { await load(client) } }
+                        if let settings { Button(s(.settings), action: settings) }
                     }
                 } else {
-                    ProgressView()
+                    ProgressView().accessibilityLabel(s(.loading))
                 }
             }
             .navigationSplitViewStyle(.balanced)
             .background { NavKeyShortcuts(shell: shell, navigator: navigator) }
             .environment(\.halyardMoves, moves)
+            .environment(\.halyardStrings, s)
+            .environment(\.locale, s.locale)
+            .environment(\.timeZone, s.timeZone)
             .task {
                 // Report results while this view lives; stop when it goes away,
                 // so a view that appears again does not report twice.
@@ -171,7 +176,7 @@ private struct HalyardRoot: View {
                     try? await Task.sleep(for: .seconds(3600))
                 }
             }
-            .alert(Text("Not saved"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            .alert(Text(verbatim: s(.notSaved)), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             } message: {
                 Text(verbatim: notice ?? "")
             }
@@ -181,18 +186,18 @@ private struct HalyardRoot: View {
                 if now == .active { epoch += 1 }
             }
             .environment(\.halyardActive, phase != .background)
-            .confirmationDialog("Discard unsaved changes?",
+            .confirmationDialog(s(.discardChanges),
                 isPresented: Binding(get: { navigator.pending != nil }, set: { if !$0 { navigator.pending = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Discard", role: .destructive) { navigator.confirmPending() }
-                Button("Keep editing", role: .cancel) { navigator.pending = nil }
+                Button(s(.discard), role: .destructive) { navigator.confirmPending() }
+                Button(s(.keepEditing), role: .cancel) { navigator.pending = nil }
             }
         } else {
             ContentUnavailableView {
-                Label("The server address must use HTTPS", systemImage: "lock.slash")
+                Label(s(.needsHTTPS), systemImage: "lock.slash")
             } actions: {
-                if let settings { Button("Settings", action: settings) }
+                if let settings { Button(s(.settings), action: settings) }
             }
         }
     }

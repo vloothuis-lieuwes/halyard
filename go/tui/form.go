@@ -175,7 +175,7 @@ func newField(in input, width int) *field {
 	case "relation":
 		fd.text = textinput.New()
 		fd.text.SetWidth(max(20, width-8))
-		fd.text.Placeholder = "type to search"
+		fd.text.Placeholder = T("type to search")
 		fd.raw = initial
 		if initial != "" {
 			fd.relID, fd.relLabel = initial, Line(initial)
@@ -186,7 +186,7 @@ func newField(in input, width int) *field {
 	case "file":
 		fd.text = textinput.New()
 		fd.text.SetWidth(max(20, width-8))
-		fd.text.Placeholder = "path of a file"
+		fd.text.Placeholder = T("path of a file")
 	default:
 		fd.raw, fd.shown = initial, Line(initial)
 		fd.text = textinput.New()
@@ -464,7 +464,7 @@ func (fd *field) value(query bool) (any, string) {
 	case "choice":
 		if fd.choice < 0 || fd.choice >= len(in.Choices) {
 			if in.Required {
-				return nil, "Choose one."
+				return nil, T("Choose one.")
 			}
 			return nil, ""
 		}
@@ -472,7 +472,7 @@ func (fd *field) value(query bool) (any, string) {
 	case "relation":
 		if fd.relID == "" {
 			if in.Required {
-				return nil, "Choose one."
+				return nil, T("Choose one.")
 			}
 			return nil, ""
 		}
@@ -486,7 +486,7 @@ func (fd *field) value(query bool) (any, string) {
 		}
 		if len(out) == 0 {
 			if in.Required {
-				return nil, "Choose at least one."
+				return nil, T("Choose at least one.")
 			}
 			return nil, ""
 		}
@@ -501,20 +501,20 @@ func (fd *field) value(query bool) (any, string) {
 	}
 	if strings.TrimSpace(s) == "" {
 		if in.Required {
-			return nil, "Required."
+			return nil, T("Required.")
 		}
 		return nil, ""
 	}
 	if in.Type == "number" {
 		n, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 		if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
-			return nil, "Enter a number."
+			return nil, T("Enter a number.")
 		}
 		if in.Min != nil && n < *in.Min {
-			return nil, fmt.Sprintf("At least %g.", *in.Min)
+			return nil, fmt.Sprintf(T("At least %g."), *in.Min)
 		}
 		if in.Max != nil && n > *in.Max {
-			return nil, fmt.Sprintf("At most %g.", *in.Max)
+			return nil, fmt.Sprintf(T("At most %g."), *in.Max)
 		}
 		if in.Step != nil && *in.Step > 0 {
 			base := 0.0
@@ -523,7 +523,7 @@ func (fd *field) value(query bool) (any, string) {
 			}
 			q := (n - base) / *in.Step
 			if math.Abs(q-math.Round(q)) > 1e-9 {
-				return nil, fmt.Sprintf("Use steps of %g.", *in.Step)
+				return nil, fmt.Sprintf(T("Use steps of %g."), *in.Step)
 			}
 		}
 		if query {
@@ -534,16 +534,16 @@ func (fd *field) value(query bool) (any, string) {
 	if in.Type == "text" || in.Type == "longtext" {
 		n := utf8.RuneCountInString(s)
 		if in.MinLength > 0 && n < in.MinLength {
-			return nil, fmt.Sprintf("At least %d characters.", in.MinLength)
+			return nil, fmt.Sprintf(T("At least %d characters."), in.MinLength)
 		}
 		if in.MaxLength > 0 && n > in.MaxLength {
-			return nil, fmt.Sprintf("At most %d characters.", in.MaxLength)
+			return nil, fmt.Sprintf(T("At most %d characters."), in.MaxLength)
 		}
 		// RE2 runs in linear time, so a pattern cannot hang the interface.
 		// A pattern it cannot compile is ignored.
 		if in.Pattern != "" {
 			if re, err := regexp.Compile(`^(?:` + in.Pattern + `)$`); err == nil && !re.MatchString(s) {
-				return nil, "Not in the expected form."
+				return nil, T("Not in the expected form.")
 			}
 		}
 	}
@@ -565,7 +565,7 @@ func (f *form) view(width, height int) string {
 			label += " *"
 		}
 		if fd.markdown() {
-			label += Styles.Dim.Render(" (Markdown · enter new line)")
+			label += Styles.Dim.Render(T(" (Markdown · enter new line)"))
 		}
 		if i == f.focus {
 			label = Styles.Marker.Render("› ") + Styles.Label.Render(label)
@@ -603,7 +603,7 @@ func (f *form) view(width, height int) string {
 				sb.WriteString("  " + line + "\n")
 			}
 		case "relation":
-			cur := Styles.Dim.Render("none")
+			cur := Styles.Dim.Render(T("none"))
 			if fd.relID != "" {
 				cur = Styles.Selected.Render(fd.relLabel)
 			}
@@ -616,9 +616,9 @@ func (f *form) view(width, height int) string {
 				sb.WriteString(line + "\n")
 			}
 		case "boolean":
-			box := "[ ] no"
+			box := T("[ ] no")
 			if fd.on {
-				box = "[x] yes"
+				box = T("[x] yes")
 			}
 			sb.WriteString("  " + box + "\n")
 		default:
@@ -631,17 +631,17 @@ func (f *form) view(width, height int) string {
 			sb.WriteString("  " + Styles.Problem.Render(fd.err) + "\n")
 		}
 	}
-	hint := Styles.Dim.Render("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel")
+	hint := Styles.Dim.Render(T("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel"))
 	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
 	// The box takes 2 lines, the hint 2.
 	if room := max(3, height-4); len(lines) > room {
 		top := min(max(0, focusLine-room/3), len(lines)-room)
 		lines = lines[top : top+room]
 		if top > 0 {
-			lines[0] = Styles.Dim.Render("  ↑ more")
+			lines[0] = Styles.Dim.Render(T("  ↑ more"))
 		}
 		if top+room < strings.Count(sb.String(), "\n") {
-			lines[len(lines)-1] = Styles.Dim.Render("  ↓ more")
+			lines[len(lines)-1] = Styles.Dim.Render(T("  ↓ more"))
 		}
 	}
 	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n") + "\n\n" + hint)

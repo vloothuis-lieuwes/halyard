@@ -54,7 +54,7 @@ func (mn *menu) view(width int) string {
 	const window = 15
 	first := max(0, min(mn.cur-window/2, len(mn.items)-window))
 	if first > 0 {
-		sb.WriteString(Styles.Dim.Render("  ↑ more") + "\n")
+		sb.WriteString(Styles.Dim.Render(T("  ↑ more")) + "\n")
 	}
 	for i := first; i < min(len(mn.items), first+window); i++ {
 		it := mn.items[i]
@@ -76,8 +76,8 @@ func (mn *menu) view(width int) string {
 		sb.WriteString(line + "\n")
 	}
 	if first+window < len(mn.items) {
-		sb.WriteString(Styles.Dim.Render("  ↓ more") + "\n")
+		sb.WriteString(Styles.Dim.Render(T("  ↓ more")) + "\n")
 	}
-	sb.WriteString(Styles.Dim.Render("enter choose · esc cancel"))
+	sb.WriteString(Styles.Dim.Render(T("enter choose · esc cancel")))
 	return Styles.Box.Width(min(width, max(40, width/2))).Render(sb.String())
 }

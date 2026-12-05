@@ -509,14 +509,22 @@ defmodule Halyard.Shell do
       title: {"title", :string, :always},
       home: {"home", :string, :omitempty},
       nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always},
-      regions: {"regions", {:list, {:value, Halyard.Region}}, :omitempty}
+      regions: {"regions", {:list, {:value, Halyard.Region}}, :omitempty},
+      lang: {"lang", :string, :omitempty},
+      time_zone: {"timeZone", :string, :omitempty}
     ]
 
+  @typedoc """
+  `lang` is the user's interface language (BCP 47) and `time_zone` their
+  IANA time zone (spec 10). The server decides both.
+  """
   @type t :: %__MODULE__{
           halyard: String.t(),
           title: String.t(),
           home: String.t(),
           nav: [Halyard.NavItem.t()],
-          regions: [Halyard.Region.t()]
+          regions: [Halyard.Region.t()],
+          lang: String.t(),
+          time_zone: String.t()
         }
 end

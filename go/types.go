@@ -307,6 +307,12 @@ type Shell struct {
 	// Regions are the regions of screens whose page declares none (spec
 	// 10.2).
 	Regions []Region `json:"regions,omitempty"`
+	// Lang is the language of the user's interface, as a BCP 47 tag such
+	// as "nl" or "en-GB" (spec 10). Clients use it for their own text.
+	Lang string `json:"lang,omitempty"`
+	// TimeZone is the user's time zone, as an IANA name such as
+	// "Europe/Amsterdam" (spec 10). Clients format instants in it.
+	TimeZone string `json:"timeZone,omitempty"`
 }
 
 // NavItem is one navigation entry.

@@ -263,6 +263,10 @@ export interface Shell {
   nav: NavItem[];
   /** The regions of screens whose page declares none (spec 10.2). */
   regions?: Region[];
+  /** The language of the user's interface, as a BCP 47 tag such as `nl` (spec 10). */
+  lang?: string;
+  /** The user's time zone, as an IANA name such as `Europe/Amsterdam` (spec 10). */
+  timeZone?: string;
 }
 
 /** One navigation entry. */

@@ -300,7 +300,7 @@ func (m *model) goTo(pv *pageView, path, in string) tea.Cmd {
 // regionNav applies navigation n from the page region rg shows.
 func (m *model) regionNav(rg *region, n halyard.Nav) tea.Cmd {
 	if n.To != "" && !halyard.ValidPath(n.To) {
-		m.setError("The server sent a path the app cannot open.")
+		m.setError(T("The server sent a path the app cannot open."))
 		return nil
 	}
 	sc, closeTop := halyard.RegionNavigate(rg.rule, m.screens(), n)
@@ -317,12 +317,12 @@ func (m *model) regionNav(rg *region, n halyard.Nav) tea.Cmd {
 // form closes.
 func (m *model) askDirty(do func(*model)) tea.Cmd {
 	if m.form != nil && m.form.dirty() {
-		mn := &menu{title: "Discard unsaved edits?", items: []menuItem{
-			{label: "Keep editing", run: func(m *model) tea.Cmd {
+		mn := &menu{title: T("Discard unsaved edits?"), items: []menuItem{
+			{label: T("Keep editing"), run: func(m *model) tea.Cmd {
 				m.focus = ""
 				return nil
 			}},
-			{label: "Discard and open", decline: true, run: func(m *model) tea.Cmd {
+			{label: T("Discard and open"), decline: true, run: func(m *model) tea.Cmd {
 				m.form = nil
 				do(m)
 				return nil
@@ -339,7 +339,7 @@ func (m *model) askDirty(do func(*model)) tea.Cmd {
 // an open form has unsaved edits it asks first.
 func (m *model) reset(path string) tea.Cmd {
 	if !halyard.ValidPath(path) {
-		m.setError("The server sent a path the app cannot open.")
+		m.setError(T("The server sent a path the app cannot open."))
 		return nil
 	}
 	return m.askDirty(func(m *model) { m.openNav(path) })

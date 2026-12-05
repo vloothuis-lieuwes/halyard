@@ -192,24 +192,24 @@ type transferMsg struct {
 // save asks where to save the file at path, then downloads it.
 func (m *model) save(path, name string) tea.Cmd {
 	if m.xfer == nil {
-		m.setError("This app cannot download files.")
+		m.setError(T("This app cannot download files."))
 		return nil
 	}
 	dir := "."
 	if home, err := os.UserHomeDir(); err == nil {
 		dir = filepath.Join(home, "Downloads")
 	}
-	in := input{Name: "dst", Label: "Save as", Type: "text", Required: true, Value: filepath.Join(dir, safeName(name))}
-	f := newForm("Download", []input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
+	in := input{Name: "dst", Label: T("Save as"), Type: "text", Required: true, Value: filepath.Join(dir, safeName(name))}
+	f := newForm(T("Download"), []input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
 		dst, _ := values["dst"].(string)
 		dst = expand(dst)
-		m.setInfo("Downloading…")
+		m.setInfo(T("Downloading…"))
 		return func() tea.Msg {
 			n, err := m.xfer.download(m.ctx, path, dst)
 			if err != nil {
 				return transferMsg{err: err}
 			}
-			return transferMsg{text: fmt.Sprintf("Saved %d bytes to %s.", n, Line(dst))}
+			return transferMsg{text: fmt.Sprintf(T("Saved %d bytes to %s."), n, Line(dst))}
 		}
 	})
 	return func() tea.Msg { return openFormMsg{f} }
@@ -222,19 +222,19 @@ func transferText(err error) string {
 	case errors.As(err, &pe):
 		return errText(err)
 	case errors.Is(err, errExists):
-		return "That file exists already."
+		return T("That file exists already.")
 	case errors.Is(err, errTooLarge):
-		return "The file is too large."
+		return T("The file is too large.")
 	case errors.Is(err, errNotFile):
-		return "That is not a file."
+		return T("That is not a file.")
 	case errors.Is(err, os.ErrNotExist):
-		return "No such file."
+		return T("No such file.")
 	case errors.Is(err, os.ErrPermission):
-		return "No permission for that file."
+		return T("No permission for that file.")
 	case errors.Is(err, errStalled):
-		return "The download stopped: no data for a minute."
+		return T("The download stopped: no data for a minute.")
 	case errors.Is(err, errBadPath):
-		return "The server sent a path the app cannot open."
+		return T("The server sent a path the app cannot open.")
 	}
 	return errText(err)
 }

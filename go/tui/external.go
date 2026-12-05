@@ -96,17 +96,17 @@ func plainASCII(s string) bool {
 func (m *model) openURL(raw string) tea.Cmd {
 	u, ok := m.externalURL(raw)
 	if !ok {
-		m.setError("The app does not open this address.")
+		m.setError(T("The app does not open this address."))
 		return nil
 	}
 	// The whole address is shown, wrapped; externalURL bounds its length.
-	mn := &menu{title: "Open in the browser?", body: u, items: []menuItem{
-		{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
-		{label: "Open", run: func(m *model) tea.Cmd {
+	mn := &menu{title: T("Open in the browser?"), body: u, items: []menuItem{
+		{label: T("Cancel"), run: func(*model) tea.Cmd { return nil }},
+		{label: T("Open"), run: func(m *model) tea.Cmd {
 			if err := openBrowser(u); err != nil {
-				m.setError("Could not start the browser.")
+				m.setError(T("Could not start the browser."))
 			} else {
-				m.setInfo("Opened in the browser.")
+				m.setInfo(T("Opened in the browser."))
 			}
 			return nil
 		}},

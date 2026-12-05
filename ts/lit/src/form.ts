@@ -1,3 +1,4 @@
+import { msg, formatNumber } from "./i18n.js";
 import {
   baseline,
   initialValue,
@@ -57,47 +58,47 @@ export function checkInputs(
       case "boolean":
         continue;
       case "multichoice":
-        if (p.required && !(Array.isArray(v) && v.some((x) => x !== ""))) errors[id] = "Choose at least one.";
+        if (p.required && !(Array.isArray(v) && v.some((x) => x !== ""))) errors[id] = msg("chooseAtLeastOne");
         continue;
       case "number": {
         const text = typeof v === "string" ? v.trim() : "";
         if (text === "") {
-          if (p.required) errors[id] = "Fill this in.";
+          if (p.required) errors[id] = msg("fillThisIn");
           continue;
         }
         const n = Number(text);
         const min = hint(p.min);
         const max = hint(p.max);
         const step = hint(p.step);
-        if (!Number.isFinite(n)) errors[id] = "Enter a number.";
-        else if (min !== null && n < min) errors[id] = `At least ${p.min}.`;
-        else if (max !== null && n > max) errors[id] = `At most ${p.max}.`;
+        if (!Number.isFinite(n)) errors[id] = msg("enterNumber");
+        else if (min !== null && n < min) errors[id] = msg("atLeast", formatNumber(min));
+        else if (max !== null && n > max) errors[id] = msg("atMost", formatNumber(max));
         else if (step !== null && step > 0) {
           const k = (n - (min ?? 0)) / step;
-          if (Math.abs(k - Math.round(k)) > 1e-9) errors[id] = `Use steps of ${p.step}.`;
+          if (Math.abs(k - Math.round(k)) > 1e-9) errors[id] = msg("steps", formatNumber(step));
         }
         continue;
       }
       case "file": {
         const f = el(id) as HyFileElement | null;
-        if (f?.uploading) errors[id] = "Wait for the upload to finish.";
-        else if (p.required && !v) errors[id] = "Choose a file.";
+        if (f?.uploading) errors[id] = msg("waitUpload");
+        else if (p.required && !v) errors[id] = msg("chooseFile");
         continue;
       }
       case "relation": {
         const r = el(id) as HyRelationElement | null;
         if (r?.localName !== "hy-relation") break;
-        if (r.text && !r.value) errors[id] = "Choose one from the list.";
-        else if (p.required && !v) errors[id] = "Choose one.";
+        if (r.text && !r.value) errors[id] = msg("chooseFromList");
+        else if (p.required && !v) errors[id] = msg("chooseOne");
         continue;
       }
     }
     const text = typeof v === "string" ? v : "";
-    if (p.required && text.trim() === "") errors[id] = p.input === "choice" ? "Choose one." : "Fill this in.";
+    if (p.required && text.trim() === "") errors[id] = p.input === "choice" ? msg("chooseOne") : msg("fillThisIn");
     else if ((p.input === "text" || p.input === "longtext") && text !== "") {
       const n = codePoints(text);
-      if (p.minLength > 0 && n < p.minLength) errors[id] = `At least ${p.minLength} characters.`;
-      else if (p.maxLength > 0 && n > p.maxLength) errors[id] = `At most ${p.maxLength} characters.`;
+      if (p.minLength > 0 && n < p.minLength) errors[id] = msg("atLeastChars", formatNumber(p.minLength));
+      else if (p.maxLength > 0 && n > p.maxLength) errors[id] = msg("atMostChars", formatNumber(p.maxLength));
     }
   }
   return errors;
@@ -117,7 +118,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
     case "choice": {
       const none = !p.choices.some((c) => c.value === "");
       return html`<select id=${id} data-hy-input=${b.id} ?required=${required} ?disabled=${readonly} .value=${live(text)} @input=${onText}>
-        ${none ? html`<option value="" ?selected=${text === ""}>${required ? "Choose" : "None"}</option>` : nothing}
+        ${none ? html`<option value="" ?selected=${text === ""}>${required ? msg("choose") : msg("none")}</option>` : nothing}
         ${p.choices.map((c) => html`<option .value=${c.value} ?selected=${c.value === text}>${c.label}</option>`)}
       </select>`;
     }
@@ -257,7 +258,7 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       ? html`<div class="hy-buttons">
           ${actions.map(
             (a) => html`<button type="button" class=${weightClass(a)} title=${a.help ?? nothing} ?disabled=${st.busy === true}
-              @click=${(e: Event) => run(a, (e.currentTarget as HTMLElement).closest("form")!)}>${st.saving && st.action === a.id ? "Saving…" : t(a.label)}</button>`,
+              @click=${(e: Event) => run(a, (e.currentTarget as HTMLElement).closest("form")!)}>${st.saving && st.action === a.id ? msg("saving") : t(a.label)}</button>`,
           )}
         </div>`
       : nothing}

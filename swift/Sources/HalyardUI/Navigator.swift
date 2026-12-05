@@ -360,6 +360,7 @@ struct ScreenStack: View {
 
 /// The page of one stack entry.
 struct ScreenPage: View {
+    @Environment(\.halyardStrings) private var s
     let host: Host
     let index: Int
     let path: String
@@ -383,7 +384,7 @@ struct ScreenPage: View {
         .toolbar {
             if index > 0, nav.stack[safe: index]?.intent == "task" {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { nav.truncate(to: index) }
+                    Button(s(.close)) { nav.truncate(to: index) }
                 }
             }
         }
@@ -402,6 +403,7 @@ enum PendingChange: Equatable {
 
 /// The shown page of one region, with a close control while its region stack is not empty.
 struct RegionPane: View {
+    @Environment(\.halyardStrings) private var s
     let host: Host
     let region: Region
 
@@ -424,7 +426,7 @@ struct RegionPane: View {
                 if depth >= 0 {
                     HStack {
                         Spacer()
-                        Button { nav.closeRegion(id) } label: { Label("Close", systemImage: "xmark") }
+                        Button { nav.closeRegion(id) } label: { Label(s(.close), systemImage: "xmark") }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
                     }

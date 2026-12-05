@@ -321,6 +321,10 @@ public struct Shell: Codable, Equatable, Sendable {
     public var nav: [NavItem]?
     /// The regions of screens whose page declares none (spec 10.2).
     public var regions: [Region]?
+    /// The user's language, a BCP 47 tag (spec 10).
+    public var lang: String?
+    /// The user's time zone, an IANA name (spec 10).
+    public var timeZone: String?
 }
 
 /// A place beside the screen where the client shows live pages (spec 10.2.1).

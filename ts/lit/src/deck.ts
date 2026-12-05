@@ -1,3 +1,4 @@
+import { msg } from "./i18n.js";
 import type { Page, TreeNode } from "@sourcehaven/halyard";
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -48,16 +49,16 @@ export function deckLens<P>(it: LensItem<P>): View {
     ${host.notices()}${host.bulkBar()}
     <div class="hy-deck-step">${keyed(id, html`<div>${step ? host.tree([step]) : host.links()}</div>`)}</div>
     <div class="hy-deck-bar">
-      ${button("Back", -1)}
+      ${button(msg("back"), -1)}
       <span class="hy-caption" role="status">${at + 1} of ${all.length}</span>
-      ${button("Next", 1)}
+      ${button(msg("next"), 1)}
       <span class="hy-deck-actions">
         ${it.pageActions.map(
           (a) => html`<button type="button" class=${weightClass(a)}
             ?disabled=${host.running(a.id)} @click=${() => it.perform(a)}>${t(a.label)}</button>`,
         )}
       </span>
-      ${presenting === false ? html`<button type="button" class="hy-present" @click=${() => host.present()}>Present</button>` : nothing}
+      ${presenting === false ? html`<button type="button" class="hy-present" @click=${() => host.present()}>${msg("present")}</button>` : nothing}
     </div>
   </div>`;
 }

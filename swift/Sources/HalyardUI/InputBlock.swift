@@ -10,6 +10,7 @@ import PhotosUI
 /// in the page context. Outside a form, or with `readonly`, it only shows
 /// its value.
 struct InputBlock: View {
+    @Environment(\.halyardStrings) private var s
     let block: Block
     let input: FormInput
     @Environment(PageContext.self) private var context
@@ -68,7 +69,7 @@ struct InputBlock: View {
                 HStack {
                     label
                     Spacer()
-                    Toggle("Preview", isOn: Binding(get: { context.preview.contains(block.id) },
+                    Toggle(s(.preview), isOn: Binding(get: { context.preview.contains(block.id) },
                         set: { if $0 { context.preview.insert(block.id) } else { context.preview.remove(block.id) } }))
                         .toggleStyle(.button).controlSize(.small)
                 }
@@ -90,7 +91,7 @@ struct InputBlock: View {
                 LabeledContent {
                     let id = value.stringValue ?? ""
                     Text(verbatim: context.relationLabels[block.id]
-                        ?? input.props.choices.first { $0.value == id }?.label ?? (id.isEmpty ? "None" : id))
+                        ?? input.props.choices.first { $0.value == id }?.label ?? (id.isEmpty ? s(.none) : id))
                 } label: {
                     label
                 }
@@ -111,7 +112,7 @@ struct InputBlock: View {
                 // An empty value needs its own row, or the picker shows the first choice as chosen.
                 let choices = input.props.choices
                 if !choices.contains(where: { $0.value.isEmpty }), !input.required || (value.stringValue ?? "").isEmpty {
-                    Text(input.required ? "Choose" : "None").tag("")
+                    Text(verbatim: input.required ? s(.choose) : s(.none)).tag("")
                 }
                 ForEach(Array(choices.enumerated()), id: \.offset) { _, c in Text(verbatim: c.label).tag(c.value) }
             } label: {
@@ -141,14 +142,14 @@ struct InputBlock: View {
                         set: { set(.string(day($0))) }), displayedComponents: .date) { label }
                     if !input.required {
                         Button { set(.string("")) } label: {
-                            Image(systemName: "xmark.circle.fill").accessibilityLabel("Clear")
+                            Image(systemName: "xmark.circle.fill").accessibilityLabel(s(.clear))
                         }
                         .buttonStyle(.borderless).foregroundStyle(.secondary)
                     }
                 }
             } else {
                 LabeledContent {
-                    Button("Add") { set(.string(day(Date()))) }
+                    Button(s(.add)) { set(.string(day(Date()))) }
                 } label: {
                     label
                 }
@@ -182,6 +183,7 @@ func day(_ d: Date) -> String {
 
 /// A searchable list of the blocks of a relation input's source page (spec 6.5.2).
 struct RelationPicker: View {
+    @Environment(\.halyardStrings) private var s
     let input: FormInput
     let choose: (ID, String) -> Void
     @State private var query = ""
@@ -193,8 +195,8 @@ struct RelationPicker: View {
     var body: some View {
         List {
             if !input.required {
-                Button("None") {
-                    choose("", "None")
+                Button(s(.none)) {
+                    choose("", s(.none))
                     dismiss()
                 }
             }
@@ -207,7 +209,7 @@ struct RelationPicker: View {
                 }
                 .buttonStyle(.plain)
             }
-            if failed { Text("The choices could not be loaded.").foregroundStyle(.secondary) }
+            if failed { Text(verbatim: s(.choicesFailed)).foregroundStyle(.secondary) }
         }
         .searchable(text: $query)
         .navigationTitle(Text(verbatim: input.label))
@@ -227,6 +229,7 @@ struct RelationPicker: View {
 
 /// A file input: pick a file or photo, upload it (spec 11.1) and keep the upload id.
 struct FileInput: View {
+    @Environment(\.halyardStrings) private var s
     let label: Text
     @Binding var value: JSONValue?
     @Binding var uploading: Bool
@@ -246,19 +249,20 @@ struct FileInput: View {
                 } else if let filename, value != nil {
                     Text(verbatim: filename).lineLimit(1)
                     Button { value = nil; self.filename = nil } label: {
-                        Image(systemName: "xmark.circle.fill").accessibilityLabel("Remove")
+                        Image(systemName: "xmark.circle.fill").accessibilityLabel(s(.remove))
                     }
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                 } else {
-                    Button("Choose file") { picking = true }
+                    Button(s(.chooseFile)) { picking = true }
                     #if os(iOS)
-                    PhotosPicker(selection: $photo, matching: .images) { Text("Photo") }
+                    let photoLabel = s(.photo)
+                    PhotosPicker(selection: $photo, matching: .images) { Text(verbatim: photoLabel) }
                     #endif
                 }
             }
         } label: {
             label
-            if failed { Text("The upload failed.").font(.caption).foregroundStyle(.red) }
+            if failed { Text(verbatim: s(.uploadFailed)).font(.caption).foregroundStyle(.red) }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
             guard case .success(let url) = result else { return }

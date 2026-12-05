@@ -1,3 +1,4 @@
+import { msg } from "./i18n.js";
 import {
   applicableSubjects,
   bulkActions,
@@ -427,7 +428,7 @@ export class PageContext {
     if (!confirmed && this.askConfirm(action, () => this.performForm(action, form, el, true))) return;
     const res = r.formValues(form, values);
     if (!res.ok) {
-      this.fail(res.reason === "required" ? "Fill in the required fields." : "This action is not available.");
+      this.fail(res.reason === "required" ? msg("fillRequired") : msg("notAvailableAction"));
       return;
     }
     // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
@@ -473,7 +474,7 @@ export class PageContext {
     const q = r.query(action, form, "", values);
     // A query form on its own page replaces the screen in place (spec 6.5.1).
     if (q.ok) this.go(action, q.path, form, undefined, queryIntent(action, this.session.page?.path ?? "", q.path));
-    else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The input is too long." : "This action is not available.");
+    else this.fail(q.reason === "required" ? msg("fillRequired") : q.reason === "too_long" ? msg("tooLong") : msg("notAvailableAction"));
   }
 
   /**
@@ -507,7 +508,7 @@ export class PageContext {
         this.sending--;
         bump(this.running, action.id, -1);
         bump(this.busy, subject, -1);
-        this.fail("The chosen items are no longer on the page.");
+        this.fail(msg("chosenGone"));
         return null;
       }
     }
@@ -517,7 +518,7 @@ export class PageContext {
       out = await this.session.submit(action, stack.length ? { ...perf, stack } : perf);
     } catch (e) {
       const timeout = e instanceof DOMException && e.name === "TimeoutError";
-      this.fail(timeout ? "The server did not answer. The page was fetched again." : "The action could not be sent. Try again.");
+      this.fail(timeout ? msg("noAnswer") : msg("notSent"));
       return null;
     } finally {
       this.sending--;
@@ -538,7 +539,7 @@ export class PageContext {
         return out;
       }
       if (form !== undefined && current) this.keepForm(form, refused);
-      if (!current) this.host.notice("An action on a page you left was refused.", refused);
+      if (!current) this.host.notice(msg("leftRefused"), refused);
       return out;
     }
     if (form !== undefined) this.clearTyped(form);
@@ -549,7 +550,7 @@ export class PageContext {
       this.chosen = this.chosen.filter((id) => !done.has(id));
       this.update();
     }
-    if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);
+    if (!current && warnings.length) this.host.notice(msg("leftWarnings"), warnings);
     const n = outcomeNav(out);
     if (!n.to && n.dismiss !== true) return out;
     // A late outcome does not move a user who has moved on.

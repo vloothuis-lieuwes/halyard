@@ -119,6 +119,9 @@ public final class PageContext {
         return cache?.keys ?? MatchKeys(nil)
     }
 
+    /// The client's own texts, set by the view from the environment (spec 10).
+    var strings = UIStrings.en
+
     init(session: PageSession, renderers: Renderers, client: (any SessionClient)? = nil, region: String? = nil,
         hooks: ScreenHooks)
     {
@@ -245,7 +248,7 @@ public final class PageContext {
 
     /// The label of a bulk action: "Label (n of m)" when not every selected block applies.
     func bulkLabel(_ label: String, _ n: Int) -> String {
-        n == selection.count ? label : "\(label) (\(n) of \(selection.count))"
+        n == selection.count ? label : strings.partOf(label, n, selection.count)
     }
 
     /// Runs a bulk action on its applicable selected blocks. shown is the
@@ -258,7 +261,7 @@ public final class PageContext {
         }
         let now = resolver.applicableSubjects(action, orderedSelection)
         guard !now.isEmpty else {
-            error = "This action no longer applies to the selection."
+            error = strings(.noLongerApplies)
             return
         }
         if now != shown {
@@ -273,7 +276,7 @@ public final class PageContext {
         guard !held, let resolver else { return }
         let now = resolver.applicableSubjects(action, orderedSelection, target: target)
         guard !now.isEmpty else {
-            error = "This action no longer applies to the selection."
+            error = strings(.noLongerApplies)
             return
         }
         if now != shown {
@@ -325,14 +328,14 @@ public final class PageContext {
     private func formValues(_ form: ID, _ r: Resolver) -> [String: JSONValue]? {
         guard let inputs = r.form(form) else { return nil }
         if inputs.contains(where: { uploading.contains($0.id) }) {
-            error = "Wait for the upload to finish."
+            error = strings(.waitForUpload)
             return nil
         }
         var out: [String: JSONValue] = [:]
         for input in inputs {
             let v = input.value(typed[input.id])
             if input.required && (queryValues(input.type, v) ?? []).isEmpty {
-                error = "Fill in the required fields."
+                error = strings(.fillRequired)
                 return nil
             }
             out[input.name] = v
@@ -422,9 +425,9 @@ public final class PageContext {
             if let id = action.region, !id.isEmpty, hooks.openRegion(id, path) { return }
             let samePage = base(path) == base(resolver.page.path)
             hooks.navigate(Nav(to: path, intent: samePage ? "replace" : action.intent), false)
-        case .failure(.required): error = "Fill in the required fields."
-        case .failure(.tooLong): error = "The search is too long."
-        case .failure(.notOffered): error = "This action is not available."
+        case .failure(.required): error = strings(.fillRequired)
+        case .failure(.tooLong): error = strings(.searchTooLong)
+        case .failure(.notOffered): error = strings(.actionNotAvailable)
         }
     }
 
@@ -456,14 +459,14 @@ public final class PageContext {
                 }
             } catch let dropped as SubmitDropped {
                 self.error = dropped.reason == .refused
-                    ? "Not sent: an earlier change to this item was refused."
-                    : "Not sent: an earlier change failed. The page was reloaded."
+                    ? self.strings(.earlierRefused)
+                    : self.strings(.earlierFailed)
             } catch SessionError.timedOut {
-                self.error = "No answer from the server. The change may or may not be saved; the page was reloaded."
+                self.error = self.strings(.noAnswer)
             } catch SessionError.badSubjects {
-                self.error = "Select at most \(maxSubjects) items."
+                self.error = self.strings.selectAtMost(maxSubjects)
             } catch {
-                self.error = "The action could not be sent. Try again."
+                self.error = self.strings(.notSent)
             }
         }
     }

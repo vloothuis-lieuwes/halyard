@@ -1,3 +1,4 @@
+import { msg } from "./i18n.js";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { InputRenderer } from "./renderers.js";
@@ -31,7 +32,7 @@ export class HyColorElement extends LitElement {
     return html`<input ${ref(this.text)} id=${this.fieldId} type="text"
         ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
-      <button type="button" aria-label=${`Choose ${this.label} color`} @click=${() => { this.choosing = true; }}>Choose color</button>
+      <button type="button" aria-label=${msg("chooseColorOf", this.label)} @click=${() => { this.choosing = true; }}>${msg("chooseColor")}</button>
       ${this.choosing ? html`<dialog ${ref(this.dialog)} ${ref(openModal)} class="hy-dialog hy-color-dialog"
           aria-labelledby=${`${this.fieldId}-picker-title`}
           @cancel=${(e: Event) => { e.preventDefault(); e.stopPropagation(); this.dismiss(); }}>
@@ -41,9 +42,9 @@ export class HyColorElement extends LitElement {
             aria-describedby=${`${this.fieldId}-picker-help`} .value=${valid ? color : "#000000"}
             @input=${(e: Event) => e.stopPropagation()} @change=${(e: Event) => e.stopPropagation()} />
         </label>
-        <p id=${`${this.fieldId}-picker-help`} class="hy-caption">Choose a color, then select Use color to apply it.</p>
+        <p id=${`${this.fieldId}-picker-help`} class="hy-caption">${msg("colorHelp")}</p>
         <div class="hy-buttons">
-          <button type="button" @click=${() => this.dismiss()}>Cancel</button>
+          <button type="button" @click=${() => this.dismiss()}>${msg("cancel")}</button>
           <button type="button" aria-label=${`Use ${this.label} color`} @click=${() => {
             const text = this.text.value;
             const picker = this.picker.value;
@@ -55,10 +56,10 @@ export class HyColorElement extends LitElement {
               text.value = selected;
               text.dispatchEvent(new Event("input", { bubbles: true }));
             }
-          }}>Use color</button>
+          }}>${msg("useColor")}</button>
         </div>
       </dialog>` : nothing}
-      ${valid ? nothing : html`<span id=${`${this.fieldId}-guidance`} class="hy-caption">${this.value ? "Enter a six-digit HEX color or choose a color." : "No color selected."}</span>`}`;
+      ${valid ? nothing : html`<span id=${`${this.fieldId}-guidance`} class="hy-caption">${this.value ? msg("colorGuidance") : msg("noColor")}</span>`}`;
   }
 }
 

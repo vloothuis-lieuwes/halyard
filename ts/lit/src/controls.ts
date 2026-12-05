@@ -1,3 +1,4 @@
+import { msg } from "./i18n.js";
 import { ProblemError, relationChoices, relationPath, type Choice, type Page } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import type { FileTransport } from "./files.js";
@@ -66,19 +67,19 @@ export class HyFileElement extends LitElement {
 
   protected override render(): TemplateResult {
     return html`<input type="file" aria-label=${this.label} ?disabled=${!this.transport} @change=${(e: Event) => void this.pick(e)} />
-      ${this.uploading ? html`<span class="hy-caption" role="status">Uploading <bdi>${this.name}</bdi>…</span>` : nothing}
+      ${this.uploading ? html`<span class="hy-caption" role="status">${msg("uploading")} <bdi>${this.name}</bdi>…</span>` : nothing}
       ${this.error ? html`<span class="hy-error" role="alert">${this.error}</span>` : nothing}`;
   }
 }
 
 /** The message for a failed upload: the server's problem, which says what to do (spec 11.1). */
 function uploadError(e: unknown): string {
-  if (!(e instanceof ProblemError)) return "The file could not be uploaded.";
+  if (!(e instanceof ProblemError)) return msg("uploadFailed");
   if (e.problem.detail) return e.problem.detail;
-  if (e.status === 413) return "The file is too large.";
-  if (e.status === 429) return "Too many files wait to be sent. Submit the form, or wait and try again.";
-  if (e.status === 403) return "You may not upload this file.";
-  return "The file could not be uploaded.";
+  if (e.status === 413) return msg("fileTooLarge");
+  if (e.status === 429) return msg("tooManyFiles");
+  if (e.status === 403) return msg("uploadForbidden");
+  return msg("uploadFailed");
 }
 
 /**
@@ -183,14 +184,14 @@ export class HyRelationElement extends LitElement {
           }
         }}
         @keydown=${(e: KeyboardEvent) => this.key(e)} />
-      ${this.failed ? html`<span class="hy-error" role="alert">The choices could not be loaded.</span>` : nothing}
+      ${this.failed ? html`<span class="hy-error" role="alert">${msg("choicesFailed")}</span>` : nothing}
       ${this.open
         ? html`<ul class="hy-relation-list" role="listbox" id=${this.listId}>
             ${this.choices.map(
               (c, i) => html`<li role="option" aria-selected=${i === this.at ? "true" : "false"} class=${i === this.at ? "hy-active" : ""}
                 @mousedown=${(e: Event) => (e.preventDefault(), this.choose(c))}><bdi>${c.label}</bdi></li>`,
             )}
-            ${this.choices.length === 0 ? html`<li class="hy-caption">Nothing found.</li>` : nothing}
+            ${this.choices.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
           </ul>`
         : nothing}`;
   }

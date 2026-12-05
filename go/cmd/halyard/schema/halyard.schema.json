@@ -919,6 +919,14 @@
           "items": {
             "$ref": "#/$defs/region"
           }
+        },
+        "lang": {
+          "type": "string",
+          "description": "The user's interface language, a BCP 47 tag (10)."
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The user's time zone, an IANA name (10)."
         }
       }
     },

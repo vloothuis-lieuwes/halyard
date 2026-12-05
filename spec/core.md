@@ -1333,6 +1333,26 @@ screens whose page declares none (10.2). A `nav` entry MAY carry
 `prefetch`, `intent` or `visible`, to let the client fetch its `path` early
 (10.3), and a `key` (10.4).
 
+**Language and time zone.** The shell MAY carry `lang` and `timeZone`:
+
+```json
+{"halyard": "2.1", "title": "Taken", "lang": "nl", "timeZone": "Europe/Amsterdam", "nav": []}
+```
+
+| Field | Meaning |
+|---|---|
+| `lang` | The language of the user's interface, as a BCP 47 tag, such as `nl` or `en-GB`. |
+| `timeZone` | The user's time zone, as an IANA name, such as `Europe/Amsterdam`. |
+
+The server decides both, for example from a user setting, and sends the
+page text in that language. A client uses `lang` for the text it writes
+itself, such as Cancel, Loading or "Fill this in.", and for formatting
+numbers and dates. It picks the closest language it has: an exact tag,
+then the tag's first subtag (`en` for `en-GB`), then its own default. A
+client uses `timeZone` to format an `instant` (17). It ignores a value it
+cannot use, such as an unknown zone, and then uses the device's setting.
+Both apply from the next time the client loads the shell.
+
 ### 10.1 Navigation
 
 The server says what a step means. The client chooses how it looks: a
@@ -2226,7 +2246,8 @@ list, and the number of decimals need not match the currency.
   client shows `value` and reports it (19).
 - A client that sorts may parse numbers as it likes. It MUST NOT compare
   `money` values of different currencies.
-- A client that formats an `instant` uses the user's time zone. One that
+- A client that formats an `instant` uses the user's time zone: the
+  shell's `timeZone` (10), else the device's. One that
   formats a `date` MUST NOT shift it by a time zone.
 
 The baseline has no lens. The outline (section 13) draws it.

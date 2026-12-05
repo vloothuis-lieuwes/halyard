@@ -110,7 +110,7 @@ func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 		{Label: "Stories", Path: "/stories", Group: "Showcase"},
 		{Label: "Deck", Path: "/deck", Group: "Showcase"},
 		{Label: "About", Path: "/about", Group: "Help"},
-	}}, nil
+	}, Lang: os.Getenv("HALYARD_DEMO_LANG"), TimeZone: os.Getenv("HALYARD_DEMO_TZ")}, nil
 }
 
 // Topics makes /about and the showcase pages static: they never change.
