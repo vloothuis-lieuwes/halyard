@@ -1,7 +1,7 @@
 # Proposal: hint text
 
-Status: proposed for core 2.1-draft. Design review pending. Source:
-`spec/notes/a2ui-ideas.md`, candidate 1.
+Status: closed. Superseded by `forms-as-blocks.md`: help is the `help`
+prop of an input block (core 6.5).
 
 ## 1. Problem
 

@@ -328,7 +328,7 @@ func TestCaps(t *testing.T) {
 	if FormatCaps([]string{"b.b@1", "a.a@1", "b.b@1"}) != "a.a@1,b.b@1" {
 		t.Fatal("format caps")
 	}
-	if strings.Join(BaselineNames(), ",") != "halyard.entry@1,halyard.related@1,halyard.section@1" {
+	if strings.Join(BaselineNames(), ",") != "halyard.entry@1,halyard.form@1,halyard.input@1,halyard.related@1,halyard.section@1" {
 		t.Fatalf("baseline names: %v", BaselineNames())
 	}
 }

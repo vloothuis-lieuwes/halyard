@@ -3,18 +3,6 @@ import Testing
 
 @testable import Halyard
 
-@Test func actionSubmitLabelWire() throws {
-    for kind in ["open", "submit"] {
-        let json = #"{"id":"a","kind":"\#(kind)","label":"Open","scope":{"level":"page"},"submitLabel":"Apply"}"#
-        let action = try JSONDecoder().decode(Action.self, from: Data(json.utf8))
-        #expect(action.submitLabel == "Apply")
-        let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(action))
-        #expect(encoded.objectValue?["submitLabel"]?.stringValue == "Apply")
-        let old = #"{"id":"a","kind":"\#(kind)","label":"Open","scope":{"level":"page"}}"#
-        #expect(try JSONDecoder().decode(Action.self, from: Data(old.utf8)).submitLabel == nil)
-    }
-}
-
 let repository = URL(filePath: #filePath).appending(path: "../../../../").standardized
 
 struct VectorCase: Sendable, CustomTestStringConvertible {
@@ -65,6 +53,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "outline": return .string(try outline(page()))
     case "page_actions": return ids(try resolver().pageActions().map(\.id))
     case "markup_actions": return ids(try resolver().markupActions(c.id("id")).map(\.id))
+    case "form_inputs": return ids(try resolver().formInputs(c.id("id")).map(\.id))
     case "block_actions": return ids(try resolver().blockActions(c.id("id")).map(\.id))
     case "field_actions": return ids(try resolver().fieldActions(c.id("id"), c.id("field")).map(\.id))
     case "drop_targets": return ids(try resolver().dropTargets(c.id("action"), c.id("id")))

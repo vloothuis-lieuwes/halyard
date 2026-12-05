@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { capsHash, type Outcome, type Page, type Shell, type Submit } from "@sourcehaven/halyard";
+import { capsHash, type Action, type Outcome, type Page, type Shell, type Submit } from "@sourcehaven/halyard";
 import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
@@ -19,6 +19,29 @@ const regionRenderers = (): Renderers =>
   new Renderers().vocabulary(panes).region("panes.sidebar@1", { placement: "leading", rule: "reset" }).region("panes.inspector@1", { placement: "trailing", rule: "push" });
 
 const page = (path: string, extra: Partial<Page> = {}): Page => ({ halyard: "2.1", path, title: path, position: "1", blocks: [], ...extra });
+
+/** A form "f" labelled label over one input block per entry of inputs, with form actions of kind submit or open. */
+function form(label: string, inputs: { label: string; props: Record<string, unknown> }[], actions: Partial<Action>[]): Pick<Page, "blocks" | "markup" | "actions"> {
+  const blocks = inputs.map((x) => ({ id: `in:${String(x.props.name)}`, type: "halyard.input@1", label: x.label, props: x.props }));
+  return {
+    blocks,
+    markup: [{ id: "f", kind: "halyard.form@1", label, start: blocks[0]!.id, end: blocks.at(-1)!.id }],
+    actions: actions.map((a) => ({ kind: "submit", label: "", id: "", scope: { level: "markup", target: "f" }, ...a }) as Action),
+  };
+}
+
+/** Types v into el as the user does. */
+function type(el: HTMLInputElement, v: string): void {
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** The button of a form action, drawn after the form's blocks. */
+function formButton(root: ParentNode, label: string): HTMLButtonElement {
+  const b = [...root.querySelectorAll<HTMLButtonElement>("form.hy-form > .hy-buttons > button")].find((x) => x.textContent?.trim() === label);
+  if (!b) throw new Error(`no form button ${label}`);
+  return b;
+}
 
 class FakeServer {
   pages: Record<string, Page> = {};
@@ -129,12 +152,14 @@ describe("<halyard-app> shell", () => {
       blocks: [
         { id: "a", type: "halyard.entry@1", label: "A", class: "c" },
         { id: "b", type: "halyard.entry@1", label: "B", class: "c" },
+        { id: "in:q", type: "halyard.input@1", label: "Search", props: { name: "q" } },
       ],
       actions: [
         { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
         { id: "archive", kind: "submit", label: "Archive", scope: { level: "block" }, many: true },
-        { id: "find", kind: "open", label: "Find", scope: { level: "page" }, to: "/list", intent: "replace", form: [{ name: "q", label: "Search", type: "text" }] },
+        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/list", intent: "replace" },
       ],
+      markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
       classes: { c: { actions: ["archive"] } },
     });
     server.pages["/item/a"] = page("/item/a", { title: "Item A" });
@@ -407,9 +432,8 @@ describe("<halyard-app> shell", () => {
 
   it("applies a filter from the bar with the action's intent", async () => {
     await mount();
-    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
-    input.value = "x y";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+    type(input, "x y");
     await new Promise((r) => setTimeout(r, 400));
     await settle(app);
     expect(server.fetched.at(-1)).toBe("/list?q=x%20y");
@@ -417,94 +441,62 @@ describe("<halyard-app> shell", () => {
     expect(location.pathname + location.search).toBe("/list?q=x%20y");
   });
 
-  it("uses a query action's submit label in its dialog and opens the query", async () => {
-    server.pages["/list"]!.actions!.push({
-      id: "search", kind: "open", label: "Search", submitLabel: "Find results",
-      scope: { level: "block" }, to: "/other", form: [{ name: "q", label: "Query", type: "text" }],
-    });
-    server.pages["/list"]!.classes!.c!.actions!.push("search");
+  it("opens a query form for another page with the form's values", async () => {
+    const f = form("Search", [{ label: "Query", props: { name: "q" } }], [{ id: "search", kind: "open", label: "Search", to: "/other" }]);
+    server.pages["/p"] = page("/p", f);
+    history.replaceState(null, "", "/p");
     await mount();
-    const opener = [...app.querySelectorAll<HTMLButtonElement>('[data-hy-id="a"] .hy-menu-item')].find((b) => b.textContent?.trim() === "Search")!;
-    opener.click();
-    await settle(app);
-    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-form-dialog")!;
-    const title = dialog.querySelector("h2")!;
-    expect(title.textContent?.trim()).toBe("Search");
-    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
-    dialog.querySelector<HTMLInputElement>("input")!.value = "hello";
-    const button = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(button.textContent?.trim()).toBe("Find results");
-    button.click();
+    type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "hello");
+    formButton(app, "Search").click();
     await settle(app);
     expect(server.fetched.at(-1)).toBe("/other?q=hello");
     expect(server.submits).toHaveLength(0);
   });
 
-  it.each([
-    ["custom", "Create", "Create"],
-    ["absent", undefined, "Save"],
-    ["empty", "", "Save"],
-  ])("uses the %s submit label on a main action's form", async (_case, submitLabel, expected) => {
-    server.pages["/new"] = page("/new", {
-      actions: [{ id: "save", kind: "submit", label: "Save", submitLabel, weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
-    });
-    history.replaceState(null, "", "/new");
+  it("does not offer the form actions of a form in a form", async () => {
+    const f = form("Outer", [{ label: "T", props: { name: "t" } }], [{ id: "save", label: "Save" }]);
+    f.markup!.push({ id: "g", kind: "halyard.form@1", label: "Inner", parent: "f", start: "in:t", end: "in:t" });
+    f.actions!.push({ id: "inner", kind: "submit", label: "Inner", scope: { level: "markup", target: "g" } });
+    server.pages["/p"] = page("/p", f);
+    history.replaceState(null, "", "/p");
     await mount();
-    expect(app.querySelector(".hy-inline-form")).toBeNull();
-    app.querySelector<HTMLButtonElement>(".hy-header-actions button")!.click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
-    const title = form.querySelector("h2")!;
-    expect(title.textContent?.trim()).toBe("Save");
-    expect(app.querySelector("dialog.hy-form-dialog")!.getAttribute("aria-labelledby")).toBe(title.id);
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(button.textContent?.trim()).toBe(expected);
-    form.querySelector<HTMLInputElement>("input")!.value = "value";
-    button.click();
-    await settle(app);
-    expect(server.submits[0]).toMatchObject({ action: "save", values: { t: "value" } });
+    expect(app.querySelectorAll("form.hy-form")).toHaveLength(1);
+    expect([...app.querySelectorAll("form.hy-form > .hy-buttons button")].map((b) => b.textContent?.trim())).toEqual(["Save"]);
   });
 
-  it("uploads a file from an action's form and sends its id", async () => {
+  it("shows an input outside a form as read-only", async () => {
+    server.pages["/p"] = page("/p", { blocks: [{ id: "in:x", type: "halyard.input@1", label: "X", props: { name: "x", value: "v" } }] });
+    history.replaceState(null, "", "/p");
+    await mount();
+    const input = app.querySelector<HTMLInputElement>('[data-hy-input="in:x"]')!;
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe("v");
+  });
+
+  it("uploads a file from a form and sends its id", async () => {
     const uploads: string[] = [];
     const files: FileTransport = {
       upload: async (f) => (uploads.push(f.name), "up-1"),
       download: async () => {},
     };
-    server.pages["/new"] = page("/new", {
-      actions: [
-        { id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "doc", label: "Document", type: "file", required: true }] },
-        { id: "cancel", kind: "open", label: "Back", weight: "decline", scope: { level: "page" }, to: "/list" },
-      ],
-    });
+    server.pages["/new"] = page("/new", form("New", [{ label: "Document", props: { name: "doc", input: "file", required: true } }], [{ id: "save", label: "Save", weight: "main" }]));
     history.replaceState(null, "", "/new");
     await mount((a) => (a.files = files));
-    app.querySelector<HTMLButtonElement>(".hy-header-actions button")!.click();
-    await settle(app);
-    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
-    const input = form.querySelector<HTMLInputElement>('hy-file input[type="file"]')!;
+    const input = app.querySelector<HTMLInputElement>('form.hy-form hy-file input[type="file"]')!;
     Object.defineProperty(input, "files", { value: [new File(["x"], "a.txt")] });
     input.dispatchEvent(new Event("change"));
     await settle(app);
-    form.requestSubmit();
+    formButton(app, "Save").click();
     await settle(app);
     expect(uploads).toEqual(["a.txt"]);
-    expect(server.submits[0]).toMatchObject({ action: "save", values: { doc: "up-1" } });
+    expect(server.submits[0]).toMatchObject({ action: "save", subject: "f", values: { doc: "up-1" } });
   });
 
   it("offers the blocks of a relation source and sends the chosen id", async () => {
     server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "halyard.entry@1", label: "Ann" }] });
-    server.pages["/list"]!.actions!.push({
-      id: "assign",
-      label: "Assign",
-      scope: { level: "page" },
-      kind: "submit",
-      form: [{ name: "who", label: "Who", type: "relation", source: "/people" }],
-    });
+    server.pages["/p"] = page("/p", form("Assign", [{ label: "Who", props: { name: "who", input: "relation", source: "/people" } }], [{ id: "assign", label: "Assign" }]));
+    history.replaceState(null, "", "/p");
     await mount();
-    app.querySelector<HTMLElement>(".hy-header summary")!.click();
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Assign")!.click();
-    await settle(app);
     const rel = app.querySelector<HyRelationElement>("hy-relation")!;
     const input = rel.querySelector("input")!;
     input.value = "An";
@@ -514,25 +506,14 @@ describe("<halyard-app> shell", () => {
     expect(server.fetched).toContain("/people?q=An");
     rel.querySelector<HTMLElement>('[role="option"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     await settle(app);
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
+    formButton(app, "Assign").click();
     await settle(app);
     expect(server.submits[0]).toMatchObject({ action: "assign", values: { who: "p1" } });
   });
 
   it("asks before a shell entry discards unsaved edits, and guards unload", async () => {
-    server.pages["/list"]!.actions!.push({
-      id: "note",
-      label: "Note",
-      scope: { level: "page" },
-      kind: "submit",
-      form: [{ name: "text", label: "Text", type: "text" }],
-    });
     await mount((a) => (a.routing = "memory"));
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Note")!.click();
-    await settle(app);
-    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
-    input.value = "draft";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "draft");
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
@@ -605,7 +586,7 @@ describe("<halyard-app> shell", () => {
     d.dispatchEvent(new Event("cancel"));
     await settle(app);
     expect(press("/")).toBe(false);
-    expect(document.activeElement).toBe(app.querySelector(".hy-filters input"));
+    expect(document.activeElement).toBe(app.querySelector("[role=search] input"));
     (document.activeElement as HTMLElement).blur();
     press("g");
     press("x");
@@ -633,7 +614,7 @@ describe("<halyard-app> shell", () => {
     server.pages["/list"]!.lens = "v.deck@1";
     await mount((a) => (a.renderers = r));
     expect(app.querySelector(".hy-page")?.textContent).toContain("DECK");
-    expect(app.querySelector(".hy-filters")).toBeNull();
+    expect(app.querySelector("form.hy-form")).toBeNull();
     server.pages["/other"]!.lens = "v.deck@1";
     [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
     await settle(app);
@@ -645,19 +626,13 @@ describe("<halyard-app> shell", () => {
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
     server.pages["/item/a"] = page("/item/a", {
       title: "Item A",
-      actions: [{ id: "new", kind: "submit", label: "New", scope: { level: "page" }, form: [{ name: "n", label: "Name", type: "text" }] }],
+      ...form("New", [{ label: "Name", props: { name: "n" } }], [{ id: "new", label: "New" }]),
     });
     await mount((a) => (a.renderers = regionRenderers()));
     app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
     await settle(app);
-    const views = (app as unknown as { regionViews: Map<string, { ctx: { perform(a: unknown): void; session: { page: Page } } }> }).regionViews;
-    const ctx = views.get("detail")!.ctx;
-    ctx.perform(ctx.session.page.actions![0]);
-    await settle(app);
-    expect(app.querySelector("dialog.hy-form-dialog")?.hasAttribute("open")).toBe(true);
-    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
-    input.value = "x";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const input = app.querySelector<HTMLInputElement>('[data-hy-region="detail"] form.hy-form input')!;
+    type(input, "x");
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
@@ -671,15 +646,11 @@ describe("<halyard-app> shell", () => {
   });
 
   it("forgets unsaved edits of a screen that goes away", async () => {
-    server.pages["/item/a"]!.actions = [{ id: "n", kind: "submit", label: "Note", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }];
+    Object.assign(server.pages["/item/a"]!, form("Note", [{ label: "T", props: { name: "t" } }], [{ id: "n", label: "Note" }]));
     await mount((a) => (a.routing = "memory"));
     app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
     await settle(app);
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-header .hy-menu-item")].find((b) => b.textContent?.trim() === "Note")!.click();
-    await settle(app);
-    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
-    input.value = "x";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    type(app.querySelector<HTMLInputElement>('[data-hy-screen] form.hy-form input[data-hy-input="in:t"]')!, "x");
     app.querySelector<HTMLButtonElement>(".hy-back")!.click();
     await settle(app);
     const unload = new Event("beforeunload", { cancelable: true });
@@ -703,20 +674,18 @@ describe("<halyard-app> shell", () => {
     expect(menu).toEqual(["History"]);
   });
 
-  it("asks the confirm question before the form", async () => {
-    server.pages["/p"] = page("/p", {
-      actions: [{ id: "del", kind: "submit", label: "Delete", weight: "danger", confirm: "Sure?", scope: { level: "page" }, form: [{ name: "why", label: "Why", type: "text" }] }],
-    });
+  it("asks a form action's confirm question before it sends the form", async () => {
+    server.pages["/p"] = page("/p", form("Delete", [{ label: "Why", props: { name: "why" } }], [{ id: "del", label: "Delete", weight: "danger", confirm: "Sure?" }]));
     history.replaceState(null, "", "/p");
     await mount();
-    app.querySelector<HTMLButtonElement>(".hy-header .hy-menu-item")!.click();
+    type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "old");
+    formButton(app, "Delete").click();
     await settle(app);
-    expect(app.querySelector("dialog.hy-form-dialog")).toBeNull();
+    expect(server.submits).toHaveLength(0);
     [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-confirm button")][1]!.click();
     await settle(app);
     expect(app.querySelector("dialog.hy-confirm")).toBeNull();
-    expect(app.querySelector("dialog.hy-form-dialog")).not.toBeNull();
-    expect(server.submits).toHaveLength(0);
+    expect(server.submits[0]).toMatchObject({ action: "del", values: { why: "old" } });
   });
 
   it.each([
@@ -741,19 +710,18 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector("dialog.hy-confirm")).toBeNull();
   });
 
-  it("clears the choice after a stored bulk action with a form", async () => {
-    server.pages["/list"]!.actions![1]!.form = [{ name: "why", label: "Why", type: "text" }];
+  it("sends a field action of kind submit without values", async () => {
+    server.pages["/p"] = page("/p", {
+      blocks: [{ id: "a", type: "halyard.entry@1", label: "A", class: "c", props: { fields: [{ field: "due", label: "Due", value: "today" }] } }],
+      classes: { c: { edit: ["due"] } },
+      actions: [{ id: "due", kind: "submit", label: "Set due", scope: { level: "field", field: "due" } }],
+    });
+    history.replaceState(null, "", "/p");
     await mount();
-    const box = app.querySelector<HTMLInputElement>('[data-hy-id="a"] .hy-choose')!;
-    box.checked = true;
-    box.dispatchEvent(new Event("change"));
+    app.querySelector<HTMLButtonElement>('[data-hy-id="a"] .hy-field button')!.click();
     await settle(app);
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
-    await settle(app);
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
-    await settle(app);
-    expect(server.submits[0]).toMatchObject({ subjects: ["a"], values: { why: "" } });
-    expect(app.querySelector(".hy-bulk")).toBeNull();
+    expect(server.submits[0]).toMatchObject({ action: "due", subject: "a", field: "due" });
+    expect(server.submits[0]!.values).toBeUndefined();
   });
 
   it("survives a page without a version", async () => {
@@ -790,27 +758,6 @@ describe("<halyard-app> shell", () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
     expect(el.textContent).toContain("Wait a moment.");
     el.remove();
-  });
-
-  it("sends only chosen blocks that are still on the page", async () => {
-    server.pages["/list"]!.actions![1]!.form = [{ name: "why", label: "Why", type: "text" }];
-    await mount();
-    for (const id of ["a", "b"]) {
-      const box = app.querySelector<HTMLInputElement>(`[data-hy-id="${id}"] .hy-choose`)!;
-      box.checked = true;
-      box.dispatchEvent(new Event("change"));
-    }
-    await settle(app);
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-bulk button")].find((b) => b.textContent?.trim() === "Archive")!.click();
-    await settle(app);
-    // Block a leaves the page while the form is open.
-    server.pages["/list"]!.blocks = server.pages["/list"]!.blocks.filter((b) => b.id !== "a");
-    const screens = (app as unknown as { screens: Map<string, { ctx: { session: { load(): Promise<unknown> } } }> }).screens;
-    await [...screens.values()][0]!.ctx.session.load();
-    await settle(app);
-    app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!.requestSubmit();
-    await settle(app);
-    expect(server.submits[0]).toMatchObject({ subjects: ["b"] });
   });
 
   it("draws a page no lens draws with the first layout that takes it", async () => {

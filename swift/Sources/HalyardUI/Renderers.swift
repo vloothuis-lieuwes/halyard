@@ -32,6 +32,8 @@ public struct Renderers {
         } catch {
             preconditionFailure("halyard: vocabularies overlap: \(error)")
         }
+        // Input blocks draw their control; an input whose props do not decode shows as unsupported (spec 6.5).
+        blocks[inputType] = { block, _ in FormInput(block).map { AnyView(InputBlock(block: block, input: $0)) } }
     }
 
     /// Draws blocks of type P with view. Blocks whose props fail to decode
@@ -173,7 +175,7 @@ public struct BlockItem<P> {
     /// The actions on one field of the block.
     public func fieldActions(_ field: ID) -> [Action] { context.fieldActions(block.id, field) }
 
-    /// Runs an action of this block: opens it, asks for its form or target, or submits it.
+    /// Runs an action of this block: opens it, asks for its target, or submits it.
     public func perform(_ action: Action, field: ID? = nil) {
         context.perform(action, subject: block.id, field: field)
     }
@@ -185,7 +187,6 @@ public struct BlockItem<P> {
     public func fieldActions(_ field: String) -> [Action] { context.fieldActions(block.id, ID(field)) }
 
     /// Sets a field to value through its field action (spec 6.7), as inline editing does.
-    /// Asks for the action's other inputs, if any.
     public func edit(_ action: Action, field: String, value: JSONValue) {
         context.perform(action, subject: block.id, field: ID(field), values: ["value": value])
     }
@@ -294,11 +295,10 @@ public struct LensItem<P> {
 
     /// The first navigation action of a block: the one a tap or Enter runs.
     public func primaryAction(_ id: ID) -> Action? {
-        context.blockActions(id).first { $0.submit != true && !($0.to ?? "").isEmpty && ($0.form ?? []).isEmpty }
+        context.blockActions(id).first { $0.submit != true && !($0.to ?? "").isEmpty }
     }
 
-    /// Runs an action with values a gesture already chose. It asks for the
-    /// other inputs, if any, and submits otherwise.
+    /// Runs an action with values a gesture already chose (spec 6.4).
     public func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
         values: [String: JSONValue])
     {
@@ -310,12 +310,12 @@ public struct LensItem<P> {
 
     /// Drops block on markup target with the first drop action that allows it
     /// (spec 6.4). before is the id of the block that now follows it, or the
-    /// empty string for the end; it fills a `before` input (vocabulary section 3).
+    /// empty string for the end; it is sent as the value `before` (vocabulary section 3).
     @discardableResult
     public func drop(_ block: ID, on target: ID, before: ID? = nil) -> Bool {
         guard let a = context.resolver?.dropAction(block, target) else { return false }
         var values: [String: JSONValue] = [:]
-        if let before, (a.form ?? []).contains(where: { $0.name == "before" }), before != block {
+        if let before, before != block {
             values["before"] = .string(before.string)
         }
         context.perform(a, subject: block, target: target, values: values)

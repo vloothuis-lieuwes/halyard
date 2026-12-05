@@ -231,7 +231,7 @@ func writeNodes(sb *strings.Builder, n *Node, depth int) {
 			writeNodes(sb, c, depth)
 			continue
 		}
-		if c.Markup.Kind == baseline.TypeSectionV1 {
+		if c.Markup.Kind == baseline.TypeSectionV1 || c.Markup.Kind == baseline.TypeFormV1 {
 			sb.WriteString(ind + "# " + c.Markup.Name() + "\n")
 		} else {
 			sb.WriteString(ind + "# ! " + c.Markup.Kind + ": " + c.Markup.Name() + "\n")
@@ -241,6 +241,19 @@ func writeNodes(sb *strings.Builder, n *Node, depth int) {
 }
 
 func writeBlock(sb *strings.Builder, b *Block, ind string) {
+	if b.Type == baseline.TypeInputV1 {
+		in, _, ok := baseline.DecodeInputV1(b.Props)
+		if !ok {
+			sb.WriteString(ind + "- ! " + b.Type + ": " + b.Name() + "\n")
+			return
+		}
+		line := ind + "- " + b.Name()
+		if vs := InputPairs(in); len(vs) > 0 {
+			line += ": " + strings.Join(vs, ", ")
+		}
+		sb.WriteString(line + "\n")
+		return
+	}
 	var e baseline.EntryV1
 	ok := (b.Type == baseline.TypeEntryV1)
 	if ok {

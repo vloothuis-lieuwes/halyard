@@ -31,7 +31,7 @@ def card(id, label, cls=None, fields=None, text=None, v=None):
 
 
 def lane(id, label, start=None, end=None, at=None, parent=None):
-    m = {"id": id, "kind": "section@1", "label": label, "axis": "column"}
+    m = {"id": id, "kind": "section@1", "label": label}
     if parent:
         m["parent"] = parent
     if start:
@@ -86,7 +86,7 @@ def board():
 
 
 def swim():
-    g = lambda id, t, s, e: {"id": id, "kind": "section@1", "label": t, "axis": "row", "start": s, "end": e}
+    g = lambda id, t, s, e: {"id": id, "kind": "section@1", "label": t, "start": s, "end": e}
     return page("/board?swim=priority", [card("A", "Alpha"), card("B", "Beta"), card("C", "Gamma"), card("D", "Delta")], [
         g("group:high", "High", "A", "B"),
         lane("lane:high:todo", "Todo", "A", parent="group:high"),
@@ -269,6 +269,17 @@ def outline_vectors():
         {"name": "no labels fall back to ids", "op": "outline", "page": untitled, "expect": "# m\n  - X\n  - Y\n"},
         {"name": "tolerant decode of entry props", "op": "outline", "page": tolerant,
          "expect": "- Tolerant\n  Good: yes\n"},
+        {"name": "a form with inputs", "op": "outline", "page": form_page("/f", [card("A", "Alpha")], [("f:new", [
+            inp("f:new", "title", label="Title", value="Fix it"),
+            inp("f:new", "tags", "multichoice", "Tags", values=["a", "", "b"]),
+            inp("f:new", "on", "boolean", "Urgent", value="true"),
+            inp("f:new", "off", "boolean", "Later", value="no"),
+            inp("f:new", "note", "longtext", "Note"),
+        ], "New task")], []), "expect": (
+            "- Alpha\n# New task\n  - Title: Fix it\n  - Tags: a, b\n  - Urgent: true\n  - Later\n  - Note\n")},
+        {"name": "an input without a name is unsupported", "op": "outline", "page": page("/f", [
+            {"id": "I", "type": "halyard.input@1", "label": "Nameless", "props": {"value": "x"}}], []),
+         "expect": "- ! halyard.input@1: Nameless\n"},
         {"name": "unsupported types", "op": "outline", "page": unsupported, "expect": (
             "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n"
             "# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
@@ -365,8 +376,8 @@ def kind_vectors():
         c("kinds: drop targets of an open drop", "drop_targets", ["lane:x"], id="A", action="drop-open"),
         c("kinds: no drop targets without a class", "drop_targets", [], id="N", action="drop-open"),
         c("kinds: no drop targets for a vocabulary kind", "drop_targets", [], id="A", action="drop-local"),
-        c("kinds: field actions of kind open and vocabulary kinds need no class", "field_actions",
-          ["field-open", "field-local"], id="N", field="due"),
+        c("kinds: field actions of every kind need the field in edit", "field_actions",
+          [], id="N", field="due"),
     ]
 
 
@@ -428,13 +439,11 @@ def frame_vectors():
     alpha_decor = copy.deepcopy(p["blocks"][0])
     alpha_decor["decor"] = [{"name": "glow@1"}]
     new_page = page("/board", [card("Z", "Zed")], [], position="p9")
-    hinted = page("/board", [card("Z", "Zed")], [], position="p9", actions=[
-        {"id": "order", "kind": "submit", "label": "Order", "scope": {"level": "page"}, "submit": True, "form": [
-            {"name": "qty", "label": "Quantity", "type": "number", "min": 0, "max": 99, "step": 0.5},
-            {"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
-             "pattern": "[A-Z]{3}[0-9]*"},
-        ]},
-    ])
+    hinted = form_page("/board", [card("Z", "Zed")], [("f:order", [
+        inp("f:order", "qty", "number", "Quantity", min="0", max="99", step="0.5"),
+        inp("f:order", "code", "text", "Code", minLength=3, maxLength=8, pattern="[A-Z]{3}[0-9]*", help="Three letters."),
+    ], "Order")], [{"id": "order", "kind": "submit", "label": "Order", "scope": {"level": "markup", "target": "f:order"}, "submit": True}])
+    hinted["position"] = "p9"
     f = lambda name, frame, expect: {"name": name, "op": "apply_frame", "page": p, "frame": frame, "expect": expect}
     write("frame", {"name": "frame", "description": "Applying frames (spec 9).", "cases": [
         f("patch a block", {"position": "p2", "base": "p1", "patch": {"blocks": [alpha2]}},
@@ -526,7 +535,7 @@ def edit_vectors():
     p["classes"] = copy.deepcopy(CLASSES)
     s = swim()
     delta = card("D", "Delta", "c2")
-    review = {"id": "lane:review", "kind": "section@1", "label": "Review", "axis": "column"}
+    review = {"id": "lane:review", "kind": "section@1", "label": "Review"}
     beta2 = copy.deepcopy(p["blocks"][1])
     beta2["label"] = "Beta 2"
     done1 = lane("lane:done", "Done", "B")
@@ -1284,62 +1293,95 @@ def sse_vectors():
     ]})
 
 
+def inp(fid, name, type="text", label=None, **kw):
+    props = {"name": name}
+    if type != "text":
+        props["input"] = type
+    props.update(kw)
+    return {"id": f"{fid}/{name}", "type": "halyard.input@1", "label": label or name, "props": props}
+
+
+def form_page(path, before, forms, actions, after=()):
+    """A page with blocks `before`, one form markup per (fid, inputs), then `after`."""
+    blocks = list(before)
+    markup = []
+    for fid, inputs, *rest in forms:
+        label = rest[0] if rest else fid
+        for i, b in enumerate(inputs):
+            b = dict(b, id=f"{b['id']}#{i}")
+            blocks.append(b)
+        if inputs:
+            markup.append({"id": fid, "kind": "halyard.form@1", "label": label,
+                           "start": blocks[-len(inputs)]["id"], "end": blocks[-1]["id"]})
+        else:
+            markup.append({"id": fid, "kind": "halyard.form@1", "label": label})
+    blocks += list(after)
+    return page(path, blocks, markup, actions=actions)
+
+
 def query_vectors():
     a = card("A", "Alpha", "c")
-    x = lane("lane:x", "X", "A")
-    t = lambda name, type="text", **kw: dict({"name": name, "label": name, "type": type}, **kw)
-    nav = lambda id, to, form, level="page": {"id": id, "kind": "open", "label": id, "scope": {"level": level}, "to": to, "form": form}
-    p = page("/search", [a], [x])
-    p["classes"] = {"c": {"drop": ["lane:x"], "actions": ["dragq"]}}
-    p["actions"] = [
-        nav("search", "/search", [t("q"), t("status", "multichoice"), t("mine", "boolean")]),
-        nav("filtered", "/list?view=all", [t("q")]),
-        nav("hist", "/item/{id}/history", [t("since", "date")], level="block"),
-        nav("frag", "/a#top", [t("q")]),
-        nav("noname", "/n", [t("")]),
-        nav("dup", "/d", [t("q"), t("q")]),
-        nav("num", "/num", [t("n", "number", value=3)]),
-        nav("obj", "/obj", [t("o", value={"a": 1})]),
-        nav("listnum", "/ln", [t("s", "multichoice", value=["a", 1])]),
-        nav("boolstr", "/bs", [t("on", "boolean", value="yes")]),
-        nav("req", "/r", [t("q", required=True)]),
-        nav("reqbool", "/rb", [t("on", "boolean", required=True)]),
-        nav("unk", "/u", [t("c", "color")]),
-        nav("prefilled", "/p", [t("q", value="x"), t("tags", "multichoice", value=["a", "b"]), t("on", "boolean", value=True)]),
-        nav("odd", "/o", [t("a b")]),
-        nav("long", "/s", [t("q")]),
-        {"id": "drag", "kind": "open", "label": "drag", "scope": {"level": "gesture", "gesture": "drop"}, "to": "/m/{id}/{target}", "form": [t("q")]},
-        {"id": "new", "kind": "submit", "label": "new", "scope": {"level": "page"}, "submit": True, "to": "/n", "form": [t("q")]},
-        {"id": "plain", "kind": "open", "label": "plain", "scope": {"level": "page"}, "to": "/plain"},
-        {"id": "dragq", "kind": "open", "label": "dragq", "scope": {"level": "gesture", "gesture": "drag"}, "to": "/d", "form": [t("q")]},
-        nav("reqmulti", "/rm", [t("s", "multichoice", required=True)]),
-        nav("reqlong", "/rl", [t("q", required=True), t("z")]),
-        nav("qmark", "/s?", [t("q")]),
-        nav("uni", "/é", [t("q")]),
-        {"id": "fieldq", "kind": "open", "label": "fieldq", "scope": {"level": "field", "field": "priority"}, "to": "/f/{id}", "form": [t("q")]},
-        nav("markq", "/m/{id}", [t("q")], level="markup"),
-        nav("oddname", "/on", [t("a&b=c?d#e/f%g")]),
-        nav("lsep", "/ls", [t("x\u2028y")]),
-    ]
-    c = lambda name, action, values, expect, subject="", target="": {
-        "name": name, "op": "query", "page": p, "action": action, "subject": subject, "target": target,
+    qa = lambda id, to, fid=None: {"id": id, "kind": "open", "label": id,
+                                   "scope": {"level": "markup", "target": fid or "f:" + id}, "to": to}
+    F = []
+    A = []
+    def q(id, to, inputs, label=None):
+        fid = "f:" + id
+        F.append((fid, [b(fid) for b in inputs], label if label is not None else id))
+        A.append(qa(id, to))
+    T = lambda name, type="text", **kw: (lambda fid: inp(fid, name, type, **kw))
+    q("search", "/search", [T("q"), T("status", "multichoice"), T("mine", "boolean")])
+    q("filtered", "/list?view=all", [T("q")])
+    q("frag", "/a#top", [T("q")])
+    q("noname", "/n", [T("")])
+    q("dup", "/d", [T("q"), T("q")])
+    q("num", "/num", [T("n", "number", value=3)])
+    q("req", "/r", [T("q", required=True)])
+    q("reqbool", "/rb", [T("on", "boolean", required=True)])
+    q("unk", "/u", [T("c", "color")])
+    q("prefilled", "/p", [T("q", value="x"), T("tags", "multichoice", values=["a", "b"]), T("on", "boolean", value="true")])
+    q("odd", "/o", [T("a b")])
+    q("long", "/s", [T("q")])
+    q("reqmulti", "/rm", [T("s", "multichoice", required=True)])
+    q("reqlong", "/rl", [T("q", required=True), T("z")])
+    q("qmark", "/s?", [T("q")])
+    q("uni", "/é", [T("q")])
+    q("place", "/m/{id}", [T("q")])
+    q("oddname", "/on", [T("a&b=c?d#e/f%g")])
+    q("lsep", "/ls", [T("x\u2028y")])
+    q("file", "/fi", [T("q"), T("up", "file")])
+    q("nolabel", "/nl", [T("q")], label="")
+    q("ro", "/ro", [T("q", value="x", readonly=True)])
+    F.append(("f:empty", [], "empty"))
+    A.append(qa("empty", "/e"))
+    p = form_page("/search", [a], F, A)
+    # a nested form: the outer form keeps its action and owns the inner inputs
+    p["blocks"].append(inp("f:outer", "o", label="o") | {"id": "f:outer/o"})
+    p["blocks"].append(inp("f:inner", "i", label="i") | {"id": "f:inner/i"})
+    p["markup"] += [{"id": "f:outer", "kind": "halyard.form@1", "label": "outer", "start": "f:outer/o", "end": "f:inner/i"},
+                    {"id": "f:inner", "kind": "halyard.form@1", "label": "inner", "parent": "f:outer",
+                     "start": "f:inner/i", "end": "f:inner/i"}]
+    p["actions"] += [qa("outer", "/out"), qa("inner", "/in"),
+                     {"id": "new", "kind": "submit", "label": "new", "submit": True,
+                      "scope": {"level": "markup", "target": "f:search"}},
+                     {"id": "plain", "kind": "open", "label": "plain", "scope": {"level": "page"}, "to": "/plain"}]
+    c = lambda name, action, values, expect, subject="": {
+        "name": name, "op": "query", "page": p, "action": action, "subject": subject or "f:" + action,
         "values": values, "expect": expect}
     room = 2048 - len("/s?q=")
     write("query", {"name": "query", "description": "Query forms (spec 6.5.1).", "cases": [
-        {"name": "offered page actions", "op": "page_actions", "page": p,
-         "expect": ["search", "filtered", "req", "reqbool", "unk", "prefilled", "odd", "long", "new", "plain",
-                    "reqmulti", "reqlong", "qmark", "uni", "oddname", "lsep"]},
-        {"name": "a field query form is offered", "op": "field_actions", "page": p, "id": "A", "field": "priority", "expect": ["fieldq"]},
-        {"name": "a markup query form is offered", "op": "markup_actions", "page": p, "id": "lane:x", "expect": ["markq"]},
-        {"name": "drop and drag query forms are not offered", "op": "block_actions", "page": p, "id": "A", "expect": ["hist"]},
-        {"name": "a gesture query form has no drop targets", "op": "drop_targets", "page": p, "id": "A", "action": "drag",
-         "expect": []},
+        {"name": "a form offers its query form", "op": "markup_actions", "page": p, "id": "f:search", "expect": ["search", "new"]},
+        {"name": "a form without a label offers nothing", "op": "markup_actions", "page": p, "id": "f:nolabel", "expect": []},
+        {"name": "a nested form offers nothing", "op": "markup_actions", "page": p, "id": "f:inner", "expect": []},
+        {"name": "a duplicate name offers nothing", "op": "markup_actions", "page": p, "id": "f:dup", "expect": []},
+        {"name": "the form inputs", "op": "form_inputs", "page": p, "id": "f:outer", "expect": ["f:outer/o", "f:inner/i"]},
+        {"name": "page actions hold no query form", "op": "page_actions", "page": p, "expect": ["plain"]},
         c("no values", "search", {}, "/search"),
         c("the spec example", "search", {"q": "login bug", "status": ["open", "blocked"], "mine": False},
           "/search?q=login%20bug&status=open&status=blocked"),
         c("empty values give no pair", "search", {"q": "", "status": [], "mine": None}, "/search"),
         c("true gives true", "search", {"mine": True}, "/search?mine=true"),
-        c("pairs follow form order", "search", {"mine": True, "q": "a"}, "/search?q=a&mine=true"),
+        c("pairs follow block order", "search", {"mine": True, "q": "a"}, "/search?q=a&mine=true"),
         c("to with a query", "filtered", {"q": "x"}, "/list?view=all&q=x"),
         c("to with a query and no pairs", "filtered", {}, "/list?view=all"),
         c("a dot is a normal value", "search", {"q": "."}, "/search?q=."),
@@ -1347,15 +1389,11 @@ def query_vectors():
         c("values are percent-encoded", "search", {"q": "a b&c=d+e?f#g%h/i é"},
           "/search?q=a%20b%26c%3Dd%2Be%3Ff%23g%25h%2Fi%20%C3%A9"),
         c("names are percent-encoded", "odd", {"a b": "1"}, "/o?a%20b=1"),
-        c("placeholder and query", "hist", {"since": "2026-01-01"}, "/item/A/history?since=2026-01-01", subject="A"),
-        c("a placeholder without value hides", "hist", {"since": "2026-01-01"}, None),
+        c("the form id fills {id}", "place", {"q": "x"}, "/m/f%3Aplace?q=x"),
         c("# in to hides", "frag", {"q": "x"}, None),
         c("an empty name hides", "noname", {}, None),
         c("a duplicate name hides", "dup", {}, None),
-        c("a number value hides", "num", {}, None),
-        c("an object value hides", "obj", {}, None),
-        c("a list holding a number hides", "listnum", {}, None),
-        c("a boolean input with a string hides", "boolstr", {}, None),
+        c("a non-string value reads as empty", "num", {}, "/num"),
         c("a user number is refused", "search", {"q": 3}, None),
         c("a user string for multichoice is refused", "search", {"status": "open"}, None),
         c("a user string for boolean is refused", "search", {"mine": "true"}, None),
@@ -1368,9 +1406,15 @@ def query_vectors():
         c("required text given", "req", {"q": "a"}, "/r?q=a"),
         c("required boolean false", "reqbool", {"on": False}, "required"),
         c("required boolean true", "reqbool", {"on": True}, "/rb?on=true"),
-        c("a gesture query form hides", "drag", {"q": "x"}, None, subject="A", target="lane:x"),
-        c("a submit is not a query form", "new", {"q": "x"}, None),
-        c("navigation without a form is not a query form", "plain", {}, None),
+        c("a submit is not a query form", "new", {"q": "x"}, None, subject="f:search"),
+        c("a page open is not a query form", "plain", {}, None, subject=""),
+        c("a form with a file input hides", "file", {"q": "x"}, None),
+        c("a form without a label hides", "nolabel", {"q": "x"}, None),
+        c("a nested form hides", "inner", {"i": "x"}, None),
+        c("the outer form takes inner inputs", "outer", {"o": "1", "i": "2"}, "/out?o=1&i=2"),
+        c("a readonly input sends its value", "ro", {}, "/ro?q=x"),
+        c("a readonly input ignores user values", "ro", {"q": "y"}, "/ro?q=x"),
+        c("an empty form opens to", "empty", {}, "/e"),
         c("2048 bytes pass", "long", {"q": "x" * room}, "/s?q=" + "x" * room),
         c("2049 bytes are too long", "long", {"q": "x" * (room + 1)}, "too_long"),
         c("the limit counts encoded bytes", "long", {"q": "é" * (room // 6 + 1)}, "too_long"),
@@ -1381,16 +1425,12 @@ def query_vectors():
         c("required comes before too long", "reqlong", {"z": "x" * 3000}, "required"),
         c("a wrong shape comes before required", "reqlong", {"z": 3}, None),
         c("to ending in ?", "qmark", {"q": "x"}, "/s?&q=x"),
-        c("an encoded ? in to does not start a query", "hist", {"since": "2026-01-01"},
-          "/item/a%3Fb/history?since=2026-01-01", subject="a?b"),
-        c("a field query form", "fieldq", {"q": "x"}, "/f/A?q=x", subject="A"),
         c("names with delimiters are percent-encoded", "oddname", {"a&b=c?d#e/f%g": "1"},
           "/on?a%26b%3Dc%3Fd%23e%2Ff%25g=1"),
         c("line separators are percent-encoded", "lsep", {"x\u2028y": "a\u0085b\u2028c"},
           "/ls?x%E2%80%A8y=a%C2%85b%E2%80%A8c"),
         c("a huge value is too long", "long", {"q": "x" * 20000}, "too_long"),
         c("a huge required value after a missing one", "reqlong", {"z": "x" * 20000}, "required"),
-        c("a markup query form", "markq", {"q": "x"}, "/m/lane%3Ax?q=x", subject="lane:x"),
     ]})
     pq = lambda name, path, expect: {"name": name, "op": "parse_query", "path": path, "expect": expect}
     write("parse_query", {"name": "parse_query", "description": "Reading the query of a path (spec 6.5.1).", "cases": [
@@ -1500,8 +1540,7 @@ def check_vectors():
     p["actions"] = [
         {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
         {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True},
-        {"id": "tag", "kind": "submit", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True,
-         "form": [{"name": "tag", "label": "Tag", "type": "text"}]},
+        {"id": "tag", "kind": "submit", "label": "Tag", "scope": {"level": "block"}, "submit": True, "many": True},
         {"id": "peek", "kind": "open", "label": "Peek", "scope": {"level": "block"}, "to": "/item/{id}", "many": True},
         {"id": "export", "kind": "submit", "label": "Export", "scope": {"level": "page"}, "submit": True, "many": True},
         {"id": "prio", "kind": "submit", "label": "Priority", "scope": {"level": "field", "field": "priority"}, "submit": True, "many": True},
@@ -1555,15 +1594,17 @@ def caps_fallback_vectors():
     acts = [
         {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
         {"id": "single", "kind": "submit", "label": "Single", "scope": {"level": "block"}, "submit": True},
-        {"id": "attach", "kind": "submit", "label": "Attach", "scope": {"level": "page"}, "submit": True,
-         "form": [{"name": "note", "label": "Note", "type": "text"}, {"name": "file", "label": "File", "type": "file"}]},
-        {"id": "link", "kind": "submit", "label": "Link", "scope": {"level": "page"}, "submit": True,
-         "form": [{"name": "to", "label": "Project", "type": "relation", "source": "/projects"},
-                  {"name": "body", "label": "Body", "type": "longtext", "format": "markdown"}]},
+        {"id": "attach", "kind": "submit", "label": "Attach", "scope": {"level": "markup", "target": "f:attach"}, "submit": True},
+        {"id": "link", "kind": "submit", "label": "Link", "scope": {"level": "markup", "target": "f:link"}, "submit": True},
         {"id": "new", "kind": "open", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
     ]
     regions = [{"id": "nav", "type": "pane@1", "path": "/s/x/_side"}, {"id": "detail", "type": "pane@2", "props": {"title": "D"}}]
-    p = page("/list", [card("A", "Alpha")], [], regions=regions, actions=acts)
+    p = form_page("/list", [card("A", "Alpha")], [
+        ("f:attach", [inp("f:attach", "note", label="Note"), inp("f:attach", "file", "file", "File")], "Attach"),
+        ("f:link", [inp("f:link", "to", "relation", "Project", source="/projects"),
+                    inp("f:link", "body", "longtext", "Body", format="markdown")], "Link"),
+    ], acts)
+    p["regions"] = regions
     def strip(side=False, many=False, upload=False, nav=False):
         q = copy.deepcopy(p)
         q["regions"] = [r for r in q["regions"] if r["type"] == "pane@1"] if side == "pane@1" else (q["regions"] if side else [])
@@ -1571,7 +1612,7 @@ def caps_fallback_vectors():
         for a in q["actions"]:
             if not many:
                 a.pop("many", None)
-            if not upload and any(i["type"] == "file" for i in a.get("form", [])):
+            if not upload and a["scope"].get("target") == "f:attach":
                 continue
             if not nav:
                 a.pop("intent", None)
@@ -1832,13 +1873,11 @@ def prefetch_vectors():
         return out
 
     items = {p: "intent" for p in ("/item/A", "/item/B", "/item/C")}
-    form = [{"name": "q", "label": "Text", "type": "text"}]
     def lv(*paths):
         return {p: "intent" for p in paths}
 
     # 18 marked actions; the ones that cannot count do not use up the 16.
-    many = [op("g", "/g", "gesture", gesture="drag"), op("q", "/q", "page", form=form),
-            op("n", "/n", "page", prefetch=None)]
+    many = [op("g", "/g", "gesture", gesture="drag"), op("n", "/n", "page", prefetch=None)]
     many += [op("a%d" % i, "/a/%d" % i, "page") for i in range(18)]
 
     write("prefetch", {"name": "prefetch", "description": "Which paths may be prefetched and at which level (spec 10.3).", "cases": [
@@ -1853,8 +1892,6 @@ def prefetch_vectors():
           [op("a", "/item/{id}"), op("b", "/item/{id}", prefetch="visible"), op("c", "/item/{id}")]),
         c("a submit never counts", {}, [{"id": "s", "kind": "submit", "label": "S", "to": "/s", "prefetch": "visible", "scope": {"level": "page"}}]),
         c("a dismiss never counts", {}, [{"id": "d", "kind": "dismiss", "label": "D", "to": "/d", "prefetch": "visible", "scope": {"level": "page"}}]),
-        c("a query form never counts", {}, [op("q", "/search", "page", form=form)]),
-        c("an empty form counts as none", lv("/e"), [op("e", "/e", "page", form=[])]),
         c("gesture actions never count", {}, [op("g", "/g/{id}", "gesture", gesture="drag"),
                                               op("h", "/h/{id}", "gesture", gesture="drop")]),
         c("a selector limits the blocks", lv("/item/A", "/item/C"), [op("open", "/item/{id}", target={"class": "c1"})]),

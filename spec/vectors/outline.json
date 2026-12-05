@@ -853,6 +853,107 @@
         ]
       },
       "expect": "#  \n  - A\n"
+    },
+    {
+      "name": "a form with inputs",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "f:new/title#0",
+            "type": "halyard.input@1",
+            "label": "Title",
+            "props": {
+              "name": "title",
+              "value": "Fix it"
+            }
+          },
+          {
+            "id": "f:new/tags#1",
+            "type": "halyard.input@1",
+            "label": "Tags",
+            "props": {
+              "name": "tags",
+              "input": "multichoice",
+              "values": [
+                "a",
+                "",
+                "b"
+              ]
+            }
+          },
+          {
+            "id": "f:new/on#2",
+            "type": "halyard.input@1",
+            "label": "Urgent",
+            "props": {
+              "name": "on",
+              "input": "boolean",
+              "value": "true"
+            }
+          },
+          {
+            "id": "f:new/off#3",
+            "type": "halyard.input@1",
+            "label": "Later",
+            "props": {
+              "name": "off",
+              "input": "boolean",
+              "value": "no"
+            }
+          },
+          {
+            "id": "f:new/note#4",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note",
+              "input": "longtext"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New task",
+            "start": "f:new/title#0",
+            "end": "f:new/note#4"
+          }
+        ],
+        "actions": []
+      },
+      "expect": "- Alpha\n# New task\n  - Title: Fix it\n  - Tags: a, b\n  - Urgent: true\n  - Later\n  - Note\n"
+    },
+    {
+      "name": "an input without a name is unsupported",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/f",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "I",
+            "type": "halyard.input@1",
+            "label": "Nameless",
+            "props": {
+              "value": "x"
+            }
+          }
+        ]
+      },
+      "expect": "- ! halyard.input@1: Nameless\n"
     }
   ]
 }

@@ -43,6 +43,8 @@ type submittedMsg struct {
 	bulk   bool
 	// subjects are the blocks a bulk submit was sent for.
 	subjects []string
+	// form is the form of a form action's submit.
+	form string
 }
 
 // pageView is one open page.
@@ -87,9 +89,18 @@ type pageView struct {
 	region string
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
-	tools string
-	query *halyard.Action
-	bulk  bool
+	tools     string
+	query     *halyard.Action
+	queryForm string
+	bulk      bool
+	// fields hold the inputs of the page's input blocks by block id, with
+	// what the user typed (spec 6.5); inputForm maps an input block to its
+	// form, for inputs of forms that offer actions. hasInputs is set when
+	// the page has an input block: it is then drawn as a list, never by a
+	// lens, so no input is hidden.
+	fields    map[string]*field
+	inputForm map[string]string
+	hasInputs bool
 }
 
 type drawKey struct {
@@ -97,11 +108,14 @@ type drawKey struct {
 	selected, marked   bool
 }
 
-// row is one drawn item of a page.
+// row is one drawn item of a page. A row with action is a form action,
+// drawn after the last block of its form.
 type row struct {
 	block  *halyard.Block
 	markup *halyard.Markup
 	link   *halyard.Link
+	action *halyard.Action
+	form   string
 	depth  int
 }
 
@@ -111,11 +125,14 @@ func (r row) id() string {
 		return r.block.ID
 	case r.markup != nil:
 		return r.markup.ID
+	case r.action != nil:
+		// Not an id on the page: it only keeps the selection.
+		return "\x00" + r.form + "\x00" + r.action.ID
 	}
 	return ""
 }
 
-func (r row) selectable() bool { return r.block != nil || r.markup != nil }
+func (r row) selectable() bool { return r.block != nil || r.markup != nil || r.action != nil }
 
 type model struct {
 	ctx context.Context
@@ -317,8 +334,15 @@ func (m *model) refresh(pv *pageView) {
 			}
 			pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
 			walk(c, min(depth+1, maxDepth))
+			if halyard.IsForm(c.Markup) {
+				// Form actions come after the form's last block (spec 6.5).
+				for _, a := range pv.formActions(c.Markup.ID) {
+					pv.rows = append(pv.rows, row{action: a, form: c.Markup.ID, depth: min(depth+1, maxDepth)})
+				}
+			}
 		}
 	}
+	m.syncFields(pv)
 	walk(res.Root(), 0)
 	for i := range p.Links {
 		pv.rows = append(pv.rows, row{link: &p.Links[i]})
@@ -327,7 +351,8 @@ func (m *model) refresh(pv *pageView) {
 		pv.pendingSel = f
 	}
 	m.setLens(pv)
-	pv.tools, pv.query, pv.bulk = toolbar(pv), findQuery(pv), findBulk(pv)
+	pv.tools, pv.bulk = toolbar(pv), findBulk(pv)
+	pv.query, pv.queryForm = findQuery(pv)
 	want := prev
 	if pv.pendingSel != "" {
 		want = pv.pendingSel
@@ -647,13 +672,20 @@ func (pv *pageView) selected() (row, bool) {
 	return pv.rows[pv.sel], true
 }
 
-// actionsOf returns the actions of the selected row.
+// actionsOf returns the actions of the selected row. A form's actions are
+// drawn after the form, not here (spec 6.5).
 func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.block != nil {
 		return pv.res.BlockActions(r.block.ID)
 	}
 	if r.markup != nil {
-		return pv.res.MarkupActions(r.markup.ID)
+		var out []*halyard.Action
+		for _, a := range pv.res.MarkupActions(r.markup.ID) {
+			if !pv.res.IsFormAction(a, r.markup.ID) {
+				out = append(out, a)
+			}
+		}
+		return out
 	}
 	return nil
 }
@@ -663,6 +695,12 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 // else the action menu opens.
 func (m *model) activate(pv *pageView) tea.Cmd {
 	r, ok := pv.selected()
+	switch {
+	case ok && r.action != nil:
+		return m.formAction(pv, r.action, r.form)
+	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
+		return m.editInput(pv, r.block.ID)
+	}
 	if ok {
 		for _, a := range pv.actionsOf(r) {
 			if a.Kind == halyard.KindOpen && a.Scope.Level != halyard.LevelGesture {
@@ -723,6 +761,10 @@ func (m *model) actionMenu(pv *pageView) {
 	r, ok := pv.selected()
 	if !ok {
 		m.pageMenu(pv)
+		return
+	}
+	if r.action != nil {
+		m.setInfo("Press enter to run " + r.action.Label + ".")
 		return
 	}
 	items := m.grouped(pv, pv.actionsOf(r), r.id())
@@ -845,6 +887,9 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 		}
 		return nil
 	}
+	if pv.raw.IsFormAction(rawAction(pv, a), subject) {
+		return m.formAction(pv, a, subject)
+	}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
@@ -855,40 +900,20 @@ type openMenuMsg struct{ menu *menu }
 type watchFailedMsg struct{ pv *pageView }
 type openFormMsg struct{ form *form }
 
-// performField runs a field action. Without a form it asks for value,
-// starting from the current value.
+// performField runs a field action. A submit is sent without values
+// (spec 6.5): a field that needs a value has an action that opens a page
+// with a form.
 func (m *model) performField(pv *pageView, a *halyard.Action, subject, field string) tea.Cmd {
-	perf := session.Performance{Subject: subject, Field: field}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
-	if len(a.Form) > 0 {
-		return m.ask(pv, a, perf)
-	}
-	label, value := "", ""
-	if i := slices.IndexFunc(pv.page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
-		label = fieldLabel(&pv.page.Blocks[i], field)
-	}
-	// The starting value comes from the page as sent, so an unchanged
-	// value goes back unchanged.
-	if i := slices.IndexFunc(pv.snap.Page.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
-		_, value = fieldEntry(&pv.snap.Page.Blocks[i], field)
-	}
-	if label == "" {
-		label = a.Label
-	}
-	in := halyard.Input{Name: "value", Label: label, Type: "text", Value: value}
-	f := newForm(a.Label, []halyard.Input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
-		perf.Values = values
-		return m.submit(pv, a, perf)
-	})
-	return func() tea.Msg { return openFormMsg{f} }
+	return m.ask(pv, a, session.Performance{Subject: subject, Field: field})
 }
 
-// ask asks the action's confirm question, if any (spec 6.1.5), then shows
-// its form, then submits.
+// ask asks the action's confirm question, if any (spec 6.1.5), then
+// submits.
 func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
-	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd { return m.askForm(pv, a, perf) })
+	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd { return m.submit(pv, a, perf) })
 }
 
 // confirmFirst runs do, after the user answers question with the action's
@@ -907,42 +932,12 @@ func (m *model) confirmFirst(a *halyard.Action, question string, do func(*model)
 // isDanger reports whether a destroys data (weight danger, spec 6.1.5).
 func isDanger(a *halyard.Action) bool { return a.Weight == "danger" }
 
-// askForm shows the action's form, if any, then submits.
-func (m *model) askForm(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
-	if len(a.Form) > 0 {
-		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
-			perf.Values = values
-			return m.submit(pv, a, perf)
-		})
-		return func() tea.Msg { return openFormMsg{f} }
-	}
-	return m.submit(pv, a, perf)
-}
-
-// navigate opens an action's `to`. A query form first asks for its values
-// and adds them as the query (spec 6.5.1).
+// navigate opens an action's `to`. A form action runs with its form's
+// values (spec 6.5.1).
 func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string) tea.Cmd {
 	raw := rawAction(pv, a)
-	if halyard.IsQueryForm(raw) {
-		f := newForm(a.Label, rawAction(pv, a).Form, m.width, func(m *model, values map[string]any) tea.Cmd {
-			to, err := pv.raw.Query(raw, subject, target, values)
-			switch {
-			case errors.Is(err, halyard.ErrTooLong):
-				m.setError("The input is too long.")
-			case errors.Is(err, halyard.ErrRequired):
-				m.setError("Fill in the required inputs.")
-			case err != nil:
-				m.setError("This search cannot be opened.")
-			case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
-				// A query on its own page replaces the screen in place (spec 6.5.1).
-				m.open(to, true)
-			default:
-				return m.goTo(pv, to, raw.Region)
-			}
-			return nil
-		})
-		f.query = true
-		return func() tea.Msg { return openFormMsg{f} }
+	if pv.raw.IsFormAction(raw, subject) {
+		return m.formAction(pv, a, subject)
 	}
 	to, ok := pv.raw.Fill(raw, subject, target)
 	if !ok {
@@ -962,10 +957,14 @@ func rawAction(pv *pageView, a *halyard.Action) *halyard.Action {
 func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
 	// Submit the raw action: the cleaned copy differs only in text.
 	raw := rawAction(pv, a)
+	form := ""
+	if pv.raw.IsFormAction(raw, perf.Subject) {
+		form = perf.Subject
+	}
 	m.setInfo(a.Label + "…")
 	return func() tea.Msg {
 		out, err := pv.sess.Submit(m.ctx, raw, perf)
-		return submittedMsg{pv: pv, action: raw, out: out, err: err}
+		return submittedMsg{pv: pv, action: raw, out: out, err: err, form: form}
 	}
 }
 
@@ -987,8 +986,14 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.out.Outcome != halyard.Stored {
+		if cmd, ok := m.needsInput(msg, rg); ok {
+			return cmd
+		}
 		m.setError("Refused." + bulkProblem(msg))
 		return nil
+	}
+	if msg.form != "" {
+		m.resetForm(msg.pv, msg.form)
 	}
 	if msg.bulk {
 		msg.pv.unmarkDone(msg.subjects, msg.out.Warnings)
@@ -1195,6 +1200,13 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	var s string
 	gap := false
 	switch {
+	case r.action != nil:
+		s = drawButton(r.action)
+	case r.block != nil && pv.fields[r.block.ID] != nil:
+		s = drawField(pv.fields[r.block.ID], i == pv.sel)
+		if pv.problemIDs[r.block.ID] {
+			s += "\n" + Styles.Problem.Render("  ⚠ see below")
+		}
 	case r.block != nil:
 		s = m.r.block(r.block, w, i == pv.sel)
 		if pv.problemIDs[r.block.ID] {

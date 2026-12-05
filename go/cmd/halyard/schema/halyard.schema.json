@@ -107,6 +107,13 @@
         "match": {
           "type": "string",
           "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
+        },
+        "v": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Version tokens per field. Used by forms (6.5)."
         }
       },
       "dependentRequired": {
@@ -180,96 +187,6 @@
         }
       }
     },
-    "input": {
-      "type": "object",
-      "required": [
-        "name",
-        "label",
-        "type"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "type": {
-          "type": "string",
-          "examples": [
-            "text",
-            "longtext",
-            "choice",
-            "multichoice",
-            "date",
-            "number",
-            "boolean",
-            "relation",
-            "file"
-          ]
-        },
-        "required": {
-          "type": "boolean"
-        },
-        "value": {},
-        "min": {
-          "description": "Hint for number inputs. The server still decides.",
-          "type": "number"
-        },
-        "max": {
-          "description": "Hint for number inputs. The server still decides.",
-          "type": "number"
-        },
-        "step": {
-          "description": "Hint for number inputs. The server still decides.",
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "minLength": {
-          "description": "Hint for text inputs, in code points. The server still decides.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "maxLength": {
-          "description": "Hint for text inputs, in code points. The server still decides.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "pattern": {
-          "description": "Hint for text inputs: an I-Regexp (RFC 9485) the whole value matches. Never a security check.",
-          "type": "string"
-        },
-        "choices": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "value",
-              "label"
-            ],
-            "properties": {
-              "value": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "source": {
-          "description": "For relation inputs: the path of the page that lists the choices (6.5.2).",
-          "type": "string"
-        },
-        "format": {
-          "description": "For longtext inputs: the kind of text (6.5.2). Unknown formats are ignored.",
-          "type": "string",
-          "examples": [
-            "markdown"
-          ]
-        }
-      }
-    },
     "action": {
       "type": "object",
       "required": [
@@ -308,17 +225,6 @@
         },
         "key": {
           "type": "string"
-        },
-        "form": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/input"
-          },
-          "description": "Kinds open and submit."
-        },
-        "submitLabel": {
-          "type": "string",
-          "description": "Kinds open and submit: form submission label; absent or empty uses label."
         },
         "confirm": {
           "type": "string",

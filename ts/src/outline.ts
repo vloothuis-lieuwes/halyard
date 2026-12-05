@@ -1,6 +1,7 @@
-import { decodeEntryV1 } from "./baseline.gen.js";
+import { decodeEntryV1, decodeInputV1 } from "./baseline.gen.js";
+import { initialValue, queryValues } from "./query.js";
 import { tree, type TreeNode } from "./tree.js";
-import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
+import { BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
 import { isLayout, linkName, nameOf, type Block, type Page } from "./types.js";
 
 /**
@@ -32,7 +33,7 @@ function walk(n: TreeNode, depth: number, lines: string[]): void {
         walk(c, depth, lines);
         continue;
       }
-      lines.push(m.kind === BASELINE_SECTION ? `${ind}# ${nameOf(m)}` : `${ind}# ! ${m.kind}: ${nameOf(m)}`);
+      lines.push(m.kind === BASELINE_SECTION || m.kind === BASELINE_FORM ? `${ind}# ${nameOf(m)}` : `${ind}# ! ${m.kind}: ${nameOf(m)}`);
       walk(c, depth + 1, lines);
     } else if (c.block) {
       blockLines(c.block, ind, lines);
@@ -41,6 +42,14 @@ function walk(n: TreeNode, depth: number, lines: string[]): void {
 }
 
 function blockLines(b: Block, ind: string, lines: string[]): void {
+  if (b.type === BASELINE_INPUT) {
+    const d = decodeInputV1(b.props);
+    if (d.ok) {
+      const vs = queryValues(d.value.input, initialValue(d.value)) ?? [];
+      lines.push(`${ind}- ${nameOf(b)}` + (vs.length ? `: ${vs.join(", ")}` : ""));
+      return;
+    }
+  }
   const e = b.type === BASELINE_ENTRY ? decodeEntryV1(b.props) : null;
   if (!e?.ok) {
     lines.push(`${ind}- ! ${b.type}: ${nameOf(b)}`);

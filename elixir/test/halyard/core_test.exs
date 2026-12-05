@@ -40,22 +40,6 @@ defmodule Halyard.CoreTest do
     refute Map.has_key?(got, :submit)
   end
 
-  test "action submit label round trips and empty is omitted" do
-    for kind <- ["submit", "open"] do
-      action = %Action{id: "a", kind: kind, label: "Open", submit_label: "Apply"}
-      assert JSON.decode!(Halyard.encode!(action))["submitLabel"] == "Apply"
-
-      assert {:ok, %Action{submit_label: "Apply"}} =
-               Halyard.decode(Action, Halyard.encode!(action))
-
-      refute Map.has_key?(Action.to_map(%{action | submit_label: ""}), "submitLabel")
-      assert {:ok, %Action{submit_label: ""}} = Action.from_map(%{"id" => "a"})
-    end
-
-    assert {:error, %Halyard.DecodeError{path: "/submitLabel"}} =
-             Halyard.decode(Action, ~s({"submitLabel": 1}))
-  end
-
   test "without options the resolver runs no vocabulary kind" do
     scope = %Scope{level: "page"}
 

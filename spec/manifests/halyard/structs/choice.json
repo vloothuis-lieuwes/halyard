@@ -1,0 +1,15 @@
+{
+  "doc": "One option of a choice input.",
+  "members": {
+    "label": {
+      "type": "string",
+      "role": "core",
+      "doc": "The text shown."
+    },
+    "value": {
+      "type": "string",
+      "role": "core",
+      "doc": "The value sent."
+    }
+  }
+}

@@ -12,6 +12,21 @@ const manifestJSON = `{
 	"vocabulary": "halyard",
 	"doc": "The baseline vocabulary. Every client renders it.",
 	"structs": {
+		"choice": {
+			"doc": "One option of a choice input.",
+			"members": {
+				"label": {
+					"type": "string",
+					"role": "core",
+					"doc": "The text shown."
+				},
+				"value": {
+					"type": "string",
+					"role": "core",
+					"doc": "The value sent."
+				}
+			}
+		},
 		"field": {
 			"doc": "One labelled value of an entry.",
 			"members": {
@@ -70,9 +85,97 @@ const manifestJSON = `{
 					"doc": "Plain text shown under the label."
 				}
 			}
+		},
+		"input@1": {
+			"doc": "A form input (core 6.5). Its label is the block label.",
+			"props": {
+				"choices": {
+					"type": "list<choice>",
+					"default": [],
+					"doc": "For choice and multichoice: the options."
+				},
+				"format": {
+					"type": "string",
+					"default": "",
+					"doc": "For longtext: the kind of text, such as markdown."
+				},
+				"help": {
+					"type": "string",
+					"default": "",
+					"doc": "One line of help shown with the input."
+				},
+				"input": {
+					"type": "string",
+					"default": "text",
+					"doc": "The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text."
+				},
+				"max": {
+					"type": "string",
+					"default": "",
+					"doc": "For number: the largest value, in number form. Empty: none."
+				},
+				"maxLength": {
+					"type": "integer",
+					"default": 0,
+					"doc": "The most characters. 0: no limit."
+				},
+				"min": {
+					"type": "string",
+					"default": "",
+					"doc": "For number: the smallest value, in number form. Empty: none."
+				},
+				"minLength": {
+					"type": "integer",
+					"default": 0,
+					"doc": "The fewest characters. 0: no limit."
+				},
+				"name": {
+					"type": "string",
+					"role": "core",
+					"doc": "The key of the value in the submit."
+				},
+				"pattern": {
+					"type": "string",
+					"default": "",
+					"doc": "An I-Regexp the whole value matches. Empty: none."
+				},
+				"readonly": {
+					"type": "boolean",
+					"default": false,
+					"doc": "Shown, not editable. Its value is still sent."
+				},
+				"required": {
+					"type": "boolean",
+					"default": false,
+					"doc": "The form is not sent while this input has no value."
+				},
+				"source": {
+					"type": "string",
+					"default": "",
+					"doc": "For relation: the path of the page that lists the choices."
+				},
+				"step": {
+					"type": "string",
+					"default": "",
+					"doc": "For number: the step, in number form, greater than 0. Empty: none."
+				},
+				"value": {
+					"type": "string",
+					"default": "",
+					"doc": "The initial value. For boolean, \"true\" is checked. Not used by multichoice."
+				},
+				"values": {
+					"type": "list<string>",
+					"default": [],
+					"doc": "For multichoice: the initial values."
+				}
+			}
 		}
 	},
 	"markup": {
+		"form@1": {
+			"doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+		},
 		"section@1": {
 			"doc": "A heading over a range of blocks."
 		}
@@ -90,12 +193,40 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 // Type names of vocabulary halyard.
 const (
 	TypeEntryV1   = "halyard.entry@1"
+	TypeInputV1   = "halyard.input@1"
+	TypeFormV1    = "halyard.form@1"
 	TypeSectionV1 = "halyard.section@1"
 	TypeRelatedV1 = "halyard.related@1"
 )
 
 // Names lists every type name of vocabulary halyard, for caps.
-var Names = []string{TypeEntryV1, TypeSectionV1, TypeRelatedV1}
+var Names = []string{TypeEntryV1, TypeInputV1, TypeFormV1, TypeSectionV1, TypeRelatedV1}
+
+// Choice is struct choice. One option of a choice input.
+type Choice struct {
+	// The text shown.
+	Label string `json:"label"`
+	// The value sent.
+	Value string `json:"value"`
+}
+
+// ChoiceFromValue converts a decoded choice.
+func ChoiceFromValue(v any) Choice {
+	m := manifest.Object(v)
+	return Choice{
+		Label: manifest.String(m["label"]),
+		Value: manifest.String(m["value"]),
+	}
+}
+
+// Encode returns v as JSON values, writing every member.
+func (v Choice) Encode() map[string]any {
+	m := map[string]any{
+		"label": v.Label,
+		"value": v.Value,
+	}
+	return m
+}
 
 // Field is struct field. One labelled value of an entry.
 type Field struct {
@@ -177,6 +308,115 @@ func (v EntryV1) Encode() map[string]any {
 		"fields": manifest.ListValue(v.Fields, Field.Encode),
 		"text":   v.Text,
 	}
+	return m
+}
+
+// InputV1 holds the props of block input@1. A form input (core 6.5). Its label is the block label.
+type InputV1 struct {
+	// For choice and multichoice: the options.
+	Choices []Choice `json:"choices"`
+	// For longtext: the kind of text, such as markdown.
+	Format string `json:"format"`
+	// One line of help shown with the input.
+	Help string `json:"help"`
+	// The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text.
+	Input string `json:"input"`
+	// For number: the largest value, in number form. Empty: none.
+	Max string `json:"max"`
+	// The most characters. 0: no limit.
+	MaxLength int64 `json:"maxLength"`
+	// For number: the smallest value, in number form. Empty: none.
+	Min string `json:"min"`
+	// The fewest characters. 0: no limit.
+	MinLength int64 `json:"minLength"`
+	// The key of the value in the submit.
+	Name string `json:"name"`
+	// An I-Regexp the whole value matches. Empty: none.
+	Pattern string `json:"pattern"`
+	// Shown, not editable. Its value is still sent.
+	Readonly bool `json:"readonly"`
+	// The form is not sent while this input has no value.
+	Required bool `json:"required"`
+	// For relation: the path of the page that lists the choices.
+	Source string `json:"source"`
+	// For number: the step, in number form, greater than 0. Empty: none.
+	Step string `json:"step"`
+	// The initial value. For boolean, "true" is checked. Not used by multichoice.
+	Value string `json:"value"`
+	// For multichoice: the initial values.
+	Values []string `json:"values"`
+}
+
+// DecodeInputV1 decodes the props of block input@1. ok is false when a
+// core prop is missing or bad.
+func DecodeInputV1(props map[string]any) (v InputV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindBlock, TypeInputV1, props)
+	return inputV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func inputV1FromValue(v any) InputV1 {
+	m := manifest.Object(v)
+	return InputV1{
+		Choices:   manifest.List(m["choices"], ChoiceFromValue),
+		Format:    manifest.String(m["format"]),
+		Help:      manifest.String(m["help"]),
+		Input:     manifest.String(m["input"]),
+		Max:       manifest.String(m["max"]),
+		MaxLength: manifest.Int(m["maxLength"]),
+		Min:       manifest.String(m["min"]),
+		MinLength: manifest.Int(m["minLength"]),
+		Name:      manifest.String(m["name"]),
+		Pattern:   manifest.String(m["pattern"]),
+		Readonly:  manifest.Bool(m["readonly"]),
+		Required:  manifest.Bool(m["required"]),
+		Source:    manifest.String(m["source"]),
+		Step:      manifest.String(m["step"]),
+		Value:     manifest.String(m["value"]),
+		Values:    manifest.List(m["values"], manifest.String),
+	}
+}
+
+// Encode returns the props of v, writing every member.
+func (v InputV1) Encode() map[string]any {
+	m := map[string]any{
+		"choices":   manifest.ListValue(v.Choices, Choice.Encode),
+		"format":    v.Format,
+		"help":      v.Help,
+		"input":     v.Input,
+		"max":       v.Max,
+		"maxLength": v.MaxLength,
+		"min":       v.Min,
+		"minLength": v.MinLength,
+		"name":      v.Name,
+		"pattern":   v.Pattern,
+		"readonly":  v.Readonly,
+		"required":  v.Required,
+		"source":    v.Source,
+		"step":      v.Step,
+		"value":     v.Value,
+		"values":    manifest.ListValue(v.Values, manifest.Self[string]),
+	}
+	return m
+}
+
+// FormV1 holds the props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it.
+type FormV1 struct {
+}
+
+// DecodeFormV1 decodes the props of markup form@1. ok is false when a
+// core prop is missing or bad.
+func DecodeFormV1(props map[string]any) (v FormV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindMarkup, TypeFormV1, props)
+	return formV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func formV1FromValue(_ any) FormV1 {
+	return FormV1{}
+}
+
+// Encode returns the props of v, writing every member.
+func (v FormV1) Encode() map[string]any {
+	m := map[string]any{}
 	return m
 }
 

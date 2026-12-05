@@ -117,8 +117,6 @@ func KindProblems(a *Action) []string {
 		out = append(out, fmt.Sprintf("%s%s does not belong to kind %q", at, member, a.Kind))
 	}
 	wrong("to", a.To != "", KindOpen, KindDismiss)
-	wrong("form", len(a.Form) > 0, KindOpen, KindSubmit)
-	wrong("submitLabel", a.SubmitLabel != "", KindOpen, KindSubmit)
 	wrong("confirm", a.Confirm != "", KindSubmit)
 	wrong("touches", len(a.Touches) > 0, KindSubmit)
 	wrong("optimistic", a.Optimistic != "", KindSubmit)

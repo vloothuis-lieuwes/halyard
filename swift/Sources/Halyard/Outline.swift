@@ -7,9 +7,12 @@ public func outline(_ page: Page) throws -> String {
             if let m = c.markup, m.isLayout {
                 walk(c, indent)
             } else if let m = c.markup {
-                let known = TypeName.same(m.kind, "halyard.section@1")
+                let known = TypeName.same(m.kind, "halyard.section@1") || TypeName.same(m.kind, formType)
                 lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(m.kind): \(m.name)")
                 walk(c, indent + "  ")
+            } else if let b = c.block, TypeName.same(b.type, inputType), let input = FormInput(b) {
+                let pairs = queryValues(input.type, input.initial) ?? []
+                lines.append("\(indent)- \(b.name)" + (pairs.isEmpty ? "" : ": " + pairs.joined(separator: ", ")))
             } else if let b = c.block {
                 guard TypeName.same(b.type, "halyard.entry@1"), let e = Baseline.EntryV1.decode(b.props) else {
                     lines.append("\(indent)- ! \(b.type): \(b.name)")

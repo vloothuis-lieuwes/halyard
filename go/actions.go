@@ -15,6 +15,7 @@ type Resolver struct {
 	parent map[string]string
 	blocks map[string]*Block
 	markup map[string]*Markup
+	nodes  map[string]*Node
 	kinds  Kinds
 }
 
@@ -24,7 +25,7 @@ func NewResolver(p *Page) (*Resolver, error) {
 		return nil, err
 	}
 	root, _ := Tree(p)
-	r := &Resolver{p: p, root: root, parent: map[string]string{}, blocks: map[string]*Block{}, markup: map[string]*Markup{}}
+	r := &Resolver{p: p, root: root, parent: map[string]string{}, blocks: map[string]*Block{}, markup: map[string]*Markup{}, nodes: map[string]*Node{}}
 	var walk func(n *Node, parent string)
 	walk = func(n *Node, parent string) {
 		for _, c := range n.Children {
@@ -35,6 +36,7 @@ func NewResolver(p *Page) (*Resolver, error) {
 			}
 			r.parent[c.Markup.ID] = parent
 			r.markup[c.Markup.ID] = c.Markup
+			r.nodes[c.Markup.ID] = c
 			walk(c, c.Markup.ID)
 		}
 	}
@@ -116,14 +118,24 @@ func (r *Resolver) class(b *Block) (Class, bool) {
 }
 
 // usable reports whether the client runs a's kind and every path of the
-// kind fills (spec 6.1, 6.6). Members of other kinds are ignored.
+// kind fills (spec 6.1, 6.6). Members of other kinds are ignored. A form
+// action is usable only when its form offers form actions; a query form
+// also needs no file input and no `#` in the filled `to` (spec 6.5, 6.5.1).
 func (r *Resolver) usable(a *Action, subject, target string) bool {
 	if !r.kinds.runs(a) {
 		return false
 	}
+	form := r.formTarget(a, subject)
+	var inputs []FormInput
+	if form {
+		var ok bool
+		if inputs, ok = r.Form(subject); !ok {
+			return false
+		}
+	}
 	if (a.Kind == KindOpen || a.Kind == KindDismiss) && a.To != "" {
 		s, ok := r.Fill(a, subject, target)
-		if !ok || IsQueryForm(a) && !queryOK(a, s) {
+		if !ok || form && a.Kind == KindOpen && (hasFile(inputs) || strings.Contains(s, "#")) {
 			return false
 		}
 	}
@@ -192,7 +204,7 @@ func (r *Resolver) BlockActions(id string) []*Action {
 					out = append(out, a)
 				}
 			case GestureDrag:
-				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && r.kinds.runs(a) && !IsQueryForm(a) {
+				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && r.kinds.runs(a) {
 					out = append(out, a)
 				}
 			}
@@ -214,7 +226,7 @@ func (r *Resolver) FieldActions(id, field string) []*Action {
 		if a.Scope.Level != LevelField || a.Scope.Field != field || !r.matchBlock(a.Scope.Target, b) {
 			continue
 		}
-		if a.Kind == KindSubmit && (!hasCls || !slices.Contains(cls.Edit, field)) {
+		if !hasCls || !slices.Contains(cls.Edit, field) {
 			continue
 		}
 		if r.usable(a, id, "") {
@@ -350,16 +362,24 @@ func (r *Resolver) subjectProp(id, prop string) string {
 	return s
 }
 
-// Preconditions returns the subject block's version tokens for the fields
-// an action of kind submit touches.
+// Preconditions returns the subject's version tokens for the fields an
+// action of kind submit touches: of the subject block, or of the form for
+// a form action (spec 6.5, 7).
 func (r *Resolver) Preconditions(a *Action, subject string) map[string]string {
-	b, ok := r.blocks[subject]
-	if !ok || a.Kind != KindSubmit || len(a.Touches) == 0 {
+	var v map[string]string
+	if b, ok := r.blocks[subject]; ok {
+		v = b.V
+	} else if m, ok := r.markup[subject]; ok && r.formTarget(a, subject) {
+		v = m.V
+	} else {
+		return nil
+	}
+	if a.Kind != KindSubmit || len(a.Touches) == 0 {
 		return nil
 	}
 	out := map[string]string{}
 	for _, f := range a.Touches {
-		if t, ok := b.V[f]; ok {
+		if t, ok := v[f]; ok {
 			out[f] = t
 		}
 	}

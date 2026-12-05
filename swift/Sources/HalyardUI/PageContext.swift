@@ -1,14 +1,6 @@
 import Halyard
 import SwiftUI
 
-/// A form the user is asked to fill before a submit.
-struct FormRequest: Identifiable {
-    let id = UUID()
-    let action: Action
-    let inputs: [Input]
-    let performance: Performance
-}
-
 /// A choice of drop targets for the twin of a drop gesture (spec 6.4).
 struct TargetRequest: Identifiable {
     let id = UUID()
@@ -78,7 +70,14 @@ public final class PageContext {
     /// The id of the region the page is in, or nil on a screen. A region page
     /// sends no stack, and the Navigator applies its navigation by region rules.
     let region: String?
-    var form: FormRequest?
+    /// What the user typed, per input block id (spec 6.5). A frame does not overwrite it.
+    private(set) var typed: [ID: JSONValue] = [:]
+    /// Input blocks whose file is being uploaded.
+    var uploading: Set<ID> = []
+    /// Labels of chosen relation values, per input block id.
+    var relationLabels: [ID: String] = [:]
+    /// Markdown inputs that show their preview.
+    var preview: Set<ID> = []
     var targets: TargetRequest?
     var error: String?
     var highlighted: ID?
@@ -175,7 +174,7 @@ public final class PageContext {
     /// The path an action of kind `open` leads to as a screen, when it may be
     /// prefetched. A region opens no screen, so it is not prefetched.
     func prefetchPath(_ action: Action, subject: ID) -> String? {
-        guard action.kind == "open", !isQueryForm(action), let r = offering,
+        guard action.kind == "open", let r = offering, !r.isQueryForm(action, subject),
             !(action.region.map(hooks.hasRegion) ?? false),
             let path = r.fill(action, subject: subject), path != session.path,
             allowedPaths(r).all[path] != nil
@@ -299,25 +298,60 @@ public final class PageContext {
             targets = TargetRequest(action: action, subject: "", targets: list, subjects: subjects)
             return
         }
-        let perf = Performance(target: target, subjects: subjects)
-        if let inputs = action.form, !inputs.isEmpty {
-            form = FormRequest(action: action, inputs: inputs, performance: perf)
-        } else {
-            send(action, perf)
-        }
+        send(action, Performance(target: target, subjects: subjects))
     }
 
-    /// Runs an action: opens it, asks for its target or form, or submits it.
+    /// Sets what the user typed in input block id.
+    func setTyped(_ id: ID, _ v: JSONValue) {
+        typed[id] = v
+        hooks.dirty(true)
+    }
+
+    /// The form actions of form id, drawn after its last block (spec 6.5).
+    func formActions(_ id: ID) -> [Action] {
+        guard let r = offering else { return [] }
+        return r.markupActions(id).filter { r.isFormAction($0, id) }
+    }
+
+    /// Runs the form's one action of weight `main`, as Enter in a one-line input does (spec 6.5).
+    func submitMain(_ form: ID) {
+        let main = formActions(form).filter { $0.weight == "main" }
+        if main.count == 1 { perform(main[0], subject: form) }
+    }
+
+    /// The values form id sends, keyed by input name (spec 6.5), or nil
+    /// with an error shown when a required input has no value or a file is
+    /// still uploading.
+    private func formValues(_ form: ID, _ r: Resolver) -> [String: JSONValue]? {
+        guard let inputs = r.form(form) else { return nil }
+        if inputs.contains(where: { uploading.contains($0.id) }) {
+            error = "Wait for the upload to finish."
+            return nil
+        }
+        var out: [String: JSONValue] = [:]
+        for input in inputs {
+            let v = input.value(typed[input.id])
+            if input.required && (queryValues(input.type, v) ?? []).isEmpty {
+                error = "Fill in the required fields."
+                return nil
+            }
+            out[input.name] = v
+        }
+        return out
+    }
+
+    /// Runs an action: opens it, asks for its target, or submits it. A form
+    /// action sends the values of its form (spec 6.5).
     /// values are inputs a gesture already chose, such as a drop's `before`.
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
         values: [String: JSONValue] = [:], confirmed: Bool = false)
     {
         guard let resolver = offering else { return }
         let subject = subject ?? resolver.page.subject ?? ""
-        if isQueryForm(action) {
-            // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
-            form = FormRequest(action: action, inputs: action.form ?? [],
-                performance: Performance(subject: subject.isEmpty ? nil : subject, target: target))
+        if resolver.isQueryForm(action, subject) {
+            // A query form opens a path built from its values (spec 6.5.1).
+            guard let v = formValues(subject, resolver) else { return }
+            openQuery(action, Performance(subject: subject, values: v))
             return
         }
         if action.kind == "open" || action.kind == "dismiss" {
@@ -328,7 +362,7 @@ public final class PageContext {
         // other kind.
         guard action.kind == "submit" else { return }
         if !confirmed, let q = action.confirm, !q.isEmpty {
-            // Asked once, before the target or the form (spec 6.1.5).
+            // Asked once, before the target is chosen (spec 6.1.5).
             actionConfirm = ActionConfirm(action: action) { [weak self] in
                 self?.perform(action, subject: subject, target: target, field: field, values: values, confirmed: true)
             }
@@ -342,27 +376,16 @@ public final class PageContext {
             return
         }
         let field = field ?? action.scope.field
-        let perf = Performance(subject: subject.isEmpty ? nil : subject, target: target, field: field)
-        var inputs = action.form ?? []
-        if action.scope.level == "field", let field {
-            // A field action sends the new value as `value` (spec 6.7). It starts as the current one.
-            let entry = fieldEntry(subject, field)
-            let current = JSONValue.string(entry?.value ?? "")
-            if inputs.isEmpty {
-                inputs = [Input(name: "value", label: entry?.label ?? field.string, type: "text", value: current)]
-            } else if let i = inputs.firstIndex(where: { $0.name == "value" && $0.value == nil }) {
-                inputs[i].value = current
-            }
+        var perf = Performance(subject: subject.isEmpty ? nil : subject, target: target, field: field)
+        if resolver.isFormAction(action, subject) {
+            guard let v = formValues(subject, resolver) else { return }
+            perf.values = v
+            send(action, perf, clear: resolver.formInputs(subject).map(\.id))
+            return
         }
-        for i in inputs.indices { if let v = values[inputs[i].name] { inputs[i].value = v } }
-        let open = inputs.filter { values[$0.name] == nil }
-        if open.isEmpty {
-            var p = perf
-            if !values.isEmpty { p.values = values }
-            send(action, p)
-        } else {
-            form = FormRequest(action: action, inputs: inputs, performance: perf)
-        }
+        // A gesture fills values of its own, such as a drop's `before` (spec 6.4).
+        if !values.isEmpty { perf.values = values }
+        send(action, perf)
     }
 
     /// Follows a navigation action (spec 10.1).
@@ -405,13 +428,22 @@ public final class PageContext {
         }
     }
 
-    func send(_ action: Action, _ perf: Performance) {
+    /// Sends a submit. clear names the input blocks whose typed values go
+    /// once the submit is stored.
+    func send(_ action: Action, _ perf: Performance, clear: [ID] = []) {
         var perf = perf
         if region == nil { perf.stack = hooks.stack() }
         Task {
             do {
                 let out = try await session.submit(action, perf)
+                if let to = needsInput(out) {
+                    // The server asks for more: open its page as a task (spec 7.2).
+                    if session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
+                    return
+                }
                 if out.outcome == "stored" {
+                    for id in clear { typed[id] = nil }
+                    if typed.isEmpty { hooks.dirty(false) }
                     NotificationCenter.default.post(name: .halyardStored, object: nil)
                     if let sent = perf.subjects {
                         // Keep the subjects the server warned about (spec 6.8).
@@ -476,20 +508,6 @@ public final class PageContext {
         case .external(let u): external = u
         case nil: break
         }
-    }
-
-    private func fieldEntry(_ id: ID, _ field: ID) -> Baseline.Field? {
-        guard let block = session.page?.blocks.first(where: { $0.id == id }),
-            let types = renderers.catalog.propTypes(block.type)
-        else { return nil }
-        let props = renderers.catalog.decode(.block, block.type, block.props.map(JSONValue.object))?.value ?? [:]
-        for (name, type) in types where type == fieldList {
-            for entry in props[name].list {
-                let f = Baseline.Field(Optional(entry).object)
-                if ID(f.field) == field { return f }
-            }
-        }
-        return nil
     }
 }
 

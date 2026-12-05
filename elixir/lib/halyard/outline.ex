@@ -1,7 +1,7 @@
 defmodule Halyard.Outline do
   @moduledoc "The canonical outline of a page over the baseline (spec 13)."
 
-  alias Halyard.{Block, Link, Markup, Page, Tree, TypeName}
+  alias Halyard.{Block, Form, Link, Markup, Page, Query, Resolver, Tree, TypeName}
   alias Halyard.Baseline.EntryV1
   alias Halyard.Tree.Node
 
@@ -28,7 +28,7 @@ defmodule Halyard.Outline do
 
   defp section(m, c, ind, depth) do
     head =
-      if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()),
+      if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()) or Resolver.form?(m),
         do: [ind, "# ", Markup.name(m), "\n"],
         else: [ind, "# ! ", m.kind, ": ", Markup.name(m), "\n"]
 
@@ -36,13 +36,31 @@ defmodule Halyard.Outline do
   end
 
   defp block(%Block{} = b, ind) do
+    case Form.input?(b) && Form.decode(b) do
+      {:ok, i} -> input(b, i, ind)
+      false -> entry(b, ind)
+      :error -> unsupported(b, ind)
+    end
+  end
+
+  # Typed text never shows: the line prints the value the server sent.
+  defp input(b, i, ind) do
+    case Query.values(i.input, Form.initial(i)) do
+      {:ok, [_ | _] = vs} -> [ind, "- ", Block.name(b), ": ", Enum.join(vs, ", "), "\n"]
+      _ -> [ind, "- ", Block.name(b), "\n"]
+    end
+  end
+
+  defp unsupported(b, ind), do: [ind, "- ! ", b.type, ": ", Block.name(b), "\n"]
+
+  defp entry(%Block{} = b, ind) do
     with true <- TypeName.same?(b.type, Halyard.Baseline.EntryV1.type_name()),
          {:ok, e, _} <- EntryV1.decode(b.props) do
       fields = for f <- e.fields, f.value != "", do: [ind, "  ", f.label, ": ", f.value, "\n"]
       text = if e.text != "", do: [ind, "  > ", e.text, "\n"], else: []
       [ind, "- ", Block.name(b), "\n", fields, text]
     else
-      _ -> [ind, "- ! ", b.type, ": ", Block.name(b), "\n"]
+      _ -> unsupported(b, ind)
     end
   end
 

@@ -349,7 +349,8 @@ func (m *model) reset(path string) tea.Cmd {
 // lens of its page when the page fits it, else none, and the list draws.
 func (m *model) setLens(pv *pageView) {
 	name, l, ok := m.r.lensFor(pv.snap.Page)
-	if !ok {
+	// A lens could hide an input whose value is sent (spec 6.5).
+	if !ok || pv.hasInputs {
 		pv.lens, pv.lensName = nil, ""
 		return
 	}

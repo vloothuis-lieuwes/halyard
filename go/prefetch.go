@@ -57,7 +57,7 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			break
 		}
 		a := &r.p.Actions[i]
-		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" || len(a.To) > MaxPath {
+		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || r.targetsForm(a) || a.To == "" || len(a.To) > MaxPath {
 			continue
 		}
 		switch a.Scope.Level {

@@ -6,11 +6,10 @@ import { openModal } from "./modal.js";
 /** A text-authoritative color input with an optional native picker. */
 export class HyColorElement extends LitElement {
   static override properties = {
-    fieldId: { attribute: false }, index: { attribute: false }, label: { attribute: false },
+    fieldId: { attribute: false }, label: { attribute: false },
     required: { attribute: false }, value: { attribute: false }, choosing: { state: true },
   };
   fieldId = "";
-  index = 0;
   label = "";
   required = false;
   value = "";
@@ -29,7 +28,7 @@ export class HyColorElement extends LitElement {
   protected override render(): TemplateResult {
     const color = this.value.trim();
     const valid = /^#[0-9a-f]{6}$/i.test(color);
-    return html`<input ${ref(this.text)} id=${this.fieldId} type="text" data-hy-input=${this.index}
+    return html`<input ${ref(this.text)} id=${this.fieldId} type="text"
         ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
       <button type="button" aria-label=${`Choose ${this.label} color`} @click=${() => { this.choosing = true; }}>Choose color</button>
@@ -66,5 +65,5 @@ export class HyColorElement extends LitElement {
 if (!customElements.get("hy-color")) customElements.define("hy-color", HyColorElement);
 
 /** Register explicitly for an application-specific input type with Renderers.input. */
-export const colorInput: InputRenderer = (input, index, id, value) => html`
-  <hy-color .fieldId=${id} .index=${index} .label=${input.label} .required=${input.required === true} .value=${value}></hy-color>`;
+export const colorInput: InputRenderer = (c) => html`
+  <hy-color .fieldId=${c.id} .label=${c.label} .required=${c.props.required} .value=${c.value}></hy-color>`;

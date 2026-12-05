@@ -47,8 +47,8 @@ func (refProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halya
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach", "link"}}},
 		Actions: []halyard.Action{
 			{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true},
-			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: block, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
-			{ID: "link", Label: "Project", Kind: halyard.KindSubmit, Scope: block, Form: []halyard.Input{{Name: "p", Label: "Project", Type: halyard.InputRelation, Source: "/projects"}}},
+			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: block},
+			{ID: "link", Label: "Project", Kind: halyard.KindSubmit, Scope: block},
 		}}, nil
 }
 

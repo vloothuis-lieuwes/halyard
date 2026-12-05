@@ -3,18 +3,24 @@ package halyard
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
 func TestInputHostileTypes(t *testing.T) {
 	for _, in := range []string{
-		`{"name":"p","label":"P","type":"relation","source":5}`,
-		`{"name":"p","label":"P","type":"relation","source":["/x"]}`,
-		`{"name":"p","label":"P","type":"longtext","format":{"kind":"markdown"}}`,
-		`{"name":"p","label":"P","type":"longtext","format":true}`,
+		`{"name":"p","input":"relation","source":5}`,
+		`{"name":"p","input":"relation","source":["/x"]}`,
+		`{"name":"p","input":"longtext","format":{"kind":"markdown"}}`,
+		`{"name":"p","input":"longtext","format":true}`,
 	} {
-		var i Input
-		if err := json.Unmarshal([]byte(in), &i); err == nil {
-			t.Errorf("%s decoded", in)
+		var props map[string]any
+		if err := json.Unmarshal([]byte(in), &props); err != nil {
+			t.Fatal(err)
+		}
+		v, problems, _ := baseline.DecodeInputV1(props)
+		if len(problems) == 0 || v.Source != "" || v.Format != "" {
+			t.Errorf("%s decoded without problems", in)
 		}
 	}
 }

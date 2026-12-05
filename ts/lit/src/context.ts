@@ -7,7 +7,8 @@ import {
   FIELD_LIST,
   isBulk,
   MAX_SUBJECTS,
-  isQueryForm,
+  initialValue,
+  needsInput,
   queryIntent,
   outcomeNav,
   PageSession,
@@ -16,7 +17,6 @@ import {
   type Action,
   type baseline,
   type Block,
-  type Input,
   type Nav,
   type Outcome,
   type Page,
@@ -25,6 +25,7 @@ import {
   type Screen,
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
+import { checkInputs, SAVING_MS } from "./form.js";
 import type { PerformOptions, Renderers } from "./renderers.js";
 
 /** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
@@ -64,28 +65,28 @@ export interface ScreenHost {
   present?(key: string): void;
   /** Called after any stored outcome, so pages no stream keeps fresh can be fetched again (spec 10.2.5). */
   stored?(): void;
+  /**
+   * Counts a `needs_input` outcome the client follows, or, with reset, a
+   * user action (spec 7.2). Returns whether the client may follow one more.
+   * Absent: it always may.
+   */
 }
 
-/** A form the user fills before a submit or a query. */
-export interface FormRequest {
-  action: Action;
-  inputs: Input[];
-  perf: Performance;
-  /** Messages per input index, from the last check. */
-  errors: Record<number, string>;
-  /** Prefix of the element ids of this form. */
-  id: string;
-  /** Set while the submit of this form waits for its outcome. */
+/** The state of one form on a page (spec 6.5). What the user typed is kept per input block in {@link PageContext.typed}. */
+export interface FormState {
+  /** Messages per input block id, from the last check or refusal. */
+  errors: Record<string, string>;
+  /** Set while a submit of this form waits for its outcome. */
   busy?: boolean;
   /** Set when the submit has waited long enough to say "Saving…". */
   saving?: boolean;
-  /** Set once the user changed an input. */
-  edited?: boolean;
-  /** The pending apply of a filter, while the user types. */
+  /** The id of the action whose submit waits. */
+  action?: string;
+  /** The pending apply of a query form, while the user types. */
   timer?: ReturnType<typeof setTimeout> | undefined;
 }
 
-let formCounter = 0;
+let inputCounter = 0;
 
 /** A choice of drop targets for the twin of a drop gesture (spec 6.4). */
 export interface TargetRequest {
@@ -96,7 +97,11 @@ export interface TargetRequest {
 
 /** What the views of one screen share: the session, the resolver, the registry and open requests. */
 export class PageContext {
-  form: FormRequest | null = null;
+  /** What the user typed, per input block id, until the form is submitted or the page closes (spec 6.5). */
+  typed = new Map<string, unknown>();
+  /** The state of each form, by form markup id. */
+  forms = new Map<string, FormState>();
+  private ids = new Map<string, string>();
   targets: TargetRequest | null = null;
   /** A submit action asking its `confirm` question; run sends it on yes (spec 6.1.5). */
   confirming: { action: Action; run: () => void } | null = null;
@@ -179,7 +184,7 @@ export class PageContext {
 
   /** The URL a navigation action leads to, for a real link, or null when it has none or is not plain navigation. */
   actionHref(action: Action, subject: string): string | null {
-    if (action.kind !== "open" || !action.to || isQueryForm(action)) return null;
+    if (action.kind !== "open" || !action.to || this.resolver?.isQueryForm(action, subject)) return null;
     const to = this.resolver?.fill(action, subject);
     return to ? this.host.href(to) : null;
   }
@@ -230,12 +235,7 @@ export class PageContext {
     if (!confirmed && this.askConfirm(action, () => this.performMany(action, true))) return;
     const ids = applicableSubjects(r, action, this.chosen).slice(0, MAX_SUBJECTS);
     if (!ids.length) return;
-    const perf: Performance = { subjects: ids };
-    if (action.form?.length) {
-      this.ask(action, action.form.map((i) => ({ ...i })), perf);
-      return;
-    }
-    void this.send(action, perf);
+    void this.send(action, { subjects: ids });
   }
 
   /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
@@ -295,17 +295,14 @@ export class PageContext {
     }
   }
 
-  /** Runs an action: asks its confirm question, opens it, asks for its target or form, or submits it. */
+  /** Runs an action: asks its confirm question, opens it, asks for its target, runs it on its form, or submits it. */
   perform(action: Action, subject?: string, opts: PerformOptions = {}): void {
     const r = this.resolver;
     if (!r) return;
     const subj = subject ?? r.page.subject ?? "";
     const target = opts.target;
-    if (isQueryForm(action)) {
-      // A query form with a file input is not offered (spec 6.5.2).
-      if (action.form?.some((i) => i.type === "file")) return;
-      // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
-      this.ask(action, action.form ?? [], { ...(subj ? { subject: subj } : {}), ...(target ? { target } : {}) });
+    if (r.isFormAction(action, subj)) {
+      this.performForm(action, subj);
       return;
     }
     if (action.kind === "open" || action.kind === "dismiss") {
@@ -316,7 +313,7 @@ export class PageContext {
     }
     // This client runs no vocabulary kinds, so the resolver offers no other kind.
     if (action.kind !== "submit") return;
-    // The question comes first, before a target or a form (spec 6.1.5).
+    // The question comes first, before a target (spec 6.1.5).
     if (!this.confirmed && this.askConfirm(action, () => this.withConfirmed(() => this.perform(action, subject, opts)))) return;
     if (action.scope.level === "gesture" && action.scope.gesture === "drop" && !target) {
       const markup = r.page.markup ?? [];
@@ -328,29 +325,124 @@ export class PageContext {
       this.update();
       return;
     }
+    // A submit carries no values of its own; a server that needs some answers `needs_input` (spec 6.4, 7.2).
     const field = opts.field ?? action.scope.field;
     const perf: Performance = {};
     if (subj) perf.subject = subj;
     if (target) perf.target = target;
     if (field) perf.field = field;
-    let inputs = (action.form ?? []).map((i) => ({ ...i }));
-    if (action.scope.level === "field" && field) {
-      // A field action sends the new value as `value` (spec 6.7). It starts as the current one.
-      const entry = this.fieldEntry(subj, field);
-      const current = entry?.value ?? "";
-      if (inputs.length === 0) {
-        inputs = [{ name: "value", label: entry?.label || field, type: "text", value: current }];
-      } else {
-        const i = inputs.find((x) => x.name === "value" && x.value === undefined);
-        if (i) i.value = current;
+    void this.send(action, perf);
+  }
+
+  /** The state of form id, made on first use. */
+  formState(id: string): FormState {
+    let st = this.forms.get(id);
+    if (!st) {
+      st = { errors: {} };
+      this.forms.set(id, st);
+    }
+    return st;
+  }
+
+  /** A stable element id for the control of input block id. */
+  elementId(id: string): string {
+    let e = this.ids.get(id);
+    if (!e) {
+      e = `hy-in${++inputCounter}`;
+      this.ids.set(id, e);
+    }
+    return e;
+  }
+
+  /** Records what the user typed in input block id, and marks its form as having unsaved edits. */
+  setTyped(id: string, v: unknown): void {
+    this.typed.set(id, v);
+    const form = this.resolver?.formOf(id);
+    if (form) {
+      const st = this.formState(form);
+      if (st.errors[id]) {
+        const { [id]: _drop, ...rest } = st.errors;
+        st.errors = rest;
+        this.update();
       }
+      this.host.dirty(this.dirtyId(form), true);
     }
-    if (inputs.length === 0) void this.send(action, perf);
-    else {
-      // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
-      const read = this.session.read();
-      this.ask(action, inputs, read ? { ...perf, read } : perf);
+  }
+
+  /** The key of form id in the app's set of forms with unsaved edits. */
+  private dirtyId(form: string): string {
+    return `${this.key}\u0000${form}`;
+  }
+
+  /** The keys of this screen's forms with unsaved edits, for the app. */
+  dirtyIds(): string[] {
+    return [...this.forms.keys()].map((f) => this.dirtyId(f));
+  }
+
+  /** Forgets what the user typed in form id, or in every form. */
+  clearTyped(form?: string): void {
+    if (form === undefined) {
+      this.typed.clear();
+      for (const f of this.forms.keys()) this.host.dirty(this.dirtyId(f), false);
+      this.forms.clear();
+      return;
     }
+    for (const i of this.resolver?.formInputs(form) ?? []) this.typed.delete(i.block.id);
+    this.formState(form).errors = {};
+    this.host.dirty(this.dirtyId(form), false);
+  }
+
+  /** What the user typed in the inputs of form id, by input name. */
+  typedValues(form: string): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const i of this.resolver?.formInputs(form) ?? []) if (this.typed.has(i.block.id)) out[i.props.name] = this.typed.get(i.block.id);
+    return out;
+  }
+
+  /**
+   * Runs form action on form id with the form's values (spec 6.5): checks
+   * them, then opens the query of a query form or sends the submit. el is
+   * the form element, for uploads and relation inputs.
+   */
+  performForm(action: Action, form: string, el?: HTMLFormElement | null, confirmed = false): void {
+    const r = this.resolver;
+    const inputs = r?.formInputs(form);
+    if (!r || !inputs || !r.markupActions(form).includes(action)) return;
+    const st = this.formState(form);
+    if (st.busy) return;
+    if (st.timer) clearTimeout(st.timer);
+    st.timer = undefined;
+    const find = (id: string): Element | null => el?.querySelector(`[data-hy-input="${CSS.escape(id)}"]`) ?? null;
+    const errors = checkInputs(inputs, (i) => (this.typed.has(i.block.id) ? this.typed.get(i.block.id) : initialValue(i.props)), find);
+    st.errors = errors;
+    if (Object.keys(errors).length) {
+      this.update();
+      return;
+    }
+    const values = this.typedValues(form);
+    if (action.kind === "open") {
+      this.openQuery(action, form, values);
+      return;
+    }
+    if (!confirmed && this.askConfirm(action, () => this.performForm(action, form, el, true))) return;
+    const res = r.formValues(form, values);
+    if (!res.ok) {
+      this.fail(res.reason === "required" ? "Fill in the required fields." : "This action is not available.");
+      return;
+    }
+    // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
+    const read = this.session.read();
+    const perf: Performance = { subject: form, values: res.values };
+    if (read) perf.read = read;
+    st.saving = false;
+    st.action = action.id;
+    setTimeout(() => {
+      if (st.busy) {
+        st.saving = true;
+        this.update();
+      }
+    }, SAVING_MS);
+    void this.send(action, perf, form);
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
@@ -367,62 +459,34 @@ export class PageContext {
     this.host.navigate(n, this.key);
   }
 
-  private ask(action: Action, inputs: Input[], perf: Performance): void {
-    this.form = this.request(action, inputs, perf);
-    this.update();
+  /** Takes over what the user typed on the screen this one replaced, so typing goes on in the same elements (spec 6.5.1). */
+  adoptTyped(from: PageContext): void {
+    this.typed = from.typed;
+    this.forms = from.forms;
+    this.ids = from.ids;
   }
 
-  /** A new form request with its own element ids. */
-  request(action: Action, inputs: Input[], perf: Performance): FormRequest {
-    return { action, inputs, perf, errors: {}, id: `hy-f${++formCounter}` };
-  }
-
-  private filters = new Map<string, FormRequest>();
-
-  /**
-   * The request of a query form in the filter bar. Its inputs start from the
-   * page, which shows the current filter (spec 6.5.1). The request keeps its
-   * id across pages, so the bar's elements, focus and caret stay. keep holds
-   * the inputs while the user types in the bar, so text typed while a filter
-   * loads is not overwritten.
-   */
-  filterRequest(action: Action, keep = false): FormRequest {
-    const old = this.filters.get(action.id);
-    if (old && (old.action === action || keep)) {
-      old.action = action;
-      return old;
-    }
-    const subject = this.session.page?.subject;
-    const req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
-    if (old) req.id = old.id;
-    this.filters.set(action.id, req);
-    return req;
-  }
-
-  /** Takes over the filter bar of the screen this one replaced, so typing goes on in the same elements. */
-  adoptFilters(from: PageContext): void {
-    this.filters = from.filters;
-  }
-
-  /** Opens the path of a query form with the user's values. */
-  openQuery(action: Action, perf: Performance): void {
+  /** Opens the path of query form action on form with the user's values (spec 6.5.1). */
+  openQuery(action: Action, form: string, values: Record<string, unknown>): void {
     const r = this.resolver;
     if (!r) return;
-    const q = r.query(action, perf.subject ?? "", perf.target ?? "", perf.values ?? {});
+    const q = r.query(action, form, "", values);
     // A query form on its own page replaces the screen in place (spec 6.5.1).
-    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target, queryIntent(action, this.session.page?.path ?? "", q.path));
-    else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The search is too long." : "This action is not available.");
+    if (q.ok) this.go(action, q.path, form, undefined, queryIntent(action, this.session.page?.path ?? "", q.path));
+    else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The input is too long." : "This action is not available.");
   }
 
   /**
    * Submits action and follows the outcome's navigation (spec 7.3, 10.1).
-   * With form, the form stays open until the outcome: a refusal that names
-   * its inputs (`/values/<name>`) shows next to them, and anything else
-   * closes it.
+   * With form, the id of the form whose values it sends: a refusal that names
+   * its inputs (`/values/<name>`) shows next to them, and the values stay; a
+   * stored outcome clears what the user typed in it. A refusal that asks for
+   * input opens its page as a task (spec 7.2).
    */
-  async send(action: Action, perf: Performance, form?: FormRequest): Promise<Outcome | null> {
-    if (form) {
-      form.busy = true;
+  async send(action: Action, perf: Performance, form?: string): Promise<Outcome | null> {
+    const st = form !== undefined ? this.formState(form) : undefined;
+    if (st) {
+      st.busy = true;
       this.update();
     }
     const subject = perf.subject ?? "";
@@ -436,14 +500,13 @@ export class PageContext {
     bump(this.busy, subject, 1);
     this.carried = [];
     if (perf.subjects) {
-      // Blocks that left the page while a bulk form was open are not sent (spec 6.8).
+      // Blocks that left the page before the submit are not sent (spec 6.8).
       const ids = new Set(this.session.page?.blocks.map((b) => b.id) ?? []);
       perf = { ...perf, subjects: perf.subjects.filter((id) => ids.has(id)) };
       if (perf.subjects!.length === 0) {
         this.sending--;
         bump(this.running, action.id, -1);
         bump(this.busy, subject, -1);
-        this.closeForm(form, false);
         this.fail("The chosen items are no longer on the page.");
         return null;
       }
@@ -455,12 +518,12 @@ export class PageContext {
     } catch (e) {
       const timeout = e instanceof DOMException && e.name === "TimeoutError";
       this.fail(timeout ? "The server did not answer. The page was fetched again." : "The action could not be sent. Try again.");
-      if (form) form.busy = form.saving = false;
       return null;
     } finally {
       this.sending--;
       bump(this.running, action.id, -1);
       bump(this.busy, subject, -1);
+      if (st) st.busy = st.saving = false;
       this.update();
     }
     const current = this.host.isCurrent(this.key);
@@ -468,14 +531,19 @@ export class PageContext {
     const refused = problemList(out.refused);
     const warnings = problemList(out.warnings);
     if (out.outcome !== "stored") {
-      if (form && current && this.keepForm(form, refused)) return out;
-      this.closeForm(form, false);
+      const ask = needsInput(out);
+      if (ask !== null && current) {
+        // The server asks for more: its page opens as a task; the refusal is no error (spec 7.2).
+        this.host.navigate({ to: ask, intent: "task" }, this.key);
+        return out;
+      }
+      if (form !== undefined && current) this.keepForm(form, refused);
       if (!current) this.host.notice("An action on a page you left was refused.", refused);
       return out;
     }
-    this.closeForm(form);
+    if (form !== undefined) this.clearTyped(form);
     this.host.stored?.();
-    // A stored bulk action unchooses each sent block without a warning, with or without a form (spec 6.8).
+    // A stored bulk action unchooses each sent block without a warning (spec 6.8).
     if (perf.subjects?.length && this.chosen.length) {
       const done = new Set(perf.subjects.filter((id) => !warnings.some((w) => w.subject === id)));
       this.chosen = this.chosen.filter((id) => !done.has(id));
@@ -492,32 +560,17 @@ export class PageContext {
     return out;
   }
 
-  /** Shows problems on the inputs they name. Returns false when none names an input (spec 8). */
-  private keepForm(form: FormRequest, problems: Problem[]): boolean {
-    const errors: Record<number, string> = {};
+  /** Shows problems next to the inputs of form they name (spec 8). */
+  private keepForm(form: string, problems: Problem[]): void {
+    const inputs = this.resolver?.formInputs(form) ?? [];
+    const errors: Record<string, string> = {};
     for (const p of problems) {
       const m = /^\/values\/([^/]+)$/.exec(p.path ?? "");
-      const i = m ? form.inputs.findIndex((x) => x.name === m[1]!.replace(/~1/g, "/").replace(/~0/g, "~")) : -1;
-      if (i >= 0) errors[i] = p.detail || p.code;
+      const name = m ? m[1]!.replace(/~1/g, "/").replace(/~0/g, "~") : null;
+      const i = inputs.find((x) => x.props.name === name);
+      if (i) errors[i.block.id] = p.detail || p.code;
     }
-    if (Object.keys(errors).length === 0 || this.form !== form) return false;
-    form.errors = errors;
-    form.busy = false;
-    this.update();
-    return true;
-  }
-
-  /** Ends a form after its outcome: a dialog closes; the form of a form page starts again, empty, after a stored submit. */
-  private closeForm(form: FormRequest | undefined, stored = true): void {
-    if (!form) return;
-    form.busy = false;
-    form.saving = false;
-    if (this.form === form) this.form = null;
-    else {
-      this.update();
-      return;
-    }
-    this.host.dirty(form.id, false);
+    this.formState(form).errors = errors;
     this.update();
   }
 

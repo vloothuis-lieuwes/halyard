@@ -22,10 +22,11 @@ func TestQueryValuesInvalidUTF8(t *testing.T) {
 // The largest inputs in their worst-case form stay bounded in time and in
 // output size.
 func TestQueryWorstCase(t *testing.T) {
-	p := &Page{Halyard: Version, Path: "/s", Position: "1", Blocks: []Block{}, Actions: []Action{{
-		ID: "s", Kind: KindOpen, Scope: Scope{Level: LevelPage}, To: "/s",
-		Form: []Input{{Name: "q", Type: "text"}, {Name: "m", Type: "multichoice"}},
-	}}}
+	p := &Page{Halyard: Version, Path: "/s", Position: "1", Blocks: []Block{
+		{ID: "q", Type: "halyard.input@1", Props: Props{"name": "q"}},
+		{ID: "m", Type: "halyard.input@1", Props: Props{"name": "m", "input": "multichoice"}},
+	}, Markup: []Markup{{ID: "f", Kind: "halyard.form@1", Label: "Search", Start: "q", End: "m"}},
+		Actions: []Action{{ID: "s", Kind: KindOpen, Scope: Scope{Level: LevelMarkup, Target: &Target{ID: "f"}}, To: "/s"}}}
 	r, err := NewResolver(p)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,7 @@ func TestQueryWorstCase(t *testing.T) {
 		{"q": strings.Repeat("é", 1<<20)},
 		{"m": many},
 	} {
-		if _, err := r.Query(&p.Actions[0], "", "", values); !errors.Is(err, ErrTooLong) {
+		if _, err := r.Query(&p.Actions[0], "f", values); !errors.Is(err, ErrTooLong) {
 			t.Fatalf("want ErrTooLong, got %v", err)
 		}
 	}

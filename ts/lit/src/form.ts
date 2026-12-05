@@ -1,12 +1,19 @@
-import { isQueryForm, QUERY_DEBOUNCE_MS, relationPath, type Action, type Input, type Performance } from "@sourcehaven/halyard";
+import {
+  baseline,
+  initialValue,
+  QUERY_DEBOUNCE_MS,
+  relationPath,
+  type Action,
+  type Block,
+  type FormInput,
+  type Markup,
+} from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
-import { keyed } from "lit/directives/keyed.js";
-import { ref } from "lit/directives/ref.js";
-import { openModal } from "./modal.js";
-import type { FormRequest, PageContext } from "./context.js";
+import { live } from "lit/directives/live.js";
+import type { PageContext } from "./context.js";
 import "./controls.js";
 import type { HyFileElement, HyRelationElement } from "./controls.js";
-import { describe, t } from "./views.js";
+import { t, unsupported, weightClass } from "./views.js";
 
 /** Today as `YYYY-MM-DD` in the user's time zone. */
 export function today(d = new Date()): string {
@@ -20,264 +27,239 @@ function codePoints(s: string): number {
   return n;
 }
 
-function initialText(i: Input): string {
-  if (i.type === "date") return typeof i.value === "string" ? i.value : i.required ? today() : "";
-  if (i.type === "number") return typeof i.value === "number" && Number.isFinite(i.value) ? String(i.value) : "";
-  return typeof i.value === "string" ? i.value : (describe(i.value) ?? "");
-}
+const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 
-function isChecked(i: Input, value: string): boolean {
-  return Array.isArray(i.value) && i.value.includes(value);
+/** A number hint, or null when it is empty or not in the number form of spec 17 (spec 6.5.3). */
+function hint(s: string): number | null {
+  return NUMBER.test(s) ? Number(s) : null;
 }
 
 /**
- * Reads and checks the values of a form (spec 6.5). Hints are advisory: a
- * hint the client cannot evaluate is ignored. `pattern` is always ignored,
- * because browsers have no linear-time regular expression engine.
- * Returns the values, or the messages per input index.
+ * Checks the values of a form's inputs before a submit or a query (spec
+ * 6.5, 6.5.3). value gives the value of an input: what the user typed, else
+ * its initial value. el finds the control of an input block, for uploads and
+ * relation text. Hints are advisory: a hint the client cannot evaluate is
+ * ignored. `pattern` is always ignored, because browsers have no
+ * linear-time regular expression engine. Returns messages per input block id.
  */
-export function readForm(
-  form: HTMLFormElement,
-  inputs: Input[],
-  query: boolean,
-): { values: Record<string, unknown> } | { errors: Record<number, string> } {
-  const values: Record<string, unknown> = {};
-  const errors: Record<number, string> = {};
-  inputs.forEach((input, i) => {
-    const els = [...form.querySelectorAll<HTMLInputElement>(`[data-hy-input="${i}"]`)];
-    const el = els[0];
-    if (!el) return;
-    switch (input.type) {
+export function checkInputs(
+  inputs: readonly FormInput[],
+  value: (i: FormInput) => unknown,
+  el: (id: string) => Element | null = () => null,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const i of inputs) {
+    const p = i.props;
+    if (p.readonly) continue;
+    const id = i.block.id;
+    const v = value(i);
+    switch (p.input) {
       case "boolean":
-        values[input.name] = el.checked;
-        return;
-      case "multichoice": {
-        const list = els.filter((e) => e.checked).map((e) => e.value);
-        if (input.required && list.length === 0) errors[i] = "Choose at least one.";
-        values[input.name] = list;
-        return;
-      }
+        continue;
+      case "multichoice":
+        if (p.required && !(Array.isArray(v) && v.some((x) => x !== ""))) errors[id] = "Choose at least one.";
+        continue;
       case "number": {
-        const text = el.value.trim();
+        const text = typeof v === "string" ? v.trim() : "";
         if (text === "") {
-          if (input.required) errors[i] = "Fill this in.";
-          else if (query) values[input.name] = "";
-          return;
+          if (p.required) errors[id] = "Fill this in.";
+          continue;
         }
         const n = Number(text);
-        if (!Number.isFinite(n)) errors[i] = "Enter a number.";
-        else if (typeof input.min === "number" && n < input.min) errors[i] = `At least ${input.min}.`;
-        else if (typeof input.max === "number" && n > input.max) errors[i] = `At most ${input.max}.`;
-        else if (typeof input.step === "number" && input.step > 0) {
-          const k = (n - (input.min ?? 0)) / input.step;
-          if (Math.abs(k - Math.round(k)) > 1e-9) errors[i] = `Use steps of ${input.step}.`;
+        const min = hint(p.min);
+        const max = hint(p.max);
+        const step = hint(p.step);
+        if (!Number.isFinite(n)) errors[id] = "Enter a number.";
+        else if (min !== null && n < min) errors[id] = `At least ${p.min}.`;
+        else if (max !== null && n > max) errors[id] = `At most ${p.max}.`;
+        else if (step !== null && step > 0) {
+          const k = (n - (min ?? 0)) / step;
+          if (Math.abs(k - Math.round(k)) > 1e-9) errors[id] = `Use steps of ${p.step}.`;
         }
-        // A query form sends every value as text (spec 6.5.1).
-        values[input.name] = query ? text : n;
-        return;
+        continue;
       }
       case "file": {
-        const f = el as unknown as HyFileElement;
-        if (f.uploading) errors[i] = "Wait for the upload to finish.";
-        else if (input.required && !f.value) errors[i] = "Choose a file.";
-        else if (f.value) values[input.name] = f.value;
-        return;
+        const f = el(id) as HyFileElement | null;
+        if (f?.uploading) errors[id] = "Wait for the upload to finish.";
+        else if (p.required && !v) errors[id] = "Choose a file.";
+        continue;
       }
       case "relation": {
-        const r = el as unknown as HyRelationElement;
-        if (r.localName !== "hy-relation") break;
-        if (r.text && !r.value) errors[i] = "Choose one from the list.";
-        else if (input.required && !r.value) errors[i] = "Choose one.";
-        else values[input.name] = r.value;
-        return;
+        const r = el(id) as HyRelationElement | null;
+        if (r?.localName !== "hy-relation") break;
+        if (r.text && !r.value) errors[id] = "Choose one from the list.";
+        else if (p.required && !v) errors[id] = "Choose one.";
+        continue;
       }
     }
-    switch (input.type) {
-      default: {
-        const text = el.value;
-        if (input.required && text.trim() === "") errors[i] = input.type === "choice" ? "Choose one." : "Fill this in.";
-        else if ((input.type === "text" || input.type === "longtext") && text !== "") {
-          const n = codePoints(text);
-          if (typeof input.minLength === "number" && n < input.minLength) errors[i] = `At least ${input.minLength} characters.`;
-          else if (typeof input.maxLength === "number" && n > input.maxLength) errors[i] = `At most ${input.maxLength} characters.`;
-        }
-        values[input.name] = text;
-      }
+    const text = typeof v === "string" ? v : "";
+    if (p.required && text.trim() === "") errors[id] = p.input === "choice" ? "Choose one." : "Fill this in.";
+    else if ((p.input === "text" || p.input === "longtext") && text !== "") {
+      const n = codePoints(text);
+      if (p.minLength > 0 && n < p.minLength) errors[id] = `At least ${p.minLength} characters.`;
+      else if (p.maxLength > 0 && n > p.maxLength) errors[id] = `At most ${p.maxLength} characters.`;
     }
-  });
-  return Object.keys(errors).length ? { errors } : { values };
+  }
+  return errors;
 }
 
-function control(ctx: PageContext, input: Input, i: number, id: string): TemplateResult {
-  const required = input.required === true;
-  switch (input.type) {
-    case "text":
-      break;
+/** The control of an input block with its props p, showing value; set records what the user typed. */
+function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, readonly: boolean): TemplateResult {
+  const required = p.required;
+  const set = (v: unknown): void => ctx.setTyped(b.id, v);
+  const text = typeof value === "string" ? value : "";
+  const onText = (e: Event): void => set((e.target as HTMLInputElement).value);
+  const label = b.label || b.id;
+  switch (p.input) {
     case "longtext":
-      return html`<textarea id=${id} data-hy-input=${i} data-hy-format=${input.format ?? nothing} rows="4" ?required=${required} .value=${initialText(input)}></textarea>`;
+      return html`<textarea id=${id} data-hy-input=${b.id} data-hy-format=${p.format || nothing} rows="4" ?required=${required}
+        ?readonly=${readonly} .value=${live(text)} @input=${onText}></textarea>`;
     case "choice": {
-      const choices = input.choices ?? [];
-      const v = initialText(input);
-      const none = !choices.some((c) => c.value === "");
-      return html`<select id=${id} data-hy-input=${i} ?required=${required}>
-        ${none ? html`<option value="" ?selected=${v === ""}>${required ? "Choose" : "None"}</option>` : nothing}
-        ${choices.map((c) => html`<option .value=${c.value} ?selected=${c.value === v}>${c.label}</option>`)}
+      const none = !p.choices.some((c) => c.value === "");
+      return html`<select id=${id} data-hy-input=${b.id} ?required=${required} ?disabled=${readonly} .value=${live(text)} @input=${onText}>
+        ${none ? html`<option value="" ?selected=${text === ""}>${required ? "Choose" : "None"}</option>` : nothing}
+        ${p.choices.map((c) => html`<option .value=${c.value} ?selected=${c.value === text}>${c.label}</option>`)}
       </select>`;
     }
-    case "multichoice":
+    case "multichoice": {
+      const list = Array.isArray(value) ? (value as string[]) : [];
+      const toggle = (c: string, on: boolean): void => {
+        const now = Array.isArray(ctx.typed.get(b.id)) ? (ctx.typed.get(b.id) as string[]) : list;
+        set(p.choices.map((x) => x.value).filter((x) => (x === c ? on : now.includes(x))));
+      };
       return html`<div class="hy-choices" role="group" aria-labelledby=${id}>
-        ${(input.choices ?? []).map(
-          (c) => html`<label class="hy-check"><input type="checkbox" data-hy-input=${i} .value=${c.value} ?checked=${isChecked(input, c.value)} />
+        ${p.choices.map(
+          (c) => html`<label class="hy-check"><input type="checkbox" data-hy-input=${b.id} .value=${c.value} ?disabled=${readonly}
+            .checked=${live(list.includes(c.value))} @input=${(e: Event) => toggle(c.value, (e.target as HTMLInputElement).checked)} />
             ${t(c.label)}</label>`,
         )}
       </div>`;
+    }
     case "boolean":
-      return html`<input id=${id} type="checkbox" data-hy-input=${i} ?checked=${input.value === true} />`;
+      return html`<input id=${id} type="checkbox" data-hy-input=${b.id} ?disabled=${readonly} .checked=${live(value === true)}
+        @input=${(e: Event) => set((e.target as HTMLInputElement).checked)} />`;
     case "date":
-      return html`<input id=${id} type="date" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
+      return html`<input id=${id} type="date" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;
     case "number":
-      return html`<input id=${id} type="text" inputmode="decimal" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
+      return html`<input id=${id} type="text" inputmode="decimal" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly}
+        .value=${live(text)} @input=${onText} />`;
     case "file":
-      return html`<hy-file id=${id} data-hy-input=${i} .label=${input.label} .transport=${ctx.files}></hy-file>`;
+      if (readonly) break;
+      return html`<hy-file id=${id} data-hy-input=${b.id} .label=${label} .transport=${ctx.files}
+        @input=${(e: Event) => set((e.currentTarget as HyFileElement).value)}></hy-file>`;
     case "relation": {
       // Without a usable source, a relation input is text (spec 6.5.2).
-      if (relationPath(input.source, "") === null) break;
-      const v = typeof input.value === "string" ? input.value : "";
-      const known = (input.choices ?? []).find((c) => c.value === v);
-      return html`<hy-relation id=${id} data-hy-input=${i} .label=${input.label} .source=${input.source ?? ""}
-        .fetchPage=${(p: string, sig?: AbortSignal) => ctx.fetchPage(p, sig)} .value=${v} .text=${known?.label ?? v}></hy-relation>`;
+      if (readonly || relationPath(p.source, "") === null) break;
+      const known = p.choices.find((c) => c.value === text);
+      return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source}
+        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known?.label ?? text}
+        @input=${(e: Event) => {
+          const el = e.currentTarget as HyRelationElement;
+          // Typing inside the element searches its source; its choice arrives as an input event of the element itself.
+          if (e.target === el) set(el.value);
+          else e.stopPropagation();
+        }}></hy-relation>`;
     }
+    case "text":
+      break;
     default: {
-      const custom = ctx.renderers.inputs.get(input.type);
-      if (custom) return custom(input, i, id, initialText(input));
+      const custom = ctx.renderers.inputs.get(p.input);
+      if (custom && !readonly) return html`<div class="hy-custom-input" @input=${(e: Event) => set((e.target as HTMLInputElement).value)}>${custom({ id, label, props: p, value: text })}</div>`;
     }
   }
-  return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
-}
-
-/** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
-const SAVING_MS = 400;
-
-/** The inputs of a form, with their messages. */
-function fields(ctx: PageContext, req: FormRequest): TemplateResult {
-  return html`${req.inputs.map((input, i) => {
-    const id = `${req.id}-${i}`;
-    const err = req.errors[i];
-    const text = html`${t(input.label)}${input.required ? html`<span aria-hidden="true"> *</span>` : nothing}`;
-    const label =
-      input.type === "multichoice"
-        ? html`<span class="hy-input-label" id=${id}>${text}</span>`
-        : html`<label for=${id}>${text}</label>`;
-    return html`<div class="hy-input ${input.type === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
-      ${input.type === "boolean" ? html`${control(ctx, input, i, id)}${label}` : html`${label}${control(ctx, input, i, id)}`}
-      ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
-    </div>`;
-  })}`;
-}
-
-/** Checks and sends a form: a query form opens its path, any other form submits. Returns false when the form has errors. */
-function submitForm(ctx: PageContext, req: FormRequest, form: HTMLFormElement, inline: boolean): void {
-  if (req.busy) return;
-  const query = isQueryForm(req.action);
-  const res = readForm(form, req.inputs, query);
-  if ("errors" in res) {
-    req.errors = res.errors;
-    ctx.update();
-    return;
-  }
-  const perf: Performance = { ...req.perf, values: res.values };
-  req.errors = {};
-  if (query) {
-    if (!inline) ctx.form = null;
-    ctx.dirty(req.id, false);
-    ctx.update();
-    ctx.openQuery(req.action, perf);
-    return;
-  }
-  req.saving = false;
-  setTimeout(() => {
-    if (req.busy) {
-      req.saving = true;
-      ctx.update();
-    }
-  }, SAVING_MS);
-  void ctx.send(req.action, perf, req);
-}
-
-function buttons(ctx: PageContext, req: FormRequest, cancel: TemplateResult | typeof nothing): TemplateResult {
-  return html`<div class="hy-buttons">
-    ${cancel}
-    <button type="submit" class="hy-main" ?disabled=${req.busy === true}>${req.saving ? "Saving…" : t(req.action.submitLabel || req.action.label)}</button>
-  </div>`;
-}
-
-/** Closes a form, asking first when it has unsaved edits. */
-function closeForm(ctx: PageContext, req: FormRequest): void {
-  if (req.edited && !window.confirm("Discard unsaved changes?")) return;
-  ctx.dirty(req.id, false);
-  ctx.form = null;
-  ctx.update();
-}
-
-/** The modal dialog of a form request. */
-export function formDialog(ctx: PageContext, req: FormRequest): TemplateResult {
-  const mark = (): void => {
-    if (!req.edited) {
-      req.edited = true;
-      ctx.dirty(req.id, true);
-    }
-  };
-  return html`<dialog class="hy-dialog hy-form-dialog" aria-labelledby=${`${req.id}-title`}
-    ${ref(openModal)}
-    @cancel=${(e: Event) => (e.preventDefault(), closeForm(ctx, req))}>
-    ${keyed(req.id, html`<form novalidate @input=${mark} @change=${mark} @submit=${(e: SubmitEvent) => (e.preventDefault(), submitForm(ctx, req, e.target as HTMLFormElement, false))}
-      @keydown=${(e: KeyboardEvent) => {
-        // Cmd or Ctrl Enter sends the form, also from a text area.
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-          e.preventDefault();
-          (e.currentTarget as HTMLFormElement).requestSubmit();
-        }
-      }}>
-      <h2 id=${`${req.id}-title`}>${t(req.action.label)}</h2>
-      ${req.action.help ? html`<p class="hy-help">${t(req.action.help)}</p>` : nothing}
-      ${fields(ctx, req)}
-      ${buttons(ctx, req, html`<button type="button" @click=${() => closeForm(ctx, req)}>Cancel</button>`)}
-    </form>`)}
-  </dialog>`;
+  return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;
 }
 
 /**
- * The page's query forms as a bar above the page (spec 6.5.1): text applies
- * after a pause in typing, the other inputs at once. Query forms the lens
- * claims are left out.
+ * Draws an input block (spec 6.5): its label, its control with what the
+ * user typed or else its initial value, its help and its message. An input
+ * outside a form, or with prop `readonly`, cannot be changed.
  */
-export function filterBar(ctx: PageContext, claimed: ReadonlySet<string>): TemplateResult | typeof nothing {
-  // A query form with a file input is not offered (spec 6.5.2).
-  const forms = ctx.pageActions().filter((a) => isQueryForm(a) && !claimed.has(a.id) && !a.form?.some((i) => i.type === "file"));
-  if (forms.length === 0) return nothing;
-  const typing = !!document.activeElement?.closest(".hy-filters");
-  return html`<div class="hy-filters" role="search">
-    ${forms.map((a) => {
-      const req = ctx.filterRequest(a, typing);
-      const apply = (form: HTMLFormElement): void => submitForm(ctx, req, form, true);
-      return keyed(
-        req.id,
-        html`<form class="hy-filter" novalidate aria-label=${a.label}
-          @submit=${(e: SubmitEvent) => (e.preventDefault(), apply(e.target as HTMLFormElement))}
-          @input=${(e: Event) => {
-            const el = e.target as HTMLElement;
-            // Typing inside a relation input searches its source; its choice arrives as an input event of the element itself.
-            if (el.closest("hy-relation") && el.localName !== "hy-relation") return;
-            const form = e.currentTarget as HTMLFormElement;
-            // The timer lives on the request, so a redraw between keys does not lose it.
-            if (req.timer) clearTimeout(req.timer);
-            req.timer = undefined;
-            if (el instanceof HTMLInputElement && el.type === "text") req.timer = setTimeout(() => apply(form), QUERY_DEBOUNCE_MS);
-            else apply(form);
-          }}>
-          ${fields(ctx, req)}
-        </form>`,
-      );
-    })}
+export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
+  const d = baseline.decodeInputV1(b.props);
+  if (!d.ok) return unsupported(b.label || b.id, b.type);
+  const p = d.value;
+  const form = ctx.resolver?.formOf(b.id) ?? null;
+  const readonly = p.readonly || form === null;
+  const value = !readonly && ctx.typed.has(b.id) ? ctx.typed.get(b.id) : initialValue(p);
+  const id = ctx.elementId(b.id);
+  const err = form ? ctx.formState(form).errors[b.id] : undefined;
+  const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
+  const label = p.input === "multichoice" ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label for=${id}>${text}</label>`;
+  const c = control(ctx, b, p, id, value, readonly);
+  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
+    ${p.input === "boolean" ? html`${c}${label}` : html`${label}${c}`}
+    ${p.help ? html`<div class="hy-help">${t(p.help)}</div>` : nothing}
+    ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
   </div>`;
+}
+
+/** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
+export const SAVING_MS = 400;
+
+/** The form actions of form markup id, in action order (spec 6.5). */
+export function formActions(ctx: PageContext, id: string): Action[] {
+  const r = ctx.resolver;
+  return r ? ctx.markupActions(id).filter((a) => r.isFormAction(a, id)) : [];
+}
+
+/**
+ * The query form a form applies while the user types (spec 6.5.1): its only
+ * form action, when that is a query form that refines the page it is on.
+ */
+function liveQuery(ctx: PageContext, id: string, actions: Action[]): Action | null {
+  const r = ctx.resolver;
+  const a = actions.length === 1 ? actions[0]! : null;
+  if (!r || !a || !r.isQueryForm(a, id)) return null;
+  const to = r.fill(a, id);
+  const base = (p: string): string => p.split("?")[0]!;
+  return to !== null && base(to) === base(ctx.session.page?.path ?? "") ? a : null;
+}
+
+/**
+ * Wraps the drawn blocks of form markup m in a form element, with the form's
+ * actions after its last block (spec 6.5). Enter in a one-line input runs
+ * the form's `main` action when it has exactly one. A form that refines its
+ * own page applies its query while the user types: text after a pause, the
+ * other inputs at once (spec 6.5.1).
+ */
+export function formElement(ctx: PageContext, m: Markup, body: unknown): TemplateResult {
+  const actions = formActions(ctx, m.id);
+  const st = ctx.formState(m.id);
+  const query = liveQuery(ctx, m.id, actions);
+  const run = (a: Action, form: HTMLFormElement): void => ctx.performForm(a, m.id, form);
+  return html`<form class="hy-form" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
+    role=${query ? "search" : nothing}
+    @submit=${(e: SubmitEvent) => e.preventDefault()}
+    @input=${(e: Event) => {
+      if (!query) return;
+      const form = e.currentTarget as HTMLFormElement;
+      const el = e.target as HTMLElement;
+      // The timer lives on the form state, so a redraw between keys does not lose it.
+      if (st.timer) clearTimeout(st.timer);
+      st.timer = undefined;
+      const typing = (el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement;
+      if (typing) st.timer = setTimeout(() => run(query, form), QUERY_DEBOUNCE_MS);
+      else run(query, form);
+    }}
+    @keydown=${(e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      const el = e.target as HTMLElement;
+      const oneLine = el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "file" && !el.closest("hy-relation");
+      // Cmd or Ctrl Enter also runs it from a text area.
+      if (!oneLine && !((e.metaKey || e.ctrlKey) && el instanceof HTMLTextAreaElement)) return;
+      const main = actions.filter((a) => a.weight === "main");
+      e.preventDefault();
+      if (main.length === 1) run(main[0]!, e.currentTarget as HTMLFormElement);
+    }}>
+    ${body}
+    ${actions.length
+      ? html`<div class="hy-buttons">
+          ${actions.map(
+            (a) => html`<button type="button" class=${weightClass(a)} title=${a.help ?? nothing} ?disabled=${st.busy === true}
+              @click=${(e: Event) => run(a, (e.currentTarget as HTMLElement).closest("form")!)}>${st.saving && st.action === a.id ? "Saving…" : t(a.label)}</button>`,
+          )}
+        </div>`
+      : nothing}
+  </form>`;
 }

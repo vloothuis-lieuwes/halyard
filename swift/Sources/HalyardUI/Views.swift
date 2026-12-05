@@ -189,7 +189,7 @@ struct ActionButtons: View {
     private func button(_ a: Action) -> some View {
         let isDrop = a.scope.level == "gesture" && a.scope.gesture == "drop"
         let targets = isDrop ? context.resolver?.dropTargets(a.id, subject ?? "") ?? [] : []
-        if isDrop, (a.form ?? []).isEmpty, !targets.isEmpty {
+        if isDrop, !targets.isEmpty {
             Menu {
                 ForEach(targets, id: \.self) { t in
                     Button { context.perform(a, subject: subject, target: t) } label: {

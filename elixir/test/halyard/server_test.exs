@@ -39,6 +39,7 @@ defmodule Halyard.ServerTest do
 
   test "check_page", %{cat: cat, full: full, no_glow: no_glow} do
     none = %Caps{}
+    {:ok, upload} = Caps.new(["upload@1"])
 
     cases = [
       {"good", full, page(%Block{id: "a", type: "d.card@1", props: %{"owner" => "x"}}), ""},
@@ -89,47 +90,35 @@ defmodule Halyard.ServerTest do
          ]
        }, ""},
       {"lens props", full, %Page{lens: "d.board@1", props: %{"n" => "x"}}, "prop /n: type"},
-      {"query form", full, acting(%{to: "/s?view=all"}), ""},
-      {"query form submit label", full, acting(%{to: "/s", submit_label: "Search"}), ""},
-      {"submit form submit label", full, acting(%{kind: "submit", to: "", submit_label: "Apply"}),
-       ""},
-      {"dismiss submit label", full,
-       acting(%{kind: "dismiss", to: "", form: [], submit_label: "Apply"}),
-       ~s(member "submitLabel" does not belong to kind "dismiss")},
-      {"query form reuses a key", full, acting(%{to: "/s?q=all"}),
+      {"query form", full, formed(%{to: "/s?view=all"}), ""},
+      {"query form reuses a key", full, formed(%{to: "/s?q=all"}),
        ~s(input "q" is already a query key)},
-      {"query form on a gesture", full,
-       acting(%{to: "/s", scope: %Halyard.Scope{level: "gesture", gesture: "drop"}}),
-       "query form on a gesture"},
-      {"query form with #", full, acting(%{to: "/s#x"}), "with # in to"},
-      {"query form without a name", full,
-       acting(%{to: "/s", form: [%Halyard.Input{name: "", label: "Q", type: "text"}]}),
-       "without a name"},
-      {"query form duplicate name", full,
-       acting(%{
-         to: "/s",
-         form: [
-           %Halyard.Input{name: "q", label: "Q", type: "text"},
-           %Halyard.Input{name: "q", label: "Q", type: "text"}
-         ]
-       }), ~s(input "q" is used twice)},
-      {"query form wrong shape", full,
-       acting(%{
-         to: "/s",
-         form: [%Halyard.Input{name: "on", label: "On", type: "boolean", value: "true"}]
-       }), ~s(wrong shape for "boolean")},
-      {"submit may reuse a key", full, acting(%{kind: "submit", to: ""}), ""},
-      {"no kind", full, acting(%{kind: "", form: []}), "action s: no kind"},
-      {"unknown kind", full, acting(%{kind: "permission", form: []}),
-       ~s(unknown kind "permission")},
-      {"open without to", full, acting(%{to: "", form: []}), ~s(kind "open" without to)},
+      {"query form with #", full, formed(%{to: "/s#x"}), "with # in to"},
+      {"form without a name", full, formed(%{to: "/s"}, [%{"name" => ""}]),
+       "a form that offers no form action"},
+      {"form duplicate name", full, formed(%{to: "/s"}, [%{"name" => "q"}, %{"name" => "q"}]),
+       "a form that offers no form action"},
+      {"form input that does not decode", full, formed(%{to: "/s"}, [%{"value" => "x"}]),
+       "do not decode"},
+      {"form without a label", full, formed(%{to: "/s"}, [%{"name" => "q"}], ""), "(no label)"},
+      {"file input without upload", full,
+       formed(%{kind: "submit", to: ""}, [%{"name" => "f", "input" => "file"}]),
+       "a file input without upload@1"},
+      {"query form with a file input", upload,
+       formed(%{to: "/s"}, [%{"name" => "f", "input" => "file"}]),
+       "a query form with a file input"},
+      {"submit form", full, formed(%{kind: "submit", to: ""}), ""},
+      {"submit may reuse a key", full, formed(%{kind: "submit", to: "", touches: ["q"]}), ""},
+      {"no kind", full, acting(%{kind: ""}), "action s: no kind"},
+      {"unknown kind", full, acting(%{kind: "permission"}), ~s(unknown kind "permission")},
+      {"open without to", full, acting(%{to: ""}), ~s(kind "open" without to)},
       {"to on a submit", full, acting(%{kind: "submit", to: "/x"}),
        ~s(member "to" does not belong to kind "submit")},
       {"until on open", full, acting(%{until: "/u"}),
        ~s(member "until" does not belong to kind "open")},
-      {"touches on dismiss", full, acting(%{kind: "dismiss", to: "", form: [], touches: ["a"]}),
+      {"touches on dismiss", full, acting(%{kind: "dismiss", to: "", touches: ["a"]}),
        ~s(member "touches" does not belong to kind "dismiss")},
-      {"dismiss", full, acting(%{kind: "dismiss", to: "/t", until: "/u", form: []}), ""},
+      {"dismiss", full, acting(%{kind: "dismiss", to: "/t", until: "/u"}), ""},
       {"gesture of kind dismiss", full,
        acting(%{
          kind: "dismiss",
@@ -163,8 +152,8 @@ defmodule Halyard.ServerTest do
           id: "s",
           kind: "open",
           label: "S",
-          scope: %Halyard.Scope{level: "page"},
-          form: [%Halyard.Input{name: "q", label: "Q", type: "text"}]
+          to: "/t",
+          scope: %Halyard.Scope{level: "page"}
         },
         fields
       )
@@ -172,11 +161,29 @@ defmodule Halyard.ServerTest do
     %Page{halyard: "2.0", path: "/p", position: "1", actions: [a]}
   end
 
+  # A page with form markup "f" over input blocks and one action on it.
+  defp formed(fields, inputs \\ [%{"name" => "q"}], label \\ "F") do
+    blocks =
+      for {props, i} <- Enum.with_index(inputs),
+          do: %Block{id: "in#{i}", type: "halyard.input@1", label: "I", props: props}
+
+    form = %Markup{
+      id: "f",
+      kind: "halyard.form@1",
+      label: label,
+      start: "in0",
+      end: "in#{length(inputs) - 1}"
+    }
+
+    p = acting(Map.put(fields, :scope, %Halyard.Scope{level: "markup", target: "f"}))
+    %{p | blocks: blocks, markup: [form]}
+  end
+
   defp vocab(fields),
     do:
       acting(
         Map.merge(
-          %{kind: "d.permission@1", to: "", form: [], props: %{"permission" => "camera"}},
+          %{kind: "d.permission@1", to: "", props: %{"permission" => "camera"}},
           fields
         )
       )
@@ -291,7 +298,7 @@ defmodule Halyard.ServerTest do
          %Problem{
            code: "invalid",
            subject: subject,
-           detail: "Preconditions need a block subject."
+           detail: "Preconditions need a block or form subject."
          }
        ]}
 

@@ -8,7 +8,7 @@ browsers and in Node.
 ## API
 
 Types: `Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Target`,
-`Class`, `Input`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`,
+`Class`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`,
 `NavItem`. Manifest types: `Manifest`, `TypeDef`, `Struct`, `Member`,
 `TypeRef`, `DecodeResult`, `DecodeProblem`, `PropTypes`, `FallbackEntry`,
 `FallbackExpr`.
@@ -20,27 +20,28 @@ Core functions:
 | `tree(page)` | 4.3 | The resolved tree. Throws `InvalidPage`. |
 | `validate(page)` | 12 | An `InvalidPage` with a `code`, or `null`. |
 | `flatten(root)` | 4.4 | `{blocks, markup}` from a tree. |
-| `new Resolver(page, {catalog, caps})` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `runs`, `fill`, `query`, `preconditions`. `catalog` (default: the baseline) and `caps` (a list of names or a predicate; default: none) say which vocabulary action kinds the client runs (6.1.1). |
+| `new Resolver(page, {catalog, caps})` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `runs`, `fill`, `query`, `preconditions`, and for forms (6.5) `isForm`, `isFormAction`, `isQueryForm`, `formOf`, `formInputs`, `formValues`. `catalog` (default: the baseline) and `caps` (a list of names or a predicate; default: none) say which vocabulary action kinds the client runs (6.1.1). |
 | `applyFrame(page, frame)` | 9 | The new page, `RELOAD` (`"reload"`) or `GONE` (`"gone"`; the problem is `frame.gone`). |
 | `diff(old, next)` | 9 | A `page` or `patch` frame. |
 | `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |
 | `optimistic(page, submit, {types, kinds})` | 6.7 | The page with the submit's change, or `null`. `types` looks up prop types for `set`; `kinds` adds vocabulary kinds. |
 | `display(confirmed, pending, {types, kinds})` | 7.3 | The page shown with the pending submits applied in order. |
-| `refreshPreconditions(submit, answers)`, `frameBlock(frame, id)` | 7.3 | A queued submit's preconditions updated from its own earlier answers; the block with an id in a frame. |
+| `refreshPreconditions(submit, answers)`, `frameBlock(frame, id)` | 7.3 | A queued submit's preconditions updated from its own earlier answers; the block with an id in a frame, else the markup (a form) with it. |
 | `new SSEParser()`, `readFrames(body)` | 11 | Frames from event-stream text or a response body. |
 | `streamStatus(status)` | 11 | What to do with a stream answer: `frames`, `static`, `gone` or `retry`. |
 | `outline(page)` | 13 | The canonical outline text, over the baseline. |
-| `parseTypeName(name)`, `isTypeName(name)`, `namePart(name)`, `isCoreWord(word)` | 2.1, 6.1.1 | Type names: only `vocab.name@major`, compared byte for byte. `BASELINE_ENTRY`, `BASELINE_SECTION` and `BASELINE_RELATED` are the baseline types. |
+| `parseTypeName(name)`, `isTypeName(name)`, `namePart(name)`, `isCoreWord(word)` | 2.1, 6.1.1 | Type names: only `vocab.name@major`, compared byte for byte. `BASELINE_ENTRY`, `BASELINE_INPUT`, `BASELINE_SECTION`, `BASELINE_FORM` and `BASELINE_RELATED` are the baseline types. |
 | `formatCaps(names)`, `parseCaps(list)`, `parseCapsValue(value)`, `capsHash(names)`, `capsSnap(profiles, posted)` | 18.2 | A caps list, the names a server keeps from it, a list or a token, the caps hash (synchronous SHA-256), and the token a closed-mode server answers to `POST {base}/caps`. |
 | `filterActionKinds(page, caps)`, `filterActionKindsFrame(frame, caps)` | 18.3 | For a server: the page without actions of a vocabulary kind outside the caps. |
 | `escape(value)` | 6.6 | The percent-encoded value. |
 | `parseQuery(path)` | 6.5.1 | The query of a path as ordered pairs, with repeated names kept. |
-| `isQueryForm(action)`, `queryValues(type, value)`, `queryOK(action, filledTo)`, `MAX_PATH` | 6.5.1 | The parts `Resolver.query` uses: whether an action is a query form, the values an input gives (`null` for a wrong shape), the checks that do not depend on user values, and the 2048-byte limit. |
+| `queryValues(type, value)`, `initialValue(props)`, `submitValue(type, pairs)`, `MAX_PATH` | 6.5, 6.5.1 | The parts `Resolver.query` and `Resolver.formValues` use: the values an input gives (`null` for a wrong shape), an input's initial value from its props, the typed value a submit sends, and the 2048-byte limit. |
+| `needsInput(outcome)`, `NEEDS_INPUT`, `NEEDS_INPUT_LIMIT` | 7.2 | The path a `needs_input` refusal asks for input at, or `null` for an ordinary refusal. `outcomeNav` opens it with intent `task`. |
 | `regionsOf(page, shell)`, `regionOpen(regions, stacks, from, action)`, `regionNavigate(rule, stack, nav)`, `regionKeep(before, after, stacks)`, `regionProblems(regions)`, `new RegionTracker(queue, opts)` | 10.2 | The region entries of a screen, bad ones dropped; the region stacks after an `open` action with `region` (`null`: open as a screen); the screen stack after navigation from a region page and whether its top page closes; the stacks kept when the screen changes; the strict check of a list; the region stacks of the current screen with one session per shown page, which submits without a `stack`. |
 | `isBulk(action)`, `bulkActions(resolver, ids)`, `check(page, submit)`, `MANY_CAP`, `MAX_SUBJECTS` | 6.8 | Whether an action is a bulk action; the bulk actions that apply to every selected block; the server-side re-check of a submit, bulk or not, as `{action}` or `{problem}`. |
 | `relationPath(source, text)`, `relationChoices(page)` | 6.5.2 | The path a relation input fetches for the typed text (`null`: treat the input as text); the choices from the source page. |
 | `client.upload(file, name?, signal?)`, `UPLOAD_CAP`, `UPLOAD_HEADER`, `UPLOAD_PART` | 11.1 | The upload id to submit as a `file` value. Sends one `Halyard-Upload: 1` header. Throws `ProblemError` on 400, 403, 413 or 429. |
-| `capsFallbackPage(page, caps)`, `capsFallbackShell(shell, caps)`, `capsFallbackFrame(frame, caps)` | 18.3 | What a server leaves out for the caps (region entries whose type is not in the caps, `many`, actions with `file` inputs, navigation), after the type fallback. |
+| `capsFallbackPage(page, caps)`, `capsFallbackShell(shell, caps)`, `capsFallbackFrame(frame, caps)` | 18.3 | What a server leaves out for the caps (region entries whose type is not in the caps, `many`, form actions of forms with a `file` input, navigation), after the type fallback. |
 
 Manifests (spec 16 to 19, `spec/manifest.md`):
 

@@ -12,41 +12,14 @@ const MaxPath = 2048
 
 // Errors of Resolver.Query.
 var (
-	// ErrNotOffered: the action is not a query form, its `to` cannot be
-	// filled, or a form or value breaks the rules of spec 6.5.1.
+	// ErrNotOffered: the action is not an offered form action on the form,
+	// or a value breaks the rules of spec 6.5.1.
 	ErrNotOffered = errors.New("halyard: not an offered query form")
 	// ErrRequired: a required input has no value.
 	ErrRequired = errors.New("halyard: a required input has no value")
 	// ErrTooLong: the path is longer than MaxPath.
 	ErrTooLong = errors.New("halyard: path too long")
 )
-
-// IsQueryForm reports whether a is a query form: kind open with `to` and a
-// form (spec 6.5.1).
-func IsQueryForm(a *Action) bool {
-	return a.Kind == KindOpen && a.To != "" && len(a.Form) > 0
-}
-
-// queryOK checks the parts of a query form that do not depend on the
-// user's values: no gesture, no `#` in to, unique non-empty names and
-// initial values of the right shape.
-func queryOK(a *Action, filled string) bool {
-	if a.Scope.Level == LevelGesture || strings.Contains(filled, "#") {
-		return false
-	}
-	seen := map[string]bool{}
-	for i := range a.Form {
-		in := &a.Form[i]
-		if in.Name == "" || seen[in.Name] {
-			return false
-		}
-		seen[in.Name] = true
-		if _, ok := QueryValues(in.Type, in.Value); !ok {
-			return false
-		}
-	}
-	return true
-}
 
 // QueryValues returns the values an input of type typ gives for v, or false
 // when v has the wrong shape for the type (spec 6.5.1).
@@ -55,7 +28,7 @@ func QueryValues(typ string, v any) ([]string, bool) {
 		return nil, true
 	}
 	switch typ {
-	case "boolean":
+	case InputBoolean:
 		b, ok := v.(bool)
 		if !ok {
 			return nil, false
@@ -64,7 +37,7 @@ func QueryValues(typ string, v any) ([]string, bool) {
 			return []string{"true"}, true
 		}
 		return nil, true
-	case "multichoice":
+	case InputMultichoice:
 		var l []any
 		switch x := v.(type) {
 		case []string:
@@ -99,32 +72,26 @@ func QueryValues(typ string, v any) ([]string, bool) {
 	}
 }
 
-// Query builds the path a query form opens (spec 6.5.1). values holds what
-// the user entered by input name. A name absent from values takes the
-// input's initial value; a nil value clears it. It returns ErrNotOffered,
-// ErrRequired or ErrTooLong. It does not check that the action applies to
-// subject: take the action from the resolver's action lists.
-func (r *Resolver) Query(a *Action, subject, target string, values map[string]any) (string, error) {
-	if !IsQueryForm(a) {
+// Query builds the path the open form action a on form opens (spec
+// 6.5.1). values holds what the user entered by input name. A name absent
+// from values takes the input's initial value; a nil value clears it; a
+// readonly input always sends its initial value. It returns ErrNotOffered,
+// ErrRequired or ErrTooLong.
+func (r *Resolver) Query(a *Action, form string, values map[string]any) (string, error) {
+	if !r.IsQueryForm(a, form) || !r.usable(a, form, "") {
 		return "", ErrNotOffered
 	}
-	filled, ok := r.Fill(a, subject, target)
-	if !ok || !queryOK(a, filled) {
-		return "", ErrNotOffered
-	}
+	inputs, _ := r.Form(form)
+	filled, _ := r.Fill(a, form, "")
 	// n is the length of the path so far. Pairs stop being encoded once it
 	// passes MaxPath, so the work is bounded whatever the input size; an
 	// escaped value is never shorter than the raw one.
 	var pairs []string
 	n := len(filled)
 	missing, tooLong := false, n > MaxPath
-	for i := range a.Form {
-		in := &a.Form[i]
-		v, given := values[in.Name]
-		if !given {
-			v = in.Value
-		}
-		vs, ok := QueryValues(in.Type, v)
+	for _, fi := range inputs {
+		in := &fi.In
+		_, vs, ok := formValue(*in, values)
 		if !ok {
 			return "", ErrNotOffered
 		}

@@ -1,8 +1,8 @@
 export { Renderers, BlockItem, MarkupItem, LinkItem, LensItem } from "./renderers.js";
-export type { Vocabulary, RenderersOptions, View, Decode, PerformOptions, Host, LensOptions, Layout, InputRenderer, RegionOptions, RegionPlacement } from "./renderers.js";
+export type { Vocabulary, RenderersOptions, View, Decode, PerformOptions, Host, LensOptions, Layout, InputRenderer, InputControl, RegionOptions, RegionPlacement } from "./renderers.js";
 export { t, describe, humanize, MAX_DEPTH, pathLink, actionMenu, notices, pageNotices, bulkBar, genericBlock, fieldLine, blockRow, unsupported } from "./views.js";
 export { deckLens, deckOptions } from "./deck.js";
-export { readForm, today } from "./form.js";
+export { checkInputs, today } from "./form.js";
 export { boundedFetch, checkBase, loopback, MAX_BODY, TooLarge } from "./fetch.js";
 export { fileTransport, downloadURL, dispositionName, sanitizeName, sameOriginPath, plainClick } from "./files.js";
 export type { FileTransport } from "./files.js";
@@ -11,5 +11,5 @@ export { colorInput, HyColorElement } from "./color.js";
 export { Navigator, hashFor, pathFromHash, pathFromURL } from "./navigator.js";
 export type { Entry, Routing } from "./navigator.js";
 export { PageContext } from "./context.js";
-export type { ScreenHost, FormRequest, TargetRequest, OpenMode } from "./context.js";
+export type { ScreenHost, FormState, TargetRequest, OpenMode } from "./context.js";
 export { keyActions, ancestors } from "./keys.js";

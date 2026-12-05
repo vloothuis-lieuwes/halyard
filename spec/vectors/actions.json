@@ -6204,7 +6204,7 @@
       "expect": []
     },
     {
-      "name": "kinds: field actions of kind open and vocabulary kinds need no class",
+      "name": "kinds: field actions of every kind need the field in edit",
       "op": "field_actions",
       "page": {
         "halyard": "2.0",
@@ -6505,10 +6505,7 @@
       ],
       "id": "N",
       "field": "due",
-      "expect": [
-        "field-open",
-        "field-local"
-      ]
+      "expect": []
     },
     {
       "name": "layout: no actions on unlabelled markup",

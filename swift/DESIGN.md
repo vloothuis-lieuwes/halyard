@@ -67,7 +67,16 @@ HalyardApp(server: url, renderers: renderers)
   first navigation action. The row is keyed by block id; transitions would
   attach there.
 - A drop gesture's twin is a submenu or dialog of its targets. A field
-  action without a form asks for `value`, starting from the current value.
+  action of any kind needs `edit` in the block's class.
+- Forms (spec 6.5): input blocks draw their control in the list, with
+  `help` under it. Form actions are buttons after the form's last block,
+  never in the header. Enter in a one-line input runs the form's only
+  `main` action. Typed values are kept per input block id in the page
+  context until a stored submit; a frame does not overwrite them. A submit
+  sends the form's values, `readonly` inputs with their server value, and
+  preconditions from the form's `v`. An input outside a form is read-only.
+- A refused outcome with only `needs_input` and a valid `to` opens `to`
+  as a task instead of showing an error.
 - A renderer gets typed props, the block, its actions, `perform` and
   `open`. It never gets the client or the token.
 - After a stored outcome with `to`, the app opens `to`. When the outcome
@@ -92,8 +101,8 @@ HalyardApp(server: url, renderers: renderers)
   sends no stack; its navigation goes through `regionNavigate`, and only
   while it is the top of its region stack. A page that is gone leaves its
   region stack. Replacing a region page with unsaved edits asks first.
-- Query forms show as a filter bar under the title. A query on the same
-  page replaces the screen, so filters do not grow the history.
+- An open form action is a query form. A query on the same page replaces
+  the screen, so filters do not grow the history.
 - Bulk actions (spec 6.8) add a Select button; the list takes a multiple
   selection (edit mode on iOS) and a bar shows the actions that apply to
   every selected block.

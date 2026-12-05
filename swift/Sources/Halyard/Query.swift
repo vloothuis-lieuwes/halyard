@@ -10,9 +10,51 @@ public enum QueryFailure: String, Error, Sendable {
     case tooLong = "too_long"
 }
 
-/// Reports whether a is a query form: kind `open` with `to` and a form (spec 6.5.1).
-public func isQueryForm(_ a: Action) -> Bool {
-    a.kind == "open" && !(a.to ?? "").isEmpty && !(a.form ?? []).isEmpty
+/// The block type of an input (spec 6.5).
+public let inputType = "halyard.input@1"
+/// The markup kind of a form (spec 6.5).
+public let formType = "halyard.form@1"
+
+private let inputTypes: Set<String> = ["text", "longtext", "choice", "multichoice", "date", "number", "boolean", "relation", "file"]
+
+/// One input block of a form (spec 6.5).
+public struct FormInput: Equatable, Sendable {
+    /// The input block's id.
+    public let id: ID
+    public let label: String
+    public let props: Baseline.InputV1
+
+    /// The input of block b, or nil when its props do not decode.
+    public init?(_ b: Block) {
+        guard TypeName.same(b.type, inputType), let props = Baseline.InputV1.decode(b.props) else { return nil }
+        id = b.id
+        label = b.name
+        self.props = props
+    }
+
+    public var name: String { props.name }
+    /// The input type; an unknown or empty type is `text`.
+    public var type: String { inputTypes.contains(props.input) ? props.input : "text" }
+    public var required: Bool { props.required }
+    /// A file input is never readonly (spec 6.5.2).
+    public var readonly: Bool { props.readonly && type != "file" }
+
+    /// The initial value in the shape of a submit value (spec 6.5.1): a list
+    /// for `multichoice`, a boolean for `boolean`, else a string.
+    public var initial: JSONValue {
+        switch type {
+        case "multichoice": .array(props.values.map(JSONValue.string))
+        case "boolean": .bool(props.value == "true")
+        case "file": .string("")
+        default: .string(props.value)
+        }
+    }
+
+    /// The value sent for v, the user's value or nil when the user gave none.
+    /// A readonly input sends its initial value.
+    public func value(_ v: JSONValue?) -> JSONValue {
+        readonly ? initial : v ?? initial
+    }
 }
 
 /// The values an input gives, or nil when v has the wrong shape for the input type (spec 6.5.1).
@@ -28,19 +70,6 @@ public func queryValues(_ type: String, _ v: JSONValue?) -> [String]? {
     case (_, .string(let s)?): return s.isEmpty ? [] : [s]
     default: return nil
     }
-}
-
-/// Checks the parts of a query form that do not depend on the user's values:
-/// no gesture, no `#` in the filled `to`, unique non-empty names and initial
-/// values of the right shape.
-func queryOK(_ a: Action, _ filled: String) -> Bool {
-    if a.scope.level == "gesture" || filled.utf8.contains(UInt8(ascii: "#")) { return false }
-    var seen: Set<ID> = []
-    for input in a.form ?? [] {
-        if input.name.isEmpty || !seen.insert(ID(input.name)).inserted { return false }
-        if queryValues(input.type, input.value) == nil { return false }
-    }
-    return true
 }
 
 private func unescapeQuery(_ s: Substring) -> String? {
@@ -87,7 +116,10 @@ extension Resolver {
     public func query(_ a: Action, subject: ID, target: ID = "", values: [String: JSONValue] = [:])
         -> Result<String, QueryFailure>
     {
-        guard isQueryForm(a), let filled = fill(a, subject: subject, target: target), queryOK(a, filled) else {
+        guard isQueryForm(a, subject), let inputs = form(subject), let filled = fill(a, subject: subject, target: target),
+            !filled.utf8.contains(UInt8(ascii: "#")), !inputs.contains(where: { $0.type == "file" }),
+            markupActions(subject).contains(where: { $0.id == a.id })
+        else {
             return .failure(.notOffered)
         }
         // n is the byte length of the path so far. Pairs stop being encoded once
@@ -96,8 +128,8 @@ extension Resolver {
         var n = filled.utf8.count
         var missing = false
         var tooLong = n > maxPath
-        for input in a.form ?? [] {
-            let v = values.keys.contains(input.name) ? values[input.name] : input.value
+        for input in inputs {
+            let v: JSONValue? = input.readonly ? input.initial : values.keys.contains(input.name) ? values[input.name] : input.initial
             guard let vs = queryValues(input.type, v) else { return .failure(.notOffered) }
             if input.required == true && vs.isEmpty { missing = true }
             for s in vs {

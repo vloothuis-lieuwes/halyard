@@ -1,36 +1,14 @@
 defmodule Halyard.Query do
   @moduledoc """
-  Query forms (spec 6.5.1): which actions are query forms, the values an
-  input gives, and reading the query of a path. `Halyard.Resolver.query/5`
-  builds the path.
+  Query forms (spec 6.5.1): the values an input gives and reading the
+  query of a path. `Halyard.Resolver.query/5` builds the path.
   """
-
-  alias Halyard.Action
 
   @max_path 2048
 
   @doc "The longest path in bytes a client opens or a server accepts (spec 6.5.1, 11)."
   @spec max_path() :: pos_integer()
   def max_path, do: @max_path
-
-  @doc "Reports whether the action is a query form: kind `open` with a `to` and a form."
-  @spec query_form?(Action.t()) :: boolean()
-  def query_form?(%Action{kind: kind, to: to, form: form}),
-    do: kind == "open" and to != "" and form != []
-
-  @doc """
-  Checks the parts of a query form that do not depend on the user's
-  values: no gesture, no `#` in the filled `to`, unique non-empty names
-  and initial values of the right shape.
-  """
-  @spec ok?(Action.t(), String.t()) :: boolean()
-  def ok?(%Action{} = a, filled) do
-    names = Enum.map(a.form, & &1.name)
-
-    a.scope.level != "gesture" and not String.contains?(filled, "#") and
-      "" not in names and length(Enum.uniq(names)) == length(names) and
-      Enum.all?(a.form, &(values(&1.type, &1.value) != :error))
-  end
 
   @doc "Returns the values an input gives, or `:error` when the value has the wrong shape."
   @spec values(String.t(), term()) :: {:ok, [String.t()]} | :error

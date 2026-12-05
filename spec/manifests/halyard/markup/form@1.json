@@ -1,0 +1,4 @@
+{
+  "doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it.",
+  "props": {}
+}

@@ -1,0 +1,208 @@
+package halyard
+
+import (
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+)
+
+// Input types and formats (spec 6.5, 6.5.2).
+const (
+	InputBoolean     = "boolean"
+	InputMultichoice = "multichoice"
+	InputRelation    = "relation"
+	InputFile        = "file"
+	FormatMarkdown   = "markdown"
+)
+
+// FormInput is one input block of a form with its decoded props.
+type FormInput struct {
+	Block *Block
+	In    baseline.InputV1
+}
+
+// IsForm reports whether m is form markup (spec 6.5).
+func IsForm(m *Markup) bool { return m != nil && m.Kind == baseline.TypeFormV1 }
+
+// InitialValue returns the initial value of an input from its props (spec
+// 6.5.1): a list of strings for multichoice, a bool for boolean and a
+// string otherwise.
+func InitialValue(in baseline.InputV1) any {
+	switch in.Input {
+	case InputMultichoice:
+		return append([]string{}, in.Values...)
+	case InputBoolean:
+		return in.Value == "true"
+	case InputFile:
+		// A file input never has an initial value (spec 6.5.2).
+		return ""
+	}
+	return in.Value
+}
+
+// InputPairs returns the query values of the input's initial value (spec
+// 6.5.1). The outline prints them (spec 13).
+func InputPairs(in baseline.InputV1) []string {
+	vs, _ := QueryValues(in.Input, InitialValue(in))
+	return vs
+}
+
+// FormInputs returns the input blocks in the subtree of markup id, in block
+// order (spec 6.5). It returns nil when id is not markup on the page.
+func (r *Resolver) FormInputs(id string) []*Block {
+	n := r.nodes[id]
+	if n == nil {
+		return nil
+	}
+	var out []*Block
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		for _, c := range n.Children {
+			if c.Block != nil {
+				if c.Block.Type == baseline.TypeInputV1 {
+					out = append(out, c.Block)
+				}
+				continue
+			}
+			walk(c)
+		}
+	}
+	walk(n)
+	return out
+}
+
+// Form returns the inputs of form id with their props. ok is false when
+// the form offers no form action (spec 6.5): id is not form markup, it has
+// no label, it has a form ancestor, an input name is empty or used twice,
+// or an input's props do not decode.
+func (r *Resolver) Form(id string) (inputs []FormInput, ok bool) {
+	m := r.markup[id]
+	if !IsForm(m) || m.Layout() {
+		return nil, false
+	}
+	for p := r.parent[id]; p != ""; p = r.parent[p] {
+		if IsForm(r.markup[p]) {
+			return nil, false
+		}
+	}
+	seen := map[string]bool{}
+	for _, b := range r.FormInputs(id) {
+		in, _, ok := baseline.DecodeInputV1(b.Props)
+		if !ok || in.Name == "" || seen[in.Name] {
+			return nil, false
+		}
+		seen[in.Name] = true
+		inputs = append(inputs, FormInput{Block: b, In: in})
+	}
+	return inputs, true
+}
+
+// formTarget reports whether a is a form action on subject: kind submit or
+// open, scope level markup and subject is form markup it targets.
+func (r *Resolver) formTarget(a *Action, subject string) bool {
+	if a.Kind != KindSubmit && a.Kind != KindOpen || a.Scope.Level != LevelMarkup {
+		return false
+	}
+	m := r.markup[subject]
+	return IsForm(m) && r.matchMarkup(a.Scope.Target, m)
+}
+
+// IsFormAction reports whether a is a form action on markup subject (spec
+// 6.5). It does not say whether the form offers it.
+func (r *Resolver) IsFormAction(a *Action, subject string) bool { return r.formTarget(a, subject) }
+
+// IsQueryForm reports whether a is an open form action on markup subject
+// (spec 6.5.1).
+func (r *Resolver) IsQueryForm(a *Action, subject string) bool {
+	return a.Kind == KindOpen && r.formTarget(a, subject)
+}
+
+// targetsForm reports whether a is an open or submit action at markup
+// level whose target matches any form markup of the page.
+func (r *Resolver) targetsForm(a *Action) bool {
+	if a.Kind != KindSubmit && a.Kind != KindOpen || a.Scope.Level != LevelMarkup {
+		return false
+	}
+	for _, m := range r.markup {
+		if IsForm(m) && r.matchMarkup(a.Scope.Target, m) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasFile(inputs []FormInput) bool {
+	for _, in := range inputs {
+		if in.In.Input == InputFile {
+			return true
+		}
+	}
+	return false
+}
+
+// formValue returns the value of in for typed, the values the user
+// entered by name: a readonly input or an absent name takes the initial
+// value. pairs are its query values; ok is false for a wrong shape.
+func formValue(in baseline.InputV1, typed map[string]any) (v any, pairs []string, ok bool) {
+	v, given := typed[in.Name]
+	// A file input is never readonly: it sends only what the user picked
+	// (spec 6.5.2).
+	if in.Readonly && in.Input != InputFile || !given {
+		v = InitialValue(in)
+	}
+	pairs, ok = QueryValues(in.Input, v)
+	return v, pairs, ok
+}
+
+// FormValues returns the values a submit form action on form sends (spec
+// 6.5), keyed by input name: a bool for boolean, a list of strings for
+// multichoice and a string otherwise. typed holds what the user entered by
+// input name; a name absent from typed, and every readonly input, takes the
+// initial value. It returns ErrNotOffered when the form offers no form
+// action or a value has the wrong shape, and ErrRequired when a required
+// input has no value.
+func (r *Resolver) FormValues(form string, typed map[string]any) (map[string]any, error) {
+	inputs, ok := r.Form(form)
+	if !ok {
+		return nil, ErrNotOffered
+	}
+	out := make(map[string]any, len(inputs))
+	missing := false
+	for _, fi := range inputs {
+		_, pairs, ok := formValue(fi.In, typed)
+		if !ok {
+			return nil, ErrNotOffered
+		}
+		if fi.In.Required && len(pairs) == 0 {
+			missing = true
+		}
+		switch fi.In.Input {
+		case InputBoolean:
+			out[fi.In.Name] = len(pairs) > 0
+		case InputMultichoice:
+			out[fi.In.Name] = append([]string{}, pairs...)
+		default:
+			s := ""
+			if len(pairs) > 0 {
+				s = pairs[0]
+			}
+			out[fi.In.Name] = s
+		}
+	}
+	if missing {
+		return nil, ErrRequired
+	}
+	return out, nil
+}
+
+// NeedsInput returns the path a refused outcome asks the client to open
+// with intent task (spec 7.2): the outcome is refused with exactly one
+// problem, of code needs_input, and its To follows the path rules. ok is
+// false otherwise; the client then shows the refusal as usual.
+func NeedsInput(o *Outcome) (to string, ok bool) {
+	if o == nil || o.Outcome != Refused || len(o.Refused) != 1 || o.Refused[0].Code != CodeNeedsInput {
+		return "", false
+	}
+	if o.To == "" || len(o.To) > MaxPath || !ValidPath(o.To) {
+		return "", false
+	}
+	return o.To, true
+}

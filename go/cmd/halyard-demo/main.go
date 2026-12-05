@@ -131,6 +131,12 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 		return about(), nil
 	case path == "/deck":
 		return p.s.deck(caps), nil
+	case path == "/board/new":
+		return p.s.newTask(), nil
+	case strings.HasPrefix(path, "/task/") && strings.HasSuffix(path, "/owner"):
+		if t := p.s.find(strings.TrimSuffix(strings.TrimPrefix(path, "/task/"), "/owner")); t != nil {
+			return p.s.ownerForm(t), nil
+		}
 	case p.vanish != nil && p.vanished.Load() && strings.HasPrefix(path, "/poster/"):
 		return nil, p.vanish
 	case isShowcase(path):
@@ -172,18 +178,62 @@ func (t *task) block(caps manifest.Caps) halyard.Block {
 
 var taskClasses = map[string]halyard.Class{"task": {Actions: []string{"move", "done", "remove"}, Edit: []string{"owner"}, Drop: []string{"*"}}}
 
+// ownerAction opens the owner form of a task as a task screen.
 func ownerAction() halyard.Action {
-	return halyard.Action{ID: "owner", Label: "Change owner", Kind: halyard.KindSubmit, Optimistic: "set", Touches: []string{"owner"},
-		Scope: halyard.Scope{Level: halyard.LevelField, Field: "owner"},
-		Form:  []halyard.Input{{Name: "value", Label: "Owner", Type: "choice", Required: true, Choices: choices(people)}}}
+	return halyard.Action{ID: "owner", Label: "Change owner", Kind: halyard.KindOpen, To: "/task/{id}/owner",
+		Intent: "task", Prefetch: halyard.PrefetchIntent, Scope: halyard.Scope{Level: halyard.LevelField, Field: "owner"}}
 }
 
-func choices(values []string) []halyard.Choice {
-	out := make([]halyard.Choice, len(values))
+func choices(values []string) []any {
+	out := make([]any, len(values))
 	for i, v := range values {
-		out[i] = halyard.Choice{Value: v, Label: v}
+		out[i] = map[string]any{"value": v, "label": v}
 	}
 	return out
+}
+
+// input is an input block (spec 6.5).
+func input(id, label string, props halyard.Props) halyard.Block {
+	return halyard.Block{ID: id, Type: "halyard.input@1", Label: label, Props: props}
+}
+
+// form is form markup over the blocks from start to end.
+func form(id, label, start, end string) halyard.Markup {
+	return halyard.Markup{ID: id, Kind: "halyard.form@1", Label: label, Start: start, End: end}
+}
+
+// formScope targets form markup id.
+func formScope(id string) halyard.Scope {
+	return halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}
+}
+
+// newTask is the form that adds a task, opened as a task screen.
+func (s *store) newTask() *halyard.Page {
+	p := s.page("/board/new", "New task")
+	p.Blocks = []halyard.Block{
+		input("in:title", "Title", halyard.Props{"name": "title", "required": true, "help": "One line."}),
+		input("in:priority", "Priority", halyard.Props{"name": "priority", "input": "choice", "value": "normal",
+			"choices": choices([]string{"low", "normal", "high"})}),
+		input("in:due", "Due", halyard.Props{"name": "due", "input": "date"}),
+	}
+	p.Markup = []halyard.Markup{form("form:new", "New task", "in:title", "in:due")}
+	p.Actions = []halyard.Action{{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: formScope("form:new")}}
+	return p
+}
+
+// ownerForm asks for a new owner of t. The form carries the task's token,
+// so a change by someone else is refused as stale.
+func (s *store) ownerForm(t *task) *halyard.Page {
+	p := s.page("/task/"+t.id+"/owner", "Owner of "+t.title)
+	p.Subject = t.id
+	p.Blocks = []halyard.Block{input("in:owner", "Owner", halyard.Props{"name": "value", "input": "choice", "required": true,
+		"value": t.owner, "choices": choices(people)})}
+	f := form("form:owner", "Owner", "in:owner", "in:owner")
+	f.V = map[string]string{"owner": fmt.Sprint(t.version)}
+	p.Markup = []halyard.Markup{f}
+	p.Actions = []halyard.Action{{ID: "owner", Label: "Save", Weight: "main", Kind: halyard.KindSubmit, Touches: []string{"owner"},
+		Scope: formScope("form:owner")}}
+	return p
 }
 
 func (s *store) board(caps manifest.Caps) *halyard.Page {
@@ -217,12 +267,8 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 				Target: &halyard.Target{Selector: map[string]string{"kind": "halyard.section@1"}}}},
 		ownerAction(),
 		{ID: "remove", Label: "Delete", Weight: "danger", Confirm: "Delete this task?", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
-		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-			Form: []halyard.Input{
-				{Name: "title", Label: "Title", Type: "text", Required: true},
-				{Name: "priority", Label: "Priority", Type: "choice", Value: "normal", Choices: choices([]string{"low", "normal", "high"})},
-				{Name: "due", Label: "Due", Type: "date"},
-			}},
+		{ID: "new", Label: "Add task", Weight: "main", Kind: halyard.KindOpen, To: "/board/new", Intent: "task",
+			Prefetch: halyard.PrefetchIntent, Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
 	p.Classes = taskClasses
 	return p
@@ -247,6 +293,9 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 		p.Markup = []halyard.Markup{{ID: "notes", Kind: "halyard.section@1", Label: "Notes",
 			Start: p.Blocks[1].ID, End: p.Blocks[len(p.Blocks)-1].ID}}
 	}
+	// The note form is part of the page.
+	p.Blocks = append(p.Blocks, input("in:note", "Note", halyard.Props{"name": "text", "input": "longtext", "required": true}))
+	p.Markup = append(p.Markup, form("form:note", "Add note", "in:note", "in:note"))
 	for _, id := range t.related {
 		if r := s.find(id); r != nil {
 			b := r.block(caps)
@@ -259,8 +308,7 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 		{ID: "done", Label: "Mark done", Weight: "main", Kind: halyard.KindSubmit, Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: t.id}}},
 		ownerAction(),
-		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-			Form: []halyard.Input{{Name: "text", Label: "Note", Type: "longtext", Required: true}}},
+		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Scope: formScope("form:note")},
 		{ID: "delete", Label: "Delete task", Weight: "danger", Confirm: "Delete this task?", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
@@ -283,16 +331,18 @@ func (s *store) deck(caps manifest.Caps) *halyard.Page {
 	}
 	p.Blocks = []halyard.Block{
 		entry("welcome", "Welcome", "Use Next, or the arrow keys."),
-		entry("question", "Question", "Which rope raises a sail? Choose Answer."),
+		entry("question", "Question", "Which rope raises a sail? Type it and choose Answer."),
+		input("in:answer", "Your answer", halyard.Props{"name": "text", "required": true}),
 		entry("result", "Result", result),
 	}
+	answer := form("form:answer", "Answer", "in:answer", "in:answer")
+	answer.Parent = "quiz"
 	p.Markup = []halyard.Markup{
 		{ID: "intro", Kind: "halyard.section@1", Label: "Introduction", Start: "welcome", End: "welcome"},
-		{ID: "quiz", Kind: "halyard.section@1", Label: "Quiz", Start: "question", End: "question"},
+		{ID: "quiz", Kind: "halyard.section@1", Label: "Quiz", Start: "question", End: "in:answer"},
+		answer,
 	}
-	p.Actions = []halyard.Action{{ID: "answer", Label: "Answer", Weight: "main", Kind: halyard.KindSubmit,
-		Scope: halyard.Scope{Level: halyard.LevelPage},
-		Form:  []halyard.Input{{Name: "text", Label: "Your answer", Type: "text", Required: true}}}}
+	p.Actions = []halyard.Action{{ID: "answer", Label: "Answer", Weight: "main", Kind: halyard.KindSubmit, Scope: formScope("form:answer")}}
 	if caps.Has("tasks.deck@1") {
 		p.Lens = "tasks.deck@1"
 	}
@@ -319,8 +369,13 @@ func (p provider) Submit(ctx context.Context, sub *halyard.Submit, caps manifest
 	}
 	p.s.mu.Lock()
 	defer p.s.mu.Unlock()
-	t := p.s.find(sub.Subject)
-	if t == nil && sub.Subject != "" {
+	// A form action's subject is its form; the task is the page's subject.
+	subject := sub.Subject
+	if strings.HasPrefix(subject, "form:") {
+		subject = page.Subject
+	}
+	t := p.s.find(subject)
+	if t == nil && subject != "" {
 		return refused(halyard.Problem{Code: halyard.CodeNotFound, Detail: "The task is gone."}), nil
 	}
 	for _, token := range sub.Preconditions {
@@ -349,6 +404,7 @@ func (p provider) Submit(ctx context.Context, sub *halyard.Submit, caps manifest
 			return refused(halyard.Problem{Code: halyard.CodeInvalid, Detail: "Pick one of the people."}), nil
 		}
 		t.owner = text("value")
+		out.Dismiss = true
 	case "add":
 		if text("title") == "" {
 			return refused(halyard.Problem{Code: halyard.CodeInvalid, Path: "/values/title", Detail: "A task needs a title."}), nil
@@ -358,7 +414,7 @@ func (p provider) Submit(ctx context.Context, sub *halyard.Submit, caps manifest
 			priority = "normal"
 		}
 		n := p.s.add(task{title: text("title"), status: "todo", priority: priority, due: text("due")})
-		out.Focus = n.id
+		out.Focus, out.Dismiss = n.id, true
 	case "answer":
 		if !strings.EqualFold(text("text"), "halyard") {
 			return refused(halyard.Problem{Code: halyard.CodeInvalid, Detail: "Not that one. Look at the name of the protocol."}), nil

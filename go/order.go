@@ -18,7 +18,7 @@ type OwnAnswer struct {
 // the read point of the page the submit was made on (spec 7.3, rule 10), in
 // the order received. For each field, the last stored answer on the same path and
 // subject whose touches hold the field gives the token, if its frame holds
-// the subject block with one. Otherwise the recorded token stays; a
+// the subject block or markup with one. Otherwise the recorded token stays; a
 // precondition is never dropped. A submit without preconditions gives an
 // empty map.
 func RefreshPreconditions(s *Submit, answers []OwnAnswer) map[string]string {
@@ -61,6 +61,10 @@ func refreshSubject(path, subject string, pre map[string]string, answers []OwnAn
 			if t, ok := b.V[field]; ok {
 				out[field] = t
 			}
+		} else if m := FrameMarkup(last.Outcome.Frame, subject); m != nil {
+			if t, ok := m.V[field]; ok {
+				out[field] = t
+			}
 		}
 	}
 	return out
@@ -95,6 +99,42 @@ func FrameBlock(f *Frame, id string) *Block {
 		for _, op := range f.Edit.Ops {
 			if op.Op == "insert" && op.Block != nil {
 				inserted = append(inserted, *op.Block)
+			}
+		}
+		return last(inserted)
+	}
+	return nil
+}
+
+// FrameMarkup returns the markup with id in a frame, as FrameBlock does for
+// blocks: in page.markup, patch.markup, edit.markup or the markup of an
+// insert op. It returns nil when there is none.
+func FrameMarkup(f *Frame, id string) *Markup {
+	if f == nil {
+		return nil
+	}
+	last := func(ms []Markup) *Markup {
+		var found *Markup
+		for i := range ms {
+			if ms[i].ID == id {
+				found = &ms[i]
+			}
+		}
+		return found
+	}
+	switch {
+	case f.Page != nil:
+		return last(f.Page.Markup)
+	case f.Patch != nil:
+		return last(f.Patch.Markup)
+	case f.Edit != nil:
+		if m := last(f.Edit.Markup); m != nil {
+			return m
+		}
+		var inserted []Markup
+		for _, op := range f.Edit.Ops {
+			if op.Op == "insert" && op.Markup != nil {
+				inserted = append(inserted, *op.Markup)
 			}
 		}
 		return last(inserted)

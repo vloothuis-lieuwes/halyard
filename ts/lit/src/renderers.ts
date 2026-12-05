@@ -9,7 +9,6 @@ import {
   type Block,
   type DecodeResult,
   type Kind,
-  type Input,
   type Link,
   type Manifest,
   type Markup,
@@ -23,7 +22,7 @@ import {
   type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
-import { BASELINE_ENTRY, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
+import { BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
 import type { TemplateResult } from "lit";
 import type { OpenMode } from "./context.js";
 import type { FileTransport } from "./files.js";
@@ -34,8 +33,23 @@ export type View = TemplateResult | string | typeof import("lit").nothing;
 /** Decodes the props of one type, as `halyard gen -ts` writes. */
 export type Decode<P> = (props: unknown) => DecodeResult<P>;
 
-/** An opt-in unknown-type control. Render the authoritative text input with the supplied id and data-hy-input index. */
-export type InputRenderer = (input: Input, index: number, id: string, value: string) => TemplateResult;
+/** What an opt-in control for an unknown input type gets (spec 6.5). */
+export interface InputControl {
+  /** The id the control's text input carries, so the label names it. */
+  id: string;
+  /** The input block's label. */
+  label: string;
+  /** The decoded props of the input block. */
+  props: baseline.InputV1;
+  /** The text to show: what the user typed, or the initial value. */
+  value: string;
+}
+
+/**
+ * An opt-in unknown-type control. Render the authoritative text input with
+ * the supplied id; its bubbling `input` events carry what the user typed.
+ */
+export type InputRenderer = (c: InputControl) => TemplateResult;
 
 /** Options of {@link BlockItem.perform}. */
 export interface PerformOptions {
@@ -88,6 +102,8 @@ export interface Host {
   dirty(id: string, on: boolean): void;
   /** The generic view of a block: label, then every declared prop. */
   generic(block: Block): View;
+  /** The view of an input block: label, control, help and message (spec 6.5). */
+  input(block: Block): View;
   /** One field line of block id, with its field actions. */
   field(id: string, f: baseline.Field): View;
   /** The row of a block as the list layout draws it, for lenses. */
@@ -333,7 +349,9 @@ export class Renderers {
 
   constructor(opts: RenderersOptions = {}) {
     this.views.block.set(BASELINE_ENTRY, (b, host) => host.generic(b));
+    this.views.block.set(BASELINE_INPUT, (b, host) => host.input(b));
     this.views.markup.set(BASELINE_SECTION, () => null);
+    this.views.markup.set(BASELINE_FORM, () => null);
     this.views.link.set(BASELINE_RELATED, null);
     if (opts.vocabularies) this.use(...opts.vocabularies);
   }

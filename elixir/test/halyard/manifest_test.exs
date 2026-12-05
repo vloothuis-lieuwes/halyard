@@ -308,7 +308,14 @@ defmodule Halyard.ManifestTest do
     assert Caps.parse_value("h:abc") == {:ok, {:token, "h:abc"}}
     assert Caps.parse_value("h/abc") == {:error, :bad_caps}
     assert Caps.parse_value(String.duplicate("a", 65)) == {:error, :bad_caps}
-    assert Caps.baseline_names() == ["halyard.entry@1", "halyard.related@1", "halyard.section@1"]
+
+    assert Caps.baseline_names() == [
+             "halyard.entry@1",
+             "halyard.form@1",
+             "halyard.input@1",
+             "halyard.related@1",
+             "halyard.section@1"
+           ]
   end
 
   test "decode takes Elixir values and atom keys" do

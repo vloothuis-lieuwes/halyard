@@ -57,8 +57,8 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   (section 4.1). An unknown lens or a failed check draws the list.
 - Layout: the leading regions (or the shell nav) on the left; in the
   middle the screens of the stack, the key hints of page actions that have a key
-  (the toolbar), the filter line (the first query form among the page
-  actions, with the page's current query; `/` opens it), then the page;
+  (the toolbar), the filter line (the first query form of the page,
+  with the page's current query; `/` opens its inputs), then the page;
   the trailing regions on the right.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected block, `a` opens the action menu of the
@@ -66,15 +66,27 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   `backspace` goes back, `r` reloads, `q` quits. An action's `key` hint runs
   it directly on the selection, unless it clashes with one of these.
 - A `drop` gesture's twin is a menu of its targets, by label. A `drag`
-  twin shows its form. A field action without a form asks for `value`,
-  starting from the current value.
-- Forms use one input per row: text, long text, choice and multichoice as
-  a list, boolean as a toggle, date and number as text. Hints are checked
-  before submit. A `pattern` uses Go's RE2 engine, which runs in linear
-  time; a pattern it cannot compile is ignored.
-- A query form (spec 6.5.1) shows its form, then opens `to` with the
-  values as the query, built by `Resolver.Query`. A path over 2048 bytes is
-  not opened; the status line says the input is too long.
+  twin, a field submit and a bulk submit send no values; a server that
+  needs values answers `needs_input` (spec 7.2).
+- Forms are part of the page (spec 6.5). An input block is a row showing
+  its label, value and `help`; `enter` on it opens a box over the form's
+  inputs, focused there. The box shares the page's fields, so what the
+  user typed stays when it closes and across frames, kept per input block
+  id until the form is submitted. Form actions are rows after the form's
+  last block, never in a menu or the toolbar. `enter` in a one-line input
+  runs the form's sole `main` action, else its sole action. An input
+  outside a form that offers actions is read-only. A page with an input
+  block is never drawn by a lens, so no input is hidden.
+- Inputs: text, long text, choice and multichoice as a list, boolean as a
+  toggle, date and number as text. Hints are checked before submit. A
+  `pattern` uses Go's RE2 engine, which runs in linear time; a pattern it
+  cannot compile is ignored. A `file` input uploads only the path the user
+  typed, never a value from the server.
+- A query form (spec 6.5.1) opens `to` with the form's values as the
+  query, built by `Resolver.Query`. A path over 2048 bytes is not opened;
+  the status line says the input is too long.
+- A refusal with one `needs_input` problem and a valid `to` opens `to` as
+  a screen when the submit's screen is still current, and shows no error.
 - Errors show the server's problem `detail` or its status and code. Other
   errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject
@@ -176,8 +188,8 @@ where the token goes. The network is untrusted.
 
 | Threat | Mitigation |
 |---|---|
-| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is cleaned before it is drawn: C0 and C1 control characters (including `ESC`, U+0085 and `DEL`) become U+FFFD, tabs and the separators U+2028 and U+2029 become spaces, and bidi overrides, embeddings and isolates are removed. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Forms clean their labels, choices and starting values where they draw them. Generated and custom renderers get cleaned props; the documentation says they must not print server text they get another way. A test drives the page, the page menu, a form, a refusal, the field editor and a gone page with text holding OSC 52, CSI, C1 CSI, BEL, a bidi override and U+2028, and checks that none reaches the screen. |
-| Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; tests cover the field editor and an action form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
+| Server text writes escape sequences to the terminal: moves the cursor, changes the title, writes the clipboard (OSC 52), hides text, or makes a hyperlink. | Every server string is cleaned before it is drawn: C0 and C1 control characters (including `ESC`, U+0085 and `DEL`) become U+FFFD, tabs and the separators U+2028 and U+2029 become spaces, and bidi overrides, embeddings and isolates are removed. An empty label is filled with the cleaned id it falls back to. A key hint that is not a short name of printable ASCII is dropped. Forms clean their labels, choices and starting values where they draw them. Generated and custom renderers get cleaned props; the documentation says they must not print server text they get another way. A test drives the page, a form's inputs and box, a refusal, a field action and a gone page with text holding OSC 52, CSI, C1 CSI, BEL, a bidi override and U+2028, and checks that none reaches the screen. |
+| Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; a test covers a form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Only the preview of a `longtext` input with `format: markdown` is read as Markdown (spec 6.5.2). |
 | A Markdown preview writes escape sequences, hyperlinks or images to the terminal, or runs raw HTML. | The text is cleaned (row above) before glamour sees it. glamour shows raw HTML as text with its tags removed and images as their alt text and address; no image protocol is enabled. Its output is filtered to keep only SGR colour and style sequences, so OSC 8 hyperlinks and every other sequence are removed. Character references such as `&#x9b;` decode after cleaning, so the output gets the same character rules. A test renders Markdown holding character references to C1, ESC, U+2028, U+0085 and a bidi override, OSC 52, CSI, C1 CSI, BEL, a bidi override, a script tag, a link and an image, and checks that only SGR reaches the output. |
 | Large or deeply nested Markdown stalls the app. | Render time grows with nesting depth. The preview renders at most 16 KiB and 200 lines, cuts each line's nesting prefix to 16 bytes, shows at most 10 lines, and is cached until the text or width changes. A test renders 1 MiB of nested brackets, emphasis, quotes, lists and indentation and checks time, lines and size. Residual: the cut nesting can change how deeply nested text looks. |

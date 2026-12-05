@@ -1,3 +1,4 @@
+import type { InputV1 } from "./baseline.gen.js";
 import type { Action } from "./types.js";
 
 /** The longest path in bytes a client opens or a server accepts (spec 6.5.1, 11). */
@@ -21,10 +22,10 @@ export type QueryResult =
   | { ok: true; path: string }
   | { ok: false; reason: "not_offered" | "required" | "too_long" };
 
-/** Reports whether a is a query form: kind `open` with `to` and a form (spec 6.5.1). */
-export function isQueryForm(a: Action): boolean {
-  return a.kind === "open" && !!a.to && (a.form?.length ?? 0) > 0;
-}
+/** The result of {@link Resolver.formValues}. */
+export type FormValuesResult =
+  | { ok: true; values: Record<string, unknown> }
+  | { ok: false; reason: "not_offered" | "required" };
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
@@ -51,19 +52,25 @@ export function queryValues(type: string, v: unknown): string[] | null {
 }
 
 /**
- * Checks the parts of a query form that do not depend on the user's
- * values: no gesture, no `#` in the filled `to`, unique non-empty names and
- * initial values of the right shape.
+ * Returns the initial value of an input from its props (spec 6.5.1):
+ * `values` for `multichoice`, `value == "true"` for `boolean`, and `value`
+ * for any other type.
  */
-export function queryOK(a: Action, filled: string): boolean {
-  if (a.scope.level === "gesture" || filled.includes("#")) return false;
-  const seen = new Set<string>();
-  for (const input of a.form ?? []) {
-    if (!input.name || seen.has(input.name)) return false;
-    seen.add(input.name);
-    if (queryValues(input.type, input.value) === null) return false;
-  }
-  return true;
+export function initialValue(i: InputV1): unknown {
+  if (i.input === "multichoice") return i.values;
+  if (i.input === "boolean") return i.value === "true";
+  return i.value;
+}
+
+/**
+ * Returns the value a submit sends for an input of type that gives the
+ * pairs vs (spec 6.5): a boolean for `boolean`, a list for `multichoice`
+ * and a string for any other type.
+ */
+export function submitValue(type: string, vs: readonly string[]): unknown {
+  if (type === "boolean") return vs.length > 0;
+  if (type === "multichoice") return [...vs];
+  return vs[0] ?? "";
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });

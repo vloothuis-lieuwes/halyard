@@ -52,11 +52,12 @@ check (`halyard diff`). The Go tool covers both.
 | Module | Contents | Go counterpart |
 |---|---|---|
 | `Halyard` | The version and the core functions, delegated to the modules below. `decode/2` and `encode!/1`. | package `halyard` |
-| `Halyard.Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Input`, `Choice`, `Class`, `Problem`, `Submit`, `Outcome`, `Frame`, `Patch`, `Shell`, `NavItem`, `Decoration` | Wire structs. Each has `from_map/1` and `to_map/1` and implements `JSON.Encoder`. | `types.go` |
+| `Halyard.Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Class`, `Problem`, `Submit`, `Outcome` (with `needs_input/2`, spec 7.2), `Frame`, `Patch`, `Shell`, `NavItem`, `Decoration` | Wire structs. Each has `from_map/1` and `to_map/1` and implements `JSON.Encoder`. | `types.go` |
 | `Halyard.Wire` | The shared field codec behind the structs. Internal. | `encoding/json` tags |
 | `Halyard.Tree` | `build/1`, `validate/1`, `flatten/1`, `find/2`. `Halyard.Tree.Node`. `Halyard.InvalidPage`. | `tree.go` |
-| `Halyard.Resolver` | `new/1`, `page_actions/1`, `markup_actions/2`, `block_actions/2`, `field_actions/3`, `drop_targets/3`, `drop_action/3`, `fill/4`, `query/5`, `preconditions/3`, `escape/1`. | `actions.go` |
-| `Halyard.Query` | `query_form?/1`, `values/2`, `parse/1` (also `Halyard.parse_query/1`), `max_path/0`. | `query.go` |
+| `Halyard.Resolver` | `new/1`, `page_actions/1`, `markup_actions/2`, `block_actions/2`, `field_actions/3`, `drop_targets/3`, `drop_action/3`, `fill/4`, `query/5` (subject: the form id), `form?/1`, `form_inputs/2`, `form_fields/2`, `form_action?/2`, `preconditions/3`, `escape/1`. | `actions.go` |
+| `Halyard.Form` | Input blocks and form markup (spec 6.5): `input?/1`, `decode/1`, `initial/1`. | `forms.go` |
+| `Halyard.Query` | `values/2`, `parse/1` (also `Halyard.parse_query/1`), `max_path/0`. | `query.go` |
 | `Halyard.Frames` | `apply_frame/2`, `diff/2`. | `frame.go` |
 | `Halyard.Optimistic` | `move/3`, `set/5`, `optimistic/3`, `display/3`. | `frame.go` |
 | `Halyard.Order` | `refresh_preconditions/2`, `frame_block/2`. | `order.go` |

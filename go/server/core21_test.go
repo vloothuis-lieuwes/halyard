@@ -29,11 +29,13 @@ func (sideProvider) Shell(context.Context) (*halyard.Shell, error) {
 func (sideProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
 	block := halyard.Scope{Level: halyard.LevelBlock}
 	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Regions: []halyard.Region{{ID: "nav", Type: "x.panel@1", Path: "/s/x/_side"}},
-		Blocks:  []halyard.Block{{ID: "A", Type: "halyard.entry@1", Class: "c"}},
-		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach"}}},
+		Blocks: []halyard.Block{{ID: "A", Type: "halyard.entry@1", Class: "c"},
+			{ID: "in:f", Type: "halyard.input@1", Label: "File", Props: halyard.Props{"name": "f", "input": halyard.InputFile}}},
+		Markup:  []halyard.Markup{{ID: "f:attach", Kind: "halyard.form@1", Label: "Attach", Start: "in:f", End: "in:f"}},
+		Classes: map[string]halyard.Class{"c": {Actions: []string{"close"}}},
 		Actions: []halyard.Action{
 			{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true},
-			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: block, Form: []halyard.Input{{Name: "f", Label: "File", Type: halyard.InputFile}}},
+			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f:attach"}}},
 		}}, nil
 }
 

@@ -211,7 +211,7 @@ func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
 	if view, ok := r.markup[m.Kind]; ok {
 		return view(MarkupItem{Markup: m, Width: width, Depth: depth})
 	}
-	if m.Kind == baseline.TypeSectionV1 {
+	if m.Kind == baseline.TypeSectionV1 || m.Kind == baseline.TypeFormV1 {
 		return Styles.Section.Render(m.Name())
 	}
 	r.log.Warn("unsupported markup", "kind", Line(m.Kind))

@@ -54,11 +54,11 @@ defmodule Halyard.Server do
 
   @doc """
   Compares the submit's preconditions with the version tokens (`v`) of the
-  subject block on the page as the server now builds it (spec 7.1, rule 3).
-  It returns `:ok` when they match. Otherwise it returns one `stale`
-  problem per mismatch, in field order; a field that no longer has a token
-  counts as changed. Preconditions on a subject that is not a block give
-  one `invalid` problem.
+  subject block or form on the page as the server now builds it (spec
+  7.1, rule 3; 6.5). It returns `:ok` when they match. Otherwise it
+  returns one `stale` problem per mismatch, in field order; a field that
+  no longer has a token counts as changed. Preconditions on a subject that
+  is neither a block nor a form give one `invalid` problem.
 
   This is a first line of defence, not a lock. Another write can land
   between this check and the data source's write, so the data source
@@ -77,17 +77,18 @@ defmodule Halyard.Server do
   defp check_subject(_p, _subject, pre) when pre == nil or map_size(pre) == 0, do: []
 
   defp check_subject(p, subject, pre) do
-    case Enum.find(p.blocks, &(&1.id == subject)) do
+    case Enum.find(p.blocks, &(&1.id == subject)) ||
+           Enum.find(p.markup, &(&1.id == subject and Resolver.form?(&1))) do
       nil ->
         [
           %Problem{
             code: "invalid",
             subject: subject,
-            detail: "Preconditions need a block subject."
+            detail: "Preconditions need a block or form subject."
           }
         ]
 
-      %Block{v: v} ->
+      %{v: v} ->
         pre
         |> Map.keys()
         |> Enum.sort()
@@ -211,9 +212,10 @@ defmodule Halyard.Server do
   problem, for logs only: an invalid page, a type outside the caps and the
   baseline, a type not in the catalog, an undeclared prop, and any decoding
   problem. Decorations are checked the same way, and also fail when they
-  do not apply to their item. A query form on a gesture, or one whose input
-  name is already a query key in its `to`, is reported too (spec 6.5.1),
-  as are bad region entries and region props (10.2.1).
+  do not apply to their item. A form with a form action that offers none,
+  a bad relation source, a file input without `upload@1` and a bad query
+  form are reported too (spec 6.5), as are bad region entries and region
+  props (10.2.1).
 
   Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
   missing or unknown kind, a vocabulary kind outside the caps or the
@@ -244,7 +246,8 @@ defmodule Halyard.Server do
       markup(cat, caps, p.markup) ++
       links ++
       regions(cat, caps, p.regions) ++
-      Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ query_form(&1) ++ inputs(&1)))
+      Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ many(&1))) ++
+      forms(caps, p)
   end
 
   # Bad region entries and region types and props (spec 10.2.1).
@@ -253,22 +256,100 @@ defmodule Halyard.Server do
       Enum.flat_map(rs || [], &item(cat, caps, :region, "region " <> &1.id, &1.type, &1.props))
   end
 
-  # A bulk flag on an action that cannot be a bulk action (spec 6.8) and a
-  # relation input whose source a client ignores (spec 6.5.2).
-  defp inputs(%Action{} = a) do
-    at = "action " <> a.id <> ": "
+  # A bulk flag on an action that cannot be a bulk action (spec 6.8).
+  defp many(%Action{} = a) do
+    if a.many and not Halyard.Bulk.bulk?(a),
+      do: ["action " <> a.id <> ": many on an action that is not a block-level submit"],
+      else: []
+  end
 
-    many =
-      if a.many and not Halyard.Bulk.bulk?(a),
-        do: [at <> "many on an action that is not a block-level submit"],
-        else: []
+  # Forms and input blocks (spec 6.5): a form that offers no form action,
+  # a relation input whose source a client ignores (6.5.2), a file input
+  # without upload@1, and query forms whose `to` holds `#` or reuses an
+  # input name as a query key, or that hold a file input (6.5.1).
+  defp forms(caps, %Page{} = p) do
+    case Resolver.new(p) do
+      {:ok, r} ->
+        inputs = Enum.flat_map(p.blocks, &input_block(caps, &1))
 
-    relations =
-      for %{type: "relation"} = i <- a.form,
-          msg <- relation(i.source),
-          do: at <> "input " <> q(i.name) <> msg
+        forms =
+          for m <- p.markup, Resolver.form?(m), msg <- form(r, p, m), do: msg
 
-    many ++ relations
+        inputs ++ forms
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp input_block(caps, %Block{} = b) do
+    case Halyard.Form.input?(b) && Halyard.Form.decode(b) do
+      {:ok, i} ->
+        at = "block " <> b.id <> ": "
+        rel = if i.input == "relation", do: Enum.map(relation(i.source), &(at <> &1)), else: []
+
+        file =
+          if i.input == "file" and not Caps.has?(caps, Halyard.Upload.cap()),
+            do: [at <> "a file input without " <> Halyard.Upload.cap()],
+            else: []
+
+        preset =
+          if i.input == "file" and (i.value != "" or i.readonly),
+            do: [at <> "a file input with a value or readonly (6.5.2)"],
+            else: []
+
+        rel ++ file ++ preset
+
+      _ ->
+        []
+    end
+  end
+
+  defp form(r, p, m) do
+    at = "markup " <> m.id <> ": "
+    acts = Enum.filter(p.actions, &(Resolver.form_action?(&1, m) and &1.scope.target == m.id))
+
+    cond do
+      acts == [] ->
+        []
+
+      Resolver.form_fields(r, m.id) == :error ->
+        [at <> "a form that offers no form action" <> why(r, m)]
+
+      true ->
+        {:ok, fields} = Resolver.form_fields(r, m.id)
+        names = for {_, i} <- fields, do: i.name
+        file = Enum.any?(fields, fn {_, i} -> i.input == "file" end)
+
+        for %Action{kind: "open"} = a <- acts, msg <- query_form(a, names, file) do
+          "action " <> a.id <> ": " <> msg
+        end
+    end
+  end
+
+  defp why(r, m) do
+    cond do
+      Halyard.Markup.layout?(m) ->
+        " (no label)"
+
+      Resolver.form_inputs(r, m.id) |> Enum.any?(&(Halyard.Form.decode(&1) == :error)) ->
+        " (an input whose props do not decode)"
+
+      true ->
+        " (a nested form, or an empty or repeated input name)"
+    end
+  end
+
+  defp query_form(a, names, file) do
+    hash = if String.contains?(a.to, "#"), do: ["a query form with # in to"], else: []
+    file = if file, do: ["a query form with a file input"], else: []
+
+    keys =
+      for {key, _} <- Halyard.Query.parse(a.to), key in names do
+        "input #{q(key)} is already a query key in to"
+      end
+
+    hash ++ file ++ keys
   end
 
   defp relation(source) do
@@ -298,14 +379,12 @@ defmodule Halyard.Server do
   # The members each kind takes besides the shared ones (spec 6.1). A
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
-    "open" => [:to, :form, :submit_label, :intent, :region, :prefetch],
-    "submit" => [:form, :submit_label, :confirm, :touches, :optimistic, :order, :many],
+    "open" => [:to, :intent, :region, :prefetch],
+    "submit" => [:confirm, :touches, :optimistic, :order, :many],
     "dismiss" => [:until, :to, :intent]
   }
   @kind_only [
     :to,
-    :form,
-    :submit_label,
     :confirm,
     :touches,
     :optimistic,
@@ -318,8 +397,6 @@ defmodule Halyard.Server do
   ]
   @member_names %{
     to: "to",
-    form: "form",
-    submit_label: "submitLabel",
     confirm: "confirm",
     touches: "touches",
     optimistic: "optimistic",
@@ -364,47 +441,6 @@ defmodule Halyard.Server do
   defp wrong_members(at, a, keys) do
     for key <- keys, Map.fetch!(a, key) not in ["", [], nil, false] do
       "#{at}: member #{q(@member_names[key])} does not belong to kind #{q(a.kind)}"
-    end
-  end
-
-  defp query_form(%Action{} = a) do
-    cond do
-      not Halyard.Query.query_form?(a) ->
-        []
-
-      a.scope.level == "gesture" ->
-        ["action #{a.id}: a query form on a gesture"]
-
-      true ->
-        at = "action #{a.id}: "
-        hash = if String.contains?(a.to, "#"), do: [at <> "a query form with # in to"], else: []
-
-        {inputs, _} =
-          Enum.flat_map_reduce(a.form, MapSet.new(), fn input, seen ->
-            name =
-              cond do
-                input.name == "" -> [at <> "an input without a name"]
-                input.name in seen -> [at <> "input #{q(input.name)} is used twice"]
-                true -> []
-              end
-
-            shape =
-              if Halyard.Query.values(input.type, input.value) == :error,
-                do: [
-                  at <>
-                    "input #{q(input.name)} has a value of the wrong shape for #{q(input.type)}"
-                ],
-                else: []
-
-            {name ++ shape, MapSet.put(seen, input.name)}
-          end)
-
-        keys =
-          for {key, _} <- Halyard.Query.parse(a.to), input <- a.form, input.name == key do
-            at <> "input #{q(input.name)} is already a query key in to"
-          end
-
-        hash ++ inputs ++ keys
     end
   end
 

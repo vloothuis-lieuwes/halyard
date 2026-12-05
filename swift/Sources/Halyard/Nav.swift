@@ -30,9 +30,20 @@ public struct Nav: Codable, Equatable, Sendable {
     }
 }
 
-/// The navigation of an outcome. A refused outcome has none (spec 7.2).
+/// The navigation of an outcome. A refused outcome has none (spec 7.2);
+/// see `needsInput` for its one exception.
 public func outcomeNav(_ o: Outcome) -> Nav {
     o.outcome == "stored" ? Nav(to: o.to, intent: o.intent, dismiss: o.dismiss, until: o.until) : Nav()
+}
+
+/// The path a refused outcome asks the client to open as a task (spec 7.2):
+/// exactly one problem of code `needs_input` and a `to` the client may
+/// follow. Nil otherwise; the refusal then shows as usual.
+public func needsInput(_ o: Outcome) -> String? {
+    guard o.outcome == "refused", let problems = o.refused, problems.count == 1, problems[0].code == "needs_input",
+        let to = o.to, validPath(to)
+    else { return nil }
+    return to
 }
 
 /// Whether a client may follow path p: it starts with `/`, not with `//` or

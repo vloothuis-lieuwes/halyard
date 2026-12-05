@@ -5,7 +5,7 @@ import type { PropTypes } from "./manifest.js";
 import { QueuedSubmit, SubmitDropped, type SessionClient, type SubmitQueue, type SubmitResult } from "./queue.js";
 import { Resolver } from "./resolver.js";
 import type { Action, Frame, Outcome, Page, Problem, Screen, Submit } from "./types.js";
-import { stackToSend } from "./nav.js";
+import { needsInput, stackToSend } from "./nav.js";
 import { noticeOf } from "./notice.js";
 
 export type { SessionClient } from "./queue.js";
@@ -460,7 +460,8 @@ export class PageSession {
     const refused = problemList(out.refused);
     if (out.outcome === "stored") {
       if (warnings.length) this.warningsBy.set(subject, warnings);
-    } else if (refused.length) {
+    } else if (refused.length && needsInput(out) === null) {
+      // A refusal that asks for input is not shown as an error (spec 7.2).
       this.problemsBy.set(subject, refused);
     }
     let frame = out.frame;

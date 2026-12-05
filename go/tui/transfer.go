@@ -199,8 +199,8 @@ func (m *model) save(path, name string) tea.Cmd {
 	if home, err := os.UserHomeDir(); err == nil {
 		dir = filepath.Join(home, "Downloads")
 	}
-	in := halyard.Input{Name: "dst", Label: "Save as", Type: "text", Required: true, Value: filepath.Join(dir, safeName(name))}
-	f := newForm("Download", []halyard.Input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
+	in := input{Name: "dst", Label: "Save as", Type: "text", Required: true, Value: filepath.Join(dir, safeName(name))}
+	f := newForm("Download", []input{in}, m.width, func(m *model, values map[string]any) tea.Cmd {
 		dst, _ := values["dst"].(string)
 		dst = expand(dst)
 		m.setInfo("Downloading…")

@@ -67,14 +67,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -201,14 +194,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -335,14 +321,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -472,14 +451,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -612,14 +584,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -748,14 +713,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -886,14 +844,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1024,14 +975,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1161,14 +1105,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1299,14 +1236,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1436,14 +1366,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1573,14 +1496,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1710,14 +1626,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1847,14 +1756,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -1985,14 +1887,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -2122,14 +2017,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -2259,14 +2147,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -2396,14 +2277,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -2534,14 +2408,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -2673,14 +2540,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -6850,14 +6710,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -6984,14 +6837,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "tag",
-                "label": "Tag",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "peek",
@@ -7317,14 +7163,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -7538,14 +7377,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -7760,14 +7592,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -7981,14 +7806,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -8202,14 +8020,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -8424,14 +8235,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -8645,14 +8449,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -8863,14 +8660,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -9091,14 +8881,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -9315,14 +9098,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -9537,14 +9313,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -9756,14 +9525,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",

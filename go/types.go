@@ -59,13 +59,16 @@ type Markup struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label,omitempty"`
 	// Match pairs the markup with the same thing on another page (spec 4.5).
-	Match  any          `json:"match,omitempty"`
-	Parent string       `json:"parent,omitempty"`
-	Start  string       `json:"start,omitempty"`
-	End    string       `json:"end,omitempty"`
-	At     string       `json:"at,omitempty"`
-	Props  Props        `json:"props,omitempty"`
-	Decor  []Decoration `json:"decor,omitempty"`
+	Match  any    `json:"match,omitempty"`
+	Parent string `json:"parent,omitempty"`
+	Start  string `json:"start,omitempty"`
+	End    string `json:"end,omitempty"`
+	At     string `json:"at,omitempty"`
+	Props  Props  `json:"props,omitempty"`
+	// V holds a version token per field, for preconditions. Used by forms
+	// (spec 4, 6.5).
+	V     map[string]string `json:"v,omitempty"`
+	Decor []Decoration      `json:"decor,omitempty"`
 }
 
 // Decoration is a presentation effect on a block or markup (spec 20). A
@@ -111,15 +114,13 @@ func (l *Link) Name() string {
 // the members after Key belong to kinds, and a reader ignores those that do
 // not belong to the action's kind.
 type Action struct {
-	ID          string  `json:"id"`
-	Kind        string  `json:"kind"`
-	Label       string  `json:"label"`
-	Help        string  `json:"help,omitempty"`
-	Weight      string  `json:"weight,omitempty"`
-	Scope       Scope   `json:"scope"`
-	Key         string  `json:"key,omitempty"`
-	Form        []Input `json:"form,omitempty"`
-	SubmitLabel string  `json:"submitLabel,omitempty"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Help   string `json:"help,omitempty"`
+	Weight string `json:"weight,omitempty"`
+	Scope  Scope  `json:"scope"`
+	Key    string `json:"key,omitempty"`
 	// Confirm is a question asked before the submit is sent (spec 6.1.5). Kind submit.
 	Confirm    string   `json:"confirm,omitempty"`
 	Touches    []string `json:"touches,omitempty"`
@@ -195,42 +196,6 @@ func (t *Target) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Input is one form input.
-type Input struct {
-	Name     string   `json:"name"`
-	Label    string   `json:"label"`
-	Type     string   `json:"type"`
-	Required bool     `json:"required,omitempty"`
-	Value    any      `json:"value,omitempty"`
-	Choices  []Choice `json:"choices,omitempty"`
-	// Hints (spec 6.5). Advisory only: the server checks every value itself.
-	Min       *float64 `json:"min,omitempty"`
-	Max       *float64 `json:"max,omitempty"`
-	Step      *float64 `json:"step,omitempty"`
-	MinLength int      `json:"minLength,omitempty"`
-	MaxLength int      `json:"maxLength,omitempty"`
-	Pattern   string   `json:"pattern,omitempty"`
-	// Source is the page a relation input lists its choices from (spec
-	// 6.5.2).
-	Source string `json:"source,omitempty"`
-	// Format is the kind of text of a longtext input, such as
-	// FormatMarkdown (spec 6.5.2).
-	Format string `json:"format,omitempty"`
-}
-
-// Input types and formats added in core 2.1 (spec 6.5.2).
-const (
-	InputRelation  = "relation"
-	InputFile      = "file"
-	FormatMarkdown = "markdown"
-)
-
-// Choice is one option of a choice input.
-type Choice struct {
-	Value string `json:"value"`
-	Label string `json:"label"`
-}
-
 // Class is a shared set of capabilities.
 type Class struct {
 	Actions []string `json:"actions,omitempty"`
@@ -260,6 +225,9 @@ const (
 	// CodeCapsUnknown answers a caps token the server does not know (spec
 	// 18.2.2). The client posts its caps and retries.
 	CodeCapsUnknown = "caps-unknown"
+	// CodeNeedsInput refuses a submit that needs more from the user; the
+	// outcome's To opens a page that asks for it (spec 7.2).
+	CodeNeedsInput = "needs_input"
 )
 
 // Submit is a request to perform an action.

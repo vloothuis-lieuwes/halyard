@@ -1,0 +1,39 @@
+package halyard
+
+import "testing"
+
+// A file input sends only what the user picked: never a server value,
+// readonly or not (spec 6.5.2).
+func TestFormValuesFileIgnoresServerValue(t *testing.T) {
+	p := &Page{Halyard: Version, Path: "/u", Position: "1", Blocks: []Block{
+		{ID: "f", Type: "halyard.input@1", Props: Props{"name": "f", "input": "file", "value": "/etc/passwd", "readonly": true}},
+	}, Markup: []Markup{{ID: "form", Kind: "halyard.form@1", Label: "Up", Start: "f", End: "f"}}}
+	r, err := NewResolver(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.FormValues("form", nil)
+	if err != nil || v["f"] != "" {
+		t.Fatalf("no pick: %v %v", v, err)
+	}
+	if v, _ := r.FormValues("form", map[string]any{"f": "up1"}); v["f"] != "up1" {
+		t.Fatalf("pick: %v", v)
+	}
+}
+
+func TestNeedsInput(t *testing.T) {
+	ask := &Outcome{Outcome: Refused, To: "/t/1/why", Refused: []Problem{{Code: CodeNeedsInput}}}
+	if to, ok := NeedsInput(ask); !ok || to != "/t/1/why" {
+		t.Fatal("needs_input not read")
+	}
+	for _, o := range []*Outcome{
+		{Outcome: Refused, To: "//evil", Refused: []Problem{{Code: CodeNeedsInput}}},
+		{Outcome: Refused, Refused: []Problem{{Code: CodeNeedsInput}}},
+		{Outcome: Refused, To: "/x", Refused: []Problem{{Code: CodeNeedsInput}, {Code: CodeInvalid}}},
+		{Outcome: Stored, To: "/x", Refused: []Problem{{Code: CodeNeedsInput}}},
+	} {
+		if _, ok := NeedsInput(o); ok {
+			t.Errorf("%+v read as needs_input", o)
+		}
+	}
+}

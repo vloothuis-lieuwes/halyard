@@ -283,11 +283,11 @@ func (panicLens) Select(string) bool              { return false }
 
 func TestRelationSourceMustBeAServerPath(t *testing.T) {
 	for _, src := range []string{"", "//evil.example/x", "/\\evil.example", "x", "/a#b", "/a\x01", "/" + strings.Repeat("a", halyard.MaxPath)} {
-		if got := knownType(halyard.Input{Type: "relation", Source: src}); got != "text" {
+		if got := knownType(input{Type: "relation", Source: src}); got != "text" {
 			t.Errorf("source %q: %s", src, got)
 		}
 	}
-	if got := knownType(halyard.Input{Type: "relation", Source: "/_choices/p"}); got != "relation" {
+	if got := knownType(input{Type: "relation", Source: "/_choices/p"}); got != "relation" {
 		t.Errorf("good source: %s", got)
 	}
 }
@@ -502,16 +502,17 @@ func TestRegionOutcomes(t *testing.T) {
 }
 
 func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-		Form: []halyard.Input{{Name: "t", Label: "Text", Type: "text"}}}}
+	p := page("/p", "P", entry("a", "Alpha"), inputBlock("t", "Text", halyard.Props{"name": "t"}))
+	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "t", End: "t"}}
+	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": page("/s1", "Bugs page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
 	h := newMulti(t, s, regionRenderers())
 	h.until("Board")
-	h.key("p")
-	h.until("Note")
+	h.until("Text")
+	h.key("j") // the form
+	h.key("j") // its input
 	h.key("enter")
 	h.until("ctrl+s")
 	h.key("x")
@@ -607,18 +608,18 @@ func TestBulkKeysCountsAndDrop(t *testing.T) {
 }
 
 func TestRelationInput(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-		Form: []halyard.Input{{Name: "to", Label: "Project", Type: "relation", Source: "/_choices/project"}}}}
+	p := page("/p", "P", entry("a", "Alpha"), inputBlock("to", "Project", halyard.Props{"name": "to", "input": "relation", "source": "/_choices/project"}))
+	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Link", Start: "to", End: "to"}}
+	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p,
 		"/_choices/project": page("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
-	h.until("Alpha")
-	h.key("p")
-	h.until("Link")
-	h.key("enter")
 	h.until("Project")
+	h.key("j")
+	h.key("j")
+	h.key("enter")
+	h.until("ctrl+s")
 	h.key("g")
 	h.until("Gemini")
 	h.key("down")
@@ -642,17 +643,17 @@ func TestFileInputUploads(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "a.txt")
 	os.WriteFile(path, []byte("hello"), 0o600)
-	p := page("/p", "P", entry("a", "Alpha"))
-	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-		Form: []halyard.Input{{Name: "f", Label: "File", Type: "file", Required: true}}}}
+	p := page("/p", "P", entry("a", "Alpha"), inputBlock("f", "File", halyard.Props{"name": "f", "input": "file", "required": true}))
+	p.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Attach", Start: "f", End: "f"}}
+	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: formScope("form")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
-	h.until("Alpha")
-	h.key("p")
-	h.until("Attach")
-	h.key("enter")
 	h.until("File *")
+	h.key("j")
+	h.key("j")
+	h.key("enter")
+	h.until("ctrl+s")
 	for _, r := range path {
 		h.key(string(r))
 	}

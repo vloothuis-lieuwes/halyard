@@ -199,7 +199,7 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(filename(fromDisposition: nil) == nil)
 }
 
-@Test func decodesRegionsAndCoreTwoOneInputs() throws {
+@Test func decodesRegionsAndCoreTwoOne() throws {
     let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","regions":[{"id":"nav","type":"halyard-ui.sidebar@1","path":"/s/x/_side"},{"id":7}],"blocks":[],"#
         + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true,"#
         + #""form":[{"name":"p","label":"P","type":"relation","source":"/pick"},{"name":"b","label":"B","type":"longtext","format":"markdown"}]}]}"#
@@ -207,8 +207,6 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(p.regions?.first == Region(id: "nav", type: "halyard-ui.sidebar@1", path: "/s/x/_side"))
     #expect(regionsOf(p, nil).count == 1)
     #expect(p.actions?.first?.many == true)
-    #expect(p.actions?.first?.form?.first?.source == "/pick")
-    #expect(p.actions?.first?.form?.last?.format == "markdown")
     let shell = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","regions":[]}"#.utf8))
     #expect(shell.regions == [])
     #expect(String(decoding: try JSONEncoder().encode(shell), as: UTF8.self).contains(#""regions":[]"#))

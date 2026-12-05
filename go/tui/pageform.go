@@ -1,0 +1,290 @@
+package tui
+
+import (
+	"errors"
+	"reflect"
+
+	tea "charm.land/bubbletea/v2"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
+)
+
+// syncFields builds the fields of the page's input blocks (spec 6.5) from
+// the page as sent. A field the user changed is kept across frames, as is
+// every field while a box of this page is open, so what the user typed is
+// never overwritten. An input block outside a form that offers actions is
+// read-only.
+func (m *model) syncFields(pv *pageView) {
+	old := pv.fields
+	keepAll := m.form != nil && m.form.page == pv
+	pv.fields, pv.inputForm, pv.hasInputs = map[string]*field{}, map[string]string{}, false
+	for i := range pv.snap.Page.Markup {
+		id := pv.snap.Page.Markup[i].ID
+		if inputs, ok := pv.raw.Form(id); ok {
+			for _, fi := range inputs {
+				pv.inputForm[fi.Block.ID] = id
+			}
+		}
+	}
+	for i := range pv.snap.Page.Blocks {
+		b := &pv.snap.Page.Blocks[i]
+		if b.Type != baseline.TypeInputV1 {
+			continue
+		}
+		pv.hasInputs = true
+		props, _, ok := baseline.DecodeInputV1(b.Props)
+		if !ok {
+			continue
+		}
+		in := inputOf(b.Name(), props)
+		if pv.inputForm[b.ID] == "" && in.Type != "file" {
+			in.Readonly = true
+		}
+		if fd := old[b.ID]; fd != nil && (keepAll || fd.dirty() || sameInput(fd.in, in)) {
+			pv.fields[b.ID] = fd
+			continue
+		}
+		pv.fields[b.ID] = newField(in, m.width)
+	}
+}
+
+// resetForm drops what the user typed in the inputs of form, after the
+// form was submitted (spec 6.5).
+func (m *model) resetForm(pv *pageView, form string) {
+	for id, f := range pv.inputForm {
+		if f == form {
+			delete(pv.fields, id)
+		}
+	}
+	if pv.raw != nil {
+		m.syncFields(pv)
+	}
+	pv.drawn = map[drawKey][]string{}
+}
+
+// formFields returns the fields of form's inputs, in block order.
+func (pv *pageView) formFields(form string) []*field {
+	inputs, _ := pv.raw.Form(form)
+	var out []*field
+	for _, fi := range inputs {
+		if fd := pv.fields[fi.Block.ID]; fd != nil {
+			out = append(out, fd)
+		}
+	}
+	return out
+}
+
+// formActions returns the offered form actions of form, in action order.
+func (pv *pageView) formActions(form string) []*halyard.Action {
+	var out []*halyard.Action
+	for _, a := range pv.res.MarkupActions(form) {
+		if pv.res.IsFormAction(a, form) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// enterAction is the action Enter in a one-line input runs: the form's
+// sole action of weight main, else its sole action (spec 6.5).
+func (pv *pageView) enterAction(form string) *halyard.Action {
+	acts := pv.formActions(form)
+	var main []*halyard.Action
+	for _, a := range acts {
+		if a.Weight == "main" {
+			main = append(main, a)
+		}
+	}
+	switch {
+	case len(main) == 1:
+		return main[0]
+	case len(acts) == 1:
+		return acts[0]
+	}
+	return nil
+}
+
+// editInput opens a box over the form of input block id, at that input.
+func (m *model) editInput(pv *pageView, id string) tea.Cmd {
+	form := pv.inputForm[id]
+	if form == "" {
+		m.setInfo("This input is read-only.")
+		return nil
+	}
+	fields := pv.formFields(form)
+	at := 0
+	for i, fd := range fields {
+		if fd == pv.fields[id] {
+			at = i
+		}
+	}
+	return m.editForm(pv, form, at)
+}
+
+// editForm opens a box over the inputs of form, focused on input at. The
+// box shares the page's fields; Enter runs the form's enter action.
+func (m *model) editForm(pv *pageView, fid string, at int) tea.Cmd {
+	title := ""
+	if mk := pv.markupByID[fid]; mk != nil {
+		title = mk.Name()
+	}
+	f := &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv,
+		submit: func(m *model, _ map[string]any) tea.Cmd {
+			if a := pv.enterAction(fid); a != nil {
+				return m.formAction(pv, a, fid)
+			}
+			return nil
+		}}
+	if len(f.fields) == 0 {
+		if a := pv.enterAction(fid); a != nil {
+			return m.formAction(pv, a, fid)
+		}
+		return nil
+	}
+	return func() tea.Msg { return openFormMsg{f} }
+}
+
+// formAction runs form action a on form: it gathers the values of the
+// form's inputs, then opens the query (spec 6.5.1) or sends the submit
+// (spec 6.5). An input whose value breaks a hint opens the box there.
+func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd {
+	raw := rawAction(pv, a)
+	fields := pv.formFields(form)
+	typed := map[string]any{}
+	for i, fd := range fields {
+		v, err := fd.value(true)
+		fd.err = err
+		if err != "" {
+			pv.drawn = map[drawKey][]string{}
+			return m.editForm(pv, form, i)
+		}
+		if v == nil {
+			v = emptyQueryValue(fd.in.Type)
+		}
+		typed[fd.in.Name] = v
+	}
+	if raw.Kind == halyard.KindOpen {
+		to, err := pv.raw.Query(raw, form, typed)
+		switch {
+		case errors.Is(err, halyard.ErrTooLong):
+			m.setError("The input is too long.")
+		case errors.Is(err, halyard.ErrRequired):
+			m.setError("Fill in the required inputs.")
+		case err != nil:
+			m.setError("This search cannot be opened.")
+		case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
+			// A query on its own page replaces the screen in place (spec 6.5.1).
+			m.open(to, true)
+		default:
+			return m.goTo(pv, to, raw.Region)
+		}
+		return nil
+	}
+	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd {
+		values, err := pv.raw.FormValues(form, typed)
+		switch {
+		case errors.Is(err, halyard.ErrRequired):
+			m.setError("Fill in the required inputs.")
+			return nil
+		case err != nil:
+			m.setError("This form cannot be sent.")
+			return nil
+		}
+		send := func(m *model, values map[string]any) tea.Cmd {
+			return m.submit(pv, a, session.Performance{Subject: form, Values: values})
+		}
+		// The upload set comes from what the user typed, never from a
+		// value the server sent (spec 6.5.2).
+		if fs := files(fields, typed); len(fs) > 0 {
+			return m.uploadAll(nil, fields, fs, values, send)
+		}
+		return send(m, values)
+	})
+}
+
+// needsInput follows a needs_input refusal (spec 7.2): it opens `to` as a
+// task screen when the submit's screen is still current. ok is false when
+// the outcome is an ordinary refusal.
+func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) {
+	to, ok := halyard.NeedsInput(msg.out)
+	if !ok {
+		return nil, false
+	}
+	m.setInfo("")
+	if rg == nil && msg.pv != m.top() {
+		return nil, true
+	}
+	m.open(to, false)
+	return nil, true
+}
+
+// drawField draws input fd in the page: its label, its value and its help.
+func drawField(fd *field, selected bool) string {
+	in := fd.in
+	label := Line(in.Label)
+	if in.Required {
+		label += " *"
+	}
+	var value string
+	switch in.Type {
+	case "boolean":
+		value = "[ ]"
+		if fd.on {
+			value = "[x]"
+		}
+	case "choice":
+		if fd.choice >= 0 && fd.choice < len(in.Choices) {
+			value = Line(in.Choices[fd.choice].Label)
+		}
+	case "multichoice":
+		for i, c := range in.Choices {
+			if fd.multi[i] {
+				if value != "" {
+					value += ", "
+				}
+				value += Line(c.Label)
+			}
+		}
+	case "relation":
+		value = fd.relLabel
+	case "longtext":
+		value = Line(clip(fd.area.Value(), 512))
+	default:
+		value = Line(clip(fd.text.Value(), 512))
+	}
+	if value == "" {
+		value = Styles.Dim.Render("—")
+	}
+	s := Styles.Label.Render(label) + ": " + value
+	if in.Readonly {
+		s += Styles.Dim.Render(" (read-only)")
+	} else if selected {
+		s += Styles.Dim.Render("  enter to edit")
+	}
+	if in.Help != "" {
+		s += "\n  " + Styles.Dim.Render(Line(clip(in.Help, 512)))
+	}
+	if fd.err != "" {
+		s += "\n  " + Styles.Problem.Render(fd.err)
+	}
+	return s
+}
+
+// drawButton draws a form action after its form.
+func drawButton(a *halyard.Action) string {
+	label := "[ " + Line(clip(a.Label, 80)) + " ]"
+	switch {
+	case isDanger(a):
+		return Styles.Problem.Render(label)
+	case a.Weight == "main":
+		return Styles.Selected.Bold(true).Render(label)
+	}
+	return label
+}
+
+// sameInput reports whether a holds what b holds, once its type is read.
+func sameInput(a, b input) bool {
+	b.Type = knownType(b)
+	return reflect.DeepEqual(a, b)
+}

@@ -69,9 +69,11 @@ Surrounding whitespace is ignored when synchronizing a valid HEX value to the
 picker, but is left intact in the text and submitted value. Blank and invalid
 guidance is associated with the text input as its accessible description.
 Register only types whose server accepts color text. Other custom renderers can use
-`Renderers.input`: they must render the authoritative text input with the
-provided id and `data-hy-input` index, preserve its required state, and let
-input/change events bubble to the form. Built-in types cannot be overridden.
+`Renderers.input`: they get an `InputControl` (`id`, `label`, the decoded
+input block `props` and the `value` to show), must render the authoritative
+text input with the provided id, preserve its required state, and let its
+`input` events bubble: the client reads what the user typed from them.
+Built-in types cannot be overridden.
 
 Region types (spec 10.2) come from vocabularies. Register each one the
 client draws with its placement and navigation rule, as the vocabulary
@@ -99,12 +101,14 @@ Show server text only through Lit text bindings: never `unsafeHTML` or
 attribute. Link to a page path only with `host.link` or `host.href`, and
 load an image only from `host.asset`.
 
-A form renders a `longtext` input as a `<textarea data-hy-input>`. When
+An input block (`halyard.input@1`) renders a `longtext` input as a
+`<textarea data-hy-input>`, where `data-hy-input` is the block id. When
 the input has a `format`, the textarea also carries it as
 `data-hy-format`, such as `data-hy-format="markdown"`. An app can put its
 own editor over such a textarea, matched by format. The editor keeps the
-textarea's `value` equal to its text, because the form reads that value
-on submit.
+textarea's `value` equal to its text and dispatches a bubbling `input`
+event when it changes, because the client reads typed values from those
+events.
 
 Serve the app with a Content Security Policy that enforces Trusted Types
 (`require-trusted-types-for 'script'; trusted-types lit-html`), as the

@@ -150,20 +150,14 @@ func bulkLabel(label string, n, of int) string {
 }
 
 // askBulk asks the action's confirm question once, if any (spec 6.1.5),
-// then shows its form, then submits it for ids.
+// then submits it for ids.
 func (m *model) askBulk(pv *pageView, a *halyard.Action, ids []string, target string) tea.Cmd {
 	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd { return m.askBulkForm(pv, a, ids, target) })
 }
 
-// askBulkForm shows the action's form, if any, then submits it for ids.
+// askBulkForm submits a for ids, without values: a server that needs a
+// value answers needs_input (spec 7.2).
 func (m *model) askBulkForm(pv *pageView, a *halyard.Action, ids []string, target string) tea.Cmd {
-	raw := rawAction(pv, a)
-	if len(raw.Form) > 0 {
-		f := newForm(a.Label, raw.Form, m.width, func(m *model, values map[string]any) tea.Cmd {
-			return m.bulkSubmit(pv, a, ids, target, values)
-		})
-		return func() tea.Msg { return openFormMsg{f} }
-	}
 	return m.bulkSubmit(pv, a, ids, target, nil)
 }
 

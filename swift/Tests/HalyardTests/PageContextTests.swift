@@ -36,21 +36,30 @@ private func board() -> Page {
     var a = Block(id: "A", type: "halyard.entry@1", label: "Alpha",
         props: ["fields": .array([.object(["field": .string("owner"), "label": .string("Owner"), "value": .string("Ann")])])])
     a.class = "c"
-    p.blocks = [a]
+    let q = Block(id: "in:q", type: "halyard.input@1", label: "Query", props: ["name": .string("q"), "required": .bool(true)])
+    let ro = Block(id: "in:ro", type: "halyard.input@1", label: "Mode", props: ["name": .string("mode"), "value": .string("all"), "readonly": .bool(true)])
+    p.blocks = [a, q, ro]
+    var form = Markup(id: "find", kind: "halyard.form@1", label: "Find")
+    form.start = "in:q"
+    form.end = "in:ro"
+    form.v = ["q": "7"]
     var todo = Markup(id: "todo", kind: "halyard.section@1", label: "To do")
     todo.start = "A"
     todo.end = "A"
-    p.markup = [todo, Markup(id: "done", kind: "halyard.section@1", label: "Done")]
+    p.markup = [todo, Markup(id: "done", kind: "halyard.section@1", label: "Done"), form]
     let open = Action(id: "open", kind: "open", label: "Open", scope: Scope(level: "block"), to: "/item/{id}")
-    let move = Action(id: "move", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
+    let move = Action(id: "move", kind: "submit", label: "Move",
+        scope: Scope(level: "gesture", target: .object(["kind": .string("halyard.section@1")]), gesture: "drop"))
     let owner = Action(id: "owner", kind: "submit", label: "Owner", scope: Scope(level: "field", field: "owner"))
-    var choose = Action(id: "choose", kind: "submit", label: "Choose", scope: Scope(level: "field", field: "owner"))
-    choose.form = [Input(name: "value", label: "Owner", type: "choice", choices: [Choice(value: "Bo", label: "Bo")])]
+    let edit = Action(id: "edit", kind: "open", label: "Edit", scope: Scope(level: "field", field: "title"), to: "/e")
     var delete = Action(id: "delete", kind: "submit", label: "Delete", scope: Scope(level: "page"))
     delete.to = "/board"
-    var search = Action(id: "search", kind: "open", label: "Search", scope: Scope(level: "page"), to: "/search")
-    search.form = [Input(name: "q", label: "Query", type: "text", required: true)]
-    p.actions = [open, move, owner, choose, delete, search]
+    let markupScope = Scope(level: "markup", target: .string("find"))
+    let search = Action(id: "search", kind: "open", label: "Search", scope: markupScope, to: "/search")
+    var save = Action(id: "save", kind: "submit", label: "Save", scope: markupScope)
+    save.touches = ["q"]
+    save.weight = "main"
+    p.actions = [open, move, owner, edit, delete, search, save]
     p.classes = ["c": BlockClass(edit: ["owner"], drop: ["*"])]
     return p
 }
@@ -84,14 +93,44 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(await client.submits.first?.target == "done")
 }
 
-@MainActor @Test func fieldActionsStartFromTheCurrentValue() async throws {
+@MainActor @Test func fieldActionsNeedEditForEveryKind() async throws {
     let (c, _) = try await context(StubClient(board()))
-    c.perform(try action(c, "owner"), subject: "A", field: "owner")
-    #expect(c.form?.inputs.map(\.name) == ["value"])
-    #expect(c.form?.inputs.first?.value == .string("Ann"))
-    c.perform(try action(c, "choose"), subject: "A", field: "owner")
-    #expect(c.form?.inputs.first?.type == "choice")
-    #expect(c.form?.inputs.first?.value == .string("Ann"))
+    #expect(c.fieldActions("A", "owner").map(\.id) == ["owner"])
+    #expect(c.fieldActions("A", "title").isEmpty)
+}
+
+@MainActor @Test func aFormSubmitSendsItsValues() async throws {
+    let client = StubClient(board())
+    let (c, _) = try await context(client)
+    #expect(c.formActions("find").map(\.id) == ["search", "save"])
+    c.submitMain("find")
+    #expect(c.error != nil)
+    c.error = nil
+    c.setTyped("in:q", .string("bug"))
+    c.setTyped("in:ro", .string("mine"))
+    c.submitMain("find")
+    try await Task.sleep(for: .milliseconds(50))
+    let sent = try #require(await client.submits.first)
+    #expect(sent.subject == "find")
+    #expect(sent.values == ["q": .string("bug"), "mode": .string("all")])
+    #expect(sent.preconditions == ["q": "7"])
+    #expect(c.typed.isEmpty)
+}
+
+@MainActor @Test func needsInputOpensATask() async throws {
+    let client = StubClient(board())
+    var out = Outcome(outcome: "refused", refused: [Problem(code: "needs_input", detail: "Why?")])
+    out.to = "/why"
+    await client.set(outcome: out, gone: false)
+    var navs: [Nav] = []
+    let session = PageSession(client: client, path: "/board")
+    try await session.load()
+    let c = PageContext(session: session, renderers: Renderers(), hooks: ScreenHooks(navigate: { n, _ in navs.append(n) }))
+    c.perform(try action(c, "move"), subject: "A", target: "done")
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(navs == [Nav(to: "/why", intent: "task")])
+    #expect(c.session.problems.isEmpty)
+    #expect(c.error == nil)
 }
 
 @MainActor @Test func anOutcomeThatEndsItsPageReplacesIt() async throws {
@@ -118,12 +157,11 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
 @MainActor @Test func aQueryFormOpensItsPath() async throws {
     let client = StubClient(board())
     let (c, opened) = try await context(client)
-    c.perform(try action(c, "search"))
-    let request = try #require(c.form)
-    c.openQuery(request.action, Performance(values: ["q": .string("a b")]))
-    #expect(opened().map(\.0) == ["/search?q=a%20b"])
-    c.openQuery(request.action, Performance())
+    c.perform(try action(c, "search"), subject: "find")
     #expect(c.error != nil)
+    c.setTyped("in:q", .string("a b"))
+    c.perform(try action(c, "search"), subject: "find")
+    #expect(opened().map(\.0) == ["/search?q=a%20b&mode=all"])
     #expect(await client.submits.isEmpty)
 }
 
@@ -132,7 +170,8 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     var b = Block(id: "B", type: "halyard.entry@1", label: "Beta")
     b.class = "d"
     page.blocks.append(b)
-    var bulk = Action(id: "bulk", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
+    var bulk = Action(id: "bulk", kind: "submit", label: "Move",
+        scope: Scope(level: "gesture", target: .object(["kind": .string("halyard.section@1")]), gesture: "drop"))
     bulk.many = true
     page.actions?.append(bulk)
     page.classes?["c"] = BlockClass(drop: ["*"])

@@ -120,6 +120,8 @@ function run(c: VectorCase): unknown {
       return r().pageActions().map((a) => a.id);
     case "markup_actions":
       return r().markupActions(c.id!).map((a) => a.id);
+    case "form_inputs":
+      return (r().formInputs(c.id!) ?? []).map((i) => i.block.id);
     case "block_actions":
       return r().blockActions(c.id!).map((a) => a.id);
     case "field_actions":
