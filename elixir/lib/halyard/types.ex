@@ -49,7 +49,6 @@ defmodule Halyard.Markup do
       start: {"start", :string, :omitempty},
       end: {"end", :string, :omitempty},
       at: {"at", :string, :omitempty},
-      axis: {"axis", :string, :omitempty},
       props: {"props", :props, :omitempty},
       decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
     ]
@@ -63,7 +62,6 @@ defmodule Halyard.Markup do
           start: String.t(),
           end: String.t(),
           at: String.t(),
-          axis: String.t(),
           props: map(),
           decor: [Halyard.Decoration.t()]
         }
@@ -77,6 +75,10 @@ defmodule Halyard.Markup do
   @spec name(t()) :: String.t()
   def name(%__MODULE__{label: "", id: id}), do: id
   def name(%__MODULE__{label: label}), do: label
+
+  @doc "Reports whether the markup is layout: it has no label (spec 4)."
+  @spec layout?(t()) :: boolean()
+  def layout?(%__MODULE__{label: label}), do: label in ["", nil]
 end
 
 defmodule Halyard.Link do

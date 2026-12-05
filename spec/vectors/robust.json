@@ -47,7 +47,6 @@
             "id": "s",
             "kind": "halyard.section@1",
             "label": "Été 🌞",
-            "axis": "column",
             "start": "emoji",
             "end": "empty"
           }

@@ -3,6 +3,11 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Markup without a label is layout (core 4.6). It prints no outline line,
+  adds no depth, is not an accessibility group and carries no actions.
+  A markup `label` no longer defaults to the id; block labels still do.
+- Markup `axis` is removed from the core. Direction is a prop of layout
+  kinds such as `stack@1`.
 - Prefetch (core 10.3): `prefetch`, `intent` or `visible`, on actions of
   kind `open` and on shell `nav` entries, and page requests marked
   `prefetch=<level>`. Of the clients only SwiftUI on iOS prefetches: on a

@@ -83,7 +83,6 @@ public struct Markup: Codable, Equatable, Sendable, Identifiable {
     public var start: ID?
     public var end: ID?
     public var at: ID?
-    public var axis: String?
     public var props: Props?
     public var decor: [Decoration]?
 
@@ -402,6 +401,8 @@ extension Block {
 
 extension Markup {
     public var name: String { nameOf(id, label) }
+    /// Layout markup has no label (spec 4): no outline line, no depth, no actions.
+    public var isLayout: Bool { label?.isEmpty ?? true }
 }
 
 extension Link {

@@ -50,7 +50,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -58,15 +57,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -275,7 +272,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -283,15 +279,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -501,7 +495,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -509,15 +502,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -728,7 +719,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -736,15 +726,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -956,7 +944,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -964,15 +951,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1183,7 +1168,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1191,15 +1175,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1412,7 +1394,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1420,15 +1401,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1639,7 +1618,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1647,15 +1625,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -1864,7 +1840,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1872,15 +1847,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2092,7 +2065,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2100,15 +2072,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2322,7 +2292,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2330,15 +2299,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2567,7 +2534,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2575,15 +2541,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -2808,7 +2772,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2816,15 +2779,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -3035,7 +2996,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -3043,15 +3003,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ],
         "actions": [
@@ -3241,7 +3199,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -3550,7 +3507,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -3857,7 +3813,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -4138,7 +4093,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -4447,7 +4401,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -4755,7 +4708,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -5062,7 +5014,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -5367,7 +5318,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -5674,7 +5624,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -5979,7 +5928,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -6284,7 +6232,6 @@
             "id": "lane:x",
             "kind": "halyard.section@1",
             "label": "X",
-            "axis": "column",
             "start": "A",
             "end": "N"
           }
@@ -6561,6 +6508,727 @@
       "expect": [
         "field-open",
         "field-local"
+      ]
+    },
+    {
+      "name": "layout: no actions on unlabelled markup",
+      "op": "markup_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done"
+          },
+          {
+            "id": "wrap",
+            "kind": "halyard.section@1",
+            "parent": "lane:todo",
+            "start": "A",
+            "end": "B"
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "kind": "submit",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "kind": "open",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "kind": "submit",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "kind": "submit",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "kind": "submit",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "kind": "open",
+            "label": "Odd",
+            "to": "/odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "kind": "open",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          },
+          {
+            "id": "wrap-only",
+            "kind": "submit",
+            "label": "Wrap",
+            "scope": {
+              "level": "markup",
+              "target": "wrap"
+            },
+            "submit": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "wrap",
+      "expect": []
+    },
+    {
+      "name": "layout: labelled parent keeps its actions",
+      "op": "markup_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done"
+          },
+          {
+            "id": "wrap",
+            "kind": "halyard.section@1",
+            "parent": "lane:todo",
+            "start": "A",
+            "end": "B"
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "kind": "submit",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "kind": "open",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "kind": "submit",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "kind": "submit",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "kind": "submit",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "kind": "open",
+            "label": "Odd",
+            "to": "/odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "kind": "open",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          },
+          {
+            "id": "wrap-only",
+            "kind": "submit",
+            "label": "Wrap",
+            "scope": {
+              "level": "markup",
+              "target": "wrap"
+            },
+            "submit": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "lane:todo",
+      "expect": [
+        "add-here"
+      ]
+    },
+    {
+      "name": "layout: unlabelled markup is never a drop target",
+      "op": "drop_targets",
+      "page": {
+        "halyard": "2.0",
+        "path": "/board",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "props": {
+              "fields": [
+                {
+                  "field": "priority",
+                  "label": "Priority",
+                  "value": "high"
+                }
+              ]
+            },
+            "class": "c1",
+            "v": {
+              "status": "s1",
+              "priority": "p1"
+            }
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "props": {
+              "text": "Some text"
+            },
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "lane:todo",
+            "kind": "halyard.section@1",
+            "label": "Todo",
+            "start": "A",
+            "end": "B"
+          },
+          {
+            "id": "lane:doing",
+            "kind": "halyard.section@1",
+            "label": "Doing",
+            "start": "C",
+            "end": "C"
+          },
+          {
+            "id": "lane:done",
+            "kind": "halyard.section@1",
+            "label": "Done"
+          },
+          {
+            "id": "wrap",
+            "kind": "halyard.section@1",
+            "parent": "lane:todo",
+            "start": "A",
+            "end": "B"
+          }
+        ],
+        "actions": [
+          {
+            "id": "new",
+            "kind": "submit",
+            "label": "New",
+            "scope": {
+              "level": "page"
+            },
+            "submit": true
+          },
+          {
+            "id": "needs-subject",
+            "kind": "open",
+            "label": "Mine",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/item/{subject}"
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "Open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "start",
+            "kind": "submit",
+            "label": "Start",
+            "scope": {
+              "level": "block",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          },
+          {
+            "id": "add-here",
+            "kind": "submit",
+            "label": "Add",
+            "scope": {
+              "level": "markup",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true
+          },
+          {
+            "id": "clear",
+            "kind": "submit",
+            "label": "Clear",
+            "scope": {
+              "level": "markup",
+              "target": "lane:done"
+            },
+            "submit": true
+          },
+          {
+            "id": "prio",
+            "kind": "submit",
+            "label": "Priority",
+            "scope": {
+              "level": "field",
+              "field": "priority",
+              "target": {
+                "type": "halyard.entry@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "set",
+            "touches": [
+              "priority"
+            ]
+          },
+          {
+            "id": "move",
+            "kind": "submit",
+            "label": "Move",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": {
+                "kind": "halyard.section@1"
+              }
+            },
+            "submit": true,
+            "optimistic": "move",
+            "touches": [
+              "status"
+            ]
+          },
+          {
+            "id": "odd",
+            "kind": "open",
+            "label": "Odd",
+            "to": "/odd",
+            "scope": {
+              "level": "block",
+              "target": {
+                "color": "red"
+              }
+            }
+          },
+          {
+            "id": "doing-only",
+            "kind": "open",
+            "label": "Doing only",
+            "scope": {
+              "level": "block",
+              "target": {
+                "parent": "lane:doing"
+              }
+            },
+            "to": "/x/{id}"
+          },
+          {
+            "id": "wrap-only",
+            "kind": "submit",
+            "label": "Wrap",
+            "scope": {
+              "level": "markup",
+              "target": "wrap"
+            },
+            "submit": true
+          }
+        ],
+        "classes": {
+          "c1": {
+            "actions": [
+              "start"
+            ],
+            "edit": [
+              "priority"
+            ],
+            "drop": [
+              "lane:doing",
+              "lane:done"
+            ]
+          },
+          "c2": {
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "B",
+      "action": "move",
+      "expect": [
+        "lane:todo",
+        "lane:doing",
+        "lane:done"
       ]
     }
   ]

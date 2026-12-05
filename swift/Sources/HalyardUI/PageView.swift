@@ -363,7 +363,10 @@ struct ListLayout: View {
                     }
                 }
                 ForEach(root.children.compactMap(\.markup), id: \.id) { m in
-                    if let node = root.children.first(where: { $0.markup?.id == m.id }) {
+                    if let node = root.children.first(where: { $0.markup?.id == m.id }), m.isLayout {
+                        // Layout markup (core 4): no header, no group.
+                        Section { Nodes(nodes: node.children, depth: 0) }
+                    } else if let node = root.children.first(where: { $0.markup?.id == m.id }) {
                         Section {
                             Nodes(nodes: node.children, depth: 0)
                         } header: {
@@ -425,6 +428,8 @@ struct Nodes: View {
         ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
             if let b = n.block {
                 BlockRow(block: b).padding(.leading, CGFloat(depth) * 16)
+            } else if let m = n.markup, m.isLayout {
+                Nodes(nodes: n.children, depth: depth)
             } else if let m = n.markup {
                 MarkupHeader(markup: m).padding(.leading, CGFloat(depth) * 16).id(m.id)
                 Nodes(nodes: n.children, depth: depth + 1)

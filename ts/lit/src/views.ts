@@ -347,19 +347,19 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResul
   </div>`;
 }
 
-function markupSection(ctx: PageContext, n: TreeNode, depth: number): TemplateResult {
+function markupSection(ctx: PageContext, n: TreeNode, depth: number, nest: number): TemplateResult {
   const m = n.markup!;
   const d = dropHandlers(ctx, m.id);
   const target = !!dropAction(ctx, m.id);
   return html`<section class="hy-markup ${target ? "hy-drop-target" : ""}" data-hy-id=${m.id}
     @dragover=${d.over} @drop=${d.drop}>
     ${markupHeader(ctx, m, depth)}
-    ${nodes(ctx, n.children, depth + 1)}
+    ${nodes(ctx, n.children, depth + 1, nest)}
   </section>`;
 }
 
 /** The children of the root or a markup entry. Markup deeper than {@link MAX_DEPTH} is drawn flat. */
-function nodes(ctx: PageContext, list: TreeNode[], depth: number): View {
+function nodes(ctx: PageContext, list: TreeNode[], depth: number, nest = 0): View {
   if (list.length === 0) return nothing;
   const out: TemplateResult[] = [];
   let run: Block[] = [];
@@ -374,10 +374,14 @@ function nodes(ctx: PageContext, list: TreeNode[], depth: number): View {
       run.push(n.block);
     } else if (n.markup) {
       flush();
-      if (depth >= MAX_DEPTH) {
+      if (!n.markup.label) {
+        // Layout markup (core 4.6): no section, heading or actions; children
+        // at this depth. Layout nested deeper than MAX_DEPTH is drawn flat.
+        out.push(nest + depth >= MAX_DEPTH ? flatBlocks(ctx, n.children) : html`${nodes(ctx, n.children, depth, nest + 1)}`);
+      } else if (nest + depth >= MAX_DEPTH) {
         out.push(html`${markupHeader(ctx, n.markup, depth)}${flatBlocks(ctx, n.children)}`);
       } else {
-        out.push(markupSection(ctx, n, depth));
+        out.push(markupSection(ctx, n, depth, nest));
       }
     }
   }

@@ -67,7 +67,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -75,7 +74,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -83,7 +81,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -280,7 +277,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -288,7 +284,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -296,7 +291,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -493,7 +487,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -501,7 +494,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -509,7 +501,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -706,7 +697,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -714,7 +704,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -722,7 +711,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -919,7 +907,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -927,7 +914,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -935,7 +921,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -1132,7 +1117,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1140,7 +1124,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -1148,7 +1131,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -1345,7 +1327,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1353,7 +1334,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -1361,7 +1341,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -1558,7 +1537,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1566,7 +1544,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -1574,7 +1551,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -1771,7 +1747,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1779,7 +1754,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -1787,7 +1761,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -1984,7 +1957,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -1992,7 +1964,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -2000,7 +1971,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -2221,7 +2191,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2229,7 +2198,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -2237,7 +2205,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -2456,7 +2423,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2464,7 +2430,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -2472,7 +2437,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -2692,7 +2656,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2700,7 +2663,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -2708,7 +2670,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -2914,7 +2875,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -2922,7 +2882,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -2930,7 +2889,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -3139,7 +3097,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -3147,7 +3104,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -3155,7 +3111,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -3352,7 +3307,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -3360,7 +3314,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -3368,7 +3321,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -3583,7 +3535,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -3591,7 +3542,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -3599,7 +3549,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }
@@ -3800,7 +3749,6 @@
             "id": "lane:open",
             "kind": "halyard.section@1",
             "label": "Open",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -3808,7 +3756,6 @@
             "id": "lane:review",
             "kind": "halyard.section@1",
             "label": "Review",
-            "axis": "column",
             "start": "C",
             "end": "E"
           },
@@ -3816,7 +3763,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "F",
             "end": "G"
           }

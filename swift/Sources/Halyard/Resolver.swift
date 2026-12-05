@@ -68,7 +68,7 @@ public struct Resolver: Sendable {
     }
 
     private func matches(_ target: JSONValue?, markup m: Markup) -> Bool {
-        matches(target, m.id, ["kind": m.kind, "parent": parent[m.id]?.string ?? ""])
+        !m.isLayout && matches(target, m.id, ["kind": m.kind, "parent": parent[m.id]?.string ?? ""])
     }
 
     private func matches(_ target: JSONValue?, block b: Block) -> Bool {

@@ -451,7 +451,7 @@ func TestDepthCap(t *testing.T) {
 	parent := ""
 	for i := range 100 {
 		id := fmt.Sprintf("m%d", i)
-		p.Markup = append(p.Markup, halyard.Markup{ID: id, Kind: "halyard.section@1", Parent: parent, Start: "b", End: "b"})
+		p.Markup = append(p.Markup, halyard.Markup{ID: id, Kind: "halyard.section@1", Label: id, Parent: parent, Start: "b", End: "b"})
 		parent = id
 	}
 	h := newHarness(t, p, nil)

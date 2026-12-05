@@ -477,7 +477,7 @@ targets first, so the client gets the highest version in its caps.
 
 A fallback replaces an item's type or kind, `label` and `props`. It keeps
 every other member: `id`, `class`, `v`, `parent`, `start`, `end`, `at`,
-`axis`, `from` and `to`, and a region entry's `path`. A decoration that does not apply to the new type
+`from` and `to`, and a region entry's `path`. A decoration that does not apply to the new type
 is left out (core 20.2). A fallback never adds, removes or moves an item,
 except a region entry with no route (6.4).
 

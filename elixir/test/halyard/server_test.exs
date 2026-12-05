@@ -199,8 +199,8 @@ defmodule Halyard.ServerTest do
     subject: "board",
     blocks: [%Block{id: "t1", type: "halyard.entry@1", class: "card"}],
     markup: [
-      %Markup{id: "todo", kind: "halyard.section@1", start: "t1", end: "t1"},
-      %Markup{id: "done", kind: "halyard.section@1"}
+      %Markup{id: "todo", kind: "halyard.section@1", label: "Todo", start: "t1", end: "t1"},
+      %Markup{id: "done", kind: "halyard.section@1", label: "Done"}
     ],
     classes: %{"card" => %Class{actions: ["archive", "drag"], edit: ["title"], drop: ["*"]}}
   }

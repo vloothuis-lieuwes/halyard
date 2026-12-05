@@ -4,7 +4,9 @@ public func outline(_ page: Page) throws -> String {
     var lines: [String] = []
     func walk(_ n: TreeNode, _ indent: String) {
         for c in n.children {
-            if let m = c.markup {
+            if let m = c.markup, m.isLayout {
+                walk(c, indent)
+            } else if let m = c.markup {
                 let known = TypeName.same(m.kind, "halyard.section@1")
                 lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(m.kind): \(m.name)")
                 walk(c, indent + "  ")

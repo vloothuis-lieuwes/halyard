@@ -25,7 +25,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -138,7 +137,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -251,7 +249,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -364,7 +361,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -477,7 +473,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -590,7 +585,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -703,7 +697,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -816,7 +809,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -929,7 +921,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -1042,7 +1033,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -1155,7 +1145,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -1268,7 +1257,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {
@@ -1381,7 +1369,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "A",
             "end": "A",
             "props": {

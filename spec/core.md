@@ -152,19 +152,18 @@ focus and problems all name a block by its label.
 
 ```json
 {"id": "lane:ready", "kind": "halyard-ui.lane@1", "label": "Ready", "parent": "group:high",
- "axis": "column", "start": "TKT-1", "end": "TKT-9", "props": {"count": 12}}
+ "start": "TKT-1", "end": "TKT-9", "props": {"count": 12}}
 ```
 
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Unique among the page's blocks and markup. |
 | `kind` | yes | A type name (2.1). |
-| `label` | no | Plain text. The markup's accessible name. Default: the id. |
+| `label` | no | Plain text. The markup's accessible name. No default: markup without a label is layout (4.6). |
 | `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
 | `parent` | no | The enclosing markup's id. Absent: the page root. |
 | `start`, `end` | no | First and last block covered, inclusive, in block order. Both or neither. |
 | `at` | no | For empty markup only: the block id it sits before. |
-| `axis` | no | `row` or `column`: the direction a vocabulary lays the children out. |
 | `props` | no | Data for the kind, as its manifest declares. |
 | `decor` | no | Decorations, outermost first (section 20). |
 
@@ -268,6 +267,36 @@ for renderers, not a rule: honour the platform's reduced motion setting, and
 switch without motion when the paired item is not on screen. A changed `match` is a change to the
 item: the diff rule (9) puts it in a patch; it is not a structural member.
 Tree and flatten (4.3, 4.4) keep it. The outline (13) ignores it.
+
+### 4.6 Layout markup
+
+Markup whose `label` is absent or the empty string is **layout
+markup**. Any other label, including one of only spaces, makes the markup
+meaningful. The test is on the exact string; clients do not trim it.
+
+Layout markup only groups its children for a lens or a renderer. It:
+
+- prints no line in the outline and adds no depth (section 13);
+- is not a group, region or landmark for assistive technology, and has no
+  accessible name;
+- carries no actions: a `markup` level action never applies to it, and it
+  is never a drop target (6.2, 6.4). A server MUST NOT offer either. A
+  client leaves layout markup out before it matches a target, so a
+  selector that matches only layout markup applies nowhere;
+- draws no chrome of its own. A border or background comes only from a
+  decoration (section 20).
+
+Layout markup is otherwise ordinary markup: it is part of the tree, a
+parent and a `parent` in a selector. A change to it is a structural change
+for frames (section 9).
+
+The core has no layout fields. Direction, columns and weights are props
+and decorations of layout kinds in a vocabulary.
+Empty layout markup is valid and draws nothing.
+
+Reading and focus order is block order. Every page MUST make sense in
+block order, as the outline. No layout markup, prop or decoration may
+reorder or hide content.
 
 ## 5. Link
 
@@ -455,7 +484,7 @@ app. So:
 | Level | Applies to | Subject | `target` matches |
 |---|---|---|---|
 | `page` | the page | `Page.subject`, if any | not used |
-| `markup` | each matching markup entry | the markup | markup |
+| `markup` | each matching markup entry that is not layout (4.6) | the markup | markup |
 | `block` | each matching block | the block | blocks |
 | `field` | field `field` of each matching block | the block | blocks |
 | `gesture` | a gesture on a block | the dragged block | see 6.4 |
@@ -509,7 +538,7 @@ that keep the client from offering what will be refused.
 The core defines two gestures:
 
 - `drop`: drag a block onto a markup entry. `target` matches the markup
-  entries that are drop zones.
+  entries that are drop zones. Layout markup (4.6) is never a drop zone.
 - `drag`: drag a block along an axis a vocabulary defines, such as moving a
   bar in time. `target` matches the blocks. The vocabulary defines which
   `form` values the gesture fills, for example through the action's
@@ -1709,6 +1738,8 @@ testable. Libraries MUST produce it byte for byte.
 Walk the tree depth first. Indent two spaces per depth level (root children
 at depth 0). For each node:
 
+- layout markup (4.6), of any kind: no line. Its children are walked at
+  the same depth, in place of the markup.
 - markup of kind `halyard.section@1`: `# ` + label.
 - other markup: `# ! ` + kind + `: ` + label.
 - block of type `halyard.entry@1` whose props decode (section 19): `- ` + label,
@@ -1720,7 +1751,8 @@ at depth 0). For each node:
 
 The outline ignores decorations (section 20).
 
-The label is the node's `label`, or its id when `label` is absent or empty.
+A block's label is its `label`, or its id when `label` is absent or
+empty. A markup line uses the markup's `label` as sent.
 A type or kind is written in canonical form when it is a valid type name,
 and as sent otherwise.
 
@@ -1940,6 +1972,17 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   it back; submits name ids (7).
 - Motion from a pair never shows content the user could not see without
   it, and never changes what input acts on (4.5).
+- Layout markup (4.6) and layout props never change reading or focus
+  order: both follow block order (WCAG 1.3.2, 2.4.3). No layout feature
+  hides content; a server hides content by sending a different page.
+- Layout markup carries no actions, so a control or drop zone always has
+  an accessible name.
+- Layout props are bounded counts and weights, never strings passed to a
+  style engine. A client clamps them before it sizes anything, so a
+  huge value cannot exhaust memory or layout time.
+- A client picks a size class, such as `compact` or `wide`, from the
+  width it draws each layout area at. It never sends the class to the server, so the
+  server cannot vary pages by it, and 400% zoom reflows correctly.
 
 ## 16. Vocabularies and manifests
 

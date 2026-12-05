@@ -51,7 +51,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -59,15 +58,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -119,7 +116,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "A"
           },
@@ -127,7 +123,6 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
@@ -135,7 +130,6 @@
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "B",
             "end": "B"
           }
@@ -191,7 +185,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -199,15 +192,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -259,7 +250,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -267,14 +257,12 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "at": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "start": "C",
             "end": "C"
           }
@@ -316,7 +304,6 @@
             "id": "group:high",
             "kind": "halyard.section@1",
             "label": "High",
-            "axis": "row",
             "start": "A",
             "end": "B"
           },
@@ -324,7 +311,6 @@
             "id": "lane:high:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:high",
             "start": "A",
             "end": "A"
@@ -333,7 +319,6 @@
             "id": "lane:high:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -341,7 +326,6 @@
             "id": "lane:high:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:high",
             "start": "B",
             "end": "B"
@@ -350,7 +334,6 @@
             "id": "group:low",
             "kind": "halyard.section@1",
             "label": "Low",
-            "axis": "row",
             "start": "C",
             "end": "D"
           },
@@ -358,7 +341,6 @@
             "id": "lane:low:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:low",
             "at": "C"
           },
@@ -366,7 +348,6 @@
             "id": "lane:low:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:low",
             "start": "C",
             "end": "D"
@@ -375,7 +356,6 @@
             "id": "lane:low:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:low"
           }
         ]
@@ -414,7 +394,6 @@
             "id": "group:high",
             "kind": "halyard.section@1",
             "label": "High",
-            "axis": "row",
             "start": "B",
             "end": "B"
           },
@@ -422,7 +401,6 @@
             "id": "lane:high:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -430,7 +408,6 @@
             "id": "lane:high:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -438,7 +415,6 @@
             "id": "lane:high:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:high",
             "start": "B",
             "end": "B"
@@ -447,7 +423,6 @@
             "id": "group:low",
             "kind": "halyard.section@1",
             "label": "Low",
-            "axis": "row",
             "start": "C",
             "end": "A"
           },
@@ -455,7 +430,6 @@
             "id": "lane:low:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:low",
             "at": "C"
           },
@@ -463,7 +437,6 @@
             "id": "lane:low:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:low",
             "start": "C",
             "end": "D"
@@ -472,7 +445,6 @@
             "id": "lane:low:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:low",
             "start": "A",
             "end": "A"
@@ -529,7 +501,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -537,15 +508,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -598,7 +567,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -606,15 +574,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       }
@@ -654,7 +620,6 @@
             "id": "group:high",
             "kind": "halyard.section@1",
             "label": "High",
-            "axis": "row",
             "start": "A",
             "end": "B"
           },
@@ -662,7 +627,6 @@
             "id": "lane:high:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:high",
             "start": "A",
             "end": "A"
@@ -671,7 +635,6 @@
             "id": "lane:high:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -679,7 +642,6 @@
             "id": "lane:high:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:high",
             "start": "B",
             "end": "B"
@@ -688,7 +650,6 @@
             "id": "group:low",
             "kind": "halyard.section@1",
             "label": "Low",
-            "axis": "row",
             "start": "C",
             "end": "D"
           },
@@ -696,7 +657,6 @@
             "id": "lane:low:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:low",
             "at": "C"
           },
@@ -704,7 +664,6 @@
             "id": "lane:low:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:low",
             "start": "C",
             "end": "D"
@@ -713,7 +672,6 @@
             "id": "lane:low:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:low"
           }
         ]
@@ -750,7 +708,6 @@
             "id": "group:high",
             "kind": "halyard.section@1",
             "label": "High",
-            "axis": "row",
             "start": "A",
             "end": "B"
           },
@@ -758,7 +715,6 @@
             "id": "lane:high:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:high",
             "start": "A",
             "end": "A"
@@ -767,7 +723,6 @@
             "id": "lane:high:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:high",
             "at": "B"
           },
@@ -775,7 +730,6 @@
             "id": "lane:high:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:high",
             "start": "B",
             "end": "B"
@@ -784,7 +738,6 @@
             "id": "group:low",
             "kind": "halyard.section@1",
             "label": "Low",
-            "axis": "row",
             "start": "C",
             "end": "D"
           },
@@ -792,7 +745,6 @@
             "id": "lane:low:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "parent": "group:low",
             "at": "C"
           },
@@ -800,7 +752,6 @@
             "id": "lane:low:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "parent": "group:low",
             "start": "C",
             "end": "D"
@@ -809,7 +760,6 @@
             "id": "lane:low:done",
             "kind": "halyard.section@1",
             "label": "Done",
-            "axis": "column",
             "parent": "group:low"
           }
         ]
@@ -874,7 +824,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -882,15 +831,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       },
@@ -950,7 +897,6 @@
             "id": "lane:todo",
             "kind": "halyard.section@1",
             "label": "Todo",
-            "axis": "column",
             "start": "A",
             "end": "B"
           },
@@ -958,15 +904,13 @@
             "id": "lane:doing",
             "kind": "halyard.section@1",
             "label": "Doing",
-            "axis": "column",
             "start": "C",
             "end": "C"
           },
           {
             "id": "lane:done",
             "kind": "halyard.section@1",
-            "label": "Done",
-            "axis": "column"
+            "label": "Done"
           }
         ]
       }

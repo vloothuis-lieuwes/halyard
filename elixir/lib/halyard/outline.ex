@@ -22,13 +22,17 @@ defmodule Halyard.Outline do
         block(b, ind)
 
       %Node{markup: m} = c ->
-        head =
-          if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()),
-            do: [ind, "# ", Markup.name(m), "\n"],
-            else: [ind, "# ! ", m.kind, ": ", Markup.name(m), "\n"]
-
-        [head, nodes(c, depth + 1)]
+        if Markup.layout?(m), do: nodes(c, depth), else: section(m, c, ind, depth)
     end)
+  end
+
+  defp section(m, c, ind, depth) do
+    head =
+      if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()),
+        do: [ind, "# ", Markup.name(m), "\n"],
+        else: [ind, "# ! ", m.kind, ": ", Markup.name(m), "\n"]
+
+    [head, nodes(c, depth + 1)]
   end
 
   defp block(%Block{} = b, ind) do
