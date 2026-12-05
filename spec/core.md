@@ -481,6 +481,7 @@ newer selector.
 | `actions` | Block-level action ids the block offers. |
 | `edit` | Field keys the block offers field actions for. |
 | `drop` | Markup ids the block may be dropped on. `["*"]` means any drop target. |
+| `select` | The group key for bulk selection (6.8). 1 to 64 characters from `a-z`, `0-9`, `.`, `_` and `-`. Absent means the empty key. |
 
 Capabilities **fail closed**:
 
@@ -518,6 +519,8 @@ client therefore loses no capability.
 
 A gesture action has kind `open` or `submit`. A client skips a gesture
 action of any other kind.
+
+A `drop` action of kind `submit` with `many: true` is a bulk drop (6.8).
 
 ### 6.5 Form
 
@@ -719,33 +722,77 @@ the outcome. Optimism is a hint and is not negotiated.
 
 ### 6.8 Bulk actions
 
-A **bulk action** is a block-level action of kind `submit` with
-`many: true`. The client MAY submit it for several blocks at once: it sends
-`subjects`, a list of block ids, instead of `subject` (7). A client offers a
-way to select blocks when the page has bulk actions. The action applies to
-a selection when it applies to every selected block (6.2, 6.3). A bulk
-action may still be submitted for one block with `subject`. `many` on an
-action at another level, or of another kind, has no effect.
+A **bulk action** is an action of kind `submit` with `many: true` that is
+either block-level or a `drop` gesture (6.4). The client MAY submit it for
+several blocks at once: it sends `subjects`, a list of block ids, instead
+of `subject` (7). A bulk action may still be submitted for one block with
+`subject`. `many` on any other action has no effect.
 
-A submit with a non-empty `subjects`:
+A bulk action **applies** to a block as in 6.2 and 6.3. A bulk drop
+applies to a block for a target when the block's class `drop` allows that
+target, and to a block in general when it allows at least one.
+
+**Selection.** A client offers a way to select blocks when the page has
+bulk actions. The **selection** is the block ids the user has marked on
+one page.
+
+- A block is **selectable** when at least one bulk action applies to it.
+  A block without a class is never selectable.
+- Every block in a selection has the same group key: its class's `select`,
+  or the empty key when absent. A client treats a `select` that breaks
+  the grammar of 6.3 as absent.
+- The first block selected sets the key. While the selection is not
+  empty, the client MUST NOT let the user add a block of another key.
+- A range selection, such as shift-click or "select all", adds only
+  selectable blocks of the selection's key. With an empty selection, it
+  takes the key of the first selectable block in the range, in page order.
+- A block that leaves the page leaves the selection.
+
+The key is a hint, like the rest of the class. The server does not check
+it on a submit.
+
+**Partial actions.** The **applicable subjects** of an action are the
+selected blocks it applies to. The client offers a bulk action when it
+has at least one applicable subject. When not every selected block is
+applicable, the client shows both counts with the action, such as "Close
+(7 of 10)". It submits the applicable subjects only.
+
+**Bulk drop.** Dragging a selected block drags the selection. Dragging a
+block that is not selected drags that block alone. While the user drags a
+selection, the client marks the drop zones that at least one dragged block
+may drop on. On a drop, it submits, with `target`, the blocks that may drop
+on that zone, and shows the counts when not all may. The twin of a bulk
+drop (6.4), used with a selection, offers the zones that at least one
+selected block may drop on, each with its counts when not all may.
+
+**Submit.** A submit with a non-empty `subjects`:
 
 - holds at most 500 ids, none twice;
-- has no `subject`, `target`, `field` or `preconditions`;
+- has no `subject`, `field` or `preconditions`;
+- has a `target` if and only if the action is a bulk drop;
 - applies its `values` to every subject.
 
 The server refuses a submit that breaks these rules with `invalid`. It
-resolves the action for each subject as in 7.1. When the action is not a
-bulk action, or does not apply to one of the subjects, it refuses with
-`unknown_action` and names that subject. It checks authority for each
+resolves the action for each subject as in 7.1; for a bulk drop, `target`
+must be a drop target of the action for each subject. When the action is
+not a bulk action, or does not apply to one of the subjects, it refuses
+with `unknown_action` and names that subject. It checks authority for each
 subject; this is a provider obligation (15).
 
-In the outcome, a problem about one subject names it in `subject` (8).
-`refused` means that nothing was stored. A server that stores the action
-for some subjects only answers `stored`, with a warning for each subject it
-skipped.
+**Outcome.** In the outcome, a problem about one subject names it in
+`subject` (8). `refused` means that nothing was stored. A server that
+stores the action for some subjects only answers `stored`, with a warning
+for each subject it skipped.
+
+After `stored`, the client removes from the selection each submitted
+subject that has no warning. A subject with a warning stays selected and
+shows its problem. Selected blocks the client did not submit stay
+selected. After `refused`, the selection stays as it was.
 
 A bulk submit has no preconditions, so rule 5 of 7.1 does not apply to it.
-The client applies no optimistic change for it and waits for the outcome.
+For a bulk drop with `optimistic: "move"`, the client MAY apply `move` to
+each subject. Otherwise the client applies no optimistic change for a bulk
+submit and waits for the outcome.
 
 **Negotiation.** A client that offers bulk actions lists `many@1` in its
 caps (18.2). A server sends `many` only when the caps hold `many@1`.
@@ -778,7 +825,7 @@ offers it for one block.
 | `values` | no | Form values. |
 | `preconditions` | no | For each field in the action's `touches`, the subject block's `v` token. |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
-| `subjects` | no | For a bulk action: the block ids, instead of `subject` (6.8). |
+| `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |
 
 ### 7.1 Server rules
 
@@ -1601,8 +1648,11 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   as a navigation.
 - A bulk submit (6.8) is checked for each subject. A server MUST authorize
   each one, and gives a missing and a hidden block the same
-  `unknown_action`, so the problems do not reveal which ids exist. The
-  limit of 500 subjects bounds the work of one submit.
+  `unknown_action`, so the problems do not reveal which ids exist. A bulk
+  drop gives a missing or hidden target the same `unknown_action`. The
+  limit of 500 subjects bounds the work of one submit. A class's `select`
+  key is a hint for the client: a server MUST NOT rely on it to keep
+  blocks apart, and puts no data in it that the page does not show.
 - A relation input's source page is built for the user like any page. On
   the submit, the server checks the id again: a missing, hidden or
   forbidden target gets the same `invalid` problem, so the input does not

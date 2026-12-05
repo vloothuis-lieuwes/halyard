@@ -412,6 +412,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "select": {
+          "description": "The group key for bulk selection (6.3, 6.8). A hint; the server does not check it.",
+          "type": "string",
+          "pattern": "^[a-z0-9._-]{1,64}$"
         }
       }
     },
