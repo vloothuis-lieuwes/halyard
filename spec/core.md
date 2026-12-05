@@ -652,8 +652,8 @@ Enter in a one-line input runs the form's action of weight `main` when the
 form has exactly one, or else its only action when it has one. Every input of a form MUST be reachable in block
 order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
-trimming, as on a task page that holds one form, and then keeps the label as
-the form's accessible name.
+trimming, as on a task page that holds one form. A client that gives the
+form an accessible name keeps the label as that name.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.
 
