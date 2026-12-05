@@ -1,6 +1,7 @@
 # Selection: which blocks go together in a bulk action
 
-Status: discussion. No decision yet. Target: core 2.1 (`many@1`), which is
+Status: direction agreed (C2, B2, E2; see the end). Spec text and design
+review not done yet. Target: core 2.1 (`many@1`), which is
 pre-v1, so the rules may change without a new cap name.
 
 ## Problem
@@ -285,4 +286,5 @@ Bugs found on the way, independent of this note:
    blocks.
 2. Decided (2026-12-04): B2 now. Classes get the optional `select`
    group key in this change.
-3. Bulk drop (E2) now, or keep the ban and use a lane choice (E1)?
+3. Decided (2026-12-05): E2 now. A bulk submit may carry `target` for a
+   drop action with `many`; `Check` tests each subject's drop targets.
