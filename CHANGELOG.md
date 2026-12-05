@@ -3,6 +3,12 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Actions: weight `danger`, and `confirm` on submit actions, which the
+  client asks before sending (core 6.1.5). Page actions of weight `main`
+  show as visible controls. Lit drops its form-page guess: an action's
+  form always opens from the action.
+- A `task` intent from a resetting region, such as a sidebar, opens over
+  the current page (core 10.2.5).
 - Markup without a label is layout (core 4.6). It prints no outline line,
   adds no depth, is not an accessibility group and carries no actions.
   A markup `label` no longer defaults to the id; block labels still do.

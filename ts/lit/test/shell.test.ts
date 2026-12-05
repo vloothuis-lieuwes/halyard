@@ -393,16 +393,19 @@ describe("<halyard-app> shell", () => {
     ["custom", "Create", "Create"],
     ["absent", undefined, "Save"],
     ["empty", "", "Save"],
-  ])("uses the %s submit label on an inline form", async (_case, submitLabel, expected) => {
+  ])("uses the %s submit label on a main action's form", async (_case, submitLabel, expected) => {
     server.pages["/new"] = page("/new", {
       actions: [{ id: "save", kind: "submit", label: "Save", submitLabel, weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
     });
     history.replaceState(null, "", "/new");
     await mount();
-    const form = app.querySelector<HTMLFormElement>(".hy-inline-form")!;
+    expect(app.querySelector(".hy-inline-form")).toBeNull();
+    app.querySelector<HTMLButtonElement>(".hy-header-actions button")!.click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const title = form.querySelector("h2")!;
     expect(title.textContent?.trim()).toBe("Save");
-    expect(form.getAttribute("aria-labelledby")).toBe(title.id);
+    expect(app.querySelector("dialog.hy-form-dialog")!.getAttribute("aria-labelledby")).toBe(title.id);
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(button.textContent?.trim()).toBe(expected);
     form.querySelector<HTMLInputElement>("input")!.value = "value";
@@ -411,7 +414,7 @@ describe("<halyard-app> shell", () => {
     expect(server.submits[0]).toMatchObject({ action: "save", values: { t: "value" } });
   });
 
-  it("draws a form page inline, uploads a file and sends its id", async () => {
+  it("uploads a file from an action's form and sends its id", async () => {
     const uploads: string[] = [];
     const files: FileTransport = {
       upload: async (f) => (uploads.push(f.name), "up-1"),
@@ -425,9 +428,9 @@ describe("<halyard-app> shell", () => {
     });
     history.replaceState(null, "", "/new");
     await mount((a) => (a.files = files));
-    const form = app.querySelector<HTMLFormElement>(".hy-inline-form")!;
-    expect(form).not.toBeNull();
-    expect(app.querySelector("dialog")).toBeNull();
+    app.querySelector<HTMLButtonElement>(".hy-header-actions button")!.click();
+    await settle(app);
+    const form = app.querySelector<HTMLFormElement>("dialog.hy-form-dialog form")!;
     const input = form.querySelector<HTMLInputElement>('hy-file input[type="file"]')!;
     Object.defineProperty(input, "files", { value: [new File(["x"], "a.txt")] });
     input.dispatchEvent(new Event("change"));
@@ -609,18 +612,58 @@ describe("<halyard-app> shell", () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
-  it("starts a form page again empty after a stored submit", async () => {
-    server.pages["/new"] = page("/new", {
-      actions: [{ id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "page" }, form: [{ name: "t", label: "T", type: "text" }] }],
+  it("shows main page actions as header buttons and the rest in the menu", async () => {
+    server.pages["/p"] = page("/p", {
+      actions: [
+        { id: "edit", kind: "submit", label: "Edit", weight: "main", key: "e", scope: { level: "page" } },
+        { id: "hist", kind: "submit", label: "History", scope: { level: "page" } },
+      ],
     });
-    history.replaceState(null, "", "/new");
+    history.replaceState(null, "", "/p");
     await mount();
-    const input = app.querySelector<HTMLInputElement>(".hy-inline-form input")!;
-    input.value = "first";
-    app.querySelector<HTMLFormElement>(".hy-inline-form")!.requestSubmit();
+    const buttons = [...app.querySelectorAll<HTMLButtonElement>(".hy-header-actions button")];
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Edite"]);
+    expect(buttons[0]!.querySelector("kbd")!.textContent).toBe("e");
+    const menu = [...app.querySelectorAll(".hy-header .hy-menu-item")].map((b) => b.textContent?.trim());
+    expect(menu).toEqual(["History"]);
+  });
+
+  it("asks the confirm question before the form", async () => {
+    server.pages["/p"] = page("/p", {
+      actions: [{ id: "del", kind: "submit", label: "Delete", weight: "danger", confirm: "Sure?", scope: { level: "page" }, form: [{ name: "why", label: "Why", type: "text" }] }],
+    });
+    history.replaceState(null, "", "/p");
+    await mount();
+    app.querySelector<HTMLButtonElement>(".hy-header .hy-menu-item")!.click();
     await settle(app);
-    expect(server.submits[0]).toMatchObject({ values: { t: "first" } });
-    expect(app.querySelector<HTMLInputElement>(".hy-inline-form input")!.value).toBe("");
+    expect(app.querySelector("dialog.hy-form-dialog")).toBeNull();
+    [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-confirm button")][1]!.click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-confirm")).toBeNull();
+    expect(app.querySelector("dialog.hy-form-dialog")).not.toBeNull();
+    expect(server.submits).toHaveLength(0);
+  });
+
+  it.each([
+    ["yes", true, 1],
+    ["cancel", false, 0],
+  ])("asks an action's confirm question first: %s", async (_case, yes, sent) => {
+    server.pages["/p"] = page("/p", {
+      actions: [{ id: "del", kind: "submit", label: "Delete", weight: "danger", confirm: "Delete this?", scope: { level: "page" } }],
+    });
+    history.replaceState(null, "", "/p");
+    await mount();
+    app.querySelector<HTMLButtonElement>(".hy-header .hy-menu-item")!.click();
+    await settle(app);
+    const dialog = app.querySelector<HTMLDialogElement>("dialog.hy-confirm")!;
+    expect(dialog.querySelector("h2")!.textContent?.trim()).toBe("Delete this?");
+    expect(server.submits).toHaveLength(0);
+    const [cancel, ok] = [...dialog.querySelectorAll<HTMLButtonElement>("button")];
+    expect(ok!.classList.contains("hy-danger")).toBe(true);
+    (yes ? ok : cancel)!.click();
+    await settle(app);
+    expect(server.submits).toHaveLength(sent);
+    expect(app.querySelector("dialog.hy-confirm")).toBeNull();
   });
 
   it("clears the choice after a stored bulk action with a form", async () => {

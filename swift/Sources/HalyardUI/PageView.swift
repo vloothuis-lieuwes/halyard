@@ -143,6 +143,7 @@ public struct PageView: View {
         } message: { _ in
             Text("The selection changed. Run the action on these items?")
         }
+        .modifier(ActionConfirmDialog(context: context))
         .alert(Text("Error"), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
         } message: {
             Text(verbatim: context.error ?? "")
@@ -308,7 +309,7 @@ struct BulkBar: View {
             Text("\(context.selection.count) selected").foregroundStyle(.secondary)
             Spacer()
             ForEach(entries, id: \.action.id) { e in
-                Button(role: e.action.weight == "decline" ? .destructive : nil) {
+                Button(role: isDanger(e.action) ? .destructive : nil) {
                     context.performBulk(e.action, shown: e.subjects)
                 } label: {
                     Text(verbatim: context.bulkLabel(e.action.label, e.subjects.count))
@@ -536,6 +537,24 @@ struct StreamBadge: View {
                     .accessibilityLabel("Connecting")
             case .idle:
                 EmptyView()
+            }
+        }
+    }
+}
+
+/// Asks an action's `confirm` question before it runs (spec 6.1.5).
+private struct ActionConfirmDialog: ViewModifier {
+    let context: PageContext
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            Text(verbatim: context.actionConfirm?.action.confirm ?? ""),
+            isPresented: Binding(get: { context.actionConfirm != nil }, set: { if !$0 { context.actionConfirm = nil } }),
+            titleVisibility: .visible,
+            presenting: context.actionConfirm
+        ) { c in
+            Button(role: isDanger(c.action) ? .destructive : nil) { c.run() } label: {
+                Text(verbatim: c.action.label)
             }
         }
     }

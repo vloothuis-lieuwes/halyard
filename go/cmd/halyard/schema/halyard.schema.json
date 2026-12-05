@@ -320,6 +320,10 @@
           "type": "string",
           "description": "Kinds open and submit: form submission label; absent or empty uses label."
         },
+        "confirm": {
+          "type": "string",
+          "description": "Kind submit: a question asked before sending."
+        },
         "touches": {
           "type": "array",
           "items": {

@@ -45,14 +45,15 @@ public func regionOpen(_ regions: [Region], _ stacks: RegionStacks, from: String
 
 /// The screen stack after navigation n from a page in a region whose type
 /// has rule (spec 10.2.5), and whether the region's top page closes. `push`
-/// opens `to` by intent; any other rule replaces the stack with one drill
+/// opens `to` by intent, as does intent `task` under any rule; any other
+/// rule replaces the stack with one drill
 /// entry. A bad `to` ignores the whole navigation.
 public func regionNavigate(_ rule: String?, _ stack: [Screen], _ n: Nav) -> (stack: [Screen], close: Bool) {
     let to = n.to ?? ""
     if !to.isEmpty && !validPath(to) { return (stack, false) }
     var out = stack
     if !to.isEmpty {
-        out = rule == regionPush ? navigate(stack, Nav(to: to, intent: n.intent), home: "") : [Screen(path: to)]
+        out = rule == regionPush || n.intent == "task" ? navigate(stack, Nav(to: to, intent: n.intent), home: "") : [Screen(path: to)]
     }
     return (out, n.dismiss == true)
 }

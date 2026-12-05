@@ -299,13 +299,14 @@ defmodule Halyard.Server do
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
     "open" => [:to, :form, :submit_label, :intent, :region, :prefetch],
-    "submit" => [:form, :submit_label, :touches, :optimistic, :order, :many],
+    "submit" => [:form, :submit_label, :confirm, :touches, :optimistic, :order, :many],
     "dismiss" => [:until, :to, :intent]
   }
   @kind_only [
     :to,
     :form,
     :submit_label,
+    :confirm,
     :touches,
     :optimistic,
     :order,
@@ -319,6 +320,7 @@ defmodule Halyard.Server do
     to: "to",
     form: "form",
     submit_label: "submitLabel",
+    confirm: "confirm",
     touches: "touches",
     optimistic: "optimistic",
     order: "order",

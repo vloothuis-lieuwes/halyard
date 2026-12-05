@@ -993,7 +993,7 @@
       }
     },
     {
-      "name": "reset ignores intent",
+      "name": "reset opens a task on the screen stack",
       "op": "region_navigate",
       "rule": "reset",
       "stack": [
@@ -1004,6 +1004,35 @@
       "nav": {
         "to": "/c",
         "intent": "task"
+      },
+      "expect": {
+        "stack": [
+          {
+            "path": "/a"
+          },
+          {
+            "path": "/c",
+            "intent": "task"
+          }
+        ],
+        "close": false
+      }
+    },
+    {
+      "name": "reset ignores intent replace",
+      "op": "region_navigate",
+      "rule": "reset",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/b"
+        }
+      ],
+      "nav": {
+        "to": "/c",
+        "intent": "replace"
       },
       "expect": {
         "stack": [
