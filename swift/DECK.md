@@ -85,3 +85,13 @@ An independent review found these. They replace the text above where they differ
   and a page must have no way to start presenting.
 - The type is `tasks.deck@1` in the demo until it moves to
   `halyard-components`.
+
+## 8. Decisions
+
+- The deck does not use the browser's full screen. It fills the app's window,
+  covering the sidebar and header. This replaces the native full screen option
+  in section 7.
+- A dialog opened from a step stays within the deck. Going to another page
+  leaves it.
+- Forms open in a dialog. Inputs on the step come later.
+- The type is `tasks.deck@1` in the demo.
