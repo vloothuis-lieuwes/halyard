@@ -851,7 +851,9 @@ user. It has one queue for the submits of all its pages.
 
 1. A submit of a queued action (6.1) goes to the end of the queue. It
    records `position`, its preconditions, and which confirmed page they
-   came from, when the user acts.
+   came from, when the user acts. For an action with a form, the
+   preconditions and their page are those of the page the form's values
+   came from, recorded when the form opens.
 2. The client sends the first submit in the queue when no other queued
    submit is in flight. `any` submits neither wait for the queue nor hold
    it up.

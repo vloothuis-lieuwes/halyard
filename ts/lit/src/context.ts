@@ -292,7 +292,11 @@ export class PageContext {
       }
     }
     if (inputs.length === 0) void this.send(action, perf);
-    else this.ask(action, inputs, perf);
+    else {
+      // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
+      const read = this.session.read();
+      this.ask(action, inputs, read ? { ...perf, read } : perf);
+    }
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
