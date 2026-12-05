@@ -975,7 +975,10 @@ user. It has one queue for the submits of all its pages.
    field. If that outcome's `frame` holds the subject block with a token
    for the field, in `page.blocks`, `patch.blocks`, `edit.blocks` or the
    `block` of an `insert` op, S uses that token. Otherwise S keeps its
-   recorded token. A precondition is never dropped.
+   recorded token. A precondition is never dropped. For a bulk submit
+   (6.8), the client does the same for each subject's entry in
+   `subjectPreconditions`. An earlier submit is on a subject when its
+   `subject` is that block or its `subjects` hold it.
 11. The client MUST NOT take a token from a stream frame or a fetch for
     this. Such a page may carry another user's change, and its token would
     overwrite that change without a `stale`.
