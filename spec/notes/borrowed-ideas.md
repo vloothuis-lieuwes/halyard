@@ -182,7 +182,6 @@ text vocabulary.
 
 1. Decided: core 10.1 now requires a fetch when a hidden screen becomes
    current again, unless its live stream stayed open.
-2. Should a stored outcome make the client fetch a static side page
-   again, or should the spec say a side page with counts must not be
-   static?
+2. Decided: core 10.2 now makes a stored outcome fetch a static side
+   page again.
 3. Is "unavailable with a reason" worth a proposal?

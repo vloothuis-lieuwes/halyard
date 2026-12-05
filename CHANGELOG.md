@@ -10,6 +10,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - A client fetches a screen's page again when the screen becomes current
   again, unless it kept the page's live stream open while hidden. It shows
   the old page meanwhile (core 10.1).
+- After a stored outcome, a client fetches a static side page again
+  (core 10.2).
 
 - Actions have a `kind` (core 6.1). It replaces `submit: true` and the
   action member `dismiss`. Core kinds are `open`, `submit` and `dismiss`.

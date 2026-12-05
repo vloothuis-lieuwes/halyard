@@ -1187,6 +1187,10 @@ loads, the client keeps the side page it has.
 - An outcome's `frame` and `focus` apply to the side page only.
 - Before navigation from the side page replaces a stack that holds a form
   with unsaved edits, the client asks the user.
+- After a `stored` outcome of any submit, the client fetches the side page
+  again when its stream answered 204, because no stream will show the
+  write. It shows the side page it has until the fetch answers, as in
+  10.1.
 - When the side page answers 403, 404 or 410, or its stream sends `gone`,
   the client shows no side page until the side path changes. The current
   screen stays.
