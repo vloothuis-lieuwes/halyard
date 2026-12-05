@@ -1,0 +1,85 @@
+{
+  "doc": "A form input (core 6.5). Its label is the block label.",
+  "props": {
+    "name": {
+      "type": "string",
+      "role": "core",
+      "doc": "The key of the value in the submit."
+    },
+    "input": {
+      "type": "string",
+      "default": "text",
+      "doc": "The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text."
+    },
+    "value": {
+      "type": "string",
+      "default": "",
+      "doc": "The initial value. For boolean, \"true\" is checked. Not used by multichoice."
+    },
+    "values": {
+      "type": "list<string>",
+      "default": [],
+      "doc": "For multichoice: the initial values."
+    },
+    "choices": {
+      "type": "list<choice>",
+      "default": [],
+      "doc": "For choice and multichoice: the options."
+    },
+    "required": {
+      "type": "boolean",
+      "default": false,
+      "doc": "The form is not sent while this input has no value."
+    },
+    "readonly": {
+      "type": "boolean",
+      "default": false,
+      "doc": "Shown, not editable. Its value is still sent."
+    },
+    "help": {
+      "type": "string",
+      "default": "",
+      "doc": "One line of help shown with the input."
+    },
+    "source": {
+      "type": "string",
+      "default": "",
+      "doc": "For relation: the path of the page that lists the choices."
+    },
+    "format": {
+      "type": "string",
+      "default": "",
+      "doc": "For longtext: the kind of text, such as markdown."
+    },
+    "pattern": {
+      "type": "string",
+      "default": "",
+      "doc": "An I-Regexp the whole value matches. Empty: none."
+    },
+    "min": {
+      "type": "string",
+      "default": "",
+      "doc": "For number: the smallest value, in number form. Empty: none."
+    },
+    "max": {
+      "type": "string",
+      "default": "",
+      "doc": "For number: the largest value, in number form. Empty: none."
+    },
+    "step": {
+      "type": "string",
+      "default": "",
+      "doc": "For number: the step, in number form, greater than 0. Empty: none."
+    },
+    "minLength": {
+      "type": "integer",
+      "default": 0,
+      "doc": "The fewest characters. 0: no limit."
+    },
+    "maxLength": {
+      "type": "integer",
+      "default": 0,
+      "doc": "The most characters. 0: no limit."
+    }
+  }
+}

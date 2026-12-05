@@ -8,6 +8,21 @@ export const manifest: Manifest = {
   "vocabulary": "halyard",
   "doc": "The baseline vocabulary. Every client renders it.",
   "structs": {
+    "choice": {
+      "doc": "One option of a choice input.",
+      "members": {
+        "label": {
+          "type": "string",
+          "role": "core",
+          "doc": "The text shown."
+        },
+        "value": {
+          "type": "string",
+          "role": "core",
+          "doc": "The value sent."
+        }
+      }
+    },
     "field": {
       "doc": "One labelled value of an entry.",
       "members": {
@@ -66,9 +81,97 @@ export const manifest: Manifest = {
           "doc": "Plain text shown under the label."
         }
       }
+    },
+    "input@1": {
+      "doc": "A form input (core 6.5). Its label is the block label.",
+      "props": {
+        "choices": {
+          "type": "list<choice>",
+          "default": [],
+          "doc": "For choice and multichoice: the options."
+        },
+        "format": {
+          "type": "string",
+          "default": "",
+          "doc": "For longtext: the kind of text, such as markdown."
+        },
+        "help": {
+          "type": "string",
+          "default": "",
+          "doc": "One line of help shown with the input."
+        },
+        "input": {
+          "type": "string",
+          "default": "text",
+          "doc": "The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text."
+        },
+        "max": {
+          "type": "string",
+          "default": "",
+          "doc": "For number: the largest value, in number form. Empty: none."
+        },
+        "maxLength": {
+          "type": "integer",
+          "default": 0,
+          "doc": "The most characters. 0: no limit."
+        },
+        "min": {
+          "type": "string",
+          "default": "",
+          "doc": "For number: the smallest value, in number form. Empty: none."
+        },
+        "minLength": {
+          "type": "integer",
+          "default": 0,
+          "doc": "The fewest characters. 0: no limit."
+        },
+        "name": {
+          "type": "string",
+          "role": "core",
+          "doc": "The key of the value in the submit."
+        },
+        "pattern": {
+          "type": "string",
+          "default": "",
+          "doc": "An I-Regexp the whole value matches. Empty: none."
+        },
+        "readonly": {
+          "type": "boolean",
+          "default": false,
+          "doc": "Shown, not editable. Its value is still sent."
+        },
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "doc": "The form is not sent while this input has no value."
+        },
+        "source": {
+          "type": "string",
+          "default": "",
+          "doc": "For relation: the path of the page that lists the choices."
+        },
+        "step": {
+          "type": "string",
+          "default": "",
+          "doc": "For number: the step, in number form, greater than 0. Empty: none."
+        },
+        "value": {
+          "type": "string",
+          "default": "",
+          "doc": "The initial value. For boolean, \"true\" is checked. Not used by multichoice."
+        },
+        "values": {
+          "type": "list<string>",
+          "default": [],
+          "doc": "For multichoice: the initial values."
+        }
+      }
     }
   },
   "markup": {
+    "form@1": {
+      "doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+    },
     "section@1": {
       "doc": "A heading over a range of blocks."
     }
@@ -81,7 +184,15 @@ export const manifest: Manifest = {
 };
 
 /** Every type name of vocabulary halyard, for caps. */
-export const names = ["halyard.entry@1", "halyard.section@1", "halyard.related@1"] as const;
+export const names = ["halyard.entry@1", "halyard.input@1", "halyard.form@1", "halyard.section@1", "halyard.related@1"] as const;
+
+/** Struct choice. One option of a choice input. */
+export interface Choice {
+  /** The text shown. */
+  label: string;
+  /** The value sent. */
+  value: string;
+}
 
 /** Struct field. One labelled value of an entry. */
 export interface Field {
@@ -115,6 +226,66 @@ export function decodeEntryV1(props: unknown): DecodeResult<EntryV1> {
 /** Returns the props of v, writing every member. */
 export function encodeEntryV1(v: EntryV1): Record<string, unknown> {
   return encodeProps(manifest, "block", "entry@1", v);
+}
+
+/** The props of block input@1. A form input (core 6.5). Its label is the block label. */
+export interface InputV1 {
+  /** For choice and multichoice: the options. */
+  choices: Choice[];
+  /** For longtext: the kind of text, such as markdown. */
+  format: string;
+  /** One line of help shown with the input. */
+  help: string;
+  /** The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text. */
+  input: string;
+  /** For number: the largest value, in number form. Empty: none. */
+  max: string;
+  /** The most characters. 0: no limit. */
+  maxLength: number;
+  /** For number: the smallest value, in number form. Empty: none. */
+  min: string;
+  /** The fewest characters. 0: no limit. */
+  minLength: number;
+  /** The key of the value in the submit. */
+  name: string;
+  /** An I-Regexp the whole value matches. Empty: none. */
+  pattern: string;
+  /** Shown, not editable. Its value is still sent. */
+  readonly: boolean;
+  /** The form is not sent while this input has no value. */
+  required: boolean;
+  /** For relation: the path of the page that lists the choices. */
+  source: string;
+  /** For number: the step, in number form, greater than 0. Empty: none. */
+  step: string;
+  /** The initial value. For boolean, "true" is checked. Not used by multichoice. */
+  value: string;
+  /** For multichoice: the initial values. */
+  values: string[];
+}
+
+/** Decodes the props of block input@1. */
+export function decodeInputV1(props: unknown): DecodeResult<InputV1> {
+  return decodeProps<InputV1>(manifest, "block", "input@1", props)!;
+}
+
+/** Returns the props of v, writing every member. */
+export function encodeInputV1(v: InputV1): Record<string, unknown> {
+  return encodeProps(manifest, "block", "input@1", v);
+}
+
+/** The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it. */
+export interface FormV1 {
+}
+
+/** Decodes the props of markup form@1. */
+export function decodeFormV1(props: unknown): DecodeResult<FormV1> {
+  return decodeProps<FormV1>(manifest, "markup", "form@1", props)!;
+}
+
+/** Returns the props of v, writing every member. */
+export function encodeFormV1(v: FormV1): Record<string, unknown> {
+  return encodeProps(manifest, "markup", "form@1", v);
 }
 
 /** The props of markup section@1. A heading over a range of blocks. */

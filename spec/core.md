@@ -104,7 +104,8 @@ decoration's `name` are **type names**. A type name is `vocab.name@major`:
 
 Two type names are equal when they are equal byte for byte. No vocabulary
 is special: the baseline's types are `halyard.entry@1`,
-`halyard.section@1` and `halyard.related@1`.
+`halyard.input@1`, `halyard.section@1`, `halyard.form@1` and
+`halyard.related@1`.
 
 A new major version is a new type. A client that renders `halyard-ui.card@1` does not
 render `halyard-ui.card@2` unless it says so in its caps. Minor changes within a major
@@ -165,6 +166,7 @@ focus and problems all name a block by its label.
 | `start`, `end` | no | First and last block covered, inclusive, in block order. Both or neither. |
 | `at` | no | For empty markup only: the block id it sits before. |
 | `props` | no | Data for the kind, as its manifest declares. |
+| `v` | no | Version token per field, for preconditions. Used by forms (6.5). |
 | `decor` | no | Decorations, outermost first (section 20). |
 
 ### 4.1 Range markup
@@ -327,7 +329,6 @@ A link whose end is not on the page is ignored. A link has no decorations.
   "weight": "main",
   "scope": {"level": "gesture", "gesture": "drop", "target": {"kind": "lane"}},
   "key": "m",
-  "form": [{"name": "note", "label": "Note", "type": "text", "required": false}],
   "touches": ["status"],
   "optimistic": "move"
 }
@@ -344,24 +345,22 @@ Every action has the **shared members**:
 | `weight` | no | `main`, `other` (default), `decline` or `danger`. A hint for emphasis and placement (6.1.5). |
 | `scope` | yes | Where the action applies (6.2). |
 | `key` | no | A keyboard hint. It does not apply to vocabulary kinds (6.1.4). |
-| `props` | no | Vocabulary data. For a core kind they are free-form: no manifest declares them, and the core does not interpret them, such as how a drag maps to form values. For a vocabulary kind, the kind's manifest declares them (6.1.3). |
+| `props` | no | Vocabulary data. For a core kind they are free-form: no manifest declares them, and the core does not interpret them, such as how a drag maps to values. For a vocabulary kind, the kind's manifest declares them (6.1.3). |
 
 The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `form`, `submitLabel`, `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). With a `form`, it is a query form (6.5.1). |
-| `submit` | `form`, `submitLabel`, `confirm`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `open` | `to` (required), `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). On a form, it is a query form (6.5.1). |
+| `submit` | `confirm`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
 
 | Member | Meaning |
 |---|---|
 | `to` | A path to open. |
-| `form` | Inputs to ask before submitting (6.5), or before opening `to` for a query form (6.5.1). |
-| `submitLabel` | Label for the form submission button. When absent or empty, use `label`. Does not change the action's opening label or form title. |
 | `confirm` | A question the client asks the user before it sends the submit (6.1.5). |
-| `touches` | Fields of the subject block this action changes. Drives preconditions. |
+| `touches` | Fields of the subject this action changes: of the subject block, or of the form for a form action (6.5). Drives preconditions. |
 | `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
 | `order` | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
 | `many` | `true`: the action may be submitted for several blocks at once (6.8). |
@@ -424,7 +423,7 @@ A submit action has no member that says what follows. The outcome decides
 | `stored` | Stays, and applies `frame`. |
 | `stored` with `to` | Opens `to`. |
 | `stored` with `intent`, `dismiss` or `until` | As 10.1 says. |
-| `refused` | Stays and shows the problems. The client ignores `to` and any navigation member. |
+| `refused` | Stays and shows the problems. The client ignores `to` and any navigation member, except for `needs_input` (7.2). |
 
 Only the server knows the result, such as the id of a created item. A
 client cannot tell in advance whether the screen will change. It MAY show
@@ -488,12 +487,12 @@ app. So:
 - `danger`: an action that destroys or loses data, such as Delete. A
   client MAY mark it, for example in red or with a warning icon.
 
-A client treats an unknown weight as `other`. In a form, the client shows
-the action's submit control in the form's footer, not in a menu.
+A client treats an unknown weight as `other`. A client draws a form action with its form
+(6.5), not in the header or a menu.
 
 `confirm` is a question for the user, such as "Delete this task?". When a
 submit action has a non-empty `confirm`, the client asks it each time the
-user chooses the action, before it shows the form or sends the submit.
+user chooses the action, before it sends the submit or opens the query.
 The answers are the action's label and Cancel. On Cancel the client sends
 nothing. A client asks once for a submit of several blocks (6.8). A
 client does not ask without `confirm`, whatever the weight.
@@ -547,8 +546,8 @@ Capabilities **fail closed**:
   block's class lists the action id in `actions`.
 - A `drag` gesture action applies to a block only when the block's class
   lists the action id in `actions`.
-- A field action of kind `submit` applies only when the class lists the
-  field in `edit`.
+- A field action of any kind applies only when the class lists the field
+  in `edit`.
 - A drop applies only when the class's `drop` lists the target markup id or
   `*`.
 - A block without a class has none of these.
@@ -566,13 +565,13 @@ The core defines two gestures:
   entries that are drop zones. Layout markup (4.6) is never a drop zone.
 - `drag`: drag a block along an axis a vocabulary defines, such as moving a
   bar in time. `target` matches the blocks. The vocabulary defines which
-  `form` values the gesture fills, for example through the action's
-  `props`.
+  `values` the gesture fills, for example through the action's `props`.
 
 Every gesture action MUST have a non-gesture twin: the client MUST offer it
 as a block action as well. For `drop`, the twin asks for the target in a
 choice of the allowed drop zones, each shown by its `label` (default the
-id). For `drag`, the twin shows the action's `form`. A keyboard or terminal
+id). For `drag`, the twin sends the submit without values; a server that
+needs values answers `needs_input` (7.2). A keyboard or terminal
 client therefore loses no capability.
 
 A gesture action has kind `open` or `submit`. A client skips a gesture
@@ -580,42 +579,98 @@ action of any other kind.
 
 A `drop` action of kind `submit` with `many: true` is a bulk drop (6.8).
 
-### 6.5 Form
+### 6.5 Forms
+
+A form is part of a page. It is markup of kind `halyard.form@1` (17) whose
+range holds the form's blocks: **input blocks** of type `halyard.input@1`
+and any other blocks, such as text. An action that needs input from the
+user opens a page that holds a form, usually with intent `task` (10.1),
+and MAY carry `prefetch` so the page opens at once (10.3).
 
 ```json
-{"name": "due", "label": "Due date", "type": "text", "required": true,
- "value": "2026-12-01", "choices": [{"value": "a", "label": "A"}]}
+{"blocks": [
+  {"id": "intro", "type": "halyard.entry@1", "label": "Tell us what went wrong."},
+  {"id": "in:title", "type": "halyard.input@1", "label": "Title",
+   "props": {"name": "title", "input": "text", "required": true, "help": "One line."}},
+  {"id": "in:due", "type": "halyard.input@1", "label": "Due date",
+   "props": {"name": "due", "input": "date", "value": "2026-12-01"}}],
+ "markup": [{"id": "form:new", "kind": "halyard.form@1", "label": "New ticket",
+             "start": "intro", "end": "in:due"}],
+ "actions": [{"id": "create", "kind": "submit", "label": "Create", "weight": "main",
+              "scope": {"level": "markup", "target": "form:new"}}]}
 ```
 
-`type` is `text`, `longtext`, `choice`, `multichoice`, `date`, `number` or
-`boolean`, and since core 2.1 also `relation` and `file` (6.5.2). A client
-that does not know a type uses `text`. `value` is the initial value. The client sends the values as `values` in the submit, or
-as the query of a query form (6.5.1).
+An input block's `label` is the input's label. Its props (17):
+
+| Prop | Meaning |
+|---|---|
+| `name` | The key of the value in the submit. |
+| `input` | `text`, `longtext`, `choice`, `multichoice`, `date`, `number`, `boolean`, `relation` or `file` (6.5.2). A client that does not know a type uses `text`. |
+| `required` | `true`: the client does not send the form while the input has no value. |
+| `value` | The initial value as a string. For `boolean`, `"true"` is checked and any other value unchecked. Not used by `multichoice`. |
+| `values` | For `multichoice`: the initial values, a list of strings. |
+| `choices` | For `choice` and `multichoice`: `{"value", "label"}` entries. |
+| `help` | One line of plain text that a client shows with the input. |
+| `readonly` | `true`: the client shows the value and does not let the user change it. |
+| hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
+| `source`, `format` | For `relation` and `longtext` (6.5.2). |
+
+**The form's inputs** are every input block in the form's subtree (4.3),
+including blocks under child markup, in block order. A **form action** is
+an action of kind `submit` or `open` with scope `{"level": "markup",
+"target": ...}` whose target matches form markup. A form offers no form
+action when:
+
+- its `label` is absent or empty: it is then layout markup (4.6);
+- it has a form ancestor. Its outer form still works, and the inner
+  form's inputs belong to the outer form;
+- an input `name` is empty, or two of its inputs share a name;
+- an input block's props do not decode (19).
+
+An input block outside a form reads as `readonly` and sends nothing.
+
+**Values.** A submit form action sends the values of its form's inputs as
+`values` (7), keyed by `name`, and only those: values never cross forms.
+A `readonly` input sends its `value`. A client MUST NOT send the form
+while a `required` input has no value (6.5.1). An open form action is a
+query form (6.5.1).
+
+**Typed values.** The client keeps what the user typed per input block
+id until the form is submitted or the page closes. A frame that replaces
+an input block does not overwrite what the user typed in it. Preconditions
+(7) protect against a newer value from another user.
+
+**Preconditions.** Form markup MAY carry `v`, version tokens per field,
+like a block (3). For a form action, the form is the subject: `touches`
+names fields of the form's `v`, and the client sends those tokens as
+`preconditions`.
+
+**Drawing.** A client draws a form's actions after the form's last
+block, in action order, and not in the page header or a menu. Pressing
+Enter in a one-line input runs the form's action of weight `main` when the
+form has exactly one. Every input of a form MUST be reachable in block
+order: no decoration, lens or prop may hide an input whose value is sent.
+
+The `confirm` question (6.1.5) is not a form and stays on the action.
 
 ### 6.5.1 Query forms
 
 ```json
-{"id": "search", "kind": "open", "label": "Search", "scope": {"level": "page"},
- "form": [{"name": "q", "label": "Text", "type": "text"},
-          {"name": "status", "label": "Status", "type": "multichoice"},
-          {"name": "mine", "label": "Only mine", "type": "boolean"}],
- "to": "/search"}
+{"markup": [{"id": "form:search", "kind": "halyard.form@1", "label": "Search",
+             "start": "in:q", "end": "in:mine"}],
+ "actions": [{"id": "search", "kind": "open", "label": "Search",
+              "scope": {"level": "markup", "target": "form:search"}, "to": "/search"}]}
 ```
 
-An action of kind `open` with a non-empty `form`, at any scope level
-except `gesture`, is a **query form**. It works like an HTML form with
-`method="get"`: the client asks for the values, then opens `to` with the
-values added as a query. With `q` = `login bug`, `status` = `["open",
-"blocked"]` and `mine` = `false`, the client opens
-`/search?q=login%20bug&status=open&status=blocked`.
+An open form action is a **query form**. It works like an HTML form with
+`method="get"`: the client takes the values of the form's inputs, then
+opens `to` with the values added as a query. With inputs `q` = `login
+bug`, `status` = `["open", "blocked"]` and `mine` = `false`, the client
+opens `/search?q=login%20bug&status=open&status=blocked`.
 
-A gesture action of kind `open` with a form is not offered. A query
-form is not offered when:
-
-- a placeholder in `to` has no value (6.6);
-- the filled `to` contains `#`;
-- an input `name` is empty, or two inputs share a name;
-- an input's `value` does not have the shape its type allows below.
+A query form is not offered when the form offers no form action (6.5),
+when a placeholder in `to` has no value (6.6), when the filled `to`
+contains `#`, or when the form holds a `file` input.
 
 Every value of a query form is text, so that every client builds the same
 path:
@@ -626,20 +681,19 @@ path:
 | `multichoice` | a list of strings | One pair per non-empty item, in list order. Empty items and the empty list: none. |
 | any other type, including unknown types | a string | One pair. The empty string: none. |
 
-An absent `value` or `null` is the empty value of the type: `false`, the
-empty list or the empty string. `number` and `date` values are strings as
-the user entered them; a `date` is `YYYY-MM-DD`. A string that is not valid
-Unicode text, such as one with a lone surrogate, has the wrong shape. An
-input has **no value**
-when it gives no pairs. The client MUST NOT open the path while a
-`required` input has no value.
+The same shapes are sent as `values` of a submit (7). The initial value
+of an input comes from its props: `values` for `multichoice`, `value ==
+"true"` for `boolean`, and `value` for any other type. `number` and `date` values are strings as the user
+entered them; a `date` is `YYYY-MM-DD`. An input has **no value** when it gives no pairs. The client MUST NOT open
+the path while a `required` input has no value.
 
 The client builds the path as follows:
 
 1. Fill the placeholders of `to` (6.6).
-2. Take the inputs in `form` order and write each pair as `name=value`.
-   Encode both with the percent-encoding of 6.6. The 6.6 rule for `.` and
-   `..` does not apply: `q=.` is a normal pair. Join the pairs with `&`.
+2. Take the form's inputs in block order and write each pair as
+   `name=value`. Encode both with the percent-encoding of 6.6. The 6.6
+   rule for `.` and `..` does not apply: `q=.` is a normal pair. Join the
+   pairs with `&`.
 3. When there are no pairs, the path is the filled `to`. Otherwise, append
    `&` and the pairs when the filled `to` contains `?`, else append `?` and
    the pairs.
@@ -658,14 +712,12 @@ below uses this reading.
 
 The server:
 
-- MUST NOT use a form name that is already a query key in `to`.
+- MUST NOT use an input name that is already a query key in `to`.
 - MUST read an absent name as the empty value of its type. The default of
   a filter is therefore its empty value: "show done" (default off), not
   "hide done" (default on).
 - sets each input's `value` from the query of the page it builds, to show
   the current filter.
-- SHOULD say on a page built with no filter that no filter is applied,
-  because a 2.0 client opens `to` without asking for values.
 
 A query form is navigation. It needs no class, sends no submit and applies
 no optimistic change.
@@ -675,48 +727,22 @@ path of the page it is on, the form only refines that page. The client then
 opens the path with intent `replace` (10.1), whatever the action's
 `intent`. Otherwise, such as a search box on home that opens `/search`, the
 client opens the path by the action's `intent`, so back still returns to
-the page the form was on. With `region`, the path opens in the region as 10.2.3 says. The client updates
-the screen in place for a same-page query, as 10.1 says under "Updates in place". A client that
-applies text while the user types waits until the user has stopped typing
-for about 250 ms. It applies other inputs, such as a choice or a checkbox,
-at once. Its values end up in the URL of a GET request, so a
-server MUST NOT use a query form for values that must not be logged
-(section 15).
-
-An input MAY carry **hints**: limits a client can check before it submits.
-
-```json
-{"name": "qty", "label": "Quantity", "type": "number", "min": 1, "max": 99, "step": 1}
-{"name": "code", "label": "Code", "type": "text", "minLength": 3, "maxLength": 8,
- "pattern": "[A-Z]{3}[0-9]*"}
-```
-
-| Field | Types | Meaning |
-|---|---|---|
-| `min` | `number` | The smallest value. A JSON number. |
-| `max` | `number` | The largest value. A JSON number. |
-| `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
-| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). |
-| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). |
-| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
-
-Hints are advisory. The server still decides: it MUST check every value
-itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
-any hint, and ignores a hint on a type the table does not list for it. A
-client that checks hints SHOULD still let the user submit when it cannot
-evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
-`pattern` block its interface: it SHOULD match with a linear-time engine or
-a time limit, and otherwise ignores the pattern.
+the page the form was on. With `region`, the path opens in the region as
+10.2.3 says. The client updates the screen in place for a same-page query,
+as 10.1 says under "Updates in place". A client MAY apply a query form
+while the user types, without a button. It then waits until the user has
+stopped typing text for about 250 ms, and applies other inputs, such as a
+choice or a checkbox, at once. Its values end up in the URL of a GET
+request, so a server MUST NOT use a query form for values that must not be
+logged (section 15).
 
 ### 6.5.2 Relation, file and Markdown inputs
 
-Core 2.1 adds two input types and one hint:
-
-| Field | Meaning |
+| Prop | Meaning |
 |---|---|
-| `type: "relation"` | The value is the id of a block on another page, such as the project a ticket belongs to. |
+| `input: "relation"` | The value is the id of a block on another page, such as the project a ticket belongs to. |
 | `source` | For `relation`: the path of the page that lists the choices. |
-| `type: "file"` | The value is an upload id (11.1). |
+| `input: "file"` | The value is an upload id (11.1). |
 | `format` | For `longtext`: the kind of text. `markdown` is the only format the core defines; apps MAY define others. |
 
 **Relation.** The client asks the user for some text and fetches the page
@@ -738,9 +764,9 @@ like any other value (15).
 **File.** The client lets the user pick a file, uploads it (11.1) and sends
 the upload id as the value. A `file` input has no initial `value`. A query
 form with a `file` input is not offered. A client that uploads lists
-`upload@1` in its caps (18.2). A server sends an action with a `file` input
+`upload@1` in its caps (18.2). A server sends an input block of type `file`
 only when the caps hold `upload@1`. Without it, the server leaves the
-action out, because `text` cannot stand in for a file.
+form's actions out, because `text` cannot stand in for a file.
 
 **Markdown.** `format: "markdown"` says the text of a `longtext` input is
 Markdown: CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/). A
@@ -757,6 +783,35 @@ client never loads a remote image from Markdown and drops links whose
 scheme is not `http`, `https`, `mailto` or a path on the server. A
 terminal client removes control characters from the text before it
 renders it, and writes no escape sequence but colour and style.
+
+### 6.5.3 Hints
+
+An input block MAY carry **hints** in its props: limits a client can check before it submits.
+
+```json
+{"name": "qty", "input": "number", "min": "1", "max": "99", "step": "1"}
+{"name": "code", "input": "text", "minLength": 3, "maxLength": 8, "pattern": "[A-Z]{3}[0-9]*"}
+```
+
+| Prop | Types | Meaning |
+|---|---|---|
+| `min` | `number` | The smallest value. |
+| `max` | `number` | The largest value. |
+| `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
+| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). 0: no limit. |
+| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). 0: no limit. |
+
+`min`, `max` and `step` are strings in the `number` form of 17, such as
+`"-12.5"`. The empty string, or a string not in that form, sets no limit.
+| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
+
+Hints are advisory. The server still decides: it MUST check every value
+itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
+any hint, and ignores a hint on a type the table does not list for it. A
+client that checks hints SHOULD still let the user submit when it cannot
+evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
+`pattern` block its interface: it SHOULD match with a linear-time engine or
+a time limit, and otherwise ignores the pattern.
 
 ### 6.6 Placeholders
 
@@ -776,6 +831,9 @@ hex digits. A value that is exactly `.` or `..` has no value, so a
 placeholder never forms a dot segment. When a placeholder has no
 value, the client MUST NOT offer the action. Unknown placeholders count as
 having no value.
+
+For a form action (6.5), `{id}` is the form id and `{props.<name>}` reads
+the form's props.
 
 ### 6.7 Optimistic changes
 
@@ -938,8 +996,8 @@ offers it for one block.
 | `subject` | no | Block or markup id, when the scope has one. |
 | `target` | no | Drop target markup id. |
 | `field` | no | For field actions. |
-| `values` | no | Form values. |
-| `preconditions` | no | For each field in the action's `touches`, the subject block's `v` token. |
+| `values` | no | The values of a form action's form (6.5), or the values a gesture fills (6.4). |
+| `preconditions` | no | For each field in the action's `touches`, the subject's `v` token: of the subject block, or of the form for a form action (6.5). |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
 | `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |
 | `subjectPreconditions` | no | With `subjects`: for each subject id, its preconditions, shaped as `preconditions` (6.8). |
@@ -992,8 +1050,25 @@ and the page as it now is.
 | `until` | With `dismiss`: the path to go back to (10.1). |
 | `notice` | Plain text: what the write did, for announcement and logs. Stored outcomes only. |
 
-A refused outcome has no navigation. The client ignores `to`, `intent`,
-`dismiss` and `until` on it. It also ignores `notice` on it.
+A refused outcome has no navigation, with one exception below. The
+client ignores `to`, `intent`, `dismiss` and `until` on it. It also
+ignores `notice` on it.
+
+**Asking for input.** A server that needs more from the user before it
+can store a submit, such as a reason for a drop or the values of a drag
+twin, refuses it with exactly one problem of code `needs_input` and gives
+`to`, the path of a page that asks for what it needs. Nothing was stored:
+the queue, rollback and problem rules of a refusal apply (7.3). The client
+does not show the problem as an error. It opens `to` with intent `task`
+(10.1), whatever `intent` says, and only when the submit's screen is still
+current. It ignores `dismiss` and `until`. `to` follows the path rules of
+10.1; when it does not, or is absent, the client shows the problem's
+`detail` as a refusal. The page at `to` holds a form; its outcome decides
+what follows. A server that needs state across the two steps, such as the
+subjects of a bulk submit (6.8), keeps it bound to the user, with an
+expiry, and names it in `to`. A client SHOULD stop following
+`needs_input` after 8 in a row, counted per client, with no other user
+action in between, and then shows the problem.
 
 The outcome's `frame` MUST include the effect of the write: a server builds
 it from a read that sees its own write, not from a lagging replica. A
@@ -1022,9 +1097,8 @@ user. It has one queue for the submits of all its pages.
 
 1. A submit of a queued action (6.1) goes to the end of the queue. It
    records `position`, its preconditions, and which confirmed page they
-   came from, when the user acts. For an action with a form, the
-   preconditions and their page are those of the page the form's values
-   came from, recorded when the form opens.
+   came from, when the user acts. For a form action, the
+   preconditions come from the form's `v` (6.5).
 2. The client sends the first submit in the queue when no other queued
    submit is in flight. `any` submits neither wait for the queue nor hold
    it up.
@@ -1062,9 +1136,8 @@ user. It has one queue for the submits of all its pages.
    move the read point, because it may show the page from before an answer
    that arrived first. For each field in S's
    preconditions, it takes the last such outcome whose action touches the
-   field. If that outcome's `frame` holds the subject block with a token
-   for the field, in `page.blocks`, `patch.blocks`, `edit.blocks` or the
-   `block` of an `insert` op, S uses that token. Otherwise S keeps its
+   field. If that outcome's `frame` holds the subject (block or form) with a
+   token for the field, in `page`, `patch`, `edit` or an `insert` op, S uses that token. Otherwise S keeps its
    recorded token. A precondition is never dropped. For a bulk submit
    (6.8), the client does the same for each subject's entry in
    `subjectPreconditions`. An earlier submit is on a subject when its
@@ -1134,8 +1207,8 @@ such as `/fields/<field>`. `detail` is text for people. A client shows a
 problem next to the field `path` names when it can, else with the subject,
 else on the page.
 
-In an outcome (7.2), a `path` of `/values/<name>` instead names the form
-input `name` of the submitted action (6.5). No subject has a `values`
+In an outcome (7.2), a `path` of `/values/<name>` instead names the input
+`name` in the form of the submitted form action (6.5). No subject has a `values`
 member, so no earlier path changes meaning. `<name>` is unescaped as in any
 JSON pointer (`~1` is `/`, `~0` is `~`). The client shows the problem next
 to that input, and keeps the form open with the values the user entered
@@ -1147,7 +1220,7 @@ problem with the subject, else on the page.
 ```
 
 Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`, `caps-unknown`,
-`conflict`, `unavailable`. Servers MAY pass other codes through. A client
+`conflict`, `unavailable`, `needs_input` (7.2). Servers MAY pass other codes through. A client
 treats an unknown code as `invalid`.
 
 ## 9. Frames and freshness
@@ -1529,13 +1602,13 @@ page invalid.
 at least one offered action (6.3, 6.6) on a subject of the page, gives
 exactly that string and has a level. The highest level wins: `visible`, then
 `intent`. An action without a level does not veto. On actions the member
-counts only for kind `open` with an empty or absent `form`, and never for
-scope level `gesture`. A client ignores it elsewhere. A path that breaks the
+counts only for kind `open` that is not a query form (6.5.1), and never
+for scope level `gesture`. A client ignores it elsewhere. A path that breaks the
 path rules of 10.1 never counts. To allow it for some blocks only, a server
 targets the action with a selector (6.2).
 
 Only the first 16 actions of the page, in page order, that have a level,
-kind `open`, no form and a scope level other than `gesture` count. The rest
+kind `open`, are not a query form and have a scope level other than `gesture` count. The rest
 are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
 nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
 its subjects in the order of `blocks` or `markup`. Later subjects get none.
@@ -1806,8 +1879,11 @@ at depth 0). For each node:
 
 - layout markup (4.6), of any kind: no line. Its children are walked at
   the same depth, in place of the markup.
-- markup of kind `halyard.section@1`: `# ` + label.
+- markup of kind `halyard.section@1` or `halyard.form@1`: `# ` + label.
 - other markup: `# ! ` + kind + `: ` + label.
+- block of type `halyard.input@1` whose props decode: `- ` + label, then
+  `: ` + its `value` when the value gives pairs (6.5.1), with the pairs'
+  values joined by `, `. Typed text never shows in the outline.
 - block of type `halyard.entry@1` whose props decode (section 19): `- ` + label,
   then each entry of `fields` with a non-empty `value` as `  label: value`
   one level deeper, then `text` one level deeper as `  > text` when it is
@@ -1833,8 +1909,8 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
 - The core version is `major.minor`. Within a major version, core changes
   are additive. A field keeps its meaning; a new meaning is a new field.
 - A client MUST ignore unknown members of any object.
-- An unknown enum value degrades: an unknown scope level, gesture or form
-  type is skipped (form type: treated as `text`); a lens the client does not
+- An unknown enum value degrades: an unknown scope level or gesture
+  is skipped; an unknown input type is treated as `text`; a lens the client does not
   render gives the outline; a block type, markup kind or link kind the
   client does not render shows as unsupported (section 18.4); a decoration
   the client does not render is left out (section 20.3); an edit op the
@@ -1893,8 +1969,8 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
 
 ## 15. Security considerations
 
-- Classes, `touches`, `optimistic` and form input hints are hints. The
-  server decides every submit (7.1) and checks every form value itself. A
+- Classes, `touches`, `optimistic` and input hints are hints. The
+  server decides every submit (7.1) and checks every value itself. A
   `pattern` is never a security check.
 - A `pattern` comes from the server but may hold user data. A client runs
   it so that it cannot hang the interface (6.5).
@@ -1939,6 +2015,16 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   see.
 - Query form values appear in URLs, so they reach access logs and proxies.
   Values that must not be logged belong in a submit.
+- Halyard has no password input. A server MUST NOT ask for a password,
+  key or other secret in an input block, and a client MUST NOT offer to
+  save input values in a password manager.
+- A form sends the values of all its inputs, including `readonly` ones and
+  ones the server filled in. Every input whose value is sent is reachable
+  in block order (6.5), so the user can see what is sent. The server still
+  checks every value (7.1).
+- State a server keeps between a `needs_input` refusal and the follow-up
+  submit (7.2) is bound to the user and expires. The server checks
+  authority again on the follow-up submit.
 - Text from a query that the server puts in a label can be chosen by
   whoever wrote the link. Clients show it as text only.
 - `to` and `until` are paths on the same server. A client ignores one that
@@ -2082,7 +2168,9 @@ A server can therefore always fall back to it. Its manifest is
 | Name | Kind | Props |
 |---|---|---|
 | `halyard.entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
+| `halyard.input@1` | block | The input props of 6.5, `name`: string, core. All others optional: `input`, `value`, `help`, `source`, `format`, `pattern`, `min`, `max`, `step`: string, default `""` (`input` default `text`). `values`: list of string, default `[]`. `choices`: list of `choice`, default `[]`. `required`, `readonly`: boolean, default `false`. `minLength`, `maxLength`: integer, default `0`. |
 | `halyard.section@1` | markup | none |
+| `halyard.form@1` | markup | none |
 | `halyard.related@1` | link | none |
 
 The struct `field` has these members:
@@ -2095,6 +2183,8 @@ The struct `field` has these members:
 | `kind` | enum `""`, `date`, `instant`, `number`, `money` | optional, default `""` | What `raw` holds. `""`: no raw value. |
 | `raw` | string | optional, default `""` | The value in a fixed form, by `kind`. |
 | `currency` | string | optional, default `""` | For `money`: the currency code, such as `EUR`. |
+
+The struct `choice` has the members `value` and `label`, both strings.
 
 Other vocabularies refer to the struct as `halyard.field`. Changes to it
 follow `manifest.md` section 5.

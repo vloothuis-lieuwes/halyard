@@ -15,20 +15,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -56,44 +95,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -104,6 +119,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -118,9 +147,61 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
           }
         ],
-        "regions": [],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -145,23 +226,10 @@
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -172,7 +240,8 @@
             },
             "to": "/new"
           }
-        ]
+        ],
+        "regions": []
       }
     },
     {
@@ -188,20 +257,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -229,44 +337,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -277,6 +361,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -291,13 +389,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
           }
         ],
-        "regions": [
+        "markup": [
           {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -324,23 +468,10 @@
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -350,6 +481,13 @@
               "level": "page"
             },
             "to": "/new"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
           }
         ]
       }
@@ -367,20 +505,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -408,44 +585,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -456,20 +609,6 @@
             },
             "to": "/new",
             "intent": "task"
-          }
-        ]
-      },
-      "caps": "x.pane@1,x.pane@2",
-      "expect": {
-        "halyard": "2.0",
-        "path": "/list",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "halyard.entry@1",
-            "label": "Alpha"
           }
         ],
         "regions": [
@@ -484,6 +623,73 @@
             "props": {
               "title": "D"
             }
+          }
+        ]
+      },
+      "caps": "x.pane@1,x.pane@2",
+      "expect": {
+        "halyard": "2.0",
+        "path": "/list",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -510,23 +716,10 @@
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -536,6 +729,20 @@
               "level": "page"
             },
             "to": "/new"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       }
@@ -553,20 +760,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -594,44 +840,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -642,6 +864,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -656,9 +892,61 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
           }
         ],
-        "regions": [],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -684,23 +972,10 @@
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -711,7 +986,8 @@
             },
             "to": "/new"
           }
-        ]
+        ],
+        "regions": []
       }
     },
     {
@@ -727,20 +1003,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -768,44 +1083,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -816,6 +1107,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -830,9 +1135,61 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
           }
         ],
-        "regions": [],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -857,44 +1214,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -905,7 +1238,8 @@
             },
             "to": "/new"
           }
-        ]
+        ],
+        "regions": []
       }
     },
     {
@@ -921,20 +1255,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -962,44 +1335,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -1010,6 +1359,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -1024,9 +1387,61 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
+          },
+          {
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
+            "props": {
+              "name": "note"
+            }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
           }
         ],
-        "regions": [],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
+          }
+        ],
         "actions": [
           {
             "id": "close",
@@ -1051,23 +1466,10 @@
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -1079,7 +1481,8 @@
             "to": "/new",
             "intent": "task"
           }
-        ]
+        ],
+        "regions": []
       }
     },
     {
@@ -1095,20 +1498,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -1136,44 +1578,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -1184,6 +1602,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       },
@@ -1198,20 +1630,59 @@
             "id": "A",
             "type": "halyard.entry@1",
             "label": "Alpha"
-          }
-        ],
-        "regions": [
-          {
-            "id": "nav",
-            "type": "x.pane@1",
-            "path": "/s/x/_side"
           },
           {
-            "id": "detail",
-            "type": "x.pane@2",
+            "id": "f:attach/note#0",
+            "type": "halyard.input@1",
+            "label": "Note",
             "props": {
-              "title": "D"
+              "name": "note"
             }
+          },
+          {
+            "id": "f:attach/file#1",
+            "type": "halyard.input@1",
+            "label": "File",
+            "props": {
+              "name": "file",
+              "input": "file"
+            }
+          },
+          {
+            "id": "f:link/to#0",
+            "type": "halyard.input@1",
+            "label": "Project",
+            "props": {
+              "name": "to",
+              "input": "relation",
+              "source": "/projects"
+            }
+          },
+          {
+            "id": "f:link/body#1",
+            "type": "halyard.input@1",
+            "label": "Body",
+            "props": {
+              "name": "body",
+              "input": "longtext",
+              "format": "markdown"
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:attach",
+            "kind": "halyard.form@1",
+            "label": "Attach",
+            "start": "f:attach/note#0",
+            "end": "f:attach/file#1"
+          },
+          {
+            "id": "f:link",
+            "kind": "halyard.form@1",
+            "label": "Link",
+            "start": "f:link/to#0",
+            "end": "f:link/body#1"
           }
         ],
         "actions": [
@@ -1239,44 +1710,20 @@
             "kind": "submit",
             "label": "Attach",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:attach"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "note",
-                "label": "Note",
-                "type": "text"
-              },
-              {
-                "name": "file",
-                "label": "File",
-                "type": "file"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "link",
             "kind": "submit",
             "label": "Link",
             "scope": {
-              "level": "page"
+              "level": "markup",
+              "target": "f:link"
             },
-            "submit": true,
-            "form": [
-              {
-                "name": "to",
-                "label": "Project",
-                "type": "relation",
-                "source": "/projects"
-              },
-              {
-                "name": "body",
-                "label": "Body",
-                "type": "longtext",
-                "format": "markdown"
-              }
-            ]
+            "submit": true
           },
           {
             "id": "new",
@@ -1287,6 +1734,20 @@
             },
             "to": "/new",
             "intent": "task"
+          }
+        ],
+        "regions": [
+          {
+            "id": "nav",
+            "type": "x.pane@1",
+            "path": "/s/x/_side"
+          },
+          {
+            "id": "detail",
+            "type": "x.pane@2",
+            "props": {
+              "title": "D"
+            }
           }
         ]
       }

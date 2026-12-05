@@ -8,6 +8,21 @@ public enum Baseline: Vocabulary {
           "vocabulary": "halyard",
           "doc": "The baseline vocabulary. Every client renders it.",
           "structs": {
+            "choice": {
+              "doc": "One option of a choice input.",
+              "members": {
+                "label": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The text shown."
+                },
+                "value": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The value sent."
+                }
+              }
+            },
             "field": {
               "doc": "One labelled value of an entry.",
               "members": {
@@ -66,9 +81,97 @@ public enum Baseline: Vocabulary {
                   "doc": "Plain text shown under the label."
                 }
               }
+            },
+            "input@1": {
+              "doc": "A form input (core 6.5). Its label is the block label.",
+              "props": {
+                "choices": {
+                  "type": "list<choice>",
+                  "default": [],
+                  "doc": "For choice and multichoice: the options."
+                },
+                "format": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For longtext: the kind of text, such as markdown."
+                },
+                "help": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "One line of help shown with the input."
+                },
+                "input": {
+                  "type": "string",
+                  "default": "text",
+                  "doc": "The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text."
+                },
+                "max": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For number: the largest value, in number form. Empty: none."
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "The most characters. 0: no limit."
+                },
+                "min": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For number: the smallest value, in number form. Empty: none."
+                },
+                "minLength": {
+                  "type": "integer",
+                  "default": 0,
+                  "doc": "The fewest characters. 0: no limit."
+                },
+                "name": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The key of the value in the submit."
+                },
+                "pattern": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "An I-Regexp the whole value matches. Empty: none."
+                },
+                "readonly": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Shown, not editable. Its value is still sent."
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "The form is not sent while this input has no value."
+                },
+                "source": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For relation: the path of the page that lists the choices."
+                },
+                "step": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For number: the step, in number form, greater than 0. Empty: none."
+                },
+                "value": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "The initial value. For boolean, \"true\" is checked. Not used by multichoice."
+                },
+                "values": {
+                  "type": "list<string>",
+                  "default": [],
+                  "doc": "For multichoice: the initial values."
+                }
+              }
             }
           },
           "markup": {
+            "form@1": {
+              "doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+            },
             "section@1": {
               "doc": "A heading over a range of blocks."
             }
@@ -80,6 +183,20 @@ public enum Baseline: Vocabulary {
           }
         }
         """#)
+
+    /// Struct choice. One option of a choice input.
+    public struct Choice: Equatable, Sendable {
+        /// The text shown.
+        public var label: String
+        /// The value sent.
+        public var value: String
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.label = values["label"].string
+            self.value = values["value"].string
+        }
+    }
 
     /// Struct field. One labelled value of an entry.
     public struct Field: Equatable, Sendable {
@@ -127,6 +244,74 @@ public enum Baseline: Vocabulary {
         public init(_ values: Props) {
             self.fields = values["fields"].list.map { Baseline.Field(Optional($0).object) }
             self.text = values["text"].string
+        }
+    }
+
+    /// The props of block input@1. A form input (core 6.5). Its label is the block label.
+    public struct InputV1: BlockProps, Equatable {
+        public static let typeName = "halyard.input@1"
+        public static var vocabulary: Manifest { Baseline.manifest }
+        /// For choice and multichoice: the options.
+        public var choices: [Baseline.Choice]
+        /// For longtext: the kind of text, such as markdown.
+        public var format: String
+        /// One line of help shown with the input.
+        public var help: String
+        /// The input type: text, longtext, choice, multichoice, date, number, boolean, relation or file. Unknown: text.
+        public var input: String
+        /// For number: the largest value, in number form. Empty: none.
+        public var max: String
+        /// The most characters. 0: no limit.
+        public var maxLength: Int
+        /// For number: the smallest value, in number form. Empty: none.
+        public var min: String
+        /// The fewest characters. 0: no limit.
+        public var minLength: Int
+        /// The key of the value in the submit.
+        public var name: String
+        /// An I-Regexp the whole value matches. Empty: none.
+        public var pattern: String
+        /// Shown, not editable. Its value is still sent.
+        public var readonly: Bool
+        /// The form is not sent while this input has no value.
+        public var required: Bool
+        /// For relation: the path of the page that lists the choices.
+        public var source: String
+        /// For number: the step, in number form, greater than 0. Empty: none.
+        public var step: String
+        /// The initial value. For boolean, "true" is checked. Not used by multichoice.
+        public var value: String
+        /// For multichoice: the initial values.
+        public var values: [String]
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.choices = values["choices"].list.map { Baseline.Choice(Optional($0).object) }
+            self.format = values["format"].string
+            self.help = values["help"].string
+            self.input = values["input"].string
+            self.max = values["max"].string
+            self.maxLength = values["maxLength"].int
+            self.min = values["min"].string
+            self.minLength = values["minLength"].int
+            self.name = values["name"].string
+            self.pattern = values["pattern"].string
+            self.readonly = values["readonly"].bool
+            self.required = values["required"].bool
+            self.source = values["source"].string
+            self.step = values["step"].string
+            self.value = values["value"].string
+            self.values = values["values"].list.map { Optional($0).string }
+        }
+    }
+
+    /// The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it.
+    public struct FormV1: MarkupProps, Equatable {
+        public static let typeName = "halyard.form@1"
+        public static var vocabulary: Manifest { Baseline.manifest }
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
         }
     }
 
