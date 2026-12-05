@@ -149,22 +149,20 @@ func bulkLabel(label string, n, of int) string {
 	return fmt.Sprintf("%s (%d of %d)", label, n, of)
 }
 
-// askBulk shows the action's form, or a confirmation for a decline
-// action, then submits it for ids.
+// askBulk asks the action's confirm question once, if any (spec 6.1.5),
+// then shows its form, then submits it for ids.
 func (m *model) askBulk(pv *pageView, a *halyard.Action, ids []string, target string) tea.Cmd {
+	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd { return m.askBulkForm(pv, a, ids, target) })
+}
+
+// askBulkForm shows the action's form, if any, then submits it for ids.
+func (m *model) askBulkForm(pv *pageView, a *halyard.Action, ids []string, target string) tea.Cmd {
 	raw := rawAction(pv, a)
 	if len(raw.Form) > 0 {
 		f := newForm(a.Label, raw.Form, m.width, func(m *model, values map[string]any) tea.Cmd {
 			return m.bulkSubmit(pv, a, ids, target, values)
 		})
 		return func() tea.Msg { return openFormMsg{f} }
-	}
-	if a.Weight == "decline" {
-		mn := &menu{title: fmt.Sprintf("%s %d?", a.Label, len(ids)), items: []menuItem{
-			{label: "Cancel", run: func(*model) tea.Cmd { return nil }},
-			{label: a.Label, decline: true, run: func(m *model) tea.Cmd { return m.bulkSubmit(pv, a, ids, target, nil) }},
-		}}
-		return func() tea.Msg { return openMenuMsg{mn} }
 	}
 	return m.bulkSubmit(pv, a, ids, target, nil)
 }

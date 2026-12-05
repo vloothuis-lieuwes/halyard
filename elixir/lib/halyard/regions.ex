@@ -108,7 +108,7 @@ defmodule Halyard.Regions do
   Applies navigation `nav` from a page in a region whose type has
   navigation rule `rule` (`"push"` or `"reset"`, spec 10.2.5). Returns the
   new screen stack and whether the region's top page closes. A dismiss
-  closes it; `until` has no effect. A `to` opens by intent under `"push"`;
+  closes it; `until` has no effect. A `to` opens by intent under `"push"`, or as a task for intent `"task"`;
   otherwise it replaces the stack with one drill entry. A bad `to`
   ignores the whole navigation.
   """
@@ -123,9 +123,14 @@ defmodule Halyard.Regions do
       true ->
         stack =
           cond do
-            to == "" -> stack
-            rule == "push" -> Nav.navigate(stack, %{"to" => to, "intent" => nav["intent"]}, "")
-            true -> [%{"path" => to}]
+            to == "" ->
+              stack
+
+            rule == "push" or nav["intent"] == "task" ->
+              Nav.navigate(stack, %{"to" => to, "intent" => nav["intent"]}, "")
+
+            true ->
+              [%{"path" => to}]
           end
 
         {stack, Map.get(nav, "dismiss") == true}

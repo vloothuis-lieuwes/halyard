@@ -140,6 +140,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var form: [Input]?
     /// Kinds `open` and `submit`: form confirmation label; absent or empty uses `label`.
     public var submitLabel: String?
+    /// Kind submit: a question asked before sending (spec 6.1.5).
+    public var confirm: String?
     public var touches: [ID]?
     public var optimistic: String?
     /// Kind `submit`: `queue` (default) waits for the client's earlier submits; `any` is sent at once (spec 6.1).

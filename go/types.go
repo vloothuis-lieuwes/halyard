@@ -111,21 +111,23 @@ func (l *Link) Name() string {
 // the members after Key belong to kinds, and a reader ignores those that do
 // not belong to the action's kind.
 type Action struct {
-	ID          string   `json:"id"`
-	Kind        string   `json:"kind"`
-	Label       string   `json:"label"`
-	Help        string   `json:"help,omitempty"`
-	Weight      string   `json:"weight,omitempty"`
-	Scope       Scope    `json:"scope"`
-	Key         string   `json:"key,omitempty"`
-	Form        []Input  `json:"form,omitempty"`
-	SubmitLabel string   `json:"submitLabel,omitempty"`
-	Touches     []string `json:"touches,omitempty"`
-	Optimistic  string   `json:"optimistic,omitempty"`
-	Order       string   `json:"order,omitempty"`
-	To          string   `json:"to,omitempty"`
-	Intent      string   `json:"intent,omitempty"`
-	Until       string   `json:"until,omitempty"`
+	ID          string  `json:"id"`
+	Kind        string  `json:"kind"`
+	Label       string  `json:"label"`
+	Help        string  `json:"help,omitempty"`
+	Weight      string  `json:"weight,omitempty"`
+	Scope       Scope   `json:"scope"`
+	Key         string  `json:"key,omitempty"`
+	Form        []Input `json:"form,omitempty"`
+	SubmitLabel string  `json:"submitLabel,omitempty"`
+	// Confirm is a question asked before the submit is sent (spec 6.1.5). Kind submit.
+	Confirm    string   `json:"confirm,omitempty"`
+	Touches    []string `json:"touches,omitempty"`
+	Optimistic string   `json:"optimistic,omitempty"`
+	Order      string   `json:"order,omitempty"`
+	To         string   `json:"to,omitempty"`
+	Intent     string   `json:"intent,omitempty"`
+	Until      string   `json:"until,omitempty"`
 	// Region is the id of a region to open To in (spec 10.2.3). Kind open.
 	Region string `json:"region,omitempty"`
 	// Prefetch lets the client fetch the filled To early (spec 10.3). Kind

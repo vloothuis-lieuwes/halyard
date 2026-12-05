@@ -4,7 +4,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
-import { filterBar, inlineFormView } from "./form.js";
+import { filterBar } from "./form.js";
 import type { Host, View } from "./renderers.js";
 
 /** The name of an error, never its message, which may hold server text. */
@@ -118,6 +118,20 @@ function isDrop(a: Action): boolean {
   return a.scope.level === "gesture" && a.scope.gesture === "drop";
 }
 
+/** The class of an action's weight (spec 6.1.5). */
+export function weightClass(a: Action): string {
+  return a.weight === "main" ? "hy-main" : a.weight === "danger" ? "hy-danger" : a.weight === "decline" ? "hy-decline" : "";
+}
+
+/** Page actions of weight `main` as header buttons with their key hint (spec 6.1.5). */
+export function actionButtons(ctx: PageContext, actions: Action[]): View {
+  if (actions.length === 0) return nothing;
+  return html`<div class="hy-header-actions">${actions.map(
+    (a) => html`<button type="button" class=${weightClass(a)} title=${a.help ?? nothing} ?disabled=${ctx.isRunning(a.id)}
+      @click=${() => ctx.perform(a)}>${t(a.label)}${a.key ? html`<kbd>${a.key}</kbd>` : nothing}</button>`,
+  )}</div>`;
+}
+
 /** Closes the menu that holds the event target. */
 function closeMenu(e: Event): void {
   (e.target as Element).closest("details")?.removeAttribute("open");
@@ -140,7 +154,7 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
         )}
       </div>`;
     }
-    const cls = `hy-menu-item ${a.weight === "decline" ? "hy-decline" : a.weight === "main" ? "hy-main" : ""}`;
+    const cls = `hy-menu-item ${weightClass(a)}`;
     const url = ctx.actionHref(a, subject ?? ctx.session.page?.subject ?? "");
     if (url) {
       // Plain navigation is a real link, so it can open in a new tab.
@@ -438,13 +452,10 @@ function links(ctx: PageContext, page: Page): View {
 
 /** The default layout: the outline of the page as a list (spec 13). */
 function listLayout(ctx: PageContext, page: Page, root: TreeNode): TemplateResult {
-  const form = formPage(ctx, page);
   return html`
     ${pageNotices(ctx, page)}
     ${bulkBar(ctx)}
-    ${form
-      ? inlineForm(ctx, form)
-      : html`${root.children.length === 0 ? html`<p class="hy-empty">Nothing here.</p>` : nodes(ctx, root.children, 0)}${links(ctx, page)}`}
+    ${root.children.length === 0 ? html`<p class="hy-empty">Nothing here.</p>` : nodes(ctx, root.children, 0)}${links(ctx, page)}
   `;
 }
 
@@ -461,35 +472,12 @@ export function bulkBar(ctx: PageContext): View {
   return html`<div class="hy-bulk" role="toolbar" aria-label="Chosen items">
     <span>${ctx.chosen.length} chosen</span>
     ${actions.map(
-      ({ action: a, subjects }) => html`<button type="button" class=${a.weight === "decline" ? "hy-decline" : ""} ?disabled=${ctx.isRunning(a.id)}
+      ({ action: a, subjects }) => html`<button type="button" class=${weightClass(a)} ?disabled=${ctx.isRunning(a.id)}
         @click=${() => ctx.performMany(a)}>${t(a.label)}${subjects.length < ctx.chosen.length ? ` (${subjects.length} of ${ctx.chosen.length})` : ""}</button>`,
     )}
     ${actions.length === 0 ? html`<span class="hy-caption">No action applies to them.</span>` : nothing}
     <button type="button" class="hy-icon-button" aria-label="Clear the choice" @click=${() => ((ctx.chosen = []), ctx.update())}>✕</button>
   </div>`;
-}
-
-/**
- * The action of a form page, or null: a page with no lens, no markup, at
- * most one block without field lists, and exactly one main page action
- * with a form. Its form is drawn in the page instead of a dialog.
- */
-export function formPage(ctx: PageContext, page: Page): import("@sourcehaven/halyard").Action | null {
-  const r = ctx.resolver;
-  if (!r || page.lens || (page.markup?.length ?? 0) > 0 || page.blocks.length > 1) return null;
-  const types = page.blocks[0] ? ctx.renderers.catalog.propTypes(page.blocks[0].type) : null;
-  if (types && Object.values(types).includes(FIELD_LIST)) {
-    const props = (ctx.renderers.catalog.decode("block", page.blocks[0]!.type, page.blocks[0]!.props ?? {})?.value ?? {}) as Record<string, unknown>;
-    if (Object.entries(types).some(([n, ty]) => ty === FIELD_LIST && ((props[n] as unknown[] | undefined)?.length ?? 0) > 0)) return null;
-  }
-  const mains = r.pageActions().filter((a) => a.weight === "main" && (a.form?.length ?? 0) > 0 && !isQueryForm(a));
-  return mains.length === 1 ? mains[0]! : null;
-}
-
-function inlineForm(ctx: PageContext, action: import("@sourcehaven/halyard").Action): TemplateResult {
-  const page = ctx.session.page!;
-  return html`${page.blocks[0] ? html`<ul class="hy-blocks">${blockRow(ctx, page.blocks[0])}</ul>` : nothing}
-    ${inlineFormView(ctx, action)}`;
 }
 
 /** The body of a screen: the problem, a lens, or the list layout. */
@@ -526,13 +514,12 @@ export function claimedBy(ctx: PageContext, page: Page): ReadonlySet<string> {
   return ctx.renderers.draws("lens", name) ? (ctx.renderers.claims.get(name)?.(page) ?? new Set()) : new Set();
 }
 
-/** The page actions for the header menu: not query forms, not claimed by the lens, not the action of a form page. */
+/** The page actions for the header: not query forms, not claimed by the lens. */
 export function headerActions(ctx: PageContext): import("@sourcehaven/halyard").Action[] {
   const page = ctx.session.page;
   if (!page) return [];
   const claimed = claimedBy(ctx, page);
-  const form = formPage(ctx, page);
-  return ctx.pageActions().filter((a) => !isQueryForm(a) && !claimed.has(a.id) && a !== form);
+  return ctx.pageActions().filter((a) => !isQueryForm(a) && !claimed.has(a.id));
 }
 
 function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyard").Resolver): View {

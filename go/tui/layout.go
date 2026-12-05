@@ -154,7 +154,7 @@ func toolbar(pv *pageView) string {
 			continue
 		}
 		label := Line(clip(a.Label, 40))
-		if a.Weight == "decline" {
+		if isDanger(a) {
 			label = Styles.Problem.Render(label)
 		}
 		parts = append(parts, Styles.Key.Render(a.Key)+" "+label)

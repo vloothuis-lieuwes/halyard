@@ -216,7 +216,7 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
 				Target: &halyard.Target{Selector: map[string]string{"kind": "halyard.section@1"}}}},
 		ownerAction(),
-		{ID: "remove", Label: "Delete", Weight: "decline", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "remove", Label: "Delete", Weight: "danger", Confirm: "Delete this task?", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{
 				{Name: "title", Label: "Title", Type: "text", Required: true},
@@ -261,7 +261,7 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 		ownerAction(),
 		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
 			Form: []halyard.Input{{Name: "text", Label: "Note", Type: "longtext", Required: true}}},
-		{ID: "delete", Label: "Delete task", Weight: "decline", Kind: halyard.KindSubmit,
+		{ID: "delete", Label: "Delete task", Weight: "danger", Confirm: "Delete this task?", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
 	if t.status == "done" {

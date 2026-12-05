@@ -31,7 +31,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { formDialog } from "./form.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type Vocabulary } from "./renderers.js";
-import { actionMenu, headerActions, notices, pageBody, streamBadge, t } from "./views.js";
+import { actionButtons, actionMenu, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
   entry: Entry;
@@ -441,9 +441,8 @@ export class HalyardAppElement extends LitElement {
 
   /** Drops the unsaved-edit marks of a screen that goes away: its forms go with it. */
   private forget(ctx: PageContext): void {
-    for (const f of [ctx.form, ctx.inline]) if (f) this.dirtyForms.delete(f.id);
+    if (ctx.form) this.dirtyForms.delete(ctx.form.id);
     ctx.form = null;
-    ctx.inline = null;
   }
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
@@ -543,7 +542,7 @@ export class HalyardAppElement extends LitElement {
   /** Asks before the page region id shows is dropped while one of its forms has unsaved edits (spec 10.2.5). */
   private mayDropRegion(id: string): boolean {
     const v = this.regionViews.get(id);
-    const ids = v ? [v.ctx.form?.id, v.ctx.inline?.id].filter((x): x is string => !!x && this.dirtyForms.has(x)) : [];
+    const ids = v ? [v.ctx.form?.id].filter((x): x is string => !!x && this.dirtyForms.has(x)) : [];
     if (ids.length === 0) return true;
     if (!window.confirm("Discard unsaved changes?")) return false;
     this.forget(v!.ctx);
@@ -580,7 +579,7 @@ export class HalyardAppElement extends LitElement {
     if (n.to && !this.mayDiscard()) return;
     if (res.close) this.tracker!.closeTop(id);
     if (n.to) {
-      if (rule === "push") nav.apply(n.intent ? { to: n.to, intent: n.intent } : { to: n.to });
+      if (rule === "push" || n.intent === "task") nav.apply(n.intent ? { to: n.to, intent: n.intent } : { to: n.to });
       else nav.reset(n.to);
     }
     this.syncRegions();
@@ -998,7 +997,7 @@ export class HalyardAppElement extends LitElement {
       if (this.presenting) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
-      if (busy?.form || busy?.targets || [...this.regionViews.values()].some((v) => v.ctx.form || v.ctx.targets)) return;
+      if (busy?.form || busy?.targets || busy?.confirming || [...this.regionViews.values()].some((v) => v.ctx.form || v.ctx.targets || v.ctx.confirming)) return;
       e.preventDefault();
       this.palette = this.palette ? null : { query: "", at: 0 };
       this.requestUpdate();
@@ -1006,7 +1005,7 @@ export class HalyardAppElement extends LitElement {
     }
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
-    if (!s || s.ctx.form || s.ctx.targets) return;
+    if (!s || s.ctx.form || s.ctx.targets || s.ctx.confirming) return;
     // Keys act only in the current screen, or on the page itself.
     const root = this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(s.entry.key)}"]`);
     if (target && target !== document.body && !root?.contains(target)) return;
@@ -1132,13 +1131,19 @@ export class HalyardAppElement extends LitElement {
     </dialog>`;
   }
 
+  /** Main page actions as buttons, the rest in a menu (spec 6.1.5). */
+  private pageActions(ctx: PageContext): TemplateResult {
+    const all = headerActions(ctx);
+    return html`${actionButtons(ctx, all.filter((a) => a.weight === "main"))}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, "Page actions")}`;
+  }
+
   private header(s: ScreenState, leave: TemplateResult | typeof nothing): TemplateResult {
     const page = s.ctx.session.page;
     return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
       ${leave}
       <h1 class="hy-title">${t(page?.title ?? "")}</h1>
       ${streamBadge(s.ctx)}
-      ${s.ctx.session.gone ? nothing : actionMenu(s.ctx, headerActions(s.ctx), undefined, "Page actions")}
+      ${s.ctx.session.gone ? nothing : this.pageActions(s.ctx)}
     </header>`;
   }
 
@@ -1164,8 +1169,23 @@ export class HalyardAppElement extends LitElement {
 
   private dialogs(ctx: PageContext): TemplateResult {
     const req = ctx.targets;
+    const ask = ctx.confirming;
+    const no = (): void => ((ctx.confirming = null), this.requestUpdate());
     return html`
       ${ctx.form ? formDialog(ctx, ctx.form) : nothing}
+      ${ask
+        ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
+            <h2>${t(ask.action.confirm ?? "")}</h2>
+            <div class="hy-buttons">
+              <button type="button" autofocus @click=${no}>Cancel</button>
+              <button type="button" class=${weightClass(ask.action)} @click=${() => {
+                ctx.confirming = null;
+                ask.run();
+                this.requestUpdate();
+              }}>${t(ask.action.label)}</button>
+            </div>
+          </dialog>`
+        : nothing}
       ${req
         ? html`<dialog class="hy-dialog" ${ref(openModal)}
             @cancel=${(e: Event) => (e.preventDefault(), (ctx.targets = null), this.requestUpdate())}>

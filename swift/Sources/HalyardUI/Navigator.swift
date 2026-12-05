@@ -183,7 +183,7 @@ public final class Navigator {
         let (next, close) = regionNavigate(rule(r.type), stack, n)
         if close { closeRegion(id) }
         guard next != stack else { return }
-        if rule(r.type) == regionPush {
+        if rule(r.type) == regionPush || n.intent == "task" {
             let old = stack
             stack = next
             dirty = dirty.filter { $0 < stack.count && $0 < old.count && stack[$0] == old[$0] }
