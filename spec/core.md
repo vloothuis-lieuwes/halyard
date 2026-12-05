@@ -609,10 +609,13 @@ The server:
 A query form is navigation. It needs no class, sends no submit and applies
 no optimistic change.
 
-A query form refines the screen it is on, so the client opens its path
-with intent `replace` (10.1). The action's `intent` has no effect. With
-`region`, the path opens in the region as 10.2.3 says. The client updates
-the screen in place, as 10.1 says under "Updates in place". A client that
+When the path a query form builds has the same part before `?` as the
+path of the page it is on, the form only refines that page. The client then
+opens the path with intent `replace` (10.1), whatever the action's
+`intent`. Otherwise, such as a search box on home that opens `/search`, the
+client opens the path by the action's `intent`, so back still returns to
+the page the form was on. With `region`, the path opens in the region as 10.2.3 says. The client updates
+the screen in place for a same-page query, as 10.1 says under "Updates in place". A client that
 applies text while the user types waits until the user has stopped typing
 for about 250 ms. It applies other inputs, such as a choice or a checkbox,
 at once. Its values end up in the URL of a GET request, so a
@@ -1151,8 +1154,9 @@ entries, and reads an unknown intent as `drill`.
   re-enter a dismissed task.
 
 **Updates in place.** Some navigation refines the current screen instead
-of leaving it: the navigation of a query form (6.5.1), and a change of tab
-when a client draws a page as tabs and each tab is its own path. The
+of leaving it: a query form whose path differs from the current page only
+in its query (6.5.1), and a change of tab when a client draws a page as
+tabs and only the query or the open tab changes. The
 client opens these with intent `replace`. It does not show them as a new
 screen:
 

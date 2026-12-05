@@ -466,6 +466,23 @@ describe("<halyard-app>", () => {
     expect(location.hash).toBe("#/list?q=x");
   });
 
+  it("opens a query form for another page by its intent, so back returns", async () => {
+    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", scope: { level: "page" }, to: "/search", form: [{ name: "q", label: "Q", type: "text" }] }];
+    server.pages["/search?q=x"] = { halyard: "2.1", path: "/search?q=x", title: "Results", position: "1", blocks: [] };
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    const input = app.querySelector<HTMLInputElement>(".hy-filters input")!;
+    input.value = "x";
+    input.form!.requestSubmit();
+    await settle(app);
+    expect(titles(app)).toEqual(["Results"]);
+    app.querySelector<HTMLButtonElement>(".hy-back")!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["List"]);
+  });
+
   it("keeps the old page on view when a tab replaces the screen", async () => {
     server.pages["/item"] = { ...server.pages["/list"]!, path: "/item", title: "Other tab" };
     const screen = app.querySelector(".hy-screen")!;

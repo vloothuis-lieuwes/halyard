@@ -129,8 +129,9 @@ app.server = "/halyard";
   fetches `source` with `q` and offers at most 50 blocks of that page.
   Without a usable source the input is text.
 - **Query forms (spec 6.5.1)** show as a filter bar above the page. Text
-  applies 250 ms after typing stops, the other inputs at once. The path
-  replaces the screen in place (spec 10.1): the old page stays until the
+  applies 250 ms after typing stops, the other inputs at once. A path on
+  the same page (only the query differs) replaces the screen in place
+  (spec 10.1); another path opens by the action's intent: the old page stays until the
   new one arrives, and the bar keeps its elements, so focus and caret stay.
   A layout that opens a tab with `ctx.open(path, "replace")` works the same.
 - **Form pages.** A page with no lens, no markup, at most one block

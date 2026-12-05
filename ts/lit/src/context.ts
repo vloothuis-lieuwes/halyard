@@ -4,7 +4,7 @@ import {
   isBulk,
   MAX_SUBJECTS,
   isQueryForm,
-  QUERY_INTENT,
+  queryIntent,
   outcomeNav,
   PageSession,
   problemList,
@@ -354,8 +354,8 @@ export class PageContext {
     const r = this.resolver;
     if (!r) return;
     const q = r.query(action, perf.subject ?? "", perf.target ?? "", perf.values ?? {});
-    // A query form replaces the screen in place (spec 6.5.1).
-    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target, QUERY_INTENT);
+    // A query form on its own page replaces the screen in place (spec 6.5.1).
+    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target, queryIntent(action, this.session.page?.path ?? "", q.path));
     else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The search is too long." : "This action is not available.");
   }
 

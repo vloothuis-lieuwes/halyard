@@ -6,8 +6,15 @@ export const MAX_PATH = 2048;
 /** Milliseconds a query form waits after the last key before it opens its path (spec 6.5.1). */
 export const QUERY_DEBOUNCE_MS = 250;
 
-/** The intent of the navigation of a query form: it replaces the screen in place (spec 6.5.1). */
-export const QUERY_INTENT = "replace";
+/**
+ * The intent a query form opens path with from the page at from (spec
+ * 6.5.1): `replace` when only the query changes, so the screen updates in
+ * place, and otherwise the action's own intent.
+ */
+export function queryIntent(a: Action, from: string, path: string): string | undefined {
+  const base = (p: string): string => p.split("?")[0]!;
+  return base(path) === base(from) ? "replace" : a.intent;
+}
 
 /** The result of {@link Resolver.query}. */
 export type QueryResult =
