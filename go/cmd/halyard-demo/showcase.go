@@ -37,7 +37,7 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 		for _, x := range posters {
 			p.Blocks = append(p.Blocks, x.block(caps, "card"))
 		}
-		p.Actions = []halyard.Action{{ID: "open", Label: "Open", To: "/poster/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}}}
+		p.Actions = []halyard.Action{{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/poster/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}}}
 		return p, true
 	case strings.HasPrefix(path, "/poster/"):
 		for _, x := range posters {
@@ -53,7 +53,7 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 		for _, x := range stories {
 			p.Blocks = append(p.Blocks, x.block(caps, "line"))
 		}
-		p.Actions = []halyard.Action{{ID: "open", Label: "Read", To: "/story/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}}}
+		p.Actions = []halyard.Action{{ID: "open", Kind: halyard.KindOpen, Label: "Read", To: "/story/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}}}
 		return p, true
 	case strings.HasPrefix(path, "/story/"):
 		for _, x := range stories {
