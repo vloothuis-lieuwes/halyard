@@ -371,9 +371,20 @@ struct MarkupHeader: View {
         // Form actions are drawn after the form's last block, not here (spec 6.5).
         let form = Set(context.formActions(markup.id).map(\.id))
         let actions = context.markupActions(markup.id).filter { !form.contains($0.id) }
+        let custom = r.markup[markup.kind].flatMap { $0(markup, context) }
+        if custom == nil && context.repeatsTitle(markup) {
+            // The form's label repeats the page title (spec 6.5).
+            EmptyView()
+        } else {
+            header(custom, actions)
+        }
+    }
+
+    @ViewBuilder private func header(_ custom: AnyView?, _ actions: [Action]) -> some View {
+        let r = context.renderers
         HStack {
             Group {
-                if let custom = r.markup[markup.kind], let v = custom(markup, context) {
+                if let v = custom {
                     v
                 } else if r.draws(.markup, markup.kind) {
                     Text(verbatim: markup.name)

@@ -316,6 +316,18 @@ public final class PageContext {
         return r.markupActions(id).filter { r.isFormAction($0, id) }
     }
 
+    /// Whether form markup m only repeats the page title (trimmed, exact
+    /// text) and has no actions besides its form actions, as on a task page
+    /// that holds one form (spec 6.5). The navigation title already shows
+    /// it, so the form gets no header.
+    func repeatsTitle(_ m: Markup) -> Bool {
+        let label = (m.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard TypeName.same(m.kind, formType), !label.isEmpty,
+              label == (session.page?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        let form = Set(formActions(m.id).map(\.id))
+        return markupActions(m.id).allSatisfy { form.contains($0.id) }
+    }
+
     /// Runs the form's one action of weight `main`, as Enter in a one-line input does (spec 6.5).
     func submitMain(_ form: ID) {
         let main = formActions(form).filter { $0.weight == "main" }

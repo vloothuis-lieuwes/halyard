@@ -157,6 +157,29 @@ describe("<halyard-app>", () => {
     expect(text?.textContent).toBe("‮evil");
   });
 
+  it("leaves out a form label that repeats the page title, and keeps it as the form's name", async () => {
+    server.pages["/new"]!.markup![0]!.label = " New item ";
+    const form = await openNew(app);
+    expect(form.getAttribute("aria-label")).toBe(" New item ");
+    expect(form.querySelector(".hy-markup-header")).toBeNull();
+    expect(titles(app)).toEqual(["List", "New item"]);
+  });
+
+  it("keeps a form's other actions when its label repeats the page title", async () => {
+    server.pages["/new"]!.actions!.push({ id: "clear", kind: "dismiss", label: "Clear", scope: { level: "markup", target: "f:new" } });
+    const form = await openNew(app);
+    const header = form.querySelector(".hy-markup-header")!;
+    expect(header.getAttribute("role")).toBeNull();
+    expect(header.textContent).not.toContain("New item");
+    expect(menuItem(app, header, "Clear")).toBeTruthy();
+  });
+
+  it("draws a form label that differs from the page title", async () => {
+    server.pages["/new"]!.markup![0]!.label = "Details";
+    const form = await openNew(app);
+    expect(form.querySelector(".hy-markup-header[role=heading]")?.textContent?.trim()).toBe("Details");
+  });
+
   it("draws a form's actions after its last block, and Enter runs its main action", async () => {
     setInputs(server.pages["/new"]!, [{ label: "Name", props: { name: "name", help: "Your full name." } }]);
     const form = await openNew(app);
