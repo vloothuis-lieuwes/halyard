@@ -8,6 +8,16 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Form actions may provide `submitLabel` for the form's submit button,
   independently of the action label; missing or empty uses the action label.
 
+- Bulk selection (core 6.8, design `spec/design/selection.md`): a class
+  may carry a `select` group key, and one selection holds one key. Only
+  blocks with a bulk action are selectable. A bulk action is offered when
+  it applies to at least one selected block, with both counts, and is sent
+  for the applicable subjects only. A `drop` action with `many` is a bulk
+  drop: `subjects` with `target`. Bulk submits carry
+  `subjectPreconditions`. `BulkActions` returns each action with its
+  applicable subjects; new `SelectKey`, `ApplicableSubjects` and
+  `DropZones` (Go, TS, Elixir, Swift).
+
 - Actions have a `kind` (core 6.1). It replaces `submit: true` and the
   action member `dismiss`. Core kinds are `open`, `submit` and `dismiss`.
   Vocabulary kinds are type names that run on the client only. A client
