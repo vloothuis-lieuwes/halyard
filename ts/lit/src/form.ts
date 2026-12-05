@@ -114,7 +114,7 @@ function control(ctx: PageContext, input: Input, i: number, id: string): Templat
     case "text":
       break;
     case "longtext":
-      return html`<textarea id=${id} data-hy-input=${i} rows="4" ?required=${required} .value=${initialText(input)}></textarea>`;
+      return html`<textarea id=${id} data-hy-input=${i} data-hy-format=${input.format ?? nothing} rows="4" ?required=${required} .value=${initialText(input)}></textarea>`;
     case "choice": {
       const choices = input.choices ?? [];
       const v = initialText(input);
