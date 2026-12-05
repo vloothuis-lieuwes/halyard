@@ -1368,6 +1368,13 @@ When the current screen changes:
   what actions opened in it.
 - While the new screen's page loads, the client keeps the regions it has.
 
+A region keeps the last page it showed on view until a new page of that
+region arrives or its path changes: through a fetch, a reconnect, a hidden
+tab and a restart of the client. A region with no page yet shows an empty
+frame. Once the screen or the shell names a region the client draws, the
+client does not show the shell `nav` in its place; the shell `nav` is for a
+client that draws no region of that type (10.2.2).
+
 #### 10.2.5 Acting in a region
 
 A region is not part of the screen stack.
