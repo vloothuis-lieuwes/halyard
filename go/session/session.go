@@ -761,7 +761,9 @@ func (s *Session) handle(ctx context.Context, e *Entry, r Result, subject string
 			if len(warnings) > 0 {
 				s.warnings.set(subject, warnings)
 			}
-		} else if len(refused) > 0 {
+		} else if _, ask := halyard.NeedsInput(out); !ask && len(refused) > 0 {
+			// A needs_input refusal is not an error: the caller opens its
+			// to as a task (spec 7.2).
 			s.problems.set(subject, refused)
 		}
 	})

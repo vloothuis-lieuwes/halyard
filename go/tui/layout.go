@@ -140,7 +140,7 @@ func toolbar(pv *pageView) string {
 	var parts []string
 	menus := map[string]int{} // menu name → index in parts
 	for _, a := range pv.res.PageActions() {
-		if a.Key == "" || (a.Key != "enter" && slices.Contains(reserved, a.Key)) || halyard.IsQueryForm(a) {
+		if a.Key == "" || (a.Key != "enter" && slices.Contains(reserved, a.Key)) {
 			continue
 		}
 		if name := menuOf(a); name != "" {
@@ -165,15 +165,19 @@ func toolbar(pv *pageView) string {
 	return strings.Join(parts, Styles.Dim.Render(" · "))
 }
 
-// findQuery returns the first page action that is a query form: the
-// filter. Cleaning text does not change whether an action is one.
-func findQuery(pv *pageView) *halyard.Action {
-	for _, a := range pv.res.PageActions() {
-		if halyard.IsQueryForm(a) {
-			return a
+// findQuery returns the first offered query form of the page and its
+// form: the filter. Cleaning text does not change whether an action is
+// one.
+func findQuery(pv *pageView) (*halyard.Action, string) {
+	for i := range pv.page.Markup {
+		id := pv.page.Markup[i].ID
+		for _, a := range pv.formActions(id) {
+			if pv.res.IsQueryForm(a, id) {
+				return a, id
+			}
 		}
 	}
-	return nil
+	return nil, ""
 }
 
 // queryAction is the page's filter action, or nil.
@@ -215,11 +219,10 @@ func (m *model) filterLine(width int) string {
 
 // filter opens the page's filter.
 func (m *model) filter(pv *pageView) tea.Cmd {
-	a := pv.queryAction()
-	if a == nil {
+	if pv.queryAction() == nil {
 		return nil
 	}
-	return m.perform(pv, a, pv.page.Subject)
+	return m.editForm(pv, pv.queryForm, 0)
 }
 
 func (m *model) footer() string {

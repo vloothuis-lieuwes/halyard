@@ -1,12 +1,15 @@
 package halyard
 
-import "github.com/vloothuis-lieuwes/halyard/go/manifest"
+import (
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+)
 
 // CapsFallbackPage returns p as a server sends it for caps. Without
 // NavCap it applies NavFallbackPage (spec 10.1). It removes region entries
 // whose type is not in caps (spec 10.2.2); a list that becomes empty stays
 // empty, so the page still declares no regions. Without ManyCap it removes many from actions, which
-// stay single-block actions (spec 6.8). Without UploadCap it leaves out actions with a file input (spec
+// stay single-block actions (spec 6.8). Without UploadCap it leaves out the form actions of forms that hold a file input (spec
 // 6.5.2). It returns p itself when nothing changes; otherwise a shallow
 // copy. p is not changed.
 func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
@@ -17,7 +20,11 @@ func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
 		p = NavFallbackPage(p)
 	}
 	many, upload := caps.Has(ManyCap), caps.Has(UploadCap)
-	drop := func(a *Action) bool { return !upload && hasFileInput(a) }
+	var fileForms *Resolver
+	if !upload {
+		fileForms, _ = NewResolver(p)
+	}
+	drop := func(a *Action) bool { return fileForms != nil && fileForms.onFileForm(a) }
 	regions, cut := capsRegions(p.Regions, caps)
 	changed := cut
 	for i := range p.Actions {
@@ -41,10 +48,20 @@ func CapsFallbackPage(p *Page, caps manifest.Caps) *Page {
 	return &c
 }
 
-func hasFileInput(a *Action) bool {
-	for i := range a.Form {
-		if a.Form[i].Type == InputFile {
-			return true
+// onFileForm reports whether a is a form action on a form that holds a
+// file input (spec 6.5.2).
+func (r *Resolver) onFileForm(a *Action) bool {
+	if !r.targetsForm(a) {
+		return false
+	}
+	for id, m := range r.markup {
+		if !IsForm(m) || !r.matchMarkup(a.Scope.Target, m) {
+			continue
+		}
+		for _, b := range r.FormInputs(id) {
+			if in, _, _ := baseline.DecodeInputV1(b.Props); in.Input == InputFile {
+				return true
+			}
 		}
 	}
 	return false

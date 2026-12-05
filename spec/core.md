@@ -622,7 +622,8 @@ an action of kind `submit` or `open` with scope `{"level": "markup",
 action when:
 
 - its `label` is absent or empty: it is then layout markup (4.6);
-- it has a form ancestor. Its outer form still works, and the inner
+- it has a form ancestor: any markup of kind `halyard.form@1`, with a
+  label or without. A labelled outer form still works, and the inner
   form's inputs belong to the outer form;
 - an input `name` is empty, or two of its inputs share a name;
 - an input block's props do not decode (19).

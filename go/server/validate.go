@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
@@ -15,8 +16,9 @@ import (
 // undeclared prop, and any decoding problem. Decorations are checked the
 // same way, and also fail when they do not apply to their item. Actions
 // are checked by kind (halyard.KindProblems), and actions of a vocabulary
-// kind like any type. A query form on a gesture, or one whose input name is
-// already a query key in its `to`, is reported too (spec 6.5.1), as are
+// kind like any type. A form whose actions a client does not offer, and a
+// query form whose input name is already a query key in its `to`, are
+// reported too (spec 6.5, 6.5.1), as are
 // bad region entries and region props (10.2.1), many on an action that is not a
 // bulk action (6.8) and a relation input with a bad source (6.5.2).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
@@ -46,70 +48,129 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 		if halyard.IsVocabularyKind(a.Kind) {
 			out = append(out, checkItem(cat, caps, manifest.KindAction, "action "+a.ID, a.Kind, a.Props)...)
 		}
-		out = append(out, checkQueryForm(a)...)
-		out = append(out, checkInputs(a)...)
+		out = append(out, checkMany(a)...)
 	}
+	out = append(out, checkInputs(p.Blocks)...)
+	out = append(out, checkForms(p)...)
 	return out
 }
 
-// checkInputs reports a bulk flag on an action that cannot be a bulk
-// action (spec 6.8) and a relation input whose source a client ignores
-// (spec 6.5.2).
-func checkInputs(a *halyard.Action) []string {
-	at := "action " + a.ID + ": "
-	var out []string
+// checkMany reports a bulk flag on an action that cannot be a bulk action
+// (spec 6.8).
+func checkMany(a *halyard.Action) []string {
 	if a.Many && !halyard.IsBulk(a) {
-		out = append(out, at+"many on an action that is not a block-level submit")
+		return []string{"action " + a.ID + ": many on an action that is not a block-level submit"}
 	}
-	for _, in := range a.Form {
-		if in.Type != halyard.InputRelation {
+	return nil
+}
+
+// checkInputs reports a relation input whose source a client ignores
+// (spec 6.5.2).
+func checkInputs(blocks []halyard.Block) []string {
+	var out []string
+	for i := range blocks {
+		b := &blocks[i]
+		if b.Type != baseline.TypeInputV1 {
 			continue
 		}
+		in, _, _ := baseline.DecodeInputV1(b.Props)
+		if in.Input != halyard.InputRelation {
+			continue
+		}
+		at := "block " + b.ID + ": "
 		if _, ok := halyard.RelationPath(in.Source, ""); !ok {
-			out = append(out, fmt.Sprintf("%sinput %q has a source a client ignores", at, in.Name))
+			out = append(out, at+"a relation input with a source a client ignores")
 		}
 		for _, kv := range halyard.ParseQuery(in.Source) {
 			if kv[0] == "q" {
-				out = append(out, fmt.Sprintf("%sinput %q has a source with the query key q", at, in.Name))
+				out = append(out, at+"a relation input with a source with the query key q")
 			}
 		}
 	}
 	return out
 }
 
-func checkQueryForm(a *halyard.Action) []string {
-	if !halyard.IsQueryForm(a) {
+// checkForms reports forms whose actions a client does not offer (spec
+// 6.5): no label, a form ancestor, an input without a name or a name used
+// twice. For a query form it also reports `#` in to and an input name that
+// is already a query key in to (spec 6.5.1).
+func checkForms(p *halyard.Page) []string {
+	r, err := halyard.NewResolver(p)
+	if err != nil {
 		return nil
 	}
-	at := "action " + a.ID + ": "
-	if a.Scope.Level == halyard.LevelGesture {
-		return []string{at + "a query form on a gesture"}
-	}
 	var out []string
-	if strings.Contains(a.To, "#") {
-		out = append(out, at+"a query form with # in to")
-	}
-	seen := map[string]bool{}
-	for _, in := range a.Form {
-		switch {
-		case in.Name == "":
-			out = append(out, at+"an input without a name")
-		case seen[in.Name]:
-			out = append(out, fmt.Sprintf("%sinput %q is used twice", at, in.Name))
+	for i := range p.Markup {
+		m := &p.Markup[i]
+		if !halyard.IsForm(m) {
+			continue
 		}
-		seen[in.Name] = true
-		if _, ok := halyard.QueryValues(in.Type, in.Value); !ok {
-			out = append(out, fmt.Sprintf("%sinput %q has a value of the wrong shape for %q", at, in.Name, in.Type))
+		at := "markup " + m.ID + ": "
+		acts := 0
+		for j := range p.Actions {
+			a := &p.Actions[j]
+			if (a.Kind == halyard.KindOpen || a.Kind == halyard.KindSubmit) && a.Scope.Level == halyard.LevelMarkup && a.Scope.Target != nil && a.Scope.Target.ID == m.ID {
+				acts++
+			}
 		}
-	}
-	for _, kv := range halyard.ParseQuery(a.To) {
-		for _, in := range a.Form {
-			if in.Name == kv[0] {
-				out = append(out, fmt.Sprintf("%sinput %q is already a query key in to", at, in.Name))
+		if m.Label == "" {
+			if acts > 0 {
+				out = append(out, at+"a form with actions has no label")
+			}
+			continue
+		}
+		for q := m.Parent; q != ""; {
+			pm := markupByID(p, q)
+			if pm == nil {
+				break
+			}
+			if halyard.IsForm(pm) {
+				out = append(out, at+"a form inside form "+pm.ID)
+				break
+			}
+			q = pm.Parent
+		}
+		seen := map[string]bool{}
+		var names []string
+		for _, b := range r.FormInputs(m.ID) {
+			in, _, ok := baseline.DecodeInputV1(b.Props)
+			switch {
+			case !ok:
+				continue
+			case in.Name == "":
+				out = append(out, at+"input "+b.ID+" has no name")
+			case seen[in.Name]:
+				out = append(out, fmt.Sprintf("%sinput name %q is used twice", at, in.Name))
+			}
+			seen[in.Name] = true
+			names = append(names, in.Name)
+		}
+		for j := range p.Actions {
+			a := &p.Actions[j]
+			if !r.IsQueryForm(a, m.ID) {
+				continue
+			}
+			aat := "action " + a.ID + ": "
+			if strings.Contains(a.To, "#") {
+				out = append(out, aat+"a query form with # in to")
+			}
+			for _, kv := range halyard.ParseQuery(a.To) {
+				if slices.Contains(names, kv[0]) {
+					out = append(out, fmt.Sprintf("%sinput %q is already a query key in to", aat, kv[0]))
+				}
 			}
 		}
 	}
 	return out
+}
+
+func markupByID(p *halyard.Page, id string) *halyard.Markup {
+	for i := range p.Markup {
+		if p.Markup[i].ID == id {
+			return &p.Markup[i]
+		}
+	}
+	return nil
 }
 
 // CheckFrame checks the page or patch of a frame like CheckPage.

@@ -52,11 +52,14 @@ func evilPage() *halyard.Page {
 		Halyard: halyard.Version, Path: "/p", Title: "T" + evil, Position: "1",
 		Blocks: []halyard.Block{{ID: "b", Type: "halyard.entry@1", Label: "L" + evil, Class: "c",
 			Props: halyard.Props{"text": "x" + evil, "fields": []any{map[string]any{"field": "f", "label": "F" + evil, "value": "v" + evil}}}},
-			{ID: "i" + evil, Type: "halyard.entry@1"}},
-		Markup: []halyard.Markup{{ID: "m", Kind: "halyard.section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "halyard.section@1", Start: "i" + evil, End: "i" + evil}},
+			{ID: "i" + evil, Type: "halyard.entry@1"},
+			inputBlock("in", "N"+evil, halyard.Props{"name": "n", "input": "choice", "help": "H" + evil,
+				"choices": []any{map[string]any{"value": "v", "label": "C" + evil}}})},
+		Markup: []halyard.Markup{{ID: "m", Kind: "halyard.section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "halyard.section@1", Start: "i" + evil, End: "i" + evil},
+			{ID: "fx", Kind: "halyard.form@1", Label: "F" + evil, Start: "in", End: "in"}},
 		Links:  []halyard.Link{{ID: "l", Kind: "halyard.related@1", From: "b", To: "i" + evil}},
 		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
-			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: halyard.Scope{Level: halyard.LevelPage}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "n", Label: "N" + evil, Type: "choice", Choices: []halyard.Choice{{Value: "v", Label: "C" + evil}}}}}},
+			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: formScope("fx"), Kind: halyard.KindSubmit}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
 		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
 	}
@@ -74,9 +77,11 @@ func TestCleanPage(t *testing.T) {
 	for i := range p.Links {
 		p.Links[i].From, p.Links[i].To = "", ""
 	}
-	// Forms are cleaned where they are drawn; see TestAppHostileText.
-	for i := range p.Actions {
-		p.Actions[i].Form = nil
+	// Input props are cleaned where they are drawn; see TestAppHostileText.
+	for i := range p.Blocks {
+		if p.Blocks[i].Type == "halyard.input@1" {
+			p.Blocks[i].Props = nil
+		}
 	}
 	b, _ := json.Marshal(p)
 	if strings.Contains(string(b), `\u001b`) || strings.Contains(string(b), `\u0007`) {
@@ -117,26 +122,26 @@ func TestFormHints(t *testing.T) {
 		text string
 		bad  bool
 	}{
-		{halyard.Input{Name: "a", Type: "text", Required: true}, "", true},
-		{halyard.Input{Name: "a", Type: "text"}, "", false},
-		{halyard.Input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "3", false},
-		{halyard.Input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "4", true},
-		{halyard.Input{Name: "a", Type: "number", Max: &ten}, "11", true},
-		{halyard.Input{Name: "a", Type: "number"}, "x", true},
-		{halyard.Input{Name: "a", Type: "text", MinLength: 3}, "éé", true},
-		{halyard.Input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABC", false},
-		{halyard.Input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABCD", true},
-		{halyard.Input{Name: "a", Type: "text", Pattern: "(?<=x)"}, "anything", false},
-		{halyard.Input{Name: "a", Type: "weird"}, "ok", false},
+		{input{Name: "a", Type: "text", Required: true}, "", true},
+		{input{Name: "a", Type: "text"}, "", false},
+		{input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "3", false},
+		{input{Name: "a", Type: "number", Min: &one, Max: &ten, Step: &two}, "4", true},
+		{input{Name: "a", Type: "number", Max: &ten}, "11", true},
+		{input{Name: "a", Type: "number"}, "x", true},
+		{input{Name: "a", Type: "text", MinLength: 3}, "éé", true},
+		{input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABC", false},
+		{input{Name: "a", Type: "text", Pattern: "[A-Z]{3}"}, "ABCD", true},
+		{input{Name: "a", Type: "text", Pattern: "(?<=x)"}, "anything", false},
+		{input{Name: "a", Type: "weird"}, "ok", false},
 	}
 	for _, c := range cases {
-		f := newForm("t", []halyard.Input{c.in}, 80, nil)
+		f := newForm("t", []input{c.in}, 80, nil)
 		f.fields[0].text.SetValue(c.text)
 		if _, err := f.fields[0].value(false); (err != "") != c.bad {
 			t.Errorf("%+v %q: problem %q", c.in, c.text, err)
 		}
 	}
-	f := newForm("t", []halyard.Input{{Name: "c", Type: "choice", Value: "b", Choices: []halyard.Choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
+	f := newForm("t", []input{{Name: "c", Type: "choice", Value: "b", Choices: []choice{{Value: "a"}, {Value: "b"}}}}, 80, nil)
 	if v, _ := f.fields[0].value(false); v != "b" {
 		t.Errorf("choice initial value: %v", v)
 	}
@@ -322,17 +327,18 @@ func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
 		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: "invalid", Subject: "b", Detail: "P" + evil}}}
 	})
 	screens := []string{h.until("● static")}
-	h.key("p")
-	screens = append(screens, h.until("A"))
+	h.key("G") // the form's button
+	h.key("k") // its input
+	screens = append(screens, h.until("C"))
 	h.key("enter")
-	screens = append(screens, h.until("N"))
+	screens = append(screens, h.until("ctrl+s"))
 	h.key("enter")
 	screens = append(screens, h.until("✗"))
+	h.key("g")
 	h.key("e")
 	screens = append(screens, h.until("Edit"))
 	h.key("enter")
-	screens = append(screens, h.until("ctrl+s"))
-	h.key("esc")
+	screens = append(screens, h.until("✗"))
 	for _, s := range screens {
 		if strings.Contains(s, "\x1b]52") || strings.Contains(s, "\x1b[2J") || strings.ContainsAny(s, "\a\u009b\u202e\u2028") {
 			t.Fatalf("escape sequence from server text reached the screen:\n%q", s)
@@ -379,20 +385,17 @@ func TestAppSubmitAndFocus(t *testing.T) {
 func TestAppQueryForm(t *testing.T) {
 	page := &halyard.Page{
 		Halyard: halyard.Version, Path: "/board", Title: "Board", Position: "1",
-		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
-		Actions: []halyard.Action{{ID: "search", Kind: halyard.KindOpen, Label: "Search", To: "/search", Scope: halyard.Scope{Level: halyard.LevelPage},
-			Form: []halyard.Input{
-				{Name: "q", Label: "Text", Type: "text"},
-				{Name: "n", Label: "Count", Type: "number"},
-				{Name: "mine", Label: "Only mine", Type: "boolean"},
-			}}},
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"},
+			inputBlock("q", "Text", halyard.Props{"name": "q"}),
+			inputBlock("n", "Count", halyard.Props{"name": "n", "input": "number"}),
+			inputBlock("mine", "Only mine", halyard.Props{"name": "mine", "input": "boolean"})},
+		Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Search", Start: "q", End: "mine"}},
+		Actions: []halyard.Action{{ID: "search", Kind: halyard.KindOpen, Label: "Search", To: "/search", Scope: formScope("f")}},
 	}
 	h := newHarness(t, page, nil)
 	h.until("Alpha")
-	h.key("p")
-	h.until("Search")
-	h.key("enter")
-	h.until("Only mine")
+	h.key("/")
+	h.until("tab next")
 	for _, k := range "a &b" {
 		h.key(string(k))
 	}
@@ -417,7 +420,7 @@ func TestAppQueryForm(t *testing.T) {
 	}
 }
 
-func TestAppUnchangedFieldValueGoesBackAsSent(t *testing.T) {
+func TestAppFieldSubmitSendsNoValues(t *testing.T) {
 	var got halyard.Submit
 	h := newHarness(t, evilPage(), func(s *halyard.Submit) *halyard.Outcome {
 		got = *s
@@ -427,11 +430,9 @@ func TestAppUnchangedFieldValueGoesBackAsSent(t *testing.T) {
 	h.key("e")
 	h.until("Edit")
 	h.key("enter")
-	h.until("ctrl+s")
-	h.key("enter")
 	h.until("done.")
-	if got.Action != "fa" || got.Values["value"] != "v"+evil {
-		t.Fatalf("submit %+v, want the value as sent", got)
+	if got.Action != "fa" || got.Values != nil || h.m.form != nil {
+		t.Fatalf("submit %+v, want no values and no box", got)
 	}
 }
 
@@ -519,12 +520,11 @@ func TestWorstCaseRender(t *testing.T) {
 func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
 	page := &halyard.Page{
 		Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
-		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}},
-		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
-			Form: []halyard.Input{
-				{Name: "t", Label: "Title", Type: "text", Value: "t" + evil},
-				{Name: "n", Label: "Note", Type: "longtext", Value: "n\tx" + evil},
-			}}},
+		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"},
+			inputBlock("t", "Title", halyard.Props{"name": "t", "value": "t" + evil}),
+			inputBlock("n", "Note", halyard.Props{"name": "n", "input": "longtext", "value": "n\tx" + evil})},
+		Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Rename", Start: "t", End: "n"}},
+		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Scope: formScope("f")}},
 	}
 	var got halyard.Submit
 	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {
@@ -532,13 +532,10 @@ func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
 		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
 	})
 	h.until("Alpha")
-	h.key("p")
-	h.until("Rename")
-	h.key("enter")
-	h.until("ctrl+s")
+	h.key("G") // the Rename button
 	h.key("enter")
 	h.until("done.")
-	if got.Values["t"] != "t"+evil || got.Values["n"] != "n\tx"+evil {
+	if got.Subject != "f" || got.Values["t"] != "t"+evil || got.Values["n"] != "n\tx"+evil {
 		t.Fatalf("values %q, want them as sent", got.Values)
 	}
 }
@@ -674,4 +671,14 @@ func (h *harness) feedUntil(ok func() bool) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
+}
+
+// inputBlock is an input block (spec 6.5).
+func inputBlock(id, label string, props halyard.Props) halyard.Block {
+	return halyard.Block{ID: id, Type: "halyard.input@1", Label: label, Props: props}
+}
+
+// formScope targets form markup id.
+func formScope(id string) halyard.Scope {
+	return halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: id}}
 }

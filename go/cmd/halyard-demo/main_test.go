@@ -127,13 +127,22 @@ func TestSubmits(t *testing.T) {
 	}
 
 	// A stale precondition is refused.
-	out = submit(t, srv, halyard.Submit{Path: "/board", Position: pos, Action: "owner", Subject: "T-3", Field: "owner",
+	_, owner := getPage(t, srv, "/task/T-3/owner", "")
+	out = submit(t, srv, halyard.Submit{Path: owner.Path, Position: owner.Position, Action: "owner", Subject: "form:owner",
 		Values: map[string]any{"value": "Bo"}, Preconditions: map[string]string{"owner": "1"}})
 	if out.Outcome != "refused" || out.Refused[0].Code != halyard.CodeStale {
 		t.Fatalf("stale owner: %+v", out)
 	}
 
-	out = submit(t, srv, halyard.Submit{Path: "/board", Position: board().Position, Action: "add",
+	_, owner = getPage(t, srv, "/task/T-3/owner", "")
+	out = submit(t, srv, halyard.Submit{Path: owner.Path, Position: owner.Position, Action: "owner", Subject: "form:owner",
+		Values: map[string]any{"value": "Bo"}, Preconditions: owner.Markup[0].V})
+	if out.Outcome != "stored" || s.find("T-3").owner != "Bo" {
+		t.Fatalf("owner: %+v", out)
+	}
+
+	_, add := getPage(t, srv, "/board/new", "")
+	out = submit(t, srv, halyard.Submit{Path: add.Path, Position: add.Position, Action: "add", Subject: "form:new",
 		Values: map[string]any{"title": "New", "priority": "nonsense"}})
 	if out.Outcome != "stored" || out.Focus == "" || s.find(out.Focus).priority != "normal" {
 		t.Fatalf("add: %+v", out)
@@ -272,7 +281,7 @@ func TestDeck(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer := func(text string) *halyard.Outcome {
-		return submit(t, srv, halyard.Submit{Path: "/deck", Position: p.Position, Action: "answer", Values: map[string]any{"text": text}})
+		return submit(t, srv, halyard.Submit{Path: "/deck", Position: p.Position, Action: "answer", Subject: "form:answer", Values: map[string]any{"text": text}})
 	}
 	if out := answer("sheet"); out.Outcome != "refused" {
 		t.Fatalf("wrong answer: %+v", out)

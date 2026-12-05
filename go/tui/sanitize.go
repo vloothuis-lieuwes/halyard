@@ -119,8 +119,6 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 			a.Key = ""
 		}
 		a.Key = keyName(a.Key)
-		// Forms are built from the action as sent and clean their own
-		// text where they draw it (form.go).
 	}
 	out.Warnings = cleanProblems(out.Warnings)
 	return out
