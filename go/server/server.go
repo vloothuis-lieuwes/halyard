@@ -93,6 +93,17 @@ type Options struct {
 
 type requestKey struct{}
 
+type prefetchKey struct{}
+
+// Prefetch returns the level of the prefetch the page is being built for
+// (spec 10.3), or "" when the request is not a prefetch. It is a hint from
+// the client for logs, metrics, priority and not extending a session. It
+// grants nothing: authorize and build the page as without it.
+func Prefetch(ctx context.Context) halyard.PrefetchLevel {
+	v, _ := ctx.Value(prefetchKey{}).(halyard.PrefetchLevel)
+	return v
+}
+
 // Authorization returns the Authorization header of the request being
 // served, so a provider can forward the user's token.
 func Authorization(ctx context.Context) string {
@@ -281,7 +292,11 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.build(r.Context(), path, caps)
+	ctx := r.Context()
+	if l := halyard.PrefetchLevel(r.URL.Query().Get("prefetch")); l == halyard.PrefetchIntent || l == halyard.PrefetchVisible {
+		ctx = context.WithValue(ctx, prefetchKey{}, l)
+	}
+	p, err := h.build(ctx, path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -584,8 +599,10 @@ func goneProblem(err error) *halyard.Problem {
 // and compare them again in the data source's write.
 //
 // A submit with Subjects is a bulk submit (spec 6.8). Check refuses it
-// with invalid when it breaks the shape rules, and with unknown_action
-// naming the first subject the bulk action does not apply to. Authorize
+// in the order of spec 6.8: invalid when it breaks the shape rules, then
+// unknown_action when the action is not a bulk action, when target is
+// present on a bulk action that is not a drop or absent on a bulk drop,
+// or naming the first subject the action does not apply to. Authorize
 // each subject in the data source as well.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
@@ -594,6 +611,9 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	}
 	if len(s.Subjects) > 0 {
 		return checkBulk(r, p, s)
+	}
+	if len(s.SubjectPreconditions) > 0 {
+		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: "Subject preconditions go with subjects."}
 	}
 	unknown := &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: s.Subject, Detail: "This action is not available."}
 	var candidates []*halyard.Action
@@ -626,15 +646,21 @@ func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyar
 	if bad := bulkShape(s); bad != "" {
 		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: bad}
 	}
+	unknown := func(id string) *halyard.Problem {
+		return &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
+	}
 	var action *halyard.Action
 	for i := range p.Actions {
 		if p.Actions[i].ID == s.Action && halyard.IsBulk(&p.Actions[i]) {
 			action = &p.Actions[i]
 		}
 	}
+	if action == nil || halyard.IsBulkDrop(action) != (s.Target != "") {
+		return nil, unknown(s.Subjects[0])
+	}
 	for _, id := range s.Subjects {
-		if action == nil || !slices.ContainsFunc(r.BlockActions(id), func(a *halyard.Action) bool { return a.ID == action.ID }) {
-			return nil, &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
+		if len(r.ApplicableSubjects(action, []string{id}, s.Target)) == 0 {
+			return nil, unknown(id)
 		}
 	}
 	return action, nil
@@ -646,8 +672,8 @@ func bulkShape(s *halyard.Submit) string {
 	switch {
 	case len(s.Subjects) > halyard.MaxSubjects:
 		return "Too many subjects."
-	case s.Subject != "" || s.Target != "" || s.Field != "" || len(s.Preconditions) > 0:
-		return "Subjects go without subject, target, field and preconditions."
+	case s.Subject != "" || s.Field != "" || len(s.Preconditions) > 0:
+		return "Subjects go without subject, field and preconditions."
 	}
 	seen := make(map[string]bool, len(s.Subjects))
 	for _, id := range s.Subjects {
@@ -655,6 +681,11 @@ func bulkShape(s *halyard.Submit) string {
 			return "Subjects must be distinct block ids."
 		}
 		seen[id] = true
+	}
+	for id := range s.SubjectPreconditions {
+		if !seen[id] {
+			return "Subject preconditions name a subject that is not sent."
+		}
 	}
 	return ""
 }

@@ -8,8 +8,39 @@ public enum Tasks: Vocabulary {
         {
           "halyardManifest": 1,
           "vocabulary": "tasks",
-          "doc": "Tasks and notes for the Halyard demo.",
+          "doc": "Tasks, notes, posters and headlines for the Halyard demo.",
           "blocks": {
+            "headline@1": {
+              "doc": "A title for display. The title is the block's label.",
+              "props": {
+                "kicker": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "A short line above the title."
+                },
+                "palette": {
+                  "type": "enum",
+                  "default": "dusk",
+                  "values": [
+                    "dusk",
+                    "ocean",
+                    "forest",
+                    "ember",
+                    "mono"
+                  ],
+                  "doc": "The colours of the title."
+                },
+                "size": {
+                  "type": "enum",
+                  "default": "line",
+                  "values": [
+                    "line",
+                    "display"
+                  ],
+                  "doc": "line: a plain title in a list. display: large display type with a slow colour shift."
+                }
+              }
+            },
             "note@1": {
               "doc": "A note on a task.",
               "props": {
@@ -27,6 +58,52 @@ public enum Tasks: Vocabulary {
                   "type": "string",
                   "role": "core",
                   "doc": "The note."
+                }
+              }
+            },
+            "poster@1": {
+              "doc": "A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.",
+              "props": {
+                "palette": {
+                  "type": "enum",
+                  "default": "dusk",
+                  "values": [
+                    "dusk",
+                    "ocean",
+                    "forest",
+                    "ember",
+                    "mono"
+                  ],
+                  "doc": "The colours of the picture."
+                },
+                "size": {
+                  "type": "enum",
+                  "default": "card",
+                  "values": [
+                    "card",
+                    "hero"
+                  ],
+                  "doc": "card: a thumbnail with the title below. hero: a large picture with the title on top."
+                },
+                "subtitle": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "A line under the title."
+                },
+                "symbol": {
+                  "type": "enum",
+                  "default": "sparkles",
+                  "values": [
+                    "sparkles",
+                    "mountain.2.fill",
+                    "moon.stars.fill",
+                    "leaf.fill",
+                    "flame.fill",
+                    "wind",
+                    "sailboat.fill",
+                    "camera.macro"
+                  ],
+                  "doc": "The SF Symbol in the picture."
                 }
               }
             },
@@ -65,9 +142,47 @@ public enum Tasks: Vocabulary {
                 }
               }
             }
+          },
+          "decorations": {
+            "parallax@1": {
+              "doc": "The picture shifts slightly while the page scrolls.",
+              "appliesTo": [
+                "tasks.poster@1"
+              ]
+            }
           }
         }
         """#)
+
+    /// The props of block headline@1. A title for display. The title is the block's label.
+    public struct HeadlineV1: BlockProps, Equatable {
+        public static let typeName = "tasks.headline@1"
+        public static var vocabulary: Manifest { Tasks.manifest }
+        public enum PaletteValue: String, Sendable, CaseIterable {
+            case dusk
+            case ocean
+            case forest
+            case ember
+            case mono
+        }
+        public enum SizeValue: String, Sendable, CaseIterable {
+            case line
+            case display
+        }
+        /// A short line above the title.
+        public var kicker: String
+        /// The colours of the title.
+        public var palette: PaletteValue
+        /// line: a plain title in a list. display: large display type with a slow colour shift.
+        public var size: SizeValue
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.kicker = values["kicker"].string
+            self.palette = PaletteValue(rawValue: values["palette"].string) ?? .dusk
+            self.size = SizeValue(rawValue: values["size"].string) ?? .line
+        }
+    }
 
     /// The props of block note@1. A note on a task.
     public struct NoteV1: BlockProps, Equatable {
@@ -85,6 +200,49 @@ public enum Tasks: Vocabulary {
             self.author = values["author"].string
             self.pinned = values["pinned"].bool
             self.text = values["text"].string
+        }
+    }
+
+    /// The props of block poster@1. A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.
+    public struct PosterV1: BlockProps, Equatable {
+        public static let typeName = "tasks.poster@1"
+        public static var vocabulary: Manifest { Tasks.manifest }
+        public enum PaletteValue: String, Sendable, CaseIterable {
+            case dusk
+            case ocean
+            case forest
+            case ember
+            case mono
+        }
+        public enum SizeValue: String, Sendable, CaseIterable {
+            case card
+            case hero
+        }
+        public enum SymbolValue: String, Sendable, CaseIterable {
+            case sparkles
+            case mountain2Fill = "mountain.2.fill"
+            case moonStarsFill = "moon.stars.fill"
+            case leafFill = "leaf.fill"
+            case flameFill = "flame.fill"
+            case wind
+            case sailboatFill = "sailboat.fill"
+            case cameraMacro = "camera.macro"
+        }
+        /// The colours of the picture.
+        public var palette: PaletteValue
+        /// card: a thumbnail with the title below. hero: a large picture with the title on top.
+        public var size: SizeValue
+        /// A line under the title.
+        public var subtitle: String
+        /// The SF Symbol in the picture.
+        public var symbol: SymbolValue
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.palette = PaletteValue(rawValue: values["palette"].string) ?? .dusk
+            self.size = SizeValue(rawValue: values["size"].string) ?? .card
+            self.subtitle = values["subtitle"].string
+            self.symbol = SymbolValue(rawValue: values["symbol"].string) ?? .sparkles
         }
     }
 
@@ -117,6 +275,16 @@ public enum Tasks: Vocabulary {
             self.fields = values["fields"].list.map { Baseline.Field(Optional($0).object) }
             self.priority = PriorityValue(rawValue: values["priority"].string) ?? .normal
             self.status = StatusValue(rawValue: values["status"].string) ?? .todo
+        }
+    }
+
+    /// The props of decoration parallax@1. The picture shifts slightly while the page scrolls.
+    public struct ParallaxV1: DecorationProps, Equatable {
+        public static let typeName = "tasks.parallax@1"
+        public static var vocabulary: Manifest { Tasks.manifest }
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
         }
     }
 }

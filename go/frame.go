@@ -287,14 +287,29 @@ var ErrGone = errors.New("halyard: page gone")
 // 6.7). ok is false when the action is not of kind submit or has no known
 // optimistic kind, the subject
 // block's type is unknown to types, or the change does not apply to the page.
-// A nil types knows the baseline only. A bulk submit has no optimistic
+// A nil types knows the baseline only. A bulk drop with optimistic move
+// moves each subject in order; any other bulk submit has no optimistic
 // change (spec 6.8).
 func Optimistic(p *Page, s *Submit, types PropTypes) (out *Page, ok bool) {
 	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action && a.Kind == KindSubmit })
-	if i < 0 || len(s.Subjects) > 0 {
+	if i < 0 {
 		return nil, false
 	}
 	a := p.Actions[i]
+	if len(s.Subjects) > 0 {
+		if !IsBulkDrop(&a) || a.Optimistic != "move" {
+			return nil, false
+		}
+		out = p
+		for _, id := range s.Subjects {
+			np, err := OptimisticMove(out, id, s.Target)
+			if err != nil {
+				return nil, false
+			}
+			out = np
+		}
+		return out, true
+	}
 	switch a.Optimistic {
 	case "move":
 		np, err := OptimisticMove(p, s.Subject, s.Target)

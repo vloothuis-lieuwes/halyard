@@ -73,6 +73,33 @@ defmodule Halyard.VectorsTest do
     Enum.map(acts, & &1.id)
   end
 
+  defp run(%{"op" => "prefetch_paths"} = c) do
+    shell =
+      if c["shell"] do
+        {:ok, s} = Halyard.Shell.from_map(c["shell"])
+        s
+      end
+
+    Resolver.prefetch_paths(resolver(c), shell)
+  end
+
+  defp run(%{"op" => "select_key"} = c) do
+    case Halyard.Bulk.select_key(resolver(c), c["id"]) do
+      {:ok, key} -> key
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "bulk_actions"} = c) do
+    for {a, subjects} <- Halyard.Bulk.bulk_actions(resolver(c), c["ids"] || []),
+        do: %{"action" => a.id, "subjects" => subjects}
+  end
+
+  defp run(%{"op" => "drop_zones"} = c) do
+    for {t, subjects} <- Halyard.Bulk.drop_zones(resolver(c), c["action"], c["ids"] || []),
+        do: %{"target" => t, "subjects" => subjects}
+  end
+
   defp run(%{"op" => "drop_targets"} = c) do
     r = resolver(c)
     Resolver.drop_targets(r, c["action"], c["id"])

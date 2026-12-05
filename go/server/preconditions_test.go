@@ -93,3 +93,23 @@ func TestRequirePreconditions(t *testing.T) {
 		t.Fatalf("invalid page: %+v", got)
 	}
 }
+
+func TestBulkPreconditions(t *testing.T) {
+	p := preconditionPage()
+	p.Blocks = append(p.Blocks, halyard.Block{ID: "t3", Type: "halyard.entry@1", V: map[string]string{"status": "s3"}})
+	p.Markup[0].End = "t3"
+	s := &halyard.Submit{Action: "close", Subjects: []string{"t3", "t1"}, SubjectPreconditions: map[string]map[string]string{
+		"t1": {"status": "old"},
+		"t3": {"status": "s3"},
+	}}
+	want := []halyard.Problem{stale("t1", "/fields/status", "Changed by someone else.")}
+	if got := CheckPreconditions(p, s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CheckPreconditions = %v, want %v", got, want)
+	}
+	a := &halyard.Action{ID: "close", Kind: halyard.KindSubmit, Touches: []string{"status"}}
+	s.SubjectPreconditions = map[string]map[string]string{"t1": {"status": "s1"}}
+	want = []halyard.Problem{missing("t3", "/fields/status")}
+	if got := RequirePreconditions(p, a, s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("RequirePreconditions = %v, want %v", got, want)
+	}
+}

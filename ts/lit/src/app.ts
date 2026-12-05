@@ -5,6 +5,7 @@ import {
   PageSession,
   ProblemError,
   regionNavigate,
+  regionsOf,
   RegionTracker,
   streamStatus,
   SubmitQueue,
@@ -38,6 +39,10 @@ interface ScreenState {
   watch: AbortController | null;
   /** The screen showed a page before, so showing it again reveals it (spec 10.1). */
   shown: boolean;
+  /** Key of the screen's elements. A screen that replaces another in place takes over its elements (spec 10.1). */
+  view: string;
+  /** The screen this one replaced, shown until this one's page arrives (spec 10.1). */
+  prev?: ScreenState | undefined;
 }
 
 interface Notice {
@@ -55,14 +60,28 @@ const KEEP_SCREENS = 8;
 /** Milliseconds before the progress bar shows, so quick loads do not flash it. */
 const PROGRESS_MS = 250;
 
+/** Whether a screen has something of its own to show: its page or a problem. */
+const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.gone || ctx.session.streamError);
+
 /** The context key of the page shown in region id. It is never a stack entry. */
 const regionKey = (id: string): string => `hy-region-${id}`;
 
 /** The view of the page a region shows: its context and the watch of its stream. */
 interface RegionView {
   id: string;
+  type: string;
   ctx: PageContext;
   watch: AbortController | null;
+  /** Whether its stream was opened before: opening it again fetches the page first (spec 10.2.4). */
+  opened?: boolean;
+}
+
+/** A region the sidebar or trailing area draws: its id, the depth of its region stack and the path it shows. */
+interface PaneRegion {
+  id: string;
+  type: string;
+  depth: number;
+  shown: string | null;
 }
 
 /** One command palette entry. */
@@ -133,6 +152,8 @@ export class HalyardAppElement extends LitElement {
   private nav: Navigator | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly screens = new Map<string, ScreenState>();
+  /** The key of the screen a replace in progress takes the place of. */
+  private replacing: string | null = null;
   private notes: Notice[] = [];
   private noteId = 0;
   private generation = 0;
@@ -140,6 +161,15 @@ export class HalyardAppElement extends LitElement {
   private tracker: RegionTracker | null = null;
   /** The views of the pages regions show, by region id. */
   private readonly regionViews = new Map<string, RegionView>();
+  /**
+   * The last page each region showed, by region id. It stays on view while
+   * the region's new session loads the same path: after a restart, a
+   * reconnect or a gone session, until a new page arrives or the path changes.
+   */
+  private readonly heldRegions = new Map<string, RegionView>();
+  /** Whether the tracker has followed a page since the start. Before that, the shell and held pages name the regions. */
+  private followed = false;
+  private lastVisibility: DocumentVisibilityState | null = null;
   /** Region entries already reported as having a type the client does not draw. */
   private readonly reported = new Set<string>();
   /** Forms with unsaved edits. */
@@ -202,6 +232,7 @@ export class HalyardAppElement extends LitElement {
     document.removeEventListener("visibilitychange", this.onVisibility);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.stop();
+    this.heldRegions.clear();
   }
 
   /** A host whose files are this app's transport, read when used. */
@@ -251,8 +282,12 @@ export class HalyardAppElement extends LitElement {
       s.ctx.session.close();
     }
     this.screens.clear();
-    for (const v of this.regionViews.values()) v.watch?.abort();
+    for (const v of this.regionViews.values()) {
+      v.watch?.abort();
+      this.hold(v);
+    }
     this.regionViews.clear();
+    this.followed = false;
     this.reported.clear();
     this.dirtyForms.clear();
     if (this.progressTimer) clearTimeout(this.progressTimer);
@@ -331,8 +366,20 @@ export class HalyardAppElement extends LitElement {
     const nav = this.nav;
     if (!nav || !this.queue) return;
     const keys = new Set(nav.stack.map((e) => e.key));
+    let held: ScreenState | undefined;
     for (const [key, s] of this.screens) {
       if (keys.has(key)) continue;
+      if (key === this.replacing && nav.current && !this.screens.has(nav.current.key)) {
+        // The replaced screen stays on view until the new page arrives (spec 10.1).
+        s.watch?.abort();
+        s.watch = null;
+        this.screens.delete(key);
+        held = s.prev && !ready(s.ctx) ? s.prev : s;
+        if (held !== s) this.drop(s);
+        else if (s.prev) this.drop(s.prev);
+        held.prev = undefined;
+        continue;
+      }
       // Its submits are still sent and answered; their outcome no longer moves the user (spec 7.3).
       s.watch?.abort();
       s.ctx.session.close();
@@ -351,8 +398,17 @@ export class HalyardAppElement extends LitElement {
         return;
       }
       // A screen that comes back from the browser history is revealed (spec 10.1).
-      if (!this.screens.has(e.key)) this.screens.set(e.key, this.newScreen(e, nav.restored));
+      if (this.screens.has(e.key)) return;
+      const s = this.newScreen(e, nav.restored);
+      if (held && e === nav.current) {
+        s.prev = held;
+        s.view = held.view;
+        s.ctx.adoptFilters(held.ctx);
+        held = undefined;
+      }
+      this.screens.set(e.key, s);
     });
+    if (held) this.drop(held);
     for (const [key, s] of this.screens) {
       if (!visible.has(key)) {
         s.watch?.abort();
@@ -379,8 +435,22 @@ export class HalyardAppElement extends LitElement {
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
     const session = new PageSession(this.queue!, e.path, this.sessionOptions());
-    session.subscribe(() => this.requestUpdate());
-    return { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown };
+    const s: ScreenState = { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown, view: e.key };
+    session.subscribe(() => {
+      if (s.prev && ready(s.ctx)) {
+        this.drop(s.prev);
+        s.prev = undefined;
+      }
+      this.requestUpdate();
+    });
+    return s;
+  }
+
+  /** Closes a screen that left the stack. */
+  private drop(s: ScreenState): void {
+    s.watch?.abort();
+    s.ctx.session.close();
+    this.forget(s.ctx);
   }
 
   /** Watches a screen on view. A screen shown again fetches its page first and leaves when it is not found (spec 10.1). */
@@ -426,8 +496,17 @@ export class HalyardAppElement extends LitElement {
 
   private navigate(n: Nav, from: string, warnings?: Problem[]): void {
     const nav = this.nav;
-    if (!nav?.isCurrent(from)) return;
-    const res = nav.apply(n);
+    if (!nav) return;
+    // The replaced screen on view speaks for the screen that replaces it.
+    for (const s of this.screens.values()) if (s.prev?.ctx.key === from) from = s.entry.key;
+    if (!nav.isCurrent(from)) return;
+    this.replacing = n.intent === "replace" && n.dismiss !== true ? from : null;
+    let res: ReturnType<Navigator["apply"]>;
+    try {
+      res = nav.apply(n);
+    } finally {
+      this.replacing = null;
+    }
     const cur = nav.current && this.screens.get(nav.current.key);
     if (!cur) return;
     // A reload that answers 403, 404 or 410 makes the page gone (spec 9).
@@ -521,7 +600,11 @@ export class HalyardAppElement extends LitElement {
 
   /** A hidden tab closes its streams; showing it again fetches the pages and reopens them. */
   private visibility(): void {
-    if (document.visibilityState === "hidden") {
+    const state = document.visibilityState;
+    // A repeated event changes nothing: streams open once per show.
+    if (state === this.lastVisibility) return;
+    this.lastVisibility = state;
+    if (state === "hidden") {
       for (const s of this.screens.values()) {
         s.watch?.abort();
         s.watch = null;
@@ -553,6 +636,7 @@ export class HalyardAppElement extends LitElement {
     const t = this.tracker;
     if (!t) return;
     t.follow(page, this.shell, (r) => this.drawsRegion(r));
+    if (page) this.followed = true;
     this.syncRegions();
   }
 
@@ -581,6 +665,7 @@ export class HalyardAppElement extends LitElement {
       if (v && v.ctx.session !== session) {
         v.watch?.abort();
         this.forget(v.ctx);
+        this.hold(v);
         v = undefined;
       }
       if (!v) {
@@ -593,14 +678,14 @@ export class HalyardAppElement extends LitElement {
           }
           this.requestUpdate();
         });
-        v = { id, ctx: new PageContext(regionKey(id), session, this.renderers, this.regionHost(id, session)), watch: null };
+        v = { id, type: st.region.type, ctx: new PageContext(regionKey(id), session, this.renderers, this.regionHost(id, session)), watch: null };
         this.regionViews.set(id, v);
         changed = true;
       }
       if (!v.watch && document.visibilityState !== "hidden") {
         const watch = new AbortController();
         v.watch = watch;
-        void session.watch(watch.signal).catch(() => {});
+        void this.watchRegion(v, watch.signal);
         changed = true;
       }
     }
@@ -611,32 +696,87 @@ export class HalyardAppElement extends LitElement {
       this.regionViews.delete(id);
       changed = true;
     }
+    if (this.followed) {
+      const ids = new Set(t.regions.map((st) => st.region.id));
+      for (const id of this.heldRegions.keys()) if (!ids.has(id)) this.heldRegions.delete(id);
+    }
     if (changed) this.requestUpdate();
   }
 
-  /** The views of the regions with placement, in display order. */
-  private placed(placement: "leading" | "trailing"): { st: RegionTracker["regions"][number]; v: RegionView }[] {
-    const out: { st: RegionTracker["regions"][number]; v: RegionView }[] = [];
-    for (const st of this.tracker?.regions ?? []) {
-      const v = this.regionViews.get(st.region.id);
-      if (!v || this.renderers.regionOptions(st.region.type)?.placement !== placement) continue;
-      if (!v.ctx.session.page || v.ctx.session.gone) continue;
-      out.push({ st, v });
+  /** Keeps the page view v shows, so its region shows it until a new page arrives (spec 10.2.4). */
+  private hold(v: RegionView): void {
+    if (v.ctx.session.page && !v.ctx.session.gone) this.heldRegions.set(v.id, v);
+  }
+
+  /** Watches a region page. A stream opened before fetches the page again first (spec 10.2.4). */
+  private async watchRegion(v: RegionView, signal: AbortSignal): Promise<void> {
+    const session = v.ctx.session;
+    const again = v.opened === true;
+    v.opened = true;
+    // A failed fetch keeps the page: the stream answers a refusal again and marks the page gone.
+    if (again) await session.load(signal).catch(() => {});
+    if (signal.aborted) return;
+    await session.watch(signal).catch(() => {});
+  }
+
+  /** The regions to draw: the tracker's once it follows a page, before that the shell's and the held ones. */
+  private paneRegions(): PaneRegion[] {
+    if (this.followed || !this.shell) {
+      return (this.tracker?.regions ?? []).map((st) => ({ id: st.region.id, type: st.region.type, depth: st.stack.length, shown: st.shown }));
+    }
+    const out: PaneRegion[] = regionsOf(null, this.shell)
+      .filter((r) => this.renderers.regionOptions(r.type))
+      .map((r) => ({ id: r.id, type: r.type, depth: 0, shown: r.path ?? null }));
+    for (const [id, v] of this.heldRegions) {
+      if (out.some((r) => r.id === id)) continue;
+      out.push({ id, type: v.type, depth: 0, shown: v.ctx.session.path });
+    }
+    return out;
+  }
+
+  /** The context whose page region r shows: its own once loaded, else the held page of the same path. */
+  private paneContext(r: PaneRegion): PageContext | null {
+    const v = this.regionViews.get(r.id);
+    if (v && v.ctx.session.page && !v.ctx.session.gone) {
+      this.heldRegions.delete(r.id);
+      return v.ctx;
+    }
+    const held = this.heldRegions.get(r.id);
+    if (held && (!this.followed || held.ctx.session.path === r.shown)) return held.ctx;
+    return null;
+  }
+
+  /**
+   * The regions with placement, in display order, with the page each shows.
+   * A leading region without a page yet is drawn as an empty frame; a
+   * trailing one is left out.
+   */
+  private placed(placement: "leading" | "trailing"): { r: PaneRegion; ctx: PageContext | null }[] {
+    const out: { r: PaneRegion; ctx: PageContext | null }[] = [];
+    for (const r of this.paneRegions()) {
+      if (this.renderers.regionOptions(r.type)?.placement !== placement) continue;
+      const ctx = this.paneContext(r);
+      if (!ctx && placement !== "leading") continue;
+      out.push({ r, ctx });
     }
     return out;
   }
 
   /** One region with the page it shows, and a close control when its region stack is not empty (spec 10.2.3). */
-  private regionPane(st: RegionTracker["regions"][number], v: RegionView): TemplateResult {
-    const title = v.ctx.session.page?.title ?? "";
-    return html`<section class="hy-region" data-hy-region=${st.region.id} data-hy-screen=${regionKey(st.region.id)} aria-label=${title || st.region.id}>
-      ${st.stack.length
+  private regionPane(r: PaneRegion, ctx: PageContext | null): TemplateResult {
+    if (!ctx) {
+      return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} aria-label=${r.id} aria-busy="true"></section>`;
+    }
+    const title = ctx.session.page?.title ?? "";
+    const live = this.regionViews.get(r.id)?.ctx === ctx;
+    return html`<section class="hy-region" data-hy-region=${r.id} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!live}>
+      ${r.depth
         ? html`<header class="hy-region-header">
             <span class="hy-region-title">${t(title)}</span>
-            <button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => this.closeRegionTop(st.region.id)}>✕</button>
+            <button type="button" class="hy-icon-button hy-close" aria-label="Close" @click=${() => this.closeRegionTop(r.id)}>✕</button>
           </header>`
         : nothing}
-      ${keyed(regionKey(st.region.id) + (v.ctx.session.path), html`<div class="hy-region-page">${pageBody(v.ctx)}</div>`)}
+      ${keyed(regionKey(r.id) + ctx.session.path, html`<div class="hy-region-page">${pageBody(ctx)}</div>`)}
     </section>`;
   }
 
@@ -712,12 +852,12 @@ export class HalyardAppElement extends LitElement {
     return out;
   }
 
-  /** The sidebar: the leading regions, or the shell's navigation when none shows a page (spec 10.2). */
+  /** The sidebar: the leading regions, or the shell's navigation when the screen names none (spec 10.2). */
   private sidebar(): TemplateResult {
     const leading = this.placed("leading");
     return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? "Navigation"}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
-      ${leading.length ? leading.map(({ st, v }) => this.regionPane(st, v)) : this.shellNav()}
+      ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </nav>`;
   }
@@ -810,8 +950,9 @@ export class HalyardAppElement extends LitElement {
   private paletteItems(): PaletteItem[] {
     const out: PaletteItem[] = [];
     for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || "Go to", run: () => this.resetTo(item.path) });
-    for (const { v } of this.placed("leading")) {
-      const ctx = v.ctx;
+    for (const { r, ctx } of this.placed("leading")) {
+      // A held page from an earlier session takes no actions.
+      if (!ctx || this.regionViews.get(r.id)?.ctx !== ctx) continue;
       for (const b of ctx.session.page!.blocks) {
         const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to && !isQueryForm(x));
         if (a) out.push({ label: b.label || b.id, group: "Go to", run: () => ctx.perform(a, b.id) });
@@ -902,12 +1043,15 @@ export class HalyardAppElement extends LitElement {
       : nav.isCurrent(s.entry.key) && nav.stack.length > 1
         ? html`<button type="button" class="hy-icon-button hy-back" aria-label="Back" @click=${() => nav.back()}>‹</button>`
         : nothing;
+    // Until its page arrives, a screen that replaced another shows the old one (spec 10.1).
+    const on = s.prev && !ready(s.ctx) ? s.prev : s;
     // Keyed by screen, so elements that hold state never carry it from one screen to another.
+    // A screen that replaced another in place keeps its elements, and with them focus, caret and scroll.
     return keyed(
-      s.entry.key,
+      s.view,
       html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
-        ${this.header(s, leave)}
-        <div class="hy-page">${pageBody(s.ctx)}</div>
+        ${this.header(on, leave)}
+        <div class="hy-page">${pageBody(on.ctx)}</div>
       </div>`,
     );
   }
@@ -958,7 +1102,7 @@ export class HalyardAppElement extends LitElement {
         ${base && baseIsTask ? this.taskDialog(base) : nothing}
         ${task ? this.taskDialog(task) : nothing}
       </main>
-      ${trailing.length ? html`<aside class="hy-regions-trailing">${trailing.map(({ st, v }) => this.regionPane(st, v))}</aside>` : nothing}
+      ${trailing.length ? html`<aside class="hy-regions-trailing">${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
       ${base ? this.dialogs(base.ctx) : nothing}
       ${task ? this.dialogs(task.ctx) : nothing}
       ${[...this.regionViews.values()].map((v) => this.dialogs(v.ctx))}

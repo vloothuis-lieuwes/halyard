@@ -103,6 +103,7 @@ export function navFallbackAction(a: Action): Action | null {
   if (a.kind !== "dismiss" && a.intent === undefined && a.until === undefined) return a;
   const { intent: _i, until, ...rest } = a;
   if (a.kind === "dismiss") {
+    delete rest.prefetch;
     const to = rest.to || until;
     if (!to) return null;
     return { ...rest, kind: "open", to };

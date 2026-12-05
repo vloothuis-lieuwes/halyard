@@ -40,6 +40,8 @@ type submittedMsg struct {
 	out    *halyard.Outcome
 	err    error
 	bulk   bool
+	// subjects are the blocks a bulk submit was sent for.
+	subjects []string
 }
 
 // pageView is one open page.
@@ -76,6 +78,9 @@ type pageView struct {
 	markupByID map[string]*halyard.Markup
 	// marked holds the blocks selected for a bulk action (spec 6.8).
 	marked map[string]bool
+	// markKey is the group key of the bulk selection while it is not
+	// empty (spec 6.8).
+	markKey string
 	// region is the id of the region showing this page, or "" for a
 	// screen (spec 10.2).
 	region string
@@ -275,11 +280,7 @@ func (m *model) refresh(pv *pageView) {
 	for i := range p.Markup {
 		pv.markupByID[p.Markup[i].ID] = &p.Markup[i]
 	}
-	for id := range pv.marked {
-		if pv.blockByID[id] == nil {
-			delete(pv.marked, id)
-		}
-	}
+	pv.pruneMarks(res)
 	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
 	for _, pr := range pv.snap.Problems {
@@ -883,6 +884,9 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 				m.setError("Fill in the required inputs.")
 			case err != nil:
 				m.setError("This search cannot be opened.")
+			case raw.Region == "" && m.regionOf(pv) == nil && len(m.stack) > 0 && m.top() == pv && samePage(pv.sess.Path(), to):
+				// A query on its own page replaces the screen in place (spec 6.5.1).
+				m.open(to, true)
 			default:
 				return m.goTo(pv, to, raw.Region)
 			}
@@ -938,8 +942,7 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.bulk {
-		clear(msg.pv.marked)
-		msg.pv.drawn = map[drawKey][]string{}
+		msg.pv.unmarkDone(msg.subjects, msg.out.Warnings)
 	}
 	m.setInfo(Line(msg.action.Label) + ": done.")
 	if rg != nil {
@@ -1280,4 +1283,11 @@ func (m *model) leftSubmit(msg submittedMsg) {
 		}
 		m.setError(text)
 	}
+}
+
+// samePage reports whether two paths differ at most in their query.
+func samePage(a, b string) bool {
+	a, _, _ = strings.Cut(a, "?")
+	b, _, _ = strings.Cut(b, "?")
+	return a == b
 }

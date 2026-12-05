@@ -26,6 +26,7 @@ jobs:
       - run: go run ./cmd/halyard gen -check -swift ../swift/Example/App/Tasks.swift cmd/halyard-demo/tasks.json
       - run: go run ./cmd/halyard bundle -check ../spec/manifests/halyard ../spec/manifests/halyard.json
       - run: go test -run 'TestVectors/scale' .
+      - run: go test -run 'TestParseFSWorstCase' ./manifest
 
   tui:
     runs-on: ubuntu-latest

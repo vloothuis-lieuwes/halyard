@@ -15,6 +15,17 @@ struct TargetRequest: Identifiable {
     let action: Action
     let subject: ID
     let targets: [(id: ID, label: String)]
+    /// For a bulk drop: the subjects shown when the zones were listed (spec 6.8).
+    var subjects: [ID]? = nil
+}
+
+/// A bulk action whose applicable subjects changed since the bar showed it,
+/// waiting for the user to confirm again (spec 6.8).
+struct BulkConfirm: Identifiable {
+    let id = UUID()
+    let action: Action
+    let subjects: [ID]
+    let target: ID?
 }
 
 /// What a page needs from the screen that shows it.
@@ -34,6 +45,19 @@ struct ScreenHooks {
     /// Opens path in the region with id (spec 10.2.3). False when the screen
     /// has no such region; the page then opens path by intent.
     var openRegion: (_ id: String, _ path: String) -> Bool = { _, _ in false }
+    /// The shell, whose nav entries may allow a prefetch.
+    var shell: () -> Shell? = { nil }
+    /// Whether the screen has a region with this id.
+    var hasRegion: (String) -> Bool = { _ in false }
+    /// The user shows intent to open a path that may be prefetched (spec 10.3).
+    var intent: (String) -> Void = { _ in }
+    /// The user moved away from a path.
+    var leave: (String) -> Void = { _ in }
+    /// Set when this screen prefetches rows that are on screen: it sends the
+    /// request for one such path, unless the screen's budget is spent.
+    var visible: ((String) -> Void)?
+    /// False once the screen's budget for rows on screen is spent.
+    var visibleLeft: () -> Bool = { true }
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -55,9 +79,31 @@ public final class PageContext {
     var external: URL?
     /// Bulk selection (spec 6.8).
     var selecting = false
-    var selection: Set<ID> = []
+    /// Set it with `setSelection`, which keeps one group key (spec 6.8).
+    private(set) var selection: Set<ID> = []
+    var bulkConfirm: BulkConfirm?
 
-    @ObservationIgnored private var cache: (position: String, pending: Int, resolver: Resolver?, keys: MatchKeys)?
+    @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
+
+    /// The paths of the shown page that may be prefetched: with the shell's
+    /// nav, and from the page's actions alone.
+    @ObservationIgnored private var allowed:
+        (position: String, pending: Int, shell: Shell?, all: [String: PrefetchLevel], page: [String: PrefetchLevel])?
+
+    private func allowedPaths(_ r: Resolver) -> (all: [String: PrefetchLevel], page: [String: PrefetchLevel]) {
+        let shell = hooks.shell()
+        let pending = session.pending.count
+        if let a = allowed, a.position == r.page.position, a.pending == pending, a.shell == shell {
+            return (a.all, a.page)
+        }
+        let all = r.prefetchPaths(shell), page = r.prefetchPaths()
+        allowed = (r.page.position, pending, shell, all, page)
+        return (all, page)
+    }
+    #if os(iOS)
+    /// The block rows that report whether they are on screen.
+    @ObservationIgnored let rows = RowTracker()
+    #endif
 
     /// The usable match keys of the shown page.
     var keys: MatchKeys {
@@ -83,44 +129,164 @@ public final class PageContext {
     }
 
     /// Opens a page path on top of this one.
-    func open(_ path: String) { hooks.navigate(Nav(to: path), false) }
+    func open(_ path: String) {
+        guard !held else { return }
+        hooks.navigate(Nav(to: path), false)
+    }
 
     /// Opens path as the new bottom of the stack.
     func reset(_ path: String) {
-        guard validPath(path) else { return }
+        guard validPath(path), !held else { return }
         hooks.reset(path)
     }
 
     /// The resolver of the shown page, or nil when the page is invalid.
     var resolver: Resolver? {
         guard let page = session.page else { return nil }
-        if let cache, cache.position == page.position, cache.pending == session.pending.count {
+        if let cache, cache.position == page.position, cache.held == held, cache.pending == session.pending.count {
             return cache.resolver
         }
         let r = try? Resolver(page)
         if r == nil { log.error("invalid page") }
-        cache = (page.position, session.pending.count, r, MatchKeys(page))
+        cache = (page.position, held, session.pending.count, r, MatchKeys(page))
         return r
     }
 
-    var pageActions: [Action] { resolver?.pageActions() ?? [] }
-    func blockActions(_ id: ID) -> [Action] { resolver?.blockActions(id) ?? [] }
-    func markupActions(_ id: ID) -> [Action] { resolver?.markupActions(id) ?? [] }
-    func fieldActions(_ id: ID, _ field: ID) -> [Action] { resolver?.fieldActions(id, field) ?? [] }
+    /// True while a held page shows: it offers no actions and ignores input (spec 10.3).
+    var held: Bool { session.held != nil }
 
-    /// Block-level bulk actions (spec 6.8).
-    var bulkActions: [Action] { (session.page?.actions ?? []).filter(isBulk) }
+    /// The resolver for what the page offers, or nil on a held page.
+    private var offering: Resolver? { held ? nil : resolver }
 
-    /// The bulk actions that apply to every selected block.
-    func bulkActions(for ids: Set<ID>) -> [Action] {
-        resolver?.bulkActions(ids.sorted { $0.string < $1.string }) ?? []
+    var pageActions: [Action] { offering?.pageActions() ?? [] }
+    func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
+    func markupActions(_ id: ID) -> [Action] { offering?.markupActions(id) ?? [] }
+    func fieldActions(_ id: ID, _ field: ID) -> [Action] { offering?.fieldActions(id, field) ?? [] }
+
+    /// The path an action of kind `open` leads to as a screen, when it may be
+    /// prefetched. A region opens no screen, so it is not prefetched.
+    func prefetchPath(_ action: Action, subject: ID) -> String? {
+        guard action.kind == "open", !isQueryForm(action), let r = offering,
+            !(action.region.map(hooks.hasRegion) ?? false),
+            let path = r.fill(action, subject: subject), path != session.path,
+            allowedPaths(r).all[path] != nil
+        else { return nil }
+        return path
     }
 
-    /// Runs a bulk action on the selection: asks for its form, or submits it.
-    func performBulk(_ action: Action) {
-        let subjects = selection.sorted { $0.string < $1.string }
-        guard !subjects.isEmpty else { return }
-        let perf = Performance(subjects: subjects)
+    /// The path of the primary action of block row id, when it may be
+    /// prefetched because the row is on screen (spec 10.3).
+    func visiblePath(_ id: ID) -> String? {
+        guard region == nil, let r = offering, let primary = primaryOpen(blockActions(id)),
+            let path = prefetchPath(primary, subject: id)
+        else { return nil }
+        return allowedPaths(r).page[path] == .visible ? path : nil
+    }
+
+    /// Block-level bulk actions (spec 6.8).
+    var bulkActions: [Action] { held ? [] : (session.page?.actions ?? []).filter(isBulk) }
+
+    /// The selection in page order.
+    var orderedSelection: [ID] {
+        (session.page?.blocks ?? []).map(\.id).filter(selection.contains)
+    }
+
+    /// The group key of the selection: the key of its first block in page order.
+    private var selectionKey: String? {
+        guard let resolver else { return nil }
+        return orderedSelection.lazy.compactMap { resolver.selectKey($0) }.first
+    }
+
+    /// Whether block id may join the selection (spec 6.8): it is selectable
+    /// and has the selection's group key.
+    func canSelect(_ id: ID) -> Bool {
+        guard let key = resolver?.selectKey(id) else { return false }
+        if selection.contains(id) { return true }
+        return selectionKey.map { $0 == key } ?? true
+    }
+
+    /// Sets the selection. Blocks that are not selectable, or whose group key
+    /// differs from the selection's, are not added (spec 6.8).
+    func setSelection(_ new: Set<ID>) {
+        guard let resolver else { selection = []; return }
+        let kept = selection.intersection(new)
+        var key = (session.page?.blocks ?? []).lazy.filter { kept.contains($0.id) }
+            .compactMap { resolver.selectKey($0.id) }.first
+        var out = kept
+        for b in resolver.page.blocks where new.contains(b.id) && !kept.contains(b.id) {
+            guard let k = resolver.selectKey(b.id) else { continue }
+            if key == nil { key = k }
+            if k == key { out.insert(b.id) }
+        }
+        selection = out
+    }
+
+    /// Drops blocks that left the page, are no longer selectable or now have
+    /// another group key. Runs after each frame (spec 6.8).
+    func pruneSelection() {
+        guard !selection.isEmpty else { return }
+        let before = selection
+        selection = []
+        setSelection(before)
+    }
+
+    /// The bulk actions with at least one applicable selected block, with those blocks (spec 6.8).
+    var bulkEntries: [(action: Action, subjects: [ID])] {
+        offering?.bulkActions(orderedSelection) ?? []
+    }
+
+    /// The label of a bulk action: "Label (n of m)" when not every selected block applies.
+    func bulkLabel(_ label: String, _ n: Int) -> String {
+        n == selection.count ? label : "\(label) (\(n) of \(selection.count))"
+    }
+
+    /// Runs a bulk action on its applicable selected blocks. shown is the
+    /// set the bar showed; when it changed, the user confirms again (spec 6.8).
+    func performBulk(_ action: Action, shown: [ID]) {
+        guard !held, let resolver else { return }
+        let now = resolver.applicableSubjects(action, orderedSelection)
+        guard !now.isEmpty else {
+            error = "This action no longer applies to the selection."
+            return
+        }
+        if now != shown {
+            bulkConfirm = BulkConfirm(action: action, subjects: now, target: nil)
+            return
+        }
+        runBulk(action, now)
+    }
+
+    /// Runs a bulk drop on target with the subjects shown for its zone.
+    func performBulkDrop(_ action: Action, target: ID, shown: [ID]) {
+        guard !held, let resolver else { return }
+        let now = resolver.applicableSubjects(action, orderedSelection, target: target)
+        guard !now.isEmpty else {
+            error = "This action no longer applies to the selection."
+            return
+        }
+        if now != shown {
+            bulkConfirm = BulkConfirm(action: action, subjects: now, target: target)
+            return
+        }
+        runBulk(action, now, target: target)
+    }
+
+    /// Runs a bulk action the user confirmed after its subjects changed.
+    func confirmBulk(_ c: BulkConfirm) {
+        runBulk(c.action, c.subjects, target: c.target)
+    }
+
+    private func runBulk(_ action: Action, _ subjects: [ID], target: ID? = nil) {
+        guard !held, let resolver else { return }
+        if isBulkDrop(action), target == nil {
+            let list = resolver.dropZones(action.id, subjects).map { z in
+                (z.target, bulkLabel(resolver.page.markup?.first { $0.id == z.target }?.name ?? z.target.string,
+                    z.subjects.count))
+            }
+            targets = TargetRequest(action: action, subject: "", targets: list, subjects: subjects)
+            return
+        }
+        let perf = Performance(target: target, subjects: subjects)
         if let inputs = action.form, !inputs.isEmpty {
             form = FormRequest(action: action, inputs: inputs, performance: perf)
         } else {
@@ -133,7 +299,7 @@ public final class PageContext {
     func perform(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
         values: [String: JSONValue] = [:])
     {
-        guard let resolver else { return }
+        guard let resolver = offering else { return }
         let subject = subject ?? resolver.page.subject ?? ""
         if isQueryForm(action) {
             // A query form asks for its inputs, then opens a path built from them (spec 6.5.1).
@@ -206,7 +372,7 @@ public final class PageContext {
     /// Opens the path of a query form with the user's values. A path on the
     /// same page replaces the screen, so a filter bar does not grow the history.
     func openQuery(_ action: Action, _ perf: Performance) {
-        guard let resolver else { return }
+        guard let resolver = offering else { return }
         switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
         case .success(let path):
             // A query form with `region` opens its path in the region (spec 10.2.3).
@@ -226,9 +392,11 @@ public final class PageContext {
             do {
                 let out = try await session.submit(action, perf)
                 if out.outcome == "stored" {
-                    if perf.subjects != nil {
-                        selection = []
-                        selecting = false
+                    if let sent = perf.subjects {
+                        // Keep the subjects the server warned about (spec 6.8).
+                        let warned = Set((out.warnings ?? []).compactMap(\.subject))
+                        selection.subtract(sent.filter { !warned.contains($0) })
+                        if selection.isEmpty { selecting = false }
                     }
                     let nav = outcomeNav(out)
                     if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }

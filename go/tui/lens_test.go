@@ -566,6 +566,46 @@ func TestBulkSelection(t *testing.T) {
 	}
 }
 
+func TestBulkKeysCountsAndDrop(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("f", "File"))
+	p.Blocks[0].Class, p.Blocks[1].Class, p.Blocks[2].Class = "t1", "t2", "f"
+	p.Markup = []halyard.Markup{{ID: "lane:open", Kind: "halyard.section@1", Label: "Open", Start: "a", End: "f"},
+		{ID: "lane:done", Kind: "halyard.section@1", Label: "Done"}}
+	p.Classes = map[string]halyard.Class{
+		"t1": {Actions: []string{"close"}, Drop: []string{"lane:done"}, Select: "ticket"},
+		"t2": {Drop: []string{"lane:done"}, Select: "ticket"},
+		"f":  {Actions: []string{"close"}, Select: "file"},
+	}
+	p.Actions = []halyard.Action{
+		{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Many: true, Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "move", Label: "Move", Kind: halyard.KindSubmit, Many: true,
+			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop, Target: &halyard.Target{Selector: map[string]string{"kind": "halyard.section@1"}}}},
+	}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("File")
+	h.key("space") // Alpha
+	h.key("space") // Beta
+	h.key("space") // File: another key
+	h.until("cannot be selected with the others")
+	if got := len(h.m.top().marked); got != 2 {
+		t.Fatalf("marked %d, want 2", got)
+	}
+	h.key("a")
+	h.until("Close (1 of 2)")
+	h.until("Move (2)")
+	h.key("j")
+	h.key("enter")
+	h.until("Done (2)")
+	h.key("enter")
+	h.until("Move: done.")
+	got := s.lastSubmit()
+	if strings.Join(got.Subjects, ",") != "a,b" || got.Target != "lane:done" || got.Action != "move" {
+		t.Fatalf("submit %+v", got)
+	}
+}
+
 func TestRelationInput(t *testing.T) {
 	p := page("/p", "P", entry("a", "Alpha"))
 	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},

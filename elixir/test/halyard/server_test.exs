@@ -341,4 +341,24 @@ defmodule Halyard.ServerTest do
     assert {:error, [%Problem{code: "invalid"}]} =
              Server.require_preconditions(bad, a, %Submit{subject: "t1"})
   end
+
+  test "bulk preconditions check each subject in subjects order" do
+    p = %{
+      @tokens
+      | blocks: @tokens.blocks ++ [%Block{id: "t3", type: "entry@1", v: %{"status" => "s3"}}],
+        markup: [%Markup{id: "lane", kind: "section@1", start: "t1", end: "t3"}]
+    }
+
+    s = %Submit{
+      action: "close",
+      subjects: ["t3", "t1"],
+      subject_preconditions: %{"t1" => %{"status" => "old"}, "t3" => %{"status" => "s3"}}
+    }
+
+    assert {:error, [stale("t1", "status")]} == Server.check_preconditions(p, s)
+
+    a = %Action{id: "close", kind: "submit", touches: ["status"]}
+    s = %{s | subject_preconditions: %{"t1" => %{"status" => "s1", "priority" => "p1"}}}
+    assert {:error, [missing("t3", "status")]} == Server.require_preconditions(p, a, s)
+  end
 end

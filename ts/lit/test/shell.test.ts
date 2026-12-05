@@ -209,6 +209,64 @@ describe("<halyard-app> shell", () => {
     expect(menuFetches).toBe(1);
   });
 
+  it("shows an empty region frame, not the flat nav, while the region page loads", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const inner = server.fetch;
+    server.fetch = async (input, init) => {
+      if (String(input).includes("path=%2Fmenu")) await gate;
+      return inner(input, init);
+    };
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')).not.toBeNull();
+    release();
+    await settle(app);
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
+  });
+
+  it("keeps the region page through a hidden tab, and opens each stream once on show", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
+    await mount((a) => (a.renderers = regionRenderers()));
+    const streams = (): number => server.urls.filter((u) => u.includes("/h/stream")).length;
+    expect(streams()).toBe(2);
+    const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(app);
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
+    state.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(app);
+    await settle(app);
+    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
+    expect(streams()).toBe(4);
+    expect(server.fetched.filter((p) => p === "/menu").length).toBe(2);
+  });
+
+  it("keeps the last region page on view through a restart until the new one arrives", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
+    await mount((a) => (a.renderers = regionRenderers()));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const inner = server.fetch;
+    app.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("path=%2Fmenu")) await gate;
+      return inner(input, init);
+    }) as typeof fetch;
+    await settle(app);
+    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
+    release();
+    await settle(app);
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.hasAttribute("inert")).toBe(false);
+  });
+
   it("opens an action's page in a trailing region, and closes it", async () => {
     server.pages["/list"]!.regions = [
       { id: "detail", type: "panes.inspector@1" },

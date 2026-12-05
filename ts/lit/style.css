@@ -647,6 +647,10 @@ halyard-app a.hy-open {
   margin: 0 -0.25rem;
 }
 
+.hy-region-empty {
+  min-height: 8rem;
+}
+
 .hy-sidebar .hy-region .hy-blocks {
   border: 0;
 }

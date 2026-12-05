@@ -6,6 +6,7 @@ import SwiftUI
 public struct PageView: View {
     @State private var context: PageContext
     private let epoch: Int
+    private let prefetcher: Prefetcher?
     private let onGone: (Problem) -> Void
     @Environment(\.halyardActive) private var active
     @Environment(\.openURL) private var systemOpen
@@ -22,13 +23,14 @@ public struct PageView: View {
 
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, region: String? = nil,
-        queue: SubmitQueue? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+        queue: SubmitQueue? = nil, prefetcher: Prefetcher? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
         // All pages of one client share its submit queue (spec 7.3).
         let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             region: region, hooks: hooks))
         self.epoch = epoch
+        self.prefetcher = prefetcher
         self.onGone = onGone
     }
 
@@ -57,6 +59,18 @@ public struct PageView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if context.region == nil, session.gone == nil { FilterBar() }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if session.stale, session.held != nil {
+                HStack {
+                    Label("Not up to date", systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button("Try again") { Task { _ = try? await session.load() } }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
         }
@@ -67,10 +81,20 @@ public struct PageView: View {
         .toolbar { if context.region == nil { PageToolbar() } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
+            // A newly opened page may start from the one fetched early (spec 10.3).
+            // A request still in flight for it is waited for, not sent again.
+            if session.confirmed == nil, session.held == nil, let prefetcher {
+                let held = await prefetcher.claim(session.path)
+                if Task.isCancelled { return }
+                if let held { session.hold(held) }
+            }
             await session.watch()
         }
-        .onChange(of: session.page?.position) {
-            if let page = session.page { context.hooks.shown(page) }
+        .modifier(VisibleScan(context: context))
+        // A held page does not choose the regions.
+        .onChange(of: session.confirmed?.position) {
+            if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }
+            context.pruneSelection()
         }
         .onChange(of: session.gone) {
             if let gone = session.gone { onGone(gone) }
@@ -82,10 +106,29 @@ public struct PageView: View {
             presenting: context.targets
         ) { request in
             ForEach(request.targets, id: \.id) { t in
-                Button { context.perform(request.action, subject: request.subject, target: t.id) } label: {
+                Button {
+                    if let subjects = request.subjects {
+                        let shown = context.resolver?.applicableSubjects(request.action, subjects, target: t.id) ?? []
+                        context.performBulkDrop(request.action, target: t.id, shown: shown)
+                    } else {
+                        context.perform(request.action, subject: request.subject, target: t.id)
+                    }
+                } label: {
                     Text(verbatim: t.label)
                 }
             }
+        }
+        .confirmationDialog(
+            Text(verbatim: context.bulkConfirm.map { "\($0.action.label): \($0.subjects.count) items" } ?? ""),
+            isPresented: Binding(get: { context.bulkConfirm != nil }, set: { if !$0 { context.bulkConfirm = nil } }),
+            titleVisibility: .visible,
+            presenting: context.bulkConfirm
+        ) { c in
+            Button { context.confirmBulk(c) } label: {
+                Text(verbatim: context.bulkLabel(c.action.label, c.subjects.count))
+            }
+        } message: { _ in
+            Text("The selection changed. Run the action on these items?")
         }
         .alert(Text("Error"), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
         } message: {
@@ -138,7 +181,7 @@ struct PageToolbar: ToolbarContent {
             if !context.bulkActions.isEmpty {
                 Button(context.selecting ? "Done" : "Select") {
                     context.selecting.toggle()
-                    if !context.selecting { context.selection = [] }
+                    if !context.selecting { context.setSelection([]) }
                 }
             }
             let rest = actions.filter { $0.weight != "main" && $0.props?["menu"]?.stringValue == nil }
@@ -247,13 +290,15 @@ struct BulkBar: View {
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        let actions = context.bulkActions(for: context.selection)
+        let entries = context.bulkEntries
         HStack {
             Text("\(context.selection.count) selected").foregroundStyle(.secondary)
             Spacer()
-            ForEach(actions) { a in
-                Button(role: a.weight == "decline" ? .destructive : nil) { context.performBulk(a) } label: {
-                    Text(verbatim: a.label)
+            ForEach(entries, id: \.action.id) { e in
+                Button(role: e.action.weight == "decline" ? .destructive : nil) {
+                    context.performBulk(e.action, shown: e.subjects)
+                } label: {
+                    Text(verbatim: context.bulkLabel(e.action.label, e.subjects.count))
                 }
                 .buttonStyle(.bordered)
             }
@@ -318,7 +363,10 @@ struct ListLayout: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
-            .refreshable { _ = try? await session.load() }
+            .refreshable {
+                session.submits.invalidate()
+                _ = try? await session.load()
+            }
             // Rows keep their identity across frames (match key, else id), so a
             // live insert, move or removal animates in place (spec 4.5).
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)
@@ -345,7 +393,7 @@ public struct SelectableList<Content: View>: View {
     public var body: some View {
         @Bindable var context = context
         if context.selecting {
-            List(selection: $context.selection, content: content)
+            List(selection: Binding(get: { context.selection }, set: { context.setSelection($0) }), content: content)
         } else {
             List(content: content)
         }

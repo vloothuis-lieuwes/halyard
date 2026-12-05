@@ -11,8 +11,39 @@ import (
 const manifestJSON = `{
 	"halyardManifest": 1,
 	"vocabulary": "tasks",
-	"doc": "Tasks and notes for the Halyard demo.",
+	"doc": "Tasks, notes, posters and headlines for the Halyard demo.",
 	"blocks": {
+		"headline@1": {
+			"doc": "A title for display. The title is the block's label.",
+			"props": {
+				"kicker": {
+					"type": "string",
+					"default": "",
+					"doc": "A short line above the title."
+				},
+				"palette": {
+					"type": "enum",
+					"default": "dusk",
+					"values": [
+						"dusk",
+						"ocean",
+						"forest",
+						"ember",
+						"mono"
+					],
+					"doc": "The colours of the title."
+				},
+				"size": {
+					"type": "enum",
+					"default": "line",
+					"values": [
+						"line",
+						"display"
+					],
+					"doc": "line: a plain title in a list. display: large display type with a slow colour shift."
+				}
+			}
+		},
 		"note@1": {
 			"doc": "A note on a task.",
 			"props": {
@@ -30,6 +61,52 @@ const manifestJSON = `{
 					"type": "string",
 					"role": "core",
 					"doc": "The note."
+				}
+			}
+		},
+		"poster@1": {
+			"doc": "A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.",
+			"props": {
+				"palette": {
+					"type": "enum",
+					"default": "dusk",
+					"values": [
+						"dusk",
+						"ocean",
+						"forest",
+						"ember",
+						"mono"
+					],
+					"doc": "The colours of the picture."
+				},
+				"size": {
+					"type": "enum",
+					"default": "card",
+					"values": [
+						"card",
+						"hero"
+					],
+					"doc": "card: a thumbnail with the title below. hero: a large picture with the title on top."
+				},
+				"subtitle": {
+					"type": "string",
+					"default": "",
+					"doc": "A line under the title."
+				},
+				"symbol": {
+					"type": "enum",
+					"default": "sparkles",
+					"values": [
+						"sparkles",
+						"mountain.2.fill",
+						"moon.stars.fill",
+						"leaf.fill",
+						"flame.fill",
+						"wind",
+						"sailboat.fill",
+						"camera.macro"
+					],
+					"doc": "The SF Symbol in the picture."
 				}
 			}
 		},
@@ -68,6 +145,14 @@ const manifestJSON = `{
 				}
 			}
 		}
+	},
+	"decorations": {
+		"parallax@1": {
+			"doc": "The picture shifts slightly while the page scrolls.",
+			"appliesTo": [
+				"tasks.poster@1"
+			]
+		}
 	}
 }`
 
@@ -76,12 +161,66 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 
 // Type names of vocabulary tasks.
 const (
-	TypeNoteV1 = "tasks.note@1"
-	TypeTaskV1 = "tasks.task@1"
+	TypeHeadlineV1 = "tasks.headline@1"
+	TypeNoteV1     = "tasks.note@1"
+	TypePosterV1   = "tasks.poster@1"
+	TypeTaskV1     = "tasks.task@1"
+	TypeParallaxV1 = "tasks.parallax@1"
 )
 
 // Names lists every type name of vocabulary tasks, for caps.
-var Names = []string{TypeNoteV1, TypeTaskV1}
+var Names = []string{TypeHeadlineV1, TypeNoteV1, TypePosterV1, TypeTaskV1, TypeParallaxV1}
+
+// Decorations lists the decoration names of vocabulary tasks. A
+// client may always ignore a decoration.
+var Decorations = []string{TypeParallaxV1}
+
+// HeadlineV1 holds the props of block headline@1. A title for display. The title is the block's label.
+type HeadlineV1 struct {
+	// A short line above the title.
+	Kicker string `json:"kicker"`
+	// The colours of the title.
+	Palette string `json:"palette"`
+	// line: a plain title in a list. display: large display type with a slow colour shift.
+	Size string `json:"size"`
+}
+
+// Enum values of HeadlineV1.
+const (
+	HeadlineV1PaletteDusk   = "dusk"
+	HeadlineV1PaletteOcean  = "ocean"
+	HeadlineV1PaletteForest = "forest"
+	HeadlineV1PaletteEmber  = "ember"
+	HeadlineV1PaletteMono   = "mono"
+	HeadlineV1SizeLine      = "line"
+	HeadlineV1SizeDisplay   = "display"
+)
+
+// DecodeHeadlineV1 decodes the props of block headline@1. ok is false when a
+// core prop is missing or bad.
+func DecodeHeadlineV1(props map[string]any) (v HeadlineV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindBlock, TypeHeadlineV1, props)
+	return headlineV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func headlineV1FromValue(v any) HeadlineV1 {
+	m := manifest.Object(v)
+	return HeadlineV1{
+		Kicker:  manifest.String(m["kicker"]),
+		Palette: manifest.String(m["palette"]),
+		Size:    manifest.String(m["size"]),
+	}
+}
+
+// Encode returns the props of v, writing every member.
+func (v HeadlineV1) Encode() map[string]any {
+	m := map[string]any{
+		"kicker":  v.Kicker,
+		"palette": manifest.EnumOr(v.Palette, "dusk"),
+		"size":    manifest.EnumOr(v.Size, "line"),
+	}
+	return m
+}
 
 // NoteV1 holds the props of block note@1. A note on a task.
 type NoteV1 struct {
@@ -115,6 +254,65 @@ func (v NoteV1) Encode() map[string]any {
 		"author": v.Author,
 		"pinned": v.Pinned,
 		"text":   v.Text,
+	}
+	return m
+}
+
+// PosterV1 holds the props of block poster@1. A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.
+type PosterV1 struct {
+	// The colours of the picture.
+	Palette string `json:"palette"`
+	// card: a thumbnail with the title below. hero: a large picture with the title on top.
+	Size string `json:"size"`
+	// A line under the title.
+	Subtitle string `json:"subtitle"`
+	// The SF Symbol in the picture.
+	Symbol string `json:"symbol"`
+}
+
+// Enum values of PosterV1.
+const (
+	PosterV1PaletteDusk         = "dusk"
+	PosterV1PaletteOcean        = "ocean"
+	PosterV1PaletteForest       = "forest"
+	PosterV1PaletteEmber        = "ember"
+	PosterV1PaletteMono         = "mono"
+	PosterV1SizeCard            = "card"
+	PosterV1SizeHero            = "hero"
+	PosterV1SymbolSparkles      = "sparkles"
+	PosterV1SymbolMountain2Fill = "mountain.2.fill"
+	PosterV1SymbolMoonStarsFill = "moon.stars.fill"
+	PosterV1SymbolLeafFill      = "leaf.fill"
+	PosterV1SymbolFlameFill     = "flame.fill"
+	PosterV1SymbolWind          = "wind"
+	PosterV1SymbolSailboatFill  = "sailboat.fill"
+	PosterV1SymbolCameraMacro   = "camera.macro"
+)
+
+// DecodePosterV1 decodes the props of block poster@1. ok is false when a
+// core prop is missing or bad.
+func DecodePosterV1(props map[string]any) (v PosterV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindBlock, TypePosterV1, props)
+	return posterV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func posterV1FromValue(v any) PosterV1 {
+	m := manifest.Object(v)
+	return PosterV1{
+		Palette:  manifest.String(m["palette"]),
+		Size:     manifest.String(m["size"]),
+		Subtitle: manifest.String(m["subtitle"]),
+		Symbol:   manifest.String(m["symbol"]),
+	}
+}
+
+// Encode returns the props of v, writing every member.
+func (v PosterV1) Encode() map[string]any {
+	m := map[string]any{
+		"palette":  manifest.EnumOr(v.Palette, "dusk"),
+		"size":     manifest.EnumOr(v.Size, "card"),
+		"subtitle": v.Subtitle,
+		"symbol":   manifest.EnumOr(v.Symbol, "sparkles"),
 	}
 	return m
 }
@@ -166,5 +364,26 @@ func (v TaskV1) Encode() map[string]any {
 		"priority": manifest.EnumOr(v.Priority, "normal"),
 		"status":   manifest.EnumOr(v.Status, "todo"),
 	}
+	return m
+}
+
+// ParallaxV1 holds the props of decoration parallax@1. The picture shifts slightly while the page scrolls.
+type ParallaxV1 struct {
+}
+
+// DecodeParallaxV1 decodes the props of decoration parallax@1. ok is false when a
+// core prop is missing or bad.
+func DecodeParallaxV1(props map[string]any) (v ParallaxV1, problems []manifest.Problem, ok bool) {
+	r, _ := Manifest.Decode(manifest.KindDecoration, TypeParallaxV1, props)
+	return parallaxV1FromValue(r.Value), r.Problems, r.OK
+}
+
+func parallaxV1FromValue(_ any) ParallaxV1 {
+	return ParallaxV1{}
+}
+
+// Encode returns the props of v, writing every member.
+func (v ParallaxV1) Encode() map[string]any {
+	m := map[string]any{}
 	return m
 }

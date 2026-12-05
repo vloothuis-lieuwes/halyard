@@ -19,6 +19,7 @@ list or map equals an empty one.
 | `fill_until` | `page`, `action`, `subject`, `target` | The filled `until`, or `null` when a placeholder has no value. |
 | `navigate` | `stack`, `nav` (`to`, `intent`, `dismiss`, `until`), `home` | The stack after the navigation (spec 10.1). |
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
+| `prefetch_paths` | `page`, optional `shell` | The paths that may be prefetched (spec 10.3): an object from path to its level, `intent` or `visible`. |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
 | `regions_of` | `page`, `shell` | The region entries the client uses for the page's screen (spec 10.2.1), in order, after it drops bad entries. An empty `path` is absent. Props are not decoded here. |
@@ -26,6 +27,9 @@ list or map equals an empty one.
 | `region_navigate` | `rule` (`push`, `reset` or `null`), `stack`, `nav` (`to`, `intent`, `dismiss`, `until`) | `{"stack", "close"}`: the screen stack after a navigation from a region page, and whether the region's top page closes (spec 10.2.5). A bad `to` ignores the whole navigation. |
 | `region_keep` | `before`, `after` (region entries), `stacks` | The region stacks of the entries of `after` after the screen changes (spec 10.2.4). |
 | `check` | `page`, `submit` | What the server's re-check gives (spec 7.1, 6.8): `{"action": id}`, or the refusal as `{"code", "subject"}` without `detail`. |
+| `select_key` | `page`, `id` | The group key of the block (spec 6.8): its class's `select`, `""` when absent or malformed; `null` when the block is not selectable. |
+| `bulk_actions` | `page`, `ids` (the selection) | `[{"action", "subjects"}]`: each bulk action with at least one applicable subject, in page order, with those subjects in selection order (spec 6.8). A bulk drop's subjects are the blocks with at least one drop target. |
+| `drop_zones` | `page`, `action`, `ids` | `[{"target", "subjects"}]`: the drop targets of bulk drop `action` that at least one block in `ids` may drop on, in markup order, with those blocks in selection order (spec 6.8). |
 | `caps_fallback` | `page`, `caps` | The page as a server sends it for the caps (spec 6.5.2, 6.8, 10.1, 10.2). Region entries whose type is not in the caps are removed; an empty list stays. |
 | `caps_fallback_shell` | `shell`, `caps` | The shell as a server sends it for the caps (spec 10.2). |
 | `relation_path` | `source`, `text` | The path a relation input fetches (spec 6.5.2), or `null` when the client treats the input as `text`. |

@@ -345,8 +345,10 @@ public struct LensItem<P> {
     /// Bulk selection (spec 6.8): whether the page is selecting, and the selection.
     public var isSelecting: Bool { context.selecting }
     public var selection: Binding<Set<ID>> {
-        Binding(get: { context.selection }, set: { context.selection = $0 })
+        Binding(get: { context.selection }, set: { context.setSelection($0) })
     }
+    /// Whether block id may join the selection: selectable and of the selection's group key (spec 6.8).
+    public func canSelect(_ id: ID) -> Bool { context.canSelect(id) }
     /// The block the last outcome selected, highlighted for a moment.
     public var highlighted: ID? { context.highlighted }
 }

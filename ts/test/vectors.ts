@@ -37,6 +37,7 @@ export interface VectorCase {
   frame?: Frame;
   edit?: boolean;
   id?: string;
+  ids?: string[];
   field?: string;
   action?: string;
   subject?: string;

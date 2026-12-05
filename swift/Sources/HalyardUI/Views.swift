@@ -9,20 +9,25 @@ struct BlockRow: View {
 
     var body: some View {
         let actions = context.blockActions(block.id)
-        let primary = actions.first { $0.kind == "open" && !($0.to ?? "").isEmpty }
+        let primary = primaryOpen(actions)
         HStack(alignment: .top) {
             BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture { if let primary { context.perform(primary, subject: block.id) } }
+                .modifier(PrefetchIntent(
+                    path: { primary.flatMap { context.prefetchPath($0, subject: block.id) } },
+                    intent: context.hooks.intent, leave: context.hooks.leave))
             if !actions.isEmpty { ActionMenu(actions: actions, subject: block.id) }
             if primary != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
+        .modifier(VisibleRow(block: block.id))
         .contextMenu { ActionButtons(actions: actions, subject: block.id) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
+        .selectionDisabled(!context.canSelect(block.id))
         .id(block.id)
     }
 
@@ -258,4 +263,9 @@ public func actionGroups(_ actions: [Action]) -> [ActionGroup] {
         }
     }
     return out
+}
+
+/// The action a tap on a block row runs.
+func primaryOpen(_ actions: [Action]) -> Action? {
+    actions.first { $0.kind == "open" && !($0.to ?? "").isEmpty }
 }

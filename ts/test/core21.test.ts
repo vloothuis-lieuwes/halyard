@@ -41,12 +41,12 @@ const list = (): Page => ({
 describe("bulk actions", () => {
   it("lists the bulk actions every selected block offers", () => {
     const r = new Resolver(list());
-    expect(bulkActions(r, ["A", "B"]).map((a) => a.id)).toEqual(["close"]);
-    expect(bulkActions(r, ["A", "C"])).toEqual([]);
+    expect(bulkActions(r, ["A", "B"]).map((a) => a.action.id)).toEqual(["close"]);
+    expect(bulkActions(r, ["A", "C"]).map((a) => [a.action.id, a.subjects])).toEqual([["close", ["A"]]]);
     expect(bulkActions(r, [])).toEqual([]);
   });
 
-  it("submits subjects without subject or preconditions", async () => {
+  it("submits subjects with subject preconditions, without subject or preconditions", async () => {
     const sent: Submit[] = [];
     const page = { ...list(), blocks: list().blocks.map((b) => ({ ...b, v: { status: "s1" } })) };
     const client = {
@@ -56,7 +56,7 @@ describe("bulk actions", () => {
     const s = new PageSession(new SubmitQueue(client), "/list");
     await s.load();
     await s.submit(page.actions![0]!, { subjects: ["A", "B"], subject: "A", field: "x", stack: [{ path: "/list" }] });
-    expect(sent[0]).toEqual({ path: "/list", position: "p1", action: "close", subjects: ["A", "B"], stack: [{ path: "/list" }] });
+    expect(sent[0]).toEqual({ path: "/list", position: "p1", action: "close", subjects: ["A", "B"], subjectPreconditions: { A: { status: "s1" }, B: { status: "s1" } }, stack: [{ path: "/list" }] });
   });
 });
 

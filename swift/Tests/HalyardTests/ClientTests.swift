@@ -21,8 +21,8 @@ final class StubServer: Sendable {
         let log = log
         listener.newConnectionHandler = { connection in
             connection.start(queue: .global())
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
-                let request = String(decoding: data ?? Data(), as: UTF8.self)
+            StubServer.read(connection, Data()) { data in
+                let request = String(decoding: data, as: UTF8.self)
                 log.add(request)
                 connection.send(content: Data(answer(request).utf8), isComplete: true,
                     completion: .contentProcessed { _ in connection.cancel() })
@@ -36,6 +36,25 @@ final class StubServer: Sendable {
                 }
             }
             listener.start(queue: .global())
+        }
+    }
+
+    /// Reads until the headers and a body of Content-Length bytes are in,
+    /// since a request can arrive in several segments.
+    private static func read(_ c: NWConnection, _ have: Data, _ done: @escaping @Sendable (Data) -> Void) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+            var all = have
+            if let data { all.append(data) }
+            if let end = all.range(of: Data("\r\n\r\n".utf8)) {
+                let head = String(decoding: all[..<end.lowerBound], as: UTF8.self).lowercased()
+                let length = head.split(separator: "\r\n")
+                    .first { $0.hasPrefix("content-length:") }
+                    .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) } ?? 0
+                if all.count - end.upperBound >= length || isComplete || error != nil { return done(all) }
+            } else if isComplete || error != nil {
+                return done(all)
+            }
+            read(c, all, done)
         }
     }
 

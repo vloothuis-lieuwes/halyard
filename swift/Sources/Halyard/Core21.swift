@@ -89,17 +89,62 @@ public func relationChoices(_ page: Page) -> [Choice] {
 /// The header an upload carries, with the value `1` (spec 11.1).
 public let uploadHeader = "Halyard-Upload"
 
-/// Whether a is a bulk action: block level, submit and many (spec 6.8).
+/// Whether a is a bulk action: kind submit with many, and block level or a
+/// drop gesture (spec 6.8).
 public func isBulk(_ a: Action) -> Bool {
-    a.many == true && a.kind == "submit" && a.scope.level == "block"
+    a.many == true && a.kind == "submit" && (a.scope.level == "block" || isDropAction(a))
+}
+
+/// Whether a is a bulk drop (spec 6.4, 6.8).
+public func isBulkDrop(_ a: Action) -> Bool { isBulk(a) && isDropAction(a) }
+
+func isDropAction(_ a: Action) -> Bool { a.scope.level == "gesture" && a.scope.gesture == "drop" }
+
+/// Whether s is a valid group key (spec 6.3): 1 to 64 of a-z, 0-9, `.`, `_`, `-`.
+public func validSelectKey(_ s: String) -> Bool {
+    (1...64).contains(s.utf8.count) && s.utf8.allSatisfy {
+        ($0 >= 0x61 && $0 <= 0x7a) || ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2e || $0 == 0x5f || $0 == 0x2d
+    }
 }
 
 extension Resolver {
-    /// The bulk actions that apply to every block in ids, in page order (spec 6.8). Empty for no ids.
-    public func bulkActions(_ ids: [ID]) -> [Action] {
-        guard let first = ids.first else { return [] }
-        let rest = ids.dropFirst().map { Set(blockActions($0).map(\.id)) }
-        return blockActions(first).filter { a in isBulk(a) && rest.allSatisfy { $0.contains(a.id) } }
+    /// The group key of block id (spec 6.8); nil when no bulk action applies
+    /// to it. An absent or malformed key reads as "".
+    public func selectKey(_ id: ID) -> String? {
+        guard blockActions(id).contains(where: isBulk) else { return nil }
+        let key = page.blocks.first { $0.id == id }?.class.flatMap { page.classes?[$0]?.select } ?? ""
+        return validSelectKey(key) ? key : ""
+    }
+
+    /// Each bulk action that applies to at least one block in ids, in page
+    /// order, with those blocks in ids order (spec 6.8). A bulk drop applies
+    /// to a block with a drop target.
+    public func bulkActions(_ ids: [ID]) -> [(action: Action, subjects: [ID])] {
+        (page.actions ?? []).compactMap { a in
+            guard isBulk(a) else { return nil }
+            let subs = applicableSubjects(a, ids)
+            return subs.isEmpty ? nil : (a, subs)
+        }
+    }
+
+    /// The blocks in ids that bulk action a applies to, in ids order. For a
+    /// bulk drop with a target, the blocks that may drop on target.
+    public func applicableSubjects(_ a: Action, _ ids: [ID], target: ID = "") -> [ID] {
+        ids.filter { id in
+            if isDropAction(a) {
+                let ts = dropTargets(a.id, id)
+                return target.isEmpty ? !ts.isEmpty : ts.contains(target)
+            }
+            return blockActions(id).contains { $0.id == a.id }
+        }
+    }
+
+    /// The drop targets of drop action actionID that a block in ids may drop
+    /// on, in markup order, with those blocks in ids order (spec 6.8).
+    public func dropZones(_ actionID: ID, _ ids: [ID]) -> [(target: ID, subjects: [ID])] {
+        var per: [ID: [ID]] = [:]
+        for id in ids { for t in dropTargets(actionID, id) { per[t, default: []].append(id) } }
+        return (page.markup ?? []).compactMap { m in per[m.id].map { (m.id, $0) } }
     }
 }
 
@@ -124,9 +169,14 @@ public func check(_ page: Page, _ s: Submit) -> CheckResult {
     }
     if let ids = s.subjects, !ids.isEmpty {
         if let bad = bulkShape(s) { return .problem(Problem(code: "invalid", detail: bad)) }
-        let a = actions.first { $0.id == s.action && isBulk($0) }
-        for id in ids where a == nil || !r.blockActions(id).contains(where: { $0.id == a!.id }) { return unknown(id) }
-        return .action(a!)
+        let target = s.target ?? ""
+        guard let a = actions.last(where: { $0.id == s.action && isBulk($0) }), isBulkDrop(a) == !target.isEmpty
+        else { return unknown(ids[0]) }
+        for id in ids where r.applicableSubjects(a, [id], target: target).isEmpty { return unknown(id) }
+        return .action(a)
+    }
+    if !(s.subjectPreconditions ?? [:]).isEmpty {
+        return .problem(Problem(code: "invalid", detail: "Subject preconditions go with subjects."))
     }
     let subject = s.subject ?? ""
     var candidates: [Action]
@@ -145,12 +195,15 @@ public func check(_ page: Page, _ s: Submit) -> CheckResult {
 private func bulkShape(_ s: Submit) -> String? {
     let ids = s.subjects ?? []
     if ids.count > maxSubjects { return "Too many subjects." }
-    if !(s.subject ?? "").isEmpty || !(s.target ?? "").isEmpty || !(s.field ?? "").isEmpty || !(s.preconditions ?? [:]).isEmpty {
-        return "Subjects go without subject, target, field and preconditions."
+    if !(s.subject ?? "").isEmpty || !(s.field ?? "").isEmpty || !(s.preconditions ?? [:]).isEmpty {
+        return "Subjects go without subject, field and preconditions."
     }
     var seen = Set<ID>()
     for id in ids {
         if id.isEmpty || !seen.insert(id).inserted { return "Subjects must be distinct block ids." }
+    }
+    for id in (s.subjectPreconditions ?? [:]).keys where !seen.contains(id) {
+        return "Subject preconditions name a subject that is not sent."
     }
     return nil
 }
