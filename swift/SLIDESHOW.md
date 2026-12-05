@@ -4,9 +4,9 @@ Status: built.
 
 ## 1. Goal
 
-On a poster page, tapping the large picture opens it full screen. The picture
-zooms out of the page. The user pages sideways through a few pictures of the
-same series. Dragging down, or a close button, zooms back into the poster.
+On a poster page, tapping the large picture moves it to full screen. The user
+pages sideways through a few pictures of the same series. Dragging down or up,
+or a close button, moves it back into the poster.
 
 ## 2. Scope
 
@@ -23,11 +23,11 @@ spec, the runtimes or HalyardUI.
   by hand.
 - Regenerate `Tasks.swift`, `go/tui/example/tasks/tasks_gen.go` and
   `ts/lit/example/tasks.gen.ts`.
-- The demo server sends two to four shots on the `hero` poster of a poster
+- The demo server sends three shots on the `hero` poster of a poster
   page. Cards in the Gallery send none.
-- `PosterView` makes the hero picture a button when `shots` is not empty. A
-  small "photos" badge shows that it can be tapped.
-- The button opens a `fullScreenCover`. It holds a horizontal paging scroll view (a paging `TabView` left white bars): first
+- When `shots` is not empty, tapping the hero picture opens the slideshow. A
+  "photos" badge is a button, and is the way in for VoiceOver.
+- Either opens a `fullScreenCover`. It holds a horizontal paging scroll view (a paging `TabView` left white bars): first
   the hero picture, then the shots. The art is drawn by `PosterArt`, without
   parallax.
 - The cover is presented without the system animation and with a clear
@@ -37,14 +37,15 @@ spec, the runtimes or HalyardUI.
   The system zoom was built first and dropped: it grows the whole cover and
   cross-fades, so the picture does not move.
 - Dismissal: a drag down or up moves the picture with the finger and closes
-  past a threshold, and a close button is always visible.
-- Reduced motion: the picture fades in and out without moving.
+  past a threshold, and a close button shows while the picture is at rest.
+- Reduced motion: opening and closing fade without moving. A drag still
+  follows the finger.
 - A live frame can change `shots`. The selected picture stays within the
   list. When `shots` becomes empty, the button and the cover both go.
 - The cover belongs to a lazy list row. If the row is replaced or becomes
   unsupported, the cover may close. This is accepted.
 - The pictures have accessibility labels (caption, else position), the
-  button has a label, and VoiceOver can page.
+  button has a label, and VoiceOver should be able to page (not tested).
 - Opening the cover is local to the app. It sends nothing to the server.
 
 Not included: pinch to zoom, paging across Gallery posters, and a slideshow
@@ -54,7 +55,7 @@ its sibling blocks, which HalyardUI does not offer.
 ## 4. Other clients
 
 A client with `poster@1` in its caps but no custom view shows `shots` with its
-generic view, as one run of text with nothing between the shots. This is
+generic view, as one run of text, with only a comma between shots. This is
 accepted for a demo. A client without `poster@1` gets `entry@1`, as now, and no
 shots.
 
@@ -68,9 +69,9 @@ The server is trusted for content, not to run code or crash the app
 | Pictures track the user or load hostile content. | No URLs and no image data. Art is drawn from enums; an unknown value gives the default. |
 | A very long `shots` list uses much memory or makes paging unusable. | The slideshow uses the first 20 shots. Residual risk: decoding and the generic view still read the whole list on the main actor, so a very long one can freeze the UI. |
 | A caption is read as markup or a link. | `Text(verbatim:)`. A long caption is cut after three lines. |
-| The cover hides that the page is gone or forbidden. | The cover belongs to the poster's row, so it should close when the row or page goes. To be tested for 403 and 404. |
-| The user cannot get out of the cover. | A close button on every iOS version, and the VoiceOver escape gesture. |
-| Motion harms sensitive users. | The app fades the picture without moving it. No automatic advance. |
+| The cover hides that the page is gone or forbidden. | The cover belongs to the poster's row and closes with the page. Tried for 404, not for 403. |
+| The user cannot get out of the cover. | A close button, a drag, and the VoiceOver escape gesture (not tested). A cancelled drag resets (not tested). |
+| Motion harms sensitive users. | Opening and closing fade without moving. No automatic advance. |
 | New write paths or new data leaving the device. | None. |
 
 ## 6. Checks before it is done

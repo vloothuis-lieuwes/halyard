@@ -2,7 +2,7 @@
 // binding, for the example apps. It keeps its data in memory. Every few
 // seconds another user changes a task, so the stream has something to show.
 //
-//	go run ./cmd/halyard-demo [-addr 127.0.0.1:7730] [-chaos 4s]
+//	go run ./cmd/halyard-demo [-addr 127.0.0.1:7730] [-chaos 4s] [-vanish 403|404]
 package main
 
 import (
@@ -389,6 +389,10 @@ func main() {
 	every := flag.Duration("chaos", 4*time.Second, "change a task this often; 0: never")
 	vanish := flag.Int("vanish", 0, "test switch: after SIGHUP, poster pages answer this `status` (403 or 404)")
 	flag.Parse()
+	if *vanish != 0 && *vanish != http.StatusForbidden && *vanish != http.StatusNotFound {
+		fmt.Fprintln(os.Stderr, "-vanish takes 403 or 404")
+		os.Exit(2)
+	}
 	var opts []func(*provider)
 	if *vanish != 0 {
 		opts = append(opts, vanishOnHangup(*vanish))

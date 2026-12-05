@@ -218,6 +218,8 @@ private struct Slideshow: View {
     @State private var drag = CGSize.zero
     /// Set by the first movement of a drag: whether it is a vertical one.
     @State private var vertical: Bool?
+    /// Falls back to false also when the system cancels a drag.
+    @GestureState private var dragging = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -243,6 +245,13 @@ private struct Slideshow: View {
                 .opacity(resting && drag == .zero ? 1 : 0)
         }
         .simultaneousGesture(pull)
+        // A cancelled drag has no end; put the picture and the controls back.
+        .onChange(of: dragging) { _, dragging in
+            if !dragging && vertical != nil {
+                vertical = nil
+                withAnimation(.spring(duration: 0.3)) { drag = .zero }
+            }
+        }
         .accessibilityAction(.escape) { close() }
         .onAppear {
             withAnimation(.spring(duration: 0.45)) { progress = 1 } completion: { resting = true }
@@ -316,6 +325,7 @@ private struct Slideshow: View {
 
     private var pull: some Gesture {
         DragGesture(minimumDistance: 12)
+            .updating($dragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
                 let isVertical = vertical ?? (abs(value.translation.height) > abs(value.translation.width))
                 vertical = isVertical
