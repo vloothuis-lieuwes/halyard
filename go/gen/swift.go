@@ -19,8 +19,8 @@ var swiftIdent = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 
 // swiftReserved are type names the generated code or Swift uses itself.
 var swiftReserved = []string{
-	"Any", "Array", "Baseline", "Bool", "BlockProps", "CaseIterable", "Optional", "RawRepresentable", "DecorationProps", "Double", "Equatable", "Halyard", "ID",
-	"Int", "JSONValue", "LensProps", "LinkProps", "Manifest", "MarkupProps", "Protocol", "Props", "PropsType",
+	"ActionProps", "Any", "Array", "Baseline", "Bool", "BlockProps", "CaseIterable", "Optional", "RawRepresentable", "DecorationProps", "Double", "Equatable", "Halyard", "ID",
+	"Int", "JSONValue", "LensProps", "LinkProps", "Manifest", "MarkupProps", "Protocol", "Props", "PropsType", "RegionProps",
 	"Self", "Sendable", "String", "Type", "Vocabulary",
 }
 
@@ -36,7 +36,7 @@ var swiftKeywords = []string{
 
 var swiftProtocols = map[string]string{
 	"block": "BlockProps", "markup": "MarkupProps", "link": "LinkProps", "lens": "LensProps",
-	"decoration": "DecorationProps",
+	"decoration": "DecorationProps", "action": "ActionProps", "region": "RegionProps",
 }
 
 // Swift returns the Swift code for manifest m: one enum named name that
