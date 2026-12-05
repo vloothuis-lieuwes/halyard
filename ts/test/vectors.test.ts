@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   pair,
+  parseRaw,
   applyFallback,
   applyFrame,
   Catalog,
@@ -169,6 +170,8 @@ function run(c: VectorCase): unknown {
       return display(c.page, c.pending!, { types: types() });
     case "refresh_preconditions":
       return refreshPreconditions(c.submit!, c.answers!) ?? {};
+    case "field_raw":
+      return parseRaw(c.kind!, c.raw!, c.currency);
     case "decode":
       return new Catalog(c.manifests).decode(c.kind as Kind, c.type!, c.props);
     case "caps":

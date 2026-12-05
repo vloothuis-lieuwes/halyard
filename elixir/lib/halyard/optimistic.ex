@@ -142,8 +142,12 @@ defmodule Halyard.Optimistic do
 
   defp set_field(%{"field" => key} = f, n, values) when is_binary(key) and key != "" do
     case Map.fetch(values, key) do
-      {:ok, v} -> {Map.put(f, "value", value_text(v)), n + 1}
-      :error -> {f, n}
+      {:ok, v} ->
+        f = f |> Map.drop(["kind", "raw", "currency"]) |> Map.put("value", value_text(v))
+        {f, n + 1}
+
+      :error ->
+        {f, n}
     end
   end
 

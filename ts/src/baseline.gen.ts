@@ -11,15 +11,37 @@ export const manifest: Manifest = {
     "field": {
       "doc": "One labelled value of an entry.",
       "members": {
+        "currency": {
+          "type": "string",
+          "default": "",
+          "doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+        },
         "field": {
           "type": "string",
           "default": "",
           "doc": "The field's key for field actions. Empty: the field cannot be edited."
         },
+        "kind": {
+          "type": "enum",
+          "default": "",
+          "values": [
+            "",
+            "date",
+            "instant",
+            "number",
+            "money"
+          ],
+          "doc": "What raw holds. Empty: no raw value."
+        },
         "label": {
           "type": "string",
           "role": "core",
           "doc": "The field's name for display."
+        },
+        "raw": {
+          "type": "string",
+          "default": "",
+          "doc": "The value in the fixed form for its kind (core 17)."
         },
         "value": {
           "type": "string",
@@ -63,10 +85,16 @@ export const names = ["halyard.entry@1", "halyard.section@1", "halyard.related@1
 
 /** Struct field. One labelled value of an entry. */
 export interface Field {
+  /** For kind money: the currency code, three letters A to Z, such as EUR. */
+  currency: string;
   /** The field's key for field actions. Empty: the field cannot be edited. */
   field: string;
+  /** What raw holds. Empty: no raw value. */
+  kind: "" | "date" | "instant" | "number" | "money";
   /** The field's name for display. */
   label: string;
+  /** The value in the fixed form for its kind (core 17). */
+  raw: string;
   /** The value for display. */
   value: string;
 }

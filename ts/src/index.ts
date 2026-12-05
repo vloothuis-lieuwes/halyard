@@ -25,3 +25,4 @@ export * from "./bulk.js";
 export * from "./upload.js";
 export * from "./capsFallback.js";
 export * from "./pair.js";
+export * from "./raw.js";

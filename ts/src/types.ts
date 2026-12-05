@@ -174,8 +174,6 @@ export interface Input {
   maxLength?: number;
   /** An I-Regexp (RFC 9485). Never a security check; must not block the UI. */
   pattern?: string;
-  /** Says what a valid value looks like. Shown when a hint fails, instead of the client's own text (spec 6.5.1). */
-  hintText?: string;
   /** For `relation`: the path of the page that lists the choices (spec 6.5.2). */
   source?: string;
   /** For `longtext`: the kind of text, such as `markdown` (spec 6.5.2). Unknown formats are ignored. */

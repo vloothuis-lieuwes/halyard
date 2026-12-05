@@ -467,11 +467,6 @@ halyard-app .hy-indent {
   font-size: 0.85rem;
 }
 
-.hy-hint {
-  color: var(--hy-muted, inherit);
-  font-size: 0.85rem;
-}
-
 .hy-help {
   color: var(--hy-muted);
   margin-top: -0.5rem;

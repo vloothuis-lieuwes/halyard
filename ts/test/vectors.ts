@@ -57,6 +57,8 @@ export interface VectorCase {
   path?: string;
   manifests?: Manifest[];
   kind?: string;
+  raw?: string;
+  currency?: string;
   type?: string;
   props?: unknown;
   caps?: string;

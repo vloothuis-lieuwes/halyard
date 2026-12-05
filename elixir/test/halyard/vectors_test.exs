@@ -229,6 +229,14 @@ defmodule Halyard.VectorsTest do
     Optimistic.display(page(c), pending, catalog(c))
   end
 
+  defp run(%{"op" => "field_raw"} = c) do
+    case Halyard.Raw.parse(c["kind"], c["raw"], c["currency"]) do
+      {:ok, v} -> v
+      :none -> nil
+      :malformed -> "malformed"
+    end
+  end
+
   defp run(%{"op" => "decode"} = c) do
     {:ok, kind} = Manifest.kind(c["kind"])
 

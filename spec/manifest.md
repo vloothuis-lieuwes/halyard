@@ -129,7 +129,7 @@ A struct is a named record type that members can use. Its key matches
 | `reserved` | Member names that were removed. |
 
 A struct is frozen once released: a change that breaks its readers needs a
-new struct name (section 5). Struct `halyard.field` is fixed for core 2.
+new struct name (section 5).
 A struct name never contains `@` or `.`.
 
 ### 2.4 Members

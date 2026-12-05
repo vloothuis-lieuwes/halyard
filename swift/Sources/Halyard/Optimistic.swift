@@ -54,6 +54,7 @@ private func setFields(_ page: Page, _ types: PropTypes, _ id: ID, _ values: [ID
                     let value = values[ID(key)]
                 else { return entry }
                 object["value"] = .string(value.stringValue ?? value.text)
+                for member in ["kind", "raw", "currency"] { object[member] = nil }
                 count += 1
                 return .object(object)
             })

@@ -286,13 +286,6 @@ defmodule Halyard.AccessTest do
     end
   end
 
-  test "hintText round-trips on an input" do
-    input = %Input{name: "c", label: "C", type: "text", pattern: "[A-Z]+", hint_text: "Capitals."}
-    wire = Input.to_map(input)
-    assert wire["hintText"] == "Capitals."
-    assert {:ok, %Input{hint_text: "Capitals."}} = Halyard.decode(Input, wire)
-  end
-
   test "hostile JSON types in source and format do not decode" do
     base = %{"name" => "p", "label" => "P"}
 

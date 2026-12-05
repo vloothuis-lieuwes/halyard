@@ -14,6 +14,11 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Operators: no server library rate-limits prefetches, counts them
   separately or stops them from extending a session. Do this yourself, in the
   application or its proxy.
+- `halyard.field` gains typed values (core 17): `kind`, `raw` and
+  `currency`, so clients can sort, align and format dates, instants,
+  numbers and money. `value` stays the display text. Optimistic `set`
+  removes them. The libraries add a shared raw-value parser (`ParseRaw`,
+  `parseRaw`, `Halyard.Raw.parse`) and helpers to build typed fields.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
 - A stored outcome may carry `notice`: one line that says what the write

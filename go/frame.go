@@ -194,6 +194,10 @@ func setFields(lists [][]any, values map[string]any) int {
 			key, _ := m["field"].(string)
 			if v, has := values[key]; ok && has && key != "" {
 				m["value"] = valueText(v)
+				// A stale raw value must not show (spec 6.7).
+				delete(m, "kind")
+				delete(m, "raw")
+				delete(m, "currency")
 				n++
 			}
 		}

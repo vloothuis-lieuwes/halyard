@@ -440,10 +440,10 @@ func (fd *field) value(query bool) (any, string) {
 			return nil, "Enter a number."
 		}
 		if in.Min != nil && n < *in.Min {
-			return nil, hintText(in, fmt.Sprintf("At least %g.", *in.Min))
+			return nil, fmt.Sprintf("At least %g.", *in.Min)
 		}
 		if in.Max != nil && n > *in.Max {
-			return nil, hintText(in, fmt.Sprintf("At most %g.", *in.Max))
+			return nil, fmt.Sprintf("At most %g.", *in.Max)
 		}
 		if in.Step != nil && *in.Step > 0 {
 			base := 0.0
@@ -452,7 +452,7 @@ func (fd *field) value(query bool) (any, string) {
 			}
 			q := (n - base) / *in.Step
 			if math.Abs(q-math.Round(q)) > 1e-9 {
-				return nil, hintText(in, fmt.Sprintf("Use steps of %g.", *in.Step))
+				return nil, fmt.Sprintf("Use steps of %g.", *in.Step)
 			}
 		}
 		if query {
@@ -463,16 +463,16 @@ func (fd *field) value(query bool) (any, string) {
 	if in.Type == "text" || in.Type == "longtext" {
 		n := utf8.RuneCountInString(s)
 		if in.MinLength > 0 && n < in.MinLength {
-			return nil, hintText(in, fmt.Sprintf("At least %d characters.", in.MinLength))
+			return nil, fmt.Sprintf("At least %d characters.", in.MinLength)
 		}
 		if in.MaxLength > 0 && n > in.MaxLength {
-			return nil, hintText(in, fmt.Sprintf("At most %d characters.", in.MaxLength))
+			return nil, fmt.Sprintf("At most %d characters.", in.MaxLength)
 		}
 		// RE2 runs in linear time, so a pattern cannot hang the interface.
 		// A pattern it cannot compile is ignored.
 		if in.Pattern != "" {
 			if re, err := regexp.Compile(`^(?:` + in.Pattern + `)$`); err == nil && !re.MatchString(s) {
-				return nil, hintText(in, "Not in the expected form.")
+				return nil, "Not in the expected form."
 			}
 		}
 	}
@@ -571,14 +571,4 @@ func (f *form) view(width, height int) string {
 
 func indent(s, pre string) string {
 	return pre + strings.ReplaceAll(s, "\n", "\n"+pre)
-}
-
-// hintText is the text for a failed hint: the server's hintText when it
-// has one, cleaned for the terminal, else the client's own text (spec
-// 6.5.1).
-func hintText(in halyard.Input, own string) string {
-	if t := Line(in.HintText); t != "" {
-		return t
-	}
-	return own
 }

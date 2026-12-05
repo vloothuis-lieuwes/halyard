@@ -1,0 +1,622 @@
+{
+  "name": "raw",
+  "description": "Typed field values: the forms of raw (spec 17).",
+  "cases": [
+    {
+      "name": "no kind",
+      "op": "field_raw",
+      "kind": "",
+      "raw": "",
+      "currency": "",
+      "expect": null
+    },
+    {
+      "name": "raw without a kind is ignored",
+      "op": "field_raw",
+      "kind": "",
+      "raw": "2026-12-03",
+      "currency": "",
+      "expect": null
+    },
+    {
+      "name": "empty raw is no raw value",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "",
+      "currency": "",
+      "expect": null
+    },
+    {
+      "name": "empty raw money without currency",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "",
+      "currency": "",
+      "expect": null
+    },
+    {
+      "name": "date",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-12-03",
+      "currency": "",
+      "expect": {
+        "kind": "date",
+        "raw": "2026-12-03",
+        "currency": ""
+      }
+    },
+    {
+      "name": "date leap day",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2024-02-29",
+      "currency": "",
+      "expect": {
+        "kind": "date",
+        "raw": "2024-02-29",
+        "currency": ""
+      }
+    },
+    {
+      "name": "date leap day in 2000",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2000-02-29",
+      "currency": "",
+      "expect": {
+        "kind": "date",
+        "raw": "2000-02-29",
+        "currency": ""
+      }
+    },
+    {
+      "name": "date year 0000",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "0000-01-01",
+      "currency": "",
+      "expect": {
+        "kind": "date",
+        "raw": "0000-01-01",
+        "currency": ""
+      }
+    },
+    {
+      "name": "date no leap day in 1900",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "1900-02-29",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date no leap day in 2026",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-02-29",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date February 30",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-02-30",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date April 31",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-04-31",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date month 13",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-13-01",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date month 00",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-00-10",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date day 00",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-01-00",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date short",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-1-3",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date with a time is not a date",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "2026-12-03T00:00:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date five-digit year",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": "12026-12-03",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "date with spaces",
+      "op": "field_raw",
+      "kind": "date",
+      "raw": " 2026-12-03",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant UTC",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00Z",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00Z",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant offset",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00+01:00",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00+01:00",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant negative offset",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00-05:30",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00-05:30",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant fraction",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00.5Z",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00.5Z",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant nine-digit fraction",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00.123456789Z",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00.123456789Z",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant ten-digit fraction",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00.1234567890Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant empty fraction",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00.Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant lower case t",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03t14:00:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant lower case z",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant space separator",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03 14:00:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant without offset",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant without seconds",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant leap second",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2016-12-31T23:59:60Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant hour 24",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T24:00:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant minute 60",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:60:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant offset -00:00",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00-00:00",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant offset +00:00",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00+00:00",
+      "currency": "",
+      "expect": {
+        "kind": "instant",
+        "raw": "2026-12-03T14:00:00+00:00",
+        "currency": ""
+      }
+    },
+    {
+      "name": "instant offset hour 24",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00+24:00",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant offset minute 60",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00+01:60",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant offset without colon",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03T14:00:00+0100",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant bad date",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-02-30T14:00:00Z",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "instant date only",
+      "op": "field_raw",
+      "kind": "instant",
+      "raw": "2026-12-03",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number zero",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "0",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "0",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number integer",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "42",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "42",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number negative decimal",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "-12.50",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "-12.50",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number zero decimal",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "0.5",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "0.5",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number negative fraction",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "-0.5",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "-0.5",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number leading zero",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "007",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number negative zero",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "-0",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number negative zero decimal",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "-0.00",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number no integer part",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": ".5",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number no fraction digits",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "5.",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number plus sign",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "+5",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number exponent",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "1e3",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number comma",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "1,5",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number spaces",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": " 5",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number 64 characters",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "1111111111111111111111111111111111111111111111111111111111111111",
+      "currency": "",
+      "expect": {
+        "kind": "number",
+        "raw": "1111111111111111111111111111111111111111111111111111111111111111",
+        "currency": ""
+      }
+    },
+    {
+      "name": "number 65 characters",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "11111111111111111111111111111111111111111111111111111111111111111",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "number with a currency ignores it",
+      "op": "field_raw",
+      "kind": "number",
+      "raw": "5",
+      "currency": "EUR",
+      "expect": {
+        "kind": "number",
+        "raw": "5",
+        "currency": ""
+      }
+    },
+    {
+      "name": "money",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12.50",
+      "currency": "EUR",
+      "expect": {
+        "kind": "money",
+        "raw": "12.50",
+        "currency": "EUR"
+      }
+    },
+    {
+      "name": "money negative",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "-3",
+      "currency": "USD",
+      "expect": {
+        "kind": "money",
+        "raw": "-3",
+        "currency": "USD"
+      }
+    },
+    {
+      "name": "money list code not checked",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "1",
+      "currency": "XYZ",
+      "expect": {
+        "kind": "money",
+        "raw": "1",
+        "currency": "XYZ"
+      }
+    },
+    {
+      "name": "money without currency",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12.50",
+      "currency": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "money lower case currency",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12.50",
+      "currency": "eur",
+      "expect": "malformed"
+    },
+    {
+      "name": "money two-letter currency",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12.50",
+      "currency": "EU",
+      "expect": "malformed"
+    },
+    {
+      "name": "money four-letter currency",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12.50",
+      "currency": "EURO",
+      "expect": "malformed"
+    },
+    {
+      "name": "money bad number",
+      "op": "field_raw",
+      "kind": "money",
+      "raw": "12,50",
+      "currency": "EUR",
+      "expect": "malformed"
+    },
+    {
+      "name": "unknown kind is no raw value",
+      "op": "field_raw",
+      "kind": "duration",
+      "raw": "PT1H",
+      "currency": "",
+      "expect": null
+    }
+  ]
+}

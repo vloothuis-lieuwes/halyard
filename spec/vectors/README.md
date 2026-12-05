@@ -48,6 +48,7 @@ list or map equals an empty one.
 | `scale` | `gen`, `small`, `run`, `ratio` | See "Scale" below. |
 | `stream_status` | `status` (an HTTP status) | What the client does with the answer to a stream request (spec 11): `frames`, `static`, `gone` or `retry`. |
 | `decode` | `kind`, `type`, `props` | `{"ok", "value", "problems"}` (manifest.md 4), or `null` when no manifest has a type of that kind and name. |
+| `field_raw` | `kind`, `raw`, `currency` | The typed value of a field (spec 17): `{"kind", "raw", "currency"}` with `currency` empty unless the kind is `money`; `null` when there is no raw value; `"malformed"` when `raw` or `currency` is not well formed. |
 | `caps` | `caps` (string) | A caps list as a server parses it (spec 18.2.1): the names it keeps, sorted by code point, without duplicates, without unknown core caps; or `null` when the value is refused. The known core caps are `edit@1`, `nav@1`, `many@1` and `upload@1`. |
 | `format_caps` | `names` | The caps string: names sorted by code point, without duplicates, joined by commas. |
 | `caps_hash` | `names` | The caps hash of the names (spec 18.2.2). |

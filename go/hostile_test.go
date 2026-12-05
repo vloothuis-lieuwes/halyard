@@ -2,7 +2,6 @@ package halyard
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -30,16 +29,5 @@ func TestRelationPathLineSeparators(t *testing.T) {
 		if got, ok := RelationPath("/p", text); !ok || got != want {
 			t.Errorf("%q: %q %v, want %q", text, got, ok, want)
 		}
-	}
-}
-
-func TestInputHintTextWire(t *testing.T) {
-	b, _ := json.Marshal(Input{Name: "c", Type: "text", HintText: "Capitals."})
-	if !strings.Contains(string(b), `"hintText":"Capitals."`) {
-		t.Fatalf("got %s", b)
-	}
-	b, _ = json.Marshal(Input{Name: "c", Type: "text"})
-	if strings.Contains(string(b), "hintText") {
-		t.Fatalf("empty hintText written: %s", b)
 	}
 }
