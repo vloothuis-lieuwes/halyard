@@ -3,7 +3,7 @@ defmodule Halyard.PrefetchScaleTest do
 
   alias Halyard.{Action, Block, Page, Resolver, Scope}
 
-  test "paths of a large page stay within 16 per block" do
+  test "paths of a large page stay within the limit" do
     blocks = for i <- 1..5000, do: %Block{id: "b#{i}", type: "entry@1"}
 
     actions =
@@ -30,6 +30,6 @@ defmodule Halyard.PrefetchScaleTest do
     {:ok, r} = Resolver.new(page)
     {us, got} = :timer.tc(fn -> Resolver.prefetch_paths(r) end)
     assert us < 10_000_000
-    assert map_size(got) == 16 * 5000
+    assert map_size(got) == 1000
   end
 end

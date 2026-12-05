@@ -120,14 +120,17 @@ public struct Resolver: Sendable {
             (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty && (a.to ?? "").utf8.count <= maxPath
                 && ["page", "markup", "block", "field"].contains(a.scope.level)
         }
+        // At most 1000 paths are filled, subjects taken in page order.
+        var fills = 0
         for a in marked.prefix(16) {
             let subjects: [ID] = switch a.scope.level {
             case "page": [page.subject ?? ""]
-            case "markup": markup.values.filter { matches(a.scope.target, markup: $0) }.map(\.id)
-            case "block", "field": blocks.values.filter { matches(a.scope.target, block: $0) }.map(\.id)
+            case "markup": (page.markup ?? []).compactMap { markup[$0.id] }.filter { matches(a.scope.target, markup: $0) }.map(\.id)
+            case "block", "field": page.blocks.compactMap { blocks[$0.id] }.filter { matches(a.scope.target, block: $0) }.map(\.id)
             default: []
             }
-            for s in subjects {
+            for s in subjects.prefix(max(0, 1000 - fills)) {
+                fills += 1
                 if let path = fillPath(a.to ?? "", s, "", max: maxPath) { add(path, a.prefetch) }
             }
         }

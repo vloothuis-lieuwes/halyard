@@ -392,6 +392,6 @@ private struct Slow: SessionClient, PrefetchClient {
     let r = try Resolver(page)
     var count = 0
     let took = ContinuousClock().measure { count = r.prefetchPaths().count }
-    #expect(count == 16 * 1000)
+    #expect(count == 1000)
     #expect(took < .seconds(20))
 }

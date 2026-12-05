@@ -167,9 +167,14 @@ defmodule Halyard.Resolver do
       |> Stream.filter(&(byte_size(&1.to) <= Halyard.Query.max_path()))
       |> Enum.take(@max_prefetch_actions)
 
+    # At most 1000 paths are filled, subjects taken in page order.
+    candidates =
+      marked
+      |> Stream.flat_map(fn a -> Enum.map(prefetch_subjects(r, a), &{a, &1}) end)
+      |> Enum.take(1000)
+
     from_actions =
-      for %Action{prefetch: level} = a <- marked,
-          subject <- prefetch_subjects(r, a),
+      for {%Action{prefetch: level} = a, subject} <- candidates,
           {:ok, path} <- [fill_path(r, a.to, subject, "", Halyard.Query.max_path())],
           byte_size(path) <= Halyard.Query.max_path() do
         {path, level}
@@ -196,11 +201,11 @@ defmodule Halyard.Resolver do
   defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]
 
   defp prefetch_subjects(r, %{scope: %{level: "markup", target: t}}),
-    do: for({id, m} <- r.markup, match_markup(r, t, m), do: id)
+    do: for(%{id: id} <- r.page.markup || [], m = r.markup[id], match_markup(r, t, m), do: id)
 
   defp prefetch_subjects(r, %{scope: %{level: level, target: t}})
        when level in ["block", "field"],
-       do: for({id, b} <- r.blocks, match_block(r, t, b), do: id)
+       do: for(%{id: id} <- r.page.blocks || [], b = r.blocks[id], match_block(r, t, b), do: id)
 
   defp prefetch_subjects(_r, _a), do: []
 

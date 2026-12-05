@@ -1751,6 +1751,8 @@ def prefetch_vectors():
            op("ok", "/ok", "page")],
           shell=[{"label": "Long", "path": "/" + "n" * 2048, "prefetch": "intent"}],
           subject="x" * 2000),
+        c("a to over 2048 bytes in UTF-8 does not use one of the 16", lv("/ok"),
+          [op("u%d" % i, "/" + "\u00e9" * 1100, "page") for i in range(16)] + [op("ok", "/ok", "page")]),
         c("only the first 16 actions that can count are read", dict(lv(*["/a/%d" % i for i in range(16)]), **{"/nav": "intent"}),
           many, shell=[{"label": "Nav", "path": "/nav", "prefetch": "intent"}]),
     ]})

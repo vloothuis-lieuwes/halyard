@@ -147,16 +147,30 @@ export class Resolver {
         a.kind === "open" &&
         !!a.to &&
         !a.form?.length &&
-        a.to.length <= MAX_PATH &&
+        encoder.encode(a.to).length <= MAX_PATH &&
         ["page", "markup", "block", "field"].includes(a.scope.level),
     );
+    // At most 1000 paths are filled, subjects taken in page order.
+    let fills = 0;
+    const fill = (to: string, id: string, level: unknown): void => {
+      if (fills < 1000) {
+        fills++;
+        add(this.fillPath(to, id, "", MAX_PATH), level);
+      }
+    };
     for (const a of marked.slice(0, 16)) {
       const { level, target } = a.scope;
-      if (level === "page") add(this.fillPath(a.to!, this.page.subject ?? "", "", MAX_PATH), a.prefetch);
+      if (level === "page") fill(a.to!, this.page.subject ?? "", a.prefetch);
       else if (level === "markup") {
-        for (const [id, m] of this.markup) if (this.matchMarkup(target, m)) add(this.fillPath(a.to!, id, "", MAX_PATH), a.prefetch);
+        for (const { id } of this.page.markup ?? []) {
+          const m = this.markup.get(id);
+          if (m && this.matchMarkup(target, m)) fill(a.to!, id, a.prefetch);
+        }
       } else if (level === "block" || level === "field") {
-        for (const [id, b] of this.blocks) if (this.matchBlock(target, b)) add(this.fillPath(a.to!, id, "", MAX_PATH), a.prefetch);
+        for (const { id } of this.page.blocks) {
+          const b = this.blocks.get(id);
+          if (b && this.matchBlock(target, b)) fill(a.to!, id, a.prefetch);
+        }
       }
     }
     for (const n of shell?.nav ?? []) add(n.path, n.prefetch);

@@ -1430,9 +1430,10 @@ targets the action with a selector (6.2).
 Only the first 16 actions of the page, in page order, that have a level,
 kind `open`, no form and a scope level other than `gesture` count. The rest
 are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
-nor does a `nav` path over that. So there are at most 16 paths of at most
-2048 bytes for each block or markup entry. Levels that a client does not know are not counted either. `nav`
-entries do not use up this number.
+nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
+its subjects in the order of `blocks` or `markup`. Later subjects get none.
+So actions give at most 1000 paths of at most 2048 bytes, and `nav` entries
+add their own.
 
 **Request.** A prefetch is a page request with `prefetch=intent` or
 `prefetch=visible` in the query. The server MUST authorize it and build the

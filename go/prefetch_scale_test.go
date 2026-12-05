@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Many blocks and many marked actions: the paths stay within 16 per block.
+// Many blocks and many marked actions: the paths stay within the limit.
 func TestPrefetchPathsOfALargePage(t *testing.T) {
 	const blocks, actions = 5000, 1000
 	p := &Page{Halyard: Version, Path: "/a", Title: "A", Position: "1"}
@@ -26,7 +26,7 @@ func TestPrefetchPathsOfALargePage(t *testing.T) {
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("took %v", d)
 	}
-	if len(got) != 16*blocks {
+	if len(got) != maxPrefetchFills {
 		t.Errorf("%d paths", len(got))
 	}
 }
