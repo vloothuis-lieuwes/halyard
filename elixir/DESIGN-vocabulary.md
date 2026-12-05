@@ -50,6 +50,13 @@ The calling module's own `@moduledoc` wins, whether it comes before or after
 `from_value/1` and `encode/1` call `Halyard.Manifest.Values`, as today. In an
 application vocabulary, `halyard.x` refers to `Halyard.Baseline.X`. In the
 vocabulary `halyard` it refers to the calling module's own struct.
+A struct of another vocabulary in `requires`, such as `ui.span`, becomes a
+plain decoded map, since the macro sees one manifest only; it decodes in
+full through a `Halyard.Catalog` that holds both manifests.
+
+`type_name/0` and `names/0` give full names, such as `demo.card@1`. Module
+names come from the name part and the major only, so `demo.card@1` becomes
+`Root.CardV1`.
 
 The macro is in `lib/halyard/vocabulary.ex`.
 

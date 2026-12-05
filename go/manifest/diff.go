@@ -63,6 +63,16 @@ func (d *differ) top() {
 	if d.old.HalyardManifest != d.new.HalyardManifest {
 		d.add(true, "manifest", "", "manifest format version changed")
 	}
+	for _, r := range d.new.Requires {
+		if !slices.Contains(d.old.Requires, r) {
+			d.add(true, "manifest", "", "requires added: "+r)
+		}
+	}
+	for _, r := range d.old.Requires {
+		if !slices.Contains(d.new.Requires, r) {
+			d.add(false, "manifest", "", "requires removed: "+r)
+		}
+	}
 }
 
 func (d *differ) structs() {
@@ -84,7 +94,7 @@ func (d *differ) types(k Kind) {
 	olds, news := d.old.TypesOf(k), d.new.TypesOf(k)
 	for _, name := range unionKeys(olds, news) {
 		o, n := olds[name], news[name]
-		subject := string(k) + " " + name
+		subject := string(k) + " " + d.new.Full(name)
 		switch {
 		case n == nil:
 			d.add(true, subject, "", "type removed")
@@ -245,15 +255,11 @@ func sameJSON(a, b json.RawMessage) bool {
 }
 
 func sameSet(a, b []string) bool {
-	ca, cb := canonicalSorted(a), canonicalSorted(b)
-	return slices.Equal(ca, cb)
+	return slices.Equal(sortedSet(a), sortedSet(b))
 }
 
-func canonicalSorted(xs []string) []string {
-	out := make([]string, len(xs))
-	for i, x := range xs {
-		out[i] = Canonical(x)
-	}
+func sortedSet(xs []string) []string {
+	out := slices.Clone(xs)
 	slices.Sort(out)
 	return slices.Compact(out)
 }

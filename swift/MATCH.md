@@ -20,7 +20,7 @@ Superseded by spec 4.5; kept as the spike tried it.
 An optional member `match` on blocks, markup and the page.
 
 ```json
-{"id": "T-4", "type": "task@1", "label": "Try magic move", "match": "task:T-4"}
+{"id": "T-4", "type": "tasks.task@1", "label": "Try magic move", "match": "task:T-4"}
 ```
 
 - `match` is an opaque string of at most 128 bytes. Clients compare it for

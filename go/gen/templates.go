@@ -49,12 +49,12 @@ func (v {{.GoName}}) Encode() map[string]any {
 }
 {{end}}
 {{- range .Types}}
-// {{.GoName}} holds the props of {{.Kind}} {{.Name}}.{{if .Doc}} {{.Doc}}{{end}}
+// {{.GoName}} holds the props of {{.Kind}} {{.Short}}.{{if .Doc}} {{.Doc}}{{end}}
 type {{.GoName}} struct {
 {{- template "fields" .}}
 }
 {{template "enums" .}}
-// Decode{{.GoName}} decodes the props of {{.Kind}} {{.Name}}. ok is false when a
+// Decode{{.GoName}} decodes the props of {{.Kind}} {{.Short}}. ok is false when a
 // core prop is missing or bad.
 func Decode{{.GoName}}(props map[string]any) (v {{.GoName}}, problems []manifest.Problem, ok bool) {
 	r, _ := Manifest.Decode({{kindConst .Kind}}, {{.Const}}, props)
@@ -137,19 +137,19 @@ export interface {{.TSName}} {
 }
 {{end}}
 {{- range .Types}}
-/** The props of {{.Kind}} {{.Name}}.{{if .Doc}} {{.Doc}}{{end}} */
+/** The props of {{.Kind}} {{.Short}}.{{if .Doc}} {{.Doc}}{{end}} */
 export interface {{.TSName}} {
 {{- template "tsfields" .}}
 }
 
-/** Decodes the props of {{.Kind}} {{.Name}}. */
+/** Decodes the props of {{.Kind}} {{.Short}}. */
 export function decode{{.TSName}}(props: unknown): DecodeResult<{{.TSName}}> {
-  return decodeProps<{{.TSName}}>(manifest, "{{.Kind}}", "{{.Name}}", props)!;
+  return decodeProps<{{.TSName}}>(manifest, "{{.Kind}}", "{{.Short}}", props)!;
 }
 
 /** Returns the props of v, writing every member. */
 export function encode{{.TSName}}(v: {{.TSName}}): Record<string, unknown> {
-  return encodeProps(manifest, "{{.Kind}}", "{{.Name}}", v);
+  return encodeProps(manifest, "{{.Kind}}", "{{.Short}}", v);
 }
 {{end}}
 {{- define "tsfields"}}

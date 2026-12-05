@@ -11,7 +11,7 @@ func TestPrefetchPathsOfALargePage(t *testing.T) {
 	const blocks, actions = 5000, 1000
 	p := &Page{Halyard: Version, Path: "/a", Title: "A", Position: "1"}
 	for i := range blocks {
-		p.Blocks = append(p.Blocks, Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1", Label: "B"})
+		p.Blocks = append(p.Blocks, Block{ID: fmt.Sprintf("b%d", i), Type: "halyard.entry@1", Label: "B"})
 	}
 	for i := range actions {
 		p.Actions = append(p.Actions, Action{ID: fmt.Sprintf("a%d", i), Kind: KindOpen, Label: "A",

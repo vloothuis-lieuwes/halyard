@@ -13,39 +13,39 @@
         "blocks": [
           {
             "id": "emoji",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "👩🏽‍💻 done"
           },
           {
             "id": "rtl",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "שלום مرحبا"
           },
           {
             "id": "combining",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "é ä"
           },
           {
             "id": "invisible",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "a​b﻿c"
           },
           {
             "id": "script",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "</script><b>x</b>"
           },
           {
             "id": "empty",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": ""
           }
         ],
         "markup": [
           {
             "id": "s",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Été 🌞",
             "axis": "column",
             "start": "emoji",
@@ -66,21 +66,21 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "markup": [
           {
             "id": "m0",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L0",
             "start": "A",
             "end": "A"
           },
           {
             "id": "m1",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L1",
             "start": "A",
             "end": "A",
@@ -88,7 +88,7 @@
           },
           {
             "id": "m2",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L2",
             "start": "A",
             "end": "A",
@@ -96,7 +96,7 @@
           },
           {
             "id": "m3",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L3",
             "start": "A",
             "end": "A",
@@ -104,7 +104,7 @@
           },
           {
             "id": "m4",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L4",
             "start": "A",
             "end": "A",
@@ -112,7 +112,7 @@
           },
           {
             "id": "m5",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "L5",
             "start": "A",
             "end": "A",
@@ -347,12 +347,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -367,7 +367,7 @@
           "blocks": [
             {
               "id": "A",
-              "type": "entry@1",
+              "type": "halyard.entry@1",
               "label": "Alpha 2"
             }
           ],
@@ -384,12 +384,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha 2"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -406,12 +406,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -429,12 +429,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -451,12 +451,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -478,12 +478,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -497,7 +497,7 @@
               "op": "insert",
               "block": {
                 "id": "Z",
-                "type": "entry@1",
+                "type": "halyard.entry@1",
                 "label": "Zed"
               }
             }
@@ -512,17 +512,17 @@
         "blocks": [
           {
             "id": "Z",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Zed"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -539,12 +539,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -562,7 +562,7 @@
               "op": "insert",
               "block": {
                 "id": "A",
-                "type": "entry@1",
+                "type": "halyard.entry@1",
                 "label": "Alpha 2"
               },
               "after": "B"
@@ -578,12 +578,12 @@
         "blocks": [
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha 2"
           }
         ]
@@ -600,12 +600,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -632,12 +632,12 @@
         "blocks": [
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ]
@@ -654,12 +654,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -978,12 +978,12 @@
         "blocks": [
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           },
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ]
@@ -1000,12 +1000,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -1333,12 +1333,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -1358,12 +1358,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]
@@ -1380,12 +1380,12 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           },
           {
             "id": "B",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Beta"
           }
         ]

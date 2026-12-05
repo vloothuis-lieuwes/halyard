@@ -147,7 +147,7 @@ func TestDecodeReusesDefaults(t *testing.T) {
 		items[i] = map[string]any{}
 	}
 	start := time.Now()
-	r, _ := m.Decode(KindBlock, "b@1", map[string]any{"items": items})
+	r, _ := m.Decode(KindBlock, "d.b@1", map[string]any{"items": items})
 	if d := time.Since(start); d > 200*time.Millisecond {
 		t.Fatalf("decode took %v", d)
 	}
@@ -194,12 +194,12 @@ func TestValidateTypes(t *testing.T) {
 	cases := []struct{ name, doc, want string }{
 		{"not canonical", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"card": {}}}`, "name@major"},
 		{"same name twice", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "links": {"x@1": {}}}`, "also used"},
-		{"lists on a block", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"blocks": ["y@1"]}}}`, "only a lens"},
+		{"lists on a block", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"blocks": ["d.y@1"]}}}`, "only a lens"},
 		{"reserved member", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"props": {"a": {"type": "string", "role": "core"}}, "reserved": ["a"]}}}`, "is a member"},
 		{"reserved twice", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"reserved": ["a", "a"]}}}`, "twice"},
 		{"bad vocabulary", `{"halyardManifest": 1, "vocabulary": "D"}`, "vocabulary"},
 		{"format", `{"halyardManifest": 2, "vocabulary": "d"}`, "halyardManifest"},
-		{"decoration", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "lane@1"]}}}`, ""},
+		{"decoration", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["block", "d.lane@1"]}}}`, ""},
 		{"appliesTo on a block", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"appliesTo": ["block"]}}}`, "only a decoration"},
 		{"empty appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": []}}}`, "is empty"},
 		{"bad appliesTo", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["link"]}}}`, "neither"},
@@ -208,9 +208,14 @@ func TestValidateTypes(t *testing.T) {
 		{"decoration name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "decorations": {"x@1": {}}}`, "also used"},
 		{"action kind", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"share@1": {"props": {"text": {"type": "string", "role": "core"}}}}}`, ""},
 		{"action kind name clash", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {}}, "actions": {"x@1": {}}}`, "also used"},
-		{"core kind as a name", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}}`, `"open" is reserved`},
-		{"core kind as a block name", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"submit@2": {}}}`, `"submit" is reserved`},
-		{"reserved cap as a name", `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"nav@1": {}}}`, `"nav" is reserved`},
+		{"core kind as a name", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"open@1": {}}}`, ""},
+		{"full name as a key", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"d.x@1": {}}}`, "name@major"},
+		{"short reference", `{"halyardManifest": 1, "vocabulary": "d", "lenses": {"l@1": {"blocks": ["x@1"]}}}`, "not a type name"},
+		{"requires halyard", `{"halyardManifest": 1, "vocabulary": "d", "requires": ["halyard"]}`, "implied"},
+		{"requires self", `{"halyardManifest": 1, "vocabulary": "d", "requires": ["d"]}`, "own vocabulary"},
+		{"requires twice", `{"halyardManifest": 1, "vocabulary": "d", "requires": ["e", "e"]}`, "twice"},
+		{"unrequired reference", `{"halyardManifest": 1, "vocabulary": "d", "lenses": {"l@1": {"blocks": ["e.x@1"]}}}`, "not in requires"},
+		{"unrequired struct", `{"halyardManifest": 1, "vocabulary": "d", "blocks": {"x@1": {"props": {"a": {"type": "e.s"}}}}}`, "not in requires"},
 		{"appliesTo on an action kind", `{"halyardManifest": 1, "vocabulary": "d", "actions": {"x@1": {"appliesTo": ["block"]}}}`, "only a decoration"},
 	}
 	for _, tc := range cases {
@@ -255,36 +260,40 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	types := c.Types()
-	if types[0].Name != "entry@1" || types[len(types)-1].Name != "depends@1" {
+	if types[0].Name != "halyard.entry@1" || types[len(types)-1].Name != "demo.depends@1" {
 		t.Fatalf("order: %+v", types)
 	}
-	if k, _, ok := c.Lookup("card"); !ok || k != KindBlock {
+	if k, _, ok := c.Lookup("demo.card@1"); !ok || k != KindBlock {
 		t.Fatal("lookup card")
 	}
-	pt, ok := c.PropTypes("card@1")
+	pt, ok := c.PropTypes("demo.card@1")
 	if !ok || pt["fields"] != "list<halyard.field>" || pt["span"] != "demo.span" || pt["n"] != "integer" {
 		t.Fatalf("prop types: %v", pt)
 	}
-	if _, ok := c.PropTypes("depends@1"); ok {
+	if _, ok := c.PropTypes("demo.depends@1"); ok {
 		t.Fatal("prop types of a link")
 	}
-	if _, found := c.Decode(KindLink, "card@1", nil); found {
+	if _, found := c.Decode(KindLink, "demo.card@1", nil); found {
 		t.Fatal("decode with the wrong kind")
 	}
 	data, _ := c.CatalogJSON()
-	if !strings.HasPrefix(string(data), `{"types":[{"kind":"block","name":"entry@1"}`) {
+	if !strings.HasPrefix(string(data), `{"types":[{"kind":"block","name":"halyard.entry@1"}`) {
 		t.Fatalf("catalog json: %s", data)
 	}
 }
 
 func TestCatalogRejects(t *testing.T) {
-	dupType := parseT(t, `{"halyardManifest": 1, "vocabulary": "other", "markup": {"card@1": {}}}`)
 	dupVocab := parseT(t, `{"halyardManifest": 1, "vocabulary": "demo"}`)
-	baseClash := parseT(t, `{"halyardManifest": 1, "vocabulary": "x", "blocks": {"entry@1": {}}}`)
+	baseClash := parseT(t, `{"halyardManifest": 1, "vocabulary": "halyard"}`)
+	needs := parseT(t, `{"halyardManifest": 1, "vocabulary": "x", "requires": ["y"], "lenses": {"l@1": {"blocks": ["y.b@1"]}}}`)
+	y := parseT(t, `{"halyardManifest": 1, "vocabulary": "y", "requires": ["x"]}`)
+	yNoB := parseT(t, `{"halyardManifest": 1, "vocabulary": "y"}`)
 	cases := map[string][]*Manifest{
-		"type twice":       {parseT(t, demo), dupType},
 		"vocabulary twice": {parseT(t, demo), dupVocab},
-		"baseline type":    {baseClash},
+		"named halyard":    {baseClash},
+		"missing requires": {needs},
+		"requires cycle":   {needs, y},
+		"unresolved ref":   {needs, yNoB},
 		"nil":              {nil},
 		"invalid":          {{HalyardManifest: 2, Vocabulary: "x"}},
 	}
@@ -298,35 +307,55 @@ func TestCatalogRejects(t *testing.T) {
 }
 
 func TestCaps(t *testing.T) {
-	c, err := ParseCaps("card,depends@2")
+	c, err := ParseCaps("demo.card@1,demo.depends@2,nav@1,later@1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]bool{"card@1": true, "card": true, "depends@1": false, "depends@2": true, "entry": true, "related@1": true, "x@1": false} {
+	for name, want := range map[string]bool{"demo.card@1": true, "card@1": false, "demo.depends@1": false, "demo.depends@2": true, "nav@1": true, "later@1": false, "halyard.related@1": true} {
 		if c.Has(name) != want {
 			t.Errorf("Has(%s) = %v", name, !want)
 		}
 	}
-	if c.String() != "card@1,depends@2" {
+	if c.String() != "demo.card@1,demo.depends@2,nav@1" {
 		t.Fatalf("string: %s", c.String())
 	}
-	bad := []string{"Card", "a,,b", ",", "a@0", strings.Repeat("a,", 256) + "a", strings.Repeat("a", 4097)}
+	bad := []string{"card", "x.Card@1", "a.b@1,,a.c@1", ",", "a.b@0", strings.Repeat("a.b@1,", 256) + "a.b@1", "a.b@" + strings.Repeat("1", 4097)}
 	for _, s := range bad {
 		if _, err := ParseCaps(s); err != ErrBadCaps {
 			t.Errorf("ParseCaps(%.20q): %v", s, err)
 		}
 	}
-	if FormatCaps([]string{"b@1", "a", "b"}) != "a@1,b@1" {
+	if FormatCaps([]string{"b.b@1", "a.a@1", "b.b@1"}) != "a.a@1,b.b@1" {
 		t.Fatal("format caps")
 	}
-	if strings.Join(BaselineNames(), ",") != "entry@1,related@1,section@1" {
+	if strings.Join(BaselineNames(), ",") != "halyard.entry@1,halyard.related@1,halyard.section@1" {
 		t.Fatalf("baseline names: %v", BaselineNames())
+	}
+}
+
+func TestCatalogCrossVocabulary(t *testing.T) {
+	ui := parseT(t, `{"halyardManifest": 1, "vocabulary": "ui", "structs": {"span": {"members": {"start": {"type": "string", "role": "core"}}}},
+	  "blocks": {"card@1": {}}}`)
+	charts := parseT(t, `{"halyardManifest": 1, "vocabulary": "charts", "requires": ["ui"],
+	  "blocks": {"bar@1": {"props": {"s": {"type": "ui.span"}, "l": {"type": "list<ui.span>", "default": []}}}},
+	  "lenses": {"l@1": {"blocks": ["ui.card@1"]}},
+	  "decorations": {"d@1": {"appliesTo": ["other.x@1"]}}}`)
+	c, err := NewCatalog(charts, ui)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ms := c.Manifests(); ms[1].Vocabulary != "charts" || ms[2].Vocabulary != "ui" {
+		t.Fatal("catalog order")
+	}
+	r, _ := c.Decode(KindBlock, "charts.bar@1", map[string]any{"s": map[string]any{"start": "a"}, "l": []any{map[string]any{}}})
+	if !r.OK || len(r.Problems) != 1 || Object(r.Value["s"])["start"] != "a" {
+		t.Fatalf("decode: %+v", r)
 	}
 }
 
 func TestDecodeGoValues(t *testing.T) {
 	m := parseT(t, demo)
-	r, _ := m.Decode(KindBlock, "card@1", map[string]any{
+	r, _ := m.Decode(KindBlock, "demo.card@1", map[string]any{
 		"n":      int32(4),
 		"fields": []map[string]any{{"field": "f", "label": "F", "value": "v"}},
 		"span":   map[string]string{"start": "x"},
@@ -342,7 +371,7 @@ func TestDecodeGoValues(t *testing.T) {
 func TestDecodeIntegerRange(t *testing.T) {
 	m := parseT(t, demo)
 	for _, v := range []any{float64(1 << 54), 1.5, json.Number("9007199254740993")} {
-		r, _ := m.Decode(KindBlock, "card@1", map[string]any{"n": v})
+		r, _ := m.Decode(KindBlock, "demo.card@1", map[string]any{"n": v})
 		if len(r.Problems) != 1 || r.Problems[0].Code != "type" || r.Value["n"] != int64(0) {
 			t.Errorf("%v: %+v", v, r)
 		}
@@ -351,7 +380,7 @@ func TestDecodeIntegerRange(t *testing.T) {
 
 func TestDecorationApplies(t *testing.T) {
 	m := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
-	  "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["lane@1", "block"]}}}`)
+	  "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}}}`)
 	cat := MustCatalog(m)
 	cases := []struct {
 		name, decor string
@@ -359,14 +388,14 @@ func TestDecorationApplies(t *testing.T) {
 		typ         string
 		want        bool
 	}{
-		{"absent appliesTo: block", "all@1", KindBlock, "entry@1", true},
-		{"absent appliesTo: markup", "all", KindMarkup, "lane", true},
-		{"never a link", "all@1", KindLink, "related@1", false},
-		{"listed type", "lanes@1", KindMarkup, "lane", true},
-		{"other markup", "lanes@1", KindMarkup, "section@1", false},
-		{"category", "lanes@1", KindBlock, "anything@3", true},
-		{"not a decoration", "lane@1", KindMarkup, "lane@1", false},
-		{"unknown", "nope@1", KindBlock, "entry@1", false},
+		{"absent appliesTo: block", "d.all@1", KindBlock, "halyard.entry@1", true},
+		{"absent appliesTo: markup", "d.all@1", KindMarkup, "d.lane@1", true},
+		{"never a link", "d.all@1", KindLink, "halyard.related@1", false},
+		{"listed type", "d.lanes@1", KindMarkup, "d.lane@1", true},
+		{"other markup", "d.lanes@1", KindMarkup, "halyard.section@1", false},
+		{"category", "d.lanes@1", KindBlock, "x.anything@3", true},
+		{"not a decoration", "d.lane@1", KindMarkup, "d.lane@1", false},
+		{"unknown", "d.nope@1", KindBlock, "halyard.entry@1", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -375,7 +404,7 @@ func TestDecorationApplies(t *testing.T) {
 			}
 		})
 	}
-	bad := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["related@1"]}}}`)
+	bad := parseT(t, `{"halyardManifest": 1, "vocabulary": "d", "decorations": {"x@1": {"appliesTo": ["halyard.related@1"]}}}`)
 	if _, err := NewCatalog(bad); err == nil || !strings.Contains(err.Error(), "applies to link") {
 		t.Fatalf("want error, got %v", err)
 	}

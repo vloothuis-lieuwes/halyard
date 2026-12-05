@@ -96,7 +96,7 @@ func (r *Renderers) lensFor(p *halyard.Page) (string, lensReg, bool) {
 	if p.Lens == "" {
 		return "", lensReg{}, false
 	}
-	name := manifest.Canonical(p.Lens)
+	name := p.Lens
 	l, ok := r.lenses[name]
 	if !ok {
 		return "", lensReg{}, false

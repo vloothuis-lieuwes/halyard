@@ -6,7 +6,7 @@ defmodule Halyard.EditBoundTest do
   # n root blocks and an edit of k moves, each moving block i after block
   # i-1: every op walks the tree.
   defp bound_page(n, k) do
-    blocks = for i <- 0..(n - 1), do: %Block{id: "b#{i}", type: "entry@1"}
+    blocks = for i <- 0..(n - 1), do: %Block{id: "b#{i}", type: "halyard.entry@1"}
 
     ops =
       for i <- 0..(k - 1)//1 do

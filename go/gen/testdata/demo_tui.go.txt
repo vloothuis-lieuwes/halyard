@@ -16,12 +16,12 @@ func RegisterDemo(r *tui.Renderers) {
 	tui.Block(r, demo.TypeCardV1, demo.DecodeCardV1, viewDemoCardV1)
 	tui.Markup(r, demo.TypeLaneV1, viewDemoLaneV1)
 	tui.Link(r, demo.TypeDependsV1, viewDemoDependsV1)
-	// Not drawn by the terminal client: lens board@1
-	// Not drawn by the terminal client: decoration edge@1
-	// Not drawn by the terminal client: decoration glow@1
+	// Not drawn by the terminal client: lens demo.board@1
+	// Not drawn by the terminal client: decoration demo.edge@1
+	// Not drawn by the terminal client: decoration demo.glow@1
 }
 
-// viewDemoCardV1 draws block card@1. A card.
+// viewDemoCardV1 draws block demo.card@1. A card.
 func viewDemoCardV1(it tui.Item[demo.CardV1]) string {
 	return tui.Card(it.Block, it.Width, it.Selected,
 		tui.Prop("Count", it.Props.Count),
@@ -36,12 +36,12 @@ func viewDemoCardV1(it tui.Item[demo.CardV1]) string {
 	)
 }
 
-// viewDemoLaneV1 draws the header of markup lane@1. A lane.
+// viewDemoLaneV1 draws the header of markup demo.lane@1. A lane.
 func viewDemoLaneV1(it tui.MarkupItem) string {
 	return tui.Styles.Section.Render(it.Markup.Name())
 }
 
-// viewDemoDependsV1 draws link depends@1. Waits for.
+// viewDemoDependsV1 draws link demo.depends@1. Waits for.
 func viewDemoDependsV1(it tui.LinkItem) string {
 	return tui.Styles.Dim.Render(it.Link.Name()+": ") + it.From + " → " + it.To
 }

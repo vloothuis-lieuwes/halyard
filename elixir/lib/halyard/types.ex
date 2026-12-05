@@ -104,7 +104,7 @@ defmodule Halyard.Link do
   @spec name(t()) :: String.t()
   def name(%__MODULE__{label: "", kind: kind}) do
     case Halyard.TypeName.parse(kind) do
-      {:ok, {name, _major}} -> name
+      {:ok, {_vocab, name, _major}} -> name
       :error -> kind
     end
   end
@@ -186,7 +186,7 @@ defmodule Halyard.Action do
   @moduledoc """
   Something the user may do (spec 6.1). `kind` says what it does: a core
   kind (`"open"`, `"submit"`, `"dismiss"`) or a vocabulary kind, a type
-  name such as `"permission@1"` (spec 6.1.1). Members that do not belong
+  name such as `"demo.permission@1"` (spec 6.1.1). Members that do not belong
   to the kind are ignored.
 
   For readers of libraries v0.1, the encoder also writes `"submit": true`
@@ -246,7 +246,7 @@ defmodule Halyard.Action do
 
   @doc "Reports whether `kind` is a vocabulary kind: a value that contains `@` (spec 6.1.1)."
   @spec vocabulary_kind?(term()) :: boolean()
-  def vocabulary_kind?(kind), do: is_binary(kind) and String.contains?(kind, "@")
+  def vocabulary_kind?(kind), do: Halyard.TypeName.valid?(kind)
 
   @doc false
   def legacy_submit(%__MODULE__{kind: kind}), do: kind == "submit"

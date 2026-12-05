@@ -1,5 +1,4 @@
 import type { Catalog } from "./manifest.js";
-import { canonical } from "./typename.js";
 import type { Decoration } from "./types.js";
 
 /** A decoration a client draws: its canonical name and its decoded props, with defaults. */
@@ -25,7 +24,7 @@ export function decorFor(
   for (const d of decor ?? []) {
     if (!renders(d.name) || !catalog.decorationApplies(d.name, k, typ)) continue;
     const r = catalog.decode("decoration", d.name, d.props);
-    if (r?.ok) out.push({ name: canonical(d.name), props: r.value });
+    if (r?.ok) out.push({ name: d.name, props: r.value });
   }
   return out;
 }

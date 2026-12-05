@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
+import { capsHash, type Outcome, type Page, type Shell, type Submit } from "@sourcehaven/halyard";
 import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
@@ -14,9 +14,9 @@ const panes = {
   regions: { "sidebar@1": { props: {} }, "inspector@1": { props: {} }, "dock@1": { props: {} } },
 };
 
-/** Renderers that draw sidebar@1 (leading, reset) and inspector@1 (trailing, push), but not dock@1. */
+/** Renderers that draw panes.sidebar@1 (leading, reset) and inspector@1 (trailing, push), but not dock@1. */
 const regionRenderers = (): Renderers =>
-  new Renderers().vocabulary(panes).region("sidebar@1", { placement: "leading", rule: "reset" }).region("inspector@1", { placement: "trailing", rule: "push" });
+  new Renderers().vocabulary(panes).region("panes.sidebar@1", { placement: "leading", rule: "reset" }).region("panes.inspector@1", { placement: "trailing", rule: "push" });
 
 const page = (path: string, extra: Partial<Page> = {}): Page => ({ halyard: "2.1", path, title: path, position: "1", blocks: [], ...extra });
 
@@ -26,12 +26,21 @@ class FakeServer {
   fetched: string[] = [];
   streams = 0;
   urls: string[] = [];
+  /** When set, the server knows only the caps token "s:1" and answers 409 caps-unknown to others. */
+  strictCaps = false;
+  postedCaps: string[][] = [];
   answer: (s: Submit) => Promise<Outcome> = async () => ({ outcome: "stored" });
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const u = new URL(String(input));
     this.urls.push(String(input));
     const json = (v: unknown, status = 200): Response => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
+    if (u.pathname === "/h/caps") {
+      this.postedCaps.push((JSON.parse(String(init?.body)) as { caps: string[] }).caps);
+      return json({ caps: "s:1" });
+    }
+    const caps = u.searchParams.get("caps");
+    if (this.strictCaps && caps && caps !== "s:1") return json({ code: "caps-unknown" }, 409);
     switch (u.pathname) {
       case "/h/shell":
         return json(shell);
@@ -91,8 +100,8 @@ describe("<halyard-app> shell", () => {
     server = new FakeServer();
     server.pages["/list"] = page("/list", {
       blocks: [
-        { id: "a", type: "entry@1", label: "A", class: "c" },
-        { id: "b", type: "entry@1", label: "B", class: "c" },
+        { id: "a", type: "halyard.entry@1", label: "A", class: "c" },
+        { id: "b", type: "halyard.entry@1", label: "B", class: "c" },
       ],
       actions: [
         { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
@@ -150,24 +159,30 @@ describe("<halyard-app> shell", () => {
 
   it("sends cookies only through the app's fetch, and claims registered region types, many and upload", async () => {
     const seen: RequestInit[] = [];
+    server.strictCaps = true;
     await mount((a) => {
       a.renderers = regionRenderers();
       a.fetch = (async (i: RequestInfo | URL, init?: RequestInit) => (seen.push(init ?? {}), server.fetch(i, init))) as typeof fetch;
     });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((i) => i.redirect === "error" && i.credentials === undefined)).toBe(true);
+    const firstCaps = new URL(server.urls[0]!).searchParams.get("caps")!;
+    expect(firstCaps).toMatch(/^h:[A-Za-z0-9_-]{22}$/);
+    expect(server.postedCaps).toHaveLength(1);
+    const caps = server.postedCaps[0]!;
+    expect(firstCaps).toBe(capsHash(caps));
     const pageURL = new URL(server.urls.find((u) => u.includes("/h/page"))!);
-    const caps = pageURL.searchParams.get("caps")?.split(",");
-    expect(caps).toEqual(expect.arrayContaining(["sidebar@1", "inspector@1", "many@1", "upload@1", "nav@1", "edit@1"]));
-    expect(caps).not.toContain("dock@1");
-    expect(caps).not.toContain("side@1");
+    expect(pageURL.searchParams.get("caps")).toBe("s:1");
+    expect(caps).toEqual(expect.arrayContaining(["panes.sidebar@1", "panes.inspector@1", "many@1", "upload@1", "nav@1", "edit@1"]));
+    expect(caps).not.toContain("panes.dock@1");
+    expect(caps).not.toContain("panes.side@1");
   });
 
   it("shows a leading region, whose navigation starts a new stack and whose submits send no stack", async () => {
-    server.pages["/list"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
-    server.pages["/item/a"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/item/a"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
     server.pages["/menu"] = page("/menu", {
-      blocks: [{ id: "go", type: "entry@1", label: "Go other", class: "m" }],
+      blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other", class: "m" }],
       actions: [
         { id: "nav", kind: "open", label: "Go", scope: { level: "block" }, to: "/other" },
         { id: "ping", kind: "submit", label: "Ping", scope: { level: "block" }, to: "/other" },
@@ -195,8 +210,8 @@ describe("<halyard-app> shell", () => {
   });
 
   it("shows an empty region frame, not the flat nav, while the region page loads", async () => {
-    server.pages["/list"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
-    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "entry@1", label: "Go other" }] });
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const inner = server.fetch;
@@ -213,8 +228,8 @@ describe("<halyard-app> shell", () => {
   });
 
   it("keeps the region page through a hidden tab, and opens each stream once on show", async () => {
-    server.pages["/list"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
-    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "entry@1", label: "Go other" }] });
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
     await mount((a) => (a.renderers = regionRenderers()));
     const streams = (): number => server.urls.filter((u) => u.includes("/h/stream")).length;
     expect(streams()).toBe(2);
@@ -234,8 +249,8 @@ describe("<halyard-app> shell", () => {
   });
 
   it("keeps the last region page on view through a restart until the new one arrives", async () => {
-    server.pages["/list"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
-    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "entry@1", label: "Go other" }] });
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
     await mount((a) => (a.renderers = regionRenderers()));
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -254,8 +269,8 @@ describe("<halyard-app> shell", () => {
 
   it("opens an action's page in a trailing region, and closes it", async () => {
     server.pages["/list"]!.regions = [
-      { id: "detail", type: "inspector@1" },
-      { id: "dock", type: "dock@1", path: "/other" },
+      { id: "detail", type: "panes.inspector@1" },
+      { id: "dock", type: "panes.dock@1", path: "/other" },
     ];
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -373,7 +388,7 @@ describe("<halyard-app> shell", () => {
   });
 
   it("offers the blocks of a relation source and sends the chosen id", async () => {
-    server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "entry@1", label: "Ann" }] });
+    server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "halyard.entry@1", label: "Ann" }] });
     server.pages["/list"]!.actions!.push({
       id: "assign",
       label: "Assign",
@@ -475,29 +490,29 @@ describe("<halyard-app> shell", () => {
   });
 
   it("draws a page of a newer major version as its outline", async () => {
-    server.pages["/list"] = page("/list", { halyard: "3.0", blocks: [{ id: "x", type: "entry@1", label: "Plain" }] });
+    server.pages["/list"] = page("/list", { halyard: "3.0", blocks: [{ id: "x", type: "halyard.entry@1", label: "Plain" }] });
     await mount();
     expect(app.querySelector(".hy-outline")?.textContent).toContain("Plain");
   });
 
   it("falls back to the list when a lens's shape check fails, and lets a lens claim actions", async () => {
     const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
-    r.lens("deck@1", (p) => ({ value: p, problems: [], ok: true }), () => "DECK", {
+    r.lens("v.deck@1", (p) => ({ value: p, problems: [], ok: true }), () => "DECK", {
       check: (p) => p.blocks.length > 0,
       claims: () => new Set(["find"]),
     });
-    server.pages["/list"]!.lens = "deck@1";
+    server.pages["/list"]!.lens = "v.deck@1";
     await mount((a) => (a.renderers = r));
     expect(app.querySelector(".hy-page")?.textContent).toContain("DECK");
     expect(app.querySelector(".hy-filters")).toBeNull();
-    server.pages["/other"]!.lens = "deck@1";
+    server.pages["/other"]!.lens = "v.deck@1";
     [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
     await settle(app);
     expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
   });
 
   it("shows the forms of region page actions, and asks before closing one with unsaved edits", async () => {
-    server.pages["/list"]!.regions = [{ id: "detail", type: "inspector@1" }];
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
     server.pages["/item/a"] = page("/item/a", {
       title: "Item A",
@@ -646,10 +661,10 @@ describe("<halyard-app> shell", () => {
     }
     if (!customElements.get("keep-state")) customElements.define("keep-state", Keep);
     const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
-    r.lens("deck@1", (p) => ({ value: p, problems: [], ok: true }), () => html`<keep-state></keep-state>`);
-    server.pages["/list"]!.lens = "deck@1";
-    server.pages["/item/a"]!.lens = "deck@1";
-    server.pages["/item/a"]!.blocks = [{ id: "z", type: "entry@1", label: "Z" }];
+    r.lens("v.deck@1", (p) => ({ value: p, problems: [], ok: true }), () => html`<keep-state></keep-state>`);
+    server.pages["/list"]!.lens = "v.deck@1";
+    server.pages["/item/a"]!.lens = "v.deck@1";
+    server.pages["/item/a"]!.blocks = [{ id: "z", type: "halyard.entry@1", label: "Z" }];
     await mount((a) => {
       a.renderers = r;
       a.routing = "memory";

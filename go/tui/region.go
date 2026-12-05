@@ -6,7 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 // focusNav is the focus value of the shell nav. It is not a region id.
@@ -118,7 +117,7 @@ func (m *model) syncRegions() {
 	}
 	var after []halyard.Region
 	for _, e := range halyard.RegionsOf(top.snap.Page, m.shell) {
-		if _, ok := m.r.regions[manifest.Canonical(e.Type)]; !ok {
+		if _, ok := m.r.regions[e.Type]; !ok {
 			m.r.log.Warn("unsupported region", "type", Line(e.Type))
 			continue
 		}
@@ -137,7 +136,7 @@ func (m *model) syncRegions() {
 			next = append(next, rg)
 			continue
 		}
-		reg := m.r.regions[manifest.Canonical(e.Type)]
+		reg := m.r.regions[e.Type]
 		rg := &region{entry: e, place: reg.place, rule: reg.rule, paths: kept[e.ID]}
 		next = append(next, rg)
 		m.regions = append(m.regions, rg) // so show sees it while focus is fixed

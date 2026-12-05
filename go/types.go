@@ -252,6 +252,9 @@ const (
 	CodeUnknownAction = "unknown_action"
 	CodeConflict      = "conflict"
 	CodeUnavailable   = "unavailable"
+	// CodeCapsUnknown answers a caps token the server does not know (spec
+	// 18.2.2). The client posts its caps and retries.
+	CodeCapsUnknown = "caps-unknown"
 )
 
 // Submit is a request to perform an action.

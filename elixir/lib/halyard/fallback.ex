@@ -48,21 +48,21 @@ defmodule Halyard.Fallback do
   alias Halyard.Fallback.{Item, Problem}
   alias Halyard.Manifest.Fallback, as: Entry
 
-  @last_resort %{block: "entry@1", markup: "section@1", link: "related@1"}
+  @last_resort %{block: "halyard.entry@1", markup: "halyard.section@1", link: "halyard.related@1"}
   @placeholder ~r/\{([^{}]*)\}/
 
   @type code :: {String.t(), String.t(), (term(), Item.t() -> {:ok, String.t(), map()} | term())}
 
   @doc """
   Checks that each code fallback is a declared step of the catalog, with
-  type names in canonical form and a function of two arguments.
+  full type names and a function of two arguments.
   """
   @spec check(Catalog.t(), [code()]) :: :ok | {:error, String.t()}
   def check(%Catalog{} = cat, code) do
     Enum.find_value(code, :ok, fn
       {from, to, fun} = c when is_binary(from) and is_binary(to) ->
         with true <- is_function(fun, 2),
-             true <- from == TypeName.canonical(from) and to == TypeName.canonical(to),
+             true <- TypeName.valid?(from) and TypeName.valid?(to),
              {:ok, kind, _} <- Catalog.lookup(cat, from),
              true <- Catalog.declares?(cat, kind, from, to) do
           nil
@@ -233,7 +233,7 @@ defmodule Halyard.Fallback do
   # The label an item of `kind` and type `typ` shows when its label is
   # absent (core 3, 4, 5).
   defp default_label(:link, _id, typ),
-    do: typ |> TypeName.canonical() |> String.split("@", parts: 2) |> hd()
+    do: TypeName.name_part(typ)
 
   defp default_label(_kind, id, _typ), do: id
 
@@ -248,7 +248,7 @@ defmodule Halyard.Fallback do
         if it.label in [nil, ""], do: default_label(it.kind, it.id, it.typ), else: it.label
 
       routes = Map.get_lazy(o.routes, it.typ, fn -> Catalog.candidates(o.cat, it.typ, o.caps) end)
-      last = {:no_route, TypeName.canonical(it.typ), ""}
+      last = {:no_route, it.typ, ""}
       try_routes(o, it, effective, routes, Catalog.max_applications(), last)
     end
   end
@@ -377,8 +377,7 @@ defmodule Halyard.Fallback do
   defp match_kept(items, sel, member) do
     case Map.fetch(sel, member) do
       {:ok, x} when is_binary(x) ->
-        x = TypeName.canonical(x)
-        before = for it <- items, TypeName.canonical(it.typ) == x, do: it
+        before = for it <- items, it.typ == x, do: it
         ids = MapSet.new(before, & &1.id)
         types = before |> Enum.map(&final/1) |> Enum.uniq()
 
@@ -401,7 +400,7 @@ defmodule Halyard.Fallback do
   end
 
   defp final(%{rewritten: true, new_typ: t}), do: t
-  defp final(it), do: TypeName.canonical(it.typ)
+  defp final(it), do: it.typ
 
   # The prop names read by {props.<name>} placeholders whose value changed
   # on some rewritten block or markup entry.

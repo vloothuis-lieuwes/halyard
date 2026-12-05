@@ -22,7 +22,7 @@ func DecorFor(cat *manifest.Catalog, caps manifest.Caps, k manifest.Kind, typ st
 		}
 		r, _ := cat.Decode(manifest.KindDecoration, d.Name, map[string]any(d.Props))
 		if r.OK {
-			out = append(out, Decorated{Name: manifest.Canonical(d.Name), Props: r.Value})
+			out = append(out, Decorated{Name: d.Name, Props: r.Value})
 		}
 	}
 	return out

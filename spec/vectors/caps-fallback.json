@@ -13,19 +13,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -116,7 +116,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
@@ -186,19 +186,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -280,7 +280,7 @@
           }
         ]
       },
-      "caps": "pane@1",
+      "caps": "x.pane@1",
       "expect": {
         "halyard": "2.0",
         "path": "/list",
@@ -289,14 +289,14 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           }
         ],
@@ -365,19 +365,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -459,7 +459,7 @@
           }
         ]
       },
-      "caps": "pane@1,pane@2",
+      "caps": "x.pane@1,x.pane@2",
       "expect": {
         "halyard": "2.0",
         "path": "/list",
@@ -468,19 +468,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -551,19 +551,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -654,7 +654,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
@@ -725,19 +725,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -828,7 +828,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
@@ -919,19 +919,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -1022,7 +1022,7 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
@@ -1093,19 +1093,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -1187,7 +1187,7 @@
           }
         ]
       },
-      "caps": "many@1,nav@1,pane@1,pane@2,upload@1",
+      "caps": "many@1,nav@1,x.pane@1,x.pane@2,upload@1",
       "expect": {
         "halyard": "2.0",
         "path": "/list",
@@ -1196,19 +1196,19 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Alpha"
           }
         ],
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -1307,12 +1307,12 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -1348,19 +1348,19 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
           }
         ]
       },
-      "caps": "pane@1",
+      "caps": "x.pane@1",
       "expect": {
         "halyard": "2.1",
         "title": "App",
@@ -1374,7 +1374,7 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           }
         ]
@@ -1396,19 +1396,19 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
           }
         ]
       },
-      "caps": "pane@1,pane@2",
+      "caps": "x.pane@1,x.pane@2",
       "expect": {
         "halyard": "2.1",
         "title": "App",
@@ -1422,12 +1422,12 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }
@@ -1451,12 +1451,12 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/x/_side"
           },
           {
             "id": "detail",
-            "type": "pane@2",
+            "type": "x.pane@2",
             "props": {
               "title": "D"
             }

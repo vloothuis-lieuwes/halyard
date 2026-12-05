@@ -52,7 +52,7 @@ defmodule Halyard.VocabularyTest do
     assert compile(dir, use_manifest("VocabT.Ok")) == :ok
     # Through variables, because the modules do not exist when this file compiles.
     {root, card} = {Module.concat(VocabT, Ok), Module.concat(VocabT, "Ok.CardV1")}
-    assert root.names() == ["card@1"]
+    assert root.names() == ["v.card@1"]
 
     assert {:error, %{owner: ""}, [%{path: "/owner", code: "missing"}]} =
              card.decode(%{})
@@ -71,7 +71,9 @@ defmodule Halyard.VocabularyTest do
             Halyard.Vocabulary.exported(name)
 
           "type" ->
-            {:ok, {n, major}} = Halyard.TypeName.parse(name)
+            # Keys are short (card@1); a full name works the same.
+            full = if Halyard.TypeName.short?(name), do: "v." <> name, else: name
+            {:ok, {_v, n, major}} = Halyard.TypeName.parse(full)
             Halyard.Vocabulary.exported(n) <> "V#{major}"
         end
 
@@ -256,7 +258,7 @@ defmodule Halyard.VocabularyTest do
                1. struct a-b and struct ab: both map to module VocabT.Clash.AB and VocabT.Clash.Ab.
                   Module names that differ only in case collide on file systems that ignore case, such as on macOS. Rename one of them.
 
-               2. struct x-v1 and block x@1: both map to module VocabT.Clash.XV1.
+               2. struct x-v1 and block v.x@1: both map to module VocabT.Clash.XV1.
                   Rename one of them.\
              """
     end
@@ -267,7 +269,7 @@ defmodule Halyard.VocabularyTest do
       assert compile(dir, use_manifest("VocabT.Taken")) == """
              invalid Halyard manifest #{shown(dir)} (1 problem)
 
-               1. block card@1: module VocabT.Taken.CardV1 already exists in /elsewhere/taken.ex.
+               1. block v.card@1: module VocabT.Taken.CardV1 already exists in /elsewhere/taken.ex.
                   The vocabulary would replace it. Give the vocabulary its own namespace, such as VocabT.Taken.Vocab.\
              """
     end

@@ -355,7 +355,7 @@ defmodule Halyard.Vocabulary do
     types =
       for {kind, name} <- Manifest.names(m) do
         {:ok, t} = Manifest.type(m, kind, name)
-        {:ok, {n, major}} = Halyard.TypeName.parse(name)
+        {:ok, {_v, n, major}} = Halyard.TypeName.parse(name)
         mod = "Elixir.#{inspect(root)}.#{exported(n)}V#{major}"
         %{kind: kind, name: name, module: mod, members: t.props, doc: t.doc}
       end
@@ -547,13 +547,19 @@ defmodule Halyard.Vocabulary do
     {:ok, {list, base}} = MemberType.parse(mem.type)
 
     {spec, zero, read, conv} =
-      if MemberType.struct?(base) do
-        mod = struct_module(m, root, base)
-
-        {quote(do: unquote(mod).t()), nil, {mod, :from_value}, {mod, :encode}}
+      if MemberType.struct?(base) and foreign?(m, base) do
+        # A struct of a required vocabulary: the module of that vocabulary
+        # is not known here, so the member is a decoded map.
+        {quote(do: map()), nil, {@values, :object}, nil}
       else
-        {spec, zero, fun} = scalar(base)
-        {spec, zero, {@values, fun}, nil}
+        if MemberType.struct?(base) do
+          mod = struct_module(m, root, base)
+
+          {quote(do: unquote(mod).t()), nil, {mod, :from_value}, {mod, :encode}}
+        else
+          {spec, zero, fun} = scalar(base)
+          {spec, zero, {@values, fun}, nil}
+        end
       end
 
     x = %{name: name, atom: String.to_atom(name), mem: mem, optional: false}
@@ -580,6 +586,13 @@ defmodule Halyard.Vocabulary do
   defp scalar("integer"), do: {quote(do: integer()), 0, :int}
   defp scalar("number"), do: {quote(do: number()), 0.0, :number}
   defp scalar("boolean"), do: {quote(do: boolean()), false, :bool}
+
+  defp foreign?(m, base) do
+    case String.split(base, ".", parts: 2) do
+      [v, _] -> v not in ["halyard", m.vocabulary]
+      _ -> false
+    end
+  end
 
   defp struct_module(m, root, base) do
     {:ok, _, qualified} = Manifest.struct_def(m, base)

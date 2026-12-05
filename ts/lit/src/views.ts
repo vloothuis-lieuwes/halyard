@@ -1,4 +1,4 @@
-import { canonical, FIELD_LIST, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { FIELD_LIST, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -168,7 +168,7 @@ export function notices(problems: Problem[], refused: boolean): View {
 export function unsupported(label: string, type: string): TemplateResult {
   return html`<div class="hy-unsupported">
     <div class="hy-label">${t(label)}</div>
-    <div class="hy-caption">Unsupported: ${t(canonical(type))}</div>
+    <div class="hy-caption">Unsupported: ${t(type)}</div>
   </div>`;
 }
 
@@ -221,7 +221,7 @@ export function fieldLine(ctx: PageContext, id: string, f: baseline.Field): Temp
 
 function drawBlock(ctx: PageContext, b: Block): View {
   const r = ctx.renderers;
-  const name = canonical(b.type);
+  const name = b.type;
   const draw = r.draws("block", name) ? r.views.block.get(name) : undefined;
   let v: View | null = null;
   if (draw) {
@@ -331,7 +331,7 @@ function dropHandlers(ctx: PageContext, id: string): { over: (e: DragEvent) => v
 /** The header of a markup entry: the registered view, or its label, with its actions. */
 function markupHeader(ctx: PageContext, m: Markup, level: number): TemplateResult {
   const r = ctx.renderers;
-  const name = canonical(m.kind);
+  const name = m.kind;
   let v: View | null = null;
   if (r.draws("markup", name)) {
     try {
@@ -409,7 +409,7 @@ function links(ctx: PageContext, page: Page): View {
       ${list.map((l) => {
         const from = names.get(l.from)!;
         const to = names.get(l.to)!;
-        const name = canonical(l.kind);
+        const name = l.kind;
         const custom = r.draws("link", name) ? r.views.link.get(name) : undefined;
         let v: View | null = null;
         if (custom) {
@@ -513,7 +513,7 @@ export function pageBody(ctx: PageContext): View {
 /** The page actions a registered lens draws itself, so the header and filter bar leave them out. */
 export function claimedBy(ctx: PageContext, page: Page): ReadonlySet<string> {
   if (!page.lens) return new Set();
-  const name = canonical(page.lens);
+  const name = page.lens;
   return ctx.renderers.draws("lens", name) ? (ctx.renderers.claims.get(name)?.(page) ?? new Set()) : new Set();
 }
 
@@ -528,7 +528,7 @@ export function headerActions(ctx: PageContext): import("@sourcehaven/halyard").
 
 function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyard").Resolver): View {
   if (page.lens) {
-    const name = canonical(page.lens);
+    const name = page.lens;
     const lens = ctx.renderers.draws("lens", name) ? ctx.renderers.views.lens.get(name) : undefined;
     if (lens) {
       try {

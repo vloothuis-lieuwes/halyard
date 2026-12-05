@@ -109,10 +109,10 @@ export const manifest: Manifest = {
         }
       },
       "blocks": [
-        "card@1"
+        "demo.card@1"
       ],
       "markup": [
-        "lane@1"
+        "demo.lane@1"
       ]
     }
   },
@@ -128,7 +128,7 @@ export const manifest: Manifest = {
       },
       "appliesTo": [
         "block",
-        "lane@1"
+        "demo.lane@1"
       ]
     },
     "glow@1": {
@@ -149,10 +149,10 @@ export const manifest: Manifest = {
 };
 
 /** Every type name of vocabulary demo, for caps. */
-export const names = ["card@1", "lane@1", "depends@1", "board@1", "edge@1", "glow@1"] as const;
+export const names = ["demo.card@1", "demo.lane@1", "demo.depends@1", "demo.board@1", "demo.edge@1", "demo.glow@1"] as const;
 
 /** The decoration names of vocabulary demo. A client may always ignore a decoration. */
-export const decorations = ["edge@1", "glow@1"] as const;
+export const decorations = ["demo.edge@1", "demo.glow@1"] as const;
 
 /** Struct span. A time span. */
 export interface Span {

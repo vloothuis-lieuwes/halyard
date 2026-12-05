@@ -17,10 +17,10 @@ func TestCheckPage(t *testing.T) {
 	  "actions": {"permission@1": {"doc": "Asks for a permission.", "props": {"permission": {"type": "string", "role": "core"}}}},
 	  "regions": {"pane@1": {"doc": "A pane.", "props": {"label": {"type": "string", "default": ""}}}}}`))
 	cat := manifest.MustCatalog(m)
-	full, _ := manifest.NewCaps("card@1", "board@1", "glow@1", "edge@1", "permission@1", "pane@1")
-	noGlow, _ := manifest.NewCaps("card@1")
+	full, _ := manifest.NewCaps("d.card@1", "d.board@1", "d.glow@1", "d.edge@1", "d.permission@1", "d.pane@1")
+	noGlow, _ := manifest.NewCaps("d.card@1")
 	decorated := func(ds ...halyard.Decoration) halyard.Block {
-		return halyard.Block{ID: "a", Type: "entry@1", Decor: ds}
+		return halyard.Block{ID: "a", Type: "halyard.entry@1", Decor: ds}
 	}
 	page := func(b halyard.Block) *halyard.Page {
 		return &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{b}}
@@ -34,23 +34,23 @@ func TestCheckPage(t *testing.T) {
 		page *halyard.Page
 		want string
 	}{
-		{"good", full, page(halyard.Block{ID: "a", Type: "card", Props: halyard.Props{"owner": "x"}}), ""},
-		{"baseline without caps", manifest.Caps{}, page(halyard.Block{ID: "a", Type: "entry@1"}), ""},
-		{"not in caps", manifest.Caps{}, page(halyard.Block{ID: "a", Type: "card@1", Props: halyard.Props{"owner": "x"}}), "not in the caps"},
-		{"not in catalog", full, page(halyard.Block{ID: "a", Type: "nope@1"}), "not in the catalog"},
-		{"wrong kind", full, page(halyard.Block{ID: "a", Type: "related@1"}), "not in the catalog"},
-		{"undeclared", full, page(halyard.Block{ID: "a", Type: "card@1", Props: halyard.Props{"owner": "x", "y": 1}}), `prop "y" is not declared`},
-		{"bad prop", full, page(halyard.Block{ID: "a", Type: "card@1"}), "prop /owner: missing"},
+		{"good", full, page(halyard.Block{ID: "a", Type: "d.card@1", Props: halyard.Props{"owner": "x"}}), ""},
+		{"baseline without caps", manifest.Caps{}, page(halyard.Block{ID: "a", Type: "halyard.entry@1"}), ""},
+		{"not in caps", manifest.Caps{}, page(halyard.Block{ID: "a", Type: "d.card@1", Props: halyard.Props{"owner": "x"}}), "not in the caps"},
+		{"not in catalog", full, page(halyard.Block{ID: "a", Type: "d.nope@1"}), "not in the catalog"},
+		{"wrong kind", full, page(halyard.Block{ID: "a", Type: "halyard.related@1"}), "not in the catalog"},
+		{"undeclared", full, page(halyard.Block{ID: "a", Type: "d.card@1", Props: halyard.Props{"owner": "x", "y": 1}}), `prop "y" is not declared`},
+		{"bad prop", full, page(halyard.Block{ID: "a", Type: "d.card@1"}), "prop /owner: missing"},
 		{"props without lens", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Props: halyard.Props{"n": 1}}, "without a lens"},
-		{"decoration", full, page(decorated(halyard.Decoration{Name: "glow@1", Props: halyard.Props{"tone": "b"}})), ""},
-		{"decoration outside caps", noGlow, page(decorated(halyard.Decoration{Name: "glow@1"})), `decoration "glow@1" is not in the caps`},
-		{"decoration not in catalog", full, page(decorated(halyard.Decoration{Name: "nope@1"})), `decoration "nope@1" is not in the catalog`},
-		{"decoration outside appliesTo", full, page(decorated(halyard.Decoration{Name: "edge@1"})), `does not apply to block "entry@1"`},
-		{"decoration bad props", full, page(decorated(halyard.Decoration{Name: "glow", Props: halyard.Props{"tone": "c"}})), "decor 0: prop /tone: value"},
-		{"decoration undeclared prop", full, page(decorated(halyard.Decoration{Name: "glow", Props: halyard.Props{"x": 1}})), `prop "x" is not declared`},
-		{"markup decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{{ID: "a", Type: "entry@1"}},
-			Markup: []halyard.Markup{{ID: "s", Kind: "section@1", Start: "a", End: "a", Decor: []halyard.Decoration{{Name: "edge@1"}}}}}, ""},
-		{"lens props", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Lens: "board@1", Props: halyard.Props{"n": "x"}}, "prop /n: type"},
+		{"decoration", full, page(decorated(halyard.Decoration{Name: "d.glow@1", Props: halyard.Props{"tone": "b"}})), ""},
+		{"decoration outside caps", noGlow, page(decorated(halyard.Decoration{Name: "d.glow@1"})), `decoration "d.glow@1" is not in the caps`},
+		{"decoration not in catalog", full, page(decorated(halyard.Decoration{Name: "d.nope@1"})), `decoration "d.nope@1" is not in the catalog`},
+		{"decoration outside appliesTo", full, page(decorated(halyard.Decoration{Name: "d.edge@1"})), `does not apply to block "halyard.entry@1"`},
+		{"decoration bad props", full, page(decorated(halyard.Decoration{Name: "d.glow@1", Props: halyard.Props{"tone": "c"}})), "decor 0: prop /tone: value"},
+		{"decoration undeclared prop", full, page(decorated(halyard.Decoration{Name: "d.glow@1", Props: halyard.Props{"x": 1}})), `prop "x" is not declared`},
+		{"markup decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{{ID: "a", Type: "halyard.entry@1"}},
+			Markup: []halyard.Markup{{ID: "s", Kind: "halyard.section@1", Start: "a", End: "a", Decor: []halyard.Decoration{{Name: "d.edge@1"}}}}}, ""},
+		{"lens props", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Lens: "d.board@1", Props: halyard.Props{"n": "x"}}, "prop /n: type"},
 		{"query form", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s?view=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), ""},
 		{"query form reuses a key", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "page"}, To: "/s?q=all", Form: []halyard.Input{{Name: "q", Type: "text"}}}), `input "q" is already a query key`},
 		{"query form on a gesture", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}, To: "/s", Form: []halyard.Input{{Name: "q", Type: "text"}}}), "query form on a gesture"},
@@ -70,18 +70,18 @@ func TestCheckPage(t *testing.T) {
 		{"until on open", full, acting(halyard.Action{ID: "s", Kind: halyard.KindOpen, To: "/x", Until: "/y", Scope: halyard.Scope{Level: "page"}}), `until does not belong`},
 		{"dismiss", full, acting(halyard.Action{ID: "s", Kind: halyard.KindDismiss, Until: "/y", To: "/x", Intent: "task", Scope: halyard.Scope{Level: "page"}}), ""},
 		{"dismiss on a gesture", full, acting(halyard.Action{ID: "s", Kind: halyard.KindDismiss, Scope: halyard.Scope{Level: "gesture", Gesture: "drop"}}), `a gesture of kind "dismiss"`},
-		{"vocabulary kind", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), ""},
-		{"vocabulary kind outside caps", noGlow, acting(halyard.Action{ID: "s", Kind: "permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `action "permission@1" is not in the caps`},
-		{"vocabulary kind bad props", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Scope: halyard.Scope{Level: "page"}}), "prop /permission: missing"},
-		{"vocabulary kind not in catalog", full, acting(halyard.Action{ID: "s", Kind: "share@1", Scope: halyard.Scope{Level: "page"}}), `action "share@1" is not in the catalog`},
-		{"vocabulary kind with key", full, acting(halyard.Action{ID: "s", Kind: "permission@1", Key: "Enter", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), "key does not apply"},
-		{"vocabulary kind with to", full, acting(halyard.Action{ID: "s", Kind: "permission@1", To: "/x", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `to does not belong to kind "permission@1"`},
-		{"good regions", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "/_side", Props: halyard.Props{"label": "Nav"}}, {ID: "detail", Type: "pane@1"}}}, ""},
-		{"region with a bad path", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "pane@1", Path: "//x"}}}, "a path breaks"},
-		{"region with a bad id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "Nav", Type: "pane@1"}}}, "an id breaks"},
-		{"repeated region id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1"}, {ID: "a", Type: "pane@1"}}}, "an id is repeated"},
-		{"region outside caps", noGlow, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1"}}}, `region "pane@1" is not in the caps`},
-		{"region bad prop", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "pane@1", Props: halyard.Props{"label": 3}}}}, "prop /label"},
+		{"vocabulary kind", full, acting(halyard.Action{ID: "s", Kind: "d.permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), ""},
+		{"vocabulary kind outside caps", noGlow, acting(halyard.Action{ID: "s", Kind: "d.permission@1", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `action "d.permission@1" is not in the caps`},
+		{"vocabulary kind bad props", full, acting(halyard.Action{ID: "s", Kind: "d.permission@1", Scope: halyard.Scope{Level: "page"}}), "prop /permission: missing"},
+		{"vocabulary kind not in catalog", full, acting(halyard.Action{ID: "s", Kind: "d.share@1", Scope: halyard.Scope{Level: "page"}}), `action "d.share@1" is not in the catalog`},
+		{"vocabulary kind with key", full, acting(halyard.Action{ID: "s", Kind: "d.permission@1", Key: "Enter", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), "key does not apply"},
+		{"vocabulary kind with to", full, acting(halyard.Action{ID: "s", Kind: "d.permission@1", To: "/x", Props: halyard.Props{"permission": "camera"}, Scope: halyard.Scope{Level: "page"}}), `to does not belong to kind "d.permission@1"`},
+		{"good regions", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "d.pane@1", Path: "/_side", Props: halyard.Props{"label": "Nav"}}, {ID: "detail", Type: "d.pane@1"}}}, ""},
+		{"region with a bad path", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "nav", Type: "d.pane@1", Path: "//x"}}}, "a path breaks"},
+		{"region with a bad id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "Nav", Type: "d.pane@1"}}}, "an id breaks"},
+		{"repeated region id", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "d.pane@1"}, {ID: "a", Type: "d.pane@1"}}}, "an id is repeated"},
+		{"region outside caps", noGlow, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "d.pane@1"}}}, `region "d.pane@1" is not in the caps`},
+		{"region bad prop", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "d.pane@1", Props: halyard.Props{"label": 3}}}}, "prop /label"},
 		{"region on a submit", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Region: "r", Scope: halyard.Scope{Level: "page"}}), `region does not belong to kind "submit"`},
 		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Many: true}), "not a block-level submit"},
 		{"relation", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Form: []halyard.Input{{Name: "p", Type: "relation", Source: "/people?team=1"}}}), ""},
@@ -102,7 +102,7 @@ func TestCheckPage(t *testing.T) {
 
 func TestCheckFrame(t *testing.T) {
 	cat := manifest.BaselineCatalog()
-	f := &halyard.Frame{Patch: &halyard.Patch{Blocks: []halyard.Block{{ID: "a", Type: "card@1"}}}}
+	f := &halyard.Frame{Patch: &halyard.Patch{Blocks: []halyard.Block{{ID: "a", Type: "d.card@1"}}}}
 	if got := CheckFrame(cat, manifest.Caps{}, f); len(got) != 1 {
 		t.Fatalf("patch: %v", got)
 	}
@@ -117,7 +117,7 @@ func TestCheckResolvesOnlySubmits(t *testing.T) {
 		{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Scope: page},
 		{ID: "go", Kind: halyard.KindOpen, Label: "Go", Scope: page, To: "/go"},
 		{ID: "done", Kind: halyard.KindDismiss, Label: "Done", Scope: page},
-		{ID: "notify", Kind: "permission@1", Label: "Notify", Scope: page},
+		{ID: "notify", Kind: "d.permission@1", Label: "Notify", Scope: page},
 		{ID: "legacy", Label: "Legacy", Scope: page},
 	}}
 	if a, prob := Check(p, &halyard.Submit{Path: "/p", Action: "save"}); prob != nil || a.ID != "save" {

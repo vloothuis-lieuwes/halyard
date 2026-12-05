@@ -83,7 +83,7 @@ func (r *Renderers) mustKnow(k manifest.Kind, name string) string {
 	if !ok || kind != k {
 		panic(fmt.Sprintf("tui: %s %s is not in a registered vocabulary", k, name))
 	}
-	return manifest.Canonical(name)
+	return name
 }
 
 // Block draws blocks of type typ with view. decode is the generated decoder
@@ -137,7 +137,7 @@ func Region(r *Renderers, name string, place Placement, rule string) {
 // Remove stops drawing type name, so it is no longer claimed. The server
 // then sends its baseline fallback. Baseline types cannot be removed.
 func (r *Renderers) Remove(name string) {
-	n := manifest.Canonical(name)
+	n := name
 	delete(r.blocks, n)
 	delete(r.markup, n)
 	delete(r.links, n)
@@ -188,7 +188,7 @@ func (r *Renderers) Catalog() *manifest.Catalog { return r.cat }
 // block draws b. A panic in a renderer is recovered and the block shows as
 // unsupported.
 func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out string) {
-	view, ok := r.blocks[manifest.Canonical(b.Type)]
+	view, ok := r.blocks[b.Type]
 	if ok {
 		func() {
 			defer func() {
@@ -208,10 +208,10 @@ func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out strin
 }
 
 func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
-	if view, ok := r.markup[manifest.Canonical(m.Kind)]; ok {
+	if view, ok := r.markup[m.Kind]; ok {
 		return view(MarkupItem{Markup: m, Width: width, Depth: depth})
 	}
-	if manifest.SameType(m.Kind, baseline.TypeSectionV1) {
+	if m.Kind == baseline.TypeSectionV1 {
 		return Styles.Section.Render(m.Name())
 	}
 	r.log.Warn("unsupported markup", "kind", Line(m.Kind))
@@ -219,10 +219,10 @@ func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
 }
 
 func (r *Renderers) link(l *halyard.Link, from, to string, width int) string {
-	if view, ok := r.links[manifest.Canonical(l.Kind)]; ok {
+	if view, ok := r.links[l.Kind]; ok {
 		return view(LinkItem{Link: l, From: from, To: to, Width: width})
 	}
-	if manifest.SameType(l.Kind, baseline.TypeRelatedV1) {
+	if l.Kind == baseline.TypeRelatedV1 {
 		return Styles.Dim.Render(l.Name()+": ") + from + " → " + to
 	}
 	r.log.Warn("unsupported link", "kind", Line(l.Kind))

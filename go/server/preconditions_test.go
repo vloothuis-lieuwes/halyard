@@ -10,10 +10,10 @@ import (
 func preconditionPage() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/b", Position: "1", Subject: "board",
 		Blocks: []halyard.Block{
-			{ID: "t1", Type: "entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
-			{ID: "t2", Type: "entry@1"},
+			{ID: "t1", Type: "halyard.entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
+			{ID: "t2", Type: "halyard.entry@1"},
 		},
-		Markup: []halyard.Markup{{ID: "lane", Kind: "section@1", Start: "t1", End: "t2"}},
+		Markup: []halyard.Markup{{ID: "lane", Kind: "halyard.section@1", Start: "t1", End: "t2"}},
 	}
 }
 
@@ -96,7 +96,7 @@ func TestRequirePreconditions(t *testing.T) {
 
 func TestBulkPreconditions(t *testing.T) {
 	p := preconditionPage()
-	p.Blocks = append(p.Blocks, halyard.Block{ID: "t3", Type: "entry@1", V: map[string]string{"status": "s3"}})
+	p.Blocks = append(p.Blocks, halyard.Block{ID: "t3", Type: "halyard.entry@1", V: map[string]string{"status": "s3"}})
 	p.Markup[0].End = "t3"
 	s := &halyard.Submit{Action: "close", Subjects: []string{"t3", "t1"}, SubjectPreconditions: map[string]map[string]string{
 		"t1": {"status": "old"},

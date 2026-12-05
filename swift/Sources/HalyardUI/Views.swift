@@ -44,14 +44,14 @@ struct BlockContent: View {
     private var content: AnyView {
         let r = context.renderers
         let view: AnyView
-        if let custom = r.blocks[TypeName.canonical(block.type)], let v = custom(block, context) {
+        if let custom = r.blocks[block.type], let v = custom(block, context) {
             view = v
         } else if r.draws(.block, block.type),
             let decoded = r.catalog.decode(.block, block.type, block.props.map(JSONValue.object)), decoded.ok
         {
             view = AnyView(GenericBlock(block: block, catalog: r.catalog, props: decoded.value))
         } else {
-            log.debug("unsupported block type \(TypeName.canonical(block.type), privacy: .public)")
+            log.debug("unsupported block type \(block.type, privacy: .public)")
             view = AnyView(Unsupported(label: block.name, type: block.type))
         }
         return r.decorate(view, .block, block.type, block.decor)
@@ -139,7 +139,7 @@ struct Unsupported: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: label).font(.headline)
-            Text(verbatim: "Unsupported: \(TypeName.canonical(type))").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: "Unsupported: \(type)").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

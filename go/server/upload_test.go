@@ -41,8 +41,8 @@ func (refProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halya
 	block := halyard.Scope{Level: halyard.LevelBlock}
 	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1",
 		Blocks: []halyard.Block{
-			{ID: "A", Type: "entry@1", Class: "c"},
-			{ID: "B", Type: "entry@1", Class: "c"},
+			{ID: "A", Type: "halyard.entry@1", Class: "c"},
+			{ID: "B", Type: "halyard.entry@1", Class: "c"},
 		},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach", "link"}}},
 		Actions: []halyard.Action{
@@ -407,7 +407,7 @@ func TestCheckBulkTime(t *testing.T) {
 	s := &halyard.Submit{Action: "close"}
 	for i := range halyard.MaxSubjects {
 		id := fmt.Sprintf("B%d", i)
-		p.Blocks = append(p.Blocks, halyard.Block{ID: id, Type: "entry@1", Class: "c"})
+		p.Blocks = append(p.Blocks, halyard.Block{ID: id, Type: "halyard.entry@1", Class: "c"})
 		s.Subjects = append(s.Subjects, id)
 	}
 	start := time.Now()

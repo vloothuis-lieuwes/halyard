@@ -61,6 +61,8 @@ export interface VectorCase {
   props?: unknown;
   caps?: string;
   names?: string[];
+  profiles?: string[][];
+  posted?: string[];
   decor?: Decoration[];
   stack?: Screen[];
   nav?: Nav;
@@ -110,13 +112,13 @@ export interface ScaleInput {
 
 function scalePage(blocks: number): Page {
   const p: Page = { halyard: "2.1", path: "/scale", title: "Scale", position: "1", blocks: [] };
-  for (let i = 0; i < blocks; i++) p.blocks.push({ id: `b${i}`, type: "entry@1", label: `Item ${i}` });
+  for (let i = 0; i < blocks; i++) p.blocks.push({ id: `b${i}`, type: "halyard.entry@1", label: `Item ${i}` });
   return p;
 }
 
 function flatPage(n: number): Page {
   const p = scalePage(n);
-  p.markup = [{ id: "s", kind: "section@1", label: "All", start: "b0", end: `b${n - 1}` }];
+  p.markup = [{ id: "s", kind: "halyard.section@1", label: "All", start: "b0", end: `b${n - 1}` }];
   return p;
 }
 
@@ -137,7 +139,7 @@ export function buildScale(g: ScaleGen): ScaleInput {
       const p = scalePage(g.s! * g.k!);
       const markup: Markup[] = [];
       for (let j = 0; j < g.s!; j++)
-        markup.push({ id: `s${j}`, kind: "section@1", label: `Section ${j}`, start: `b${j * g.k!}`, end: `b${j * g.k! + g.k! - 1}` });
+        markup.push({ id: `s${j}`, kind: "halyard.section@1", label: `Section ${j}`, start: `b${j * g.k!}`, end: `b${j * g.k! + g.k! - 1}` });
       p.markup = markup;
       return { page: p };
     }
@@ -145,7 +147,7 @@ export function buildScale(g: ScaleGen): ScaleInput {
       const p = scalePage(1);
       const markup: Markup[] = [];
       for (let j = 0; j < g.d!; j++) {
-        const m: Markup = { id: `m${j}`, kind: "section@1", label: `Level ${j}`, start: "b0", end: "b0" };
+        const m: Markup = { id: `m${j}`, kind: "halyard.section@1", label: `Level ${j}`, start: "b0", end: "b0" };
         if (j > 0) m.parent = `m${j - 1}`;
         markup.push(m);
       }

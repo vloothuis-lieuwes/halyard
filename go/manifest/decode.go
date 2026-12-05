@@ -44,14 +44,19 @@ func (m *Manifest) Decode(k Kind, name string, props any) (r Result, found bool)
 	if !ok {
 		return Result{}, false
 	}
-	d := &decoder{m: m, problems: []Problem{}, defaults: map[*Member]decodedDefault{}}
+	return m.decode(t, props, nil), true
+}
+
+func (m *Manifest) decode(t *Type, props any, find finder) Result {
+	d := &decoder{m: m, find: find, problems: []Problem{}, defaults: map[*Member]decodedDefault{}}
 	obj, _ := normalize(props).(map[string]any)
 	value, valid := d.members(t.Props, obj, "")
-	return Result{Value: value, Problems: d.problems, OK: valid}, true
+	return Result{Value: value, Problems: d.problems, OK: valid}
 }
 
 type decoder struct {
 	m        *Manifest
+	find     finder
 	problems []Problem
 	// defaults holds each default once it is decoded, so a default that
 	// many objects take costs its size once per Decode, not once per object.
@@ -106,7 +111,7 @@ func (d *decoder) defaultOf(mem *Member) (any, bool) {
 	if err := json.Unmarshal(mem.Default, &raw); err != nil {
 		return nil, false
 	}
-	quiet := &decoder{m: d.m, defaults: d.defaults}
+	quiet := &decoder{m: d.m, find: d.find, defaults: d.defaults}
 	v, ok := quiet.value(mem, normalize(raw), "")
 	if d.defaults != nil {
 		d.defaults[mem] = decodedDefault{v, ok}
@@ -173,12 +178,16 @@ func (d *decoder) enum(values []string, v any, path string) (any, bool) {
 }
 
 func (d *decoder) structValue(base string, v any, path string) (any, bool) {
-	s, _, found := d.m.Struct(base)
+	s, owner, _, found := d.m.structIn(base, d.find)
 	obj, ok := v.(map[string]any)
 	if !found || s == nil || !ok {
 		d.add(path, CodeType)
 		return nil, false
 	}
+	// Member types of a struct are relative to the manifest that defines it.
+	saved := d.m
+	d.m = owner
+	defer func() { d.m = saved }()
 	return d.members(s.Members, obj, path)
 }
 

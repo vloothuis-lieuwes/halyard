@@ -316,7 +316,7 @@ struct PageContent: View {
 
     var body: some View {
         if let root = context.resolver?.root {
-            let lens = page.lens.flatMap { context.renderers.lenses[TypeName.canonical($0)] }
+            let lens = page.lens.flatMap { context.renderers.lenses[$0] }
             if let lens, let view = lens(page, root, context) {
                 view
             } else {
@@ -430,7 +430,7 @@ struct MarkupHeader: View {
         let actions = context.markupActions(markup.id)
         HStack {
             Group {
-                if let custom = r.markup[TypeName.canonical(markup.kind)], let v = custom(markup, context) {
+                if let custom = r.markup[markup.kind], let v = custom(markup, context) {
                     v
                 } else if r.draws(.markup, markup.kind) {
                     Text(verbatim: markup.name)
@@ -466,7 +466,7 @@ struct Links: View {
         if !links.isEmpty {
             Section("Links") {
                 ForEach(Array(links.enumerated()), id: \.offset) { _, l in
-                    if let custom = context.renderers.links[TypeName.canonical(l.kind)], let v = custom(l, context) {
+                    if let custom = context.renderers.links[l.kind], let v = custom(l, context) {
                         v
                     } else {
                     VStack(alignment: .leading) {

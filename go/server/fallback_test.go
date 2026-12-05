@@ -14,7 +14,7 @@ import (
 const fbVocab = `{"halyardManifest": 1, "vocabulary": "fb", "blocks": {
   "card@1": {"props": {"who": {"type": "string", "role": "core"}}},
   "card@2": {"props": {"owner": {"type": "string", "default": "nobody"}},
-    "fallback": [{"to": "card@1", "props": {"who": {"from": "/props/owner"}}}]}
+    "fallback": [{"to": "fb.card@1", "props": {"who": {"from": "/props/owner"}}}]}
 }}`
 
 type fbProvider struct{}
@@ -23,12 +23,12 @@ func (fbProvider) Shell(context.Context) (*halyard.Shell, error) { return &halya
 
 func (fbProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
 	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1",
-		Blocks: []halyard.Block{{ID: "A", Type: "card@2", Label: "Alpha", Props: halyard.Props{"owner": "Ann"}}}}, nil
+		Blocks: []halyard.Block{{ID: "A", Type: "fb.card@2", Label: "Alpha", Props: halyard.Props{"owner": "Ann"}}}}, nil
 }
 
 func (fbProvider) Submit(context.Context, *halyard.Submit, manifest.Caps) (*halyard.Outcome, error) {
 	return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "2", Base: "1",
-		Patch: &halyard.Patch{Blocks: []halyard.Block{{ID: "A", Type: "card@2", Props: halyard.Props{"owner": "Bo"}}}}}}, nil
+		Patch: &halyard.Patch{Blocks: []halyard.Block{{ID: "A", Type: "fb.card@2", Props: halyard.Props{"owner": "Bo"}}}}}}, nil
 }
 
 func fbHandler(t *testing.T, o Options) *httptest.Server {
@@ -45,20 +45,20 @@ func fbHandler(t *testing.T, o Options) *httptest.Server {
 
 func TestServerAppliesFallback(t *testing.T) {
 	s := fbHandler(t, Options{Validate: true})
-	body := fetch(t, s, "GET", "/page?path=/p&caps=card@1", "")
-	if !strings.Contains(body, `"type":"card@1"`) || !strings.Contains(body, `"who":"Ann"`) {
+	body := fetch(t, s, "GET", "/page?path=/p&caps=fb.card@1", "")
+	if !strings.Contains(body, `"type":"fb.card@1"`) || !strings.Contains(body, `"who":"Ann"`) {
 		t.Fatal(body)
 	}
-	body = fetch(t, s, "GET", "/page?path=/p&caps=card@2", "")
-	if !strings.Contains(body, `"type":"card@2"`) {
+	body = fetch(t, s, "GET", "/page?path=/p&caps=fb.card@2", "")
+	if !strings.Contains(body, `"type":"fb.card@2"`) {
 		t.Fatal(body)
 	}
 }
 
 func TestServerDropsUnrenderablePatch(t *testing.T) {
 	s := fbHandler(t, Options{Validate: true})
-	body := fetch(t, s, "POST", "/submit?caps=card@1", `{"path": "/p", "action": "x"}`)
-	if strings.Contains(body, `"patch"`) || !strings.Contains(body, `"type":"card@1"`) {
+	body := fetch(t, s, "POST", "/submit?caps=fb.card@1", `{"path": "/p", "action": "x"}`)
+	if strings.Contains(body, `"patch"`) || !strings.Contains(body, `"type":"fb.card@1"`) {
 		t.Fatal(body)
 	}
 }
@@ -66,7 +66,7 @@ func TestServerDropsUnrenderablePatch(t *testing.T) {
 func TestServerRejectsUndeclaredCodeFallback(t *testing.T) {
 	_, err := Handler(fbProvider{}, Options{
 		Catalog: manifest.MustCatalog(manifest.MustParse([]byte(fbVocab))),
-		Fallbacks: []halyard.CodeFallback{{From: "card@2", To: "entry@1",
+		Fallbacks: []halyard.CodeFallback{{From: "fb.card@2", To: "halyard.entry@1",
 			Map: func(context.Context, halyard.FallbackItem) (string, halyard.Props, error) { return "", nil, nil }}},
 	})
 	if err == nil {

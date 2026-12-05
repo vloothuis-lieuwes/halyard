@@ -5,8 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 // Resolver answers which actions apply where on one page. Build it once per
@@ -64,7 +62,7 @@ func (r *Resolver) matchMarkup(t *Target, m *Markup) bool {
 	for k, v := range t.Selector {
 		switch k {
 		case "kind":
-			if !manifest.SameType(m.Kind, v) {
+			if m.Kind != v {
 				return false
 			}
 		case "parent":
@@ -88,7 +86,7 @@ func (r *Resolver) matchBlock(t *Target, b *Block) bool {
 	for k, v := range t.Selector {
 		switch k {
 		case "type":
-			if !manifest.SameType(b.Type, v) {
+			if b.Type != v {
 				return false
 			}
 		case "class":

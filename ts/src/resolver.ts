@@ -1,6 +1,6 @@
 import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
-import { canonical, parseTypeName } from "./typename.js";
+import { isTypeName } from "./typename.js";
 import { isQueryForm, MAX_PATH, queryOK, queryValues, type QueryResult } from "./query.js";
 import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
 import { validPath } from "./nav.js";
@@ -55,7 +55,7 @@ export class Resolver {
     const caps = opts.caps;
     if (typeof caps === "function") this.hasCap = caps;
     else {
-      const set = new Set((caps ?? []).map(canonical));
+      const set = new Set(caps ?? []);
       this.hasCap = (n) => set.has(n);
     }
     this.root = tree(page);
@@ -82,7 +82,7 @@ export class Resolver {
     if (t === undefined || t === null) return true;
     if (typeof t === "string") return t === id;
     return Object.entries(t).every(
-      ([k, v]) => typeof v === "string" && k in members && norm(k, members[k] ?? "") === norm(k, v),
+      ([k, v]) => typeof v === "string" && k in members && (members[k] ?? "") === v,
     );
   }
 
@@ -110,9 +110,8 @@ export class Resolver {
     if (a.scope.level === "gesture" && k !== "open" && k !== "submit") return false;
     if (k === "open") return !!a.to;
     if (k === "submit" || k === "dismiss") return true;
-    if (!k.includes("@")) return false;
-    if (!parseTypeName(k)) return false;
-    const name = canonical(k);
+    if (!isTypeName(k)) return false;
+    const name = k;
     if (!this.hasCap(name) || this.catalog.kind(name) !== "action") return false;
     let ok = this.decoded.get(a);
     if (ok === undefined) {
@@ -344,8 +343,4 @@ export class Resolver {
     }
     return out;
   }
-}
-
-function norm(key: string, v: string): string {
-  return key === "type" || key === "kind" ? canonical(v) : v;
 }
