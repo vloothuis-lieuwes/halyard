@@ -12,6 +12,45 @@ const manifestJSON = `{
 	"halyardManifest": 1,
 	"vocabulary": "tasks",
 	"doc": "Tasks, notes, posters and headlines for the Halyard demo.",
+	"structs": {
+		"shot": {
+			"doc": "One more picture of a poster.",
+			"members": {
+				"caption": {
+					"type": "string",
+					"default": "",
+					"doc": "A line about the picture."
+				},
+				"palette": {
+					"type": "enum",
+					"default": "dusk",
+					"values": [
+						"dusk",
+						"ocean",
+						"forest",
+						"ember",
+						"mono"
+					],
+					"doc": "The colours of the picture."
+				},
+				"symbol": {
+					"type": "enum",
+					"default": "sparkles",
+					"values": [
+						"sparkles",
+						"mountain.2.fill",
+						"moon.stars.fill",
+						"leaf.fill",
+						"flame.fill",
+						"wind",
+						"sailboat.fill",
+						"camera.macro"
+					],
+					"doc": "The SF Symbol in the picture."
+				}
+			}
+		}
+	},
 	"blocks": {
 		"headline@1": {
 			"doc": "A title for display. The title is the block's label.",
@@ -78,6 +117,11 @@ const manifestJSON = `{
 						"mono"
 					],
 					"doc": "The colours of the picture."
+				},
+				"shots": {
+					"type": "list<shot>",
+					"default": [],
+					"doc": "More pictures of the same series, shown full screen from a hero poster."
 				},
 				"size": {
 					"type": "enum",
@@ -175,6 +219,53 @@ var Names = []string{TypeHeadlineV1, TypeNoteV1, TypePosterV1, TypeTaskV1, TypeP
 // client may always ignore a decoration.
 var Decorations = []string{TypeParallaxV1}
 
+// Shot is struct shot. One more picture of a poster.
+type Shot struct {
+	// A line about the picture.
+	Caption string `json:"caption"`
+	// The colours of the picture.
+	Palette string `json:"palette"`
+	// The SF Symbol in the picture.
+	Symbol string `json:"symbol"`
+}
+
+// Enum values of Shot.
+const (
+	ShotPaletteDusk         = "dusk"
+	ShotPaletteOcean        = "ocean"
+	ShotPaletteForest       = "forest"
+	ShotPaletteEmber        = "ember"
+	ShotPaletteMono         = "mono"
+	ShotSymbolSparkles      = "sparkles"
+	ShotSymbolMountain2Fill = "mountain.2.fill"
+	ShotSymbolMoonStarsFill = "moon.stars.fill"
+	ShotSymbolLeafFill      = "leaf.fill"
+	ShotSymbolFlameFill     = "flame.fill"
+	ShotSymbolWind          = "wind"
+	ShotSymbolSailboatFill  = "sailboat.fill"
+	ShotSymbolCameraMacro   = "camera.macro"
+)
+
+// ShotFromValue converts a decoded shot.
+func ShotFromValue(v any) Shot {
+	m := manifest.Object(v)
+	return Shot{
+		Caption: manifest.String(m["caption"]),
+		Palette: manifest.String(m["palette"]),
+		Symbol:  manifest.String(m["symbol"]),
+	}
+}
+
+// Encode returns v as JSON values, writing every member.
+func (v Shot) Encode() map[string]any {
+	m := map[string]any{
+		"caption": v.Caption,
+		"palette": manifest.EnumOr(v.Palette, "dusk"),
+		"symbol":  manifest.EnumOr(v.Symbol, "sparkles"),
+	}
+	return m
+}
+
 // HeadlineV1 holds the props of block headline@1. A title for display. The title is the block's label.
 type HeadlineV1 struct {
 	// A short line above the title.
@@ -262,6 +353,8 @@ func (v NoteV1) Encode() map[string]any {
 type PosterV1 struct {
 	// The colours of the picture.
 	Palette string `json:"palette"`
+	// More pictures of the same series, shown full screen from a hero poster.
+	Shots []Shot `json:"shots"`
 	// card: a thumbnail with the title below. hero: a large picture with the title on top.
 	Size string `json:"size"`
 	// A line under the title.
@@ -300,6 +393,7 @@ func posterV1FromValue(v any) PosterV1 {
 	m := manifest.Object(v)
 	return PosterV1{
 		Palette:  manifest.String(m["palette"]),
+		Shots:    manifest.List(m["shots"], ShotFromValue),
 		Size:     manifest.String(m["size"]),
 		Subtitle: manifest.String(m["subtitle"]),
 		Symbol:   manifest.String(m["symbol"]),
@@ -310,6 +404,7 @@ func posterV1FromValue(v any) PosterV1 {
 func (v PosterV1) Encode() map[string]any {
 	m := map[string]any{
 		"palette":  manifest.EnumOr(v.Palette, "dusk"),
+		"shots":    manifest.ListValue(v.Shots, Shot.Encode),
 		"size":     manifest.EnumOr(v.Size, "card"),
 		"subtitle": v.Subtitle,
 		"symbol":   manifest.EnumOr(v.Symbol, "sparkles"),

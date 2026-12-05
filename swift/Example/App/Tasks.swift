@@ -9,6 +9,45 @@ public enum Tasks: Vocabulary {
           "halyardManifest": 1,
           "vocabulary": "tasks",
           "doc": "Tasks, notes, posters and headlines for the Halyard demo.",
+          "structs": {
+            "shot": {
+              "doc": "One more picture of a poster.",
+              "members": {
+                "caption": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "A line about the picture."
+                },
+                "palette": {
+                  "type": "enum",
+                  "default": "dusk",
+                  "values": [
+                    "dusk",
+                    "ocean",
+                    "forest",
+                    "ember",
+                    "mono"
+                  ],
+                  "doc": "The colours of the picture."
+                },
+                "symbol": {
+                  "type": "enum",
+                  "default": "sparkles",
+                  "values": [
+                    "sparkles",
+                    "mountain.2.fill",
+                    "moon.stars.fill",
+                    "leaf.fill",
+                    "flame.fill",
+                    "wind",
+                    "sailboat.fill",
+                    "camera.macro"
+                  ],
+                  "doc": "The SF Symbol in the picture."
+                }
+              }
+            }
+          },
           "blocks": {
             "headline@1": {
               "doc": "A title for display. The title is the block's label.",
@@ -75,6 +114,11 @@ public enum Tasks: Vocabulary {
                     "mono"
                   ],
                   "doc": "The colours of the picture."
+                },
+                "shots": {
+                  "type": "list<shot>",
+                  "default": [],
+                  "doc": "More pictures of the same series, shown full screen from a hero poster."
                 },
                 "size": {
                   "type": "enum",
@@ -154,6 +198,40 @@ public enum Tasks: Vocabulary {
         }
         """#)
 
+    /// Struct shot. One more picture of a poster.
+    public struct Shot: Equatable, Sendable {
+        public enum PaletteValue: String, Sendable, CaseIterable {
+            case dusk
+            case ocean
+            case forest
+            case ember
+            case mono
+        }
+        public enum SymbolValue: String, Sendable, CaseIterable {
+            case sparkles
+            case mountain2Fill = "mountain.2.fill"
+            case moonStarsFill = "moon.stars.fill"
+            case leafFill = "leaf.fill"
+            case flameFill = "flame.fill"
+            case wind
+            case sailboatFill = "sailboat.fill"
+            case cameraMacro = "camera.macro"
+        }
+        /// A line about the picture.
+        public var caption: String
+        /// The colours of the picture.
+        public var palette: PaletteValue
+        /// The SF Symbol in the picture.
+        public var symbol: SymbolValue
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.caption = values["caption"].string
+            self.palette = PaletteValue(rawValue: values["palette"].string) ?? .dusk
+            self.symbol = SymbolValue(rawValue: values["symbol"].string) ?? .sparkles
+        }
+    }
+
     /// The props of block headline@1. A title for display. The title is the block's label.
     public struct HeadlineV1: BlockProps, Equatable {
         public static let typeName = "headline@1"
@@ -230,6 +308,8 @@ public enum Tasks: Vocabulary {
         }
         /// The colours of the picture.
         public var palette: PaletteValue
+        /// More pictures of the same series, shown full screen from a hero poster.
+        public var shots: [Tasks.Shot]
         /// card: a thumbnail with the title below. hero: a large picture with the title on top.
         public var size: SizeValue
         /// A line under the title.
@@ -240,6 +320,7 @@ public enum Tasks: Vocabulary {
         /// Takes decoded values, as `decodeProps` returns them.
         public init(_ values: Props) {
             self.palette = PaletteValue(rawValue: values["palette"].string) ?? .dusk
+            self.shots = values["shots"].list.map { Tasks.Shot(Optional($0).object) }
             self.size = SizeValue(rawValue: values["size"].string) ?? .card
             self.subtitle = values["subtitle"].string
             self.symbol = SymbolValue(rawValue: values["symbol"].string) ?? .sparkles

@@ -18,9 +18,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -91,7 +94,13 @@ func (s *store) changed() {
 	s.hub.Notify()
 }
 
-type provider struct{ s *store }
+type provider struct {
+	s *store
+	// vanish, when set, is what poster pages answer after SIGHUP, to try a
+	// page that goes away under an open slideshow.
+	vanish   error
+	vanished *atomic.Bool
+}
 
 func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 	return &halyard.Shell{Halyard: halyard.Version, Title: "Tasks", Home: "/board", Nav: []halyard.NavItem{
@@ -104,7 +113,7 @@ func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 
 // Topics makes /about and the showcase pages static: they never change.
 func (p provider) Topics(_ context.Context, path string) ([]string, error) {
-	if path == "/about" || isShowcase(path) {
+	if path == "/about" || isShowcase(path) && !(p.vanish != nil && strings.HasPrefix(path, "/poster/")) {
 		return nil, server.ErrStatic
 	}
 	return nil, nil
@@ -118,6 +127,8 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 		return p.s.board(caps), nil
 	case path == "/about":
 		return about(), nil
+	case p.vanish != nil && p.vanished.Load() && strings.HasPrefix(path, "/poster/"):
+		return nil, p.vanish
 	case isShowcase(path):
 		if p, ok := showcasePage(path, caps); ok {
 			return p, nil
@@ -376,15 +387,39 @@ func (s *store) chaos(every time.Duration) {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7730", "listen `address`")
 	every := flag.Duration("chaos", 4*time.Second, "change a task this often; 0: never")
+	vanish := flag.Int("vanish", 0, "test switch: after SIGHUP, poster pages answer this `status` (403 or 404)")
 	flag.Parse()
-	if err := run(*addr, *every); err != nil {
+	var opts []func(*provider)
+	if *vanish != 0 {
+		opts = append(opts, vanishOnHangup(*vanish))
+	}
+	if err := run(*addr, *every, opts...); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(addr string, every time.Duration) error {
-	h, s, err := newHandler()
+// vanishOnHangup makes SIGHUP take the poster pages away.
+func vanishOnHangup(status int) func(*provider) {
+	return func(p *provider) {
+		p.vanish = server.ErrNotFound
+		if status == http.StatusForbidden {
+			p.vanish = server.ErrForbidden
+		}
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGHUP)
+		vanished, hub := p.vanished, p.s.hub
+		go func() {
+			for range signals {
+				vanished.Store(true)
+				hub.Notify()
+			}
+		}()
+	}
+}
+
+func run(addr string, every time.Duration, opts ...func(*provider)) error {
+	h, s, err := newHandler(opts...)
 	if err != nil {
 		return err
 	}
@@ -400,7 +435,7 @@ func run(addr string, every time.Duration) error {
 }
 
 // newHandler serves the demo under /halyard, with strict checks of every page.
-func newHandler() (http.Handler, *store, error) {
+func newHandler(opts ...func(*provider)) (http.Handler, *store, error) {
 	tasks, err := manifest.Parse(tasksManifest)
 	if err != nil {
 		return nil, nil, err
@@ -411,7 +446,11 @@ func newHandler() (http.Handler, *store, error) {
 	}
 	hub := &server.Hub{}
 	s := newStore(hub)
-	h, err := server.Handler(provider{s}, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
+	pr := provider{s: s, vanished: &atomic.Bool{}}
+	for _, o := range opts {
+		o(&pr)
+	}
+	h, err := server.Handler(pr, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -43,7 +43,11 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 		for _, x := range posters {
 			if "/poster/"+x.id == path {
 				p := &halyard.Page{Halyard: halyard.Version, Path: path, Title: x.title, Subject: x.id, Position: "1"}
-				p.Blocks = []halyard.Block{x.block(caps, "hero"),
+				hero := x.block(caps, "hero")
+				if hero.Type == "poster@1" {
+					hero.Props["shots"] = x.shots()
+				}
+				p.Blocks = []halyard.Block{hero,
 					{ID: x.id + "/about", Type: "entry@1", Label: "About this picture", Props: halyard.Props{"text": x.text}}}
 				return p, true
 			}
@@ -81,6 +85,18 @@ func (x poster) block(caps manifest.Caps, size string) halyard.Block {
 	b.Type = "entry@1"
 	b.Props = halyard.Props{"text": x.subtitle}
 	return b
+}
+
+// shots are more pictures of a poster's series, for its slideshow.
+func (x poster) shots() []any {
+	shot := func(palette, symbol, caption string) any {
+		return map[string]any{"palette": palette, "symbol": symbol, "caption": caption}
+	}
+	return []any{
+		shot(x.palette, "camera.macro", x.title+", close up"),
+		shot("mono", x.symbol, x.title+", in black and white"),
+		shot("ember", "sparkles", x.title+", last light"),
+	}
 }
 
 func (x story) block(caps manifest.Caps, size string) halyard.Block {

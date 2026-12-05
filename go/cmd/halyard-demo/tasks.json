@@ -2,6 +2,45 @@
   "halyardManifest": 1,
   "vocabulary": "tasks",
   "doc": "Tasks, notes, posters and headlines for the Halyard demo.",
+  "structs": {
+    "shot": {
+      "doc": "One more picture of a poster.",
+      "members": {
+        "palette": {
+          "type": "enum",
+          "values": [
+            "dusk",
+            "ocean",
+            "forest",
+            "ember",
+            "mono"
+          ],
+          "default": "dusk",
+          "doc": "The colours of the picture."
+        },
+        "symbol": {
+          "type": "enum",
+          "values": [
+            "sparkles",
+            "mountain.2.fill",
+            "moon.stars.fill",
+            "leaf.fill",
+            "flame.fill",
+            "wind",
+            "sailboat.fill",
+            "camera.macro"
+          ],
+          "default": "sparkles",
+          "doc": "The SF Symbol in the picture."
+        },
+        "caption": {
+          "type": "string",
+          "default": "",
+          "doc": "A line about the picture."
+        }
+      }
+    }
+  },
   "blocks": {
     "task@1": {
       "doc": "A task.",
@@ -101,6 +140,11 @@
           ],
           "default": "card",
           "doc": "card: a thumbnail with the title below. hero: a large picture with the title on top."
+        },
+        "shots": {
+          "type": "list<shot>",
+          "default": [],
+          "doc": "More pictures of the same series, shown full screen from a hero poster."
         }
       }
     },

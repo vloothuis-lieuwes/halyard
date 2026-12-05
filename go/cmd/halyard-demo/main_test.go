@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 func serve(t *testing.T) (*httptest.Server, *store) {
@@ -240,4 +241,20 @@ func getBoard(t *testing.T, srv *httptest.Server) *halyard.Page {
 	t.Helper()
 	_, p := getPage(t, srv, "/board", "task@1")
 	return p
+}
+
+func TestOnlyHeroPostersHaveShots(t *testing.T) {
+	caps, err := manifest.ParseCaps("poster@1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{"/gallery": false, "/poster/tide": true} {
+		p, ok := showcasePage(path, caps)
+		if !ok {
+			t.Fatal("no page", path)
+		}
+		if _, got := p.Blocks[0].Props["shots"]; got != want {
+			t.Errorf("%s: shots = %v, want %v", path, got, want)
+		}
+	}
 }

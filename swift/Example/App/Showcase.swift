@@ -91,6 +91,11 @@ private struct SettleIn: ViewModifier {
 /// poster@1: a thumbnail with the title below, or a large picture with the title on top.
 struct PosterView: View {
     let item: BlockItem<Tasks.PosterV1>
+    @State private var showing = false
+    @Namespace private var cover
+
+    /// The slideshow takes the first 20 shots only (swift/SLIDESHOW.md).
+    private var shots: [Tasks.Shot] { Array(item.props.shots.prefix(20)) }
 
     var body: some View {
         let p = item.props
@@ -129,7 +134,123 @@ struct PosterView: View {
             }
             .frame(height: 420)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .topTrailing) { if !shots.isEmpty { photosButton } }
+            .modifier(CoverSource(namespace: cover))
+            .contentShape(Rectangle())
+            .onTapGesture { if !shots.isEmpty { showing = true } }
+            .fullScreenCover(isPresented: $showing) {
+                Slideshow(label: item.label, first: (p.palette.rawValue, p.symbol.rawValue), shots: shots)
+                    .modifier(CoverZoom(namespace: cover))
+            }
+            .onChange(of: shots.isEmpty) { _, empty in if empty { showing = false } }
         }
+    }
+}
+
+extension PosterView {
+    /// Shows that the picture opens, and is the way in for VoiceOver.
+    private var photosButton: some View {
+        Button { showing = true } label: {
+            Label("\(shots.count + 1)", systemImage: "photo.on.rectangle")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(12)
+        .accessibilityLabel("Show \(shots.count + 1) photos")
+    }
+}
+
+private struct CoverSource: ViewModifier {
+    let namespace: Namespace.ID
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 18, *) {
+            content.matchedTransitionSource(id: "slides", in: namespace)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+private struct CoverZoom: ViewModifier {
+    let namespace: Namespace.ID
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 18, *) {
+            content.navigationTransition(.zoom(sourceID: "slides", in: namespace))
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+/// The pictures of a poster, full screen, paged sideways. The first is the
+/// poster's own.
+private struct Slideshow: View {
+    let label: String
+    let first: (palette: String, symbol: String)
+    let shots: [Tasks.Shot]
+    @State private var page: Int? = 0
+    @Environment(\.dismiss) private var dismiss
+
+    private var current: Int { min(page ?? 0, shots.count) }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(0...shots.count, id: \.self) { i in
+                    picture(i).containerRelativeFrame([.horizontal, .vertical])
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $page)
+        .scrollIndicators(.hidden)
+        .ignoresSafeArea()
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.largeTitle) }
+                .tint(.white)
+                .padding()
+                .accessibilityLabel("Close")
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 6) {
+                if current > 0, !shots[current - 1].caption.isEmpty {
+                    Text(verbatim: shots[current - 1].caption).lineLimit(3).multilineTextAlignment(.center)
+                }
+                Text(verbatim: "\(current + 1) / \(shots.count + 1)").font(.footnote.monospacedDigit())
+            }
+            .foregroundStyle(.white)
+            .shadow(radius: 4)
+            .padding()
+            .accessibilityHidden(true)
+        }
+        .accessibilityAction(.escape) { dismiss() }
+        // A live frame can shorten the list under the selected picture.
+        .onChange(of: shots.count) { _, count in if (page ?? 0) > count { page = count } }
+    }
+
+    private func picture(_ i: Int) -> some View {
+        let shot = i == 0 ? nil : shots[i - 1]
+        let caption = shot?.caption ?? label
+        return PosterArt(palette: shot?.palette.rawValue ?? first.palette, symbol: shot?.symbol.rawValue ?? first.symbol, iconSize: 120)
+            // The cover draws without parallax.
+            .environment(\.parallax, false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: caption.isEmpty ? "Picture \(i + 1)" : caption))
+            .accessibilityAddTraits(.isImage)
     }
 }
 
