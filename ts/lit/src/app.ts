@@ -38,6 +38,10 @@ interface ScreenState {
   watch: AbortController | null;
   /** The screen showed a page before, so showing it again reveals it (spec 10.1). */
   shown: boolean;
+  /** Key of the screen's elements. A screen that replaces another in place takes over its elements (spec 10.1). */
+  view: string;
+  /** The screen this one replaced, shown until this one's page arrives (spec 10.1). */
+  prev?: ScreenState | undefined;
 }
 
 interface Notice {
@@ -54,6 +58,9 @@ const KEEP_SCREENS = 8;
 
 /** Milliseconds before the progress bar shows, so quick loads do not flash it. */
 const PROGRESS_MS = 250;
+
+/** Whether a screen has something of its own to show: its page or a problem. */
+const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.gone || ctx.session.streamError);
 
 /** The context key of the page shown in region id. It is never a stack entry. */
 const regionKey = (id: string): string => `hy-region-${id}`;
@@ -133,6 +140,8 @@ export class HalyardAppElement extends LitElement {
   private nav: Navigator | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly screens = new Map<string, ScreenState>();
+  /** The key of the screen a replace in progress takes the place of. */
+  private replacing: string | null = null;
   private notes: Notice[] = [];
   private noteId = 0;
   private generation = 0;
@@ -316,8 +325,20 @@ export class HalyardAppElement extends LitElement {
     const nav = this.nav;
     if (!nav || !this.queue) return;
     const keys = new Set(nav.stack.map((e) => e.key));
+    let held: ScreenState | undefined;
     for (const [key, s] of this.screens) {
       if (keys.has(key)) continue;
+      if (key === this.replacing && nav.current && !this.screens.has(nav.current.key)) {
+        // The replaced screen stays on view until the new page arrives (spec 10.1).
+        s.watch?.abort();
+        s.watch = null;
+        this.screens.delete(key);
+        held = s.prev && !ready(s.ctx) ? s.prev : s;
+        if (held !== s) this.drop(s);
+        else if (s.prev) this.drop(s.prev);
+        held.prev = undefined;
+        continue;
+      }
       // Its submits are still sent and answered; their outcome no longer moves the user (spec 7.3).
       s.watch?.abort();
       s.ctx.session.close();
@@ -336,8 +357,17 @@ export class HalyardAppElement extends LitElement {
         return;
       }
       // A screen that comes back from the browser history is revealed (spec 10.1).
-      if (!this.screens.has(e.key)) this.screens.set(e.key, this.newScreen(e, nav.restored));
+      if (this.screens.has(e.key)) return;
+      const s = this.newScreen(e, nav.restored);
+      if (held && e === nav.current) {
+        s.prev = held;
+        s.view = held.view;
+        s.ctx.adoptFilters(held.ctx);
+        held = undefined;
+      }
+      this.screens.set(e.key, s);
     });
+    if (held) this.drop(held);
     for (const [key, s] of this.screens) {
       if (!visible.has(key)) {
         s.watch?.abort();
@@ -364,8 +394,22 @@ export class HalyardAppElement extends LitElement {
 
   private newScreen(e: Entry, shown: boolean): ScreenState {
     const session = new PageSession(this.queue!, e.path, this.sessionOptions());
-    session.subscribe(() => this.requestUpdate());
-    return { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown };
+    const s: ScreenState = { entry: e, ctx: new PageContext(e.key, session, this.renderers, this.host), watch: null, shown, view: e.key };
+    session.subscribe(() => {
+      if (s.prev && ready(s.ctx)) {
+        this.drop(s.prev);
+        s.prev = undefined;
+      }
+      this.requestUpdate();
+    });
+    return s;
+  }
+
+  /** Closes a screen that left the stack. */
+  private drop(s: ScreenState): void {
+    s.watch?.abort();
+    s.ctx.session.close();
+    this.forget(s.ctx);
   }
 
   /** Watches a screen on view. A screen shown again fetches its page first and leaves when it is not found (spec 10.1). */
@@ -411,8 +455,17 @@ export class HalyardAppElement extends LitElement {
 
   private navigate(n: Nav, from: string, warnings?: Problem[]): void {
     const nav = this.nav;
-    if (!nav?.isCurrent(from)) return;
-    const res = nav.apply(n);
+    if (!nav) return;
+    // The replaced screen on view speaks for the screen that replaces it.
+    for (const s of this.screens.values()) if (s.prev?.ctx.key === from) from = s.entry.key;
+    if (!nav.isCurrent(from)) return;
+    this.replacing = n.intent === "replace" && n.dismiss !== true ? from : null;
+    let res: ReturnType<Navigator["apply"]>;
+    try {
+      res = nav.apply(n);
+    } finally {
+      this.replacing = null;
+    }
     const cur = nav.current && this.screens.get(nav.current.key);
     if (!cur) return;
     // A reload that answers 403, 404 or 410 makes the page gone (spec 9).
@@ -887,12 +940,15 @@ export class HalyardAppElement extends LitElement {
       : nav.isCurrent(s.entry.key) && nav.stack.length > 1
         ? html`<button type="button" class="hy-icon-button hy-back" aria-label="Back" @click=${() => nav.back()}>‹</button>`
         : nothing;
+    // Until its page arrives, a screen that replaced another shows the old one (spec 10.1).
+    const on = s.prev && !ready(s.ctx) ? s.prev : s;
     // Keyed by screen, so elements that hold state never carry it from one screen to another.
+    // A screen that replaced another in place keeps its elements, and with them focus, caret and scroll.
     return keyed(
-      s.entry.key,
+      s.view,
       html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
-        ${this.header(s, leave)}
-        <div class="hy-page">${pageBody(s.ctx)}</div>
+        ${this.header(on, leave)}
+        <div class="hy-page">${pageBody(on.ctx)}</div>
       </div>`,
     );
   }
