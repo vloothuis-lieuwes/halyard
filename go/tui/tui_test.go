@@ -57,7 +57,7 @@ func evilPage() *halyard.Page {
 				"choices": []any{map[string]any{"value": "v", "label": "C" + evil}}})},
 		Markup: []halyard.Markup{{ID: "m", Kind: "halyard.section@1", Label: "S" + evil, Start: "b", End: "b"}, {ID: "n" + evil, Kind: "halyard.section@1", Start: "i" + evil, End: "i" + evil},
 			{ID: "fx", Kind: "halyard.form@1", Label: "F" + evil, Start: "in", End: "in"}},
-		Links:  []halyard.Link{{ID: "l", Kind: "halyard.related@1", From: "b", To: "i" + evil}},
+		Links: []halyard.Link{{ID: "l", Kind: "halyard.related@1", From: "b", To: "i" + evil}},
 		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
 			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: formScope("fx"), Kind: halyard.KindSubmit}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
@@ -118,7 +118,7 @@ func TestRenderersCaps(t *testing.T) {
 func TestFormHints(t *testing.T) {
 	one, ten, two := 1.0, 10.0, 2.0
 	cases := []struct {
-		in   halyard.Input
+		in   input
 		text string
 		bad  bool
 	}{

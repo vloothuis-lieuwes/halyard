@@ -763,7 +763,9 @@ it lists only blocks the user may see. The server checks the submitted id
 like any other value (15).
 
 **File.** The client lets the user pick a file, uploads it (11.1) and sends
-the upload id as the value. A `file` input has no initial `value`. A query
+the upload id as the value. A `file` input has no initial `value` and is
+never `readonly`: a client ignores both on it, and uploads only a file the
+user picked. A server MUST NOT send either on a `file` input. A query
 form with a `file` input is not offered. A client that uploads lists
 `upload@1` in its caps (18.2). A server sends an input block of type `file`
 only when the caps hold `upload@1`. Without it, the server leaves the
