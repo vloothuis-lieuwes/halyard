@@ -7,6 +7,45 @@ export const manifest: Manifest = {
   "halyardManifest": 1,
   "vocabulary": "tasks",
   "doc": "Tasks, notes, posters and headlines for the Halyard demo.",
+  "structs": {
+    "shot": {
+      "doc": "One more picture of a poster.",
+      "members": {
+        "caption": {
+          "type": "string",
+          "default": "",
+          "doc": "A line about the picture."
+        },
+        "palette": {
+          "type": "enum",
+          "default": "dusk",
+          "values": [
+            "dusk",
+            "ocean",
+            "forest",
+            "ember",
+            "mono"
+          ],
+          "doc": "The colours of the picture."
+        },
+        "symbol": {
+          "type": "enum",
+          "default": "sparkles",
+          "values": [
+            "sparkles",
+            "mountain.2.fill",
+            "moon.stars.fill",
+            "leaf.fill",
+            "flame.fill",
+            "wind",
+            "sailboat.fill",
+            "camera.macro"
+          ],
+          "doc": "The SF Symbol in the picture."
+        }
+      }
+    }
+  },
   "blocks": {
     "headline@1": {
       "doc": "A title for display. The title is the block's label.",
@@ -73,6 +112,11 @@ export const manifest: Manifest = {
             "mono"
           ],
           "doc": "The colours of the picture."
+        },
+        "shots": {
+          "type": "list<shot>",
+          "default": [],
+          "doc": "More pictures of the same series, shown full screen from a hero poster."
         },
         "size": {
           "type": "enum",
@@ -157,6 +201,16 @@ export const names = ["tasks.headline@1", "tasks.note@1", "tasks.poster@1", "tas
 /** The decoration names of vocabulary tasks. A client may always ignore a decoration. */
 export const decorations = ["tasks.parallax@1"] as const;
 
+/** Struct shot. One more picture of a poster. */
+export interface Shot {
+  /** A line about the picture. */
+  caption: string;
+  /** The colours of the picture. */
+  palette: "dusk" | "ocean" | "forest" | "ember" | "mono";
+  /** The SF Symbol in the picture. */
+  symbol: "sparkles" | "mountain.2.fill" | "moon.stars.fill" | "leaf.fill" | "flame.fill" | "wind" | "sailboat.fill" | "camera.macro";
+}
+
 /** The props of block headline@1. A title for display. The title is the block's label. */
 export interface HeadlineV1 {
   /** A short line above the title. */
@@ -201,6 +255,8 @@ export function encodeNoteV1(v: NoteV1): Record<string, unknown> {
 export interface PosterV1 {
   /** The colours of the picture. */
   palette: "dusk" | "ocean" | "forest" | "ember" | "mono";
+  /** More pictures of the same series, shown full screen from a hero poster. */
+  shots: Shot[];
   /** card: a thumbnail with the title below. hero: a large picture with the title on top. */
   size: "card" | "hero";
   /** A line under the title. */
