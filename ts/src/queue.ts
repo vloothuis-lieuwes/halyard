@@ -1,5 +1,5 @@
 import { ProblemError } from "./client.js";
-import { refreshPreconditions, type OwnAnswer } from "./order.js";
+import { refreshPreconditions, refreshSubjectPreconditions, type OwnAnswer } from "./order.js";
 import type { Frame, Outcome, Page, Problem, Submit } from "./types.js";
 
 /** What a {@link SubmitQueue} and its sessions need from a client. {@link HalyardClient} fits. */
@@ -199,6 +199,8 @@ export class SubmitQueue {
       const own = this.answers.filter((a) => a.seq > e.req.readSeq).map((a) => a.answer);
       const pre = refreshPreconditions(e.submit, own);
       if (pre) e.submit.preconditions = pre;
+      const subPre = refreshSubjectPreconditions(e.submit, own);
+      if (subPre) e.submit.subjectPreconditions = subPre;
     } catch {
       // A malformed own frame gives no token; the recorded ones stay.
     }

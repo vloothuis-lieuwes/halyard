@@ -1,5 +1,9 @@
 import {
+  applicableSubjects,
   bulkActions,
+  isBulkDrop,
+  selectKey,
+  type Applicable,
   FIELD_LIST,
   isBulk,
   MAX_SUBJECTS,
@@ -168,41 +172,52 @@ export class PageContext {
     return (this.session.page?.actions ?? []).filter(isBulk);
   }
 
-  /** The bulk actions that apply to every chosen block. */
-  chosenActions(): Action[] {
+  /** The bulk actions, except bulk drops, that apply to at least one chosen block, with those blocks (spec 6.8). */
+  chosenActions(): Applicable[] {
     const r = this.resolver;
-    return r ? bulkActions(r, this.chosen) : [];
+    return r ? bulkActions(r, this.chosen).filter((x) => !isBulkDrop(x.action)) : [];
   }
 
-  /** Adds id to the bulk choice, or removes it. */
+  /** The group key of block id, or null when it is not selectable (spec 6.8). */
+  selectKey(id: string): string | null {
+    const r = this.resolver;
+    return r ? selectKey(r, id) : null;
+  }
+
+  /** Adds id to the bulk choice, or removes it. A block of another key than the chosen ones is not added (spec 6.8). */
   choose(id: string, on: boolean): void {
     const has = this.chosen.includes(id);
-    if (on && !has && this.chosen.length < MAX_SUBJECTS) this.chosen = [...this.chosen, id];
+    const key = this.selectKey(id);
+    const fits = key !== null && (this.chosen.length === 0 || this.selectKey(this.chosen[0]!) === key);
+    if (on && !has && fits && this.chosen.length < MAX_SUBJECTS) this.chosen = [...this.chosen, id];
     else if (!on && has) this.chosen = this.chosen.filter((x) => x !== id);
     this.update();
   }
 
-  /** Drops chosen ids that left the page. */
+  /** Drops chosen ids that left the page, are no longer selectable, or have another key than the first kept one (spec 6.8). */
   pruneChosen(): void {
-    const ids = new Set(this.session.page?.blocks.map((b) => b.id) ?? []);
-    if (this.chosen.some((id) => !ids.has(id))) this.chosen = this.chosen.filter((id) => ids.has(id));
+    let key: string | null = null;
+    const kept = this.chosen.filter((id) => {
+      const k = this.selectKey(id);
+      if (k === null) return false;
+      key ??= k;
+      return k === key;
+    });
+    if (kept.length !== this.chosen.length) this.chosen = kept;
   }
 
-  /** Runs a bulk action for the chosen blocks. No optimistic change is shown; it waits for the outcome (spec 6.8). */
+  /** Runs a bulk action for the chosen blocks it applies to. No optimistic change is shown; it waits for the outcome (spec 6.8). */
   performMany(action: Action): void {
-    const ids = this.chosen.slice(0, MAX_SUBJECTS);
-    if (!ids.length || !isBulk(action)) return;
+    const r = this.resolver;
+    if (!r || !isBulk(action) || isBulkDrop(action)) return;
+    const ids = applicableSubjects(r, action, this.chosen).slice(0, MAX_SUBJECTS);
+    if (!ids.length) return;
     const perf: Performance = { subjects: ids };
     if (action.form?.length) {
       this.ask(action, action.form.map((i) => ({ ...i })), perf);
       return;
     }
-    void this.send(action, perf).then((out) => {
-      if (out?.outcome === "stored") {
-        this.chosen = [];
-        this.update();
-      }
-    });
+    void this.send(action, perf);
   }
 
   /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
@@ -410,9 +425,10 @@ export class PageContext {
       return out;
     }
     this.closeForm(form);
-    // A stored bulk action is done with its choice, with or without a form.
+    // A stored bulk action unchooses each sent block without a warning, with or without a form (spec 6.8).
     if (perf.subjects?.length && this.chosen.length) {
-      this.chosen = [];
+      const done = new Set(perf.subjects.filter((id) => !warnings.some((w) => w.subject === id)));
+      this.chosen = this.chosen.filter((id) => !done.has(id));
       this.update();
     }
     if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);

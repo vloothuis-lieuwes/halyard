@@ -1,4 +1,4 @@
-import { canonical, FIELD_LIST, isBulk, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { canonical, FIELD_LIST, isQueryForm, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -258,7 +258,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     if (!primary || (e.target as Element).closest("button,summary,details,a,input,select,textarea,label")) return;
     ctx.perform(primary, b.id);
   };
-  const bulk = actions.some(isBulk);
+  const bulk = ctx.selectKey(b.id) !== null;
   const chosen = ctx.chosen.includes(b.id);
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   const name = b.label || b.id;
@@ -445,17 +445,17 @@ export function pageNotices(ctx: PageContext, page: Page): TemplateResult {
   return html`${notices(s.problems, true)}${notices([...ctx.carried, ...s.warnings, ...problemList(page.warnings)], false)}`;
 }
 
-/** The bar of a bulk choice: how many are chosen, the bulk actions that apply to all, and a way to clear (spec 6.8). */
+/** The bar of a bulk choice: how many are chosen, the bulk actions that apply to any, with "(n of m)" when not to all, and a way to clear (spec 6.8). */
 export function bulkBar(ctx: PageContext): View {
   if (ctx.chosen.length === 0) return nothing;
   const actions = ctx.chosenActions();
   return html`<div class="hy-bulk" role="toolbar" aria-label="Chosen items">
     <span>${ctx.chosen.length} chosen</span>
     ${actions.map(
-      (a) => html`<button type="button" class=${a.weight === "decline" ? "hy-decline" : ""} ?disabled=${ctx.isRunning(a.id)}
-        @click=${() => ctx.performMany(a)}>${t(a.label)}</button>`,
+      ({ action: a, subjects }) => html`<button type="button" class=${a.weight === "decline" ? "hy-decline" : ""} ?disabled=${ctx.isRunning(a.id)}
+        @click=${() => ctx.performMany(a)}>${t(a.label)}${subjects.length < ctx.chosen.length ? ` (${subjects.length} of ${ctx.chosen.length})` : ""}</button>`,
     )}
-    ${actions.length === 0 ? html`<span class="hy-caption">No action applies to all of them.</span>` : nothing}
+    ${actions.length === 0 ? html`<span class="hy-caption">No action applies to them.</span>` : nothing}
     <button type="button" class="hy-icon-button" aria-label="Clear the choice" @click=${() => ((ctx.chosen = []), ctx.update())}>✕</button>
   </div>`;
 }
