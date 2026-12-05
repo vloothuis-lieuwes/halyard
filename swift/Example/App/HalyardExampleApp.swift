@@ -12,6 +12,9 @@ struct HalyardExampleApp: App {
         var r = Renderers(vocabularies: [Tasks.self])
         // task@1 gets its own view; note@1 keeps the generic one.
         r.block(Tasks.TaskV1.self) { TaskView(item: $0) }
+        // The showcase: posters and headlines move into large versions of themselves.
+        r.block(Tasks.PosterV1.self) { PosterView(item: $0) }
+        r.block(Tasks.HeadlineV1.self) { HeadlineView(item: $0) }
         return r
     }
 

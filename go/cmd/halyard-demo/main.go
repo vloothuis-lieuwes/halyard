@@ -96,13 +96,15 @@ type provider struct{ s *store }
 func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 	return &halyard.Shell{Halyard: halyard.Version, Title: "Tasks", Home: "/board", Nav: []halyard.NavItem{
 		{Label: "Board", Path: "/board", Group: "Work"},
+		{Label: "Gallery", Path: "/gallery", Group: "Showcase"},
+		{Label: "Stories", Path: "/stories", Group: "Showcase"},
 		{Label: "About", Path: "/about", Group: "Help"},
 	}}, nil
 }
 
 // Topics makes /about static: it never changes.
 func (p provider) Topics(_ context.Context, path string) ([]string, error) {
-	if path == "/about" {
+	if path == "/about" || isShowcase(path) {
 		return nil, server.ErrStatic
 	}
 	return nil, nil
@@ -116,6 +118,10 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 		return p.s.board(caps), nil
 	case path == "/about":
 		return about(), nil
+	case isShowcase(path):
+		if p, ok := showcasePage(path, caps); ok {
+			return p, nil
+		}
 	case strings.HasPrefix(path, "/task/"):
 		if t := p.s.find(strings.TrimPrefix(path, "/task/")); t != nil {
 			return p.s.item(t, caps), nil
