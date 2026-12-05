@@ -107,6 +107,8 @@ defmodule Halyard.Core21Test do
   test "Notice.clean replaces control and bidi characters" do
     assert Halyard.Notice.clean("a\nb\e[31m") == "a b [31m"
     assert Halyard.Notice.clean("\u2067x\u2069\u200f") == " x  "
+    assert Halyard.Notice.clean("a\u0085b\u2028c") == "a b c"
+    assert Halyard.Notice.clean(String.duplicate("\u202e\0", 500)) == String.duplicate(" ", 256)
     assert Halyard.Notice.of(%Outcome{outcome: "refused", notice: "x"}) == nil
   end
 

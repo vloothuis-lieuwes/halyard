@@ -16,6 +16,9 @@ func TestCleanNotice(t *testing.T) {
 			t.Errorf("CleanNotice(%q) = %q, want %q", in, got, want)
 		}
 	}
+	if got := CleanNotice(strings.Repeat("\u202e\x00", 500)); got != strings.Repeat(" ", MaxNotice) {
+		t.Errorf("controls: %q", got)
+	}
 	long := strings.Repeat("é", 300)
 	if got := CleanNotice(long); len([]rune(got)) != MaxNotice {
 		t.Errorf("length %d", len([]rune(got)))

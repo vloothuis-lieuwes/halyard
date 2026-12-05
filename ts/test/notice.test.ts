@@ -7,6 +7,8 @@ describe("notice", () => {
     expect(cleanNotice("Closed\u202e TKT-1\u0007.")).toBe("Closed  TKT-1 .");
     expect(cleanNotice("a\nb\u001b[31m")).toBe("a b [31m");
     expect(cleanNotice("\u2067x\u2069\u200f")).toBe(" x  ");
+    expect(cleanNotice("a\u0085b\u2028c")).toBe("a b c");
+    expect(cleanNotice("\u202e\u0000".repeat(500))).toBe(" ".repeat(maxNotice));
     expect(Array.from(cleanNotice("😀".repeat(300)))).toHaveLength(maxNotice);
   });
 
