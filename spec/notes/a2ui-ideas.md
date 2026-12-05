@@ -1,6 +1,9 @@
 # Ideas from A2UI
 
-Status: discussion note. No spec or code change is proposed here.
+Status: discussed 2026-12-05. Candidates 1 (hint text), 3 (typed values)
+and 4 (done text) go forward to proposals. 6 (prop-level patches) is not
+worth it now. 7 already exists: manifests carry `doc` at the top level and
+on every type, struct and member (manifest 2). 5 (live hints) is open.
 
 ## Question
 
