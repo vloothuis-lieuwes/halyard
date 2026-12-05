@@ -14,7 +14,7 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/_side"
           }
         ]
@@ -26,14 +26,14 @@
         "regions": [
           {
             "id": "peek",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
       "expect": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         }
       ]
@@ -55,24 +55,24 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/_side"
           },
           {
             "id": "peek",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
       "expect": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -94,7 +94,7 @@
         "regions": [
           {
             "id": "nav",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/_side"
           }
         ]
@@ -130,23 +130,23 @@
         "regions": [
           {
             "id": "Nav",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "1a",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "a_b",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "ok-1",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
@@ -158,7 +158,7 @@
       "expect": [
         {
           "id": "ok-1",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -174,15 +174,15 @@
         "regions": [
           {
             "id": "a",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "a",
-            "type": "pane@2"
+            "type": "x.pane@2"
           },
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
@@ -194,11 +194,11 @@
       "expect": [
         {
           "id": "a",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "b",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -214,27 +214,27 @@
         "regions": [
           {
             "id": "a",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "//evil.example/x"
           },
           {
             "id": "b",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "https://evil.example/"
           },
           {
             "id": "c",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/s/\n/x"
           },
           {
             "id": "d",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "side"
           },
           {
             "id": "e",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": "/ok"
           }
         ]
@@ -247,7 +247,7 @@
       "expect": [
         {
           "id": "e",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/ok"
         }
       ]
@@ -264,7 +264,7 @@
         "regions": [
           {
             "id": "a",
-            "type": "pane@1",
+            "type": "x.pane@1",
             "path": ""
           }
         ]
@@ -277,7 +277,7 @@
       "expect": [
         {
           "id": "a",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -296,7 +296,7 @@
           },
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
@@ -308,7 +308,7 @@
       "expect": [
         {
           "id": "b",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -324,135 +324,135 @@
         "regions": [
           {
             "id": "r0",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r1",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r2",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r3",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r4",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r5",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r6",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r7",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r8",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r9",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r10",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r11",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r12",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r13",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r14",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r15",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r16",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r17",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r18",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r19",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r20",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r21",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r22",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r23",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r24",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r25",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r26",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r27",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r28",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r29",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r30",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r31",
-            "type": "pane@1"
+            "type": "x.pane@1"
           },
           {
             "id": "r32",
-            "type": "pane@1"
+            "type": "x.pane@1"
           }
         ]
       },
@@ -464,131 +464,131 @@
       "expect": [
         {
           "id": "r0",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r1",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r2",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r3",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r4",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r5",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r6",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r7",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r8",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r9",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r10",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r11",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r12",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r13",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r14",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r15",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r16",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r17",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r18",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r19",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r20",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r21",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r22",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r23",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r24",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r25",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r26",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r27",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r28",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r29",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r30",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "r31",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ]
     },
@@ -598,16 +598,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -644,16 +644,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -690,16 +690,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -731,16 +731,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -777,16 +777,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -819,16 +819,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -855,16 +855,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -889,16 +889,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -934,16 +934,16 @@
       "regions": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -1320,16 +1320,16 @@
       "before": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Details"
           }
@@ -1338,16 +1338,16 @@
       "after": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         },
         {
           "id": "detail",
-          "type": "pane@2",
+          "type": "x.pane@2",
           "props": {
             "title": "Other"
           }
@@ -1384,14 +1384,14 @@
       "before": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         }
       ],
       "after": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/s/x/_side"
         }
       ],
@@ -1410,13 +1410,13 @@
       "before": [
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ],
       "after": [
         {
           "id": "peek",
-          "type": "pane@2"
+          "type": "x.pane@2"
         }
       ],
       "stacks": {
@@ -1434,13 +1434,13 @@
       "before": [
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ],
       "after": [
         {
           "id": "look",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ],
       "stacks": {
@@ -1458,18 +1458,18 @@
       "before": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         },
         {
           "id": "peek",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ],
       "after": [
         {
           "id": "nav",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": "/_side"
         }
       ],
@@ -1493,13 +1493,13 @@
       "before": [
         {
           "id": "a",
-          "type": "pane@1"
+          "type": "x.pane@1"
         }
       ],
       "after": [
         {
           "id": "a",
-          "type": "pane@1",
+          "type": "x.pane@1",
           "path": ""
         }
       ],

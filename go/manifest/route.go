@@ -10,7 +10,7 @@ func (c *Catalog) checkFallbacks() error {
 		for _, k := range []Kind{KindBlock, KindMarkup, KindLink, KindRegion} {
 			for _, name := range sortedKeys(m.TypesOf(k)) {
 				for _, f := range m.TypesOf(k)[name].Fallback {
-					if err := c.checkFallback(k, name, f); err != nil {
+					if err := c.checkFallback(k, m.Full(name), f); err != nil {
 						return err
 					}
 				}
@@ -85,7 +85,6 @@ const MaxFallbackEntries = 8
 // 6.4). A server never tries more, since each route has at least one step.
 // It is nil when caps render the type or it has no fallback.
 func (c *Catalog) Candidates(name string, caps Caps) [][]Step {
-	name = Canonical(name)
 	if caps.Has(name) {
 		return nil
 	}
@@ -120,12 +119,12 @@ func (c *Catalog) candidates(name string, caps Caps, budget, limit int) [][]Step
 // Declares reports whether the manifest declares the step from -> to and
 // both types are of kind k.
 func (c *Catalog) Declares(k Kind, from, to string) bool {
-	o, ok := c.owner[Canonical(from)]
+	o, ok := c.owner[from]
 	if !ok || o.kind != k {
 		return false
 	}
 	for _, f := range o.t.Fallback {
-		if f.To == Canonical(to) {
+		if f.To == to {
 			return true
 		}
 	}

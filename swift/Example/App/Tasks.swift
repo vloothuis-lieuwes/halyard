@@ -191,7 +191,7 @@ public enum Tasks: Vocabulary {
             "parallax@1": {
               "doc": "The picture shifts slightly while the page scrolls.",
               "appliesTo": [
-                "poster@1"
+                "tasks.poster@1"
               ]
             }
           }
@@ -234,7 +234,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block headline@1. A title for display. The title is the block's label.
     public struct HeadlineV1: BlockProps, Equatable {
-        public static let typeName = "headline@1"
+        public static let typeName = "tasks.headline@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         public enum PaletteValue: String, Sendable, CaseIterable {
             case dusk
@@ -264,7 +264,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block note@1. A note on a task.
     public struct NoteV1: BlockProps, Equatable {
-        public static let typeName = "note@1"
+        public static let typeName = "tasks.note@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         /// Who wrote it.
         public var author: String
@@ -283,7 +283,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block poster@1. A picture with a title, drawn by the client from a palette and a symbol. The title is the block's label.
     public struct PosterV1: BlockProps, Equatable {
-        public static let typeName = "poster@1"
+        public static let typeName = "tasks.poster@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         public enum PaletteValue: String, Sendable, CaseIterable {
             case dusk
@@ -329,7 +329,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of block task@1. A task.
     public struct TaskV1: BlockProps, Equatable {
-        public static let typeName = "task@1"
+        public static let typeName = "tasks.task@1"
         public static var vocabulary: Manifest { Tasks.manifest }
         public enum PriorityValue: String, Sendable, CaseIterable {
             case low
@@ -361,7 +361,7 @@ public enum Tasks: Vocabulary {
 
     /// The props of decoration parallax@1. The picture shifts slightly while the page scrolls.
     public struct ParallaxV1: DecorationProps, Equatable {
-        public static let typeName = "parallax@1"
+        public static let typeName = "tasks.parallax@1"
         public static var vocabulary: Manifest { Tasks.manifest }
 
         /// Takes decoded values, as `decodeProps` returns them.

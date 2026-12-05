@@ -111,10 +111,10 @@ public enum Demo: Vocabulary {
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -130,7 +130,7 @@ public enum Demo: Vocabulary {
               },
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ]
             },
             "glow@1": {
@@ -167,7 +167,7 @@ public enum Demo: Vocabulary {
 
     /// The props of block card@1. A card.
     public struct CardV1: BlockProps, Equatable {
-        public static let typeName = "card@1"
+        public static let typeName = "demo.card@1"
         public static var vocabulary: Manifest { Demo.manifest }
         public enum TagsValue: String, Sendable, CaseIterable {
             case a
@@ -212,7 +212,7 @@ public enum Demo: Vocabulary {
 
     /// The props of markup lane@1. A lane.
     public struct LaneV1: MarkupProps, Equatable {
-        public static let typeName = "lane@1"
+        public static let typeName = "demo.lane@1"
         public static var vocabulary: Manifest { Demo.manifest }
         public var count: Int
 
@@ -224,7 +224,7 @@ public enum Demo: Vocabulary {
 
     /// The props of link depends@1. Waits for.
     public struct DependsV1: LinkProps, Equatable {
-        public static let typeName = "depends@1"
+        public static let typeName = "demo.depends@1"
         public static var vocabulary: Manifest { Demo.manifest }
 
         /// Takes decoded values, as `decodeProps` returns them.
@@ -234,7 +234,7 @@ public enum Demo: Vocabulary {
 
     /// The props of lens board@1. A board.
     public struct BoardV1: LensProps, Equatable {
-        public static let typeName = "board@1"
+        public static let typeName = "demo.board@1"
         public static var vocabulary: Manifest { Demo.manifest }
         public var columns: [String]
 
@@ -246,7 +246,7 @@ public enum Demo: Vocabulary {
 
     /// The props of decoration edge@1. An edge on lanes and blocks.
     public struct EdgeV1: DecorationProps, Equatable {
-        public static let typeName = "edge@1"
+        public static let typeName = "demo.edge@1"
         public static var vocabulary: Manifest { Demo.manifest }
         /// Width.
         public var width: Int
@@ -259,7 +259,7 @@ public enum Demo: Vocabulary {
 
     /// The props of decoration glow@1. A glow around anything.
     public struct GlowV1: DecorationProps, Equatable {
-        public static let typeName = "glow@1"
+        public static let typeName = "demo.glow@1"
         public static var vocabulary: Manifest { Demo.manifest }
         public enum ToneValue: String, Sendable, CaseIterable {
             case neutral

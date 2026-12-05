@@ -3,7 +3,7 @@ package halyard
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
+	"regexp"
 
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
@@ -15,9 +15,16 @@ const (
 	KindDismiss = "dismiss"
 )
 
-// IsVocabularyKind reports whether kind is read as a vocabulary kind: it
-// contains "@" (spec 6.1.1). It may still not be a valid type name.
-func IsVocabularyKind(kind string) bool { return strings.Contains(kind, "@") }
+// IsVocabularyKind reports whether kind is read as a vocabulary kind: it is
+// a type name (spec 6.1.1).
+func IsVocabularyKind(kind string) bool { return manifest.IsTypeName(kind) }
+
+var coreWordPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// IsCoreWord reports whether kind is read as a core action kind: it matches
+// [a-z][a-z0-9-]* (spec 6.1.1). It may still be a word the core does not
+// define.
+func IsCoreWord(kind string) bool { return coreWordPattern.MatchString(kind) }
 
 // MarshalJSON writes the action. For libraries v0.2 it also writes
 // "submit": true on an action of kind submit, so that v0.1 readers still
@@ -87,9 +94,8 @@ func KindProblems(a *Action) []string {
 	case a.Kind == "":
 		return []string{at + "no kind"}
 	case vocab:
-		if _, err := manifest.ParseTypeName(a.Kind); err != nil {
-			return []string{fmt.Sprintf("%sbad kind %q", at, a.Kind)}
-		}
+	case !IsCoreWord(a.Kind):
+		return []string{fmt.Sprintf("%sbad kind %q", at, a.Kind)}
 	case a.Kind != KindOpen && a.Kind != KindSubmit && a.Kind != KindDismiss:
 		return []string{fmt.Sprintf("%sunknown kind %q", at, a.Kind)}
 	}
@@ -120,6 +126,7 @@ func KindProblems(a *Action) []string {
 	wrong("intent", a.Intent != "", KindOpen, KindDismiss)
 	wrong("until", a.Until != "", KindDismiss)
 	wrong("region", a.Region != "", KindOpen)
+	wrong("prefetch", a.Prefetch != "", KindOpen)
 	if vocab && a.Key != "" {
 		out = append(out, at+"key does not apply to a vocabulary kind")
 	}

@@ -31,6 +31,15 @@ if Code.ensure_loaded?(Plug) do
       the expressions of declared fallback steps (manifest.md 6.6). `fun`
       gets the `Plug.Conn` and a `Halyard.Fallback.Item`. See
       `Halyard.Fallback`. `init/1` raises when a step is not declared.
+    - `:caps_store`: the name of a started `Halyard.Caps.Store` that resolves
+      caps tokens and answers `POST {base}/caps` (spec 18.2.2). Default:
+      `Halyard.Caps.Store.Default`, which the `:halyard` application starts
+      in mode `:open`, so every client works without configuration (spec
+      18.2.3). `nil`: the plug stores nothing, as a store in mode
+      `:closed`.
+    - `:caps_profiles`: pinned profiles of this plug, as lists of names.
+      The plug checks them before the store. The empty profile is always
+      pinned.
 
     The plug applies the type fallback (manifest.md 6) to every page the
     provider returns and to the frame of an outcome, and then the caps
@@ -47,9 +56,10 @@ if Code.ensure_loaded?(Plug) do
     import Plug.Conn
     require Logger
 
-    alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit}
+    alias Halyard.{Caps, Catalog, Frame, Frames, Outcome, Page, Problem, Server, Submit, TypeName}
 
     @bad_caps %Problem{code: "invalid", detail: "Malformed caps."}
+    @caps_unknown %Problem{code: "caps-unknown", detail: "Unknown caps token."}
     @max_path Halyard.Query.max_path()
     @long_path %Problem{code: "invalid", detail: "Path too long."}
     @bad_submit %Problem{code: "invalid", detail: "Malformed submit."}
@@ -65,7 +75,8 @@ if Code.ensure_loaded?(Plug) do
       ["page"] => {"GET", :page},
       ["submit"] => {"POST", :submit},
       ["stream"] => {"GET", :stream},
-      ["upload"] => {"POST", :upload}
+      ["upload"] => {"POST", :upload},
+      ["caps"] => {"POST", :caps}
     }
 
     @impl true
@@ -110,6 +121,8 @@ if Code.ensure_loaded?(Plug) do
         upload_dir: Keyword.get(opts, :upload_dir),
         validate: validate,
         fallback: [code: fallbacks, strict: validate, report: &report_fallback/1],
+        caps_store: Keyword.get(opts, :caps_store, Halyard.Caps.Store.Default),
+        caps_profiles: Caps.profiles(Keyword.get(opts, :caps_profiles, [])),
         catalog_json: Catalog.catalog_json(catalog),
         manifests_json: Catalog.manifests_json(catalog)
       }
@@ -132,6 +145,21 @@ if Code.ensure_loaded?(Plug) do
 
         :error ->
           conn |> put_resp_content_type("text/plain") |> send_resp(404, "404 page not found\n")
+      end
+    end
+
+    @doc """
+    Returns the level of a prefetch, `"intent"` or `"visible"`: a page
+    request with `prefetch=` in its query (spec 10.3). Nil otherwise. It is a
+    hint from the client for logs, metrics, priority and not extending a
+    session. It grants nothing: authorize and build the page as without it.
+    """
+    @spec prefetch(Plug.Conn.t()) :: String.t() | nil
+    def prefetch(%Plug.Conn{path_info: path_info} = conn) do
+      params = String.split(conn.query_string, "&")
+
+      if List.last(path_info) == "page" do
+        Enum.find(["intent", "visible"], &(("prefetch=" <> &1) in params))
       end
     end
 
@@ -179,12 +207,22 @@ if Code.ensure_loaded?(Plug) do
       end
     end
 
+    defp handle(:caps, conn, o) do
+      with :ok <- json_type(conn),
+           {:ok, names, conn} <- read_caps(conn) do
+        json(conn, 200, %{"caps" => post_caps(o, names)})
+      else
+        {:error, reason, conn} -> fail(conn, {:error, reason})
+        err -> fail(conn, err)
+      end
+    end
+
     defp handle(:catalog, conn, o), do: raw(conn, o.catalog_json)
     defp handle(:manifests, conn, o), do: raw(conn, o.manifests_json)
 
     defp handle(:shell, conn, o) do
       with {:ok, q} <- query(conn),
-           {:ok, caps} <- caps(q),
+           {:ok, caps} <- caps(q, o),
            {:ok, shell} <- call_provider(o, :shell, [conn]),
            {:ok, shell} <- Halyard.Fallback.shell(o.catalog, caps, shell, fallback(conn, o)) do
         json(conn, 200, Halyard.CapsFallback.shell(shell, caps))
@@ -195,7 +233,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp handle(:page, conn, o) do
       with {:ok, q} <- query(conn),
-           {:ok, caps} <- caps(q),
+           {:ok, caps} <- caps(q, o),
            {:ok, path} <- path(q),
            {:ok, %Page{} = p} <- build(conn, o, path, caps),
            :ok <- check(o, &Server.check_page(&1, caps, p)) do
@@ -210,7 +248,7 @@ if Code.ensure_loaded?(Plug) do
     # the next request on a kept-alive connection as the rest of it.
     defp handle(:submit, conn, o) do
       with {:ok, q} <- query(conn),
-           {:ok, caps} <- caps(q),
+           {:ok, caps} <- caps(q, o),
            :ok <- json_type(conn) do
         case read_submit(conn, o) do
           {:ok, s, conn} -> submit(conn, o, s, caps)
@@ -223,7 +261,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp handle(:stream, conn, o) do
       with {:ok, q} <- query(conn),
-           {:ok, caps} <- caps(q),
+           {:ok, caps} <- caps(q, o),
            {:ok, path} <- path(q),
            position = param(q, "position"),
            {:ok, %Page{} = last} <- first_page(conn, o, path, caps, position),
@@ -527,13 +565,84 @@ if Code.ensure_loaded?(Plug) do
       if byte_size(path) > @max_path, do: {:error, :long_path}, else: {:ok, path}
     end
 
-    defp caps(q) do
+    defp caps(q, o) do
       case for({"caps", v} <- q, do: v) do
         [] -> Caps.parse("")
-        [v] -> Caps.parse(v)
+        [v] -> v |> Caps.parse_value() |> resolve_caps(o)
         _ -> {:error, :bad_caps}
       end
     end
+
+    defp resolve_caps({:ok, {:list, caps}}, _o), do: {:ok, caps}
+
+    defp resolve_caps({:ok, {:token, t}}, o) do
+      case Map.fetch(o.caps_profiles, t) do
+        {:ok, set} -> {:ok, %Caps{names: set}}
+        :error -> lookup_caps(o.caps_store, t)
+      end
+    end
+
+    defp resolve_caps(err, _o), do: err
+
+    defp lookup_caps(nil, _t), do: {:error, :caps_unknown}
+
+    defp lookup_caps(store, t) do
+      case Caps.Store.lookup(store, t) do
+        {:ok, caps} -> {:ok, caps}
+        :error -> {:error, :caps_unknown}
+      end
+    end
+
+    defp post_caps(%{caps_store: nil} = o, names), do: Caps.snap(o.caps_profiles, names)
+
+    defp post_caps(o, names) do
+      own = Caps.hash(names)
+
+      if Map.has_key?(o.caps_profiles, own),
+        do: own,
+        else: Caps.Store.post(o.caps_store, names, known_caps(o.catalog, names))
+    end
+
+    # The names the catalog or the core defines, so a stored entry holds no
+    # names the server ignores anyway.
+    defp known_caps(catalog, names) do
+      Enum.filter(names, &(TypeName.short?(&1) or Catalog.lookup(catalog, &1) != :error))
+    end
+
+    # The body of POST {base}/caps: {"caps": [names]} (spec 18.2.2).
+    defp read_caps(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn) do
+      max = Caps.max_post_bytes()
+
+      case read_body(conn, length: max, read_length: max) do
+        {:ok, body, conn} ->
+          case JSON.decode(body) do
+            {:ok, v} -> caps_body(v, conn)
+            _ -> {:error, :bad_caps, conn}
+          end
+
+        {:more, _, conn} ->
+          {:error, :bad_caps, conn}
+
+        {:error, _} ->
+          {:error, :bad_caps, conn}
+      end
+    end
+
+    defp read_caps(%Plug.Conn{body_params: params} = conn), do: caps_body(params, conn)
+
+    defp caps_body(%{"caps" => names}, conn) when is_list(names) do
+      with true <- length(names) <= Caps.max_post_names(),
+           true <- Enum.all?(names, &is_binary/1),
+           {:ok, _caps} <- Caps.new(names) do
+        # The hash covers the names as posted; the token stands for the
+        # ones the server keeps.
+        {:ok, names, conn}
+      else
+        _ -> {:error, :bad_caps, conn}
+      end
+    end
+
+    defp caps_body(_, conn), do: {:error, :bad_caps, conn}
 
     # Only application/json, so a cross-site form cannot post without a
     # CORS preflight.
@@ -707,6 +816,7 @@ if Code.ensure_loaded?(Plug) do
     defp gone(:forbidden), do: @forbidden
 
     defp fail(conn, {:error, :bad_caps}), do: json(conn, 400, @bad_caps)
+    defp fail(conn, {:error, :caps_unknown}), do: json(conn, 409, @caps_unknown)
     defp fail(conn, {:error, :bad_submit}), do: json(conn, 400, @bad_submit)
     defp fail(conn, {:error, :long_path}), do: json(conn, 400, @long_path)
     defp fail(conn, {:error, :bad_type}), do: json(conn, 415, @bad_type)

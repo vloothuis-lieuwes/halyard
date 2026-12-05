@@ -8,26 +8,28 @@
 // style or on* attribute.
 
 import { html, nothing } from "lit";
-import type { BlockItem, Renderers } from "@sourcehaven/halyard-lit";
-import * as tasks from "./tasks.gen.js";
+import type { BlockItem, Renderers, Vocabulary } from "@sourcehaven/halyard-lit";
+import * as gen from "./tasks.gen.js";
 
-/** Registers the views of vocabulary tasks. Tasks and notes for the Halyard demo. */
-export function registerTasks(r: Renderers): void {
-  r.vocabulary(tasks.manifest);
-  r.block("note@1", tasks.decodeNoteV1, viewTasksNoteV1);
-  r.block("task@1", tasks.decodeTaskV1, viewTasksTaskV1);
+/** Vocabulary tasks: tasks and notes for the Halyard demo. Pass it to createApp. */
+export const tasks: Vocabulary = { manifest: gen.manifest, renderers: registerTasks };
+
+/** Registers the views of vocabulary tasks. */
+function registerTasks(r: Renderers): void {
+  r.block("tasks.note@1", gen.decodeNoteV1, viewTasksNoteV1);
+  r.block("tasks.task@1", gen.decodeTaskV1, viewTasksTaskV1);
 }
 
-/** Block "note@1". A note on a task. */
-function viewTasksNoteV1(it: BlockItem<tasks.NoteV1>) {
+/** Block "tasks.note@1". A note on a task. */
+function viewTasksNoteV1(it: BlockItem<gen.NoteV1>) {
   // it.props.author: string
   // it.props.pinned: boolean
   // it.props.text: string
   return html`${it.generic()}`;
 }
 
-/** Block "task@1". A task. Edited: a priority tag, the due day and the fields. */
-function viewTasksTaskV1(it: BlockItem<tasks.TaskV1>) {
+/** Block "tasks.task@1". A task. Edited: a priority tag, the due day and the fields. */
+function viewTasksTaskV1(it: BlockItem<gen.TaskV1>) {
   const p = it.props;
   return html`<div class="task">
     <div class="task-title">

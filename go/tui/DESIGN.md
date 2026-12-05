@@ -132,6 +132,10 @@ it while the page has the same lens.
 
 ### 4.3 Regions, bulk actions, inputs
 
+- Caps (core 18.2): the registered types, by full type name such as
+  `tasks.task@1`, make the caps. The client sends their caps hash. On a
+  409 `caps-unknown` it posts the list to `{base}/caps` and retries,
+  streams included, with the token the server returns.
 - Regions (core 10.2): `Region(r, name, placement, rule)` registers a
   region type of a vocabulary with its placement (`Leading` or
   `Trailing`) and navigation rule (`push` or `reset`). Only registered

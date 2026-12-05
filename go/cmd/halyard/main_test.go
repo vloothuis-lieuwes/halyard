@@ -29,8 +29,8 @@ func TestDiff(t *testing.T) {
 		code int
 		out  string
 	}{
-		{"ok", []string{"diff", old, added}, 0, "ok block z@1: type added\n"},
-		{"breaking", []string{"diff", old, removed}, 1, "breaking block y@1: type removed\n"},
+		{"ok", []string{"diff", old, added}, 0, "ok block d.z@1: type added\n"},
+		{"breaking", []string{"diff", old, removed}, 1, "breaking block d.y@1: type removed\n"},
 		{"same", []string{"diff", old, old}, 0, ""},
 		{"usage", []string{"diff", old}, 2, ""},
 		{"missing file", []string{"diff", old, filepath.Join(dir, "nope.json")}, 2, ""},

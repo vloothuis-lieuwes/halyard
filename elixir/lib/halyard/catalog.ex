@@ -12,28 +12,125 @@ defmodule Halyard.Catalog do
   @type t :: %__MODULE__{manifests: [Manifest.t()], owner: map()}
 
   @doc """
-  Builds a catalog of the baseline and `manifests`. It fails on an invalid
-  manifest, a second manifest of a vocabulary, and a type name used twice.
+  Builds a catalog of the baseline and `manifests` (manifest.md 3). The
+  manifests are put in code-point order of their vocabulary. It fails on an
+  invalid manifest, a second manifest of a vocabulary, a manifest other
+  than the baseline named `halyard`, a missing or cyclic `requires`, and a
+  reference to another vocabulary that does not resolve.
   """
   @spec new([Manifest.t()]) :: {:ok, t()} | {:error, String.t()}
   def new(manifests \\ []) do
-    [Halyard.Baseline.manifest() | manifests]
-    |> Enum.reduce_while({:ok, %__MODULE__{}, MapSet.new()}, fn m, {:ok, c, vocabularies} ->
-      with :ok <- check_manifest(m),
-           :ok <- unique(vocabularies, m.vocabulary),
-           {:ok, c} <- add(c, m) do
-        {:cont, {:ok, c, MapSet.put(vocabularies, m.vocabulary)}}
-      else
-        err -> {:halt, err}
+    with :ok <- check_all(manifests),
+         :ok <- check_vocabularies(manifests),
+         sorted = Enum.sort_by(manifests, & &1.vocabulary),
+         :ok <- check_requires(sorted) do
+      by_vocab = Map.new(sorted, &{&1.vocabulary, &1})
+      linked = Enum.map(sorted, &link(&1, by_vocab))
+
+      [Halyard.Baseline.manifest() | linked]
+      |> Enum.reduce_while({:ok, %__MODULE__{}}, fn m, {:ok, c} ->
+        with :ok <- recheck(m), {:ok, c} <- add(c, m) do
+          {:cont, {:ok, c}}
+        else
+          err -> {:halt, err}
+        end
+      end)
+      |> case do
+        {:ok, c} ->
+          c = %{c | manifests: Enum.reverse(c.manifests)}
+
+          with :ok <- check_refs(c),
+               :ok <- check_targets(c),
+               :ok <- check_fallbacks(c),
+               do: {:ok, c}
+
+        err ->
+          err
+      end
+    end
+  end
+
+  defp check_all(ms) do
+    Enum.find_value(ms, :ok, fn m ->
+      case check_manifest(m) do
+        :ok -> nil
+        err -> err
+      end
+    end)
+  end
+
+  defp check_vocabularies(ms) do
+    Enum.reduce_while(ms, MapSet.new(["halyard"]), fn m, seen ->
+      cond do
+        m.vocabulary == "halyard" ->
+          {:halt, {:error, "manifest: only the baseline is named halyard"}}
+
+        MapSet.member?(seen, m.vocabulary) ->
+          {:halt, {:error, "manifest: vocabulary #{m.vocabulary} given twice"}}
+
+        true ->
+          {:cont, MapSet.put(seen, m.vocabulary)}
       end
     end)
     |> case do
-      {:ok, c, _} ->
-        c = %{c | manifests: Enum.reverse(c.manifests)}
-        with :ok <- check_targets(c), :ok <- check_fallbacks(c), do: {:ok, c}
+      {:error, _} = err -> err
+      _ -> :ok
+    end
+  end
 
-      err ->
-        err
+  # Every required vocabulary is in the set, and requires has no cycle.
+  defp check_requires(ms) do
+    by_vocab = Map.new(ms, &{&1.vocabulary, &1})
+
+    missing =
+      for m <- ms, r <- m.requires, not Map.has_key?(by_vocab, r), do: {m.vocabulary, r}
+
+    case missing do
+      [{v, r} | _] ->
+        {:error, "manifest #{v}: requires #{r}, which is not in the set"}
+
+      [] ->
+        case Enum.find(ms, &requires_cycle?(by_vocab, &1.vocabulary, MapSet.new())) do
+          nil -> :ok
+          m -> {:error, "manifest #{m.vocabulary}: requires forms a cycle"}
+        end
+    end
+  end
+
+  defp requires_cycle?(by_vocab, v, path) do
+    MapSet.member?(path, v) or
+      Enum.any?(by_vocab[v].requires, &requires_cycle?(by_vocab, &1, MapSet.put(path, v)))
+  end
+
+  # Gives each manifest the manifests of its requires, themselves linked.
+  # requires is acyclic, so this ends.
+  defp link(m, by_vocab) do
+    %{m | required: Map.new(m.requires, &{&1, link(by_vocab[&1], by_vocab)})}
+  end
+
+  # A manifest that refers to other vocabularies is checked again with
+  # them, for structs and defaults across manifests.
+  defp recheck(%Manifest{requires: []}), do: :ok
+  defp recheck(m), do: Manifest.validate(m)
+
+  # Every reference to another vocabulary, other than in appliesTo, names a
+  # type of the set of the right kind (manifest.md 3).
+  defp check_refs(c) do
+    errs =
+      for m <- c.manifests,
+          {kind, name} <- Manifest.names(m),
+          {:ok, t} = Manifest.type(m, kind, name),
+          {want, ref} <-
+            Enum.map(t.blocks, &{:block, &1}) ++
+              Enum.map(t.markup, &{:markup, &1}) ++ Enum.map(t.links, &{:link, &1}),
+          TypeName.vocabulary(ref) != m.vocabulary,
+          not match?({:ok, {^want, _, _}}, Map.fetch(c.owner, ref)) do
+        "manifest: #{kind} #{name}: #{ref} is not a #{want} type of the set"
+      end
+
+    case errs do
+      [] -> :ok
+      [e | _] -> {:error, e}
     end
   end
 
@@ -62,12 +159,6 @@ defmodule Halyard.Catalog do
 
   defp check_manifest(%Manifest{} = m), do: Manifest.validate(m)
   defp check_manifest(_), do: {:error, "manifest: not a manifest"}
-
-  defp unique(vocabularies, v) do
-    if MapSet.member?(vocabularies, v),
-      do: {:error, "manifest: vocabulary #{v} given twice"},
-      else: :ok
-  end
 
   defp add(c, m) do
     m
@@ -195,8 +286,6 @@ defmodule Halyard.Catalog do
   """
   @spec candidates(t(), String.t(), Halyard.Caps.t()) :: [[step()]]
   def candidates(%__MODULE__{} = c, name, caps) do
-    name = TypeName.canonical(name)
-
     if Halyard.Caps.has?(caps, name),
       do: [],
       else: candidates(c, name, caps, @max_route, @max_applications)
@@ -236,9 +325,7 @@ defmodule Halyard.Catalog do
   @doc "Reports whether the catalog declares the fallback step `from -> to` and `from` is of kind `kind`."
   @spec declares?(t(), Manifest.kind(), String.t(), String.t()) :: boolean()
   def declares?(%__MODULE__{owner: owner}, kind, from, to) do
-    to = TypeName.canonical(to)
-
-    case Map.fetch(owner, TypeName.canonical(from)) do
+    case Map.fetch(owner, from) do
       {:ok, {^kind, _, t}} -> Enum.any?(t.fallback || [], &(&1 != nil and &1.to == to))
       _ -> false
     end
@@ -255,7 +342,7 @@ defmodule Halyard.Catalog do
   @doc "Returns the kind and the type named `name`."
   @spec lookup(t(), String.t()) :: {:ok, Manifest.kind(), Manifest.Type.t()} | :error
   def lookup(%__MODULE__{owner: owner}, name) do
-    case Map.fetch(owner, TypeName.canonical(name)) do
+    case Map.fetch(owner, name) do
       {:ok, {kind, _m, t}} -> {:ok, kind, t}
       :error -> :error
     end
@@ -273,7 +360,7 @@ defmodule Halyard.Catalog do
   @doc "Decodes props against the type of kind `kind` named `name`. `:error` when there is no such type of that kind."
   @spec decode(t(), Manifest.kind(), String.t(), term()) :: {:ok, Manifest.Result.t()} | :error
   def decode(%__MODULE__{owner: owner}, kind, name, props) do
-    case Map.fetch(owner, TypeName.canonical(name)) do
+    case Map.fetch(owner, name) do
       {:ok, {^kind, m, _}} -> Manifest.decode(m, kind, name, props)
       _ -> :error
     end
@@ -286,7 +373,7 @@ defmodule Halyard.Catalog do
   """
   @spec prop_types(t(), String.t()) :: {:ok, %{optional(String.t()) => String.t()}} | :error
   def prop_types(%__MODULE__{owner: owner}, block_type) do
-    case Map.fetch(owner, TypeName.canonical(block_type)) do
+    case Map.fetch(owner, block_type) do
       {:ok, {:block, m, t}} ->
         {:ok, Map.new(t.props, fn {name, mem} -> {name, qualify(m, mem.type)} end)}
 

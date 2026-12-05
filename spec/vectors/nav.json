@@ -3,6 +3,54 @@
   "description": "Navigation: the stack, the stack on a submit, and the fallback without nav@1 (spec 10.1).",
   "cases": [
     {
+      "name": "prefetch is removed from a dismiss turned into open",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "dismiss",
+        "to": "/a",
+        "prefetch": "intent"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "open",
+        "to": "/a"
+      }
+    },
+    {
+      "name": "prefetch stays on open",
+      "op": "nav_fallback_action",
+      "item": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "open",
+        "to": "/a",
+        "intent": "task",
+        "prefetch": "visible"
+      },
+      "expect": {
+        "id": "a",
+        "label": "A",
+        "scope": {
+          "level": "page"
+        },
+        "kind": "open",
+        "to": "/a",
+        "prefetch": "visible"
+      }
+    },
+    {
       "name": "drill pushes",
       "op": "navigate",
       "stack": [

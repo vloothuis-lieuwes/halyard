@@ -38,14 +38,11 @@ const (
 // Kinds lists every kind in catalog order.
 var Kinds = []Kind{KindBlock, KindMarkup, KindLink, KindLens, KindDecoration, KindAction, KindRegion}
 
-// ReservedNames are the name parts no manifest type may use: the core
-// action kinds and the reserved cap names (core 6.1.1, 18.2).
-var ReservedNames = []string{"open", "submit", "dismiss", "edit", "nav", "many", "upload"}
-
 // Manifest describes one vocabulary.
 type Manifest struct {
 	HalyardManifest int                `json:"halyardManifest"`
 	Vocabulary      string             `json:"vocabulary"`
+	Requires        []string           `json:"requires,omitempty"`
 	Doc             string             `json:"doc,omitempty"`
 	Structs         map[string]*Struct `json:"structs,omitempty"`
 	Blocks          map[string]*Type   `json:"blocks,omitempty"`
@@ -96,9 +93,8 @@ func (t *Type) Applies(k Kind, typ string) bool {
 	if t.AppliesTo == nil {
 		return true
 	}
-	c := Canonical(typ)
 	for _, a := range t.AppliesTo {
-		if a == string(k) || Canonical(a) == c {
+		if a == string(k) || a == typ {
 			return true
 		}
 	}
@@ -168,17 +164,31 @@ func (m *Manifest) TypesOf(k Kind) map[string]*Type {
 	return nil
 }
 
-// Type returns the type of kind k named name, in any type-name form.
+// Type returns the type of kind k with the full type name name.
 func (m *Manifest) Type(k Kind, name string) (*Type, bool) {
-	t, ok := m.TypesOf(k)[Canonical(name)]
+	vocab, short, ok := splitFull(name)
+	if !ok || vocab != m.Vocabulary {
+		return nil, false
+	}
+	t, ok := m.TypesOf(k)[short]
 	return t, ok
 }
 
-// Names returns every type name of the manifest in catalog order.
+// Full returns the full type name of the map key key.
+func (m *Manifest) Full(key string) string { return FullName(m.Vocabulary, key) }
+
+// Names returns the full name of every type of the manifest in catalog
+// order: by kind, then by name.
 func (m *Manifest) Names() []TypeRef {
 	var out []TypeRef
 	for _, k := range Kinds {
-		for _, n := range sortedKeys(m.TypesOf(k)) {
+		keys := sortedKeys(m.TypesOf(k))
+		names := make([]string, len(keys))
+		for i, n := range keys {
+			names[i] = m.Full(n)
+		}
+		slices.Sort(names)
+		for _, n := range names {
 			out = append(out, TypeRef{Kind: k, Name: n})
 		}
 	}

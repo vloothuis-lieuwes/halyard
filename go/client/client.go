@@ -14,6 +14,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"strings"
+	"sync"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
@@ -25,6 +26,9 @@ type Client struct {
 	http  *http.Client
 	token string
 	caps  manifest.Caps
+
+	mu        sync.Mutex
+	capsToken string
 }
 
 // New returns a client for base. token, when set, is sent as a bearer token.
@@ -42,14 +46,66 @@ func New(base string, httpClient *http.Client, token string) (*Client, error) {
 // every page, submit and stream request. The baseline is implied. Add
 // [halyard.EditCap] when frames go through [halyard.ApplyFrame], so the
 // server may send edit frames. Call it before the client is used.
-func (c *Client) SetCaps(caps manifest.Caps) { c.caps = caps }
+//
+// The client sends a caps token (spec 18.2.2): first its caps hash, then
+// the token the server returns for POST {base}/caps after a caps-unknown
+// answer.
+func (c *Client) SetCaps(caps manifest.Caps) {
+	c.caps = caps
+	c.mu.Lock()
+	c.capsToken = caps.Hash()
+	c.mu.Unlock()
+}
 
-// query encodes q with the caps added.
+// query encodes q with the caps token added. The baseline only needs no
+// caps.
 func (c *Client) query(q url.Values) string {
-	if s := c.caps.String(); s != "" {
-		q.Set("caps", s)
+	if c.caps.Len() > 0 {
+		c.mu.Lock()
+		q.Set("caps", c.capsToken)
+		c.mu.Unlock()
 	}
 	return q.Encode()
+}
+
+// capsUnknown reports whether err is a caps-unknown answer.
+func capsUnknown(err error) bool {
+	var pe *ProblemError
+	return errors.As(err, &pe) && pe.Status == http.StatusConflict && pe.Problem.Code == halyard.CodeCapsUnknown
+}
+
+// postCaps posts the caps list and keeps the token the server returns
+// (spec 18.2.2).
+func (c *Client) postCaps(ctx context.Context) error {
+	var out struct {
+		Caps string `json:"caps"`
+	}
+	body := struct {
+		Caps []string `json:"caps"`
+	}{c.caps.Names()}
+	if err := c.do(ctx, http.MethodPost, "/caps", body, &out); err != nil {
+		return err
+	}
+	if v, err := manifest.ParseCapsValue(out.Caps); err != nil || v.Token == "" {
+		return errors.New("halyard client: bad caps token from server")
+	}
+	c.mu.Lock()
+	c.capsToken = out.Caps
+	c.mu.Unlock()
+	return nil
+}
+
+// withCaps runs req, and once more after posting the caps when the server
+// does not know the caps token.
+func (c *Client) withCaps(ctx context.Context, req func() error) error {
+	err := req()
+	if !capsUnknown(err) {
+		return err
+	}
+	if err := c.postCaps(ctx); err != nil {
+		return err
+	}
+	return req()
 }
 
 // ProblemError is a non-2xx answer.
@@ -102,11 +158,13 @@ const MaxBody = 8 << 20
 // Shell fetches the shell.
 func (c *Client) Shell(ctx context.Context) (*halyard.Shell, error) {
 	var s halyard.Shell
-	path := "/shell"
-	if q := c.query(url.Values{}); q != "" {
-		path += "?" + q
-	}
-	return &s, c.do(ctx, http.MethodGet, path, nil, &s)
+	return &s, c.withCaps(ctx, func() error {
+		path := "/shell"
+		if q := c.query(url.Values{}); q != "" {
+			path += "?" + q
+		}
+		return c.do(ctx, http.MethodGet, path, nil, &s)
+	})
 }
 
 // Upload sends one file for a file input (spec 11.1) and returns its
@@ -191,7 +249,9 @@ func (c *Client) Manifests(ctx context.Context) ([]*manifest.Manifest, error) {
 // Page fetches a page.
 func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 	var p halyard.Page
-	return &p, c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
+	return &p, c.withCaps(ctx, func() error {
+		return c.do(ctx, http.MethodGet, "/page?"+c.query(url.Values{"path": {path}}), nil, &p)
+	})
 }
 
 // Submit sends a submit. The client does not queue submits (spec 7.3): a
@@ -199,7 +259,9 @@ func (c *Client) Page(ctx context.Context, path string) (*halyard.Page, error) {
 // unless the action's order is "any".
 func (c *Client) Submit(ctx context.Context, s *halyard.Submit) (*halyard.Outcome, error) {
 	var o halyard.Outcome
-	return &o, c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
+	return &o, c.withCaps(ctx, func() error {
+		return c.do(ctx, http.MethodPost, "/submit?"+c.query(url.Values{}), s, &o)
+	})
 }
 
 // ErrStatic is returned by Stream when the server answers 204: the page has
@@ -216,6 +278,10 @@ func (c *Client) Stream(ctx context.Context, path, position string, fn func(*hal
 // StreamOpened is [Client.Stream] that also calls opened, when not nil,
 // once the server has accepted the stream, before the first frame.
 func (c *Client) StreamOpened(ctx context.Context, path, position string, opened func(), fn func(*halyard.Frame) error) error {
+	return c.withCaps(ctx, func() error { return c.stream(ctx, path, position, opened, fn) })
+}
+
+func (c *Client) stream(ctx context.Context, path, position string, opened func(), fn func(*halyard.Frame) error) error {
 	q := url.Values{"path": {path}, "position": {position}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/stream?"+c.query(q), nil)
 	if err != nil {
@@ -238,7 +304,11 @@ func (c *Client) StreamOpened(ctx context.Context, path, position string, opened
 	case halyard.StreamStatic:
 		return ErrStatic
 	default:
-		return &ProblemError{Status: res.StatusCode}
+		pe := &ProblemError{Status: res.StatusCode}
+		if res.StatusCode == http.StatusConflict {
+			_ = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&pe.Problem)
+		}
+		return pe
 	}
 	dec := halyard.NewSSEDecoder(res.Body)
 	for {

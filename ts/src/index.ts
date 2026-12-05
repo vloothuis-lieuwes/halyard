@@ -1,5 +1,7 @@
 export * from "./types.js";
 export * from "./typename.js";
+export * from "./baseline.js";
+export { sha256 } from "./sha256.js";
 export * from "./caps.js";
 export * from "./manifest.js";
 export * from "./decor.js";

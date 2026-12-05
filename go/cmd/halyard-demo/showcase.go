@@ -44,11 +44,11 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 			if "/poster/"+x.id == path {
 				p := &halyard.Page{Halyard: halyard.Version, Path: path, Title: x.title, Subject: x.id, Position: "1"}
 				hero := x.block(caps, "hero")
-				if hero.Type == "poster@1" {
+				if hero.Type == "tasks.poster@1" {
 					hero.Props["shots"] = x.shots()
 				}
 				p.Blocks = []halyard.Block{hero,
-					{ID: x.id + "/about", Type: "entry@1", Label: "About this picture", Props: halyard.Props{"text": x.text}}}
+					{ID: x.id + "/about", Type: "halyard.entry@1", Label: "About this picture", Props: halyard.Props{"text": x.text}}}
 				return p, true
 			}
 		}
@@ -64,7 +64,7 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 			if "/story/"+x.id == path {
 				p := &halyard.Page{Halyard: halyard.Version, Path: path, Title: x.title, Subject: x.id, Position: "1"}
 				p.Blocks = []halyard.Block{x.block(caps, "display"),
-					{ID: x.id + "/text", Type: "entry@1", Label: "In short", Props: halyard.Props{"text": x.text}}}
+					{ID: x.id + "/text", Type: "halyard.entry@1", Label: "In short", Props: halyard.Props{"text": x.text}}}
 				return p, true
 			}
 		}
@@ -74,15 +74,15 @@ func showcasePage(path string, caps manifest.Caps) (*halyard.Page, bool) {
 
 func (x poster) block(caps manifest.Caps, size string) halyard.Block {
 	b := halyard.Block{ID: x.id, Label: x.title, Match: "poster:" + x.id}
-	if caps.Has("poster@1") {
-		b.Type = "poster@1"
+	if caps.Has("tasks.poster@1") {
+		b.Type = "tasks.poster@1"
 		b.Props = halyard.Props{"subtitle": x.subtitle, "palette": x.palette, "symbol": x.symbol, "size": size}
-		if caps.Has("parallax@1") {
-			b.Decor = []halyard.Decoration{{Name: "parallax@1"}}
+		if caps.Has("tasks.parallax@1") {
+			b.Decor = []halyard.Decoration{{Name: "tasks.parallax@1"}}
 		}
 		return b
 	}
-	b.Type = "entry@1"
+	b.Type = "halyard.entry@1"
 	b.Props = halyard.Props{"text": x.subtitle}
 	return b
 }
@@ -101,12 +101,12 @@ func (x poster) shots() []any {
 
 func (x story) block(caps manifest.Caps, size string) halyard.Block {
 	b := halyard.Block{ID: x.id, Label: x.title, Match: "story:" + x.id}
-	if caps.Has("headline@1") {
-		b.Type = "headline@1"
+	if caps.Has("tasks.headline@1") {
+		b.Type = "tasks.headline@1"
 		b.Props = halyard.Props{"kicker": x.kicker, "palette": x.palette, "size": size}
 		return b
 	}
-	b.Type = "entry@1"
+	b.Type = "halyard.entry@1"
 	b.Props = halyard.Props{"fields": []any{map[string]any{"label": "Topic", "value": x.kicker}}}
 	return b
 }

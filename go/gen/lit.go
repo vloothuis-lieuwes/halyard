@@ -14,9 +14,9 @@ import (
 const LitImport = "@sourcehaven/halyard-lit"
 
 type litModel struct {
-	Vocabulary, Doc, Alias, TypesImport, LitImport, Register string
-	Blocks, Markup, Links                                    []litType
-	Skipped                                                  []string
+	Vocabulary, Doc, Alias, Name, TypesImport, LitImport, Register string
+	Blocks, Markup, Links                                          []litType
+	Skipped                                                        []string
 }
 
 type litType struct {
@@ -54,12 +54,16 @@ func Lit(m *manifest.Manifest, typesImport, litImport string) ([]byte, error) {
 		return nil, err
 	}
 	voc := exported(m.Vocabulary)
-	alias := lowerFirst(voc)
-	if jsReserved[alias] {
-		alias = "vocab"
+	name := lowerFirst(voc)
+	if jsReserved[name] {
+		name = "vocab"
+	}
+	alias := "gen"
+	if name == alias {
+		alias = "types"
 	}
 	lm := &litModel{
-		Vocabulary: oneLine(m.Vocabulary), Doc: oneLine(m.Doc), Alias: alias,
+		Vocabulary: oneLine(m.Vocabulary), Doc: oneLine(m.Doc), Alias: alias, Name: name,
 		TypesImport: jsString(typesImport), LitImport: jsString(litImport), Register: "register" + voc,
 	}
 	for _, r := range md.Types {
@@ -105,12 +109,14 @@ var litTemplate = template.Must(template.New("lit").Parse(`// Renderer scaffold 
 // style or on* attribute.
 
 import { html } from "lit";
-import type { BlockItem{{if .Links}}, LinkItem{{end}}{{if .Markup}}, MarkupItem{{end}}, Renderers } from {{.LitImport}};
+import type { BlockItem{{if .Links}}, LinkItem{{end}}{{if .Markup}}, MarkupItem{{end}}, Renderers, Vocabulary } from {{.LitImport}};
 import * as {{.Alias}} from {{.TypesImport}};
 
-/** Registers the views of vocabulary {{.Vocabulary}}.{{if .Doc}} {{.Doc}}{{end}} */
-export function {{.Register}}(r: Renderers): void {
-  r.vocabulary({{.Alias}}.manifest);
+/** Vocabulary {{.Vocabulary}}.{{if .Doc}} {{.Doc}}{{end}} Pass it to createApp. */
+export const {{.Name}}: Vocabulary = { manifest: {{.Alias}}.manifest, renderers: {{.Register}} };
+
+/** Registers the views of vocabulary {{.Vocabulary}}. */
+function {{.Register}}(r: Renderers): void {
 {{- range .Blocks}}
   r.block({{.Name}}, {{$.Alias}}.decode{{.TSName}}, {{.View}});
 {{- end}}

@@ -363,6 +363,13 @@
           "description": "Kind open: the id of a region to open `to` in (10.2.3).",
           "type": "string"
         },
+        "prefetch": {
+          "description": "Kind open: how early the client may fetch the filled `to` (10.3). Absent or any other value: no prefetch.",
+          "examples": [
+            "intent",
+            "visible"
+          ]
+        },
         "many": {
           "description": "A bulk action: may be submitted with subjects (6.8). Sent only when the caps hold many@1.",
           "type": "boolean"
@@ -978,6 +985,13 @@
               },
               "group": {
                 "type": "string"
+              },
+              "prefetch": {
+                "description": "How early the client may fetch `path` (10.3). Absent or any other value: no prefetch.",
+                "examples": [
+                  "intent",
+                  "visible"
+                ]
               }
             }
           }
@@ -1006,9 +1020,9 @@
       }
     },
     "typeName": {
-      "description": "A type name: name or name@major (spec 2.1).",
+      "description": "A type name: vocab.name@major (spec 2.1).",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*(@[1-9][0-9]{0,8})?$"
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$"
     },
     "label": {
       "description": "Plain text. The accessible name.",

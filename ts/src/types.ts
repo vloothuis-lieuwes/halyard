@@ -142,6 +142,8 @@ export interface Action {
   until?: string;
   /** Kind `open`: the id of a region to open `to` in (spec 10.2.3). */
   region?: string;
+  /** Kind `open`: the client may fetch the filled `to` early (spec 10.3). Absent: no prefetch. */
+  prefetch?: PrefetchLevel;
   /** A bulk action: may be submitted with `subjects` (spec 6.8). Sent only when the caps hold `many@1`. */
   many?: boolean;
   props?: Props;
@@ -289,6 +291,8 @@ export interface NavItem {
   label: string;
   path: string;
   group?: string;
+  /** The client may fetch `path` early (spec 10.3). Absent: no prefetch. */
+  prefetch?: PrefetchLevel;
 }
 
 /** Returns a deep copy of a JSON value. */
@@ -305,3 +309,6 @@ export function nameOf(x: { id: string; label?: string }): string {
 export function linkName(l: Link): string {
   return l.label || (parseTypeName(l.kind)?.name ?? l.kind);
 }
+
+/** How early a client may fetch a path (spec 10.3). Any other value on the wire means no prefetch. */
+export type PrefetchLevel = "intent" | "visible";

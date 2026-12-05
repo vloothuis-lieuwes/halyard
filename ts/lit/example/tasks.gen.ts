@@ -189,17 +189,17 @@ export const manifest: Manifest = {
     "parallax@1": {
       "doc": "The picture shifts slightly while the page scrolls.",
       "appliesTo": [
-        "poster@1"
+        "tasks.poster@1"
       ]
     }
   }
 };
 
 /** Every type name of vocabulary tasks, for caps. */
-export const names = ["headline@1", "note@1", "poster@1", "task@1", "parallax@1"] as const;
+export const names = ["tasks.headline@1", "tasks.note@1", "tasks.poster@1", "tasks.task@1", "tasks.parallax@1"] as const;
 
 /** The decoration names of vocabulary tasks. A client may always ignore a decoration. */
-export const decorations = ["parallax@1"] as const;
+export const decorations = ["tasks.parallax@1"] as const;
 
 /** Struct shot. One more picture of a poster. */
 export interface Shot {

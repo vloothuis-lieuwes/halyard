@@ -1,11 +1,10 @@
 import { MANY_CAP } from "./bulk.js";
 import { NAV_CAP, navFallbackPage } from "./nav.js";
-import { canonical } from "./typename.js";
 import type { Action, Frame, Page, Region, Shell } from "./types.js";
 import { UPLOAD_CAP } from "./upload.js";
 
 function has(caps: readonly string[], name: string): boolean {
-  return caps.some((c) => canonical(c) === name);
+  return caps.some((c) => c === name);
 }
 
 const hasFile = (a: Action): boolean => (a.form ?? []).some((i) => i.type === "file");
@@ -37,8 +36,8 @@ export function capsFallbackPage(p: Page, caps: readonly string[]): Page {
 
 /** Returns rs without entries whose type is not in caps, or rs itself when none is removed. */
 function capsRegions(rs: Region[] | undefined, caps: readonly string[]): Region[] | undefined {
-  if (!rs || rs.every((r) => has(caps, canonical(r.type)))) return rs;
-  return rs.filter((r) => has(caps, canonical(r.type)));
+  if (!rs || rs.every((r) => has(caps, r.type))) return rs;
+  return rs.filter((r) => has(caps, r.type));
 }
 
 /**

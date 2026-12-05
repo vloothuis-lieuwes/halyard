@@ -120,6 +120,7 @@ public func navFallbackAction(_ a: Action) -> Action? {
         let to = (a.to ?? "").isEmpty ? (a.until ?? "") : (a.to ?? "")
         if to.isEmpty { return nil }
         out.kind = "open"
+        out.prefetch = nil
         out.to = to
     }
     return out

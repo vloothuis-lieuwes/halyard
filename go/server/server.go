@@ -79,9 +79,30 @@ type Options struct {
 	// Fallbacks replace the expressions of declared fallback steps
 	// (spec/manifest.md 6.6). Handler fails when a step is not declared.
 	Fallbacks []halyard.CodeFallback
+	// CapsMode says which caps lists the server stores for tokens (spec
+	// 18.2.3). Zero: CapsOpen.
+	CapsMode CapsMode
+	// CapsCache is the size of the LRU of caps lists in CapsOpen and
+	// CapsMixed. Zero: DefaultCapsCacheOpen or DefaultCapsCacheMixed.
+	CapsCache int
+	// CapsProfiles are the pinned profiles: caps lists, such as those of
+	// the client builds, that the server never forgets. The empty list is
+	// always pinned.
+	CapsProfiles [][]string
 }
 
 type requestKey struct{}
+
+type prefetchKey struct{}
+
+// Prefetch returns the level of the prefetch the page is being built for
+// (spec 10.3), or "" when the request is not a prefetch. It is a hint from
+// the client for logs, metrics, priority and not extending a session. It
+// grants nothing: authorize and build the page as without it.
+func Prefetch(ctx context.Context) halyard.PrefetchLevel {
+	v, _ := ctx.Value(prefetchKey{}).(halyard.PrefetchLevel)
+	return v
+}
 
 // Authorization returns the Authorization header of the request being
 // served, so a provider can forward the user's token.
@@ -115,6 +136,10 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 		o.Catalog = manifest.BaselineCatalog()
 	}
 	h := &handler{p: p, o: o}
+	var err error
+	if h.capsStore, err = newCapsStore(o); err != nil {
+		return nil, err
+	}
 	h.fb = &halyard.Fallback{Catalog: o.Catalog, Code: o.Fallbacks, Strict: o.Validate,
 		Report: func(fp halyard.FallbackProblem) {
 			o.Logger.Warn("halyard server: fallback", "id", fp.ID, "from", fp.From, "to", fp.To, "reason", fp.Reason)
@@ -132,6 +157,7 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	mux.HandleFunc("GET /page", h.page)
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
+	mux.HandleFunc("POST /caps", h.postCaps)
 	if up, ok := p.(Uploader); ok {
 		auth, ok := p.(UploadAuthorizer)
 		if !ok {
@@ -151,6 +177,7 @@ type handler struct {
 	fb        *halyard.Fallback
 	catalog   []byte
 	manifests []byte
+	capsStore *capsStore
 }
 
 func (h *handler) docs() error {
@@ -170,17 +197,26 @@ func (h *handler) serveManifests(w http.ResponseWriter, _ *http.Request) {
 	writeRaw(w, h.manifests)
 }
 
-// caps parses the caps query parameter. On bad input it answers 400 without
-// echoing the value.
+// caps parses the caps query parameter, a list or a token (spec 18.2). On
+// bad input it answers 400, and on an unknown token 409 caps-unknown,
+// without echoing the value.
 func (h *handler) caps(w http.ResponseWriter, r *http.Request) (manifest.Caps, bool) {
 	values := r.URL.Query()["caps"]
 	var raw string
 	if len(values) > 0 {
 		raw = values[0]
 	}
-	c, err := manifest.ParseCaps(raw)
+	v, err := manifest.ParseCapsValue(raw)
 	if err != nil || len(values) > 1 {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed caps."})
+		return manifest.Caps{}, false
+	}
+	if v.Token == "" {
+		return v.List, true
+	}
+	c, ok := h.capsStore.lookup(v.Token)
+	if !ok {
+		writeJSON(w, http.StatusConflict, halyard.Problem{Code: halyard.CodeCapsUnknown, Detail: "Unknown caps token; post the caps."})
 		return manifest.Caps{}, false
 	}
 	return c, true
@@ -256,7 +292,11 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.build(r.Context(), path, caps)
+	ctx := r.Context()
+	if l := halyard.PrefetchLevel(r.URL.Query().Get("prefetch")); l == halyard.PrefetchIntent || l == halyard.PrefetchVisible {
+		ctx = context.WithValue(ctx, prefetchKey{}, l)
+	}
+	p, err := h.build(ctx, path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return

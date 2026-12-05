@@ -4,11 +4,11 @@ import Testing
 @testable import Halyard
 @testable import HalyardUI
 
-private let shellRegions = [Region(id: "nav", type: "sidebar@1", path: "/_side"), Region(id: "detail", type: "inspector@1")]
+private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path: "/_side"), Region(id: "detail", type: "halyard-ui.inspector@1")]
 
 @MainActor private func started(regions: [Region]? = shellRegions) -> Navigator {
     let n = Navigator()
-    n.rule = { $0 == "inspector@1" ? regionPush : nil }
+    n.rule = { $0 == "halyard-ui.inspector@1" ? regionPush : nil }
     var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
     shell.regions = regions
     n.start(shell)
@@ -50,7 +50,7 @@ private let shellRegions = [Region(id: "nav", type: "sidebar@1", path: "/_side")
     #expect(n.regions.map(\.id) == ["nav", "detail"])
     #expect(n.openRegion("detail", "/e/1", from: nil))
     var p = Page(path: "/home", title: "H", position: "1")
-    p.regions = [Region(id: "nav", type: "sidebar@1", path: "/s/x/_side"), Region(id: "detail", type: "inspector@1")]
+    p.regions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path: "/s/x/_side"), Region(id: "detail", type: "halyard-ui.inspector@1")]
     n.shown(p, at: 0)
     // Same id, type and path keeps the stack; a new path starts again.
     #expect(n.regionStacks == ["nav": [], "detail": ["/e/1"]])
@@ -105,7 +105,7 @@ private let shellRegions = [Region(id: "nav", type: "sidebar@1", path: "/_side")
 
 @MainActor @Test func undrawnRegionsAreDropped() {
     let n = Navigator()
-    n.accepts = { $0.type == "sidebar@1" }
+    n.accepts = { $0.type == "halyard-ui.sidebar@1" }
     var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
     shell.regions = shellRegions
     n.start(shell)

@@ -125,6 +125,9 @@ type Action struct {
 	Until       string   `json:"until,omitempty"`
 	// Region is the id of a region to open To in (spec 10.2.3). Kind open.
 	Region string `json:"region,omitempty"`
+	// Prefetch lets the client fetch the filled To early (spec 10.3). Kind
+	// open.
+	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
 	// Many marks a bulk action (spec 6.8). Kind submit only. Sent only
 	// when the caps hold ManyCap.
 	Many  bool           `json:"many,omitempty"`
@@ -249,6 +252,9 @@ const (
 	CodeUnknownAction = "unknown_action"
 	CodeConflict      = "conflict"
 	CodeUnavailable   = "unavailable"
+	// CodeCapsUnknown answers a caps token the server does not know (spec
+	// 18.2.2). The client posts its caps and retries.
+	CodeCapsUnknown = "caps-unknown"
 )
 
 // Submit is a request to perform an action.
@@ -332,4 +338,6 @@ type NavItem struct {
 	Label string `json:"label"`
 	Path  string `json:"path"`
 	Group string `json:"group,omitempty"`
+	// Prefetch lets the client fetch Path early (spec 10.3).
+	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
 }

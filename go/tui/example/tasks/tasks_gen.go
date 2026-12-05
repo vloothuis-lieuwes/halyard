@@ -194,7 +194,7 @@ const manifestJSON = `{
 		"parallax@1": {
 			"doc": "The picture shifts slightly while the page scrolls.",
 			"appliesTo": [
-				"poster@1"
+				"tasks.poster@1"
 			]
 		}
 	}
@@ -205,11 +205,11 @@ var Manifest = manifest.MustParse([]byte(manifestJSON))
 
 // Type names of vocabulary tasks.
 const (
-	TypeHeadlineV1 = "headline@1"
-	TypeNoteV1     = "note@1"
-	TypePosterV1   = "poster@1"
-	TypeTaskV1     = "task@1"
-	TypeParallaxV1 = "parallax@1"
+	TypeHeadlineV1 = "tasks.headline@1"
+	TypeNoteV1     = "tasks.note@1"
+	TypePosterV1   = "tasks.poster@1"
+	TypeTaskV1     = "tasks.task@1"
+	TypeParallaxV1 = "tasks.parallax@1"
 )
 
 // Names lists every type name of vocabulary tasks, for caps.

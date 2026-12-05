@@ -70,6 +70,7 @@ public final class SubmitQueue {
     private var closed = false
     private var listeners: [Int: (Submit, SubmitResult) -> Void] = [:]
     private var nextListener = 0
+    private var invalid: [Int: () -> Void] = [:]
 
     /// - Parameters:
     ///   - timeout: How long to wait for an answer, from when the submit is sent. Nil waits forever.
@@ -97,6 +98,22 @@ public final class SubmitQueue {
         let key = nextListener
         listeners[key] = listener
         return { [weak self] in self?.listeners[key] = nil }
+    }
+
+    /// Calls fn when pages fetched early may be out of date (spec 10.3): a
+    /// submit is sent, its result is known, or `invalidate` is called.
+    /// Returns a function that removes fn.
+    @discardableResult
+    public func onInvalidate(_ fn: @escaping () -> Void) -> () -> Void {
+        nextListener += 1
+        let key = nextListener
+        invalid[key] = fn
+        return { [weak self] in self?.invalid[key] = nil }
+    }
+
+    /// Drops pages fetched early, for example on a user refresh.
+    public func invalidate() {
+        for fn in invalid.values { fn() }
     }
 
     /// Adds a submit. key is its path and subject; readSeq the tick no later
@@ -161,7 +178,9 @@ public final class SubmitQueue {
 
     private func send(_ e: Entry) async {
         e.sentSeq = tick()
+        invalidate()
         let r = await request(e.submit)
+        invalidate()
         e.answerSeq = tick()
         if e.queued {
             if inFlight === e { inFlight = nil }

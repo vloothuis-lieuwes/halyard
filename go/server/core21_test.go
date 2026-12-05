@@ -23,13 +23,13 @@ type sideProvider struct {
 }
 
 func (sideProvider) Shell(context.Context) (*halyard.Shell, error) {
-	return &halyard.Shell{Halyard: "2.1", Title: "App", Regions: []halyard.Region{{ID: "nav", Type: "panel@1", Path: "/_side"}}}, nil
+	return &halyard.Shell{Halyard: "2.1", Title: "App", Regions: []halyard.Region{{ID: "nav", Type: "x.panel@1", Path: "/_side"}}}, nil
 }
 
 func (sideProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
 	block := halyard.Scope{Level: halyard.LevelBlock}
-	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Regions: []halyard.Region{{ID: "nav", Type: "panel@1", Path: "/s/x/_side"}},
-		Blocks:  []halyard.Block{{ID: "A", Type: "entry@1", Class: "c"}},
+	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Regions: []halyard.Region{{ID: "nav", Type: "x.panel@1", Path: "/s/x/_side"}},
+		Blocks:  []halyard.Block{{ID: "A", Type: "halyard.entry@1", Class: "c"}},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close", "attach"}}},
 		Actions: []halyard.Action{
 			{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true},
@@ -78,7 +78,7 @@ func regionPath(rs []halyard.Region) string {
 
 func TestShellRegionsNeedCap(t *testing.T) {
 	p := sideProvider{}
-	for caps, want := range map[string]string{"": "", "?caps=panel@1": "/_side", "?caps=nav@1": ""} {
+	for caps, want := range map[string]string{"": "", "?caps=x.panel@1": "/_side", "?caps=nav@1": ""} {
 		w := serve(t, p, Options{}, httptest.NewRequest("GET", "/shell"+caps, nil))
 		var s halyard.Shell
 		if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil || w.Code != 200 {
@@ -99,11 +99,11 @@ func TestPageFallbackForCaps(t *testing.T) {
 		side    string
 		actions int
 	}{
-		"":                              {"", 1},
-		"?caps=panel@1":                 {"/s/x/_side", 1},
-		"?caps=many@1":                  {"", 1},
-		"?caps=panel@1,many@1,upload@1": {"/s/x/_side", 2},
-		"?caps=upload@1":                {"", 2},
+		"":                                {"", 1},
+		"?caps=x.panel@1":                 {"/s/x/_side", 1},
+		"?caps=many@1":                    {"", 1},
+		"?caps=x.panel@1,many@1,upload@1": {"/s/x/_side", 2},
+		"?caps=upload@1":                  {"", 2},
 	}
 	for caps, want := range cases {
 		w := serve(t, p, Options{}, httptest.NewRequest("GET", "/page?path=/x"+strings.ReplaceAll(caps, "?", "&"), nil))

@@ -64,7 +64,9 @@ defmodule Halyard.ConformFixture do
       path: path,
       title: "Fixture",
       position: position,
-      blocks: [%Block{id: "b", type: "entry@1", label: "Fixture", props: %{"text" => text}}]
+      blocks: [
+        %Block{id: "b", type: "halyard.entry@1", label: "Fixture", props: %{"text" => text}}
+      ]
     }
   end
 
@@ -79,13 +81,13 @@ defmodule Halyard.ConformFixture do
       blocks: [
         %Block{
           id: "n",
-          type: "entry@1",
+          type: "halyard.entry@1",
           label: "Counter",
           class: "counter",
           props: %{"fields" => [%{"field" => "count", "label" => "Count", "value" => c}]},
           v: %{"count" => c}
         },
-        %Block{id: "locked", type: "entry@1", label: "Locked", v: %{"count" => c}}
+        %Block{id: "locked", type: "halyard.entry@1", label: "Locked", v: %{"count" => c}}
       ],
       actions: [
         %Action{
@@ -110,7 +112,7 @@ defmodule Halyard.ConformFixture do
         for i <- 0..9999 do
           %Block{
             id: "b#{i}",
-            type: "entry@1",
+            type: "halyard.entry@1",
             label: "Item #{i}",
             props: %{"text" => "Text #{i}"}
           }
@@ -119,7 +121,7 @@ defmodule Halyard.ConformFixture do
         for j <- 0..99 do
           %Markup{
             id: "s#{j}",
-            kind: "section@1",
+            kind: "halyard.section@1",
             label: "Section #{j}",
             start: "b#{j * 100}",
             end: "b#{j * 100 + 99}"
@@ -136,7 +138,7 @@ defmodule Halyard.ConformFixture do
       position: "1",
       blocks:
         for {id, label} <- @weird do
-          %Block{id: id, type: "entry@1", label: label, props: %{"text" => label}}
+          %Block{id: id, type: "halyard.entry@1", label: label, props: %{"text" => label}}
         end
     }
   end
@@ -149,8 +151,11 @@ defmodule Halyard.ConformFixture do
       path: path,
       title: "Grow",
       position: Integer.to_string(n),
-      blocks: for(i <- 0..last, do: %Block{id: "g#{i}", type: "entry@1", label: "Item #{i}"}),
-      markup: [%Markup{id: "all", kind: "section@1", label: "All", start: "g0", end: "g#{last}"}]
+      blocks:
+        for(i <- 0..last, do: %Block{id: "g#{i}", type: "halyard.entry@1", label: "Item #{i}"}),
+      markup: [
+        %Markup{id: "all", kind: "halyard.section@1", label: "All", start: "g0", end: "g#{last}"}
+      ]
     }
   end
 

@@ -106,7 +106,7 @@ func (g *swiftGen) record(r recordModel, members map[string]*manifest.Member) er
 	b := &g.out
 	what, protocols := "Struct "+r.Name, "Equatable, Sendable"
 	if r.Kind != "" {
-		what, protocols = "The props of "+r.Kind+" "+r.Name, swiftProtocols[r.Kind]+", Equatable"
+		what, protocols = "The props of "+r.Kind+" "+r.Short, swiftProtocols[r.Kind]+", Equatable"
 	}
 	fmt.Fprintf(b, "\n    /// %s.", what)
 	if r.Doc != "" {

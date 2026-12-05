@@ -2,7 +2,7 @@ import Halyard
 import HalyardUI
 import SwiftUI
 
-/// A custom view for task@1. Server text is shown verbatim.
+/// A custom view for tasks.task@1. Server text is shown verbatim.
 struct TaskView: View {
     let item: BlockItem<Tasks.TaskV1>
 

@@ -57,14 +57,15 @@ func parseFS(fsys fs.FS) (*Manifest, error) {
 				return nil, fmt.Errorf("manifest: %s: not a regular file", name)
 			}
 			var v struct {
-				HalyardManifest int    `json:"halyardManifest"`
-				Vocabulary      string `json:"vocabulary"`
-				Doc             string `json:"doc,omitempty"`
+				HalyardManifest int      `json:"halyardManifest"`
+				Vocabulary      string   `json:"vocabulary"`
+				Requires        []string `json:"requires,omitempty"`
+				Doc             string   `json:"doc,omitempty"`
 			}
 			if err := readSource(fsys, name, &v, &budget); err != nil {
 				return nil, err
 			}
-			m.HalyardManifest, m.Vocabulary, m.Doc = v.HalyardManifest, v.Vocabulary, v.Doc
+			m.HalyardManifest, m.Vocabulary, m.Requires, m.Doc = v.HalyardManifest, v.Vocabulary, v.Requires, v.Doc
 			top = true
 		case "structs":
 			err = readKind(fsys, e, &m.Structs, &budget)
@@ -78,6 +79,10 @@ func parseFS(fsys fs.FS) (*Manifest, error) {
 			err = readKind(fsys, e, &m.Lenses, &budget)
 		case "decorations":
 			err = readKind(fsys, e, &m.Decorations, &budget)
+		case "actions":
+			err = readKind(fsys, e, &m.Actions, &budget)
+		case "regions":
+			err = readKind(fsys, e, &m.Regions, &budget)
 		default:
 			err = fmt.Errorf("manifest: %s: unknown entry", name)
 		}

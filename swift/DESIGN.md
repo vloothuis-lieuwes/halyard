@@ -48,6 +48,13 @@ HalyardApp(server: url, renderers: renderers)
   screen and stops when it goes away.
 - Caps come from the registry: every block type, markup kind and link kind
   of a registered vocabulary, plus registered lenses and decorations.
+- Type names are qualified, `vocab.name@major` (spec 2.1), and compared
+  byte for byte. A vocabulary whose `requires` the registry lacks adds no
+  caps. A type of an unregistered vocabulary is unknown and shows as
+  unsupported.
+- `HalyardClient` sends the caps hash (spec 18.2.2), not the list. On 409
+  with `caps-unknown` it posts the list to `{base}/caps`, retries once with
+  the returned token, and keeps that token. A stream reconnects at once.
 - The generic view draws a block from its manifest: the label, `text`, the
   other props by name, then field lists with their field actions. A
   registered view replaces it.
@@ -65,7 +72,7 @@ HalyardApp(server: url, renderers: renderers)
   `open`. It never gets the client or the token.
 - After a stored outcome with `to`, the app opens `to`. When the outcome
   made its own page gone, `to` replaces that page in the history.
-- `HalyardApp` follows nav@1 (spec 10.1) with a `Navigator`: a stack of
+- `HalyardApp` follows `nav@1` (spec 10.1) with a `Navigator`: a stack of
   screens, oldest first. `drill` pushes, `replace` swaps the top, `task`
   and what follows it show in a sheet, `dismiss` and `until` pop. Only the
   top screen's navigation acts. A revealed screen that answers 404 is

@@ -78,7 +78,7 @@ public enum Baseline: Vocabulary {
 
     /// The props of block entry@1. A plain item: its label, optional text and fields.
     public struct EntryV1: BlockProps, Equatable {
-        public static let typeName = "entry@1"
+        public static let typeName = "halyard.entry@1"
         public static var vocabulary: Manifest { Baseline.manifest }
         /// Labelled values, in display order.
         public var fields: [Baseline.Field]
@@ -94,7 +94,7 @@ public enum Baseline: Vocabulary {
 
     /// The props of markup section@1. A heading over a range of blocks.
     public struct SectionV1: MarkupProps, Equatable {
-        public static let typeName = "section@1"
+        public static let typeName = "halyard.section@1"
         public static var vocabulary: Manifest { Baseline.manifest }
 
         /// Takes decoded values, as `decodeProps` returns them.
@@ -104,7 +104,7 @@ public enum Baseline: Vocabulary {
 
     /// The props of link related@1. The two blocks are related.
     public struct RelatedV1: LinkProps, Equatable {
-        public static let typeName = "related@1"
+        public static let typeName = "halyard.related@1"
         public static var vocabulary: Manifest { Baseline.manifest }
 
         /// Takes decoded values, as `decodeProps` returns them.

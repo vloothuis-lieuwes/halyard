@@ -8,7 +8,7 @@ const page = (): Page => ({
   path: "/board",
   title: "Board",
   position: "p1",
-  blocks: [{ id: "A", type: "entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "high" }] }, v: { priority: "t1" } }],
+  blocks: [{ id: "A", type: "halyard.entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "high" }] }, v: { priority: "t1" } }],
   classes: { c1: { edit: ["priority"] } },
   actions: [{ id: "prio", kind: "submit", label: "Priority", scope: { level: "field", field: "priority" }, touches: ["priority"] }],
 });
@@ -55,7 +55,7 @@ describe("PageContext field form", () => {
     const frame: Frame = {
       position: "p2",
       base: "p1",
-      patch: { blocks: [{ id: "A", type: "entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "medium" }] }, v: { priority: "t2" } }] },
+      patch: { blocks: [{ id: "A", type: "halyard.entry@1", label: "Alpha", class: "c1", props: { fields: [{ field: "priority", label: "Priority", value: "medium" }] }, v: { priority: "t2" } }] },
     };
     await session.apply(frame);
     await ctx.send(form.action, { ...form.perf, values: { value: "low" } }, form);

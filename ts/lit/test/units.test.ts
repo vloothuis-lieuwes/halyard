@@ -66,19 +66,37 @@ describe("Renderers", () => {
   it("claims the registered types, edit@1 and nav@1", () => {
     const r = new Renderers().vocabulary(tasks);
     expect(r.caps).toEqual([EDIT_CAP, NAV_CAP]);
-    r.block("task@1", (p) => ({ value: p, problems: [], ok: true }), () => "x");
-    expect(r.caps).toEqual(["task@1", EDIT_CAP, NAV_CAP]);
-    expect(r.draws("block", "task@1")).toBe(true);
-    r.remove("task@1");
+    r.block("tasks.task@1", (p) => ({ value: p, problems: [], ok: true }), () => "x");
+    expect(r.caps).toEqual(["tasks.task@1", EDIT_CAP, NAV_CAP]);
+    expect(r.draws("block", "tasks.task@1")).toBe(true);
+    r.remove("tasks.task@1");
     expect(r.caps).toEqual([EDIT_CAP, NAV_CAP]);
-    expect(r.draws("block", "entry@1")).toBe(true);
+    expect(r.draws("block", "halyard.entry@1")).toBe(true);
   });
 
   it("refuses a type of no added vocabulary or of another kind", () => {
     const r = new Renderers();
-    expect(() => r.block("task@1", baseline.decodeEntryV1, () => "x")).toThrow();
+    expect(() => r.block("tasks.task@1", baseline.decodeEntryV1, () => "x")).toThrow();
     r.vocabulary(tasks);
-    expect(() => r.markup("task@1", baseline.decodeSectionV1)).toThrow();
+    expect(() => r.markup("tasks.task@1", baseline.decodeSectionV1)).toThrow();
+  });
+
+  it("registers vocabulary objects and checks them", () => {
+    const ok = (p: unknown) => ({ value: p, problems: [], ok: true });
+    const tasksVocab = { manifest: tasks, renderers: (r: Renderers) => void r.block("tasks.task@1", ok, () => "x"), stylesheet: ".task{}" };
+    const r = new Renderers({ vocabularies: [tasksVocab] });
+    expect(r.caps).toEqual(["tasks.task@1", EDIT_CAP, NAV_CAP]);
+    expect(r.stylesheets.get("tasks")).toBe(".task{}");
+    expect(() => new Renderers({ vocabularies: [tasksVocab, tasksVocab] })).toThrow(/twice/);
+    expect(() => new Renderers({ vocabularies: [{ manifest: { halyardManifest: 1, vocabulary: "halyard" } }] })).toThrow(/halyard/);
+    const extra: Manifest = { halyardManifest: 1, vocabulary: "extra", requires: ["tasks"], blocks: { "x@1": {} } };
+    expect(() => new Renderers({ vocabularies: [{ manifest: extra }] })).toThrow(/not in the set/);
+    expect(new Renderers({ vocabularies: [{ manifest: extra }, tasksVocab] }).catalog.kind("extra.x@1")).toBe("block");
+    // A vocabulary may draw only types of its own manifest.
+    const thief = { manifest: extra, renderers: (r: Renderers) => void r.block("tasks.task@1", ok, () => "stolen") };
+    expect(() => new Renderers({ vocabularies: [tasksVocab, thief] })).toThrow(/own manifest/);
+    const baselineThief = { manifest: tasks, renderers: (r: Renderers) => void r.block("halyard.entry@1", ok, () => "stolen") };
+    expect(() => new Renderers({ vocabularies: [baselineThief] })).toThrow();
   });
 });
 
