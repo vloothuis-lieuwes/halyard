@@ -6,7 +6,7 @@
       "name": "every member good",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "facts": [
@@ -174,10 +174,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -200,7 +200,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -218,7 +218,7 @@
       "name": "defaults fill missing optional members",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann"
       },
@@ -343,10 +343,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -369,7 +369,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -387,7 +387,7 @@
       "name": "missing core member",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {},
       "expect": {
         "ok": false,
@@ -514,10 +514,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -540,7 +540,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -558,7 +558,7 @@
       "name": "absent props",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": null,
       "expect": {
         "ok": false,
@@ -685,10 +685,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -711,7 +711,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -729,7 +729,7 @@
       "name": "ill-typed core member",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": 7
       },
@@ -858,10 +858,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -884,7 +884,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -902,7 +902,7 @@
       "name": "ill-typed optional members read as defaults",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "tone": "purple",
@@ -1058,10 +1058,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -1084,7 +1084,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -1102,7 +1102,7 @@
       "name": "integer range",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "count": 9007199254740992
@@ -1228,10 +1228,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -1254,7 +1254,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -1272,7 +1272,7 @@
       "name": "integer out of range",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "count": 1e+16
@@ -1403,10 +1403,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -1429,7 +1429,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -1447,7 +1447,7 @@
       "name": "integer written with a zero fraction",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "count": 4.0
@@ -1573,10 +1573,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -1599,7 +1599,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -1617,7 +1617,7 @@
       "name": "bad list elements are dropped",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "facts": [
@@ -1794,10 +1794,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -1820,7 +1820,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -1838,7 +1838,7 @@
       "name": "struct with a missing core member is absent",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "span": {
@@ -1988,10 +1988,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2014,7 +2014,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2032,7 +2032,7 @@
       "name": "unknown props are ignored",
       "op": "decode",
       "kind": "block",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {
         "owner": "ann",
         "title": "Old",
@@ -2161,10 +2161,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2187,7 +2187,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2202,27 +2202,14 @@
       ]
     },
     {
-      "name": "type name without a version",
+      "name": "a name without a vocabulary or version is no type",
       "op": "decode",
       "kind": "block",
       "type": "card",
       "props": {
         "owner": "ann"
       },
-      "expect": {
-        "ok": true,
-        "value": {
-          "facts": [],
-          "tone": "neutral",
-          "count": -1,
-          "ratio": 0.5,
-          "done": false,
-          "spans": [],
-          "tags": [],
-          "owner": "ann"
-        },
-        "problems": []
-      },
+      "expect": null,
       "manifests": [
         {
           "halyardManifest": 1,
@@ -2330,10 +2317,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2356,7 +2343,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2374,7 +2361,7 @@
       "name": "unknown type",
       "op": "decode",
       "kind": "block",
-      "type": "card@2",
+      "type": "demo.card@2",
       "props": {},
       "expect": null,
       "manifests": [
@@ -2484,10 +2471,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2510,7 +2497,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2528,7 +2515,7 @@
       "name": "wrong kind",
       "op": "decode",
       "kind": "markup",
-      "type": "card@1",
+      "type": "demo.card@1",
       "props": {},
       "expect": null,
       "manifests": [
@@ -2638,10 +2625,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2664,7 +2651,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2682,7 +2669,7 @@
       "name": "markup kind",
       "op": "decode",
       "kind": "markup",
-      "type": "lane@1",
+      "type": "demo.lane@1",
       "props": {
         "count": "x"
       },
@@ -2805,10 +2792,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -2831,7 +2818,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -2849,7 +2836,7 @@
       "name": "lens props",
       "op": "decode",
       "kind": "lens",
-      "type": "board@1",
+      "type": "demo.board@1",
       "props": {
         "columns": [
           "a",
@@ -2977,10 +2964,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -3003,7 +2990,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -3021,7 +3008,7 @@
       "name": "baseline entry",
       "op": "decode",
       "kind": "block",
-      "type": "entry@1",
+      "type": "halyard.entry@1",
       "props": {
         "text": "hi",
         "fields": [
@@ -3049,7 +3036,7 @@
       "name": "baseline section",
       "op": "decode",
       "kind": "markup",
-      "type": "section@1",
+      "type": "halyard.section@1",
       "props": {
         "x": 1
       },
@@ -3075,7 +3062,7 @@
       "name": "decoration",
       "op": "decode",
       "kind": "decoration",
-      "type": "glow@1",
+      "type": "demo.glow@1",
       "props": {
         "tone": "loud"
       },
@@ -3198,10 +3185,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -3224,7 +3211,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -3242,7 +3229,7 @@
       "name": "decoration with the wrong kind",
       "op": "decode",
       "kind": "block",
-      "type": "glow@1",
+      "type": "demo.glow@1",
       "props": {},
       "expect": null,
       "manifests": [
@@ -3352,10 +3339,10 @@
                 }
               },
               "blocks": [
-                "card@1"
+                "demo.card@1"
               ],
               "markup": [
-                "lane@1"
+                "demo.lane@1"
               ]
             }
           },
@@ -3378,7 +3365,7 @@
               "doc": "An edge on lanes and blocks.",
               "appliesTo": [
                 "block",
-                "lane@1"
+                "demo.lane@1"
               ],
               "props": {
                 "width": {
@@ -3396,7 +3383,7 @@
       "name": "action kind",
       "op": "decode",
       "kind": "action",
-      "type": "permission@1",
+      "type": "device.permission@1",
       "props": {
         "permission": "camera"
       },
@@ -3438,7 +3425,7 @@
       "name": "action kind with a bad core prop",
       "op": "decode",
       "kind": "action",
-      "type": "permission@1",
+      "type": "device.permission@1",
       "props": {
         "permission": "location"
       },

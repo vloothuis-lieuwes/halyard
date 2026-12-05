@@ -6,8 +6,10 @@ saves typing: it builds the pages and copies them. It does not implement the
 algorithms it tests. Run: python3 tools/genvectors.py
 """
 import copy
+import hashlib
 import json
 import os
+import re
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "spec", "vectors")
 
@@ -97,7 +99,63 @@ def swim():
     ])
 
 
+BASELINE_TYPES = {"entry": "halyard", "section": "halyard", "related": "halyard"}
+CORE_CAPS = {"edit", "nav", "many", "upload"}
+TYPE_MAPS = ("blocks", "markup", "links", "lenses", "decorations", "actions", "regions")
+_TOKEN = re.compile(r"(?<![\w.@])([a-z][a-z0-9-]*)@([0-9]+)(?![\w@])")
+
+
+def _vocabs(case):
+    """Name part to vocabulary for the types a case can name."""
+    v = dict(BASELINE_TYPES)
+    for m in case.get("manifests") or []:
+        if not isinstance(m, dict) or not isinstance(m.get("vocabulary"), str):
+            continue
+        for k in TYPE_MAPS:
+            for key in (m.get(k) or {}):
+                if isinstance(key, str):
+                    v.setdefault(key.split("@")[0], m["vocabulary"])
+    return v
+
+
+def _qualify_text(text, v):
+    def sub(mt):
+        name = mt.group(1)
+        if name in CORE_CAPS:
+            return mt.group(0)
+        return v.get(name, "x") + "." + mt.group(0)
+    return _TOKEN.sub(sub, text)
+
+
+def _qualify(x, v, key=None, in_manifest=False):
+    """Qualifies every type name in x (design note vocabulary-split 2.1)."""
+    if isinstance(x, dict):
+        is_manifest = "halyardManifest" in x
+        out = {}
+        for k, val in x.items():
+            if is_manifest and k in TYPE_MAPS and isinstance(val, dict):
+                out[k] = {tk: _qualify(tv, v, None, True) for tk, tv in val.items()}
+            else:
+                out[k] = _qualify(val, v, k, in_manifest or is_manifest)
+        return out
+    if isinstance(x, list):
+        return [_qualify(i, v, key, in_manifest) for i in x]
+    if isinstance(x, str):
+        return _qualify_text(x, v)
+    return x
+
+
+def qualify_doc(doc):
+    if not isinstance(doc, dict) or "cases" not in doc:
+        return doc
+    out = dict(doc)
+    out["cases"] = [_qualify(c, _vocabs(c)) if not c.get("raw_names") else
+                    {k: val for k, val in c.items() if k != "raw_names"} for c in doc["cases"]]
+    return out
+
+
 def write(name, doc):
+    doc = qualify_doc(doc)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, name + ".json"), "w") as f:
         json.dump(doc, f, indent=2, ensure_ascii=False)
@@ -154,7 +212,7 @@ def validate_vectors():
 def outline_vectors():
     b = board()
     b["links"] = [{"id": "d1", "kind": "related@1", "from": "A", "to": "C"},
-                  {"id": "d2", "kind": "related", "label": "blocks", "from": "C", "to": "A"},
+                  {"id": "d2", "kind": "related@1", "label": "blocks", "from": "C", "to": "A"},
                   {"id": "d3", "kind": "depends@2", "from": "B", "to": "C"},
                   {"id": "d4", "kind": "related@1", "from": "A", "to": "Z"}]
     b["warnings"] = [{"code": "invalid", "detail": "Check this"}]
@@ -168,8 +226,8 @@ def outline_vectors():
     decorated = board()
     decorated["blocks"][0]["decor"] = [{"name": "glow@1", "props": {"tone": "warning"}}, {"name": "sparkle@9"}]
     decorated["markup"][1]["decor"] = [{"name": "edge@1", "props": {"width": 2}}]
-    untitled = page("/u", [{"id": "X", "type": "entry"}, {"id": "Y", "type": "entry@1", "label": ""}],
-                    [{"id": "m", "kind": "section", "start": "X", "end": "Y"}])
+    untitled = page("/u", [{"id": "X", "type": "entry@1"}, {"id": "Y", "type": "entry@1", "label": ""}],
+                    [{"id": "m", "kind": "section@1", "start": "X", "end": "Y"}])
     tolerant = page("/t", [{"id": "T", "type": "entry@1", "label": "Tolerant", "props": {
         "text": 42,
         "fields": [{"label": "Good", "value": "yes"}, {"value": "no label"}, "junk",
@@ -200,7 +258,7 @@ def outline_vectors():
          "expect": "- Tolerant\n  Good: yes\n"},
         {"name": "unsupported types", "op": "outline", "page": unsupported, "expect": (
             "# ! lane@1: Lane\n  - Alpha\n  - ! card@2: Beta\n"
-            "# sec\n  - ! card@1: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
+            "# sec\n  - ! card: C\n  - ! Not A Type: Delta\n  - ! entry@2: Epsilon\n")},
     ]})
 
 
@@ -719,7 +777,7 @@ def decode_vectors():
           ok(dict(CARD_DEFAULTS, owner="ann", spans=[{"start": "s", "end": ""}]), [
               {"path": "/span/start", "code": "missing"}, {"path": "/spans/0/start", "code": "missing"}])),
         d("unknown props are ignored", {"owner": "ann", "title": "Old", "extra": [1]}, ok(dict(CARD_DEFAULTS, owner="ann"))),
-        d("type name without a version", {"owner": "ann"}, ok(dict(CARD_DEFAULTS, owner="ann")), type="card"),
+        d("a name without a vocabulary or version is no type", {"owner": "ann"}, None, type="card"),
         d("unknown type", {}, None, type="card@2"),
         d("wrong kind", {}, None, kind="markup"),
         d("markup kind", {"count": "x"}, ok({"count": -1}, [{"path": "/count", "code": "type"}]), type="lane@1", kind="markup"),
@@ -751,8 +809,9 @@ def decor_vectors():
     edge = lambda w: {"name": "edge@1", "props": {"width": w}}
     write("decor", {"name": "decor", "description": "Which decorations a client draws on an item (spec 20.3).", "cases": [
         c("defaults fill props", "block", "entry@1", [{"name": "glow@1"}], [glow()]),
-        c("order is kept, outermost first", "block", "card@1", [{"name": "edge@1", "props": {"width": 2}}, {"name": "glow"}],
+        c("order is kept, outermost first", "block", "card@1", [{"name": "edge@1", "props": {"width": 2}}, {"name": "glow@1"}],
           [edge(2), glow()]),
+        c("a bare name is no decoration", "block", "card@1", [{"name": "glow"}], []),
         c("absent decor", "block", "entry@1", None, []),
         c("outside caps is dropped", "block", "entry@1", [{"name": "glow@1"}, {"name": "edge@1", "props": {"width": 1}}],
           [edge(1)], caps="edge@1"),
@@ -760,7 +819,7 @@ def decor_vectors():
         c("unknown is dropped", "block", "entry@1", [{"name": "sparkle@1"}, {"name": "glow@2"}, {"name": "Not A Name"}],
           [], caps="glow@1,sparkle@1,glow@2"),
         c("a type that is not a decoration is dropped", "block", "entry@1", [{"name": "card@1"}], [], caps="card@1"),
-        c("applies to a listed type", "markup", "lane", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
+        c("applies to a listed type", "markup", "lane@1", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
         c("applies to a listed category", "block", "entry@1", [{"name": "edge@1", "props": {"width": 3}}], [edge(3)]),
         c("outside appliesTo is dropped", "markup", "section@1", [{"name": "edge@1", "props": {"width": 3}}, {"name": "glow@1"}],
           [glow()]),
@@ -990,28 +1049,71 @@ def fallback_vectors():
     ]})
 
 
+def caps_hash(names):
+    """The caps hash (design vocabulary-split 2.5): canonical names, sorted,
+    without duplicates, joined by commas, SHA-256 cut to 128 bits, base64url
+    without padding, after "h:"."""
+    import base64
+    text = ",".join(sorted(set(names)))
+    digest = hashlib.sha256(text.encode("utf-8")).digest()[:16]
+    return "h:" + base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+
+
 def caps_vectors():
-    c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect}
-    f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect}
-    many = ",".join("t%d@1" % i for i in range(257))
-    write("caps", {"name": "caps", "description": "Parsing and formatting caps (spec 18.2).", "cases": [
+    c = lambda name, caps, expect: {"name": name, "op": "caps", "caps": caps, "expect": expect, "raw_names": True}
+    f = lambda name, names, expect: {"name": name, "op": "format_caps", "names": names, "expect": expect, "raw_names": True}
+    h = lambda name, names: {"name": name, "op": "caps_hash", "names": names, "expect": caps_hash(names), "raw_names": True}
+    v = lambda name, caps, expect: {"name": name, "op": "caps_value", "caps": caps, "expect": expect, "raw_names": True}
+    sn = lambda name, profiles, posted, expect: {"name": name, "op": "caps_snap", "profiles": profiles, "posted": posted,
+                                                "expect": expect, "raw_names": True}
+    many = ",".join("v.t%d@1" % i for i in range(257))
+    big = "v." + "b" * 4091 + "@1"
+    ui = ["ui.board@1", "ui.card@1", "ui.table@1"]
+    write("caps", {"name": "caps", "description": "Parsing caps, caps hashes and profiles (spec 18.2).", "cases": [
         c("empty means baseline only", "", []),
-        c("a list of names", "entry@1,card@1,board@1", ["board@1", "card@1", "entry@1"]),
-        c("a name without a version is canonical", "card", ["card@1"]),
-        c("duplicates collapse", "card@1,card,card@2", ["card@1", "card@2"]),
-        c("upper case is refused", "Card@1", None),
-        c("version zero is refused", "card@0", None),
-        c("leading zero is refused", "card@01", None),
-        c("ten-digit version is refused", "card@1234567890", None),
-        c("empty name is refused", "card@1,,entry@1", None),
-        c("trailing comma is refused", "card@1,", None),
-        c("white space is refused", "card@1, entry@1", None),
-        c("bad characters are refused", "card@1;drop", None),
+        c("a list of names", "halyard.entry@1,ui.card@1,ui.board@1", ["halyard.entry@1", "ui.board@1", "ui.card@1"]),
+        c("core caps are bare", "nav@1,edit@1,ui.card@1", ["edit@1", "nav@1", "ui.card@1"]),
+        c("an unknown bare cap is ignored", "later@1,ui.card@1", ["ui.card@1"]),
+        c("a name without a version is refused", "ui.card", None),
+        c("a name without a vocabulary is refused", "card@1", None),
+        c("a bare word is refused", "card", None),
+        c("two dots are refused", "a.b.c@1", None),
+        c("an empty vocabulary is refused", ".card@1", None),
+        c("an empty name is refused", "ui.@1", None),
+        c("an empty version is refused", "ui.card@", None),
+        c("two versions are refused", "ui.card@1@2", None),
+        c("duplicates collapse", "ui.card@1,ui.card@1,ui.card@2", ["ui.card@1", "ui.card@2"]),
+        c("upper case is refused", "UI.card@1", None),
+        c("version zero is refused", "ui.card@0", None),
+        c("leading zero is refused", "ui.card@01", None),
+        c("ten-digit version is refused", "ui.card@1234567890", None),
+        c("empty entry is refused", "ui.card@1,,halyard.entry@1", None),
+        c("trailing comma is refused", "ui.card@1,", None),
+        c("white space is refused", "ui.card@1, halyard.entry@1", None),
+        c("bad characters are refused", "ui.card@1;drop", None),
         c("257 names are refused", many, None),
-        c("more than 4096 bytes is refused", "a" + "b" * 4096, None),
-        c("4096 bytes is accepted", "a" + "b" * 4093 + "@1", ["a" + "b" * 4093 + "@1"]),
-        f("format sorts and canonicalizes", ["entry@1", "card", "board@1", "card@1"], "board@1,card@1,entry@1"),
+        c("more than 4096 bytes is refused", "v." + "b" * 4092 + "@1", None),
+        c("4096 bytes is accepted", big, [big]),
+        f("format sorts", ["halyard.entry@1", "ui.card@1", "ui.board@1", "ui.card@1"], "halyard.entry@1,ui.board@1,ui.card@1"),
         f("format of nothing", [], ""),
+        h("hash of nothing", []),
+        h("hash of one name", ["ui.card@1"]),
+        h("hash of a list", ui),
+        {"name": "hash ignores order and duplicates", "op": "caps_hash", "raw_names": True,
+         "names": ["ui.table@1", "ui.card@1", "ui.board@1", "ui.card@1"], "expect": caps_hash(ui)},
+        v("absent is the baseline", "", {"kind": "list", "names": []}),
+        v("a list", "ui.card@1", {"kind": "list", "names": ["ui.card@1"]}),
+        v("a hash token", caps_hash(ui), {"kind": "token", "token": caps_hash(ui)}),
+        v("a server token", "s:Zk3q9a1bX0c", {"kind": "token", "token": "s:Zk3q9a1bX0c"}),
+        v("a token over 64 characters is refused", "s:" + "a" * 63, None),
+        v("a token with a bad character is refused", "s:a/b", None),
+        sn("a known list is its own profile", [ui, ["ui.card@1"]], ui, caps_hash(ui)),
+        sn("the largest subset wins", [ui, ["ui.card@1"], ["ui.card@1", "ui.table@1"]],
+           ["ui.card@1", "ui.table@1", "x.chart@1"], caps_hash(["ui.card@1", "ui.table@1"])),
+        sn("a profile with an unlisted type is never chosen", [ui], ["ui.card@1"], caps_hash([])),
+        sn("the empty profile is always there", [], ["ui.card@1"], caps_hash([])),
+        sn("ties go to the smaller hash", [["ui.card@1"], ["ui.board@1"]], ["ui.board@1", "ui.card@1", "x.y@1"],
+           min(caps_hash(["ui.card@1"]), caps_hash(["ui.board@1"]))),
     ]})
 
 
@@ -1023,7 +1125,7 @@ def set_vectors():
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
         {"id": "M", "type": "mystery@1", "label": "Em", "class": "c", "props": {
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
-        {"id": "E", "type": "entry", "label": "Ee", "class": "c", "props": {
+        {"id": "E", "type": "entry@1", "label": "Ee", "class": "c", "props": {
             "fields": [{"field": "priority", "label": "Priority", "value": "high"}]}},
     ], [])
     demo_page["actions"] = [
@@ -1046,7 +1148,7 @@ def set_vectors():
         o("set uses the manifest's field lists", "K", after("K", "facts"), [DEMO]),
         o("set on a type the client does not know waits", "M", None, [DEMO]),
         o("set on a vocabulary type without its manifest waits", "K", None, []),
-        o("set on a baseline type without a version", "E", after("E", "fields"), []),
+        o("set on a baseline type", "E", after("E", "fields"), []),
     ]
 
 

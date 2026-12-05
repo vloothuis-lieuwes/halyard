@@ -44,8 +44,11 @@ list or map equals an empty one.
 | `scale` | `gen`, `small`, `run`, `ratio` | See "Scale" below. |
 | `stream_status` | `status` (an HTTP status) | What the client does with the answer to a stream request (spec 11): `frames`, `static`, `gone` or `retry`. |
 | `decode` | `kind`, `type`, `props` | `{"ok", "value", "problems"}` (manifest.md 4), or `null` when no manifest has a type of that kind and name. |
-| `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
-| `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
+| `caps` | `caps` (string) | A caps list as a server parses it (spec 18.2.1): the names it keeps, sorted by code point, without duplicates, without unknown core caps; or `null` when the value is refused. The known core caps are `edit@1`, `nav@1`, `many@1` and `upload@1`. |
+| `format_caps` | `names` | The caps string: names sorted by code point, without duplicates, joined by commas. |
+| `caps_hash` | `names` | The caps hash of the names (spec 18.2.2). |
+| `caps_value` | `caps` (string) | `{"kind": "list", "names"}` with the names as the op `caps` gives them, `{"kind": "token", "token"}`, or `null` when the value is refused (spec 18.2). |
+| `caps_snap` | `profiles` (lists of names), `posted` (names) | The token a server answers for a posted list in closed mode (spec 18.2.3): the caps hash of the posted list when a profile equals it, else the caps hash of the largest profile that is a subset of it, ties to the hash first in code-point order. The empty profile is always pinned. A server op. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |
 | `refresh_preconditions` | `submit`, `answers` (`[{"submit", "touches", "outcome"}]`, in the order received) | The submit's preconditions just before it is sent (spec 7.3): for each field, the token from the frame of the last stored answer on the same path and subject whose `touches` hold the field, or the recorded token when that frame has none. |
 | `fallback` | `caps` (the client's caps string), `page`, optional `strict` (`true`: strict checking) | The page after the server's type fallback (manifest.md 6), or `"error"` when strict checking fails. A server op: a library without a server, such as Swift, may skip it. |
@@ -79,9 +82,9 @@ Generators (`<i>` is a decimal number, and `n - 1` means the last index):
 
 | `kind` | Members | Input |
 |---|---|---|
-| `flat` | `n` | A page with `halyard` `"2.1"`, `path` `"/scale"`, `title` `"Scale"`, `position` `"1"`; `n` blocks `{"id": "b<i>", "type": "entry@1", "label": "Item <i>"}`; one markup entry `{"id": "s", "kind": "section@1", "label": "All", "start": "b0", "end": "b<n-1>"}`. |
-| `sections` | `s`, `k` | As `flat` with `s × k` blocks, and markup `{"id": "s<j>", "kind": "section@1", "label": "Section <j>", "start": "b<j×k>", "end": "b<j×k+k-1>"}` for each j below `s`. |
-| `deep` | `d` | As `flat` with one block `b0`, and markup `{"id": "m<j>", "kind": "section@1", "label": "Level <j>", "start": "b0", "end": "b0"}` for each j below `d`, with `"parent": "m<j-1>"` for j above 0. |
+| `flat` | `n` | A page with `halyard` `"2.1"`, `path` `"/scale"`, `title` `"Scale"`, `position` `"1"`; `n` blocks `{"id": "b<i>", "type": "halyard.entry@1", "label": "Item <i>"}`; one markup entry `{"id": "s", "kind": "halyard.section@1", "label": "All", "start": "b0", "end": "b<n-1>"}`. |
+| `sections` | `s`, `k` | As `flat` with `s × k` blocks, and markup `{"id": "s<j>", "kind": "halyard.section@1", "label": "Section <j>", "start": "b<j×k>", "end": "b<j×k+k-1>"}` for each j below `s`. |
+| `deep` | `d` | As `flat` with one block `b0`, and markup `{"id": "m<j>", "kind": "halyard.section@1", "label": "Level <j>", "start": "b0", "end": "b0"}` for each j below `d`, with `"parent": "m<j-1>"` for j above 0. |
 | `actions` | `n` | `flat` with `n` = 1, and `n` page actions `{"id": "a<i>", "label": "Action <i>", "scope": {"level": "page"}, "submit": true}`. |
 | `stream` | `frames`, `chunk` | The text `event: frame\ndata: {"position": "<i>", "reload": true}\n\n` for each i below `frames`, joined, then cut into chunks of `chunk` bytes. |
 | `bigframe` | `n`, `chunk` | The text `event: frame\ndata: ` + the JSON of `{"position": "1", "page": P}` on one line, where P is `flat` with `n`, + `\n\n`, cut into chunks of `chunk` bytes. |
@@ -98,5 +101,8 @@ Tasks:
 | `apply_reverse` | Applies `{"position": "2", "base": "1", "edit": {"ops": [...]}}` with, for each i from 1 to `n - 1`, `{"op": "move", "id": "b<i>", "into": "s"}`. | `{"sha256", "bytes"}` of the result's outline. |
 | `sse` | Parses the stream text. | `{"count", "last"}`: the number of frames and the last frame's position. |
 | `parse_query` | `parse_query` on the path. | `{"count", "last"}`: the number of pairs and the last pair. |
+
+Type names in cases that use no manifest for a type get the vocabulary
+`x`, such as `x.mystery@1`.
 
 Do not edit the JSON by hand. Change `tools/genvectors.py` and run it.

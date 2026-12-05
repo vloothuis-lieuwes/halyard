@@ -35,7 +35,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Vocabulary**: a named set of block types, markup kinds, link kinds and
   lenses, with the props each one takes. A manifest describes it.
 - **Type name**: the name and major version of a block type, markup kind,
-  link kind, lens or decoration, such as `card@2` (section 2.1).
+  link kind, lens or decoration, such as `halyard-ui.card@2` (section 2.1).
 - **Lens**: how a vocabulary draws a whole page, such as a board.
 - **Decoration**: a presentation effect on a block or markup, such as a
   card surface (section 20). A client may always ignore one.
@@ -56,7 +56,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   "title": "Ticket board",
   "subject": "TKT-1",
   "position": "p42",
-  "lens": "board@1",
+  "lens": "halyard-ui.board@1",
   "props": {"columns": ["status"]},
   "blocks": [],
   "markup": [],
@@ -93,17 +93,21 @@ a query MUST keep the query in `path`.
 ### 2.1 Type names
 
 Block `type`, markup `kind`, link `kind`, the page `lens` and a
-decoration's `name` are **type names**. A type name is `name@major`:
+decoration's `name` are **type names**. A type name is `vocab.name@major`:
 
-- `name` matches `[a-z][a-z0-9-]*`.
+- `vocab` is the name of the vocabulary that defines the type, such as
+  `halyard` for the baseline. It matches `[a-z][a-z0-9-]*`.
+- `name` matches `[a-z][a-z0-9-]*`. It is the **name part**.
 - `major` is a positive integer without leading zeros, at most 9 digits.
-- `name` alone means `name@1`. The canonical form always has `@major`.
+- There is exactly one `.` and one `@`, in that order. Every part is
+  present: `card`, `card@1`, `ui.card` and `a.b.c@1` name no type.
 
-Two type names are equal when their canonical forms are equal. So `card`
-and `card@1` name the same type.
+Two type names are equal when they are equal byte for byte. No vocabulary
+is special: the baseline's types are `halyard.entry@1`,
+`halyard.section@1` and `halyard.related@1`.
 
-A new major version is a new type. A client that renders `card@1` does not
-render `card@2` unless it says so in its caps. Minor changes within a major
+A new major version is a new type. A client that renders `halyard-ui.card@1` does not
+render `halyard-ui.card@2` unless it says so in its caps. Minor changes within a major
 version follow the compatibility rules in `manifest.md`.
 
 A value that does not match the grammar names no type. A client renders it
@@ -114,7 +118,7 @@ as an unsupported type.
 ```json
 {
   "id": "TKT-1",
-  "type": "entry@1",
+  "type": "halyard.entry@1",
   "label": "Fix login",
   "props": {
     "text": "Longer description",
@@ -147,7 +151,7 @@ focus and problems all name a block by its label.
 ## 4. Markup
 
 ```json
-{"id": "lane:ready", "kind": "lane@1", "label": "Ready", "parent": "group:high",
+{"id": "lane:ready", "kind": "halyard-ui.lane@1", "label": "Ready", "parent": "group:high",
  "axis": "column", "start": "TKT-1", "end": "TKT-9", "props": {"count": 12}}
 ```
 
@@ -268,7 +272,7 @@ Tree and flatten (4.3, 4.4) keep it. The outline (13) ignores it.
 ## 5. Link
 
 ```json
-{"id": "d1", "kind": "depends@1", "label": "blocks", "from": "TKT-1", "to": "TKT-2"}
+{"id": "d1", "kind": "halyard-ui.depends@1", "label": "blocks", "from": "TKT-1", "to": "TKT-2"}
 ```
 
 | Field | Required | Meaning |
@@ -356,16 +360,15 @@ treats an unknown value as `queue`. Like `optimistic`, `order` is a hint.
 There are two families of kinds:
 
 - **Core kinds** are words that match `[a-z][a-z0-9-]*`: `open`, `submit`
-  and `dismiss`. A value that contains no `@` is read as a core word.
-- **Vocabulary kinds** are type names (2.1) in canonical form, such as
-  `permission@1`. A value that contains `@` is read as a vocabulary kind. A
-  vocabulary declares them in its manifest (`manifest.md` 2.1). A client
-  lists the ones it runs in its caps (18.2). They run on the client only,
-  and never reach the server.
+  and `dismiss`. A value of that form is read as a core word; `permission`
+  is an unknown core word.
+- **Vocabulary kinds** are type names (2.1), such as
+  `demo.permission@1`. A vocabulary declares them in its manifest
+  (`manifest.md` 2.1). A client lists the ones it runs in its caps (18.2).
+  They run on the client only, and never reach the server.
 
-The rule that `name` alone means `name@1` (2.1) does not apply to `kind`:
-`permission` is an unknown core word. A core word MUST NOT be used as the
-name part of a vocabulary type, so no manifest declares `open@1`.
+Core words and type names cannot collide: a type name always has a `.`
+and an `@`.
 
 A client cannot say which core words it knows, so a core word added after
 `open` and `submit` is gated by a cap the core reserves (18.2). A server
@@ -955,7 +958,7 @@ problem with the subject, else on the page.
 {"code": "invalid", "path": "/values/qty", "detail": "At most 99."}
 ```
 
-Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`,
+Core codes: `stale`, `forbidden`, `invalid`, `not_found`, `unknown_action`, `caps-unknown`,
 `conflict`, `unavailable`. Servers MAY pass other codes through. A client
 treats an unknown code as `invalid`.
 
@@ -1152,7 +1155,7 @@ on the stack.
 A **region** is a place beside the current screen where the client shows
 live pages, such as a sidebar with live counts or a panel with the details
 of a selected row. A **region type** is a vocabulary type, such as
-`sidebar@1`, that says what a region is for and how clients draw it
+`halyard-ui.sidebar@1`, that says what a region is for and how clients draw it
 (`manifest.md` 2.2). The **region stack** is the list of pages open in one
 region, oldest first. It is separate from the screen stack of 10.1.
 
@@ -1167,9 +1170,9 @@ display order:
 
 ```json
 "regions": [
-  {"id": "nav", "type": "sidebar@1", "path": "/s/x/_side"},
-  {"id": "peek", "type": "flyout@1"},
-  {"id": "detail", "type": "inspector@1", "props": {"label": "Details"}}
+  {"id": "nav", "type": "halyard-ui.sidebar@1", "path": "/s/x/_side"},
+  {"id": "peek", "type": "halyard-ui.flyout@1"},
+  {"id": "detail", "type": "halyard-ui.inspector@1", "props": {"label": "Details"}}
 ]
 ```
 
@@ -1289,6 +1292,7 @@ A Halyard server has a base URL. All bodies are `application/json` UTF-8.
 | `POST {base}/submit?caps=<caps>` with a Submit | 200 with an Outcome, also when refused |
 | `GET {base}/stream?path=<path>&position=<p>&caps=<caps>` | `text/event-stream`, or 204 with no body |
 | `POST {base}/upload` with `multipart/form-data` | 200 with `{"id": "..."}` (11.1) |
+| `POST {base}/caps` with `{"caps": [...]}` | 200 with `{"caps": token}` (18.2.2) |
 
 `<path>` and the other query values are percent-encoded as query values,
 so a `?`, `&`, `=` or `#` inside a path reaches the server intact. The
@@ -1299,7 +1303,9 @@ decoding in a query or in a submit body, gives 400 with a Problem of code
 `caps` is optional on every request that takes it (section 18). The shell
 takes `caps` since core 2.1, for `regions` (10.2). A `caps`
 value that breaks the rules in 18.2 gives 400 with a Problem of code
-`invalid`. The answer MUST NOT echo the value.
+`invalid`. A token the server does not know gives 409 with a Problem of
+code `caps-unknown`, before the server acts on the request. Neither answer
+echoes the value.
 
 The stream sends `event: frame` with a Frame as `data`. When `position` in
 the query is not the current one, the first frame is a `page` frame. On
@@ -1329,6 +1335,7 @@ A client acts on the status of the stream request as follows:
 | 200 | Reads frames. When the stream closes, it reconnects after a backoff. |
 | 204 | The page is static. The client stops streaming the page. It MUST NOT reconnect and MUST NOT treat the page as gone. The page stays as fetched; a navigation or refresh fetches it again. |
 | 403, 404, 410 | The same as a `gone` frame: the client does not reconnect. |
+| 409 with `caps-unknown` | The client posts its caps (18.2.2), then reconnects at once with the new token. |
 | Other | Reconnects after a backoff. |
 
 A client parses the stream as follows, so that every client agrees:
@@ -1441,13 +1448,13 @@ testable. Libraries MUST produce it byte for byte.
 Walk the tree depth first. Indent two spaces per depth level (root children
 at depth 0). For each node:
 
-- markup of kind `section@1`: `# ` + label.
+- markup of kind `halyard.section@1`: `# ` + label.
 - other markup: `# ! ` + kind + `: ` + label.
-- block of type `entry@1` whose props decode (section 19): `- ` + label,
+- block of type `halyard.entry@1` whose props decode (section 19): `- ` + label,
   then each entry of `fields` with a non-empty `value` as `  label: value`
   one level deeper, then `text` one level deeper as `  > text` when it is
   not empty.
-- any other block, or an `entry@1` whose props do not decode: `- ! ` +
+- any other block, or an `halyard.entry@1` whose props do not decode: `- ! ` +
   type + `: ` + label. This is the **unsupported** line.
 
 The outline ignores decorations (section 20).
@@ -1458,7 +1465,7 @@ and as sent otherwise.
 
 After the tree, for each link in order whose ends are both on the page:
 `link ` + label + `: ` + from label + ` -> ` + to label for a link of kind
-`related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
+`halyard.related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
 for any other kind. The link label defaults to the name part of its kind.
 Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
 
@@ -1482,15 +1489,22 @@ Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
   props of each type in its manifest, including action kinds. The props of
   an action of a core kind are free-form.
 - Types version by major version. A change that breaks a type's readers is
-  a new major version of the type, such as `card@2`. `manifest.md` lists
+  a new major version of the type, such as `halyard-ui.card@2`. `manifest.md` lists
   which changes break. There are no feature flags: versions are the only
   axis for changes a reader must understand.
 - Anything the user must see when a page degrades to the baseline must be
   in the baseline types the server sends instead (section 18.3).
 
+Core 2.1, while it is a draft, breaks the additive rule once, before the
+libraries reach v1. Every type name carries its vocabulary (2.1),
+including the baseline's, and the shorthand `name` for `name@1` is gone.
+Manifests gain `requires` (`manifest.md` 2.7). Caps gain tokens and
+`POST {base}/caps` (18.2.2). A 2.0 reader does not read the type names of
+2.1 pages; libraries before v1 support one version only.
+
 Core 2.0 differs from 1.0 as follows. Blocks, markup and links gained
 `label`. The props `title`, `text` and `fields` are no longer read by the
-core: `text` and `fields` moved into the baseline type `entry@1`. `facets`
+core: `text` and `fields` moved into the baseline type `halyard.entry@1`. `facets`
 merged into `props`. `uses` is gone; caps and the catalog replace it.
 Blocks and markup gained `decor` (section 20).
 
@@ -1649,8 +1663,16 @@ A manifest gives each prop a type and a role. A **core** prop is required
 and has no default. An **optional** prop has a default. A reader is
 tolerant (section 19): a missing or bad optional prop reads as its default.
 
-Type names are unique across all manifests a server uses, and across kinds:
-`card@1` cannot be both a block type and a lens.
+Each type name includes its vocabulary, and no two manifests a server
+uses have the same vocabulary, so type names are unique across them.
+Within a manifest a name is unique across kinds: `halyard-ui.card@1`
+cannot be both a block type and a lens. A manifest lists the other
+vocabularies it refers to in `requires` (`manifest.md` 2.7).
+
+Vocabularies are equal. The baseline is only the one every client renders
+(section 17); it has no shorter names. Optional vocabularies, such as
+`halyard-ui` and its extras, ship as separate packages, and a client
+registers the ones it renders.
 
 ## 17. Baseline vocabulary
 
@@ -1661,9 +1683,9 @@ A server can therefore always fall back to it. Its manifest is
 
 | Name | Kind | Props |
 |---|---|---|
-| `entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
-| `section@1` | markup | none |
-| `related@1` | link | none |
+| `halyard.entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
+| `halyard.section@1` | markup | none |
+| `halyard.related@1` | link | none |
 
 The struct `field` has three members:
 
@@ -1685,49 +1707,109 @@ The baseline has no lens. The outline (section 13) draws it.
 `GET {base}/catalog` answers the catalog: every type the server may send.
 
 ```json
-{"types": [{"kind": "block", "name": "entry@1"}, {"kind": "markup", "name": "section@1"},
-           {"kind": "link", "name": "related@1"}, {"kind": "block", "name": "card@1"}]}
+{"types": [{"kind": "block", "name": "halyard.entry@1"}, {"kind": "markup", "name": "halyard.section@1"},
+           {"kind": "link", "name": "halyard.related@1"}, {"kind": "block", "name": "halyard-ui.card@1"}]}
 ```
 
 `kind` is `block`, `markup`, `link`, `lens`, `decoration`, `action` or
 `region`. Types are
-listed by manifest, the baseline first; within a manifest by kind in that
-order, then by name. The catalog is informative. A client does not need it to build its
+listed by manifest, the baseline first, then the others in code-point
+order of their vocabulary name; within a manifest by kind in that order,
+then by name. The catalog is informative. A client does not need it to build its
 caps. It is the same for every user and carries no data.
 
 ### 18.2 Caps
 
-A client sends the type names it renders as `caps`: a comma-separated list
-in the query of every `page`, `submit` and `stream` request.
+A client says which types it renders with `caps`, in the query of every
+`page`, `submit` and `stream` request. The value is a **list** or a
+**token**. A value that contains `@` is a list; any other non-empty value
+is a token.
+
+#### 18.2.1 Lists
+
+A list is the comma-separated names:
 
 ```text
-caps=board@1,card@1,entry@1
+caps=edit@1,halyard-ui.board@1,halyard-ui.card@1,nav@1
 ```
 
-A server parses `caps` as follows:
+A server parses a list as follows:
 
-- The value is at most 4096 bytes.
-- It holds at most 256 names.
-- Every name matches the type-name grammar (2.1). There is no white space
-  and no empty name.
-- Names are compared in canonical form. Duplicates are allowed.
-- Names the server does not know are ignored.
+- The value is at most 4096 bytes and holds at most 256 names.
+- Every name is a type name (2.1) or a **core cap**: a bare `name@major`.
+  There is no white space and no empty name.
+- Duplicates are allowed.
+- Type names the server does not know are ignored, and so are core caps it
+  does not know, so the core can add caps later.
 - The baseline types are always implied, whether listed or not.
 - An absent or empty `caps` means the baseline only. The outline client
   sends no caps.
 
 A value that breaks a rule gives 400 (section 11).
 
-The core reserves the names `edit@1` and `nav@1`. A client that applies
-edit frames (9.1) lists `edit@1`. A client that follows navigation (10.1)
-lists `nav@1`. They are not vocabulary types: they are not in the catalog,
-and no manifest uses the names `edit` or `nav`. The core also reserves
-`many@1` (6.8) and `upload@1` (11.1) in the same way; no manifest uses
-the names `many` or `upload`. Nor does a manifest use
-a core action kind (`open`, `submit`, `dismiss`) as a name (6.1.1).
+The core caps are a closed list: `edit@1` (a client that applies edit
+frames, 9.1), `nav@1` (a client that follows navigation, 10.1), `many@1`
+(6.8) and `upload@1` (11.1). They are not vocabulary types and are not in
+the catalog. A future core cap is added to this list.
 
 A client lists the vocabulary action kinds it runs (6.1.3) in its caps,
 like any other type name.
+
+#### 18.2.2 Tokens
+
+A list grows with the types a client renders, and it travels in the same
+request line as `path`. A client SHOULD send a token instead, once it has
+one. A token is 1 to 64 characters of `A-Z a-z 0-9 - _ :`.
+
+The **caps hash** of a list is a token the client computes itself: the
+names, sorted by code point, without duplicates, joined by `,`, hashed
+with SHA-256, cut to the first 16 bytes, and encoded as base64url without
+padding, after `h:`. Every client of one build has the same hash.
+
+1. The client sends its caps hash.
+2. A server that does not know the token answers 409 with a Problem of
+   code `caps-unknown` (section 11), before it acts on the request. A
+   retried `submit` is therefore safe.
+3. The client sends `POST {base}/caps` with `{"caps": [names]}`. The
+   server answers `{"caps": token}`.
+4. The client retries the request with that token and uses it from then
+   on. It MAY store it, keyed by server and build.
+
+The body of `POST {base}/caps` is at most 64 KiB and holds at most 1024
+names, parsed like a list. A body that breaks a rule gives 400. The
+endpoint is rate limited like any endpoint that needs no sign-in.
+
+The token a server returns stands for a **subset** of the posted names.
+It never stands for a type the client did not post: such caps would make
+the server leave out the baseline content a client needs (section 18.3).
+A token carries no authority and does not identify a user.
+
+#### 18.2.3 Profiles and modes
+
+A server keeps **pinned profiles**: lists it expects, such as those of its
+own client builds, keyed by their caps hash. Pinned profiles are never
+forgotten. The empty list, the baseline only, is always pinned.
+
+When a server gets `POST {base}/caps`, it answers with:
+
+- the caps hash of the posted list, when a pinned profile has that hash,
+  or when it stores the list (below); or else
+- the caps hash of the **largest pinned profile that is a subset** of the
+  posted list. Ties go to the profile whose hash is first in code-point
+  order.
+
+A server stores a list only under the hash it computes itself. The
+operator picks a mode; the protocol is the same in each, so a client
+cannot tell which one is in use:
+
+| Mode | Stores | An unknown list gets |
+|---|---|---|
+| Open (default) | Pinned profiles and a size-bounded LRU of other lists | Its own hash |
+| Mixed | Pinned profiles and a small LRU; when it is full, nothing more | Its own hash, or a subset profile when the LRU is full |
+| Closed | Pinned profiles only | A subset profile |
+
+A client whose list was forgotten gets `caps-unknown` and posts again.
+Nothing fails.
 
 ### 18.3 Server rules
 
@@ -1746,7 +1828,7 @@ like any other type name.
 - Every lens draws the baseline types too. A server MAY mix baseline types
   into a page with any lens.
 - A server that falls back to the baseline for a type MUST carry anything
-  the user must see into the baseline type, for example as `entry@1`
+  the user must see into the baseline type, for example as `halyard.entry@1`
   fields or text.
 - The server parses caps once per stream and uses them for every frame of
   that stream.
@@ -1759,12 +1841,18 @@ like any other type name.
 ### 18.4 Client rules
 
 - A client sends the names of the types it renders, including any lens and
-  any decoration, and the action kinds it runs.
+  any decoration, and the action kinds it runs. It builds them from the
+  vocabularies it registered, never by hand, and lists caps for a
+  vocabulary only when it also has every vocabulary in its `requires`.
 - A block type, markup kind or link kind the client does not render is
   drawn as an unsupported placeholder that shows its label. The client
   reports it, for example in a console or log. With caps in use, this
   points to a server bug.
 - A lens the client does not render gives the outline.
+- A type of a vocabulary the client never registered is an unknown type
+  like any other. A client never breaks on content it does not understand;
+  the page gets poorer, and stays valid.
+- A client answers `caps-unknown` as 18.2.2 says.
 
 ## 19. Tolerant reading
 
@@ -1799,8 +1887,8 @@ Blocks and markup carry an optional `decor`: a list of decorations,
 outermost first.
 
 ```json
-{"id": "blocked", "kind": "lane@1", "label": "Blocked",
- "decor": [{"name": "surface@1", "props": {"variant": "well", "tone": "danger"}}]}
+{"id": "blocked", "kind": "halyard-ui.lane@1", "label": "Blocked",
+ "decor": [{"name": "halyard-ui.surface@1", "props": {"variant": "well", "tone": "danger"}}]}
 ```
 
 | Field | Required | Meaning |

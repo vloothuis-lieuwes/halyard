@@ -73,7 +73,7 @@ client draws with its placement and navigation rule, as the vocabulary
 defines them:
 
 ```ts
-r.vocabulary(components).region("sidebar@1", { placement: "leading", rule: "reset" });
+r.vocabulary(components).region("halyard-ui.sidebar@1", { placement: "leading", rule: "reset" });
 ```
 
 Only registered region types go in the caps. Leading regions show in the

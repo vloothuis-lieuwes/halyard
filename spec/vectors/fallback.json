@@ -94,7 +94,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -126,7 +126,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -159,7 +159,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -192,7 +192,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -200,13 +200,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -241,7 +241,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -255,7 +255,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -287,7 +287,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -305,7 +305,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -316,7 +316,7 @@
           }
         }
       ],
-      "caps": "task@2",
+      "caps": "fb.task@2",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -325,7 +325,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "task@2",
+            "type": "fb.task@2",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -352,16 +352,16 @@
             },
             "decor": [
               {
-                "name": "hl@1"
+                "name": "fb.hl@1"
               },
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ]
@@ -374,7 +374,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "task@2",
+            "type": "fb.task@2",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -401,16 +401,16 @@
             },
             "decor": [
               {
-                "name": "hl@1"
+                "name": "fb.hl@1"
               },
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ]
@@ -508,7 +508,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -540,7 +540,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -573,7 +573,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -606,7 +606,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -614,13 +614,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -655,7 +655,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -669,7 +669,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -701,7 +701,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -719,7 +719,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -730,7 +730,7 @@
           }
         }
       ],
-      "caps": "task@1,glow@1",
+      "caps": "fb.task@1,fb.glow@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -739,7 +739,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "task@2",
+            "type": "fb.task@2",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -766,16 +766,16 @@
             },
             "decor": [
               {
-                "name": "hl@1"
+                "name": "fb.hl@1"
               },
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ]
@@ -788,7 +788,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "task@1",
+            "type": "fb.task@1",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -812,13 +812,13 @@
             },
             "decor": [
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ]
@@ -916,7 +916,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -948,7 +948,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -981,7 +981,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -1014,7 +1014,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -1022,13 +1022,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -1063,7 +1063,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -1077,7 +1077,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -1109,7 +1109,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -1127,7 +1127,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -1138,7 +1138,7 @@
           }
         }
       ],
-      "caps": "task@1",
+      "caps": "fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -1147,7 +1147,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "status": "done"
             }
@@ -1162,7 +1162,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@1",
+            "type": "fb.task@1",
             "props": {
               "status": "open",
               "facts": [],
@@ -1264,7 +1264,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -1296,7 +1296,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -1329,7 +1329,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -1362,7 +1362,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -1370,13 +1370,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -1411,7 +1411,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -1425,7 +1425,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -1457,7 +1457,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -1475,7 +1475,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -1495,7 +1495,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "task@2",
+            "type": "fb.task@2",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -1522,10 +1522,10 @@
             },
             "decor": [
               {
-                "name": "hl@1"
+                "name": "fb.hl@1"
               },
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           }
@@ -1539,7 +1539,7 @@
         "blocks": [
           {
             "id": "T1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Fix login",
             "class": "c1",
             "v": {
@@ -1562,7 +1562,7 @@
             },
             "decor": [
               {
-                "name": "glow@1"
+                "name": "fb.glow@1"
               }
             ]
           }
@@ -1661,7 +1661,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -1693,7 +1693,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -1726,7 +1726,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -1759,7 +1759,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -1767,13 +1767,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -1808,7 +1808,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -1822,7 +1822,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -1854,7 +1854,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -1872,7 +1872,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -1892,42 +1892,42 @@
         "blocks": [
           {
             "id": "N1",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": 1e+21
             }
           },
           {
             "id": "N2",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": -0.0
             }
           },
           {
             "id": "N3",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": 1.5e-07
             }
           },
           {
             "id": "N4",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": 0.1
             }
           },
           {
             "id": "N5",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": 123456789012
             }
           },
           {
             "id": "N6",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "points": 1e-06
             }
@@ -1942,7 +1942,7 @@
         "blocks": [
           {
             "id": "N1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 1e+21 pts, done false",
               "fields": []
@@ -1950,7 +1950,7 @@
           },
           {
             "id": "N2",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 0 pts, done false",
               "fields": []
@@ -1958,7 +1958,7 @@
           },
           {
             "id": "N3",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 1.5e-7 pts, done false",
               "fields": []
@@ -1966,7 +1966,7 @@
           },
           {
             "id": "N4",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 0.1 pts, done false",
               "fields": []
@@ -1974,7 +1974,7 @@
           },
           {
             "id": "N5",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 123456789012 pts, done false",
               "fields": []
@@ -1982,7 +1982,7 @@
           },
           {
             "id": "N6",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 0.000001 pts, done false",
               "fields": []
@@ -2083,7 +2083,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -2115,7 +2115,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -2148,7 +2148,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -2181,7 +2181,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -2189,13 +2189,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -2230,7 +2230,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -2244,7 +2244,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -2276,7 +2276,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -2294,7 +2294,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -2305,7 +2305,7 @@
           }
         }
       ],
-      "caps": "task@1",
+      "caps": "fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -2314,7 +2314,7 @@
         "blocks": [
           {
             "id": "T3",
-            "type": "task@3",
+            "type": "fb.task@3",
             "props": {
               "title": "Ship"
             }
@@ -2329,7 +2329,7 @@
         "blocks": [
           {
             "id": "T3",
-            "type": "task@1",
+            "type": "fb.task@1",
             "label": "T3: Ship",
             "props": {
               "status": "blocked",
@@ -2432,7 +2432,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -2464,7 +2464,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -2497,7 +2497,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -2530,7 +2530,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -2538,13 +2538,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -2579,7 +2579,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -2593,7 +2593,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -2625,7 +2625,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -2643,7 +2643,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -2654,7 +2654,7 @@
           }
         }
       ],
-      "caps": "task@1,task@2",
+      "caps": "fb.task@1,fb.task@2",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -2663,7 +2663,7 @@
         "blocks": [
           {
             "id": "T3",
-            "type": "task@3",
+            "type": "fb.task@3",
             "props": {
               "title": "Ship"
             }
@@ -2678,7 +2678,7 @@
         "blocks": [
           {
             "id": "T3",
-            "type": "task@2",
+            "type": "fb.task@2",
             "label": "T3: Ship",
             "props": {
               "status": "late",
@@ -2784,7 +2784,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -2816,7 +2816,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -2849,7 +2849,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -2882,7 +2882,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -2890,13 +2890,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -2931,7 +2931,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -2945,7 +2945,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -2977,7 +2977,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -2995,7 +2995,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -3006,7 +3006,7 @@
           }
         }
       ],
-      "caps": "need@1,task@1",
+      "caps": "fb.need@1,fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -3015,14 +3015,14 @@
         "blocks": [
           {
             "id": "B1",
-            "type": "bad@1",
+            "type": "fb.bad@1",
             "props": {
               "kind": "b"
             }
           },
           {
             "id": "B2",
-            "type": "bad@1"
+            "type": "fb.bad@1"
           }
         ]
       },
@@ -3034,7 +3034,7 @@
         "blocks": [
           {
             "id": "B1",
-            "type": "task@1",
+            "type": "fb.task@1",
             "props": {
               "status": "blocked",
               "facts": [],
@@ -3043,7 +3043,7 @@
           },
           {
             "id": "B2",
-            "type": "task@1",
+            "type": "fb.task@1",
             "props": {
               "status": "open",
               "facts": [],
@@ -3145,7 +3145,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -3177,7 +3177,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -3210,7 +3210,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -3243,7 +3243,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -3251,13 +3251,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -3292,7 +3292,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -3306,7 +3306,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -3338,7 +3338,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -3356,7 +3356,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -3367,7 +3367,7 @@
           }
         }
       ],
-      "caps": "task@1",
+      "caps": "fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -3376,7 +3376,7 @@
         "blocks": [
           {
             "id": "T4",
-            "type": "task@3",
+            "type": "fb.task@3",
             "label": "Broken",
             "props": {
               "title": 7
@@ -3392,7 +3392,7 @@
         "blocks": [
           {
             "id": "T4",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Broken"
           }
         ]
@@ -3490,7 +3490,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -3522,7 +3522,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -3555,7 +3555,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -3588,7 +3588,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -3596,13 +3596,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -3637,7 +3637,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -3651,7 +3651,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -3683,7 +3683,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -3701,7 +3701,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -3721,16 +3721,16 @@
         "blocks": [
           {
             "id": "B3",
-            "type": "bad@1",
+            "type": "fb.bad@1",
             "label": "Bad"
           },
           {
             "id": "L1",
-            "type": "lonely@1"
+            "type": "fb.lonely@1"
           },
           {
             "id": "X1",
-            "type": "mystery@4"
+            "type": "x.mystery@4"
           }
         ]
       },
@@ -3742,16 +3742,16 @@
         "blocks": [
           {
             "id": "B3",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Bad"
           },
           {
             "id": "L1",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           },
           {
             "id": "X1",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           }
         ]
       }
@@ -3848,7 +3848,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -3880,7 +3880,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -3913,7 +3913,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -3946,7 +3946,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -3954,13 +3954,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -3995,7 +3995,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -4009,7 +4009,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -4041,7 +4041,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -4059,7 +4059,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -4079,7 +4079,7 @@
         "blocks": [
           {
             "id": "L1",
-            "type": "lonely@1"
+            "type": "fb.lonely@1"
           }
         ]
       },
@@ -4178,7 +4178,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -4210,7 +4210,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -4243,7 +4243,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -4276,7 +4276,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -4284,13 +4284,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -4325,7 +4325,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -4339,7 +4339,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -4371,7 +4371,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -4389,7 +4389,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -4409,17 +4409,17 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           },
           {
             "id": "B",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           }
         ],
         "markup": [
           {
             "id": "m1",
-            "kind": "col@2",
+            "kind": "fb.col@2",
             "label": "Doing",
             "start": "A",
             "end": "B",
@@ -4430,20 +4430,20 @@
           },
           {
             "id": "m2",
-            "kind": "col@2",
+            "kind": "fb.col@2",
             "at": "B"
           }
         ],
         "links": [
           {
             "id": "l1",
-            "kind": "blocks@2",
+            "kind": "fb.blocks@2",
             "from": "A",
             "to": "B"
           },
           {
             "id": "l2",
-            "kind": "blocks@2",
+            "kind": "fb.blocks@2",
             "label": "waits",
             "from": "B",
             "to": "A"
@@ -4458,24 +4458,24 @@
         "blocks": [
           {
             "id": "A",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           },
           {
             "id": "B",
-            "type": "entry@1"
+            "type": "halyard.entry@1"
           }
         ],
         "markup": [
           {
             "id": "m1",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "Doing (3, 0.1)",
             "start": "A",
             "end": "B"
           },
           {
             "id": "m2",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "m2 (0, 0.5)",
             "at": "B"
           }
@@ -4483,14 +4483,14 @@
         "links": [
           {
             "id": "l1",
-            "kind": "related@1",
+            "kind": "halyard.related@1",
             "label": "blocks",
             "from": "A",
             "to": "B"
           },
           {
             "id": "l2",
-            "kind": "related@1",
+            "kind": "halyard.related@1",
             "label": "waits",
             "from": "B",
             "to": "A"
@@ -4590,7 +4590,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -4622,7 +4622,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -4655,7 +4655,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -4688,7 +4688,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -4696,13 +4696,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -4737,7 +4737,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -4751,7 +4751,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -4783,7 +4783,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -4801,7 +4801,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -4812,7 +4812,7 @@
           }
         }
       ],
-      "caps": "task@1",
+      "caps": "fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -4821,13 +4821,13 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2"
+            "type": "fb.task@2"
           }
         ],
         "markup": [
           {
             "id": "m1",
-            "kind": "col@2",
+            "kind": "fb.col@2",
             "at": "T2"
           }
         ],
@@ -4839,7 +4839,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2"
+                "type": "fb.task@2"
               }
             },
             "submit": true
@@ -4851,7 +4851,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "kind": "col@2"
+                "kind": "fb.col@2"
               }
             },
             "submit": true
@@ -4890,7 +4890,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@1",
+            "type": "fb.task@1",
             "props": {
               "status": "open",
               "facts": [],
@@ -4901,7 +4901,7 @@
         "markup": [
           {
             "id": "m1",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "m1 (0, 0.5)",
             "at": "T2"
           }
@@ -4914,7 +4914,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@1"
+                "type": "fb.task@1"
               }
             },
             "submit": true
@@ -4926,7 +4926,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "kind": "section@1"
+                "kind": "halyard.section@1"
               }
             },
             "submit": true
@@ -5051,7 +5051,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -5083,7 +5083,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -5116,7 +5116,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -5149,7 +5149,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -5157,13 +5157,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -5198,7 +5198,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -5212,7 +5212,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -5244,7 +5244,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -5262,7 +5262,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -5282,11 +5282,11 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2"
+            "type": "fb.task@2"
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
@@ -5298,7 +5298,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2"
+                "type": "fb.task@2"
               }
             },
             "submit": true
@@ -5322,7 +5322,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "lonely@1"
+                "type": "fb.lonely@1"
               }
             },
             "submit": true
@@ -5349,7 +5349,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 0 pts, done false",
               "fields": []
@@ -5357,7 +5357,7 @@
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
@@ -5369,7 +5369,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry@1",
+                "type": "halyard.entry@1",
                 "unmatched": "fallback"
               }
             },
@@ -5395,7 +5395,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "lonely@1"
+                "type": "fb.lonely@1"
               }
             },
             "submit": true
@@ -5507,7 +5507,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -5539,7 +5539,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -5572,7 +5572,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -5605,7 +5605,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -5613,13 +5613,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -5654,7 +5654,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -5668,7 +5668,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -5700,7 +5700,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -5718,7 +5718,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -5738,18 +5738,18 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2"
+            "type": "fb.task@2"
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "markup": [
           {
             "id": "m1",
-            "kind": "col@2",
+            "kind": "fb.col@2",
             "at": "T2"
           }
         ],
@@ -5761,8 +5761,8 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2",
-                "kind": "col@2"
+                "type": "fb.task@2",
+                "kind": "fb.col@2"
               }
             },
             "submit": true
@@ -5777,7 +5777,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "props": {
               "text": "open {due} : 0 pts, done false",
               "fields": []
@@ -5785,14 +5785,14 @@
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "markup": [
           {
             "id": "m1",
-            "kind": "section@1",
+            "kind": "halyard.section@1",
             "label": "m1 (0, 0.5)",
             "at": "T2"
           }
@@ -5805,8 +5805,8 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "entry@1",
-                "kind": "section@1",
+                "type": "halyard.entry@1",
+                "kind": "halyard.section@1",
                 "unmatched": "fallback"
               }
             },
@@ -5907,7 +5907,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -5939,7 +5939,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -5972,7 +5972,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -6005,7 +6005,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -6013,13 +6013,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -6054,7 +6054,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -6068,7 +6068,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -6100,7 +6100,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -6118,7 +6118,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -6129,7 +6129,7 @@
           }
         }
       ],
-      "caps": "pane@1",
+      "caps": "fb.pane@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -6138,14 +6138,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "a",
-            "type": "pane@2",
+            "type": "fb.pane@2",
             "path": "/a",
             "props": {
               "title": "Nav",
@@ -6154,16 +6154,16 @@
           },
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "fb.pane@1"
           },
           {
             "id": "c",
-            "type": "dock@1",
+            "type": "fb.dock@1",
             "path": "/c"
           },
           {
             "id": "d",
-            "type": "mystery@3"
+            "type": "x.mystery@3"
           }
         ]
       },
@@ -6175,14 +6175,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "a",
-            "type": "pane@1",
+            "type": "fb.pane@1",
             "path": "/a",
             "props": {
               "label": "Nav"
@@ -6190,7 +6190,7 @@
           },
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "fb.pane@1"
           }
         ]
       }
@@ -6287,7 +6287,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -6319,7 +6319,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -6352,7 +6352,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -6385,7 +6385,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -6393,13 +6393,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -6434,7 +6434,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -6448,7 +6448,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -6480,7 +6480,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -6498,7 +6498,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -6518,14 +6518,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "a",
-            "type": "pane@2",
+            "type": "fb.pane@2",
             "props": {
               "title": "Nav"
             }
@@ -6540,7 +6540,7 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
@@ -6639,7 +6639,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -6671,7 +6671,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -6704,7 +6704,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -6737,7 +6737,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -6745,13 +6745,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -6786,7 +6786,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -6800,7 +6800,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -6832,7 +6832,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -6850,7 +6850,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -6870,14 +6870,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "c",
-            "type": "dock@1"
+            "type": "fb.dock@1"
           }
         ]
       },
@@ -6890,7 +6890,7 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
@@ -6989,7 +6989,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -7021,7 +7021,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -7054,7 +7054,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -7087,7 +7087,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -7095,13 +7095,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -7136,7 +7136,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -7150,7 +7150,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -7182,7 +7182,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -7200,7 +7200,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -7211,7 +7211,7 @@
           }
         }
       ],
-      "caps": "pane@1",
+      "caps": "fb.pane@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -7220,21 +7220,21 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "a",
-            "type": "pane@2",
+            "type": "fb.pane@2",
             "props": {
               "title": 7
             }
           },
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "fb.pane@1"
           }
         ]
       },
@@ -7246,14 +7246,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "b",
-            "type": "pane@1"
+            "type": "fb.pane@1"
           }
         ]
       }
@@ -7350,7 +7350,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -7382,7 +7382,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -7415,7 +7415,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -7448,7 +7448,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -7456,13 +7456,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -7497,7 +7497,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -7511,7 +7511,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -7543,7 +7543,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -7561,7 +7561,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -7572,7 +7572,7 @@
           }
         }
       ],
-      "caps": "pane@1",
+      "caps": "fb.pane@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -7581,14 +7581,14 @@
         "blocks": [
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
         "regions": [
           {
             "id": "a",
-            "type": "pane@2",
+            "type": "fb.pane@2",
             "props": {
               "title": 7
             }
@@ -7690,7 +7690,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -7722,7 +7722,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -7755,7 +7755,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -7788,7 +7788,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -7796,13 +7796,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -7837,7 +7837,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -7851,7 +7851,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -7883,7 +7883,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -7901,7 +7901,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -7921,11 +7921,11 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2"
+            "type": "fb.task@2"
           },
           {
             "id": "E1",
-            "type": "entry@1",
+            "type": "halyard.entry@1",
             "label": "Plain"
           }
         ],
@@ -7937,7 +7937,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2"
+                "type": "fb.task@2"
               }
             },
             "submit": true
@@ -8039,7 +8039,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/status",
@@ -8071,7 +8071,7 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "props": {
                     "text": {
                       "template": "{/props/status} {{due}} {/props/due}: {/props/points} pts, done {/props/done}{/props/missing}{/props/owners}"
@@ -8104,7 +8104,7 @@
               },
               "fallback": [
                 {
-                  "to": "task@2",
+                  "to": "fb.task@2",
                   "label": {
                     "template": "{/label}: {/props/title}"
                   },
@@ -8137,7 +8137,7 @@
               },
               "fallback": [
                 {
-                  "to": "need@1",
+                  "to": "fb.need@1",
                   "props": {
                     "owner": {
                       "from": "/props/missing"
@@ -8145,13 +8145,13 @@
                   }
                 },
                 {
-                  "to": "entry@1",
+                  "to": "halyard.entry@1",
                   "label": {
                     "value": 5
                   }
                 },
                 {
-                  "to": "task@1",
+                  "to": "fb.task@1",
                   "props": {
                     "status": {
                       "from": "/props/kind",
@@ -8186,7 +8186,7 @@
               },
               "fallback": [
                 {
-                  "to": "section@1",
+                  "to": "halyard.section@1",
                   "label": {
                     "template": "{/label} ({/props/count}, {/props/ratio})"
                   }
@@ -8200,7 +8200,7 @@
               "props": {},
               "fallback": [
                 {
-                  "to": "related@1"
+                  "to": "halyard.related@1"
                 }
               ]
             }
@@ -8232,7 +8232,7 @@
               },
               "fallback": [
                 {
-                  "to": "pane@1",
+                  "to": "fb.pane@1",
                   "props": {
                     "label": {
                       "from": "/props/title"
@@ -8250,7 +8250,7 @@
             "hl@1": {
               "doc": "Highlight.",
               "appliesTo": [
-                "task@2"
+                "fb.task@2"
               ],
               "props": {}
             },
@@ -8261,7 +8261,7 @@
           }
         }
       ],
-      "caps": "task@1",
+      "caps": "fb.task@1",
       "page": {
         "halyard": "2.0",
         "path": "/f",
@@ -8270,7 +8270,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@2",
+            "type": "fb.task@2",
             "props": {
               "slug": "s",
               "due": "d"
@@ -8285,7 +8285,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2"
+                "type": "fb.task@2"
               }
             },
             "to": "/t/{props.slug}"
@@ -8297,7 +8297,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@2"
+                "type": "fb.task@2"
               }
             },
             "to": "/t/{id}/{props.due}",
@@ -8322,7 +8322,7 @@
         "blocks": [
           {
             "id": "T2",
-            "type": "task@1",
+            "type": "fb.task@1",
             "props": {
               "status": "open",
               "facts": [],
@@ -8338,7 +8338,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@1"
+                "type": "fb.task@1"
               }
             },
             "to": "/t/{props.slug}"
@@ -8350,7 +8350,7 @@
             "scope": {
               "level": "block",
               "target": {
-                "type": "task@1"
+                "type": "fb.task@1"
               }
             },
             "to": "/t/{id}/{unmatched}",

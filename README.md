@@ -241,9 +241,9 @@ server then serves a fixture provider with these pages:
 | `/conform/echo` and below | A fixed page whose `path` is the path asked for, byte for byte. Its stream answers 204. |
 | `/conform/counter/<run>` | One counter per path. Block `n` (class `counter`, which lists `bump`) has field `count`, and `v.count` and the page position both equal the count as a decimal string, starting at `0`. Block `locked` has no class and the same token. Block action `bump` (submit, `touches: ["count"]`) adds one in the same step as it compares the preconditions. It refuses a missing precondition with `invalid` on `/fields/count`, a wrong or extra one with `stale` on `/fields/<field>`, and an unresolvable submit with `unknown_action`. A stored bump wakes the page's streams. |
 | `/conform/nav` | Like `live`, with page actions `finish` (submit; its outcome is stored with `to: /conform/live`, `intent: task`, `dismiss: true`), `close` (`dismiss: true`, no `to`) and `back` (`dismiss: true`, `until: /conform/live`). |
-| `/conform/big` | Position `1`. 10 000 `entry@1` blocks `b0`…`b9999` labelled `Item <i>` with text `Text <i>`, in 100 `section@1` markup entries `s0`…`s99` labelled `Section <j>`, each over 100 blocks. |
-| `/conform/weird` | Position `1`. One `entry@1` block per entry of `spec/conform/weird.json`, in that order, with that id, and the label as both `label` and text. |
-| `/conform/grow/<run>` | One page per path. Build n (1, 2, …) has position n, `5000 + n` `entry@1` blocks `g0`… labelled `Item <i>`, and one `section@1` entry `all` labelled `All` over all of them. |
+| `/conform/big` | Position `1`. 10 000 `halyard.entry@1` blocks `b0`…`b9999` labelled `Item <i>` with text `Text <i>`, in 100 `halyard.section@1` markup entries `s0`…`s99` labelled `Section <j>`, each over 100 blocks. |
+| `/conform/weird` | Position `1`. One `halyard.entry@1` block per entry of `spec/conform/weird.json`, in that order, with that id, and the label as both `label` and text. |
+| `/conform/grow/<run>` | One page per path. Build n (1, 2, …) has position n, `5000 + n` `halyard.entry@1` blocks `g0`… labelled `Item <i>`, and one `halyard.section@1` entry `all` labelled `All` over all of them. |
 | `/conform/broken` | The build fails with an internal error whose text looks like a stack trace. Page and stream must not show it. |
 | anything else | `not_found`. |
 
