@@ -155,6 +155,7 @@ app.server = "/halyard";
   the selected block first, then its fields, its markup and the page.
   Cmd-K or Ctrl-K opens a palette of shell entries, leading region entries and page
   actions. `?` lists the keys.
+  In a deck, arrow keys do nothing while a button or link has focus.
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
   menu, and in the shell's `nav`. A plain click opens it in place; a click
   with a modifier is left to the browser, so it can open a new tab.

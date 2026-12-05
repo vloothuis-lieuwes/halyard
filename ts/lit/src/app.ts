@@ -849,7 +849,7 @@ export class HalyardAppElement extends LitElement {
     this.requestUpdate();
     void this.updateComplete.then(() => {
       const el = this.querySelector(`[data-hy-screen="${CSS.escape(cur.key)}"] [data-hy-id="${CSS.escape(focus)}"]`);
-      el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      el?.scrollIntoView?.({ block: "center", behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
   }
 
@@ -888,7 +888,7 @@ export class HalyardAppElement extends LitElement {
       ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </nav>
-    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
+    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" ?inert=${!!this.presenting}
       tabindex="0" aria-valuemin=${SIDEBAR_MIN} aria-valuemax=${SIDEBAR_MAX} aria-valuenow=${this.sidebarWidth ?? nothing}
       @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>`;
   }

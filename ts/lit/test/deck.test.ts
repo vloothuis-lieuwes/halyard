@@ -97,6 +97,7 @@ describe("deck lens", () => {
     expect(q(".hy-presenting")).not.toBeNull();
     expect(q<HTMLElement>(".hy-sidebar")!.hasAttribute("inert")).toBe(true);
     expect(q<HTMLElement>(".hy-header")!.hasAttribute("inert")).toBe(true);
+    expect(q<HTMLElement>(".hy-sidebar-resize")!.hasAttribute("inert")).toBe(true);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
     await settle();
     expect(q(".hy-palette")).toBeNull();
@@ -132,6 +133,15 @@ describe("deck lens", () => {
     await click(".hy-back");
     expect(count()).toBe("2 of 3");
     expect(q(".hy-presenting")).toBeNull();
+  });
+
+  it("stops presenting when the page goes away", async () => {
+    await click(".hy-present");
+    delete pages["/deck"];
+    app.retry();
+    await settle();
+    expect(q(".hy-presenting")).toBeNull();
+    expect(q<HTMLElement>(".hy-sidebar")!.hasAttribute("inert")).toBe(false);
   });
 
   it("draws a page without steps without the lens", async () => {

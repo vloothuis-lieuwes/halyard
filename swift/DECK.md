@@ -1,7 +1,7 @@
 # Deck: a full-screen mode for pages
 
-Status: draft for review. Replaces the earlier workshop design: one person on
-one device, who may share their screen.
+Status: built for Lit. Sections 2 to 6 are the first draft; where they differ
+from sections 7 to 9, the later sections hold.
 
 ## 1. Goal
 
@@ -45,13 +45,13 @@ The server is trusted for content, not to run code. The network is untrusted.
 
 | Threat | Mitigation |
 |---|---|
-| The page traps the user in full screen. | Only the user enters it. A visible exit and the Escape key or gesture always work; the page cannot remove them. |
-| Full screen hides where the user is, so a page imitates a system or sign-in screen. | The exit control stays visible. Server text stays plain text. The browser's own full-screen notice is not suppressed. |
-| A screen-share audience sees more than intended. | The runtime's navigation and menus are hidden. Operating system notifications are not under our control (residual risk). |
-| A live update moves the user or discards typing. | The current step is kept by step id. If it disappears, the nearest step shows. An open form behaves as outside full screen. |
-| The page goes away or access ends. | `gone` or 403 leaves full screen and shows the problem. |
-| A very large deck stalls the client. | Only the current step and its neighbours are drawn. Decoding the page is still bounded only by the page size limit (residual risk). |
-| Motion harms sensitive users. | Reduced motion switches steps without animation. No automatic advance. |
+| The page traps the user in full screen. | Only the user starts presenting. The runtime draws the exit control and handles Escape. |
+| The deck imitates a system or sign-in screen. | The exit control stays visible. The browser's address bar stays, as full screen is not used. |
+| A screen-share audience sees more than intended. | The app's navigation and header are covered. Step and block menus remain. Tab title, URL and system notifications remain visible (residual risk). |
+| A live update moves the user. | The current step is kept by step id. |
+| The page goes away or access ends. | Presenting ends and the problem shows. |
+| A very large deck stalls the client. | Only the current step is drawn. The links step is not limited and large decks were not measured (residual risk). |
+| Motion harms sensitive users. | Steps switch without animation. Reduced motion also turns off smooth scrolling to a focus. No automatic advance. |
 | New write paths. | None: submits are ordinary actions, checked by the server. |
 
 ## 6. Order
@@ -98,8 +98,8 @@ An independent review found these. They replace the text above where they differ
 
 ## 9. Result
 
-The Lit deck is built on `jv/deck-lit`. All links form one final step. Query
+The Lit deck is built. All links form one final step. Query
 forms are hidden while presenting. Known gap: if the lens fails, the page
 actions it claimed are missing from the header. Not tried: narrow screens, dark
-mode, trailing regions, and a page that goes away while presenting. The Swift
+mode, trailing regions, and a page that goes away in a real browser. The Swift
 deck is not built, and the Swift example was not compiled after regeneration.
