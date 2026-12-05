@@ -24,12 +24,16 @@ export function validRegionId(id: unknown): boolean {
  * most {@link MAX_REGIONS}. It does not decode props.
  */
 export function regionsOf(page: Page | null | undefined, shell: Shell | null | undefined): Region[] {
-  const list = page?.regions ?? shell?.regions ?? [];
+  const raw: unknown = page?.regions ?? shell?.regions ?? [];
+  const list: unknown[] = Array.isArray(raw) ? raw : [];
   const out: Region[] = [];
   const seen = new Set<string>();
-  for (const r of list) {
+  for (const item of list) {
     if (out.length === MAX_REGIONS) break;
-    if (!validRegionId(r.id) || seen.has(r.id) || typeof r.type !== "string" || r.type === "") continue;
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const r = item as Region;
+    if (typeof r.id !== "string" || !validRegionId(r.id) || seen.has(r.id) || typeof r.type !== "string" || r.type === "") continue;
+    if (r.path !== undefined && r.path !== null && typeof r.path !== "string") continue;
     if (r.path && !validPath(r.path)) continue;
     seen.add(r.id);
     const { path, ...rest } = r;

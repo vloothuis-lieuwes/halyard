@@ -14,6 +14,8 @@ import {
   UPLOAD_HEADER,
   type Outcome,
   type Page,
+  type Shell,
+  regionsOf,
   type Submit,
 } from "../src/index.js";
 
@@ -135,5 +137,15 @@ describe("client", () => {
     expect(headers["Content-Type"]).toBeUndefined();
     expect((up.init.body as FormData).get("file")).toBeInstanceOf(Blob);
     await expect(c.upload(new Blob(["x"]))).rejects.toBeInstanceOf(ProblemError);
+  });
+});
+
+describe("regionsOf with wrong types (spec 10.2.1)", () => {
+  it("drops entries of the wrong type and never throws", () => {
+    const shell = { halyard: "2.1", title: "A", nav: [] } as unknown as Shell;
+    const bad = (regions: unknown) => regionsOf({ halyard: "2.1", path: "/x", title: "X", position: "1", blocks: [], regions } as unknown as Page, shell);
+    expect(bad({})).toEqual([]);
+    expect(bad([null, 5, "x", [], { id: 5, type: "pane@1" }, { id: "a", type: 5 }, { id: "b", type: "pane@1", path: 5 }, { id: "ok", type: "pane@1" }]))
+      .toEqual([{ id: "ok", type: "pane@1" }]);
   });
 });
