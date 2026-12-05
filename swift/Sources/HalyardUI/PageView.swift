@@ -71,6 +71,7 @@ public struct PageView: View {
         }
         .onChange(of: session.page?.position) {
             if let page = session.page { context.hooks.shown(page) }
+            context.pruneSelection()
         }
         .onChange(of: session.gone) {
             if let gone = session.gone { onGone(gone) }
@@ -82,10 +83,29 @@ public struct PageView: View {
             presenting: context.targets
         ) { request in
             ForEach(request.targets, id: \.id) { t in
-                Button { context.perform(request.action, subject: request.subject, target: t.id) } label: {
+                Button {
+                    if let subjects = request.subjects {
+                        let shown = context.resolver?.applicableSubjects(request.action, subjects, target: t.id) ?? []
+                        context.performBulkDrop(request.action, target: t.id, shown: shown)
+                    } else {
+                        context.perform(request.action, subject: request.subject, target: t.id)
+                    }
+                } label: {
                     Text(verbatim: t.label)
                 }
             }
+        }
+        .confirmationDialog(
+            Text(verbatim: context.bulkConfirm.map { "\($0.action.label): \($0.subjects.count) items" } ?? ""),
+            isPresented: Binding(get: { context.bulkConfirm != nil }, set: { if !$0 { context.bulkConfirm = nil } }),
+            titleVisibility: .visible,
+            presenting: context.bulkConfirm
+        ) { c in
+            Button { context.confirmBulk(c) } label: {
+                Text(verbatim: context.bulkLabel(c.action.label, c.subjects.count))
+            }
+        } message: { _ in
+            Text("The selection changed. Run the action on these items?")
         }
         .alert(Text("Error"), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
         } message: {
@@ -138,7 +158,7 @@ struct PageToolbar: ToolbarContent {
             if !context.bulkActions.isEmpty {
                 Button(context.selecting ? "Done" : "Select") {
                     context.selecting.toggle()
-                    if !context.selecting { context.selection = [] }
+                    if !context.selecting { context.setSelection([]) }
                 }
             }
             let rest = actions.filter { $0.weight != "main" && $0.props?["menu"]?.stringValue == nil }
@@ -247,13 +267,15 @@ struct BulkBar: View {
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        let actions = context.bulkActions(for: context.selection)
+        let entries = context.bulkEntries
         HStack {
             Text("\(context.selection.count) selected").foregroundStyle(.secondary)
             Spacer()
-            ForEach(actions) { a in
-                Button(role: a.weight == "decline" ? .destructive : nil) { context.performBulk(a) } label: {
-                    Text(verbatim: a.label)
+            ForEach(entries, id: \.action.id) { e in
+                Button(role: e.action.weight == "decline" ? .destructive : nil) {
+                    context.performBulk(e.action, shown: e.subjects)
+                } label: {
+                    Text(verbatim: context.bulkLabel(e.action.label, e.subjects.count))
                 }
                 .buttonStyle(.bordered)
             }
@@ -345,7 +367,7 @@ public struct SelectableList<Content: View>: View {
     public var body: some View {
         @Bindable var context = context
         if context.selecting {
-            List(selection: $context.selection, content: content)
+            List(selection: Binding(get: { context.selection }, set: { context.setSelection($0) }), content: content)
         } else {
             List(content: content)
         }

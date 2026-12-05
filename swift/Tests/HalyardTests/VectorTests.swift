@@ -171,6 +171,15 @@ private func run(_ c: VectorCase) throws -> JSONValue {
             if let s = p.subject { o["subject"] = .string(s.string) }
             return .object(o)
         }
+    case "select_key": return try resolver().selectKey(c.id("id")).map { .string($0) } ?? .null
+    case "bulk_actions":
+        return .array(try resolver().bulkActions(c.get("ids")).map {
+            .object(["action": .string($0.action.id.string), "subjects": ids($0.subjects)])
+        })
+    case "drop_zones":
+        return .array(try resolver().dropZones(c.id("action"), c.get("ids")).map {
+            .object(["target": .string($0.target.string), "subjects": ids($0.subjects)])
+        })
     case "caps_fallback": return .of(capsFallbackPage(try page(), Caps.parse(c.text("caps")) ?? []))
     case "caps_fallback_shell": return .of(capsFallbackShell(try c.get("shell"), Caps.parse(c.text("caps")) ?? []))
     case "refresh_preconditions":
@@ -251,4 +260,20 @@ func vector(_ c: VectorCase) throws {
     #expect(Demo.CardV1.decode(["tone": .string("warning")]) == nil)
     #expect(Demo.CardV1.decode(["owner": .string("x")])?.tone == .neutral)
     #expect(Demo.LaneV1.decode(nil)?.count == -1)
+}
+
+@Test func bulkSubjectPreconditionsRefresh() throws {
+    var s = Submit(path: "/b", position: "p1", action: "close")
+    s.subjects = ["A", "B"]
+    s.subjectPreconditions = ["A": ["status": "1"], "B": ["status": "1"]]
+    var earlier = Submit(path: "/b", position: "p1", action: "close")
+    earlier.subjects = ["A"]
+    var block = Block(id: "A", type: "entry@1")
+    block.v = ["status": "2"]
+    var frame = Frame(position: "p2")
+    frame.patch = Patch(blocks: [block])
+    var outcome = Outcome(outcome: "stored")
+    outcome.frame = frame
+    let got = refreshSubjectPreconditions(s, [OwnAnswer(submit: earlier, touches: ["status"], outcome: outcome)])
+    #expect(got == ["A": ["status": "2"], "B": ["status": "1"]])
 }

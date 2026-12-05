@@ -256,10 +256,17 @@ defmodule Halyard.Class do
     fields: [
       actions: {"actions", {:list, :string}, :omitempty},
       edit: {"edit", {:list, :string}, :omitempty},
-      drop: {"drop", {:list, :string}, :omitempty}
+      drop: {"drop", {:list, :string}, :omitempty},
+      # The group key for bulk selection (spec 6.3, 6.8).
+      select: {"select", :string, :omitempty}
     ]
 
-  @type t :: %__MODULE__{actions: [String.t()], edit: [String.t()], drop: [String.t()]}
+  @type t :: %__MODULE__{
+          actions: [String.t()],
+          edit: [String.t()],
+          drop: [String.t()],
+          select: String.t()
+        }
 end
 
 defmodule Halyard.Problem do
@@ -440,7 +447,9 @@ defmodule Halyard.Submit do
       # Read it with `Halyard.Nav.screens/1`.
       stack: {"stack", :raw, :omitempty},
       # The block ids of a bulk submit, instead of subject (spec 6.8).
-      subjects: {"subjects", {:list, :string}, :omitempty}
+      subjects: {"subjects", {:list, :string}, :omitempty},
+      # For each subject of a bulk submit, its preconditions (spec 6.8).
+      subject_preconditions: {"subjectPreconditions", {:map, {:map, :string}}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -453,7 +462,8 @@ defmodule Halyard.Submit do
           values: map(),
           preconditions: %{optional(String.t()) => String.t()},
           stack: term(),
-          subjects: [String.t()]
+          subjects: [String.t()],
+          subject_preconditions: %{optional(String.t()) => %{optional(String.t()) => String.t()}}
         }
 end
 
