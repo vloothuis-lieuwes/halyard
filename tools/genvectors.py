@@ -1349,7 +1349,7 @@ def regions_vectors():
         n("dismiss with to closes and opens to", "reset", S("/a", "/b"), {"dismiss": True, "until": "/a", "to": "/c"}, S("/c"), True),
         n("no navigation", "reset", S("/a"), {}, S("/a")),
         n("until without dismiss has no effect", "push", S("/a"), {"until": "/x"}, S("/a")),
-        n("a bad to is ignored", "reset", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
+        n("a bad navigation to is ignored", "reset", S("/a", "/b"), {"to": "//evil.example"}, S("/a", "/b")),
         n("a bad to with dismiss ignores the whole navigation", "reset", S("/a"), {"dismiss": True, "to": "/\t/x".replace("\\t", "\t")}, S("/a")),
         k("the same id, type and path keep their stack", [nav, peek, det],
           [R("nav", "pane@1", "/_side"), R("peek"), R("detail", "pane@2", props={"title": "Other"})],

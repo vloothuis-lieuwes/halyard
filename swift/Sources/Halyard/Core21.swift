@@ -1,17 +1,71 @@
-/// The side path of a screen whose page is page (spec 10.2): the page's
-/// `side`, else the shell's. Nil when there is none or when the path breaks
-/// the path rules of spec 10.1; the client then shows no side page.
-public func sidePath(_ page: Page?, _ shell: Shell?) -> String? {
-    let side = [page?.side, shell?.side].compactMap { $0 }.first { !$0.isEmpty } ?? ""
-    return !side.isEmpty && validPath(side) ? side : nil
+/// The most entries a region list holds (spec 10.2.1).
+public let maxRegions = 32
+
+/// Region navigation rules of a region type (spec 10.2.5).
+public let regionPush = "push"
+public let regionReset = "reset"
+
+/// Region id to its region stack: the paths opened in it, oldest first,
+/// without the region's own path.
+public typealias RegionStacks = [String: [String]]
+
+/// Whether id matches `[a-z][a-z0-9-]*`.
+public func validRegionID(_ id: String) -> Bool {
+    guard let f = id.utf8.first, f >= 0x61, f <= 0x7a else { return false }
+    return id.utf8.allSatisfy { ($0 >= 0x61 && $0 <= 0x7a) || ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2d }
 }
 
-/// The stack after navigation n from the side page (spec 10.2): a valid `to`
-/// replaces the whole stack with one drill entry; `intent`, `dismiss` and
-/// `until` have no effect. Ask the user before replacing unsaved edits.
-public func sideNavigate(_ stack: [Screen], _ n: Nav) -> [Screen] {
-    guard let to = n.to, !to.isEmpty, validPath(to) else { return stack }
-    return [Screen(path: to)]
+/// The region entries of a screen whose page is page (spec 10.2.1): the
+/// page's `regions`, else the shell's. Drops an entry with a bad or repeated
+/// id, no type or a bad path, and keeps at most 32. An empty path reads as absent.
+public func regionsOf(_ page: Page?, _ shell: Shell?) -> [Region] {
+    var out: [Region] = []
+    var seen = Set<String>()
+    for var r in page?.regions ?? shell?.regions ?? [] {
+        if out.count == maxRegions { break }
+        if r.path == "" { r.path = nil }
+        guard validRegionID(r.id), !seen.contains(r.id), !r.type.isEmpty, r.path.map(validPath) ?? true else { continue }
+        seen.insert(r.id)
+        out.append(r)
+    }
+    return out
+}
+
+/// The region stacks of every region after the user activates open action a
+/// from region from (nil: the screen) (spec 10.2.3). Nil when the client
+/// opens `to` as a screen instead. A bad `to` leaves the stacks unchanged.
+public func regionOpen(_ regions: [Region], _ stacks: RegionStacks, from: String?, _ a: Action) -> RegionStacks? {
+    guard let id = a.region, !id.isEmpty, regions.contains(where: { $0.id == id }) else { return nil }
+    var out = RegionStacks()
+    for r in regions { out[r.id] = stacks[r.id] ?? [] }
+    guard let to = a.to, validPath(to) else { return out }
+    if from == id { out[id, default: []].append(to) } else { out[id] = [to] }
+    return out
+}
+
+/// The screen stack after navigation n from a page in a region whose type
+/// has rule (spec 10.2.5), and whether the region's top page closes. `push`
+/// opens `to` by intent; any other rule replaces the stack with one drill
+/// entry. A bad `to` ignores the whole navigation.
+public func regionNavigate(_ rule: String?, _ stack: [Screen], _ n: Nav) -> (stack: [Screen], close: Bool) {
+    let to = n.to ?? ""
+    if !to.isEmpty && !validPath(to) { return (stack, false) }
+    var out = stack
+    if !to.isEmpty {
+        out = rule == regionPush ? navigate(stack, Nav(to: to, intent: n.intent), home: "") : [Screen(path: to)]
+    }
+    return (out, n.dismiss == true)
+}
+
+/// The stacks of the entries of after when the screen changes from before
+/// (spec 10.2.4): same id, type and path keeps its stack; others start empty.
+public func regionKeep(_ before: [Region], _ after: [Region], _ stacks: RegionStacks) -> RegionStacks {
+    var out = RegionStacks()
+    for r in after {
+        let o = before.first { $0.id == r.id }
+        out[r.id] = o != nil && o!.type == r.type && (o!.path ?? "") == (r.path ?? "") ? stacks[r.id] ?? [] : []
+    }
+    return out
 }
 
 /// The path a `relation` input with source fetches for the typed text (spec

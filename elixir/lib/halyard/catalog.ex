@@ -113,7 +113,7 @@ defmodule Halyard.Catalog do
   defp check_fallbacks(c) do
     errs =
       for m <- c.manifests,
-          k <- [:block, :markup, :link],
+          k <- [:block, :markup, :link, :region],
           {name, t} <- m |> Manifest.types_of(k) |> Enum.sort_by(&elem(&1, 0)),
           t != nil,
           f <- t.fallback || [],

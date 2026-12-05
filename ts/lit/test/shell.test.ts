@@ -8,6 +8,16 @@ import { Renderers, type FileTransport } from "../src/index.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other" }] };
 
+const panes = {
+  halyardManifest: 1,
+  vocabulary: "panes",
+  regions: { "sidebar@1": { props: {} }, "inspector@1": { props: {} }, "dock@1": { props: {} } },
+};
+
+/** Renderers that draw sidebar@1 (leading, reset) and inspector@1 (trailing, push), but not dock@1. */
+const regionRenderers = (): Renderers =>
+  new Renderers().vocabulary(panes).region("sidebar@1", { placement: "leading", rule: "reset" }).region("inspector@1", { placement: "trailing", rule: "push" });
+
 const page = (path: string, extra: Partial<Page> = {}): Page => ({ halyard: "2.1", path, title: path, position: "1", blocks: [], ...extra });
 
 class FakeServer {
@@ -138,20 +148,24 @@ describe("<halyard-app> shell", () => {
     expect(location.pathname).toBe("/list");
   });
 
-  it("sends cookies only through the app's fetch, and claims side, many and upload", async () => {
+  it("sends cookies only through the app's fetch, and claims registered region types, many and upload", async () => {
     const seen: RequestInit[] = [];
     await mount((a) => {
+      a.renderers = regionRenderers();
       a.fetch = (async (i: RequestInfo | URL, init?: RequestInit) => (seen.push(init ?? {}), server.fetch(i, init))) as typeof fetch;
     });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((i) => i.redirect === "error" && i.credentials === undefined)).toBe(true);
     const pageURL = new URL(server.urls.find((u) => u.includes("/h/page"))!);
-    expect(pageURL.searchParams.get("caps")?.split(",")).toEqual(expect.arrayContaining(["side@1", "many@1", "upload@1", "nav@1", "edit@1"]));
+    const caps = pageURL.searchParams.get("caps")?.split(",");
+    expect(caps).toEqual(expect.arrayContaining(["sidebar@1", "inspector@1", "many@1", "upload@1", "nav@1", "edit@1"]));
+    expect(caps).not.toContain("dock@1");
+    expect(caps).not.toContain("side@1");
   });
 
-  it("shows the side page, which navigates by starting a new stack and sends no stack", async () => {
-    server.pages["/list"]!.side = "/menu";
-    server.pages["/item/a"]!.side = "/menu";
+  it("shows a leading region, whose navigation starts a new stack and whose submits send no stack", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
+    server.pages["/item/a"]!.regions = [{ id: "nav", type: "sidebar@1", path: "/menu" }];
     server.pages["/menu"] = page("/menu", {
       blocks: [{ id: "go", type: "entry@1", label: "Go other", class: "m" }],
       actions: [
@@ -160,19 +174,44 @@ describe("<halyard-app> shell", () => {
       ],
       classes: { m: { actions: ["ping"] } },
     });
-    await mount();
-    expect(app.querySelector(".hy-side")?.textContent).toContain("Go other");
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
     expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
+    // A region that shows only its path has no close control.
+    expect(app.querySelector('[data-hy-region="nav"] .hy-close')).toBeNull();
     app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!.click();
     await settle(app);
     expect(titles(app)).toEqual(["Item A"]);
+    const menuFetches = server.fetched.filter((p) => p === "/menu").length;
     server.answer = async () => ({ outcome: "stored", to: "/other" });
-    const ping = [...app.querySelectorAll<HTMLButtonElement>(".hy-side .hy-menu-item")].find((b) => b.textContent?.trim() === "Ping")!;
+    const ping = [...app.querySelectorAll<HTMLButtonElement>('[data-hy-region="nav"] .hy-menu-item')].find((b) => b.textContent?.trim() === "Ping")!;
     ping.click();
     await settle(app);
     expect(server.submits[0]!.stack).toBeUndefined();
     expect(titles(app)).toEqual(["Other"]);
     expect(app.querySelector(".hy-back")).toBeNull();
+    // The region kept its page while id, type and path stayed.
+    expect(menuFetches).toBe(1);
+  });
+
+  it("opens an action's page in a trailing region, and closes it", async () => {
+    server.pages["/list"]!.regions = [
+      { id: "detail", type: "inspector@1" },
+      { id: "dock", type: "dock@1", path: "/other" },
+    ];
+    server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    expect(server.fetched).not.toContain("/other");
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["/list"]);
+    expect(app.querySelector('.hy-regions-trailing [data-hy-region="detail"]')?.textContent).toContain("Item A");
+    app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-regions-trailing")).toBeNull();
   });
 
   it("chooses blocks and runs a bulk action with subjects", async () => {
@@ -354,16 +393,34 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
   });
 
-  it("shows the forms of side page actions", async () => {
-    server.pages["/list"]!.side = "/menu";
-    server.pages["/menu"] = page("/menu", {
+  it("shows the forms of region page actions, and asks before closing one with unsaved edits", async () => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "inspector@1" }];
+    server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
+    server.pages["/item/a"] = page("/item/a", {
+      title: "Item A",
       actions: [{ id: "new", kind: "submit", label: "New", scope: { level: "page" }, form: [{ name: "n", label: "Name", type: "text" }] }],
     });
-    await mount();
-    const side = (app as unknown as { side: { ctx: { perform(a: unknown): void; session: { page: Page } } } }).side;
-    side.ctx.perform(side.ctx.session.page.actions![0]);
+    await mount((a) => (a.renderers = regionRenderers()));
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    const views = (app as unknown as { regionViews: Map<string, { ctx: { perform(a: unknown): void; session: { page: Page } } }> }).regionViews;
+    const ctx = views.get("detail")!.ctx;
+    ctx.perform(ctx.session.page.actions![0]);
     await settle(app);
     expect(app.querySelector("dialog.hy-form-dialog")?.hasAttribute("open")).toBe(true);
+    const input = app.querySelector<HTMLInputElement>("dialog.hy-form-dialog input")!;
+    input.value = "x";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
+    await settle(app);
+    expect(confirm).toHaveBeenCalled();
+    expect(app.querySelector('[data-hy-region="detail"]')).not.toBeNull();
+    confirm.mockReturnValue(true);
+    app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
+    await settle(app);
+    expect(app.querySelector('[data-hy-region="detail"]')).toBeNull();
   });
 
   it("forgets unsaved edits of a screen that goes away", async () => {

@@ -2,7 +2,7 @@ import { manifest as baselineManifest } from "./baseline.gen.js";
 import { canonical } from "./typename.js";
 
 /** The kinds of type a manifest declares. */
-export type Kind = "block" | "markup" | "link" | "lens" | "decoration" | "action";
+export type Kind = "block" | "markup" | "link" | "lens" | "decoration" | "action" | "region";
 
 /** One member of a type or struct (spec/manifest.md 2.4). */
 export interface Member {
@@ -20,7 +20,7 @@ export interface Struct {
   reserved?: string[];
 }
 
-/** A block type, markup kind, link kind, lens, decoration or action kind (spec/manifest.md 2.2). */
+/** A block type, markup kind, link kind, lens, decoration, action kind or region type (spec/manifest.md 2.2). */
 export interface TypeDef {
   doc?: string;
   props?: Record<string, Member>;
@@ -31,7 +31,7 @@ export interface TypeDef {
   /** Decorations only: `block`, `markup` and type names. Absent: every block and markup. */
   appliesTo?: string[];
   /**
-   * Block types, markup kinds and link kinds only: how the type becomes an
+   * Block types, markup kinds, link kinds and region types only: how the type becomes an
    * older type, most preferred first (spec/manifest.md 6). Clients ignore it.
    */
   fallback?: FallbackEntry[];
@@ -73,6 +73,8 @@ export interface Manifest {
   decorations?: Record<string, TypeDef>;
   /** Action kinds that run on the client (spec 6.1.3). */
   actions?: Record<string, TypeDef>;
+  /** Region types (spec 10.2). */
+  regions?: Record<string, TypeDef>;
 }
 
 /** One type of a catalog (spec 18.1). */
@@ -107,8 +109,8 @@ export const FIELD_LIST = "list<halyard.field>";
 /** The most entries a type's fallback list may have (spec/manifest.md 6.1). */
 export const MAX_FALLBACK_ENTRIES = 8;
 
-const KINDS: readonly Kind[] = ["block", "markup", "link", "lens", "decoration", "action"];
-const FALLBACK_KINDS: readonly Kind[] = ["block", "markup", "link"];
+const KINDS: readonly Kind[] = ["block", "markup", "link", "lens", "decoration", "action", "region"];
+const FALLBACK_KINDS: readonly Kind[] = ["block", "markup", "link", "region"];
 const KIND_MAP = {
   block: "blocks",
   markup: "markup",
@@ -116,6 +118,7 @@ const KIND_MAP = {
   lens: "lenses",
   decoration: "decorations",
   action: "actions",
+  region: "regions",
 } as const;
 const SCALARS = new Set(["string", "integer", "number", "boolean", "enum"]);
 const MAX_SAFE = 2 ** 53;

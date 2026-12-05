@@ -18,6 +18,7 @@ import {
   type Performance,
   type Problem,
   type Props,
+  type RegionRule,
   type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
@@ -250,6 +251,17 @@ export interface LensOptions<P> {
  * source only through `host.asset`.
  * Every declared prop is visible to the user in the generic view.
  */
+/** Where a region type draws its regions: before the main screen or after it. */
+export type RegionPlacement = "leading" | "trailing";
+
+/** How a client draws a region type (spec 10.2). The region type's vocabulary defines both. */
+export interface RegionOptions {
+  /** Where its regions go: `leading` where the sidebar is, `trailing` after the main screen. */
+  placement: RegionPlacement;
+  /** What navigation from a region page does: `push` opens on the screen stack, `reset` starts a new stack (spec 10.2.5). */
+  rule: RegionRule;
+}
+
 export class Renderers {
   private manifests: Manifest[] = [];
   private cat = new Catalog();
@@ -260,6 +272,7 @@ export class Renderers {
     link: new Map<string, ((l: Link, from: string, to: string, host: Host) => View | null) | null>(),
     lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
     decoration: new Map<string, (content: View, props: Props) => View>(),
+    region: new Map<string, RegionOptions>(),
   };
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
@@ -346,6 +359,22 @@ export class Renderers {
       return r.ok ? wrap(content, r.value) : content;
     });
     return this;
+  }
+
+  /**
+   * Draws regions of type name (spec 10.2) with its placement and
+   * navigation rule. Only registered region types are claimed, so the
+   * server sends no other regions.
+   */
+  region(name: string, opts: RegionOptions): this {
+    this.views.region.set(this.need("region", name), { ...opts });
+    return this;
+  }
+
+  /** The options of region type name, or undefined when it is not registered. */
+  regionOptions(name: string): RegionOptions | undefined {
+    const n = canonical(name);
+    return this.cat.kind(n) === "region" ? this.views.region.get(n) : undefined;
   }
 
   /**

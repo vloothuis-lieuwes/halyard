@@ -1266,7 +1266,7 @@
       }
     },
     {
-      "name": "a bad to is ignored",
+      "name": "a bad navigation to is ignored",
       "op": "region_navigate",
       "rule": "reset",
       "stack": [

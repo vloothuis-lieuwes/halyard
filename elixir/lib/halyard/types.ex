@@ -209,6 +209,7 @@ defmodule Halyard.Action do
       to: {"to", :string, :omitempty},
       intent: {"intent", :string, :omitempty},
       until: {"until", :string, :omitempty},
+      region: {"region", :string, :omitempty},
       many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
     ]
@@ -228,6 +229,7 @@ defmodule Halyard.Action do
           to: String.t(),
           intent: String.t(),
           until: String.t(),
+          region: String.t(),
           many: boolean(),
           props: map()
         }
@@ -276,6 +278,24 @@ defmodule Halyard.Problem do
         }
 end
 
+defmodule Halyard.Region do
+  @moduledoc """
+  One region entry (spec 10.2.1): a place beside the screen where the
+  client shows live pages. `id` is unique in its list and actions name it;
+  `type` is a region type name; `path` is the page the region shows when
+  its region stack is empty.
+  """
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      type: {"type", :string, :always},
+      path: {"path", :string, :omitempty},
+      props: {"props", :props, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{id: String.t(), type: String.t(), path: String.t(), props: map()}
+end
+
 defmodule Halyard.Page do
   @moduledoc "One screen's content (spec 2)."
   use Halyard.Wire,
@@ -293,9 +313,13 @@ defmodule Halyard.Page do
       actions: {"actions", {:list, {:value, Halyard.Action}}, :omitempty},
       classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
-      side: {"side", :string, :omitempty}
+      regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil}
     ]
 
+  @typedoc """
+  `regions` is nil when the page declares none, so the shell's apply; an
+  empty list means the screen has no regions (spec 10.2.1).
+  """
   @type t :: %__MODULE__{
           halyard: String.t(),
           path: String.t(),
@@ -310,7 +334,7 @@ defmodule Halyard.Page do
           actions: [Halyard.Action.t()],
           classes: %{optional(String.t()) => Halyard.Class.t()},
           warnings: [Halyard.Problem.t()],
-          side: String.t()
+          regions: [Halyard.Region.t()] | nil
         }
 end
 
@@ -490,7 +514,7 @@ defmodule Halyard.Shell do
       title: {"title", :string, :always},
       home: {"home", :string, :omitempty},
       nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always},
-      side: {"side", :string, :omitempty}
+      regions: {"regions", {:list, {:value, Halyard.Region}}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -498,6 +522,6 @@ defmodule Halyard.Shell do
           title: String.t(),
           home: String.t(),
           nav: [Halyard.NavItem.t()],
-          side: String.t()
+          regions: [Halyard.Region.t()]
         }
 end

@@ -179,17 +179,21 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(filename(fromDisposition: nil) == nil)
 }
 
-@Test func decodesSidePagesAndCoreTwoOneInputs() throws {
-    let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","side":"/s/x/_side","blocks":[],"#
+@Test func decodesRegionsAndCoreTwoOneInputs() throws {
+    let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","regions":[{"id":"nav","type":"sidebar@1","path":"/s/x/_side"},{"id":7}],"blocks":[],"#
         + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true,"#
         + #""form":[{"name":"p","label":"P","type":"relation","source":"/pick"},{"name":"b","label":"B","type":"longtext","format":"markdown"}]}]}"#
     let p = try decodeJSON(Page.self, from: Data(json.utf8))
-    #expect(p.side == "/s/x/_side")
+    #expect(p.regions?.first == Region(id: "nav", type: "sidebar@1", path: "/s/x/_side"))
+    #expect(regionsOf(p, nil).count == 1)
     #expect(p.actions?.first?.many == true)
     #expect(p.actions?.first?.form?.first?.source == "/pick")
     #expect(p.actions?.first?.form?.last?.format == "markdown")
-    let shell = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","side":"/_side"}"#.utf8))
-    #expect(shell.side == "/_side")
+    let shell = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","regions":[]}"#.utf8))
+    #expect(shell.regions == [])
+    #expect(String(decoding: try JSONEncoder().encode(shell), as: UTF8.self).contains(#""regions":[]"#))
+    let none = try decodeJSON(Page.self, from: Data(#"{"halyard":"2.1","path":"/a","title":"A","position":"p"}"#.utf8))
+    #expect(none.regions == nil)
 }
 
 @Test func uploadsWithTheUploadHeader() async throws {

@@ -19,8 +19,8 @@ public struct Page: Codable, Equatable, Sendable {
     public var actions: [Action]?
     public var classes: [ID: BlockClass]?
     public var warnings: [Problem]?
-    /// The side page to show beside this page (spec 10.2). Needs `side@1`.
-    public var side: String?
+    /// The regions of this screen (spec 10.2). Nil: the shell's. Empty: none.
+    public var regions: [Region]?
 
     public init(
         halyard: String = halyardVersion, path: String, title: String, position: String, blocks: [Block] = []
@@ -47,7 +47,7 @@ public struct Page: Codable, Equatable, Sendable {
         actions = try c.decodeIfPresent([Action].self, forKey: .actions)
         classes = try c.decodeIfPresent([ID: BlockClass].self, forKey: .classes)
         warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
-        side = try c.decodeIfPresent(String.self, forKey: .side)
+        regions = try c.decodeIfPresent([Region].self, forKey: .regions)
     }
 }
 
@@ -149,6 +149,8 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var intent: String?
     /// Kind `dismiss`: the path to go back to. Takes placeholders.
     public var until: String?
+    /// Kind `open`: the id of a region to open `to` in (spec 10.2.3).
+    public var region: String?
     /// The member libraries v0.1 read instead of `kind`. Servers v0.2 still
     /// write it on actions of kind `submit` (spec 6.1). Kept as read, never used.
     public var submit: Bool?
@@ -320,8 +322,34 @@ public struct Shell: Codable, Equatable, Sendable {
     public var title: String
     public var home: String?
     public var nav: [NavItem]?
-    /// The default side page (spec 10.2). Needs `side@1`.
-    public var side: String?
+    /// The regions of screens whose page declares none (spec 10.2).
+    public var regions: [Region]?
+}
+
+/// A place beside the screen where the client shows live pages (spec 10.2.1).
+/// Decoding is tolerant: a missing or non-string member reads as empty, so
+/// `regionsOf` can drop the entry instead of failing the page.
+public struct Region: Codable, Equatable, Sendable {
+    public var id: String
+    public var type: String
+    /// The page shown while the region stack is empty.
+    public var path: String?
+    public var props: Props?
+
+    public init(id: String, type: String, path: String? = nil, props: Props? = nil) {
+        self.id = id
+        self.type = type
+        self.path = path
+        self.props = props
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? ""
+        path = try? c.decodeIfPresent(String.self, forKey: .path)
+        props = try? c.decodeIfPresent(Props.self, forKey: .props)
+    }
 }
 
 /// One navigation entry.

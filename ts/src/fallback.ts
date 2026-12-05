@@ -1,6 +1,6 @@
 import { baselineCatalog, type Catalog, type FallbackEntry, type FallbackExpr, type Kind } from "./manifest.js";
 import { canonical } from "./typename.js";
-import { clone, type Action, type Decoration, type Frame, type Page, type Props } from "./types.js";
+import { clone, type Action, type Decoration, type Frame, type Page, type Props, type Region, type Shell } from "./types.js";
 
 /** The most steps of a fallback route (spec/manifest.md 6.4). */
 export const MAX_ROUTE = 4;
@@ -222,9 +222,10 @@ function candidates(
   return out;
 }
 
-const LAST_RESORT: Record<ItemKind, string> = { block: "entry@1", markup: "section@1", link: "related@1" };
+/** The last resort per kind. A region type has none: the entry is removed (spec/manifest.md 6.4). */
+const LAST_RESORT: Record<ItemKind, string | null> = { block: "entry@1", markup: "section@1", link: "related@1", region: null };
 
-type ItemKind = "block" | "markup" | "link";
+type ItemKind = "block" | "markup" | "link" | "region";
 
 /** The label an item shows when its label is absent: the id, or for a link the name part of its kind (core 3, 4, 5). */
 function defaultLabel(k: ItemKind, id: string, typ: string): string {
@@ -241,6 +242,8 @@ interface Item {
   newTyp: string;
   newLabel: string;
   newProps: Props | undefined;
+  /** A region entry with no route (spec/manifest.md 6.4). */
+  removed: boolean;
 }
 
 class Run {
@@ -290,7 +293,11 @@ class Run {
       set(it, route[route.length - 1]!.to, label, props as Props);
       return;
     }
-    set(it, LAST_RESORT[it.kind], effective, undefined);
+    const last = LAST_RESORT[it.kind];
+    if (last === null) {
+      it.removed = true;
+      if (fail.reason === "no_route") return;
+    } else set(it, last, effective, undefined);
     this.problem({ id: it.id, ...fail });
   }
 
@@ -335,7 +342,7 @@ function set(it: Item, typ: string, label: string, props: Props | undefined): vo
 }
 
 function item(kind: ItemKind, id: string, typ: string, label: string | undefined, props: Props | undefined): Item {
-  return { kind, id, typ, label: label ?? "", props, rewritten: false, newTyp: "", newLabel: "", newProps: undefined };
+  return { kind, id, typ, label: label ?? "", props, rewritten: false, newTyp: "", newLabel: "", newProps: undefined, removed: false };
 }
 
 /** Writes the new label and props onto x, leaving out an empty label and empty props. */
@@ -363,8 +370,9 @@ function pageFallback(run: Run, page: Page): Page {
   const blocks = page.blocks.map((b) => item("block", b.id, b.type, b.label, b.props));
   const markup = (page.markup ?? []).map((m) => item("markup", m.id, m.kind, m.label, m.props));
   const links = (page.links ?? []).map((l) => item("link", l.id, l.kind, l.label, l.props));
+  const regions = regionItems(page.regions);
   let rewrote = false;
-  for (const it of [...blocks, ...markup, ...links]) {
+  for (const it of [...blocks, ...markup, ...links, ...regions]) {
     run.rewrite(it);
     rewrote ||= it.rewritten;
   }
@@ -394,6 +402,7 @@ function pageFallback(run: Run, page: Page): Page {
     l.kind = it.newTyp;
     apply(l, it);
   });
+  if (out.regions) out.regions = applyRegions(out.regions, regions);
   const actions = out.actions ?? [];
   for (const a of actions) {
     const sel = a.scope.target;
@@ -414,6 +423,46 @@ function pageFallback(run: Run, page: Page): Page {
       run.problem({ id: a.id, from: "", to: "", reason: "placeholder_unmatched" });
     }
   }
+  return out;
+}
+
+function regionItems(rs: readonly Region[] | undefined): Item[] {
+  return (rs ?? []).map((r) => item("region", r.id, r.type, undefined, r.props));
+}
+
+/** Writes the rewritten region entries and drops the removed ones. A list that becomes empty stays empty. */
+function applyRegions(rs: Region[], items: readonly Item[]): Region[] {
+  const out: Region[] = [];
+  items.forEach((it, i) => {
+    if (it.removed) return;
+    const r = rs[i]!;
+    if (it.rewritten) {
+      r.type = it.newTyp;
+      if (it.newProps && Object.keys(it.newProps).length) r.props = it.newProps;
+      else delete r.props;
+    }
+    out.push(r);
+  });
+  return out;
+}
+
+/**
+ * Returns shell with its region entries rewritten by the catalog's
+ * fallbacks, or removed when they have no route (spec/manifest.md 6.7). It
+ * returns shell itself when every entry is renderable, and never changes
+ * shell. Apply {@link capsFallbackShell} after it.
+ */
+export function applyShellFallback(catalog: Catalog, caps: Iterable<string>, shell: Shell, opts: FallbackOptions = {}): Shell {
+  const run = new Run(catalog, renderable(caps), opts);
+  const items = regionItems(shell.regions);
+  let rewrote = false;
+  for (const it of items) {
+    run.rewrite(it);
+    rewrote ||= it.rewritten;
+  }
+  if (!rewrote) return shell;
+  const out = clone(shell);
+  out.regions = applyRegions(out.regions!, items);
   return out;
 }
 

@@ -21,13 +21,13 @@ public struct PageView: View {
     }
 
     @MainActor
-    init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, isSide: Bool = false,
+    init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, region: String? = nil,
         queue: SubmitQueue? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
         // All pages of one client share its submit queue (spec 7.3).
         let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
-            isSide: isSide, hooks: hooks))
+            region: region, hooks: hooks))
         self.epoch = epoch
         self.onGone = onGone
     }
@@ -55,7 +55,7 @@ public struct PageView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !context.isSide, session.gone == nil { FilterBar() }
+            if context.region == nil, session.gone == nil { FilterBar() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
@@ -64,7 +64,7 @@ public struct PageView: View {
         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
         #endif
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
-        .toolbar { if !context.isSide { PageToolbar() } }
+        .toolbar { if context.region == nil { PageToolbar() } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
             await session.watch()

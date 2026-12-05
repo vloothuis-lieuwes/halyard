@@ -1255,8 +1255,8 @@ A region is not part of the screen stack.
 - A submit from a region page sends no `stack`.
 - An outcome's `frame` and `focus` apply to that region page only.
 - A dismiss, of an action of kind `dismiss` or of an outcome with
-  `dismiss: true`, closes the top page of the region stack. `until` has
-  no effect.
+  `dismiss: true`, closes the top page of the region stack. On an empty
+  region stack it closes nothing. `until` has no effect.
 - Navigation to `to` from a region page, of an action that names no region
   or of an outcome, follows the region type. A type that **pushes** opens
   `to` on the screen stack by `intent` (10.1, step 2). A type that

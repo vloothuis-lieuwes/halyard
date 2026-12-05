@@ -47,6 +47,18 @@ With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 
+Region types (spec 10.2) come from vocabularies. Register each one the
+client draws with its placement and navigation rule, as the vocabulary
+defines them:
+
+```ts
+r.vocabulary(components).region("sidebar@1", { placement: "leading", rule: "reset" });
+```
+
+Only registered region types go in the caps. Leading regions show in the
+sidebar instead of the shell's `nav`; trailing regions show after the main
+screen.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or

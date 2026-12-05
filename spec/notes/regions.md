@@ -1,6 +1,7 @@
 # Regions: live pages beside the screen
 
-Status: accepted as the direction (2026-12-04); open points in section 8.
+Status: specified (2026-12-04) in `spec/core.md` 10.2. The design review
+and the settled open points are in `spec/design/regions.md`.
 A design review comes before the spec text. Target: core 2.x, after the
 action kinds of PR halyard#8. Halyard is pre-v1, so
 `side` is replaced without a compatibility path.

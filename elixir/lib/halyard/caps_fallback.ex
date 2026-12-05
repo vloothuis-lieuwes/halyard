@@ -1,17 +1,20 @@
 defmodule Halyard.CapsFallback do
   @moduledoc """
   What a server leaves out for the caps of a request: navigation without
-  `nav@1` (spec 10.1), `side` without `side@1` (10.2), `many` without `many@1`
-  (6.8, the action stays a single-block action) and actions with a file input without `upload@1` (6.5.2).
+  `nav@1` (spec 10.1), region entries whose type is not in the caps (10.2.2),
+  `many` without `many@1` (6.8, the action stays a single-block action) and
+  actions with a file input without `upload@1` (6.5.2).
   """
 
-  alias Halyard.{Bulk, Caps, Frame, Nav, Page, Shell, Side, Upload}
+  alias Halyard.{Bulk, Caps, Frame, Nav, Page, Shell, Upload}
 
   @doc "Returns the page as a server sends it for the caps."
   @spec page(Page.t(), Caps.t()) :: Page.t()
   def page(%Page{} = p, %Caps{} = caps) do
     p = if Caps.has?(caps, Nav.cap()), do: p, else: Nav.fallback_page(p)
-    p = if Caps.has?(caps, Side.cap()), do: p, else: %{p | side: ""}
+    # A page list that becomes empty stays empty: the page still declares
+    # no regions.
+    p = %{p | regions: regions(p.regions, caps)}
     many = Caps.has?(caps, Bulk.cap())
     upload = Caps.has?(caps, Upload.cap())
 
@@ -25,8 +28,10 @@ defmodule Halyard.CapsFallback do
 
   @doc "Returns the shell as a server sends it for the caps."
   @spec shell(Shell.t(), Caps.t()) :: Shell.t()
-  def shell(%Shell{} = s, %Caps{} = caps),
-    do: if(Caps.has?(caps, Side.cap()), do: s, else: %{s | side: ""})
+  def shell(%Shell{} = s, %Caps{} = caps), do: %{s | regions: regions(s.regions, caps)}
+
+  defp regions(nil, _caps), do: nil
+  defp regions(rs, caps), do: Enum.filter(rs, &Caps.has?(caps, &1.type))
 
   @doc "Applies `page/2` to a page frame."
   @spec frame(Frame.t() | nil, Caps.t()) :: Frame.t() | nil

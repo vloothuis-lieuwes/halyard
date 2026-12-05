@@ -69,10 +69,10 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.Vocabulary` | Defines typed structs for a manifest at compile time. See `DESIGN-vocabulary.md`. | `halyard gen` |
 | `Halyard.Manifest.Fallback`, `Halyard.Manifest.Expr` | A fallback entry and its expressions: `eval/2`, `resolve/2`, `template/2`, `text/1`, `eval_step/2`. | `manifest/fallback.go`, `fallback_validate.go` |
 | `Halyard.Catalog` | `new/1`, `baseline/0`, `types/1`, `lookup/2`, `decoration_applies?/4`, `decode/4`, `prop_types/2`, `candidates/3`, `declares?/4`, `catalog_json/1`, `manifests_json/1`. | `manifest/catalog.go`, `manifest/route.go` |
-| `Halyard.Fallback` | `check/2`, `page/4`, `frame/4`. `Halyard.Fallback.Item` and `Halyard.Fallback.Problem`. | `fallback.go` |
+| `Halyard.Fallback` | `check/2`, `page/4`, `shell/4` (region entries of the shell), `frame/4`. A region entry with no route is removed, and reported only when a candidate failed. `Halyard.Fallback.Item` and `Halyard.Fallback.Problem`. | `fallback.go` |
 | `Halyard.CapsFallback` | `page/2`, `shell/2`, `frame/2`: what a server leaves out for the caps, after the type fallback (spec 18.3). | `capsfallback.go` |
 | `Halyard.Baseline` | The baseline manifest and typed structs for it, from `priv/halyard.json` by `Halyard.Vocabulary`. | `baseline` |
-| `Halyard.Side` | `cap/0`, `path/2` (the side path of a screen), `navigate/2` (navigation from the side page) (spec 10.2). | `side.go` |
+| `Halyard.Regions` | `regions_of/2` (the region entries of a screen), `open/4` (an action of kind `open` with `region`), `navigate/3` (navigation from a region page), `keep/3` (region stacks across a screen change), `problems/1` (the strict check) (spec 10.2). `Halyard.Region` is the entry struct. A page's `regions` is nil when absent and `[]` when empty; the encoder keeps the two apart. | `regions.go` |
 | `Halyard.Bulk` | `cap/0`, `max_subjects/0`, `bulk?/1` (spec 6.8). `Halyard.Server.check/2` checks bulk submits. | `bulk.go` |
 | `Halyard.Upload` | `cap/0`, `header/0`, `relation_path/2` (spec 6.5.2, 11.1). | `upload.go` |
 | `Halyard.UploadTokens` | A GenServer for upload ids: `store/3`, `put/3`, `room/2`, `take/3`, `claim/4`, `sweep/1`; options `:per_owner`, `:total`, `:on_expire`, `:sweep_every` (spec 11.1). | `server.UploadTokens` |
@@ -234,7 +234,7 @@ the Go server's, with two additions for the BEAM (atoms and processes).
 | Uploads that no submit uses fill memory or disk. | `Halyard.UploadTokens` caps pending ids per owner (50) and in total (10000); over a cap the route answers 429 `unavailable`. Ids expire after an hour; `:on_expire` lets the application delete the file. Sweeps pop expired ids from the front of a queue, so the cost is amortized constant, and a timer sweeps every minute. Residual: ids live in one process; after a restart or on another node they are lost, and the application deletes unclaimed files older than an hour itself. `:on_expire` runs in the store's process, so a slow callback delays it. |
 | An upload id of another user is guessed or used up. | Ids have 128 random bits and are bound to the owner. `take/3` keeps a foreign id. `claim/4` gives the same `invalid` problem at `/values/<name>` for an unknown, expired, foreign or reused id. |
 | A bulk submit or a relation value reveals which records exist, or acts on forbidden ones. | `Halyard.Server.check/2` checks the bulk shape (at most 500 distinct ids) and that the action applies to each subject, in linear time. Authorizing each subject and re-checking a relation value are provider obligations (spec 15); `test/halyard/access_test.exs` holds a reference provider that does both. |
-| A `side` path leads off the server. | `Halyard.Side.path/2` drops a side path that breaks the path rules of spec 10.1; `navigate/2` replaces the stack only with a valid path. |
+| A region `path` or `to` leads off the server. | `Halyard.Regions.regions_of/2` drops an entry whose path breaks the path rules of spec 10.1; `open/4` and `navigate/3` ignore a bad `to`. |
 | A provider reads repeated query names wrongly. | `Halyard.parse_query/1` keeps every pair in order. `Plug.Conn.Query.decode/1` keeps only the last. |
 
 Authentication is out of scope, as in Go. The provider reads the token from

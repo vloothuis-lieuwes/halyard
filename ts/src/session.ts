@@ -15,7 +15,7 @@ export interface Performance {
   target?: string;
   field?: string;
   values?: Record<string, unknown>;
-  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a side page (spec 10.2). */
+  /** The client's stack of screens, oldest first, ending with this page (spec 10.1). The newest 32 are sent. Leave it out on a region page (spec 10.2.5). */
   stack?: readonly Screen[];
   /** The selected block ids of a bulk action, instead of `subject` (spec 6.8). No optimistic change and no preconditions are sent. */
   subjects?: readonly string[];

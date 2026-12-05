@@ -185,7 +185,8 @@ if Code.ensure_loaded?(Plug) do
     defp handle(:shell, conn, o) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q),
-           {:ok, shell} <- call_provider(o, :shell, [conn]) do
+           {:ok, shell} <- call_provider(o, :shell, [conn]),
+           {:ok, shell} <- Halyard.Fallback.shell(o.catalog, caps, shell, fallback(conn, o)) do
         json(conn, 200, Halyard.CapsFallback.shell(shell, caps))
       else
         err -> fail(conn, err)
@@ -431,7 +432,7 @@ if Code.ensure_loaded?(Plug) do
     # Gets a page from the provider, applies the type fallback
     # (manifest.md 6) and then the caps fallback: it leaves out what the
     # caps do not allow, such as vocabulary action kinds (spec 18.3),
-    # navigation (10.1), side (10.2), bulk actions (6.8) and file inputs
+    # navigation (10.1), region types (10.2), bulk actions (6.8) and file inputs
     # (6.5.2).
     defp build(conn, o, path, caps) do
       with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),

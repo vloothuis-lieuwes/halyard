@@ -25,8 +25,10 @@ import {
   capsFallbackShell,
   check,
   relationPath,
-  sideNavigate,
-  sidePath,
+  regionKeep,
+  regionNavigate,
+  regionOpen,
+  regionsOf,
   parseQuery,
   refreshPreconditions,
   readFrames,
@@ -192,10 +194,14 @@ function run(c: VectorCase): unknown {
       return navFallbackOutcome(c.item as Outcome);
     case "nav_fallback_action":
       return navFallbackAction(c.item as Action);
-    case "side_path":
-      return sidePath(c.page, c.shell);
-    case "side_navigate":
-      return sideNavigate(c.stack!, c.nav!);
+    case "regions_of":
+      return regionsOf(c.page, c.shell);
+    case "region_open":
+      return regionOpen(c.regions!, c.stacks ?? {}, c.from ?? null, c.open!);
+    case "region_navigate":
+      return regionNavigate(c.rule, c.stack!, c.nav!);
+    case "region_keep":
+      return regionKeep(c.before!, c.after!, c.stacks ?? {});
     case "caps_fallback":
       return capsFallbackPage(c.page, parseCaps(c.caps!)!);
     case "caps_fallback_shell":

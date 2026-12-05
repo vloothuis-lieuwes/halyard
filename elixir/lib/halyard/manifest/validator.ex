@@ -31,7 +31,7 @@ defmodule Halyard.Manifest.Validator do
   end
 
   # Core action kinds and reserved cap names (spec 6.1.1, 18.2).
-  @reserved ~w(open submit dismiss edit nav side many upload)
+  @reserved ~w(open submit dismiss edit nav many upload)
 
   def errors(%Manifest{} = m) do
     for p <- problems(m), do: "manifest #{m.vocabulary}: #{p.where}: #{p.message}"
@@ -136,13 +136,13 @@ defmodule Halyard.Manifest.Validator do
   # targets, members and cycles across manifests.
   defp fallbacks(_m, _k, _name, _where, %{fallback: nil}, errs), do: errs
 
-  defp fallbacks(m, k, _name, where, _t, errs) when k not in [:block, :markup, :link],
+  defp fallbacks(m, k, _name, where, _t, errs) when k not in [:block, :markup, :link, :region],
     do:
       fail(
         errs,
         m,
         where,
-        "only a block type, markup kind or link kind has a fallback",
+        "only a block type, markup kind, link kind or region type has a fallback",
         ~s(Remove "fallback".)
       )
 

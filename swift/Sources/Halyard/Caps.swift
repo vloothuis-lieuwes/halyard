@@ -24,9 +24,6 @@ public enum Caps {
     }
 }
 
-/// The caps name of a client that shows side pages (spec 10.2).
-public let sideCap = "side@1"
-
 /// The caps name of a client that offers bulk actions (spec 6.8).
 public let manyCap = "many@1"
 

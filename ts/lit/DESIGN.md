@@ -103,11 +103,20 @@ app.server = "/halyard";
 
 ### 4.0 Shell
 
-- **Side page (spec 10.2).** The client lists `side@1`. The side page of
-  the current screen shows in the sidebar instead of the shell's `nav`.
-  It keeps its stream while the side path stays. Its submits send no
-  stack; its navigation starts a new stack. When it is gone, the sidebar
-  shows the shell's `nav` until the side path changes.
+- **Regions (spec 10.2).** The runtime knows no region type. An app
+  registers each region type it draws with `Renderers.region`, with a
+  placement (`leading` or `trailing`) and a navigation rule (`push` or
+  `reset`). Only registered types are in the caps; an entry of another
+  type is ignored and logged. Leading regions show in the sidebar instead
+  of the shell's `nav`; trailing regions show after the main screen. A
+  `RegionTracker` keeps each region's stack and one session and stream
+  per shown page, and closes the stream of a page it no longer shows. A
+  region keeps its stack while its id, type and path stay. An `open`
+  action with `region` fills that region; from the same region it pushes.
+  The top page of a non-empty region stack has a close control. A region
+  page's submits send no stack; its navigation follows the type's rule. A
+  gone region page leaves the stack. Closing or replacing a region page
+  with unsaved edits asks first.
 - **Bulk actions (spec 6.8).** The client lists `many@1`. A block with a
   bulk action gets a checkbox. A bar shows how many are chosen and the
   bulk actions that apply to all of them; it sends `subjects`, at most
@@ -127,14 +136,14 @@ app.server = "/halyard";
   that form in the page. A decline page action without a form is its
   Cancel button.
 - **Unsaved edits.** A form with a changed input is dirty. Closing it, a
-  shell or side entry, and leaving the document ask first.
+  shell entry, closing or replacing a region page, and leaving the document ask first.
 - **Hidden tabs.** When the tab is hidden, the streams close. When it is
   shown again, the visible pages are fetched again and their streams
   reopen.
 - **Keyboard.** Arrow keys move between items, Enter opens the selected
   one, Escape clears the bulk choice, and an action's `key` runs it, for
   the selected block first, then its fields, its markup and the page.
-  Cmd-K or Ctrl-K opens a palette of shell entries, side entries and page
+  Cmd-K or Ctrl-K opens a palette of shell entries, leading region entries and page
   actions. `?` lists the keys.
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
   menu, and in the shell's `nav`. A plain click opens it in place; a click
@@ -206,7 +215,7 @@ where the token goes. The network is untrusted.
 | A page path becomes a URL that leaves the origin (open redirect). | A path becomes a URL only through the app's routing: `validPath`, then a same-origin check that also refuses backslashes (also as `%5c`) and control characters. A URL path read at start passes the same checks, else the app opens home. Plain-navigation links get only such URLs. Tested. |
 | An upload goes to another host, or a download leaves the base or saves under a hostile name. | Uploads go through the app's transport to the configured base. A download path must pass `validPath`, hold no backslash and no `.` or `..` segment (also as `%2e`), and its resolved URL must start with the base; otherwise it is refused. Downloads carry the same credentials as other requests: the bearer token, or the cookies of the app's `fetch`. They follow no redirect, so a server that redirects to signed storage URLs needs its own `files` transport. They have no size cap, because a file may be larger than a page. They save through a blob URL; the name from `Content-Disposition` (`filename*` first) is cleaned of separators and control and format characters, including bidi overrides and line separators, and cut at 200 code points. Tested. |
 | A relation source lists blocks the user may not see. | The source is an ordinary page that the server builds for the user (spec 6.5.2). The client shows at most 50 choices and sends the chosen id, which the server checks. |
-| A side page acts on the main screen. | A side page's submits send no stack, and its navigation only starts a new stack, after asking when a form has unsaved edits (spec 10.2). |
+| A region page acts on the main screen. | A region page's submits send no stack. Its navigation follows the registered rule of its region type, after asking when a form has unsaved edits. An outcome moves the user only while its page is still the region's top page (spec 10.2.5). |
 | Bulk actions act on more than the user chose. | Each render drops chosen ids that are no longer on the page, and a submit drops them again, so `subjects` holds only ids the user chose that are on the page when it is sent, at most 500. The server resolves the action for each subject (spec 6.8). Tested. |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame, or a 403, 404 or 410 on the stream, on a reload or when a screen is revealed, replaces the content with the problem. A static page that is on view and not reloaded keeps its content until the next fetch (residual risk). |

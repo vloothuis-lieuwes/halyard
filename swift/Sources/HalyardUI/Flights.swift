@@ -57,7 +57,7 @@ struct MoveSource: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if let key, let namespace, !context.isSide, #available(iOS 18, *) {
+        if let key, let namespace, context.region == nil, #available(iOS 18, *) {
             content.matchedTransitionSource(id: moveSourceID(path: context.session.path, key: key), in: namespace)
         } else {
             content
