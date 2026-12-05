@@ -65,6 +65,8 @@ type vectorCase struct {
 	Chunks    []string          `json:"chunks"`
 	Manifests []json.RawMessage `json:"manifests"`
 	Kind      string            `json:"kind"`
+	Raw       string            `json:"raw"`
+	Currency  string            `json:"currency"`
 	Type      string            `json:"type"`
 	Props     any               `json:"props"`
 	Caps      string            `json:"caps"`
@@ -232,6 +234,14 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = Display(c.Page, c.Pending, c.catalog(t).PropTypes)
 	case "refresh_preconditions":
 		got = RefreshPreconditions(c.Submit, c.Answers)
+	case "field_raw":
+		v, ok, err := ParseRaw(c.Kind, c.Raw, c.Currency)
+		switch {
+		case err != nil:
+			got = "malformed"
+		case ok:
+			got = v
+		}
 	case "decode":
 		if r, ok := c.catalog(t).Decode(manifest.Kind(c.Kind), c.Type, c.Props); ok {
 			got = r

@@ -97,6 +97,14 @@ def swim():
     ])
 
 
+RAW_DEFAULTS = {"currency": "", "kind": "", "raw": ""}
+
+
+def fd(**kw):
+    """A decoded halyard.field: every member, defaults included."""
+    return {**RAW_DEFAULTS, "field": "", "value": "", **kw}
+
+
 def write(name, doc):
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, name + ".json"), "w") as f:
@@ -187,6 +195,13 @@ def outline_vectors():
     board_outline = ("# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n")
     write("outline", {"name": "outline", "description": "Canonical outline over the baseline (spec 13) and tolerance (spec 14, 19).", "cases": [
         {"name": "board", "op": "outline", "page": board(), "expect": board_outline},
+        {"name": "typed values print value only", "op": "outline", "page": page("/t", [
+            {"id": "T", "type": "entry@1", "label": "Typed", "props": {"fields": [
+                {"label": "Cost", "value": "€ 12.50", "kind": "money", "raw": "12.50", "currency": "EUR"},
+                {"label": "Due", "value": "3 Dec", "kind": "date", "raw": "2026-12-03"},
+                {"label": "Bad", "value": "soon", "kind": "date", "raw": "tomorrow"},
+                {"label": "Raw only", "kind": "number", "raw": "7"}]}}], []),
+         "expect": "- Typed\n  Cost: € 12.50\n  Due: 3 Dec\n  Bad: soon\n"},
         {"name": "links and warnings", "op": "outline", "page": b,
          "expect": board_outline + "link related: Alpha -> Gamma\nlink blocks: Gamma -> Alpha\n"
                    "link ! depends@2: Beta -> Gamma\nwarning invalid: Check this\n"},
@@ -573,6 +588,12 @@ def optimistic_vectors():
 
     set_b = copy.deepcopy(b)
     set_b["blocks"][0]["props"]["fields"][0]["value"] = "low"
+    typed_b = board()
+    typed_b["blocks"][0]["props"]["fields"] = [
+        {"field": "priority", "label": "Priority", "value": "€ 3", "kind": "money", "raw": "3", "currency": "EUR"},
+        {"field": "due", "label": "Due", "value": "3 Dec", "kind": "date", "raw": "2026-12-03"}]
+    typed_set = copy.deepcopy(typed_b)
+    typed_set["blocks"][0]["props"]["fields"][0] = {"field": "priority", "label": "Priority", "value": "low"}
     write("optimistic", {"name": "optimistic", "description": "Optimistic changes (spec 6.7, 4.4).", "cases": [
         {"name": "move to an empty lane", "op": "move", "page": b, "id": "B", "target": "lane:done",
          "expect": moved(b, ["A", "C", "B"], [("lane:todo", ("A", "A")), ("lane:doing", ("C", "C")), ("lane:done", ("B", "B"))])},
@@ -584,6 +605,8 @@ def optimistic_vectors():
              ("group:low", ("C", "A")), ("lane:low:todo", "C"), ("lane:low:doing", ("C", "D")), ("lane:low:done", ("A", "A"))])},
         {"name": "set a field", "op": "set", "page": b, "id": "A", "field": "priority", "value": "low", "expect": set_b},
         {"name": "flatten round trip", "op": "flatten", "page": s, "expect": s},
+        {"name": "set removes the raw value", "op": "set", "page": typed_b, "id": "A", "field": "priority",
+         "value": "low", "expect": typed_set},
     ]})
 
 
@@ -693,7 +716,7 @@ def decode_vectors():
             "count": 3, "ratio": 2, "done": True, "span": {"start": "2026-01-01", "end": "2026-01-02"},
             "spans": [{"start": "2026-02-01", "end": ""}], "tags": ["b", "a"]}
     write("decode", {"name": "decode", "description": "Tolerant decoding of props against a manifest (manifest.md 4).", "cases": [
-        d("every member good", full, ok(full)),
+        d("every member good", full, ok(dict(full, facts=[fd(field="p", label="P", value="1")]))),
         d("defaults fill missing optional members", {"owner": "ann"}, ok(dict(CARD_DEFAULTS, owner="ann"))),
         d("missing core member", {}, ok(CARD_DEFAULTS, [{"path": "/owner", "code": "missing"}], False)),
         d("absent props", None, ok(CARD_DEFAULTS, [{"path": "/owner", "code": "missing"}], False)),
@@ -709,8 +732,7 @@ def decode_vectors():
         d("integer written with a zero fraction", {"owner": "ann", "count": 4.0}, ok(dict(CARD_DEFAULTS, owner="ann", count=4))),
         d("bad list elements are dropped",
           {"owner": "ann", "facts": [{"label": "A"}, {"value": "x"}, 3, {"label": "B", "value": 1}], "tags": ["a", "z", 1]},
-          ok(dict(CARD_DEFAULTS, owner="ann", facts=[{"field": "", "label": "A", "value": ""},
-                                                     {"field": "", "label": "B", "value": ""}], tags=["a"]), [
+          ok(dict(CARD_DEFAULTS, owner="ann", facts=[fd(label="A"), fd(label="B")], tags=["a"]), [
               {"path": "/facts/1/label", "code": "missing"}, {"path": "/facts/2", "code": "type"},
               {"path": "/facts/3/value", "code": "type"},
               {"path": "/tags/1", "code": "value"}, {"path": "/tags/2", "code": "type"}])),
@@ -726,7 +748,13 @@ def decode_vectors():
         d("lens props", {"columns": ["a", 2]}, ok({"columns": ["a"]}, [{"path": "/columns/1", "code": "type"}]),
           type="board@1", kind="lens"),
         d("baseline entry", {"text": "hi", "fields": [{"label": "L"}]},
-          ok({"text": "hi", "fields": [{"field": "", "label": "L", "value": ""}]}), type="entry@1", manifests=False),
+          ok({"text": "hi", "fields": [fd(label="L")]}), type="entry@1", manifests=False),
+        d("baseline typed field", {"fields": [{"label": "C", "value": "€ 1", "kind": "money", "raw": "1", "currency": "EUR"}]},
+          ok({"text": "", "fields": [fd(label="C", value="€ 1", kind="money", raw="1", currency="EUR")]}),
+          type="entry@1", manifests=False),
+        d("baseline unknown field kind", {"fields": [{"label": "D", "value": "1h", "kind": "duration", "raw": "PT1H"}]},
+          ok({"text": "", "fields": [fd(label="D", value="1h", raw="PT1H")]}, [{"path": "/fields/0/kind", "code": "value"}]),
+          type="entry@1", manifests=False),
         d("baseline section", {"x": 1}, ok({}), type="section@1", kind="markup", manifests=False),
         d("baseline link", None, ok({}), type="related", kind="link", manifests=False),
         d("decoration", {"tone": "loud"}, ok({"tone": "neutral"}, [{"path": "/tone", "code": "value"}]),
@@ -865,13 +893,13 @@ def fallback_vectors():
           "decor": [{"name": "hl@1"}, {"name": "glow@1"}]}
     t1_v1 = {"id": "T1", "type": "task@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
              "props": {"status": "blocked", "slug": "fix-login", "facts": [
-                 {"field": "owner", "label": "Owner", "value": "Ann"},
-                 {"field": "owner", "label": "Reviewer", "value": "Bo"}]},
+                 fd(field="owner", label="Owner", value="Ann"),
+                 fd(field="owner", label="Reviewer", value="Bo")]},
              "decor": [{"name": "glow@1"}]}
     t1_entry = {"id": "T1", "type": "entry@1", "label": "Fix login", "class": "c1", "v": {"status": "s1"},
                 "props": {"text": "late {due} 2026-12-24: 2 pts, done true",
-                          "fields": [{"field": "", "label": "Owner", "value": "Ann"},
-                                     {"field": "", "label": "Reviewer", "value": "Bo"}]},
+                          "fields": [fd(label="Owner", value="Ann"),
+                                     fd(label="Reviewer", value="Bo")]},
                 "decor": [{"name": "glow@1"}]}
     entry = {"id": "E1", "type": "entry@1", "label": "Plain"}
     num = lambda id, points, text: (
@@ -1660,7 +1688,87 @@ def pair_vectors():
     ]})
 
 
+def raw_vectors():
+    def c(name, kind, raw, expect, currency=""):
+        case = {"name": name, "op": "field_raw", "kind": kind, "raw": raw, "currency": currency}
+        if expect == "ok":
+            expect = {"kind": kind, "raw": raw, "currency": currency if kind == "money" else ""}
+        case["expect"] = expect
+        return case
+    bad = "malformed"
+    write("raw", {"name": "raw", "description": "Typed field values: the forms of raw (spec 17).", "cases": [
+        c("no kind", "", "", None),
+        c("raw without a kind is ignored", "", "2026-12-03", None),
+        c("empty raw is no raw value", "date", "", None),
+        c("empty raw money without currency", "money", "", None),
+        c("date", "date", "2026-12-03", "ok"),
+        c("date leap day", "date", "2024-02-29", "ok"),
+        c("date leap day in 2000", "date", "2000-02-29", "ok"),
+        c("date year 0000", "date", "0000-01-01", "ok"),
+        c("date no leap day in 1900", "date", "1900-02-29", bad),
+        c("date no leap day in 2026", "date", "2026-02-29", bad),
+        c("date February 30", "date", "2026-02-30", bad),
+        c("date April 31", "date", "2026-04-31", bad),
+        c("date month 13", "date", "2026-13-01", bad),
+        c("date month 00", "date", "2026-00-10", bad),
+        c("date day 00", "date", "2026-01-00", bad),
+        c("date short", "date", "2026-1-3", bad),
+        c("date with a time is not a date", "date", "2026-12-03T00:00:00Z", bad),
+        c("date five-digit year", "date", "12026-12-03", bad),
+        c("date with spaces", "date", " 2026-12-03", bad),
+        c("instant UTC", "instant", "2026-12-03T14:00:00Z", "ok"),
+        c("instant offset", "instant", "2026-12-03T14:00:00+01:00", "ok"),
+        c("instant negative offset", "instant", "2026-12-03T14:00:00-05:30", "ok"),
+        c("instant fraction", "instant", "2026-12-03T14:00:00.5Z", "ok"),
+        c("instant nine-digit fraction", "instant", "2026-12-03T14:00:00.123456789Z", "ok"),
+        c("instant ten-digit fraction", "instant", "2026-12-03T14:00:00.1234567890Z", bad),
+        c("instant empty fraction", "instant", "2026-12-03T14:00:00.Z", bad),
+        c("instant lower case t", "instant", "2026-12-03t14:00:00Z", bad),
+        c("instant lower case z", "instant", "2026-12-03T14:00:00z", bad),
+        c("instant space separator", "instant", "2026-12-03 14:00:00Z", bad),
+        c("instant without offset", "instant", "2026-12-03T14:00:00", bad),
+        c("instant without seconds", "instant", "2026-12-03T14:00Z", bad),
+        c("instant leap second", "instant", "2016-12-31T23:59:60Z", bad),
+        c("instant hour 24", "instant", "2026-12-03T24:00:00Z", bad),
+        c("instant minute 60", "instant", "2026-12-03T14:60:00Z", bad),
+        c("instant offset -00:00", "instant", "2026-12-03T14:00:00-00:00", bad),
+        c("instant offset +00:00", "instant", "2026-12-03T14:00:00+00:00", "ok"),
+        c("instant offset hour 24", "instant", "2026-12-03T14:00:00+24:00", bad),
+        c("instant offset minute 60", "instant", "2026-12-03T14:00:00+01:60", bad),
+        c("instant offset without colon", "instant", "2026-12-03T14:00:00+0100", bad),
+        c("instant bad date", "instant", "2026-02-30T14:00:00Z", bad),
+        c("instant date only", "instant", "2026-12-03", bad),
+        c("number zero", "number", "0", "ok"),
+        c("number integer", "number", "42", "ok"),
+        c("number negative decimal", "number", "-12.50", "ok"),
+        c("number zero decimal", "number", "0.5", "ok"),
+        c("number negative fraction", "number", "-0.5", "ok"),
+        c("number leading zero", "number", "007", bad),
+        c("number negative zero", "number", "-0", bad),
+        c("number negative zero decimal", "number", "-0.00", bad),
+        c("number no integer part", "number", ".5", bad),
+        c("number no fraction digits", "number", "5.", bad),
+        c("number plus sign", "number", "+5", bad),
+        c("number exponent", "number", "1e3", bad),
+        c("number comma", "number", "1,5", bad),
+        c("number spaces", "number", " 5", bad),
+        c("number 64 characters", "number", "1" * 64, "ok"),
+        c("number 65 characters", "number", "1" * 65, bad),
+        c("number with a currency ignores it", "number", "5", "ok", currency="EUR"),
+        c("money", "money", "12.50", "ok", currency="EUR"),
+        c("money negative", "money", "-3", "ok", currency="USD"),
+        c("money list code not checked", "money", "1", "ok", currency="XYZ"),
+        c("money without currency", "money", "12.50", bad),
+        c("money lower case currency", "money", "12.50", bad, currency="eur"),
+        c("money two-letter currency", "money", "12.50", bad, currency="EU"),
+        c("money four-letter currency", "money", "12.50", bad, currency="EURO"),
+        c("money bad number", "money", "12,50", bad, currency="EUR"),
+        c("unknown kind is no raw value", "duration", "PT1H", None),
+    ]})
+
+
 if __name__ == "__main__":
+    raw_vectors()
     caps_vectors()
     decode_vectors()
     decor_vectors()

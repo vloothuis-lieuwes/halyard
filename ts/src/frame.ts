@@ -110,6 +110,9 @@ function fieldLists(types: PropTypes, b: Block): unknown[][] | null {
     .map((name) => b.props![name] as unknown[]);
 }
 
+/** Members a set removes, so a stale raw value never shows (spec 6.7). */
+const RAW_MEMBERS = ["kind", "raw", "currency"];
+
 function setFields(lists: unknown[][], values: Record<string, unknown>): number {
   let n = 0;
   for (const f of lists.flat()) {
@@ -118,6 +121,7 @@ function setFields(lists: unknown[][], values: Record<string, unknown>): number 
     const key = entry["field"];
     if (typeof key === "string" && key !== "" && Object.hasOwn(values, key)) {
       entry["value"] = valueText(values[key]);
+      for (const m of RAW_MEMBERS) delete entry[m];
       n++;
     }
   }

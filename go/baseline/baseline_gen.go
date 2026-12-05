@@ -15,15 +15,37 @@ const manifestJSON = `{
 		"field": {
 			"doc": "One labelled value of an entry.",
 			"members": {
+				"currency": {
+					"type": "string",
+					"default": "",
+					"doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+				},
 				"field": {
 					"type": "string",
 					"default": "",
 					"doc": "The field's key for field actions. Empty: the field cannot be edited."
 				},
+				"kind": {
+					"type": "enum",
+					"default": "",
+					"values": [
+						"",
+						"date",
+						"instant",
+						"number",
+						"money"
+					],
+					"doc": "What raw holds. Empty: no raw value."
+				},
 				"label": {
 					"type": "string",
 					"role": "core",
 					"doc": "The field's name for display."
+				},
+				"raw": {
+					"type": "string",
+					"default": "",
+					"doc": "The value in the fixed form for its kind (core 17)."
 				},
 				"value": {
 					"type": "string",
@@ -77,30 +99,51 @@ var Names = []string{TypeEntryV1, TypeSectionV1, TypeRelatedV1}
 
 // Field is struct field. One labelled value of an entry.
 type Field struct {
+	// For kind money: the currency code, three letters A to Z, such as EUR.
+	Currency string `json:"currency"`
 	// The field's key for field actions. Empty: the field cannot be edited.
 	Field string `json:"field"`
+	// What raw holds. Empty: no raw value.
+	Kind string `json:"kind"`
 	// The field's name for display.
 	Label string `json:"label"`
+	// The value in the fixed form for its kind (core 17).
+	Raw string `json:"raw"`
 	// The value for display.
 	Value string `json:"value"`
 }
+
+// Enum values of Field.
+const (
+	FieldKindX       = ""
+	FieldKindDate    = "date"
+	FieldKindInstant = "instant"
+	FieldKindNumber  = "number"
+	FieldKindMoney   = "money"
+)
 
 // FieldFromValue converts a decoded field.
 func FieldFromValue(v any) Field {
 	m := manifest.Object(v)
 	return Field{
-		Field: manifest.String(m["field"]),
-		Label: manifest.String(m["label"]),
-		Value: manifest.String(m["value"]),
+		Currency: manifest.String(m["currency"]),
+		Field:    manifest.String(m["field"]),
+		Kind:     manifest.String(m["kind"]),
+		Label:    manifest.String(m["label"]),
+		Raw:      manifest.String(m["raw"]),
+		Value:    manifest.String(m["value"]),
 	}
 }
 
 // Encode returns v as JSON values, writing every member.
 func (v Field) Encode() map[string]any {
 	m := map[string]any{
-		"field": v.Field,
-		"label": v.Label,
-		"value": v.Value,
+		"currency": v.Currency,
+		"field":    v.Field,
+		"kind":     v.Kind,
+		"label":    v.Label,
+		"raw":      v.Raw,
+		"value":    v.Value,
 	}
 	return m
 }

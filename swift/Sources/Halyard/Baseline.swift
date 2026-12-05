@@ -11,15 +11,37 @@ public enum Baseline: Vocabulary {
             "field": {
               "doc": "One labelled value of an entry.",
               "members": {
+                "currency": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+                },
                 "field": {
                   "type": "string",
                   "default": "",
                   "doc": "The field's key for field actions. Empty: the field cannot be edited."
                 },
+                "kind": {
+                  "type": "enum",
+                  "default": "",
+                  "values": [
+                    "",
+                    "date",
+                    "instant",
+                    "number",
+                    "money"
+                  ],
+                  "doc": "What raw holds. Empty: no raw value."
+                },
                 "label": {
                   "type": "string",
                   "role": "core",
                   "doc": "The field's name for display."
+                },
+                "raw": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "The value in the fixed form for its kind (core 17)."
                 },
                 "value": {
                   "type": "string",
@@ -61,17 +83,33 @@ public enum Baseline: Vocabulary {
 
     /// Struct field. One labelled value of an entry.
     public struct Field: Equatable, Sendable {
+        public enum KindValue: String, Sendable, CaseIterable {
+            case x = ""
+            case date
+            case instant
+            case number
+            case money
+        }
+        /// For kind money: the currency code, three letters A to Z, such as EUR.
+        public var currency: String
         /// The field's key for field actions. Empty: the field cannot be edited.
         public var field: String
+        /// What raw holds. Empty: no raw value.
+        public var kind: KindValue
         /// The field's name for display.
         public var label: String
+        /// The value in the fixed form for its kind (core 17).
+        public var raw: String
         /// The value for display.
         public var value: String
 
         /// Takes decoded values, as `decodeProps` returns them.
         public init(_ values: Props) {
+            self.currency = values["currency"].string
             self.field = values["field"].string
+            self.kind = KindValue(rawValue: values["kind"].string) ?? .x
             self.label = values["label"].string
+            self.raw = values["raw"].string
             self.value = values["value"].string
         }
     }

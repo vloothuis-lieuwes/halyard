@@ -41,9 +41,12 @@
           "owner": "ann",
           "facts": [
             {
+              "currency": "",
+              "kind": "",
+              "raw": "",
               "field": "p",
-              "label": "P",
-              "value": "1"
+              "value": "1",
+              "label": "P"
             }
           ],
           "tone": "warning",
@@ -1644,14 +1647,20 @@
         "value": {
           "facts": [
             {
+              "currency": "",
+              "kind": "",
+              "raw": "",
               "field": "",
-              "label": "A",
-              "value": ""
+              "value": "",
+              "label": "A"
             },
             {
+              "currency": "",
+              "kind": "",
+              "raw": "",
               "field": "",
-              "label": "B",
-              "value": ""
+              "value": "",
+              "label": "B"
             }
           ],
           "tone": "neutral",
@@ -3036,13 +3045,88 @@
           "text": "hi",
           "fields": [
             {
+              "currency": "",
+              "kind": "",
+              "raw": "",
               "field": "",
-              "label": "L",
-              "value": ""
+              "value": "",
+              "label": "L"
             }
           ]
         },
         "problems": []
+      }
+    },
+    {
+      "name": "baseline typed field",
+      "op": "decode",
+      "kind": "block",
+      "type": "entry@1",
+      "props": {
+        "fields": [
+          {
+            "label": "C",
+            "value": "€ 1",
+            "kind": "money",
+            "raw": "1",
+            "currency": "EUR"
+          }
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "value": {
+          "text": "",
+          "fields": [
+            {
+              "currency": "EUR",
+              "kind": "money",
+              "raw": "1",
+              "field": "",
+              "value": "€ 1",
+              "label": "C"
+            }
+          ]
+        },
+        "problems": []
+      }
+    },
+    {
+      "name": "baseline unknown field kind",
+      "op": "decode",
+      "kind": "block",
+      "type": "entry@1",
+      "props": {
+        "fields": [
+          {
+            "label": "D",
+            "value": "1h",
+            "kind": "duration",
+            "raw": "PT1H"
+          }
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "value": {
+          "text": "",
+          "fields": [
+            {
+              "currency": "",
+              "kind": "",
+              "raw": "PT1H",
+              "field": "",
+              "value": "1h",
+              "label": "D"
+            }
+          ]
+        },
+        "problems": [
+          {
+            "path": "/fields/0/kind",
+            "code": "value"
+          }
+        ]
       }
     },
     {

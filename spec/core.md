@@ -709,7 +709,9 @@ or roll it back on the outcome (section 7.3).
   in every field list, to the submitted `values.value`. On any other action,
   set the `value` of every field-list entry whose `field` is a key of
   `values`. A value that is not a string becomes its JSON text (`true`,
-  `3`). Fields the block does not have are ignored. A block whose type the
+  `3`). It also removes `kind`, `raw` and `currency` from each entry it
+  writes (17), so a stale raw value never shows; the outcome brings the new
+  one. Fields the block does not have are ignored. A block whose type the
   client does not know waits for the outcome.
 
 A vocabulary MAY define more kinds, such as a kind that changes a span. A
@@ -1406,6 +1408,8 @@ adds the side page (10.2), bulk actions (6.8), the `relation` and `file`
 inputs with uploads (6.5.2, 11.1) and the `format` hint. A server sends
 `side`, `many` and `file` inputs only to clients whose caps hold `side@1`,
 `many@1` and `upload@1`. A 2.0 client sees a `relation` input as `text`.
+Core 2.1 adds typed values to `halyard.field` (17): `kind`, `raw` and
+`currency`. A 2.0 client ignores them and shows `value`.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
@@ -1422,7 +1426,8 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
 - Preconditions detect concurrent changes. They are not authorization: a
   user can read the current tokens and send them. `v` tokens are page
   content: like the rest of the page, they carry only data the user may
-  read.
+  read. A field's `raw` (17) is page content in the same way: it carries
+  only data the user may read, and a client may show it.
 - The client never sends an operation, only an action id. A server never
   executes client-supplied operations.
 - A server resolves a submit only against actions of kind `submit` (7.1),
@@ -1558,16 +1563,57 @@ A server can therefore always fall back to it. Its manifest is
 | `section@1` | markup | none |
 | `related@1` | link | none |
 
-The struct `field` has three members:
+The struct `field` has these members:
 
 | Member | Type | Role | Meaning |
 |---|---|---|---|
 | `field` | string | optional, default `""` | The field's key for field actions. Empty: the field cannot be edited. |
 | `label` | string | core | The field's name for display. |
 | `value` | string | optional, default `""` | The value for display. |
+| `kind` | enum `""`, `date`, `instant`, `number`, `money` | optional, default `""` | What `raw` holds. `""`: no raw value. |
+| `raw` | string | optional, default `""` | The value in a fixed form, by `kind`. |
+| `currency` | string | optional, default `""` | For `money`: the currency code, such as `EUR`. |
 
-Other vocabularies refer to the struct as `halyard.field`. It is fixed for
-core 2: a change to it needs a new struct name.
+Other vocabularies refer to the struct as `halyard.field`. Changes to it
+follow `manifest.md` section 5.
+
+**Typed values.** `kind`, `raw` and `currency` give a client the value
+behind the display text, so that it can sort, filter, align or format it
+for the user's locale. Each `kind` has one form for `raw`. A `raw` is at
+most 64 characters.
+
+| `kind` | Form of `raw` | Example |
+|---|---|---|
+| `date` | `YYYY-MM-DD`. | `2026-12-03` |
+| `instant` | `YYYY-MM-DDTHH:MM:SS`, an optional `.` and 1 to 9 digits, then `Z`, `+HH:MM` or `-HH:MM`. | `2026-12-03T14:00:00Z` |
+| `number` | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?`, but not a negative zero such as `-0` or `-0.00`. | `-12.50` |
+| `money` | As `number`, in the unit of `currency`. | `12.50` |
+
+A date, alone or in an instant, is a real date in the Gregorian calendar,
+years 0000 to 9999. `T` and `Z` are upper case. Hours run 00 to 23,
+minutes and seconds 00 to 59: there is no leap second. An offset has hours
+00 to 23 and minutes 00 to 59, and `-00:00` is not allowed. `currency` is
+exactly three letters `A` to `Z`. It is not checked against the ISO 4217
+list, and the number of decimals need not match the currency.
+
+```json
+{"field": "cost", "label": "Cost", "value": "€ 12.50", "kind": "money", "raw": "12.50", "currency": "EUR"}
+```
+
+- `value` stays the display text. A server MUST send a non-empty `value`
+  when `kind` is not empty. The outline prints `value` only.
+- A client MAY use `raw` to sort, filter or align, and MAY show its own
+  formatting of `raw` instead of `value`.
+- An unknown `kind` reads as `""` and is reported, as any enum (19).
+- An empty `raw` means no raw value and is not reported. A `raw` with
+  kind `""`, and a `currency` with a kind other than `money`, are ignored.
+- A non-empty `raw` that does not match the form for its `kind`, or a
+  `money` whose `currency` is not well formed, reads as no raw value. The
+  client shows `value` and reports it (19).
+- A client that sorts may parse numbers as it likes. It MUST NOT compare
+  `money` values of different currencies.
+- A client that formats an `instant` uses the user's time zone. One that
+  formats a `date` MUST NOT shift it by a time zone.
 
 The baseline has no lens. The outline (section 13) draws it.
 

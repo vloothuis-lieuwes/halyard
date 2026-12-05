@@ -74,6 +74,52 @@
       "expect": "# Todo\n  - Alpha\n    Priority: high\n  - Beta\n# Doing\n  - Gamma\n    > Some text\n# Done\n"
     },
     {
+      "name": "typed values print value only",
+      "op": "outline",
+      "page": {
+        "halyard": "2.0",
+        "path": "/t",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T",
+            "type": "entry@1",
+            "label": "Typed",
+            "props": {
+              "fields": [
+                {
+                  "label": "Cost",
+                  "value": "€ 12.50",
+                  "kind": "money",
+                  "raw": "12.50",
+                  "currency": "EUR"
+                },
+                {
+                  "label": "Due",
+                  "value": "3 Dec",
+                  "kind": "date",
+                  "raw": "2026-12-03"
+                },
+                {
+                  "label": "Bad",
+                  "value": "soon",
+                  "kind": "date",
+                  "raw": "tomorrow"
+                },
+                {
+                  "label": "Raw only",
+                  "kind": "number",
+                  "raw": "7"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "expect": "- Typed\n  Cost: € 12.50\n  Due: 3 Dec\n  Bad: soon\n"
+    },
+    {
       "name": "links and warnings",
       "op": "outline",
       "page": {

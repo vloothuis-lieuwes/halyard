@@ -1,15 +1,31 @@
 {
   "doc": "One labelled value of an entry.",
   "members": {
+    "currency": {
+      "type": "string",
+      "default": "",
+      "doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+    },
     "field": {
       "type": "string",
       "default": "",
       "doc": "The field's key for field actions. Empty: the field cannot be edited."
     },
+    "kind": {
+      "type": "enum",
+      "values": ["", "date", "instant", "number", "money"],
+      "default": "",
+      "doc": "What raw holds. Empty: no raw value."
+    },
     "label": {
       "type": "string",
       "role": "core",
       "doc": "The field's name for display."
+    },
+    "raw": {
+      "type": "string",
+      "default": "",
+      "doc": "The value in the fixed form for its kind (core 17)."
     },
     "value": {
       "type": "string",

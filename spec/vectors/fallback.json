@@ -717,14 +717,20 @@
               "slug": "fix-login",
               "facts": [
                 {
+                  "currency": "",
+                  "kind": "",
+                  "raw": "",
                   "field": "owner",
-                  "label": "Owner",
-                  "value": "Ann"
+                  "value": "Ann",
+                  "label": "Owner"
                 },
                 {
+                  "currency": "",
+                  "kind": "",
+                  "raw": "",
                   "field": "owner",
-                  "label": "Reviewer",
-                  "value": "Bo"
+                  "value": "Bo",
+                  "label": "Reviewer"
                 }
               ]
             },
@@ -1385,14 +1391,20 @@
               "text": "late {due} 2026-12-24: 2 pts, done true",
               "fields": [
                 {
+                  "currency": "",
+                  "kind": "",
+                  "raw": "",
                   "field": "",
-                  "label": "Owner",
-                  "value": "Ann"
+                  "value": "Ann",
+                  "label": "Owner"
                 },
                 {
+                  "currency": "",
+                  "kind": "",
+                  "raw": "",
                   "field": "",
-                  "label": "Reviewer",
-                  "value": "Bo"
+                  "value": "Bo",
+                  "label": "Reviewer"
                 }
               ]
             },

@@ -170,6 +170,13 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "pair":
         let got = pair(try page(), try page("new"), same: c.input["same"]?.boolValue == true)
         return .array(got.map { .array([.string($0.old.string), .string($0.new.string)]) })
+    case "field_raw":
+        switch parseRaw(kind: c.text("kind"), raw: c.text("raw"), currency: c.text("currency")) {
+        case .none: return .null
+        case .malformed: return .string("malformed")
+        case .value(let v):
+            return .object(["kind": .string(v.kind), "raw": .string(v.raw), "currency": .string(v.currency)])
+        }
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:

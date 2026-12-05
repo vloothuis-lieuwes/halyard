@@ -42,6 +42,7 @@ list or map equals an empty one.
 | `scale` | `gen`, `small`, `run`, `ratio` | See "Scale" below. |
 | `stream_status` | `status` (an HTTP status) | What the client does with the answer to a stream request (spec 11): `frames`, `static`, `gone` or `retry`. |
 | `decode` | `kind`, `type`, `props` | `{"ok", "value", "problems"}` (manifest.md 4), or `null` when no manifest has a type of that kind and name. |
+| `field_raw` | `kind`, `raw`, `currency` | The typed value of a field (spec 17): `{"kind", "raw", "currency"}` with `currency` empty unless the kind is `money`; `null` when there is no raw value; `"malformed"` when `raw` or `currency` is not well formed. |
 | `caps` | `caps` (string) | The names in canonical form, sorted by code point, without duplicates; or `null` when the value is refused (spec 18.2). |
 | `format_caps` | `names` | The caps string: canonical names, sorted, without duplicates, joined by commas. |
 | `decor` | `kind` (`block` or `markup`), `type`, `caps` (the client's caps string), `decor` | The decorations the client draws on the item, in order: `[{"name", "props"}]` with canonical names and decoded props (spec 20.3). |

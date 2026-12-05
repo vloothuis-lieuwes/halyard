@@ -63,7 +63,7 @@ describe("generated code", () => {
     expect(r.ok).toBe(true);
     expect(r.problems.map((p) => `${p.path} ${p.code}`)).toEqual(["/count type", "/facts/1/label missing", "/tone value"]);
     expect(r.value.tone).toBe("neutral");
-    expect(r.value.facts).toEqual([{ field: "", label: "P", value: "1" }]);
+    expect(r.value.facts).toEqual([{ currency: "", field: "", kind: "", label: "P", raw: "", value: "1" }]);
     expect(r.value.span).toBeUndefined();
     const props = encodeCardV1(r.value);
     expect(Object.keys(props)).toEqual(["count", "done", "facts", "owner", "ratio", "spans", "tags", "tone"]);
