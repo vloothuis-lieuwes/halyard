@@ -277,7 +277,7 @@ public final class PageSession {
                 var pre: [ID: [String: String]] = [:]
                 for id in subjects {
                     let p = r.preconditions(action, subject: id)
-                    if !p.isEmpty { pre[id] = Dictionary(uniqueKeysWithValues: p.map { ($0.key.string, $0.value) }) }
+                    if !p.isEmpty { pre[id] = Dictionary(p.map { ($0.key.string, $0.value) }, uniquingKeysWith: { a, _ in a }) }
                 }
                 if !pre.isEmpty { s.subjectPreconditions = pre }
             }
