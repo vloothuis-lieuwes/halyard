@@ -87,7 +87,7 @@ Result (iPhone 18 Pro Simulator): open, paging, drag down after paging and
 the move back work, seen in recordings. A page that goes away (404) closes the
 cover; the screen then stays blank with a back button, with or without the
 cover, so this is existing HalyardUI behaviour. The test switch is
-`-vanish 403|404`, then `killall -HUP halyard-demo`. Not tested: drag up, a
+`-vanish 403|404`, then `killall -HUP halyard-demo`. Drag up works. Not tested: a
 cancelled drag, the close button on this version, 403, reduced motion,
 VoiceOver and iOS 17.
 
