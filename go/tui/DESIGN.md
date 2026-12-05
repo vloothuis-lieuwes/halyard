@@ -87,7 +87,6 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   the status line says the input is too long.
 - A refusal with one `needs_input` problem and a valid `to` opens `to` as
   a screen when the submit's screen is still current, and shows no error.
-  After 8 in a row without a key press, the problem shows instead.
 - Errors show the server's problem `detail` or its status and code. Other
   errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject

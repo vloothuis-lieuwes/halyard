@@ -76,8 +76,7 @@ HalyardApp(server: url, renderers: renderers)
   sends the form's values, `readonly` inputs with their server value, and
   preconditions from the form's `v`. An input outside a form is read-only.
 - A refused outcome with only `needs_input` and a valid `to` opens `to`
-  as a task instead of showing an error. After 8 in a row, counted for the
-  whole app, it shows the problem.
+  as a task instead of showing an error.
 - A renderer gets typed props, the block, its actions, `perform` and
   `open`. It never gets the client or the token.
 - After a stored outcome with `to`, the app opens `to`. When the outcome

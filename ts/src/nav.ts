@@ -17,8 +17,6 @@ export interface Nav {
 /** The problem code of a refusal that asks the user for input (spec 7.2). */
 export const NEEDS_INPUT = "needs_input";
 
-/** How many `needs_input` outcomes in a row a client follows (spec 7.2). */
-export const NEEDS_INPUT_LIMIT = 8;
 
 /**
  * Returns the path a refused outcome asks for input at (spec 7.2): the

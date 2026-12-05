@@ -9,7 +9,6 @@ import {
   MAX_SUBJECTS,
   initialValue,
   needsInput,
-  NEEDS_INPUT_LIMIT,
   queryIntent,
   outcomeNav,
   PageSession,
@@ -71,7 +70,6 @@ export interface ScreenHost {
    * user action (spec 7.2). Returns whether the client may follow one more.
    * Absent: it always may.
    */
-  asked?(reset: boolean): boolean;
 }
 
 /** The state of one form on a page (spec 6.5). What the user typed is kept per input block in {@link PageContext.typed}. */
@@ -237,7 +235,6 @@ export class PageContext {
     if (!confirmed && this.askConfirm(action, () => this.performMany(action, true))) return;
     const ids = applicableSubjects(r, action, this.chosen).slice(0, MAX_SUBJECTS);
     if (!ids.length) return;
-    this.host.asked?.(true);
     void this.send(action, { subjects: ids });
   }
 
@@ -308,7 +305,6 @@ export class PageContext {
       this.performForm(action, subj);
       return;
     }
-    this.host.asked?.(true);
     if (action.kind === "open" || action.kind === "dismiss") {
       const to = action.to ? r.fill(action, subj, target ?? "") : undefined;
       if (to === null) return;
@@ -414,7 +410,6 @@ export class PageContext {
     if (!r || !inputs || !r.markupActions(form).includes(action)) return;
     const st = this.formState(form);
     if (st.busy) return;
-    this.host.asked?.(true);
     if (st.timer) clearTimeout(st.timer);
     st.timer = undefined;
     const find = (id: string): Element | null => el?.querySelector(`[data-hy-input="${CSS.escape(id)}"]`) ?? null;
@@ -537,14 +532,9 @@ export class PageContext {
     const warnings = problemList(out.warnings);
     if (out.outcome !== "stored") {
       const ask = needsInput(out);
-      if (ask !== null && current && (this.host.asked?.(false) ?? true)) {
+      if (ask !== null && current) {
         // The server asks for more: its page opens as a task; the refusal is no error (spec 7.2).
         this.host.navigate({ to: ask, intent: "task" }, this.key);
-        return out;
-      }
-      if (ask !== null && current) {
-        // After too many questions in a row the client stops and shows the problem (spec 7.2).
-        this.fail(refused[0]?.detail || "The server keeps asking for input.");
         return out;
       }
       if (form !== undefined && current) this.keepForm(form, refused);

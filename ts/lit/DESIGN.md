@@ -96,8 +96,7 @@ app.server = "/halyard";
   show above the page. Warnings show the same way, dimmed.
 - **Asking for input (spec 7.2).** A refusal with exactly one problem of
   code `needs_input` and a valid `to` opens `to` as a task, only while the
-  submit's screen is current, and shows no error. After 8 in a row without
-  another user action the client shows the problem instead. A field action
+  submit's screen is current, and shows no error. A field action
   or bulk action sends no values; the server asks when it needs some.
 - A status badge shows the stream state: live, connecting, reconnecting,
   static or gone.

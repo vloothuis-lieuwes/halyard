@@ -97,8 +97,7 @@ Everything else on a screen is a block. That split has these costs:
 - A drag twin submits without values; the server answers `needs_input`.
 - With markup scope, `{id}` is the form id and `{props.x}` reads form props.
 - Security: decorations MUST NOT hide an input; a server MUST NOT ask for
-  secrets in an input; a client counts `needs_input` hops per client;
-  drafts are bound to the user and expire.
+  secrets in an input; drafts are bound to the user and expire.
 - One form per page (`Page.form`) was rejected: a filter bar between other
   content needs form markup.
 
@@ -124,7 +123,7 @@ Everything else on a screen is a block. That split has these costs:
 |---|---|
 | A page plants input blocks that look like a login prompt. | No change: a page could already show any text. Clients draw no password type; the input types are unchanged. |
 | Values of one form leak into another submit. | A form action sends values of its own form only (4). |
-| `needs_input` loops: the server asks forever. | Each `needs_input` opens one task screen; the user can always leave (10.1). A client SHOULD stop following `needs_input` after 8 in a row without user input. |
+| `needs_input` loops: the server asks forever. | Each `needs_input` opens one task screen; the user can always leave (10.1). Each one follows a submit the user made, so there is no loop without the user. |
 | `needs_input` from a late outcome moves a user who moved on. | `needs_input` is navigation: 10.1 client rules apply (only when the submit's screen is still current). |
 | Forged `needs_input` `to`. | Same path rules as `to` (10.1). |
 | A query form puts secrets in URLs. | Unchanged rule: a server MUST NOT use a query form for values that must not be logged (15). |

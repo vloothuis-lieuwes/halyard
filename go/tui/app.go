@@ -166,9 +166,6 @@ type model struct {
 	// gAt is when the user last pressed g, to open a nav entry by its key
 	// next (spec 10.4).
 	gAt time.Time
-	// asks counts the needs_input refusals followed since the last key
-	// press (spec 7.2).
-	asks int
 
 	status  string
 	isError bool
@@ -458,7 +455,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		m.asks = 0
 		// A menu may ask about the open form, so it comes first.
 		if m.menu != nil {
 			done, cmd := m.menu.update(m, msg)

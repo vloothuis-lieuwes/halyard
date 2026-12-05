@@ -10,10 +10,6 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
-// maxAsks is how many needs_input refusals in a row the app follows
-// without a key press in between (spec 7.2).
-const maxAsks = 8
-
 // syncFields builds the fields of the page's input blocks (spec 6.5) from
 // the page as sent. A field the user changed is kept across frames, as is
 // every field while a box of this page is open, so what the user typed is
@@ -215,15 +211,10 @@ func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) 
 	if !ok {
 		return nil, false
 	}
-	if m.asks >= maxAsks {
-		m.setError("Refused: " + Line(clip(problemText(cleanProblems(msg.out.Refused)[0]), 512)))
-		return nil, true
-	}
 	m.setInfo("")
 	if rg == nil && msg.pv != m.top() {
 		return nil, true
 	}
-	m.asks++
 	m.open(to, false)
 	return nil, true
 }

@@ -2,7 +2,6 @@ import {
   HalyardClient,
   navKeys,
   MANY_CAP,
-  NEEDS_INPUT_LIMIT,
   PageSession,
   ProblemError,
   regionNavigate,
@@ -174,8 +173,6 @@ export class HalyardAppElement extends LitElement {
   private readonly reported = new Set<string>();
   /** Forms with unsaved edits. */
   private readonly dirtyForms = new Set<string>();
-  /** needs_input outcomes followed in a row (spec 7.2). */
-  private asks = 0;
   private progress = false;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: { query: string; at: number } | null = null;
@@ -197,15 +194,6 @@ export class HalyardAppElement extends LitElement {
       else this.dirtyForms.delete(id);
     },
     stored: () => this.reloadStaticRegions(),
-    asked: (reset: boolean) => {
-      // needs_input hops in a row, per client, with no other user action in between (spec 7.2).
-      if (reset) this.asks = 0;
-      else if (this.asks < NEEDS_INPUT_LIMIT) {
-        this.asks++;
-        return true;
-      } else return false;
-      return true;
-    },
   };
   private readonly host: ScreenHost = this.withFiles({
     ...this.services,

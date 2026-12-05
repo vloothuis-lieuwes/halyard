@@ -1069,9 +1069,8 @@ current. It ignores `dismiss` and `until`. `to` follows the path rules of
 `detail` as a refusal. The page at `to` holds a form; its outcome decides
 what follows. A server that needs state across the two steps, such as the
 subjects of a bulk submit (6.8), keeps it bound to the user, with an
-expiry, and names it in `to`. A client SHOULD stop following
-`needs_input` after 8 in a row, counted per client, with no other user
-action in between, and then shows the problem.
+expiry, and names it in `to`. Each question follows a submit the user
+made, so a server cannot make the client loop.
 
 The outcome's `frame` MUST include the effect of the write: a server builds
 it from a read that sees its own write, not from a lagging replica. A

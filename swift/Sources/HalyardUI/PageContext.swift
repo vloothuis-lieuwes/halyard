@@ -78,8 +78,6 @@ public final class PageContext {
     var relationLabels: [ID: String] = [:]
     /// Markdown inputs that show their preview.
     var preview: Set<ID> = []
-    /// `needs_input` refusals followed in a row (spec 7.2), counted for the whole client.
-    static var needsInputRun = 0
     var targets: TargetRequest?
     var error: String?
     var highlighted: ID?
@@ -439,16 +437,10 @@ public final class PageContext {
             do {
                 let out = try await session.submit(action, perf)
                 if let to = needsInput(out) {
-                    // The server asks for more: open its page as a task, at most 8 times in a row (spec 7.2).
-                    Self.needsInputRun += 1
-                    if Self.needsInputRun > 8 {
-                        self.error = out.refused?.first?.detail ?? "The server keeps asking for input."
-                    } else if session.gone == nil {
-                        hooks.navigate(Nav(to: to, intent: "task"), false)
-                    }
+                    // The server asks for more: open its page as a task (spec 7.2).
+                    if session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
                     return
                 }
-                Self.needsInputRun = 0
                 if out.outcome == "stored" {
                     for id in clear { typed[id] = nil }
                     if typed.isEmpty { hooks.dirty(false) }
