@@ -133,12 +133,12 @@ export class Resolver {
   /**
    * The paths a client may fetch early (spec 10.3), from the offered actions
    * of the page and the shell's nav entries, each with its highest level. Only the first 16 actions that can count are
-   * read, which bounds the result by the page size.
+   * read, and no path or `to` over MAX_PATH bytes, which bounds the result.
    */
   prefetchPaths(shell?: Shell | null): Record<string, PrefetchLevel> {
     const out = new Map<string, PrefetchLevel>();
     const add = (path: string | null, level: unknown): void => {
-      if (path === null || !validPath(path)) return;
+      if (path === null || encoder.encode(path).length > MAX_PATH || !validPath(path)) return;
       if (level === "visible" || (level === "intent" && !out.has(path))) out.set(path, level);
     };
     const marked = this.actions.filter(
@@ -147,15 +147,16 @@ export class Resolver {
         a.kind === "open" &&
         !!a.to &&
         !a.form?.length &&
+        a.to.length <= MAX_PATH &&
         ["page", "markup", "block", "field"].includes(a.scope.level),
     );
     for (const a of marked.slice(0, 16)) {
       const { level, target } = a.scope;
-      if (level === "page") add(this.fill(a, this.page.subject ?? ""), a.prefetch);
+      if (level === "page") add(this.fillPath(a.to!, this.page.subject ?? "", "", MAX_PATH), a.prefetch);
       else if (level === "markup") {
-        for (const [id, m] of this.markup) if (this.matchMarkup(target, m)) add(this.fill(a, id), a.prefetch);
+        for (const [id, m] of this.markup) if (this.matchMarkup(target, m)) add(this.fillPath(a.to!, id, "", MAX_PATH), a.prefetch);
       } else if (level === "block" || level === "field") {
-        for (const [id, b] of this.blocks) if (this.matchBlock(target, b)) add(this.fill(a, id), a.prefetch);
+        for (const [id, b] of this.blocks) if (this.matchBlock(target, b)) add(this.fillPath(a.to!, id, "", MAX_PATH), a.prefetch);
       }
     }
     for (const n of shell?.nav ?? []) add(n.path, n.prefetch);
@@ -255,8 +256,10 @@ export class Resolver {
     return this.fillPath(a.until ?? "", subject, target);
   }
 
-  private fillPath(tmpl: string, subject: string, target: string): string | null {
+  private fillPath(tmpl: string, subject: string, target: string, max = Infinity): string | null {
     let ok = true;
+    // Gives up once the values alone pass max, so a long value is not copied again and again.
+    let used = 0;
     const out = tmpl.replace(PLACEHOLDER, (_m, name: string) => {
       let v = "";
       if (name === "id") v = subject;
@@ -264,7 +267,9 @@ export class Resolver {
       else if (name === "target") v = target;
       else if (name.length > 6 && name.startsWith("props.")) v = this.subjectProp(subject, name.slice(6));
       if (v === "" || v === "." || v === "..") ok = false;
-      return escape(v);
+      used += v.length;
+      if (used > max) ok = false;
+      return used > max ? "" : escape(v);
     });
     return ok ? out : null;
   }

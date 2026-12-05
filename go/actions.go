@@ -292,7 +292,13 @@ func (r *Resolver) FillUntil(a *Action, subject, target string) (string, bool) {
 }
 
 func (r *Resolver) fill(tmpl, subject, target string) (string, bool) {
-	ok := true
+	return r.fillMax(tmpl, subject, target, 0)
+}
+
+// fillMax is fill that gives up once the values alone pass max bytes, so
+// one long value is not copied again and again. 0 means no limit.
+func (r *Resolver) fillMax(tmpl, subject, target string, max int) (string, bool) {
+	ok, used := true, 0
 	out := placeholder.ReplaceAllStringFunc(tmpl, func(m string) string {
 		name := m[1 : len(m)-1]
 		var v string
@@ -305,6 +311,10 @@ func (r *Resolver) fill(tmpl, subject, target string) (string, bool) {
 			v = target
 		case len(name) > 6 && name[:6] == "props.":
 			v = r.subjectProp(subject, name[6:])
+		}
+		if used += len(v); max > 0 && used > max {
+			ok = false
+			return ""
 		}
 		if v == "" || v == "." || v == ".." {
 			ok = false

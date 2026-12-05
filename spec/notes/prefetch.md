@@ -128,7 +128,8 @@ Opening a held page:
 When that fetch answers 401, 403, 404 or 410, the client removes the held
 page. On any other failure it marks the page as not up to date, offers no
 actions and offers a retry. Such a page may stay on screen with no time
-limit, until a fetch answers, the credentials change or the user leaves. The
+limit, until a fetch answers, the client sees a change of credentials (when a
+request or an opening reads the token) or the user leaves. The
 30 seconds limit only how long a page waits to be opened.
 
 ### Changes since the review

@@ -1429,8 +1429,9 @@ targets the action with a selector (6.2).
 
 Only the first 16 actions of the page, in page order, that have a level,
 kind `open`, no form and a scope level other than `gesture` count. The rest
-are ignored, so the work and the number of paths grow only with the size of
-the page. Levels that a client does not know are not counted either. `nav`
+are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
+nor does a `nav` path over that. So there are at most 16 paths of at most
+2048 bytes for each block or markup entry. Levels that a client does not know are not counted either. `nav`
 entries do not use up this number.
 
 **Request.** A prefetch is a page request with `prefetch=intent` or

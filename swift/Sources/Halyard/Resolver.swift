@@ -113,11 +113,11 @@ public struct Resolver: Sendable {
     public func prefetchPaths(_ shell: Shell? = nil) -> [String: PrefetchLevel] {
         var out: [String: PrefetchLevel] = [:]
         func add(_ path: String, _ level: PrefetchLevel?) {
-            guard let level, level.rank > (out[path]?.rank ?? 0), validPath(path) else { return }
+            guard let level, level.rank > (out[path]?.rank ?? 0), path.utf8.count <= maxPath, validPath(path) else { return }
             out[path] = level
         }
         let marked = actions.lazy.filter { a in
-            (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty
+            (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && (a.form ?? []).isEmpty && !(a.to ?? "").isEmpty && (a.to ?? "").utf8.count <= maxPath
                 && ["page", "markup", "block", "field"].contains(a.scope.level)
         }
         for a in marked.prefix(16) {
@@ -128,7 +128,7 @@ public struct Resolver: Sendable {
             default: []
             }
             for s in subjects {
-                if let path = fill(a, subject: s) { add(path, a.prefetch) }
+                if let path = fillPath(a.to ?? "", s, "", max: maxPath) { add(path, a.prefetch) }
             }
         }
         for item in shell?.nav ?? [] { add(item.path, item.prefetch) }
@@ -211,8 +211,10 @@ public struct Resolver: Sendable {
         fillPath(a.until ?? "", subject, target)
     }
 
-    private func fillPath(_ template: String, _ subject: ID, _ target: ID) -> String? {
+    private func fillPath(_ template: String, _ subject: ID, _ target: ID, max: Int = .max) -> String? {
         var out = ""
+        // Gives up once the values alone pass max, so a long value is not copied again and again.
+        var used = 0
         var rest = template[...]
         while let open = rest.unicodeScalars.firstIndex(of: "{") {
             let after = rest.unicodeScalars.index(after: open)
@@ -233,6 +235,8 @@ public struct Resolver: Sendable {
                 value = name.count > 6 && name.hasPrefix("props.") ? subjectProp(subject, String(name.dropFirst(6))) : ""
             }
             if value.isEmpty || value == "." || value == ".." { return nil }
+            used += value.utf8.count
+            if used > max { return nil }
             out += escape(value)
             rest = rest[rest.unicodeScalars.index(after: close)...]
         }

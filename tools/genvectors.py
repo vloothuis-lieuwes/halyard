@@ -1746,6 +1746,11 @@ def prefetch_vectors():
                  {"label": "Flag", "path": "/flag", "prefetch": True},
                  {"label": "Bad", "path": "//x", "prefetch": "visible"},
                  {"label": "Same", "path": "/item/A", "prefetch": "visible"}]),
+        c("a template or path over 2048 bytes never counts", lv("/ok"),
+          [op("t", "/" + "t" * 2048, "page"), op("v", "/v/{subject}/{subject}", "page"),
+           op("ok", "/ok", "page")],
+          shell=[{"label": "Long", "path": "/" + "n" * 2048, "prefetch": "intent"}],
+          subject="x" * 2000),
         c("only the first 16 actions that can count are read", dict(lv(*["/a/%d" % i for i in range(16)]), **{"/nav": "intent"}),
           many, shell=[{"label": "Nav", "path": "/nav", "prefetch": "intent"}]),
     ]})

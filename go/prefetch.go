@@ -40,11 +40,11 @@ func (l PrefetchLevel) rank() int {
 // PrefetchPaths returns the paths a client may fetch early (spec 10.3), from
 // the offered actions of the page and from the shell's nav entries, each
 // with its highest level. Only the first 16 actions that can count are
-// read, which bounds the result by the page size. shell may be nil.
+// read, and no path or `to` over MaxPath bytes, which bounds the result. shell may be nil.
 func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 	out := map[string]PrefetchLevel{}
 	add := func(l PrefetchLevel, path string, ok bool) {
-		if ok && ValidPath(path) && l.rank() > out[path].rank() {
+		if ok && len(path) <= MaxPath && ValidPath(path) && l.rank() > out[path].rank() {
 			out[path] = l
 		}
 	}
@@ -54,7 +54,7 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			break
 		}
 		a := &r.p.Actions[i]
-		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" {
+		if a.Prefetch.rank() == 0 || a.Kind != KindOpen || len(a.Form) > 0 || a.To == "" || len(a.To) > MaxPath {
 			continue
 		}
 		switch a.Scope.Level {
@@ -64,7 +64,7 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			continue
 		}
 		fill := func(id string) {
-			path, ok := r.Fill(a, id, "")
+			path, ok := r.fillMax(a.To, id, "", MaxPath)
 			add(a.Prefetch, path, ok)
 		}
 		switch a.Scope.Level {

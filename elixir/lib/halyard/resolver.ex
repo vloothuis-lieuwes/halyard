@@ -169,7 +169,8 @@ defmodule Halyard.Resolver do
     from_actions =
       for %Action{prefetch: level} = a <- marked,
           subject <- prefetch_subjects(r, a),
-          {:ok, path} <- [fill(r, a, subject, "")] do
+          {:ok, path} <- [fill_path(r, a.to, subject, "", Halyard.Query.max_path())],
+          byte_size(path) <= Halyard.Query.max_path() do
         {path, level}
       end
 
@@ -180,7 +181,7 @@ defmodule Halyard.Resolver do
       end
 
     Enum.reduce(from_actions ++ from_nav, %{}, fn {path, level}, acc ->
-      if Halyard.Nav.valid_path?(path),
+      if byte_size(path) <= Halyard.Query.max_path() and Halyard.Nav.valid_path?(path),
         do: Map.update(acc, path, level, &if(level == "visible", do: level, else: &1)),
         else: acc
     end)
@@ -323,17 +324,23 @@ defmodule Halyard.Resolver do
   def fill_until(%__MODULE__{} = r, %Action{until: until}, subject, target),
     do: fill_path(r, until, subject, target)
 
-  defp fill_path(r, tmpl, subject, target) do
+  # Gives up once the values alone pass `max` bytes, so a long value is not
+  # copied again and again.
+  defp fill_path(r, tmpl, subject, target, max \\ :infinity) do
     parts = Regex.split(~r/\{[^{}]*\}/, tmpl, include_captures: true)
 
-    {out, ok} =
-      Enum.map_reduce(parts, true, fn part, ok ->
+    {out, {ok, _used}} =
+      Enum.map_reduce(parts, {true, 0}, fn part, {ok, used} ->
         if String.starts_with?(part, "{") and String.ends_with?(part, "}") and
              byte_size(part) >= 2 do
           v = placeholder(r, binary_part(part, 1, byte_size(part) - 2), subject, target)
-          {escape(v), ok and v not in ["", ".", ".."]}
+          used = used + byte_size(v)
+
+          if max != :infinity and used > max,
+            do: {"", {false, used}},
+            else: {escape(v), {ok and v not in ["", ".", ".."], used}}
         else
-          {part, ok}
+          {part, {ok, used}}
         end
       end)
 
