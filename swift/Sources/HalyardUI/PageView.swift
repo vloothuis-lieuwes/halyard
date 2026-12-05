@@ -46,8 +46,6 @@ public struct PageView: View {
                 }
             } else if let page = session.page {
                 PageContent(page: page)
-                    // A held page ignores input (spec 10.3).
-                    .allowsHitTesting(session.held == nil)
             } else if session.streamError != nil {
                 ContentUnavailableView {
                     Label("Cannot load the page", systemImage: "wifi.exclamationmark")

@@ -56,6 +56,8 @@ struct ScreenHooks {
     /// Set when this screen prefetches rows that are on screen: it sends the
     /// request for one such path, unless the screen's budget is spent.
     var visible: ((String) -> Void)?
+    /// False once the screen's budget for rows on screen is spent.
+    var visibleLeft: () -> Bool = { true }
 }
 
 /// What the views of one page share: the session, the resolver, the registry
@@ -83,7 +85,21 @@ public final class PageContext {
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
-    @ObservationIgnored private var visibleCache: (position: String, paths: [String: PrefetchLevel])?
+    /// The paths of the shown page that may be prefetched: with the shell's
+    /// nav, and from the page's actions alone.
+    @ObservationIgnored private var allowed:
+        (position: String, pending: Int, shell: Shell?, all: [String: PrefetchLevel], page: [String: PrefetchLevel])?
+
+    private func allowedPaths(_ r: Resolver) -> (all: [String: PrefetchLevel], page: [String: PrefetchLevel]) {
+        let shell = hooks.shell()
+        let pending = session.pending.count
+        if let a = allowed, a.position == r.page.position, a.pending == pending, a.shell == shell {
+            return (a.all, a.page)
+        }
+        let all = r.prefetchPaths(shell), page = r.prefetchPaths()
+        allowed = (r.page.position, pending, shell, all, page)
+        return (all, page)
+    }
     #if os(iOS)
     /// The block rows that report whether they are on screen.
     @ObservationIgnored let rows = RowTracker()
@@ -153,7 +169,7 @@ public final class PageContext {
         guard action.kind == "open", !isQueryForm(action), let r = offering,
             !(action.region.map(hooks.hasRegion) ?? false),
             let path = r.fill(action, subject: subject), path != session.path,
-            r.prefetchPaths(hooks.shell())[path] != nil
+            allowedPaths(r).all[path] != nil
         else { return nil }
         return path
     }
@@ -161,13 +177,10 @@ public final class PageContext {
     /// The path of the primary action of block row id, when it may be
     /// prefetched because the row is on screen (spec 10.3).
     func visiblePath(_ id: ID) -> String? {
-        guard region == nil, let page = session.confirmed, let primary = primaryOpen(blockActions(id)),
+        guard region == nil, let r = offering, let primary = primaryOpen(blockActions(id)),
             let path = prefetchPath(primary, subject: id)
         else { return nil }
-        if visibleCache?.position != page.position {
-            visibleCache = (page.position, offering?.prefetchPaths() ?? [:])
-        }
-        return visibleCache?.paths[path] == .visible ? path : nil
+        return allowedPaths(r).page[path] == .visible ? path : nil
     }
 
     /// Block-level bulk actions (spec 6.8).

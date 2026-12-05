@@ -171,4 +171,17 @@ struct PrefetchTests {
             #expect((s.gone != nil) == (status != 401))
         }
     }
+
+    @Test func newCredentialsDropAHeldPage() async throws {
+        final class Token: @unchecked Sendable { var value = "a" }
+        let token = Token()
+        let client = try HalyardClient(base: URL(string: "https://example.test")!, token: { token.value })
+        #expect(await client.accessChanged() == false)
+        let s = PageSession(client: client, path: "/a")
+        #expect(s.hold(try held()))
+        token.value = "b"
+        #expect(await client.accessChanged())
+        await settle()
+        #expect(s.held == nil && s.page == nil)
+    }
 }

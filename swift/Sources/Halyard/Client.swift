@@ -106,12 +106,14 @@ private final class AccessListeners: @unchecked Sendable {
     }
 
     /// Records the token of a request and reports a change from the one before.
-    func sending(_ token: String?) {
+    @discardableResult
+    func sending(_ token: String?) -> Bool {
         let differs = lock.withLock {
             defer { sent = .some(token) }
             return sent.map { $0 != token } ?? false
         }
         if differs { changed() }
+        return differs
     }
 }
 
@@ -131,6 +133,12 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
     @discardableResult
     public func onAccessChange(_ fn: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
         access.add(fn)
+    }
+
+    /// Reads the token now, without sending a request. True when it differs
+    /// from the one seen before; the listeners are then told.
+    public func accessChanged() async -> Bool {
+        access.sending(await token?())
     }
 
     /// - Parameters:

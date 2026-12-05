@@ -259,6 +259,11 @@ public final class Navigator {
         prefetched[index] = b
     }
 
+    /// Whether the screen at index may still prefetch rows that are on screen.
+    func hasVisibleBudget(at index: Int) -> Bool {
+        (prefetched[index]?.spent ?? 0) < PrefetchBudget.visible
+    }
+
     func setDirty(_ on: Bool, at index: Int) {
         if on { dirty.insert(index) } else { dirty.remove(index) }
     }
@@ -309,6 +314,7 @@ struct Host {
             if prefetcher?.prefetch(path) == true, let screen { navigator.prefetchedByIntent(path, at: screen) }
         }
         if visiblePrefetch, let prefetcher, let screen {
+            h.visibleLeft = { navigator.hasVisibleBudget(at: screen) }
             h.visible = { path in
                 navigator.prefetchVisible(path, at: screen) { prefetcher.prefetch(path, level: .visible) }
             }

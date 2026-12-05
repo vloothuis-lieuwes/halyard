@@ -79,6 +79,8 @@ public final class PageSession {
     private let options: OptimisticOptions
     private let backoff: @Sendable (Int) -> Duration
     private let holdTimeout: Duration
+    /// Stops listening for a change of credentials. Set once a page was held.
+    @ObservationIgnored private nonisolated(unsafe) var forgetAccess: (@Sendable () -> Void)?
     /// The client's submit queue (spec 7.3), shared by its pages.
     public let submits: SubmitQueue
     /// The tick no later than the confirmed page's data (spec 7.3, rule 10).
@@ -126,6 +128,8 @@ public final class PageSession {
         for listener in listeners.values { listener(self) }
     }
 
+    deinit { forgetAccess?() }
+
     /// Shows a page fetched early until the session's first fetch answers
     /// (spec 10.3). The session never sends its position and takes no submit
     /// on it. False when the session already has a page or is gone, or p is
@@ -135,9 +139,23 @@ public final class PageSession {
         guard confirmed == nil, gone == nil, validate(p) == nil else { return false }
         held = p
         stale = false
+        if forgetAccess == nil {
+            // A held page goes when the credentials change or a request answers 401.
+            forgetAccess = (client as? HalyardClient)?.onAccessChange { [weak self] in
+                Task { @MainActor in self?.dropHeld() }
+            }
+        }
         changed()
         return true
     }
+
+    private func dropHeld() {
+        guard held != nil else { return }
+        held = nil
+        stale = false
+        changed()
+    }
+
 
     /// Gets the page. While a held page shows, the fetch has a time limit and
     /// a failure changes what shows.

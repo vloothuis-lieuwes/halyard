@@ -206,6 +206,7 @@ struct VisibleScan: ViewModifier {
             var last: [ID: CGRect] = [:]
             var since = ContinuousClock.now
             while (try? await Task.sleep(for: .milliseconds(100))) != nil {
+                if !context.hooks.visibleLeft() { continue }
                 var shown: [ID: CGRect] = [:]
                 var moving = false
                 for row in context.rows.views.allObjects {

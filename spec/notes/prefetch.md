@@ -155,6 +155,8 @@ The note was written before action kinds, query forms and regions landed.
 - At most 2 intent requests and 1 visible request are in flight, and 8 pages
   are held. After 429 or 503 the wait is `Retry-After` (default 30 s, at most
   5 minutes).
+- The app's token must stay the same until the credentials change. A client
+  that signs a new token for each request gets no prefetch.
 - A touch shorter than 100 ms sends no prefetch; the screen fetches at once.
 - A screen replaced in place (10.1) keeps its budget of visible paths.
 - Custom lenses that do not draw rows with `BlockRow` get neither press

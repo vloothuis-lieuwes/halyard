@@ -3,6 +3,12 @@ import Foundation
 /// What a `Prefetcher` needs from a client. `HalyardClient` fits.
 public protocol PrefetchClient: Sendable {
     func prefetch(_ path: String, level: PrefetchLevel) async throws -> Page
+    /// True when the credentials differ from those seen before.
+    func accessChanged() async -> Bool
+}
+
+extension PrefetchClient {
+    public func accessChanged() async -> Bool { false }
 }
 
 /// Fetches pages before the user chooses them and holds them in memory (spec
@@ -91,10 +97,11 @@ public final class Prefetcher {
             do { result = .success(try await client.prefetch(path, level: level)) } catch { result = .failure(error) }
             self?.finish(path, id, level, result)
         }
-        // A request that hangs does not keep a screen that opened its path waiting.
+        // Nothing is kept longer than that, and a request that hangs does not
+        // keep a screen that opened its path waiting.
         entry.expiry = Task { [weak self] in
             guard (try? await Task.sleep(for: Self.holdFor)) != nil, let self,
-                pages[path]?.id == id, pages[path]?.page == nil
+                pages[path]?.id == id
             else { return }
             remove(path)
         }
@@ -141,6 +148,12 @@ public final class Prefetcher {
     /// Nil when there is none, or it fails or is dropped. Give the page to
     /// `PageSession.hold`, then fetch as usual.
     public func claim(_ path: String) async -> Page? {
+        guard pages[path] != nil else { return nil }
+        // The user may have changed since the last request.
+        if await client.accessChanged() {
+            drop()
+            return nil
+        }
         guard let e = pages[path] else { return nil }
         if e.sent.duration(to: now()) >= Self.holdFor {
             remove(path)

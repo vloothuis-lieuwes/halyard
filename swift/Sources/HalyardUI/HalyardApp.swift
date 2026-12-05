@@ -40,7 +40,9 @@ public struct HalyardApp: View {
 
     /// - Parameters:
     ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
-    ///   - token: Sent as a bearer token when it returns a value.
+    ///   - token: Sent as a bearer token when it returns a value. Return the
+    ///     same string until the credentials change: a new one drops pages
+    ///     fetched early (spec 10.3).
     ///   - settings: When set, the sidebar offers a settings button that calls it.
     ///   - start: The first screen instead of the shell's home, such as a restored path.
     ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
