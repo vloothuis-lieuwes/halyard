@@ -1256,7 +1256,7 @@ The shell is what a client loads first. `nav` entries are in display order;
 `group` is a heading. The shell MAY carry `regions`, the regions of
 screens whose page declares none (10.2). A `nav` entry MAY carry
 `prefetch`, `intent` or `visible`, to let the client fetch its `path` early
-(10.3).
+(10.3), and a `key` (10.4).
 
 ### 10.1 Navigation
 
@@ -1605,6 +1605,35 @@ A client never sends the held page's `position`, in a stream request or a
 submit, and applies no frame to it. When the fetch answers 401, 403, 404 or
 410, the client removes the held page. On any other failure it marks the
 page as not up to date, offers no actions and offers a retry.
+
+### 10.4 Navigation keys
+
+```json
+{"label": "Search", "path": "/search", "key": "s"}
+```
+
+A `nav` entry's `key` names the entry for the keyboard. It is one
+character from `a-z` or `0-9`. Like an action's `key` (6.1), it is a hint:
+the server does not rely on it.
+
+The usable keys of a shell are the valid keys, each taken from the first
+entry that carries it. A client ignores a key that is not valid and a key
+that an earlier entry already carries.
+
+The client chooses the gesture that suits its platform. A web client and
+a terminal client SHOULD open an entry when the user presses `g` and then
+the entry's key, within about two seconds, outside a text input. Browsers
+and window managers already take modifier keys and digits. A desktop
+client MAY offer the entries in a menu with its own shortcuts instead. A
+client opens the entry as it opens the entry when it is chosen from the
+shell's navigation.
+
+A client that lists keyboard shortcuts lists these keys with the entry
+labels. A client that draws a page with a query form (6.5.1) SHOULD focus
+the form's first text input when the user presses `/` outside a text input.
+
+Single-character shortcuts get in the way of speech input and of some
+assistive technology. A client SHOULD let the user turn them off.
 
 ## 11. HTTP binding
 

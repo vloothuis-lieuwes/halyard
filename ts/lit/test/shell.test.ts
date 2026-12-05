@@ -6,7 +6,7 @@ import type { HalyardAppElement } from "../src/app.js";
 import type { HyRelationElement } from "../src/controls.js";
 import { Renderers, type FileTransport } from "../src/index.js";
 
-const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other" }] };
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other", key: "t" }] };
 
 const panes = {
   halyardManifest: 1,
@@ -541,6 +541,30 @@ describe("<halyard-app> shell", () => {
     const d = [...app.querySelectorAll("dialog")].find((x) => x.querySelector("h2")?.textContent === "Keyboard shortcuts");
     expect(d?.hasAttribute("open")).toBe(true);
     expect(d?.textContent).toContain("Open");
+  });
+
+  it("opens a shell entry with g and its key, and focuses the query with /", async () => {
+    await mount((a) => (a.routing = "memory"));
+    const press = (key: string): boolean => document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("?");
+    await settle(app);
+    const d = [...app.querySelectorAll("dialog")].find((x) => x.querySelector("h2")?.textContent === "Keyboard shortcuts")!;
+    expect(d.textContent).toContain("g t");
+    expect(d.textContent).toContain("Search on this page");
+    d.dispatchEvent(new Event("cancel"));
+    await settle(app);
+    expect(press("/")).toBe(false);
+    expect(document.activeElement).toBe(app.querySelector(".hy-filters input"));
+    (document.activeElement as HTMLElement).blur();
+    press("g");
+    press("x");
+    press("t");
+    await settle(app);
+    expect(titles(app)).not.toEqual(["Other"]);
+    press("g");
+    press("t");
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
   });
 
   it("draws a page of a newer major version as its outline", async () => {

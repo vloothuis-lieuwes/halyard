@@ -998,6 +998,10 @@
                   "intent",
                   "visible"
                 ]
+              },
+              "key": {
+                "type": "string",
+                "description": "A navigation key (10.4): one character from a-z or 0-9. A client ignores any other value."
               }
             }
           }

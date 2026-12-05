@@ -59,7 +59,7 @@ func (m *model) render() string {
 	pv := m.top()
 	switch {
 	case m.help:
-		body = helpText
+		body = strings.Replace(helpText, "\n\nAny key", m.navKeysHelp()+"\n\nAny key", 1)
 	case pv == nil:
 		body = Styles.Dim.Render("Loading…")
 	default:
@@ -293,4 +293,23 @@ func (m *model) renderRegions(rs []*region, width, height int) string {
 		parts = append(parts, lipgloss.NewStyle().MaxWidth(width).Height(h).MaxHeight(h).Render(body))
 	}
 	return strings.Join(parts, "\n"+Styles.Dim.Render(strings.Repeat("─", width))+"\n")
+}
+
+// navKeysHelp lists the shell's navigation keys (spec 10.4).
+func (m *model) navKeysHelp() string {
+	if m.shell == nil {
+		return ""
+	}
+	keys := halyard.NavKeys(m.shell)
+	var b strings.Builder
+	for _, n := range m.shell.Nav {
+		if keys[n.Key] == n.Path && n.Key != "" {
+			fmt.Fprintf(&b, "\n  g %s          %s", n.Key, Line(n.Label))
+			delete(keys, n.Key)
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "\n\nGo to" + b.String()
 }

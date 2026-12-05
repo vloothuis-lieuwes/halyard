@@ -296,6 +296,8 @@ export interface NavItem {
   group?: string;
   /** The client may fetch `path` early (spec 10.3). Absent: no prefetch. */
   prefetch?: PrefetchLevel;
+  /** Names the entry for the keyboard (spec 10.4). */
+  key?: string;
 }
 
 /** Returns a deep copy of a JSON value. */

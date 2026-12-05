@@ -20,6 +20,7 @@ list or map equals an empty one.
 | `navigate` | `stack`, `nav` (`to`, `intent`, `dismiss`, `until`), `home` | The stack after the navigation (spec 10.1). |
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
 | `prefetch_paths` | `page`, optional `shell` | The paths that may be prefetched (spec 10.3): an object from path to its level, `intent` or `visible`. |
+| `nav_keys` | `shell` | The usable navigation keys (spec 10.4): an object from key to the entry's `path`. |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
 | `regions_of` | `page`, `shell` | The region entries the client uses for the page's screen (spec 10.2.1), in order, after it drops bad entries. An empty `path` is absent. Props are not decoded here. |

@@ -864,3 +864,20 @@ func TestOpenURLAsksAndRefuses(t *testing.T) {
 		t.Fatalf("opened %v", opened)
 	}
 }
+
+func TestNavKeys(t *testing.T) {
+	s := &server{pages: map[string]*halyard.Page{
+		"/p": page("/p", "Home", entry("a", "Alpha")),
+		"/s": page("/s", "Search", entry("b", "Beta")),
+	}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
+		{Label: "Home", Path: "/p"}, {Label: "Search", Path: "/s", Key: "s"}}}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.key("?")
+	h.until("g s")
+	h.key("esc")
+	h.key("g")
+	h.key("s")
+	h.until("Beta")
+}

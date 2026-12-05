@@ -1,0 +1,54 @@
+{
+  "name": "nav-keys",
+  "description": "The usable navigation keys of a shell (spec 10.4).",
+  "cases": [
+    {
+      "name": "valid keys map to their paths",
+      "op": "nav_keys",
+      "shell": {"halyard": "2.1", "title": "T", "nav": [
+        {"label": "Dashboard", "path": "/d", "key": "d"},
+        {"label": "Search", "path": "/s", "key": "s"},
+        {"label": "Two", "path": "/2", "key": "2"},
+        {"label": "None", "path": "/n"}
+      ]},
+      "expect": {"d": "/d", "s": "/s", "2": "/2"}
+    },
+    {
+      "name": "the first entry with a key wins",
+      "op": "nav_keys",
+      "shell": {"halyard": "2.1", "title": "T", "nav": [
+        {"label": "A", "path": "/a", "key": "a"},
+        {"label": "B", "path": "/b", "key": "a"}
+      ]},
+      "expect": {"a": "/a"}
+    },
+    {
+      "name": "invalid keys are ignored",
+      "op": "nav_keys",
+      "shell": {"halyard": "2.1", "title": "T", "nav": [
+        {"label": "Upper", "path": "/u", "key": "U"},
+        {"label": "Long", "path": "/l", "key": "ab"},
+        {"label": "Empty", "path": "/e", "key": ""},
+        {"label": "Slash", "path": "/x", "key": "/"},
+        {"label": "Accent", "path": "/y", "key": "é"},
+        {"label": "Later", "path": "/z", "key": "u"}
+      ]},
+      "expect": {"u": "/z"}
+    },
+    {
+      "name": "an invalid key does not take the key from a later entry",
+      "op": "nav_keys",
+      "shell": {"halyard": "2.1", "title": "T", "nav": [
+        {"label": "Bad", "path": "/bad", "key": "G"},
+        {"label": "Good", "path": "/good", "key": "g"}
+      ]},
+      "expect": {"g": "/good"}
+    },
+    {
+      "name": "no nav keys",
+      "op": "nav_keys",
+      "shell": {"halyard": "2.1", "title": "T", "nav": []},
+      "expect": {}
+    }
+  ]
+}

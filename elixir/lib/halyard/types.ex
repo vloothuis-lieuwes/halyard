@@ -525,14 +525,16 @@ defmodule Halyard.NavItem do
       label: {"label", :string, :always},
       path: {"path", :string, :always},
       group: {"group", :string, :omitempty},
-      prefetch: {"prefetch", :any, :omitempty}
+      prefetch: {"prefetch", :any, :omitempty},
+      key: {"key", :string, :omitempty}
     ]
 
   @type t :: %__MODULE__{
           label: String.t(),
           path: String.t(),
           group: String.t(),
-          prefetch: term()
+          prefetch: term(),
+          key: String.t()
         }
 end
 

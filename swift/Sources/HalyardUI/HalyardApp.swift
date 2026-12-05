@@ -159,6 +159,7 @@ private struct HalyardRoot: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
+            .background { NavKeyShortcuts(shell: shell, navigator: navigator) }
             .environment(\.halyardMoves, moves)
             .task {
                 // Report results while this view lives; stop when it goes away,
@@ -268,6 +269,28 @@ private struct HalyardRoot: View {
         } catch {
             failed = true
         }
+    }
+}
+
+/// Command-Shift and a navigation key opens that shell entry (spec 10.4).
+/// The buttons draw nothing; macOS and iPadOS list their shortcuts.
+struct NavKeyShortcuts: View {
+    let shell: Shell?
+    let navigator: Navigator
+
+    var body: some View {
+        let keys = navKeys(shell)
+        ZStack {
+            ForEach(shell?.nav ?? [], id: \.path) { item in
+                if let k = item.key, keys[k] == item.path, validPath(item.path), let c = k.first {
+                    Button(item.label) { navigator.reset(item.path) }
+                        .keyboardShortcut(KeyEquivalent(c), modifiers: [.command, .shift])
+                }
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 }
 
