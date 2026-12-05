@@ -214,3 +214,12 @@ to poster move and a title to display-type move. Drawing art on the client
 instead of loading images was chosen to keep the demo free of network
 images; real vocabularies that need photos would add an image type with
 its own threat model.
+
+Small motion on top of the zoom, in the example app only: a card shrinks
+while pressed, and the title and the line above it rise into place after the
+zoom. Both are off with reduced motion. A press runs the block's own open
+action, as a tap on the row does, so there is no new input or write path.
+
+Posters also carry the `parallax@1` decoration: the symbol shifts at most
+18 points while the page scrolls, and not at all with reduced motion. The
+decoration has no props, so the server can only turn it on or off.

@@ -15,6 +15,7 @@ struct HalyardExampleApp: App {
         // The showcase: posters and headlines move into large versions of themselves.
         r.block(Tasks.PosterV1.self) { PosterView(item: $0) }
         r.block(Tasks.HeadlineV1.self) { HeadlineView(item: $0) }
+        r.decoration(Tasks.ParallaxV1.self) { content, _ in content.environment(\.parallax, true) }
         return r
     }
 

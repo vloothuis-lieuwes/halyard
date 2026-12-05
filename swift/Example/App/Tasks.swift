@@ -142,6 +142,14 @@ public enum Tasks: Vocabulary {
                 }
               }
             }
+          },
+          "decorations": {
+            "parallax@1": {
+              "doc": "The picture shifts slightly while the page scrolls.",
+              "appliesTo": [
+                "poster@1"
+              ]
+            }
           }
         }
         """#)
@@ -267,6 +275,16 @@ public enum Tasks: Vocabulary {
             self.fields = values["fields"].list.map { Baseline.Field(Optional($0).object) }
             self.priority = PriorityValue(rawValue: values["priority"].string) ?? .normal
             self.status = StatusValue(rawValue: values["status"].string) ?? .todo
+        }
+    }
+
+    /// The props of decoration parallax@1. The picture shifts slightly while the page scrolls.
+    public struct ParallaxV1: DecorationProps, Equatable {
+        public static let typeName = "parallax@1"
+        public static var vocabulary: Manifest { Tasks.manifest }
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
         }
     }
 }

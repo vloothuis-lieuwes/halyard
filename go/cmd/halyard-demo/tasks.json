@@ -135,5 +135,14 @@
         }
       }
     }
+  },
+  "decorations": {
+    "parallax@1": {
+      "doc": "The picture shifts slightly while the page scrolls.",
+      "appliesTo": [
+        "poster@1"
+      ],
+      "props": {}
+    }
   }
 }

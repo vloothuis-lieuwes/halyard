@@ -73,6 +73,9 @@ func (x poster) block(caps manifest.Caps, size string) halyard.Block {
 	if caps.Has("poster@1") {
 		b.Type = "poster@1"
 		b.Props = halyard.Props{"subtitle": x.subtitle, "palette": x.palette, "symbol": x.symbol, "size": size}
+		if caps.Has("parallax@1") {
+			b.Decor = []halyard.Decoration{{Name: "parallax@1"}}
+		}
 		return b
 	}
 	b.Type = "entry@1"

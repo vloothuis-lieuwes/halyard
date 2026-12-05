@@ -14,14 +14,22 @@ func paletteColors(_ name: String) -> [Color] {
     }
 }
 
+extension EnvironmentValues {
+    /// Set by the parallax@1 decoration; pictures inside it read it.
+    @Entry var parallax = false
+}
+
 /// A picture drawn from a palette and an SF Symbol.
 struct PosterArt: View {
     let palette: String
     let symbol: String
     let iconSize: CGFloat
+    @Environment(\.parallax) private var parallax
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let colors = paletteColors(palette)
+        let moves = parallax && !reduceMotion
         ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             RadialGradient(colors: [.white.opacity(0.35), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
@@ -29,7 +37,54 @@ struct PosterArt: View {
                 .font(.system(size: iconSize, weight: .light))
                 .foregroundStyle(.white.opacity(0.9))
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                // Only the symbol moves, so no edge of the picture shows.
+                .visualEffect { symbol, proxy in
+                    let middle = proxy.frame(in: .scrollView).midY
+                    return symbol.offset(y: moves ? min(max((middle - 350) * -0.07, -18), 18) : 0)
+                }
         }
+    }
+}
+
+/// A card that shrinks a little under the finger, then opens its page.
+/// Without an open action it is the content alone.
+struct Pressable<P, Content: View>: View {
+    let item: BlockItem<P>
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if let open = item.actions.first(where: { $0.kind == "open" && !($0.to ?? "").isEmpty }) {
+            Button { item.perform(open) } label: { content.contentShape(Rectangle()) }
+                .buttonStyle(PressStyle())
+        } else {
+            content
+        }
+    }
+}
+
+private struct PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.4), value: configuration.isPressed)
+    }
+}
+
+/// Fades and rises into place after the zoom, later for a higher step.
+private struct SettleIn: ViewModifier {
+    let step: Int
+    @State private var settled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(settled || reduceMotion ? 1 : 0)
+            .offset(y: settled || reduceMotion ? 0 : 14)
+            .onAppear {
+                withAnimation(.spring(duration: 0.45).delay(0.25 + Double(step) * 0.09)) { settled = true }
+            }
     }
 }
 
@@ -41,16 +96,18 @@ struct PosterView: View {
         let p = item.props
         switch p.size {
         case .card:
-            VStack(alignment: .leading, spacing: 8) {
-                PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 44)
-                    .frame(height: 150)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                Text(verbatim: item.label).font(.headline)
-                if !p.subtitle.isEmpty {
-                    Text(verbatim: p.subtitle).font(.subheadline).foregroundStyle(.secondary)
+            Pressable(item: item) {
+                VStack(alignment: .leading, spacing: 8) {
+                    PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 44)
+                        .frame(height: 150)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    Text(verbatim: item.label).font(.headline)
+                    if !p.subtitle.isEmpty {
+                        Text(verbatim: p.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
         case .hero:
             ZStack(alignment: .bottomLeading) {
                 PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 120)
@@ -60,11 +117,13 @@ struct PosterView: View {
                         Text(verbatim: p.subtitle.uppercased())
                             .font(.caption.weight(.bold)).tracking(1.5)
                             .foregroundStyle(.white.opacity(0.8))
+                            .modifier(SettleIn(step: 0))
                     }
                     Text(verbatim: item.label)
                         .font(.system(size: 40, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .minimumScaleFactor(0.6)
+                        .modifier(SettleIn(step: 1))
                 }
                 .padding(20)
             }
@@ -84,19 +143,23 @@ struct HeadlineView: View {
         let colors = paletteColors(p.palette.rawValue)
         switch p.size {
         case .line:
-            VStack(alignment: .leading, spacing: 2) {
-                if !p.kicker.isEmpty {
-                    Text(verbatim: p.kicker.uppercased()).font(.caption2.weight(.bold)).tracking(1.2)
-                        .foregroundStyle(colors[0])
+            Pressable(item: item) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !p.kicker.isEmpty {
+                        Text(verbatim: p.kicker.uppercased()).font(.caption2.weight(.bold)).tracking(1.2)
+                            .foregroundStyle(colors[0])
+                    }
+                    Text(verbatim: item.label).font(.title3.weight(.semibold))
                 }
-                Text(verbatim: item.label).font(.title3.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
             }
-            .padding(.vertical, 2)
         case .display:
             VStack(alignment: .leading, spacing: 10) {
                 if !p.kicker.isEmpty {
                     Text(verbatim: p.kicker.uppercased()).font(.footnote.weight(.heavy)).tracking(3)
                         .foregroundStyle(colors[0])
+                        .modifier(SettleIn(step: 0))
                 }
                 // The hue drifts slowly and never flashes; it stands still with reduced motion.
                 TimelineView(.animation(paused: reduceMotion)) { context in
@@ -109,6 +172,7 @@ struct HeadlineView: View {
                         .hueRotation(.degrees(reduceMotion ? 0 : sin(t / 2.5) * 45))
                         .minimumScaleFactor(0.5)
                 }
+                .modifier(SettleIn(step: 1))
             }
             .padding(.vertical, 12)
         }
