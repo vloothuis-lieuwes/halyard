@@ -628,6 +628,32 @@ describe("submits in order", () => {
     expect(fieldValue(s.page)).toBe("low");
   });
 
+  it("keeps the tokens of the page a form opened on after a stream frame (issue 33)", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = await session(c);
+    const read = s.read()!;
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [blockA({ status: "s1", priority: "p2" }, "medium")] } });
+    await s.submit(s.page!.actions![1]!, { subject: "A", field: "priority", values: { value: "low" }, read });
+    expect(c.submits[0]?.preconditions).toEqual({ priority: "p1" });
+  });
+
+  it("takes its own write's token over a form's read point", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const answers = held(c);
+    const s = await session(c);
+    const read = s.read()!;
+    const a = prio(s, "medium");
+    const b = s.submit(s.page!.actions![1]!, { subject: "A", field: "priority", values: { value: "low" }, read });
+    answers[0]!.resolve({ outcome: "stored", frame: { position: "p2", base: "p1", patch: { blocks: [blockA({ status: "s1", priority: "p2" }, "medium")] } } });
+    await a;
+    await until(() => c.submits.length === 2);
+    expect(c.submits[1]?.preconditions).toEqual({ priority: "p2" });
+    answers[1]!.resolve({ outcome: "stored", frame: { position: "p3", base: "p2", patch: {} } });
+    await b;
+  });
+
   it("takes the token of its own earlier write, not the one it saw (fault 2)", async () => {
     const c = new FakeClient();
     c.pages = [board()];

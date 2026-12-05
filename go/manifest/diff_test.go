@@ -9,7 +9,7 @@ func diffDoc(structs, props, reserved string) string {
 	return `{"halyardManifest": 1, "vocabulary": "d",
 	  "structs": {"s": {"members": {` + structs + `}}},
 	  "blocks": {"b@1": {"doc": "x", "props": {` + props + `}, "reserved": [` + reserved + `]}},
-	  "lenses": {"l@1": {"blocks": ["b@1"]}}}`
+	  "lenses": {"l@1": {"blocks": ["d.b@1"]}}}`
 }
 
 const (
@@ -25,26 +25,26 @@ func TestDiff(t *testing.T) {
 	}{
 		{"same", diffDoc("", optA, ""), diffDoc("", optA, ""), ""},
 		{"doc only", diffDoc("", optA, ""), strings.Replace(diffDoc("", optA, ""), `"doc": "x"`, `"doc": "y"`, 1), ""},
-		{"add optional", diffDoc("", "", ""), diffDoc("", optA, ""), "ok block b@1 a: optional member added"},
-		{"add core", diffDoc("", "", ""), diffDoc("", coreA, ""), "breaking block b@1 a: core member added"},
-		{"remove core", diffDoc("", coreA, ""), diffDoc("", "", ""), "breaking block b@1 a: core member removed"},
-		{"remove optional", diffDoc("", optA, ""), diffDoc("", "", ""), "breaking block b@1 a: optional member removed without reserving its name"},
-		{"remove and reserve", diffDoc("", optA, ""), diffDoc("", "", `"a"`), "ok block b@1 a: optional member removed and reserved"},
-		{"reuse reserved", diffDoc("", "", `"a"`), diffDoc("", optA, ""), "breaking block b@1 a: reserved name reused\nbreaking block b@1 a: reserved name removed"},
-		{"core to optional", diffDoc("", coreA, ""), diffDoc("", optA, ""), "ok block b@1 a: core member became optional"},
-		{"optional to core", diffDoc("", optA, ""), diffDoc("", coreA, ""), "breaking block b@1 a: optional member became core"},
-		{"default", diffDoc("", optA, ""), diffDoc("", `"a": {"type": "string", "default": "x"}`, ""), "breaking block b@1 a: default changed"},
-		{"type", diffDoc("", optA, ""), diffDoc("", `"a": {"type": "integer", "default": 0}`, ""), "breaking block b@1 a: type changed"},
-		{"list element", diffDoc("", `"a": {"type": "list<string>", "default": []}`, ""), diffDoc("", `"a": {"type": "list<integer>", "default": []}`, ""), "breaking block b@1 a: list element type changed"},
-		{"enum add optional", diffDoc("", `"a": {"type": "enum", "values": ["x"], "default": "x"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "default": "x"}`, ""), "ok block b@1 a: enum value y added"},
-		{"enum remove optional", diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "default": "x"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x"], "default": "x"}`, ""), "ok block b@1 a: enum value y removed"},
-		{"enum add core", diffDoc("", `"a": {"type": "enum", "values": ["x"], "role": "core"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "role": "core"}`, ""), "breaking block b@1 a: enum value y added"},
-		{"enum remove core", diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "role": "core"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x"], "role": "core"}`, ""), "breaking block b@1 a: enum value y removed"},
+		{"add optional", diffDoc("", "", ""), diffDoc("", optA, ""), "ok block d.b@1 a: optional member added"},
+		{"add core", diffDoc("", "", ""), diffDoc("", coreA, ""), "breaking block d.b@1 a: core member added"},
+		{"remove core", diffDoc("", coreA, ""), diffDoc("", "", ""), "breaking block d.b@1 a: core member removed"},
+		{"remove optional", diffDoc("", optA, ""), diffDoc("", "", ""), "breaking block d.b@1 a: optional member removed without reserving its name"},
+		{"remove and reserve", diffDoc("", optA, ""), diffDoc("", "", `"a"`), "ok block d.b@1 a: optional member removed and reserved"},
+		{"reuse reserved", diffDoc("", "", `"a"`), diffDoc("", optA, ""), "breaking block d.b@1 a: reserved name reused\nbreaking block d.b@1 a: reserved name removed"},
+		{"core to optional", diffDoc("", coreA, ""), diffDoc("", optA, ""), "ok block d.b@1 a: core member became optional"},
+		{"optional to core", diffDoc("", optA, ""), diffDoc("", coreA, ""), "breaking block d.b@1 a: optional member became core"},
+		{"default", diffDoc("", optA, ""), diffDoc("", `"a": {"type": "string", "default": "x"}`, ""), "breaking block d.b@1 a: default changed"},
+		{"type", diffDoc("", optA, ""), diffDoc("", `"a": {"type": "integer", "default": 0}`, ""), "breaking block d.b@1 a: type changed"},
+		{"list element", diffDoc("", `"a": {"type": "list<string>", "default": []}`, ""), diffDoc("", `"a": {"type": "list<integer>", "default": []}`, ""), "breaking block d.b@1 a: list element type changed"},
+		{"enum add optional", diffDoc("", `"a": {"type": "enum", "values": ["x"], "default": "x"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "default": "x"}`, ""), "ok block d.b@1 a: enum value y added"},
+		{"enum remove optional", diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "default": "x"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x"], "default": "x"}`, ""), "ok block d.b@1 a: enum value y removed"},
+		{"enum add core", diffDoc("", `"a": {"type": "enum", "values": ["x"], "role": "core"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "role": "core"}`, ""), "breaking block d.b@1 a: enum value y added"},
+		{"enum remove core", diffDoc("", `"a": {"type": "enum", "values": ["x", "y"], "role": "core"}`, ""), diffDoc("", `"a": {"type": "enum", "values": ["x"], "role": "core"}`, ""), "breaking block d.b@1 a: enum value y removed"},
 		{"struct member", diffDoc(optA, "", ""), diffDoc(coreA, "", ""), "breaking struct s a: optional member became core"},
-		{"lens lists", diffDoc("", "", ""), strings.Replace(diffDoc("", "", ""), `"blocks": ["b@1"]`, `"blocks": []`, 1), "ok lens l@1: lens types changed"},
-		{"remove type", diffDoc("", "", ""), strings.Replace(diffDoc("", "", ""), `"lenses": {"l@1": {"blocks": ["b@1"]}}`, `"lenses": {}`, 1), "breaking lens l@1: type removed"},
-		{"add type", strings.Replace(diffDoc("", "", ""), `"lenses": {"l@1": {"blocks": ["b@1"]}}`, `"lenses": {}`, 1), diffDoc("", "", ""), "ok lens l@1: type added"},
-		{"vocabulary", diffDoc("", "", ""), strings.Replace(diffDoc("", "", ""), `"vocabulary": "d"`, `"vocabulary": "e"`, 1), "breaking manifest: vocabulary name changed"},
+		{"lens lists", diffDoc("", "", ""), strings.Replace(diffDoc("", "", ""), `"blocks": ["d.b@1"]`, `"blocks": []`, 1), "ok lens d.l@1: lens types changed"},
+		{"remove type", diffDoc("", "", ""), strings.Replace(diffDoc("", "", ""), `"lenses": {"l@1": {"blocks": ["d.b@1"]}}`, `"lenses": {}`, 1), "breaking lens d.l@1: type removed"},
+		{"add type", strings.Replace(diffDoc("", "", ""), `"lenses": {"l@1": {"blocks": ["d.b@1"]}}`, `"lenses": {}`, 1), diffDoc("", "", ""), "ok lens d.l@1: type added"},
+		{"vocabulary", diffDoc("", "", ""), strings.Replace(strings.Replace(diffDoc("", "", ""), `"vocabulary": "d"`, `"vocabulary": "e"`, 1), `"d.b@1"`, `"e.b@1"`, 1), "breaking manifest: vocabulary name changed\nok lens e.l@1: lens types changed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,9 +83,9 @@ func TestDiffActions(t *testing.T) {
 		return `{"halyardManifest": 1, "vocabulary": "d", "actions": {` + actions + `}}`
 	}
 	cases := []struct{ name, old, new, want string }{
-		{"add kind", doc(""), doc(`"x@1": {}`), "ok action x@1: type added"},
-		{"remove kind", doc(`"x@1": {}, "x@2": {}`), doc(`"x@2": {}`), "breaking action x@1: type removed"},
-		{"add core prop", doc(`"x@1": {}`), doc(`"x@1": {"props": {"a": {"type": "string", "role": "core"}}}`), "breaking action x@1 a: core member added"},
+		{"add kind", doc(""), doc(`"x@1": {}`), "ok action d.x@1: type added"},
+		{"remove kind", doc(`"x@1": {}, "x@2": {}`), doc(`"x@2": {}`), "breaking action d.x@1: type removed"},
+		{"add core prop", doc(`"x@1": {}`), doc(`"x@1": {"props": {"a": {"type": "string", "role": "core"}}}`), "breaking action d.x@1 a: core member added"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -106,25 +106,25 @@ func TestDiffDecorations(t *testing.T) {
 		old, new string
 		want     string
 	}{
-		{"add decoration", decorDoc(""), decorDoc(`"x@1": {}`), "ok decoration x@1: type added"},
-		{"add version", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {}, "x@2": {}`), "ok decoration x@2: type added"},
-		{"remove version", decorDoc(`"x@1": {}, "x@2": {}`), decorDoc(`"x@2": {}`), "breaking decoration x@1: type removed"},
-		{"widen list", decorDoc(`"x@1": {"appliesTo": ["b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["b@1", "markup"]}`),
-			"ok decoration x@1: appliesTo widened: markup added"},
-		{"widen to category", decorDoc(`"x@1": {"appliesTo": ["b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["block"]}`),
-			"ok decoration x@1: appliesTo widened: block added"},
+		{"add decoration", decorDoc(""), decorDoc(`"x@1": {}`), "ok decoration d.x@1: type added"},
+		{"add version", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {}, "x@2": {}`), "ok decoration d.x@2: type added"},
+		{"remove version", decorDoc(`"x@1": {}, "x@2": {}`), decorDoc(`"x@2": {}`), "breaking decoration d.x@1: type removed"},
+		{"widen list", decorDoc(`"x@1": {"appliesTo": ["d.b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["d.b@1", "markup"]}`),
+			"ok decoration d.x@1: appliesTo widened: markup added"},
+		{"widen to category", decorDoc(`"x@1": {"appliesTo": ["d.b@1"]}`), decorDoc(`"x@1": {"appliesTo": ["block"]}`),
+			"ok decoration d.x@1: appliesTo widened: block added"},
 		{"widen to all", decorDoc(`"x@1": {"appliesTo": ["block"]}`), decorDoc(`"x@1": {}`),
-			"ok decoration x@1: appliesTo widened to every block and markup"},
+			"ok decoration d.x@1: appliesTo widened to every block and markup"},
 		{"narrow list", decorDoc(`"x@1": {"appliesTo": ["block", "markup"]}`), decorDoc(`"x@1": {"appliesTo": ["markup"]}`),
-			"breaking decoration x@1: appliesTo narrowed: block removed"},
-		{"narrow category to type", decorDoc(`"x@1": {"appliesTo": ["markup"]}`), decorDoc(`"x@1": {"appliesTo": ["m@1"]}`),
-			"breaking decoration x@1: appliesTo narrowed: markup removed"},
+			"breaking decoration d.x@1: appliesTo narrowed: block removed"},
+		{"narrow category to type", decorDoc(`"x@1": {"appliesTo": ["markup"]}`), decorDoc(`"x@1": {"appliesTo": ["d.m@1"]}`),
+			"breaking decoration d.x@1: appliesTo narrowed: markup removed"},
 		{"narrow from all", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {"appliesTo": ["block", "markup"]}`),
-			"breaking decoration x@1: appliesTo narrowed from every block and markup"},
-		{"baseline type covered by category", decorDoc(`"x@1": {"appliesTo": ["section@1"]}`), decorDoc(`"x@1": {"appliesTo": ["markup"]}`),
-			"ok decoration x@1: appliesTo widened: markup added"},
+			"breaking decoration d.x@1: appliesTo narrowed from every block and markup"},
+		{"baseline type covered by category", decorDoc(`"x@1": {"appliesTo": ["halyard.section@1"]}`), decorDoc(`"x@1": {"appliesTo": ["markup"]}`),
+			"ok decoration d.x@1: appliesTo widened: markup added"},
 		{"props follow member rules", decorDoc(`"x@1": {}`), decorDoc(`"x@1": {"props": {"a": {"type": "string", "role": "core"}}}`),
-			"breaking decoration x@1 a: core member added"},
+			"breaking decoration d.x@1 a: core member added"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestDiffDecorations(t *testing.T) {
 
 func TestDiffFallback(t *testing.T) {
 	old := MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {"a@2": {}}}`))
-	cur := MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {"a@2": {"fallback": [{"to": "entry@1"}]}}}`))
+	cur := MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d", "blocks": {"a@2": {"fallback": [{"to": "halyard.entry@1"}]}}}`))
 	fs := Diff(old, cur)
 	if len(fs) != 1 || fs[0].Breaking || fs[0].Rule != "fallback changed" {
 		t.Fatalf("%v", fs)

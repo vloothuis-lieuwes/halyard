@@ -10,10 +10,10 @@ import (
 func preconditionPage() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/b", Position: "1", Subject: "board",
 		Blocks: []halyard.Block{
-			{ID: "t1", Type: "entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
-			{ID: "t2", Type: "entry@1"},
+			{ID: "t1", Type: "halyard.entry@1", V: map[string]string{"status": "s1", "priority": "p1", "a/b": "x1"}},
+			{ID: "t2", Type: "halyard.entry@1"},
 		},
-		Markup: []halyard.Markup{{ID: "lane", Kind: "section@1", Start: "t1", End: "t2"}},
+		Markup: []halyard.Markup{{ID: "lane", Kind: "halyard.section@1", Start: "t1", End: "t2"}},
 	}
 }
 
@@ -91,5 +91,25 @@ func TestRequirePreconditions(t *testing.T) {
 	bad.Blocks = append(bad.Blocks, bad.Blocks[0])
 	if got := RequirePreconditions(bad, a, &halyard.Submit{Subject: "t1"}); len(got) != 1 || got[0].Code != halyard.CodeInvalid {
 		t.Fatalf("invalid page: %+v", got)
+	}
+}
+
+func TestBulkPreconditions(t *testing.T) {
+	p := preconditionPage()
+	p.Blocks = append(p.Blocks, halyard.Block{ID: "t3", Type: "halyard.entry@1", V: map[string]string{"status": "s3"}})
+	p.Markup[0].End = "t3"
+	s := &halyard.Submit{Action: "close", Subjects: []string{"t3", "t1"}, SubjectPreconditions: map[string]map[string]string{
+		"t1": {"status": "old"},
+		"t3": {"status": "s3"},
+	}}
+	want := []halyard.Problem{stale("t1", "/fields/status", "Changed by someone else.")}
+	if got := CheckPreconditions(p, s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CheckPreconditions = %v, want %v", got, want)
+	}
+	a := &halyard.Action{ID: "close", Kind: halyard.KindSubmit, Touches: []string{"status"}}
+	s.SubjectPreconditions = map[string]map[string]string{"t1": {"status": "s1"}}
+	want = []halyard.Problem{missing("t3", "/fields/status")}
+	if got := RequirePreconditions(p, a, s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("RequirePreconditions = %v, want %v", got, want)
 	}
 }

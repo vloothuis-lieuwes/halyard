@@ -4,13 +4,20 @@ defmodule Halyard.Core21Test do
   import Plug.Test
   import Plug.Conn
 
-  alias Halyard.{Action, Block, Class, Input, Outcome, Page, Scope, Server, Shell, Submit}
+  alias Halyard.{Action, Block, Class, Input, Outcome, Page, Region, Scope, Server, Shell, Submit}
 
   defmodule Provider do
     @behaviour Halyard.Provider
 
     @impl true
-    def shell(_conn), do: {:ok, %Shell{halyard: "2.1", title: "T", side: "/_side"}}
+    def shell(_conn),
+      do:
+        {:ok,
+         %Shell{
+           halyard: "2.1",
+           title: "T",
+           regions: [%Region{id: "nav", type: "ui.sidebar@1", path: "/_side"}]
+         }}
 
     @impl true
     def page(_conn, path, _caps), do: {:ok, %{Halyard.Core21Test.list() | path: path}}
@@ -38,8 +45,8 @@ defmodule Halyard.Core21Test do
       path: "/list",
       title: "List",
       position: "1",
-      side: "/s/x/_side",
-      blocks: [%Block{id: "A", type: "entry@1", class: "c"}],
+      regions: [%Region{id: "info", type: "ui.flyout@1", path: "/s/x/_side"}],
+      blocks: [%Block{id: "A", type: "halyard.entry@1", class: "c"}],
       classes: %{"c" => %Class{actions: ["close", "attach"]}},
       actions: [
         %Action{id: "close", label: "Close", scope: block, kind: "submit", many: true},
@@ -61,20 +68,23 @@ defmodule Halyard.Core21Test do
     JSON.decode!(conn.resp_body)
   end
 
-  test "the shell carries side only with side@1" do
-    refute Map.has_key?(get("/shell") |> decode(), "side")
-    assert get("/shell?caps=side@1") |> decode() |> Map.get("side") == "/_side"
+  test "the shell carries only the region types in the caps" do
+    refute Map.has_key?(get("/shell") |> decode(), "regions")
+
+    assert [%{"id" => "nav", "type" => "ui.sidebar@1", "path" => "/_side"}] =
+             get("/shell?caps=ui.sidebar@1") |> decode() |> Map.get("regions")
+
     assert get("/shell?caps=Bad!").status == 400
   end
 
   test "pages leave out what the caps do not allow" do
     p = get("/page?path=/list") |> decode()
-    refute Map.has_key?(p, "side")
+    assert p["regions"] == []
     assert [%{"id" => "close"} = a] = p["actions"]
     refute Map.has_key?(a, "many")
 
-    p = get("/page?path=/list&caps=side@1,many@1,upload@1") |> decode()
-    assert p["side"] == "/s/x/_side"
+    p = get("/page?path=/list&caps=ui.flyout@1,many@1,upload@1") |> decode()
+    assert [%{"id" => "info", "path" => "/s/x/_side"}] = p["regions"]
     assert Enum.map(p["actions"], & &1["id"]) == ["close", "attach"]
 
     p = get("/page?path=/list&caps=many@1") |> decode()
@@ -88,7 +98,7 @@ defmodule Halyard.Core21Test do
       |> Halyard.Plug.call(Halyard.Plug.init(provider: Provider))
       |> decode()
 
-    refute Map.has_key?(out["frame"]["page"], "side")
+    assert out["frame"]["page"]["regions"] == []
   end
 
   defp submit_for(subject) do
@@ -120,13 +130,41 @@ defmodule Halyard.Core21Test do
              Server.check(list(), %Submit{action: "attach", subjects: ["A"]})
   end
 
-  test "check_page reports a bad side, a bad many and a bad relation source" do
+  test "a page with no regions keeps an empty list apart from an absent one" do
+    assert Page.to_map(%{list() | regions: []})["regions"] == []
+    refute Map.has_key?(Page.to_map(%{list() | regions: nil}), "regions")
+    assert {:ok, %Page{regions: nil}} = Page.from_map(%{"path" => "/x"})
+    assert {:ok, %Page{regions: []}} = Page.from_map(%{"path" => "/x", "regions" => []})
+  end
+
+  test "check_page reports bad regions and a region outside kind open" do
+    p = %{
+      list()
+      | regions: [%Region{id: "Bad", type: "", path: "//x"}],
+        actions: [
+          %Action{
+            id: "o",
+            label: "O",
+            scope: %Scope{level: "page"},
+            kind: "submit",
+            region: "info"
+          }
+        ]
+    }
+
+    got = Enum.join(Server.check_page(Halyard.Catalog.baseline(), %Halyard.Caps{}, p), "\n")
+    assert got =~ "an id breaks the grammar"
+    assert got =~ "an entry has no type"
+    assert got =~ "a path breaks the path rules"
+    assert got =~ ~s(member "region" does not belong to kind "submit")
+  end
+
+  test "check_page reports a bad many and a bad relation source" do
     scope = %Scope{level: "page"}
 
     p = %{
       list()
-      | side: "//x",
-        actions: [
+      | actions: [
           %Action{id: "x", label: "X", scope: scope, kind: "submit", many: true},
           %Action{
             id: "r",
@@ -139,7 +177,6 @@ defmodule Halyard.Core21Test do
     }
 
     got = Enum.join(Server.check_page(Halyard.Catalog.baseline(), %Halyard.Caps{}, p), "\n")
-    assert got =~ "side breaks"
     assert got =~ "not a block-level submit"
     assert got =~ "query key q"
   end

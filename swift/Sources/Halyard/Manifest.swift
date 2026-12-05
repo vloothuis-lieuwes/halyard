@@ -1,6 +1,6 @@
 /// The kinds of type a manifest declares, in catalog order.
 public enum Kind: String, Codable, Sendable, CaseIterable {
-    case block, markup, link, lens, decoration, action
+    case block, markup, link, lens, decoration, action, region
 }
 
 /// One member of a type or struct (spec/manifest.md 2.4).
@@ -19,7 +19,7 @@ public struct StructDef: Codable, Equatable, Sendable {
     public var reserved: [String]?
 }
 
-/// A block type, markup kind, link kind, lens, decoration or action kind (spec/manifest.md 2.2).
+/// A block type, markup kind, link kind, lens, decoration, action kind or region type (spec/manifest.md 2.2).
 public struct TypeDef: Codable, Equatable, Sendable {
     public var doc: String?
     public var props: [String: Member]?
@@ -35,6 +35,8 @@ public struct TypeDef: Codable, Equatable, Sendable {
 public struct Manifest: Codable, Equatable, Sendable {
     public var halyardManifest: Int
     public var vocabulary: String
+    /// The other vocabularies this one refers to (spec/manifest.md 2.7).
+    public var requires: [String]?
     public var doc: String?
     public var structs: [String: StructDef]?
     public var blocks: [String: TypeDef]?
@@ -43,6 +45,7 @@ public struct Manifest: Codable, Equatable, Sendable {
     public var lenses: [String: TypeDef]?
     public var decorations: [String: TypeDef]?
     public var actions: [String: TypeDef]?
+    public var regions: [String: TypeDef]?
 
     public func types(_ kind: Kind) -> [String: TypeDef] {
         switch kind {
@@ -52,13 +55,23 @@ public struct Manifest: Codable, Equatable, Sendable {
         case .lens: lenses ?? [:]
         case .decoration: decorations ?? [:]
         case .action: actions ?? [:]
+        case .region: regions ?? [:]
         }
     }
 
-    /// Every type name in catalog order: kinds in order, names sorted.
+    /// The full type name of a key: `vocabulary.key`.
+    public func fullName(_ key: String) -> String { "\(vocabulary).\(key)" }
+
+    /// The key of a full type name of this manifest, or nil.
+    public func key(_ name: String) -> String? {
+        guard let t = TypeName(name), t.vocabulary == vocabulary else { return nil }
+        return "\(t.name)@\(t.major)"
+    }
+
+    /// Every full type name in catalog order: kinds in order, names sorted.
     public var typeRefs: [TypeRef] {
         Kind.allCases.flatMap { kind in
-            types(kind).keys.sorted(by: byCodePoint).map { TypeRef(kind: kind, name: $0) }
+            types(kind).keys.sorted(by: byCodePoint).map { TypeRef(kind: kind, name: fullName($0)) }
         }
     }
 }
@@ -98,6 +111,8 @@ private func splitType(_ t: String) -> (list: Bool, base: String) {
 }
 
 private struct PropsDecoder {
+    /// Manifests by vocabulary, for qualified struct names.
+    var others: [String: Manifest] = [:]
     var problems: [DecodeProblem] = []
     var depth = 0
 
@@ -120,7 +135,7 @@ private struct PropsDecoder {
                 valid = false
             } else if let fallback = member.default, scalars.contains(splitType(member.type).base) || splitType(member.type).list {
                 // A struct member must have no default (2.4); following one could recurse without end.
-                var quiet = PropsDecoder(depth: depth)
+                var quiet = PropsDecoder(others: others, depth: depth)
                 out[name] = quiet.value(m, member, fallback, "")
             }
         }
@@ -150,11 +165,15 @@ private struct PropsDecoder {
         case ("enum", _): return bad(path, "type")
         default: break
         }
-        let baseline = base.hasPrefix("halyard.")
-        let owner = baseline ? Baseline.manifest : m
-        let name = baseline ? String(base.dropFirst(8)) : base
+        var owner: Manifest? = m
+        var name = base
+        if let dot = base.firstIndex(of: ".") {
+            let vocab = String(base[..<dot])
+            name = String(base[base.index(after: dot)...])
+            owner = vocab == m.vocabulary ? m : vocab == Baseline.manifest.vocabulary ? Baseline.manifest : others[vocab]
+        }
         // A manifest from a server may nest a struct in itself.
-        guard let def = owner.structs?[name], let object = v.objectValue, depth < Limits.depth else {
+        guard let owner, let def = owner.structs?[name], let object = v.objectValue, depth < Limits.depth else {
             return bad(path, "type")
         }
         depth += 1
@@ -170,10 +189,14 @@ private struct PropsDecoder {
 }
 
 /// Decodes props against the type of kind named name in manifest m
-/// (spec/manifest.md 4). Nil when m has no such type.
-public func decodeProps(_ m: Manifest, _ kind: Kind, _ name: String, _ props: JSONValue?) -> DecodeResult? {
-    guard let t = m.types(kind)[TypeName.canonical(name)] else { return nil }
+/// (spec/manifest.md 4). name is a full type name or a key of m. others
+/// resolve structs of other vocabularies. Nil when m has no such type.
+public func decodeProps(_ m: Manifest, _ kind: Kind, _ name: String, _ props: JSONValue?, others: [Manifest] = [])
+    -> DecodeResult?
+{
+    guard let t = m.types(kind)[m.key(name) ?? name] else { return nil }
     var decoder = PropsDecoder()
+    for o in others { decoder.others[o.vocabulary] = o }
     let (value, ok) = decoder.members(m, t.props ?? [:], props?.objectValue ?? [:], "")
     return DecodeResult(value: value, problems: decoder.problems, ok: ok)
 }
@@ -191,13 +214,14 @@ public struct Catalog: Sendable {
 
     /// The catalog of the baseline and extra manifests.
     public init(_ extra: [Manifest] = []) throws {
-        let all = [Baseline.manifest] + extra.filter { $0.vocabulary != Baseline.manifest.vocabulary }
+        let all = [Baseline.manifest]
+            + extra.filter { $0.vocabulary != Baseline.manifest.vocabulary }.sorted { byCodePoint($0.vocabulary, $1.vocabulary) }
         var vocabularies: Set<String> = []
         var owner: [String: (kind: Kind, manifest: Manifest, type: TypeDef)] = [:]
         for m in all {
             if !vocabularies.insert(m.vocabulary).inserted { throw CatalogError(duplicate: m.vocabulary) }
             for ref in m.typeRefs {
-                guard let t = m.types(ref.kind)[ref.name] else { continue }
+                guard let key = m.key(ref.name), let t = m.types(ref.kind)[key] else { continue }
                 if owner.updateValue((ref.kind, m, t), forKey: ref.name) != nil {
                     throw CatalogError(duplicate: ref.name)
                 }
@@ -210,7 +234,7 @@ public struct Catalog: Sendable {
     private init(baselineOnly m: Manifest) {
         manifests = [m]
         var owner: [String: (kind: Kind, manifest: Manifest, type: TypeDef)] = [:]
-        for ref in m.typeRefs { owner[ref.name] = m.types(ref.kind)[ref.name].map { (ref.kind, m, $0) } }
+        for ref in m.typeRefs { owner[ref.name] = m.key(ref.name).flatMap { m.types(ref.kind)[$0] }.map { (ref.kind, m, $0) } }
         self.owner = owner
     }
 
@@ -220,16 +244,16 @@ public struct Catalog: Sendable {
     /// Every type, in catalog order (spec 18.1).
     public var types: [TypeRef] { manifests.flatMap(\.typeRefs) }
 
-    public func kind(_ name: String) -> Kind? { owner[TypeName.canonical(name)]?.kind }
+    public func kind(_ name: String) -> Kind? { owner[name]?.kind }
 
     public func decode(_ kind: Kind, _ name: String, _ props: JSONValue?) -> DecodeResult? {
-        guard let o = owner[TypeName.canonical(name)], o.kind == kind else { return nil }
-        return decodeProps(o.manifest, kind, name, props)
+        guard let o = owner[name], o.kind == kind else { return nil }
+        return decodeProps(o.manifest, kind, name, props, others: manifests)
     }
 
     /// Reports whether a decoration applies to an item of kind and type (spec 20).
     public func decorationApplies(_ name: String, _ kind: Kind, _ type: String) -> Bool {
-        guard let o = owner[TypeName.canonical(name)], o.kind == .decoration, kind == .block || kind == .markup else {
+        guard let o = owner[name], o.kind == .decoration, kind == .block || kind == .markup else {
             return false
         }
         guard let targets = o.type.appliesTo else { return true }
@@ -238,18 +262,22 @@ public struct Catalog: Sendable {
 
     public var propTypes: PropTypes {
         { blockType in
-            guard let o = owner[TypeName.canonical(blockType)], o.kind == .block else { return nil }
+            guard let o = owner[blockType], o.kind == .block else { return nil }
             return (o.type.props ?? [:]).mapValues { member in
                 let t = splitType(member.type)
                 if scalars.contains(t.base) { return member.type }
-                let q = t.base.hasPrefix("halyard.") ? t.base : "\(o.manifest.vocabulary).\(t.base)"
+                let q = t.base.contains(".") ? t.base : "\(o.manifest.vocabulary).\(t.base)"
                 return t.list ? "list<\(q)>" : q
             }
         }
     }
 
-    /// The names to send as caps: every type that is not in the baseline.
+    /// The names to send as caps: every type that is not in the baseline,
+    /// of vocabularies whose `requires` the catalog has (spec 18.3).
     public var caps: [String] {
-        types.map(\.name).filter { owner[$0]?.manifest.vocabulary != Baseline.manifest.vocabulary }
+        let have = Set(manifests.map(\.vocabulary))
+        return manifests.filter { m in
+            m.vocabulary != Baseline.manifest.vocabulary && (m.requires ?? []).allSatisfy(have.contains)
+        }.flatMap(\.typeRefs).map(\.name)
     }
 }

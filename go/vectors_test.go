@@ -78,6 +78,7 @@ type vectorCase struct {
 	Path      string            `json:"path"`
 	Shell     *Shell            `json:"shell"`
 	Source    string            `json:"source"`
+	IDs       []string          `json:"ids"`
 	Text      string            `json:"text"`
 	Strict    bool              `json:"strict"`
 	ChunksB64 []string          `json:"chunks_b64"`
@@ -85,6 +86,15 @@ type vectorCase struct {
 	Small     scaleGen          `json:"small"`
 	Run       []string          `json:"run"`
 	Ratio     float64           `json:"ratio"`
+	Regions   []Region          `json:"regions"`
+	Stacks    RegionStacks      `json:"stacks"`
+	From      *string           `json:"from"`
+	Open      *Action           `json:"open"`
+	Rule      *string           `json:"rule"`
+	Before    []Region          `json:"before"`
+	After     []Region          `json:"after"`
+	Profiles  [][]string        `json:"profiles"`
+	Posted    []string          `json:"posted"`
 	Expect    json.RawMessage   `json:"expect"`
 }
 
@@ -249,6 +259,22 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = append([]Decorated{}, ds...)
 	case "format_caps":
 		got = manifest.FormatCaps(c.Names)
+	case "caps_hash":
+		got = manifest.CapsHash(c.Names)
+	case "caps_value":
+		if v, err := manifest.ParseCapsValue(c.Caps); err == nil {
+			if v.Token != "" {
+				got = map[string]any{"kind": "token", "token": v.Token}
+			} else {
+				got = map[string]any{"kind": "list", "names": v.List.Names()}
+			}
+		}
+	case "caps_snap":
+		var profiles []manifest.Caps
+		for _, p := range c.Profiles {
+			profiles = append(profiles, mustCaps(t, p))
+		}
+		got = manifest.SnapCaps(profiles, mustCaps(t, c.Posted))
 	case "sse":
 		got = decodeChunks(t, c.Chunks)
 	case "pair":
@@ -292,12 +318,31 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = NavFallbackAction(&a)
-	case "side_path":
-		if s := SidePath(c.Page, c.Shell); s != "" {
+	case "prefetch_paths":
+		r, err := NewResolver(c.Page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = r.PrefetchPaths(c.Shell)
+	case "regions_of":
+		got = RegionsOf(c.Page, c.Shell)
+	case "region_open":
+		from := ""
+		if c.From != nil {
+			from = *c.From
+		}
+		if s, ok := RegionOpen(c.Regions, c.Stacks, from, c.Open); ok {
 			got = s
 		}
-	case "side_navigate":
-		got = SideNavigate(c.Stack, c.Nav)
+	case "region_navigate":
+		rule := ""
+		if c.Rule != nil {
+			rule = *c.Rule
+		}
+		stack, closeTop := RegionNavigate(rule, c.Stack, c.Nav)
+		got = map[string]any{"stack": stack, "close": closeTop}
+	case "region_keep":
+		got = RegionKeep(c.Before, c.After, c.Stacks)
 	case "caps_fallback", "caps_fallback_shell":
 		caps, err := manifest.ParseCaps(c.Caps)
 		if err != nil {
@@ -314,6 +359,22 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "check":
 		t.Skip("run by package server")
+	case "select_key":
+		if key, ok := mustResolver(t, c.Page).SelectKey(c.ID); ok {
+			got = key
+		}
+	case "bulk_actions":
+		out := []map[string]any{}
+		for _, a := range mustResolver(t, c.Page).BulkActions(c.IDs) {
+			out = append(out, map[string]any{"action": a.Action.ID, "subjects": a.Subjects})
+		}
+		got = out
+	case "drop_zones":
+		out := []map[string]any{}
+		for _, z := range mustResolver(t, c.Page).DropZones(c.Action, c.IDs) {
+			out = append(out, map[string]any{"target": z.Target, "subjects": z.Subjects})
+		}
+		got = out
 	case "fallback":
 		caps, err := manifest.ParseCaps(c.Caps)
 		if err != nil {
@@ -481,4 +542,13 @@ func decodeChunks(t *testing.T, chunks []string) []*Frame {
 		}
 		out = append(out, f)
 	}
+}
+
+func mustCaps(t *testing.T, names []string) manifest.Caps {
+	t.Helper()
+	c, err := manifest.NewCaps(names...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

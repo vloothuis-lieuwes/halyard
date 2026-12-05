@@ -104,10 +104,10 @@
         }
       },
       "blocks": [
-        "card@1"
+        "demo.card@1"
       ],
       "markup": [
-        "lane@1"
+        "demo.lane@1"
       ]
     }
   },
@@ -130,7 +130,7 @@
       "doc": "An edge on lanes and blocks.",
       "appliesTo": [
         "block",
-        "lane@1"
+        "demo.lane@1"
       ],
       "props": {
         "width": {

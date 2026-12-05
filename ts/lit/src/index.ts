@@ -1,5 +1,5 @@
 export { Renderers, BlockItem, MarkupItem, LinkItem, LensItem } from "./renderers.js";
-export type { View, Decode, PerformOptions, Host, LensOptions, Layout, InputRenderer } from "./renderers.js";
+export type { Vocabulary, RenderersOptions, View, Decode, PerformOptions, Host, LensOptions, Layout, InputRenderer, RegionOptions, RegionPlacement } from "./renderers.js";
 export { t, describe, humanize, MAX_DEPTH, pathLink, actionMenu, notices, pageNotices, bulkBar, genericBlock, fieldLine, blockRow, unsupported } from "./views.js";
 export { readForm, today } from "./form.js";
 export { boundedFetch, checkBase, loopback, MAX_BODY, TooLarge } from "./fetch.js";

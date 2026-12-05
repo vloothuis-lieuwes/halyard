@@ -13,10 +13,12 @@ defmodule Halyard.Server do
   `check_preconditions/2` and `require_preconditions/3`, and compare them
   again in the data source's write.
 
-  A submit with `subjects` is a bulk submit (spec 6.8). It is refused with
-  `invalid` when it breaks the shape rules, and with `unknown_action`
-  naming the first subject the bulk action does not apply to. Authorize
-  each subject in the data source as well.
+  A submit with `subjects` is a bulk submit (spec 6.8). It is refused in
+  the order of spec 6.8: `invalid` when it breaks the shape rules, then
+  `unknown_action` when the action is not a bulk action, when `target` is
+  present on a bulk action that is not a drop or absent on a bulk drop, or
+  naming the first subject the action does not apply to. Authorize each
+  subject in the data source as well.
   """
   @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
   def check(%Page{} = p, %Submit{subjects: [_ | _]} = s) do
@@ -25,6 +27,9 @@ defmodule Halyard.Server do
       {:error, _} -> {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
     end
   end
+
+  def check(%Page{}, %Submit{subject_preconditions: sp}) when map_size(sp) > 0,
+    do: {:error, %Problem{code: "invalid", detail: "Subject preconditions go with subjects."}}
 
   def check(%Page{} = p, %Submit{} = s) do
     case Resolver.new(p) do
@@ -58,21 +63,29 @@ defmodule Halyard.Server do
   This is a first line of defence, not a lock. Another write can land
   between this check and the data source's write, so the data source
   should still compare the tokens and write in one atomic step.
+
+  For a bulk submit it compares `subject_preconditions` for each subject,
+  in the order of `subjects` (spec 6.8).
   """
   @spec check_preconditions(Page.t(), Submit.t()) :: :ok | {:error, [Problem.t()]}
-  def check_preconditions(%Page{}, %Submit{preconditions: pre}) when map_size(pre) == 0, do: :ok
+  def check_preconditions(%Page{} = p, %Submit{subjects: [_ | _] = ids} = s),
+    do: ids |> Enum.flat_map(&check_subject(p, &1, s.subject_preconditions[&1])) |> result()
 
-  def check_preconditions(%Page{} = p, %Submit{subject: subject, preconditions: pre}) do
+  def check_preconditions(%Page{} = p, %Submit{subject: subject, preconditions: pre}),
+    do: p |> check_subject(subject, pre) |> result()
+
+  defp check_subject(_p, _subject, pre) when pre == nil or map_size(pre) == 0, do: []
+
+  defp check_subject(p, subject, pre) do
     case Enum.find(p.blocks, &(&1.id == subject)) do
       nil ->
-        {:error,
-         [
-           %Problem{
-             code: "invalid",
-             subject: subject,
-             detail: "Preconditions need a block subject."
-           }
-         ]}
+        [
+          %Problem{
+            code: "invalid",
+            subject: subject,
+            detail: "Preconditions need a block subject."
+          }
+        ]
 
       %Block{v: v} ->
         pre
@@ -80,7 +93,6 @@ defmodule Halyard.Server do
         |> Enum.sort()
         |> Enum.reject(&(Map.fetch(v, &1) == {:ok, pre[&1]}))
         |> Enum.map(&field_problem("stale", subject, &1, "Changed by someone else."))
-        |> result()
     end
   end
 
@@ -91,16 +103,18 @@ defmodule Halyard.Server do
   `invalid` problem per missing field, in field order. Core 2 lets a client
   omit preconditions, so this is opt-in. It does not compare tokens; use
   `check_preconditions/2` for that.
+
+  For a bulk submit it checks `subject_preconditions` for each subject, in
+  the order of `subjects` (spec 6.8).
   """
   @spec require_preconditions(Page.t(), Action.t(), Submit.t()) :: :ok | {:error, [Problem.t()]}
   def require_preconditions(%Page{} = p, %Action{} = a, %Submit{} = s) do
     case Resolver.new(p) do
       {:ok, r} ->
-        (Resolver.preconditions(r, a, s.subject) || %{})
-        |> Map.keys()
-        |> Enum.sort()
-        |> Enum.reject(&Map.has_key?(s.preconditions, &1))
-        |> Enum.map(&field_problem("invalid", s.subject, &1, "Missing version for this field."))
+        case s.subjects do
+          [] -> require_subject(r, a, s.subject, s.preconditions)
+          ids -> Enum.flat_map(ids, &require_subject(r, a, &1, s.subject_preconditions[&1]))
+        end
         |> result()
 
       {:error, _} ->
@@ -108,37 +122,59 @@ defmodule Halyard.Server do
     end
   end
 
-  defp check_bulk(r, p, %Submit{subjects: ids} = s) do
+  defp require_subject(r, a, subject, pre) do
+    pre = pre || %{}
+
+    (Resolver.preconditions(r, a, subject) || %{})
+    |> Map.keys()
+    |> Enum.sort()
+    |> Enum.reject(&Map.has_key?(pre, &1))
+    |> Enum.map(&field_problem("invalid", subject, &1, "Missing version for this field."))
+  end
+
+  defp check_bulk(r, p, %Submit{subjects: [first | _] = ids} = s) do
     with :ok <- bulk_shape(s) do
       a = Enum.find(p.actions, &(&1.id == s.action and Halyard.Bulk.bulk?(&1)))
 
-      case Enum.find(ids, fn id ->
-             a == nil or not Enum.any?(Resolver.block_actions(r, id), &(&1.id == a.id))
-           end) do
-        nil ->
-          {:ok, a}
+      cond do
+        a == nil or Halyard.Bulk.bulk_drop?(a) != (s.target != "") ->
+          unknown(first)
 
-        id ->
-          {:error,
-           %Problem{code: "unknown_action", subject: id, detail: "This action is not available."}}
+        id = Enum.find(ids, &(Halyard.Bulk.applicable_subjects(r, a, [&1], s.target) == [])) ->
+          unknown(id)
+
+        true ->
+          {:ok, a}
       end
     end
   end
+
+  defp unknown(id),
+    do:
+      {:error,
+       %Problem{code: "unknown_action", subject: id, detail: "This action is not available."}}
 
   defp bulk_shape(%Submit{subjects: ids} = s) do
     cond do
       length(ids) > Halyard.Bulk.max_subjects() ->
         {:error, %Problem{code: "invalid", detail: "Too many subjects."}}
 
-      s.subject != "" or s.target != "" or s.field != "" or map_size(s.preconditions) > 0 ->
+      s.subject != "" or s.field != "" or map_size(s.preconditions) > 0 ->
         {:error,
          %Problem{
            code: "invalid",
-           detail: "Subjects go without subject, target, field and preconditions."
+           detail: "Subjects go without subject, field and preconditions."
          }}
 
       "" in ids or length(Enum.uniq(ids)) != length(ids) ->
         {:error, %Problem{code: "invalid", detail: "Subjects must be distinct block ids."}}
+
+      Enum.any?(Map.keys(s.subject_preconditions), &(&1 not in ids)) ->
+        {:error,
+         %Problem{
+           code: "invalid",
+           detail: "Subject preconditions name a subject that is not sent."
+         }}
 
       true ->
         :ok
@@ -176,7 +212,8 @@ defmodule Halyard.Server do
   baseline, a type not in the catalog, an undeclared prop, and any decoding
   problem. Decorations are checked the same way, and also fail when they
   do not apply to their item. A query form on a gesture, or one whose input
-  name is already a query key in its `to`, is reported too (spec 6.5.1).
+  name is already a query key in its `to`, is reported too (spec 6.5.1),
+  as are bad region entries and region props (10.2.1).
 
   Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
   missing or unknown kind, a vocabulary kind outside the caps or the
@@ -206,14 +243,15 @@ defmodule Halyard.Server do
       blocks(cat, caps, p.blocks) ++
       markup(cat, caps, p.markup) ++
       links ++
-      side(p) ++
+      regions(cat, caps, p.regions) ++
       Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ query_form(&1) ++ inputs(&1)))
   end
 
-  defp side(%Page{side: ""}), do: []
-
-  defp side(%Page{side: s}),
-    do: if(Halyard.Nav.valid_path?(s), do: [], else: ["page: side breaks the path rules"])
+  # Bad region entries and region types and props (spec 10.2.1).
+  defp regions(cat, caps, rs) do
+    Halyard.Regions.problems(rs) ++
+      Enum.flat_map(rs || [], &item(cat, caps, :region, "region " <> &1.id, &1.type, &1.props))
+  end
 
   # A bulk flag on an action that cannot be a bulk action (spec 6.8) and a
   # relation input whose source a client ignores (spec 6.5.2).
@@ -260,11 +298,23 @@ defmodule Halyard.Server do
   # The members each kind takes besides the shared ones (spec 6.1). A
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
-    "open" => [:to, :form, :submit_label, :intent],
+    "open" => [:to, :form, :submit_label, :intent, :region, :prefetch],
     "submit" => [:form, :submit_label, :touches, :optimistic, :order, :many],
     "dismiss" => [:until, :to, :intent]
   }
-  @kind_only [:to, :form, :submit_label, :touches, :optimistic, :order, :many, :intent, :until]
+  @kind_only [
+    :to,
+    :form,
+    :submit_label,
+    :touches,
+    :optimistic,
+    :order,
+    :many,
+    :intent,
+    :until,
+    :region,
+    :prefetch
+  ]
   @member_names %{
     to: "to",
     form: "form",
@@ -275,6 +325,8 @@ defmodule Halyard.Server do
     many: "many",
     intent: "intent",
     until: "until",
+    region: "region",
+    prefetch: "prefetch",
     key: "key"
   }
 

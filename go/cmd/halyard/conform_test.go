@@ -35,7 +35,7 @@ type fixture struct {
 func fixturePage(path, position, text string) *halyard.Page {
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "Fixture", Position: position,
-		Blocks: []halyard.Block{{ID: "b", Type: "entry@1", Label: "Fixture", Props: halyard.Props{"text": text}}},
+		Blocks: []halyard.Block{{ID: "b", Type: "halyard.entry@1", Label: "Fixture", Props: halyard.Props{"text": text}}},
 	}
 }
 
@@ -43,10 +43,10 @@ func counterPage(path string, n int) *halyard.Page {
 	c := strconv.Itoa(n)
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "Counter", Position: c,
-		Blocks: []halyard.Block{{ID: "n", Type: "entry@1", Label: "Counter", Class: "counter",
+		Blocks: []halyard.Block{{ID: "n", Type: "halyard.entry@1", Label: "Counter", Class: "counter",
 			Props: halyard.Props{"fields": []any{map[string]any{"field": "count", "label": "Count", "value": c}}},
 			V:     map[string]string{"count": c}},
-			{ID: "locked", Type: "entry@1", Label: "Locked", V: map[string]string{"count": c}}},
+			{ID: "locked", Type: "halyard.entry@1", Label: "Locked", V: map[string]string{"count": c}}},
 		Actions: []halyard.Action{{ID: "bump", Kind: halyard.KindSubmit, Label: "Bump", Scope: halyard.Scope{Level: halyard.LevelBlock},
 			Touches: []string{"count"}}},
 		Classes: map[string]halyard.Class{"counter": {Actions: []string{"bump"}}},
@@ -56,11 +56,11 @@ func counterPage(path string, n int) *halyard.Page {
 func bigPage() *halyard.Page {
 	p := &halyard.Page{Halyard: halyard.Version, Path: fixtureBig, Title: "Big", Position: "1"}
 	for i := range 10000 {
-		p.Blocks = append(p.Blocks, halyard.Block{ID: fmt.Sprint("b", i), Type: "entry@1",
+		p.Blocks = append(p.Blocks, halyard.Block{ID: fmt.Sprint("b", i), Type: "halyard.entry@1",
 			Label: fmt.Sprint("Item ", i), Props: halyard.Props{"text": fmt.Sprint("Text ", i)}})
 	}
 	for j := range 100 {
-		p.Markup = append(p.Markup, halyard.Markup{ID: fmt.Sprint("s", j), Kind: "section@1",
+		p.Markup = append(p.Markup, halyard.Markup{ID: fmt.Sprint("s", j), Kind: "halyard.section@1",
 			Label: fmt.Sprint("Section ", j), Start: fmt.Sprint("b", j*100), End: fmt.Sprint("b", j*100+99)})
 	}
 	return p
@@ -69,7 +69,7 @@ func bigPage() *halyard.Page {
 func weirdPage() *halyard.Page {
 	p := &halyard.Page{Halyard: halyard.Version, Path: fixtureWeird, Title: "Weird", Position: "1"}
 	for _, w := range weirdLabels {
-		p.Blocks = append(p.Blocks, halyard.Block{ID: w.ID, Type: "entry@1", Label: w.Label,
+		p.Blocks = append(p.Blocks, halyard.Block{ID: w.ID, Type: "halyard.entry@1", Label: w.Label,
 			Props: halyard.Props{"text": w.Label}})
 	}
 	return p
@@ -78,9 +78,9 @@ func weirdPage() *halyard.Page {
 func growPage(path string, n int) *halyard.Page {
 	p := &halyard.Page{Halyard: halyard.Version, Path: path, Title: "Grow", Position: fmt.Sprint(n)}
 	for i := range growBase + n {
-		p.Blocks = append(p.Blocks, halyard.Block{ID: fmt.Sprint("g", i), Type: "entry@1", Label: fmt.Sprint("Item ", i)})
+		p.Blocks = append(p.Blocks, halyard.Block{ID: fmt.Sprint("g", i), Type: "halyard.entry@1", Label: fmt.Sprint("Item ", i)})
 	}
-	p.Markup = []halyard.Markup{{ID: "all", Kind: "section@1", Label: "All", Start: "g0", End: fmt.Sprint("g", growBase+n-1)}}
+	p.Markup = []halyard.Markup{{ID: "all", Kind: "halyard.section@1", Label: "All", Start: "g0", End: fmt.Sprint("g", growBase+n-1)}}
 	return p
 }
 

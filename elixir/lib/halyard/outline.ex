@@ -25,7 +25,7 @@ defmodule Halyard.Outline do
         head =
           if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()),
             do: [ind, "# ", Markup.name(m), "\n"],
-            else: [ind, "# ! ", TypeName.canonical(m.kind), ": ", Markup.name(m), "\n"]
+            else: [ind, "# ! ", m.kind, ": ", Markup.name(m), "\n"]
 
         [head, nodes(c, depth + 1)]
     end)
@@ -38,7 +38,7 @@ defmodule Halyard.Outline do
       text = if e.text != "", do: [ind, "  > ", e.text, "\n"], else: []
       [ind, "- ", Block.name(b), "\n", fields, text]
     else
-      _ -> [ind, "- ! ", TypeName.canonical(b.type), ": ", Block.name(b), "\n"]
+      _ -> [ind, "- ! ", b.type, ": ", Block.name(b), "\n"]
     end
   end
 
@@ -49,7 +49,7 @@ defmodule Halyard.Outline do
       head =
         if TypeName.same?(l.kind, Halyard.Baseline.RelatedV1.type_name()),
           do: ["link ", Link.name(l)],
-          else: ["link ! ", TypeName.canonical(l.kind)]
+          else: ["link ! ", l.kind]
 
       [head, ": ", names[l.from], " -> ", names[l.to], "\n"]
     end

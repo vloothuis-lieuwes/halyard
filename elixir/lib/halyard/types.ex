@@ -104,7 +104,7 @@ defmodule Halyard.Link do
   @spec name(t()) :: String.t()
   def name(%__MODULE__{label: "", kind: kind}) do
     case Halyard.TypeName.parse(kind) do
-      {:ok, {name, _major}} -> name
+      {:ok, {_vocab, name, _major}} -> name
       :error -> kind
     end
   end
@@ -186,7 +186,7 @@ defmodule Halyard.Action do
   @moduledoc """
   Something the user may do (spec 6.1). `kind` says what it does: a core
   kind (`"open"`, `"submit"`, `"dismiss"`) or a vocabulary kind, a type
-  name such as `"permission@1"` (spec 6.1.1). Members that do not belong
+  name such as `"demo.permission@1"` (spec 6.1.1). Members that do not belong
   to the kind are ignored.
 
   For readers of libraries v0.1, the encoder also writes `"submit": true`
@@ -210,6 +210,8 @@ defmodule Halyard.Action do
       to: {"to", :string, :omitempty},
       intent: {"intent", :string, :omitempty},
       until: {"until", :string, :omitempty},
+      region: {"region", :string, :omitempty},
+      prefetch: {"prefetch", :any, :omitempty},
       many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
     ]
@@ -230,6 +232,8 @@ defmodule Halyard.Action do
           to: String.t(),
           intent: String.t(),
           until: String.t(),
+          region: String.t(),
+          prefetch: term(),
           many: boolean(),
           props: map()
         }
@@ -242,7 +246,7 @@ defmodule Halyard.Action do
 
   @doc "Reports whether `kind` is a vocabulary kind: a value that contains `@` (spec 6.1.1)."
   @spec vocabulary_kind?(term()) :: boolean()
-  def vocabulary_kind?(kind), do: is_binary(kind) and String.contains?(kind, "@")
+  def vocabulary_kind?(kind), do: Halyard.TypeName.valid?(kind)
 
   @doc false
   def legacy_submit(%__MODULE__{kind: kind}), do: kind == "submit"
@@ -254,10 +258,17 @@ defmodule Halyard.Class do
     fields: [
       actions: {"actions", {:list, :string}, :omitempty},
       edit: {"edit", {:list, :string}, :omitempty},
-      drop: {"drop", {:list, :string}, :omitempty}
+      drop: {"drop", {:list, :string}, :omitempty},
+      # The group key for bulk selection (spec 6.3, 6.8).
+      select: {"select", :string, :omitempty}
     ]
 
-  @type t :: %__MODULE__{actions: [String.t()], edit: [String.t()], drop: [String.t()]}
+  @type t :: %__MODULE__{
+          actions: [String.t()],
+          edit: [String.t()],
+          drop: [String.t()],
+          select: String.t()
+        }
 end
 
 defmodule Halyard.Problem do
@@ -278,6 +289,24 @@ defmodule Halyard.Problem do
         }
 end
 
+defmodule Halyard.Region do
+  @moduledoc """
+  One region entry (spec 10.2.1): a place beside the screen where the
+  client shows live pages. `id` is unique in its list and actions name it;
+  `type` is a region type name; `path` is the page the region shows when
+  its region stack is empty.
+  """
+  use Halyard.Wire,
+    fields: [
+      id: {"id", :string, :always},
+      type: {"type", :string, :always},
+      path: {"path", :string, :omitempty},
+      props: {"props", :props, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{id: String.t(), type: String.t(), path: String.t(), props: map()}
+end
+
 defmodule Halyard.Page do
   @moduledoc "One screen's content (spec 2)."
   use Halyard.Wire,
@@ -295,9 +324,13 @@ defmodule Halyard.Page do
       actions: {"actions", {:list, {:value, Halyard.Action}}, :omitempty},
       classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
-      side: {"side", :string, :omitempty}
+      regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil}
     ]
 
+  @typedoc """
+  `regions` is nil when the page declares none, so the shell's apply; an
+  empty list means the screen has no regions (spec 10.2.1).
+  """
   @type t :: %__MODULE__{
           halyard: String.t(),
           path: String.t(),
@@ -312,7 +345,7 @@ defmodule Halyard.Page do
           actions: [Halyard.Action.t()],
           classes: %{optional(String.t()) => Halyard.Class.t()},
           warnings: [Halyard.Problem.t()],
-          side: String.t()
+          regions: [Halyard.Region.t()] | nil
         }
 end
 
@@ -416,7 +449,9 @@ defmodule Halyard.Submit do
       # Read it with `Halyard.Nav.screens/1`.
       stack: {"stack", :raw, :omitempty},
       # The block ids of a bulk submit, instead of subject (spec 6.8).
-      subjects: {"subjects", {:list, :string}, :omitempty}
+      subjects: {"subjects", {:list, :string}, :omitempty},
+      # For each subject of a bulk submit, its preconditions (spec 6.8).
+      subject_preconditions: {"subjectPreconditions", {:map, {:map, :string}}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -429,7 +464,8 @@ defmodule Halyard.Submit do
           values: map(),
           preconditions: %{optional(String.t()) => String.t()},
           stack: term(),
-          subjects: [String.t()]
+          subjects: [String.t()],
+          subject_preconditions: %{optional(String.t()) => %{optional(String.t()) => String.t()}}
         }
 end
 
@@ -484,10 +520,16 @@ defmodule Halyard.NavItem do
     fields: [
       label: {"label", :string, :always},
       path: {"path", :string, :always},
-      group: {"group", :string, :omitempty}
+      group: {"group", :string, :omitempty},
+      prefetch: {"prefetch", :any, :omitempty}
     ]
 
-  @type t :: %__MODULE__{label: String.t(), path: String.t(), group: String.t()}
+  @type t :: %__MODULE__{
+          label: String.t(),
+          path: String.t(),
+          group: String.t(),
+          prefetch: term()
+        }
 end
 
 defmodule Halyard.Shell do
@@ -498,7 +540,7 @@ defmodule Halyard.Shell do
       title: {"title", :string, :always},
       home: {"home", :string, :omitempty},
       nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always},
-      side: {"side", :string, :omitempty}
+      regions: {"regions", {:list, {:value, Halyard.Region}}, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -506,6 +548,6 @@ defmodule Halyard.Shell do
           title: String.t(),
           home: String.t(),
           nav: [Halyard.NavItem.t()],
-          side: String.t()
+          regions: [Halyard.Region.t()]
         }
 end

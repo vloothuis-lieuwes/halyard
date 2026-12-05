@@ -1,6 +1,9 @@
 package halyard
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // OwnAnswer is the answer to an earlier queued submit of the same client
 // (spec 7.3).
@@ -19,23 +22,42 @@ type OwnAnswer struct {
 // precondition is never dropped. A submit without preconditions gives an
 // empty map.
 func RefreshPreconditions(s *Submit, answers []OwnAnswer) map[string]string {
-	out := make(map[string]string, len(s.Preconditions))
-	for field, token := range s.Preconditions {
+	if s.Subject == "" {
+		return maps.Clone(s.Preconditions)
+	}
+	return refreshSubject(s.Path, s.Subject, s.Preconditions, answers)
+}
+
+// RefreshSubjectPreconditions is RefreshPreconditions for each subject of
+// a bulk submit (spec 7.3, rule 10). An earlier answer is on a subject
+// when its subject is that block or its subjects hold it.
+func RefreshSubjectPreconditions(s *Submit, answers []OwnAnswer) map[string]map[string]string {
+	if s.SubjectPreconditions == nil {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(s.SubjectPreconditions))
+	for id, pre := range s.SubjectPreconditions {
+		out[id] = refreshSubject(s.Path, id, pre, answers)
+	}
+	return out
+}
+
+func refreshSubject(path, subject string, pre map[string]string, answers []OwnAnswer) map[string]string {
+	out := make(map[string]string, len(pre))
+	for field, token := range pre {
 		out[field] = token
-		if s.Subject == "" {
-			continue
-		}
 		var last *OwnAnswer
 		for i := range answers {
 			a := &answers[i]
-			if a.Outcome.Outcome == "stored" && a.Submit.Path == s.Path && a.Submit.Subject == s.Subject && slices.Contains(a.Touches, field) {
+			on := a.Submit.Subject == subject || slices.Contains(a.Submit.Subjects, subject)
+			if a.Outcome.Outcome == "stored" && a.Submit.Path == path && on && slices.Contains(a.Touches, field) {
 				last = a
 			}
 		}
 		if last == nil {
 			continue
 		}
-		if b := FrameBlock(last.Outcome.Frame, s.Subject); b != nil {
+		if b := FrameBlock(last.Outcome.Frame, subject); b != nil {
 			if t, ok := b.V[field]; ok {
 				out[field] = t
 			}

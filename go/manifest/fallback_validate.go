@@ -11,8 +11,8 @@ func (v *validator) fallbacks(k Kind, name, where string, t *Type) {
 	if t.Fallback == nil {
 		return
 	}
-	if k != KindBlock && k != KindMarkup && k != KindLink {
-		v.fail(where, "only a block type, markup kind or link kind has a fallback")
+	if k != KindBlock && k != KindMarkup && k != KindLink && k != KindRegion {
+		v.fail(where, "only a block type, markup kind, link kind or region type has a fallback")
 		return
 	}
 	if len(t.Fallback) == 0 {
@@ -28,9 +28,8 @@ func (v *validator) fallbacks(k Kind, name, where string, t *Type) {
 			v.fail(at, "null")
 			continue
 		}
+		v.ref(at, "to", f.To)
 		switch {
-		case !isCanonical(f.To):
-			v.fail(at, "to %q is not a type name name@major", f.To)
 		case f.To == name:
 			v.fail(at, "to names the type itself")
 		case seen[f.To]:

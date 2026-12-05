@@ -1,9 +1,14 @@
 import {
+  applicableSubjects,
   bulkActions,
+  isBulkDrop,
+  selectKey,
+  type Applicable,
   FIELD_LIST,
   isBulk,
   MAX_SUBJECTS,
   isQueryForm,
+  queryIntent,
   outcomeNav,
   PageSession,
   problemList,
@@ -22,7 +27,7 @@ import {
 import type { FileTransport } from "./files.js";
 import type { PerformOptions, Renderers } from "./renderers.js";
 
-/** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell or side entry does. */
+/** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
 export type OpenMode = "drill" | "replace" | "reset";
 
 /** What a page context needs from the app. */
@@ -34,7 +39,7 @@ export interface ScreenHost {
   /** Shows a notice outside the page, such as a refusal of a screen the user left. */
   notice(text: string, problems?: Problem[]): void;
   update(): void;
-  /** Starts a new stack at path, as a shell or side entry does. Asks first when a form has unsaved edits. */
+  /** Starts a new stack at path, as a shell entry does. Asks first when a form has unsaved edits. */
   reset(path: string): void;
   /** The URL of a page path for a real link, or null when there is none. */
   href(path: string): string | null;
@@ -48,6 +53,12 @@ export interface ScreenHost {
   fetchPage(path: string, signal?: AbortSignal): Promise<Page>;
   /** Marks form id as having unsaved edits, or not. */
   dirty(id: string, on: boolean): void;
+  /**
+   * Opens to, the filled `to` of an action of kind `open` with `region`, in
+   * that region (spec 10.2.3). Returns false when the current screen has no
+   * such region; the action then opens to as a screen.
+   */
+  openRegion?(action: Action, to: string, from: string): boolean;
 }
 
 /** A form the user fills before a submit or a query. */
@@ -162,41 +173,52 @@ export class PageContext {
     return (this.session.page?.actions ?? []).filter(isBulk);
   }
 
-  /** The bulk actions that apply to every chosen block. */
-  chosenActions(): Action[] {
+  /** The bulk actions, except bulk drops, that apply to at least one chosen block, with those blocks (spec 6.8). */
+  chosenActions(): Applicable[] {
     const r = this.resolver;
-    return r ? bulkActions(r, this.chosen) : [];
+    return r ? bulkActions(r, this.chosen).filter((x) => !isBulkDrop(x.action)) : [];
   }
 
-  /** Adds id to the bulk choice, or removes it. */
+  /** The group key of block id, or null when it is not selectable (spec 6.8). */
+  selectKey(id: string): string | null {
+    const r = this.resolver;
+    return r ? selectKey(r, id) : null;
+  }
+
+  /** Adds id to the bulk choice, or removes it. A block of another key than the chosen ones is not added (spec 6.8). */
   choose(id: string, on: boolean): void {
     const has = this.chosen.includes(id);
-    if (on && !has && this.chosen.length < MAX_SUBJECTS) this.chosen = [...this.chosen, id];
+    const key = this.selectKey(id);
+    const fits = key !== null && (this.chosen.length === 0 || this.selectKey(this.chosen[0]!) === key);
+    if (on && !has && fits && this.chosen.length < MAX_SUBJECTS) this.chosen = [...this.chosen, id];
     else if (!on && has) this.chosen = this.chosen.filter((x) => x !== id);
     this.update();
   }
 
-  /** Drops chosen ids that left the page. */
+  /** Drops chosen ids that left the page, are no longer selectable, or have another key than the first kept one (spec 6.8). */
   pruneChosen(): void {
-    const ids = new Set(this.session.page?.blocks.map((b) => b.id) ?? []);
-    if (this.chosen.some((id) => !ids.has(id))) this.chosen = this.chosen.filter((id) => ids.has(id));
+    let key: string | null = null;
+    const kept = this.chosen.filter((id) => {
+      const k = this.selectKey(id);
+      if (k === null) return false;
+      key ??= k;
+      return k === key;
+    });
+    if (kept.length !== this.chosen.length) this.chosen = kept;
   }
 
-  /** Runs a bulk action for the chosen blocks. No optimistic change is shown; it waits for the outcome (spec 6.8). */
+  /** Runs a bulk action for the chosen blocks it applies to. No optimistic change is shown; it waits for the outcome (spec 6.8). */
   performMany(action: Action): void {
-    const ids = this.chosen.slice(0, MAX_SUBJECTS);
-    if (!ids.length || !isBulk(action)) return;
+    const r = this.resolver;
+    if (!r || !isBulk(action) || isBulkDrop(action)) return;
+    const ids = applicableSubjects(r, action, this.chosen).slice(0, MAX_SUBJECTS);
+    if (!ids.length) return;
     const perf: Performance = { subjects: ids };
     if (action.form?.length) {
       this.ask(action, action.form.map((i) => ({ ...i })), perf);
       return;
     }
-    void this.send(action, perf).then((out) => {
-      if (out?.outcome === "stored") {
-        this.chosen = [];
-        this.update();
-      }
-    });
+    void this.send(action, perf);
   }
 
   /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
@@ -286,17 +308,22 @@ export class PageContext {
       }
     }
     if (inputs.length === 0) void this.send(action, perf);
-    else this.ask(action, inputs, perf);
+    else {
+      // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
+      const read = this.session.read();
+      this.ask(action, inputs, read ? { ...perf, read } : perf);
+    }
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
-  private go(action: Action, to: string | undefined, subject: string, target: string | undefined): void {
+  private go(action: Action, to: string | undefined, subject: string, target: string | undefined, intent = action.intent): void {
     const dismiss = action.kind === "dismiss";
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
+    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key)) return;
     const n: Nav = {};
     if (to) n.to = to;
-    if (action.intent) n.intent = action.intent;
+    if (intent) n.intent = intent;
     if (dismiss) n.dismiss = true;
     if (until) n.until = until;
     this.host.navigate(n, this.key);
@@ -314,24 +341,31 @@ export class PageContext {
 
   /** The form of a form page, kept while the page shows it. */
   inline: FormRequest | null = null;
-  private filters: { page: Page; byAction: Map<string, FormRequest> } | null = null;
+  private filters = new Map<string, FormRequest>();
 
   /**
    * The request of a query form in the filter bar. Its inputs start from the
-   * page, which shows the current filter (spec 6.5.1). keep holds the
-   * requests while the user types in the bar, so text typed while a filter
+   * page, which shows the current filter (spec 6.5.1). The request keeps its
+   * id across pages, so the bar's elements, focus and caret stay. keep holds
+   * the inputs while the user types in the bar, so text typed while a filter
    * loads is not overwritten.
    */
   filterRequest(action: Action, keep = false): FormRequest {
-    const page = this.session.page;
-    if (!this.filters || (this.filters.page.path !== page?.path && !keep)) this.filters = { page: page!, byAction: new Map() };
-    let req = this.filters.byAction.get(action.id);
-    if (!req || req.action !== action) {
-      const subject = page?.subject;
-      req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
-      this.filters.byAction.set(action.id, req);
+    const old = this.filters.get(action.id);
+    if (old && (old.action === action || keep)) {
+      old.action = action;
+      return old;
     }
+    const subject = this.session.page?.subject;
+    const req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
+    if (old) req.id = old.id;
+    this.filters.set(action.id, req);
     return req;
+  }
+
+  /** Takes over the filter bar of the screen this one replaced, so typing goes on in the same elements. */
+  adoptFilters(from: PageContext): void {
+    this.filters = from.filters;
   }
 
   /** Opens the path of a query form with the user's values. */
@@ -339,7 +373,8 @@ export class PageContext {
     const r = this.resolver;
     if (!r) return;
     const q = r.query(action, perf.subject ?? "", perf.target ?? "", perf.values ?? {});
-    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target);
+    // A query form on its own page replaces the screen in place (spec 6.5.1).
+    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target, queryIntent(action, this.session.page?.path ?? "", q.path));
     else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The search is too long." : "This action is not available.");
   }
 
@@ -403,9 +438,10 @@ export class PageContext {
       return out;
     }
     this.closeForm(form);
-    // A stored bulk action is done with its choice, with or without a form.
+    // A stored bulk action unchooses each sent block without a warning, with or without a form (spec 6.8).
     if (perf.subjects?.length && this.chosen.length) {
-      this.chosen = [];
+      const done = new Set(perf.subjects.filter((id) => !warnings.some((w) => w.subject === id)));
+      this.chosen = this.chosen.filter((id) => !done.has(id));
       this.update();
     }
     if (!current && warnings.length) this.host.notice("An action on a page you left was stored with warnings.", warnings);

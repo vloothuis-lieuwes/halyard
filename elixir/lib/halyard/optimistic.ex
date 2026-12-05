@@ -50,11 +50,27 @@ defmodule Halyard.Optimistic do
   @doc """
   Returns the page with the optimistic change of submit `s`. Returns
   `:error` when the action has no known optimistic kind, the subject
-  block's type is unknown, or the change does not apply to the page.
+  block's type is unknown, or the change does not apply to the page. A
+  bulk drop with optimistic move moves each subject in order; any other
+  bulk submit has no optimistic change (spec 6.8).
   """
   @spec optimistic(Page.t(), Submit.t(), types()) :: {:ok, Page.t()} | :error
   def optimistic(p, s, types \\ nil)
-  def optimistic(%Page{}, %Submit{subjects: [_ | _]}, _types), do: :error
+
+  def optimistic(%Page{} = p, %Submit{subjects: [_ | _] = ids} = s, _types) do
+    a = Enum.find(p.actions, &(&1.id == s.action and &1.kind == "submit"))
+
+    if a && a.optimistic == "move" && Halyard.Bulk.bulk_drop?(a) do
+      Enum.reduce_while(ids, {:ok, p}, fn id, {:ok, cur} ->
+        case move(cur, id, s.target) do
+          {:ok, next} -> {:cont, {:ok, next}}
+          :error -> {:halt, :error}
+        end
+      end)
+    else
+      :error
+    end
+  end
 
   def optimistic(%Page{} = p, %Submit{} = s, types) do
     case Enum.find(p.actions, &(&1.id == s.action)) do

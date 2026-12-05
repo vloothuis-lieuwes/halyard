@@ -79,9 +79,30 @@ type Options struct {
 	// Fallbacks replace the expressions of declared fallback steps
 	// (spec/manifest.md 6.6). Handler fails when a step is not declared.
 	Fallbacks []halyard.CodeFallback
+	// CapsMode says which caps lists the server stores for tokens (spec
+	// 18.2.3). Zero: CapsOpen.
+	CapsMode CapsMode
+	// CapsCache is the size of the LRU of caps lists in CapsOpen and
+	// CapsMixed. Zero: DefaultCapsCacheOpen or DefaultCapsCacheMixed.
+	CapsCache int
+	// CapsProfiles are the pinned profiles: caps lists, such as those of
+	// the client builds, that the server never forgets. The empty list is
+	// always pinned.
+	CapsProfiles [][]string
 }
 
 type requestKey struct{}
+
+type prefetchKey struct{}
+
+// Prefetch returns the level of the prefetch the page is being built for
+// (spec 10.3), or "" when the request is not a prefetch. It is a hint from
+// the client for logs, metrics, priority and not extending a session. It
+// grants nothing: authorize and build the page as without it.
+func Prefetch(ctx context.Context) halyard.PrefetchLevel {
+	v, _ := ctx.Value(prefetchKey{}).(halyard.PrefetchLevel)
+	return v
+}
 
 // Authorization returns the Authorization header of the request being
 // served, so a provider can forward the user's token.
@@ -115,6 +136,10 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 		o.Catalog = manifest.BaselineCatalog()
 	}
 	h := &handler{p: p, o: o}
+	var err error
+	if h.capsStore, err = newCapsStore(o); err != nil {
+		return nil, err
+	}
 	h.fb = &halyard.Fallback{Catalog: o.Catalog, Code: o.Fallbacks, Strict: o.Validate,
 		Report: func(fp halyard.FallbackProblem) {
 			o.Logger.Warn("halyard server: fallback", "id", fp.ID, "from", fp.From, "to", fp.To, "reason", fp.Reason)
@@ -132,6 +157,7 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	mux.HandleFunc("GET /page", h.page)
 	mux.HandleFunc("POST /submit", h.submit)
 	mux.HandleFunc("GET /stream", h.stream)
+	mux.HandleFunc("POST /caps", h.postCaps)
 	if up, ok := p.(Uploader); ok {
 		auth, ok := p.(UploadAuthorizer)
 		if !ok {
@@ -151,6 +177,7 @@ type handler struct {
 	fb        *halyard.Fallback
 	catalog   []byte
 	manifests []byte
+	capsStore *capsStore
 }
 
 func (h *handler) docs() error {
@@ -170,17 +197,26 @@ func (h *handler) serveManifests(w http.ResponseWriter, _ *http.Request) {
 	writeRaw(w, h.manifests)
 }
 
-// caps parses the caps query parameter. On bad input it answers 400 without
-// echoing the value.
+// caps parses the caps query parameter, a list or a token (spec 18.2). On
+// bad input it answers 400, and on an unknown token 409 caps-unknown,
+// without echoing the value.
 func (h *handler) caps(w http.ResponseWriter, r *http.Request) (manifest.Caps, bool) {
 	values := r.URL.Query()["caps"]
 	var raw string
 	if len(values) > 0 {
 		raw = values[0]
 	}
-	c, err := manifest.ParseCaps(raw)
+	v, err := manifest.ParseCapsValue(raw)
 	if err != nil || len(values) > 1 {
 		writeJSON(w, http.StatusBadRequest, halyard.Problem{Code: halyard.CodeInvalid, Detail: "Malformed caps."})
+		return manifest.Caps{}, false
+	}
+	if v.Token == "" {
+		return v.List, true
+	}
+	c, ok := h.capsStore.lookup(v.Token)
+	if !ok {
+		writeJSON(w, http.StatusConflict, halyard.Problem{Code: halyard.CodeCapsUnknown, Detail: "Unknown caps token; post the caps."})
 		return manifest.Caps{}, false
 	}
 	return c, true
@@ -237,6 +273,9 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := h.p.Shell(r.Context())
+	if err == nil {
+		s, err = h.fb.Shell(r.Context(), caps, s)
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -253,7 +292,11 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.build(r.Context(), path, caps)
+	ctx := r.Context()
+	if l := halyard.PrefetchLevel(r.URL.Query().Get("prefetch")); l == halyard.PrefetchIntent || l == halyard.PrefetchVisible {
+		ctx = context.WithValue(ctx, prefetchKey{}, l)
+	}
+	p, err := h.build(ctx, path, caps)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -320,7 +363,7 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 // build gets a page from the provider, applies the type fallback
 // (spec/manifest.md 6) and then the caps fallback: it leaves out what the
 // caps do not allow, such as vocabulary action kinds (18.3), navigation
-// (10.1), side (10.2), bulk actions (6.8) and file inputs (6.5.2).
+// (10.1), region types (10.2), bulk actions (6.8) and file inputs (6.5.2).
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {
@@ -558,8 +601,10 @@ func goneProblem(err error) *halyard.Problem {
 // and compare them again in the data source's write.
 //
 // A submit with Subjects is a bulk submit (spec 6.8). Check refuses it
-// with invalid when it breaks the shape rules, and with unknown_action
-// naming the first subject the bulk action does not apply to. Authorize
+// in the order of spec 6.8: invalid when it breaks the shape rules, then
+// unknown_action when the action is not a bulk action, when target is
+// present on a bulk action that is not a drop or absent on a bulk drop,
+// or naming the first subject the action does not apply to. Authorize
 // each subject in the data source as well.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
@@ -568,6 +613,9 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	}
 	if len(s.Subjects) > 0 {
 		return checkBulk(r, p, s)
+	}
+	if len(s.SubjectPreconditions) > 0 {
+		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: "Subject preconditions go with subjects."}
 	}
 	unknown := &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: s.Subject, Detail: "This action is not available."}
 	var candidates []*halyard.Action
@@ -600,15 +648,21 @@ func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyar
 	if bad := bulkShape(s); bad != "" {
 		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: bad}
 	}
+	unknown := func(id string) *halyard.Problem {
+		return &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
+	}
 	var action *halyard.Action
 	for i := range p.Actions {
 		if p.Actions[i].ID == s.Action && halyard.IsBulk(&p.Actions[i]) {
 			action = &p.Actions[i]
 		}
 	}
+	if action == nil || halyard.IsBulkDrop(action) != (s.Target != "") {
+		return nil, unknown(s.Subjects[0])
+	}
 	for _, id := range s.Subjects {
-		if action == nil || !slices.ContainsFunc(r.BlockActions(id), func(a *halyard.Action) bool { return a.ID == action.ID }) {
-			return nil, &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
+		if len(r.ApplicableSubjects(action, []string{id}, s.Target)) == 0 {
+			return nil, unknown(id)
 		}
 	}
 	return action, nil
@@ -620,8 +674,8 @@ func bulkShape(s *halyard.Submit) string {
 	switch {
 	case len(s.Subjects) > halyard.MaxSubjects:
 		return "Too many subjects."
-	case s.Subject != "" || s.Target != "" || s.Field != "" || len(s.Preconditions) > 0:
-		return "Subjects go without subject, target, field and preconditions."
+	case s.Subject != "" || s.Field != "" || len(s.Preconditions) > 0:
+		return "Subjects go without subject, field and preconditions."
 	}
 	seen := make(map[string]bool, len(s.Subjects))
 	for _, id := range s.Subjects {
@@ -629,6 +683,11 @@ func bulkShape(s *halyard.Submit) string {
 			return "Subjects must be distinct block ids."
 		}
 		seen[id] = true
+	}
+	for id := range s.SubjectPreconditions {
+		if !seen[id] {
+			return "Subject preconditions name a subject that is not sent."
+		}
 	}
 	return ""
 }

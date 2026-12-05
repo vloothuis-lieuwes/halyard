@@ -25,7 +25,7 @@
       "blocks": [
         {
           "id": "TKT-1",
-          "type": "entry@1",
+          "type": "halyard.entry@1",
           "label": "Fix login",
           "props": {
             "fields": [
@@ -39,7 +39,7 @@
         },
         {
           "id": "TKT-2",
-          "type": "entry@1",
+          "type": "halyard.entry@1",
           "label": "Update docs",
           "props": {
             "fields": [
@@ -55,7 +55,7 @@
       "markup": [
         {
           "id": "s:board",
-          "kind": "section@1",
+          "kind": "halyard.section@1",
           "label": "Tickets",
           "start": "TKT-1",
           "end": "TKT-2"

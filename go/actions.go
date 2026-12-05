@@ -5,8 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
 // Resolver answers which actions apply where on one page. Build it once per
@@ -64,7 +62,7 @@ func (r *Resolver) matchMarkup(t *Target, m *Markup) bool {
 	for k, v := range t.Selector {
 		switch k {
 		case "kind":
-			if !manifest.SameType(m.Kind, v) {
+			if m.Kind != v {
 				return false
 			}
 		case "parent":
@@ -88,7 +86,7 @@ func (r *Resolver) matchBlock(t *Target, b *Block) bool {
 	for k, v := range t.Selector {
 		switch k {
 		case "type":
-			if !manifest.SameType(b.Type, v) {
+			if b.Type != v {
 				return false
 			}
 		case "class":
@@ -292,7 +290,13 @@ func (r *Resolver) FillUntil(a *Action, subject, target string) (string, bool) {
 }
 
 func (r *Resolver) fill(tmpl, subject, target string) (string, bool) {
-	ok := true
+	return r.fillMax(tmpl, subject, target, 0)
+}
+
+// fillMax is fill that gives up once the values alone pass max bytes, so
+// one long value is not copied again and again. 0 means no limit.
+func (r *Resolver) fillMax(tmpl, subject, target string, max int) (string, bool) {
+	ok, used := true, 0
 	out := placeholder.ReplaceAllStringFunc(tmpl, func(m string) string {
 		name := m[1 : len(m)-1]
 		var v string
@@ -305,6 +309,10 @@ func (r *Resolver) fill(tmpl, subject, target string) (string, bool) {
 			v = target
 		case len(name) > 6 && name[:6] == "props.":
 			v = r.subjectProp(subject, name[6:])
+		}
+		if used += len(v); max > 0 && used > max {
+			ok = false
+			return ""
 		}
 		if v == "" || v == "." || v == ".." {
 			ok = false

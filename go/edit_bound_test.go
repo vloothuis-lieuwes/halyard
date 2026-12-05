@@ -12,7 +12,7 @@ import (
 func boundPage(n, k int) (*Page, *Frame) {
 	p := &Page{Halyard: "2.0", Path: "/b", Title: "B", Position: "p1"}
 	for i := range n {
-		p.Blocks = append(p.Blocks, Block{ID: fmt.Sprintf("b%d", i), Type: "entry@1"})
+		p.Blocks = append(p.Blocks, Block{ID: fmt.Sprintf("b%d", i), Type: "halyard.entry@1"})
 	}
 	e := &Edit{}
 	for i := range k {

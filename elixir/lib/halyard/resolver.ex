@@ -124,7 +124,7 @@ defmodule Halyard.Resolver do
   def runs?(%__MODULE__{}, %Action{kind: k}) when k in ["submit", "dismiss"], do: true
 
   def runs?(%__MODULE__{} = r, %Action{kind: k} = a) do
-    Action.vocabulary_kind?(k) and TypeName.parse(k) != :error and
+    TypeName.valid?(k) and
       Caps.has?(r.caps, k) and
       match?({:ok, %{ok: true}}, Catalog.decode(r.catalog, :action, k, a.props))
   end
@@ -150,6 +150,64 @@ defmodule Halyard.Resolver do
           true
       end
   end
+
+  # How many marked actions of a page count for prefetch (spec 10.3).
+  @max_prefetch_actions 16
+
+  @doc """
+  Returns the paths a client may fetch early (spec 10.3), from the offered
+  actions of the page and the nav entries of `shell`: a map from path to its
+  highest level, `"intent"` or `"visible"`.
+  """
+  @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: %{String.t() => String.t()}
+  def prefetch_paths(%__MODULE__{} = r, shell \\ nil) do
+    marked =
+      r.page.actions
+      |> Stream.filter(&prefetch_marked?/1)
+      |> Stream.filter(&(byte_size(&1.to) <= Halyard.Query.max_path()))
+      |> Enum.take(@max_prefetch_actions)
+
+    # At most 1000 paths are filled, subjects taken in page order.
+    candidates =
+      marked
+      |> Stream.flat_map(fn a -> Enum.map(prefetch_subjects(r, a), &{a, &1}) end)
+      |> Enum.take(1000)
+
+    from_actions =
+      for {%Action{prefetch: level} = a, subject} <- candidates,
+          {:ok, path} <- [fill_path(r, a.to, subject, "", Halyard.Query.max_path())],
+          byte_size(path) <= Halyard.Query.max_path() do
+        {path, level}
+      end
+
+    from_nav =
+      case shell do
+        nil -> []
+        s -> for n <- s.nav, n.prefetch in ["intent", "visible"], do: {n.path, n.prefetch}
+      end
+
+    Enum.reduce(from_actions ++ from_nav, %{}, fn {path, level}, acc ->
+      if byte_size(path) <= Halyard.Query.max_path() and Halyard.Nav.valid_path?(path),
+        do: Map.update(acc, path, level, &if(level == "visible", do: level, else: &1)),
+        else: acc
+    end)
+  end
+
+  defp prefetch_marked?(%Action{prefetch: p, kind: "open", form: [], to: to, scope: scope}),
+    do: p in ["intent", "visible"] and to != "" and scope.level in ~w(page markup block field)
+
+  defp prefetch_marked?(_), do: false
+
+  defp prefetch_subjects(r, %{scope: %{level: "page"}}), do: [r.page.subject]
+
+  defp prefetch_subjects(r, %{scope: %{level: "markup", target: t}}),
+    do: for(%{id: id} <- r.page.markup || [], m = r.markup[id], match_markup(r, t, m), do: id)
+
+  defp prefetch_subjects(r, %{scope: %{level: level, target: t}})
+       when level in ["block", "field"],
+       do: for(%{id: id} <- r.page.blocks || [], b = r.blocks[id], match_block(r, t, b), do: id)
+
+  defp prefetch_subjects(_r, _a), do: []
 
   @doc "Returns the page-level actions."
   @spec page_actions(t()) :: [Action.t()]
@@ -272,17 +330,23 @@ defmodule Halyard.Resolver do
   def fill_until(%__MODULE__{} = r, %Action{until: until}, subject, target),
     do: fill_path(r, until, subject, target)
 
-  defp fill_path(r, tmpl, subject, target) do
+  # Gives up once the values alone pass `max` bytes, so a long value is not
+  # copied again and again.
+  defp fill_path(r, tmpl, subject, target, max \\ :infinity) do
     parts = Regex.split(~r/\{[^{}]*\}/, tmpl, include_captures: true)
 
-    {out, ok} =
-      Enum.map_reduce(parts, true, fn part, ok ->
+    {out, {ok, _used}} =
+      Enum.map_reduce(parts, {true, 0}, fn part, {ok, used} ->
         if String.starts_with?(part, "{") and String.ends_with?(part, "}") and
              byte_size(part) >= 2 do
           v = placeholder(r, binary_part(part, 1, byte_size(part) - 2), subject, target)
-          {escape(v), ok and v not in ["", ".", ".."]}
+          used = used + byte_size(v)
+
+          if max != :infinity and used > max,
+            do: {"", {false, used}},
+            else: {escape(v), {ok and v not in ["", ".", ".."], used}}
         else
-          {part, ok}
+          {part, {ok, used}}
         end
       end)
 

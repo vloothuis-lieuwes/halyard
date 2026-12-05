@@ -59,7 +59,7 @@ export const manifest: Manifest = {
 };
 
 /** Every type name of vocabulary halyard, for caps. */
-export const names = ["entry@1", "section@1", "related@1"] as const;
+export const names = ["halyard.entry@1", "halyard.section@1", "halyard.related@1"] as const;
 
 /** Struct field. One labelled value of an entry. */
 export interface Field {

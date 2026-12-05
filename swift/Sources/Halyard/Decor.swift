@@ -12,6 +12,6 @@ public func decorFor(_ catalog: Catalog, renders: (String) -> Bool, _ kind: Kind
         guard renders(d.name), catalog.decorationApplies(d.name, kind, type),
             let r = catalog.decode(.decoration, d.name, d.props.map(JSONValue.object)), r.ok
         else { return nil }
-        return Decorated(name: TypeName.canonical(d.name), props: r.value)
+        return Decorated(name: d.name, props: r.value)
     }
 }

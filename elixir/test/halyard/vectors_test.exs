@@ -28,10 +28,11 @@ defmodule Halyard.VectorsTest do
   for file <- @files,
       @external_resource(file),
       vf = JSON.decode!(File.read!(file)),
-      c <- vf["cases"],
+      {c, i} <- Enum.with_index(vf["cases"]),
       c["op"] != "scale" do
     @case c
-    test "#{vf["name"]}/#{c["name"]}" do
+    # Case names repeat across ops in one file, so the index keeps them apart.
+    test "#{vf["name"]}/#{i} #{c["op"]}: #{c["name"]}" do
       assert_json(run(@case), @case["expect"])
     end
   end
@@ -70,6 +71,33 @@ defmodule Halyard.VectorsTest do
       end
 
     Enum.map(acts, & &1.id)
+  end
+
+  defp run(%{"op" => "prefetch_paths"} = c) do
+    shell =
+      if c["shell"] do
+        {:ok, s} = Halyard.Shell.from_map(c["shell"])
+        s
+      end
+
+    Resolver.prefetch_paths(resolver(c), shell)
+  end
+
+  defp run(%{"op" => "select_key"} = c) do
+    case Halyard.Bulk.select_key(resolver(c), c["id"]) do
+      {:ok, key} -> key
+      :error -> nil
+    end
+  end
+
+  defp run(%{"op" => "bulk_actions"} = c) do
+    for {a, subjects} <- Halyard.Bulk.bulk_actions(resolver(c), c["ids"] || []),
+        do: %{"action" => a.id, "subjects" => subjects}
+  end
+
+  defp run(%{"op" => "drop_zones"} = c) do
+    for {t, subjects} <- Halyard.Bulk.drop_zones(resolver(c), c["action"], c["ids"] || []),
+        do: %{"target" => t, "subjects" => subjects}
   end
 
   defp run(%{"op" => "drop_targets"} = c) do
@@ -219,6 +247,18 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "format_caps"} = c), do: Caps.format(c["names"] || [])
 
+  defp run(%{"op" => "caps_hash"} = c), do: Caps.hash(c["names"])
+
+  defp run(%{"op" => "caps_value"} = c) do
+    case Caps.parse_value(c["caps"]) do
+      {:ok, {:list, caps}} -> %{"kind" => "list", "names" => Caps.names(caps)}
+      {:ok, {:token, t}} -> %{"kind" => "token", "token" => t}
+      {:error, _} -> nil
+    end
+  end
+
+  defp run(%{"op" => "caps_snap"} = c), do: Caps.snap(Caps.profiles(c["profiles"]), c["posted"])
+
   defp run(%{"op" => "decor"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
     {:ok, kind} = Manifest.kind(c["kind"])
@@ -278,12 +318,27 @@ defmodule Halyard.VectorsTest do
     Nav.fallback_action(a)
   end
 
-  defp run(%{"op" => "side_path"} = c) do
+  defp run(%{"op" => "regions_of"} = c) do
     {:ok, shell} = Halyard.Shell.from_map(c["shell"])
-    Halyard.Side.path(page(c), shell)
+    Halyard.Regions.regions_of(c["page"] && page(c), shell)
   end
 
-  defp run(%{"op" => "side_navigate"} = c), do: Halyard.Side.navigate(c["stack"], c["nav"])
+  defp run(%{"op" => "region_open"} = c) do
+    {:ok, a} = Action.from_map(c["open"])
+
+    case Halyard.Regions.open(regions(c["regions"]), c["stacks"], c["from"], a) do
+      {:ok, stacks} -> stacks
+      :screen -> nil
+    end
+  end
+
+  defp run(%{"op" => "region_navigate"} = c) do
+    {stack, close} = Halyard.Regions.navigate(c["rule"], c["stack"], c["nav"])
+    %{"stack" => stack, "close" => close}
+  end
+
+  defp run(%{"op" => "region_keep"} = c),
+    do: Halyard.Regions.keep(regions(c["before"]), regions(c["after"]), c["stacks"])
 
   defp run(%{"op" => "caps_fallback"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
@@ -314,6 +369,13 @@ defmodule Halyard.VectorsTest do
     case Halyard.Fallback.page(catalog(c), caps, page(c), strict: c["strict"] == true) do
       {:ok, p} -> p
       {:error, :fallback} -> "error"
+    end
+  end
+
+  defp regions(list) do
+    for r <- list || [] do
+      {:ok, r} = Halyard.Region.from_map(r)
+      r
     end
   end
 
@@ -417,14 +479,19 @@ defmodule Halyard.ScaleVectorsTest do
       title: "Scale",
       position: "1",
       blocks:
-        for(i <- 0..(blocks - 1)//1, do: %Block{id: "b#{i}", type: "entry@1", label: "Item #{i}"})
+        for(
+          i <- 0..(blocks - 1)//1,
+          do: %Block{id: "b#{i}", type: "halyard.entry@1", label: "Item #{i}"}
+        )
     }
   end
 
   defp flat_page(n) do
     %{
       scale_page(n)
-      | markup: [%Markup{id: "s", kind: "section@1", label: "All", start: "b0", end: "b#{n - 1}"}]
+      | markup: [
+          %Markup{id: "s", kind: "halyard.section@1", label: "All", start: "b0", end: "b#{n - 1}"}
+        ]
     }
   end
 
@@ -442,7 +509,7 @@ defmodule Halyard.ScaleVectorsTest do
       for j <- 0..(s - 1)//1 do
         %Markup{
           id: "s#{j}",
-          kind: "section@1",
+          kind: "halyard.section@1",
           label: "Section #{j}",
           start: "b#{j * k}",
           end: "b#{j * k + k - 1}"
@@ -457,7 +524,7 @@ defmodule Halyard.ScaleVectorsTest do
       for j <- 0..(d - 1)//1 do
         %Markup{
           id: "m#{j}",
-          kind: "section@1",
+          kind: "halyard.section@1",
           label: "Level #{j}",
           start: "b0",
           end: "b0",

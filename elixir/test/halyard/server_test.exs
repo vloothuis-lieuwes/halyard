@@ -29,61 +29,66 @@ defmodule Halyard.ServerTest do
 
   setup_all do
     {:ok, m} = Manifest.parse(@manifest)
-    {:ok, full} = Caps.new(["card@1", "board@1", "glow@1", "edge@1", "permission@1"])
-    {:ok, no_glow} = Caps.new(["card@1"])
+    {:ok, full} = Caps.new(["d.card@1", "d.board@1", "d.glow@1", "d.edge@1", "d.permission@1"])
+    {:ok, no_glow} = Caps.new(["d.card@1"])
     %{cat: Catalog.new!([m]), full: full, no_glow: no_glow}
   end
 
   defp page(b), do: %Page{halyard: "2.0", path: "/p", position: "1", blocks: [b]}
-  defp decorated(ds), do: %Block{id: "a", type: "entry@1", decor: ds}
+  defp decorated(ds), do: %Block{id: "a", type: "halyard.entry@1", decor: ds}
 
   test "check_page", %{cat: cat, full: full, no_glow: no_glow} do
     none = %Caps{}
 
     cases = [
-      {"good", full, page(%Block{id: "a", type: "card", props: %{"owner" => "x"}}), ""},
-      {"baseline without caps", none, page(%Block{id: "a", type: "entry@1"}), ""},
-      {"not in caps", none, page(%Block{id: "a", type: "card@1", props: %{"owner" => "x"}}),
+      {"good", full, page(%Block{id: "a", type: "d.card@1", props: %{"owner" => "x"}}), ""},
+      {"baseline without caps", none, page(%Block{id: "a", type: "halyard.entry@1"}), ""},
+      {"not in caps", none, page(%Block{id: "a", type: "d.card@1", props: %{"owner" => "x"}}),
        "not in the caps"},
-      {"not in catalog", full, page(%Block{id: "a", type: "nope@1"}), "not in the catalog"},
-      {"wrong kind", full, page(%Block{id: "a", type: "related@1"}), "not in the catalog"},
+      {"not in catalog", full, page(%Block{id: "a", type: "d.nope@1"}), "not in the catalog"},
+      {"wrong kind", full, page(%Block{id: "a", type: "halyard.related@1"}),
+       "not in the catalog"},
       {"undeclared", full,
-       page(%Block{id: "a", type: "card@1", props: %{"owner" => "x", "y" => 1}}),
+       page(%Block{id: "a", type: "d.card@1", props: %{"owner" => "x", "y" => 1}}),
        ~s(prop "y" is not declared)},
-      {"bad prop", full, page(%Block{id: "a", type: "card@1"}), "prop /owner: missing"},
+      {"bad prop", full, page(%Block{id: "a", type: "d.card@1"}), "prop /owner: missing"},
       {"props without lens", full,
        %Page{halyard: "2.0", path: "/p", position: "1", props: %{"n" => 1}}, "without a lens"},
       {"invalid page", full,
-       %Page{blocks: [%Block{id: "a", type: "entry@1"}, %Block{id: "a", type: "entry@1"}]},
-       "invalid page: duplicate_id (a)"},
+       %Page{
+         blocks: [
+           %Block{id: "a", type: "halyard.entry@1"},
+           %Block{id: "a", type: "halyard.entry@1"}
+         ]
+       }, "invalid page: duplicate_id (a)"},
       {"decoration", full,
-       page(decorated([%Decoration{name: "glow@1", props: %{"tone" => "b"}}])), ""},
-      {"decoration outside caps", no_glow, page(decorated([%Decoration{name: "glow@1"}])),
-       ~s(decoration "glow@1" is not in the caps)},
-      {"decoration not in catalog", full, page(decorated([%Decoration{name: "nope@1"}])),
-       ~s(decoration "nope@1" is not in the catalog)},
-      {"decoration outside appliesTo", full, page(decorated([%Decoration{name: "edge@1"}])),
-       ~s(does not apply to block "entry@1")},
+       page(decorated([%Decoration{name: "d.glow@1", props: %{"tone" => "b"}}])), ""},
+      {"decoration outside caps", no_glow, page(decorated([%Decoration{name: "d.glow@1"}])),
+       ~s(decoration "d.glow@1" is not in the caps)},
+      {"decoration not in catalog", full, page(decorated([%Decoration{name: "d.nope@1"}])),
+       ~s(decoration "d.nope@1" is not in the catalog)},
+      {"decoration outside appliesTo", full, page(decorated([%Decoration{name: "d.edge@1"}])),
+       ~s(does not apply to block "halyard.entry@1")},
       {"decoration bad props", full,
-       page(decorated([%Decoration{name: "glow", props: %{"tone" => "c"}}])),
+       page(decorated([%Decoration{name: "d.glow@1", props: %{"tone" => "c"}}])),
        "decor 0: prop /tone: value"},
       {"decoration undeclared prop", full,
-       page(decorated([%Decoration{name: "glow", props: %{"x" => 1}}])),
+       page(decorated([%Decoration{name: "d.glow@1", props: %{"x" => 1}}])),
        ~s(prop "x" is not declared)},
       {"markup decoration", full,
        %Page{
-         blocks: [%Block{id: "a", type: "entry@1"}],
+         blocks: [%Block{id: "a", type: "halyard.entry@1"}],
          markup: [
            %Markup{
              id: "s",
-             kind: "section@1",
+             kind: "halyard.section@1",
              start: "a",
              end: "a",
-             decor: [%Decoration{name: "edge@1"}]
+             decor: [%Decoration{name: "d.edge@1"}]
            }
          ]
        }, ""},
-      {"lens props", full, %Page{lens: "board@1", props: %{"n" => "x"}}, "prop /n: type"},
+      {"lens props", full, %Page{lens: "d.board@1", props: %{"n" => "x"}}, "prop /n: type"},
       {"query form", full, acting(%{to: "/s?view=all"}), ""},
       {"query form submit label", full, acting(%{to: "/s", submit_label: "Search"}), ""},
       {"submit form submit label", full, acting(%{kind: "submit", to: "", submit_label: "Apply"}),
@@ -134,13 +139,13 @@ defmodule Halyard.ServerTest do
        }), ~s(a gesture of kind "dismiss")},
       {"vocabulary kind", full, vocab(%{}), ""},
       {"vocabulary kind outside caps", none, vocab(%{}),
-       ~s(action "permission@1" is not in the caps)},
-      {"vocabulary kind not in catalog", full, vocab(%{kind: "share@1"}),
-       ~s(action "share@1" is not in the catalog)},
+       ~s(action "d.permission@1" is not in the caps)},
+      {"vocabulary kind not in catalog", full, vocab(%{kind: "d.share@1"}),
+       ~s(action "d.share@1" is not in the catalog)},
       {"vocabulary kind bad props", full, vocab(%{props: %{"permission" => "mic"}}),
        "action s: prop /permission: value"},
       {"vocabulary kind with key", full, vocab(%{key: "k"}),
-       ~s(member "key" does not belong to kind "permission@1")},
+       ~s(member "key" does not belong to kind "d.permission@1")},
       {"vocabulary kind with to", full, vocab(%{to: "/x"}), ~s(member "to" does not belong)}
     ]
 
@@ -171,14 +176,14 @@ defmodule Halyard.ServerTest do
     do:
       acting(
         Map.merge(
-          %{kind: "permission@1", to: "", form: [], props: %{"permission" => "camera"}},
+          %{kind: "d.permission@1", to: "", form: [], props: %{"permission" => "camera"}},
           fields
         )
       )
 
   test "check_frame" do
     cat = Catalog.baseline()
-    f = %Frame{patch: %Patch{blocks: [%Block{id: "a", type: "card@1"}]}}
+    f = %Frame{patch: %Patch{blocks: [%Block{id: "a", type: "d.card@1"}]}}
     assert [_] = Server.check_frame(cat, %Caps{}, f)
     assert Server.check_frame(cat, %Caps{}, %Frame{reload: true}) == []
     assert Server.check_frame(cat, %Caps{}, nil) == []
@@ -192,10 +197,10 @@ defmodule Halyard.ServerTest do
     path: "/b",
     position: "1",
     subject: "board",
-    blocks: [%Block{id: "t1", type: "entry@1", class: "card"}],
+    blocks: [%Block{id: "t1", type: "halyard.entry@1", class: "card"}],
     markup: [
-      %Markup{id: "todo", kind: "section@1", start: "t1", end: "t1"},
-      %Markup{id: "done", kind: "section@1"}
+      %Markup{id: "todo", kind: "halyard.section@1", start: "t1", end: "t1"},
+      %Markup{id: "done", kind: "halyard.section@1"}
     ],
     classes: %{"card" => %Class{actions: ["archive", "drag"], edit: ["title"], drop: ["*"]}}
   }
@@ -209,9 +214,9 @@ defmodule Halyard.ServerTest do
           action("edit", %Scope{level: "field", field: "title"}),
           action("move", %Scope{level: "gesture", gesture: "drop"}),
           action("new", %Scope{level: "page"}),
-          action("rename", %Scope{level: "markup", target: %{"kind" => "section"}}),
+          action("rename", %Scope{level: "markup", target: %{"kind" => "halyard.section@1"}}),
           action("hint", %Scope{level: "block"}, kind: "open", to: "/h"),
-          action("local", %Scope{level: "page"}, kind: "permission@1")
+          action("local", %Scope{level: "page"}, kind: "d.permission@1")
         ]
     }
 
@@ -255,12 +260,12 @@ defmodule Halyard.ServerTest do
     blocks: [
       %Block{
         id: "t1",
-        type: "entry@1",
+        type: "halyard.entry@1",
         v: %{"status" => "s1", "priority" => "p1", "a/b" => "x1"}
       },
-      %Block{id: "t2", type: "entry@1"}
+      %Block{id: "t2", type: "halyard.entry@1"}
     ],
-    markup: [%Markup{id: "lane", kind: "section@1", start: "t1", end: "t2"}]
+    markup: [%Markup{id: "lane", kind: "halyard.section@1", start: "t1", end: "t2"}]
   }
 
   defp stale(subject, field),
@@ -335,5 +340,25 @@ defmodule Halyard.ServerTest do
 
     assert {:error, [%Problem{code: "invalid"}]} =
              Server.require_preconditions(bad, a, %Submit{subject: "t1"})
+  end
+
+  test "bulk preconditions check each subject in subjects order" do
+    p = %{
+      @tokens
+      | blocks: @tokens.blocks ++ [%Block{id: "t3", type: "entry@1", v: %{"status" => "s3"}}],
+        markup: [%Markup{id: "lane", kind: "section@1", start: "t1", end: "t3"}]
+    }
+
+    s = %Submit{
+      action: "close",
+      subjects: ["t3", "t1"],
+      subject_preconditions: %{"t1" => %{"status" => "old"}, "t3" => %{"status" => "s3"}}
+    }
+
+    assert {:error, [stale("t1", "status")]} == Server.check_preconditions(p, s)
+
+    a = %Action{id: "close", kind: "submit", touches: ["status"]}
+    s = %{s | subject_preconditions: %{"t1" => %{"status" => "s1", "priority" => "p1"}}}
+    assert {:error, [missing("t3", "status")]} == Server.require_preconditions(p, a, s)
   end
 end

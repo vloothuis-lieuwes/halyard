@@ -22,7 +22,7 @@ func (navProvider) Page(_ context.Context, path string, _ manifest.Caps) (*halya
 		{ID: "done", Kind: halyard.KindDismiss, Label: "Done", Scope: page},
 		{ID: "back", Kind: halyard.KindDismiss, Label: "Back", Scope: page, Until: "/p"},
 		{ID: "new", Kind: halyard.KindOpen, Label: "New", Scope: page, To: "/n", Intent: halyard.IntentTask},
-		{ID: "notify", Kind: "permission@1", Label: "Notify", Scope: page},
+		{ID: "notify", Kind: "d.permission@1", Label: "Notify", Scope: page},
 	}}, nil
 }
 
@@ -82,7 +82,7 @@ func TestNavWithCap(t *testing.T) {
 	if got := actionsJSON(p); !strings.Contains(got, `"id":"done"`) || !strings.Contains(got, `"intent":"task"`) || strings.Contains(got, "notify") {
 		t.Fatalf("actions with nav@1: %s", got)
 	}
-	p, _ = navServe(t, httptest.NewRequest("GET", "/page?path=/x&caps=nav@1,permission@1", nil))
+	p, _ = navServe(t, httptest.NewRequest("GET", "/page?path=/x&caps=nav@1,d.permission@1", nil))
 	if got := actionsJSON(p); !strings.Contains(got, `"id":"notify"`) {
 		t.Fatalf("a vocabulary kind in the caps is left out: %s", got)
 	}

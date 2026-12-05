@@ -3,6 +3,17 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Prefetch (core 10.3): `prefetch`, `intent` or `visible`, on actions of
+  kind `open` and on shell `nav` entries, and page requests marked
+  `prefetch=<level>`. Of the clients only SwiftUI on iOS prefetches: on a
+  press (iOS 18), a pointer hover, and, when the app passes
+  `visiblePrefetch: true`, for rows on screen (iOS 18). The web client and
+  TUI fetch as usual. Go servers read the marker with `server.Prefetch`,
+  Elixir with `Halyard.Plug.prefetch/1`.
+  Resolvers read only the first 16 marked actions of a page.
+- Operators: no server library rate-limits prefetches, counts them
+  separately or stops them from extending a session. Do this yourself, in the
+  application or its proxy.
 - The Lit client can opt in to custom controls for unknown input types,
   including a text-authoritative native color picker.
 - A stored outcome may carry `notice`: one line that says what the write
@@ -12,6 +23,21 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   TypeScript `PageSession` take an `OnNotice` / `onNotice` hook.
 - Form actions may provide `submitLabel` for the form's submit button,
   independently of the action label; missing or empty uses the action label.
+- A client fetches a screen's page again when the screen becomes current
+  again, unless it kept the page's live stream open while hidden. It shows
+  the old page meanwhile (core 10.1).
+- After a stored outcome, a client fetches each static region page it
+  shows again (core 10.2.5).
+
+- Bulk selection (core 6.8, design `spec/design/selection.md`): a class
+  may carry a `select` group key, and one selection holds one key. Only
+  blocks with a bulk action are selectable. A bulk action is offered when
+  it applies to at least one selected block, with both counts, and is sent
+  for the applicable subjects only. A `drop` action with `many` is a bulk
+  drop: `subjects` with `target`. Bulk submits carry
+  `subjectPreconditions`. `BulkActions` returns each action with its
+  applicable subjects; new `SelectKey`, `ApplicableSubjects` and
+  `DropZones` (Go, TS, Elixir, Swift).
 
 - Actions have a `kind` (core 6.1). It replaces `submit: true` and the
   action member `dismiss`. Core kinds are `open`, `submit` and `dismiss`.

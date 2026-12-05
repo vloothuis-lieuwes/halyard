@@ -359,6 +359,17 @@
           "description": "Kind dismiss: the path to go back to (10.1).",
           "type": "string"
         },
+        "region": {
+          "description": "Kind open: the id of a region to open `to` in (10.2.3).",
+          "type": "string"
+        },
+        "prefetch": {
+          "description": "Kind open: how early the client may fetch the filled `to` (10.3). Absent or any other value: no prefetch.",
+          "examples": [
+            "intent",
+            "visible"
+          ]
+        },
         "many": {
           "description": "A bulk action: may be submitted with subjects (6.8). Sent only when the caps hold many@1.",
           "type": "boolean"
@@ -408,6 +419,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "select": {
+          "description": "The group key for bulk selection (6.3, 6.8). A hint; the server does not check it.",
+          "type": "string",
+          "pattern": "^[a-z0-9._-]{1,64}$"
         }
       }
     },
@@ -500,9 +516,13 @@
             "$ref": "#/$defs/problem"
           }
         },
-        "side": {
-          "description": "The page the client shows beside this one (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
-          "type": "string"
+        "regions": {
+          "description": "The regions of this screen (10.2). At most 32 entries. An empty list: no regions.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/region"
+          }
         }
       }
     },
@@ -868,6 +888,16 @@
           "minItems": 1,
           "maxItems": 500,
           "uniqueItems": true
+        },
+        "subjectPreconditions": {
+          "description": "With subjects: for each subject id, its preconditions (6.8).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -960,13 +990,24 @@
               },
               "group": {
                 "type": "string"
+              },
+              "prefetch": {
+                "description": "How early the client may fetch `path` (10.3). Absent or any other value: no prefetch.",
+                "examples": [
+                  "intent",
+                  "visible"
+                ]
               }
             }
           }
         },
-        "side": {
-          "description": "The side page of screens whose page names none (10.2). Sent only when the caps hold side@1. A path on the same server. A client drops one that breaks the path rules of 10.1.",
-          "type": "string"
+        "regions": {
+          "description": "The regions of screens whose page declares none (10.2). At most 32 entries.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/region"
+          }
         }
       }
     },
@@ -984,9 +1025,9 @@
       }
     },
     "typeName": {
-      "description": "A type name: name or name@major (spec 2.1).",
+      "description": "A type name: vocab.name@major (spec 2.1).",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*(@[1-9][0-9]{0,8})?$"
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*@[1-9][0-9]{0,8}$"
     },
     "label": {
       "description": "Plain text. The accessible name.",
@@ -1014,7 +1055,8 @@
                   "link",
                   "lens",
                   "decoration",
-                  "action"
+                  "action",
+                  "region"
                 ]
               },
               "name": {
@@ -1036,6 +1078,33 @@
           "items": {
             "$ref": "manifest.schema.json"
           }
+        }
+      }
+    },
+    "region": {
+      "description": "A region: a place beside the screen where the client shows live pages (10.2.1).",
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "description": "Unique in the list. Actions name it.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "type": {
+          "description": "A region type name in canonical form. Sent only when the caps hold it.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The page the region shows when its region stack is empty. A path on the same server (10.1).",
+          "type": "string"
+        },
+        "props": {
+          "description": "Declared by the region type's manifest.",
+          "type": "object"
         }
       }
     }

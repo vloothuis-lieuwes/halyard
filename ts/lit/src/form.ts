@@ -1,4 +1,4 @@
-import { isQueryForm, relationPath, type Action, type Input, type Performance } from "@sourcehaven/halyard";
+import { isQueryForm, QUERY_DEBOUNCE_MS, relationPath, type Action, type Input, type Performance } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
@@ -251,7 +251,10 @@ export function inlineFormView(ctx: PageContext, action: Action): TemplateResult
   const page = ctx.session.page!;
   let req = ctx.inline;
   if (!req || req.action.id !== action.id) {
-    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), page.subject ? { subject: page.subject } : {});
+    // The form's values come from this page: its tokens go with them (spec 7.3, rule 11).
+    const read = ctx.session.read();
+    const perf = { ...(page.subject ? { subject: page.subject } : {}), ...(read ? { read } : {}) };
+    req = ctx.inline = ctx.request(action, (action.form ?? []).map((i) => ({ ...i })), perf);
   }
   const r = req;
   const cancel = ctx.pageActions().find((a) => a.weight === "decline" && !a.form?.length);
@@ -282,8 +285,6 @@ export function inlineFormView(ctx: PageContext, action: Action): TemplateResult
   </form>`);
 }
 
-/** Milliseconds a filter's text waits after typing before it applies. */
-const FILTER_DEBOUNCE_MS = 350;
 
 /**
  * The page's query forms as a bar above the page (spec 6.5.1): text applies
@@ -311,7 +312,7 @@ export function filterBar(ctx: PageContext, claimed: ReadonlySet<string>): Templ
             // The timer lives on the request, so a redraw between keys does not lose it.
             if (req.timer) clearTimeout(req.timer);
             req.timer = undefined;
-            if (el instanceof HTMLInputElement && el.type === "text") req.timer = setTimeout(() => apply(form), FILTER_DEBOUNCE_MS);
+            if (el instanceof HTMLInputElement && el.type === "text") req.timer = setTimeout(() => apply(form), QUERY_DEBOUNCE_MS);
             else apply(form);
           }}>
           ${fields(ctx, req)}

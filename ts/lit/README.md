@@ -15,19 +15,24 @@ halyard gen -lit src/renderers.ts -lit-types ./tasks.gen.js tasks.json
 delete the registration of a type you do not want to draw.
 
 ```ts
-import { Renderers } from "@sourcehaven/halyard-lit";
-import "@sourcehaven/halyard-lit/app";
+import { createApp } from "@sourcehaven/halyard-lit/app";
 import "@sourcehaven/halyard-lit/style.css";
-import { registerTasks } from "./renderers.js";
+import { tasks } from "./renderers.js";
 
-const r = new Renderers();
-registerTasks(r);
-
-const app = document.querySelector("halyard-app")!;
-app.renderers = r;
+const app = createApp({ vocabularies: [tasks], server: "/halyard" });
 app.token = token; // a property, never an attribute
-app.server = "/halyard";
+document.body.append(app);
 ```
+
+A vocabulary is an object: `{ manifest, renderers, stylesheet }`.
+Importing it registers nothing. `createApp` and `new Renderers({
+vocabularies })` register the baseline first, then the given
+vocabularies. They throw on a vocabulary given twice, one named
+`halyard`, a `requires` that is not registered, and a vocabulary whose
+`renderers` registers a type its own manifest does not declare. Caps come
+from the registered views. The client sends their caps hash and posts the
+list to `POST {base}/caps` when the server does not know it. Type names are
+full names, such as `tasks.task@1`.
 
 `<halyard-app>` takes `server`, `routing` (`path`, the default, `hash` or
 `memory`) and `allow-insecure` as attributes. It takes `renderers`,
@@ -67,6 +72,18 @@ Register only types whose server accepts color text. Other custom renderers can 
 `Renderers.input`: they must render the authoritative text input with the
 provided id and `data-hy-input` index, preserve its required state, and let
 input/change events bubble to the form. Built-in types cannot be overridden.
+
+Region types (spec 10.2) come from vocabularies. Register each one the
+client draws with its placement and navigation rule, as the vocabulary
+defines them:
+
+```ts
+r.vocabulary(ui.manifest).region("halyard-ui.sidebar@1", { placement: "leading", rule: "reset" });
+```
+
+Only registered region types go in the caps. Leading regions show in the
+sidebar instead of the shell's `nav`; trailing regions show after the main
+screen.
 
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.

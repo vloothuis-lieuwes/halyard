@@ -5,12 +5,12 @@ public func outline(_ page: Page) throws -> String {
     func walk(_ n: TreeNode, _ indent: String) {
         for c in n.children {
             if let m = c.markup {
-                let known = TypeName.same(m.kind, "section@1")
-                lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(TypeName.canonical(m.kind)): \(m.name)")
+                let known = TypeName.same(m.kind, "halyard.section@1")
+                lines.append(known ? "\(indent)# \(m.name)" : "\(indent)# ! \(m.kind): \(m.name)")
                 walk(c, indent + "  ")
             } else if let b = c.block {
-                guard TypeName.same(b.type, "entry@1"), let e = Baseline.EntryV1.decode(b.props) else {
-                    lines.append("\(indent)- ! \(TypeName.canonical(b.type)): \(b.name)")
+                guard TypeName.same(b.type, "halyard.entry@1"), let e = Baseline.EntryV1.decode(b.props) else {
+                    lines.append("\(indent)- ! \(b.type): \(b.name)")
                     continue
                 }
                 lines.append("\(indent)- \(b.name)")
@@ -23,7 +23,7 @@ public func outline(_ page: Page) throws -> String {
     let names = Dictionary(page.blocks.map { ($0.id, $0.name) }, uniquingKeysWith: { _, last in last })
     for l in page.links ?? [] {
         guard let from = names[l.from], let to = names[l.to] else { continue }
-        let head = TypeName.same(l.kind, "related@1") ? "link \(l.name)" : "link ! \(TypeName.canonical(l.kind))"
+        let head = TypeName.same(l.kind, "halyard.related@1") ? "link \(l.name)" : "link ! \(l.kind)"
         lines.append("\(head): \(from) -> \(to)")
     }
     for w in page.warnings ?? [] { lines.append("warning \(w.code): \(w.detail ?? "")") }

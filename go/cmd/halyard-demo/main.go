@@ -2,7 +2,7 @@
 // binding, for the example apps. It keeps its data in memory. Every few
 // seconds another user changes a task, so the stream has something to show.
 //
-//	go run ./cmd/halyard-demo [-addr 127.0.0.1:7730] [-chaos 4s]
+//	go run ./cmd/halyard-demo [-addr 127.0.0.1:7730] [-chaos 4s] [-vanish 403|404]
 package main
 
 import (
@@ -18,9 +18,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -91,18 +94,26 @@ func (s *store) changed() {
 	s.hub.Notify()
 }
 
-type provider struct{ s *store }
+type provider struct {
+	s *store
+	// vanish, when set, is what poster pages answer after SIGHUP, to try a
+	// page that goes away under an open slideshow.
+	vanish   error
+	vanished *atomic.Bool
+}
 
 func (p provider) Shell(context.Context) (*halyard.Shell, error) {
 	return &halyard.Shell{Halyard: halyard.Version, Title: "Tasks", Home: "/board", Nav: []halyard.NavItem{
 		{Label: "Board", Path: "/board", Group: "Work"},
+		{Label: "Gallery", Path: "/gallery", Group: "Showcase"},
+		{Label: "Stories", Path: "/stories", Group: "Showcase"},
 		{Label: "About", Path: "/about", Group: "Help"},
 	}}, nil
 }
 
-// Topics makes /about static: it never changes.
+// Topics makes /about and the showcase pages static: they never change.
 func (p provider) Topics(_ context.Context, path string) ([]string, error) {
-	if path == "/about" {
+	if path == "/about" || isShowcase(path) && !(p.vanish != nil && strings.HasPrefix(path, "/poster/")) {
 		return nil, server.ErrStatic
 	}
 	return nil, nil
@@ -116,6 +127,12 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 		return p.s.board(caps), nil
 	case path == "/about":
 		return about(), nil
+	case p.vanish != nil && p.vanished.Load() && strings.HasPrefix(path, "/poster/"):
+		return nil, p.vanish
+	case isShowcase(path):
+		if p, ok := showcasePage(path, caps); ok {
+			return p, nil
+		}
 	case strings.HasPrefix(path, "/task/"):
 		if t := p.s.find(strings.TrimPrefix(path, "/task/")); t != nil {
 			return p.s.item(t, caps), nil
@@ -128,15 +145,15 @@ func (s *store) page(path, title string) *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: path, Title: title, Position: fmt.Sprint(s.position)}
 }
 
-// block draws a task as task@1, or as entry@1 for a client without it.
+// block draws a task as tasks.task@1, or as halyard.entry@1 for a client without it.
 func (t *task) block(caps manifest.Caps) halyard.Block {
 	fields := []any{map[string]any{"field": "owner", "label": "Owner", "value": t.owner}}
 	// The same key on the board and on the task's page pairs the two for a move.
 	b := halyard.Block{ID: t.id, Label: t.title, Class: "task", Match: "task:" + t.id, V: map[string]string{
 		"status": fmt.Sprint(t.version), "owner": fmt.Sprint(t.version),
 	}}
-	if caps.Has("task@1") {
-		b.Type = "task@1"
+	if caps.Has("tasks.task@1") {
+		b.Type = "tasks.task@1"
 		b.Props = halyard.Props{"status": t.status, "priority": t.priority, "due": t.due, "fields": fields}
 		return b
 	}
@@ -144,7 +161,7 @@ func (t *task) block(caps manifest.Caps) halyard.Block {
 	if t.due != "" {
 		fields = append(fields, map[string]any{"label": "Due", "value": t.due})
 	}
-	b.Type = "entry@1"
+	b.Type = "halyard.entry@1"
 	b.Props = halyard.Props{"fields": fields}
 	return b
 }
@@ -168,7 +185,7 @@ func choices(values []string) []halyard.Choice {
 func (s *store) board(caps manifest.Caps) *halyard.Page {
 	p := s.page("/board", "Board")
 	for _, st := range statuses {
-		m := halyard.Markup{ID: "lane:" + st.id, Kind: "section@1", Label: st.label}
+		m := halyard.Markup{ID: "lane:" + st.id, Kind: "halyard.section@1", Label: st.label}
 		for _, t := range s.tasks {
 			if t.status == st.id {
 				p.Blocks = append(p.Blocks, t.block(caps))
@@ -190,10 +207,10 @@ func (s *store) board(caps manifest.Caps) *halyard.Page {
 		}
 	}
 	p.Actions = []halyard.Action{
-		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}},
+		{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/task/{id}", Prefetch: halyard.PrefetchVisible, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop,
-				Target: &halyard.Target{Selector: map[string]string{"kind": "section"}}}},
+				Target: &halyard.Target{Selector: map[string]string{"kind": "halyard.section@1"}}}},
 		ownerAction(),
 		{ID: "remove", Label: "Delete", Weight: "decline", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock}},
 		{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage},
@@ -213,17 +230,17 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 	p.Blocks = []halyard.Block{t.block(caps)}
 	for i, n := range t.notes {
 		b := halyard.Block{ID: fmt.Sprintf("%s/note/%d", t.id, i), Label: "Note"}
-		if caps.Has("note@1") {
-			b.Type = "note@1"
+		if caps.Has("tasks.note@1") {
+			b.Type = "tasks.note@1"
 			b.Props = halyard.Props{"text": n, "author": "Ann", "pinned": i == 0}
 		} else {
-			b.Type = "entry@1"
+			b.Type = "halyard.entry@1"
 			b.Props = halyard.Props{"text": n}
 		}
 		p.Blocks = append(p.Blocks, b)
 	}
 	if len(t.notes) > 0 {
-		p.Markup = []halyard.Markup{{ID: "notes", Kind: "section@1", Label: "Notes",
+		p.Markup = []halyard.Markup{{ID: "notes", Kind: "halyard.section@1", Label: "Notes",
 			Start: p.Blocks[1].ID, End: p.Blocks[len(p.Blocks)-1].ID}}
 	}
 	for _, id := range t.related {
@@ -231,7 +248,7 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 			b := r.block(caps)
 			b.Class = ""
 			p.Blocks = append(p.Blocks, b)
-			p.Links = append(p.Links, halyard.Link{ID: "rel:" + id, Kind: "related@1", From: t.id, To: id})
+			p.Links = append(p.Links, halyard.Link{ID: "rel:" + id, Kind: "halyard.related@1", From: t.id, To: id})
 		}
 	}
 	p.Actions = []halyard.Action{
@@ -252,9 +269,9 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 
 func about() *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: "/about", Title: "About", Position: "1", Blocks: []halyard.Block{
-		{ID: "what", Type: "entry@1", Label: "What this is", Props: halyard.Props{
+		{ID: "what", Type: "halyard.entry@1", Label: "What this is", Props: halyard.Props{
 			"text": "A Halyard demo server. The board changes by itself every few seconds."}},
-		{ID: "static", Type: "entry@1", Label: "This page", Props: halyard.Props{
+		{ID: "static", Type: "halyard.entry@1", Label: "This page", Props: halyard.Props{
 			"text": "This page is static: the server answers its stream with 204."}},
 	}}
 }
@@ -370,15 +387,43 @@ func (s *store) chaos(every time.Duration) {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7730", "listen `address`")
 	every := flag.Duration("chaos", 4*time.Second, "change a task this often; 0: never")
+	vanish := flag.Int("vanish", 0, "test switch: after SIGHUP, poster pages answer this `status` (403 or 404)")
 	flag.Parse()
-	if err := run(*addr, *every); err != nil {
+	if *vanish != 0 && *vanish != http.StatusForbidden && *vanish != http.StatusNotFound {
+		fmt.Fprintln(os.Stderr, "-vanish takes 403 or 404")
+		os.Exit(2)
+	}
+	var opts []func(*provider)
+	if *vanish != 0 {
+		opts = append(opts, vanishOnHangup(*vanish))
+	}
+	if err := run(*addr, *every, opts...); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(addr string, every time.Duration) error {
-	h, s, err := newHandler()
+// vanishOnHangup makes SIGHUP take the poster pages away.
+func vanishOnHangup(status int) func(*provider) {
+	return func(p *provider) {
+		p.vanish = server.ErrNotFound
+		if status == http.StatusForbidden {
+			p.vanish = server.ErrForbidden
+		}
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGHUP)
+		vanished, hub := p.vanished, p.s.hub
+		go func() {
+			for range signals {
+				vanished.Store(true)
+				hub.Notify()
+			}
+		}()
+	}
+}
+
+func run(addr string, every time.Duration, opts ...func(*provider)) error {
+	h, s, err := newHandler(opts...)
 	if err != nil {
 		return err
 	}
@@ -394,7 +439,7 @@ func run(addr string, every time.Duration) error {
 }
 
 // newHandler serves the demo under /halyard, with strict checks of every page.
-func newHandler() (http.Handler, *store, error) {
+func newHandler(opts ...func(*provider)) (http.Handler, *store, error) {
 	tasks, err := manifest.Parse(tasksManifest)
 	if err != nil {
 		return nil, nil, err
@@ -405,7 +450,11 @@ func newHandler() (http.Handler, *store, error) {
 	}
 	hub := &server.Hub{}
 	s := newStore(hub)
-	h, err := server.Handler(provider{s}, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
+	pr := provider{s: s, vanished: &atomic.Bool{}}
+	for _, o := range opts {
+		o(&pr)
+	}
+	h, err := server.Handler(pr, server.Options{Hub: hub, Catalog: catalog, Validate: true, Heartbeat: 10 * time.Second})
 	if err != nil {
 		return nil, nil, err
 	}
