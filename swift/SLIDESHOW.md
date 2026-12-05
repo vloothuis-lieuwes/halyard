@@ -15,7 +15,7 @@ spec, the runtimes or HalyardUI.
 
 ## 3. Design
 
-- `poster@1` gains `shots`: a list of `shot` structs, empty by default. A
+- `tasks.poster@1` gains `shots`: a list of `shot` structs, empty by default. A
   `shot` has `palette`, `symbol` (the same enum values as the poster) and
   `caption` (a string).
   Every member has a default, so `{}` draws the default art. The generator
@@ -54,9 +54,9 @@ its sibling blocks, which HalyardUI does not offer.
 
 ## 4. Other clients
 
-A client with `poster@1` in its caps but no custom view shows `shots` with its
+A client with `tasks.poster@1` in its caps but no custom view shows `shots` with its
 generic view, as one run of text, with only a comma between shots. This is
-accepted for a demo. A client without `poster@1` gets `entry@1`, as now, and no
+accepted for a demo. A client without `tasks.poster@1` gets `halyard.entry@1`, as now, and no
 shots.
 
 ## 5. Threat model
