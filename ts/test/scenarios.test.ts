@@ -144,6 +144,9 @@ const reconnectsAfterGone = (c: HalyardClient): SessionClient => ({
   },
 });
 
+/** Scenarios whose checkpoint c1 must be announced. */
+const announcing = new Set(["outcome-notice", "outcome-notice-refused", "outcome-notice-clean"]);
+
 const failed = (r: Report): string[] => r.checks.filter((c) => c.verdict === "fail").map((c) => c.name);
 
 describe.skipIf(!server)("scenarios", async () => {
@@ -154,15 +157,10 @@ describe.skipIf(!server)("scenarios", async () => {
         const r = await play(e, v);
         expect(failed(r)).toEqual([]);
         expect(r.verdict).not.toBe("fail");
+        // One run per scenario: two concurrent runs share the scenario server.
+        if (announcing.has(e.name)) expect(r.checks.find((c) => c.name === "checkpoint c1 announced")?.verdict).toBe("pass");
       }, 30_000);
     }
-  }
-
-  for (const name of ["outcome-notice", "outcome-notice-refused", "outcome-notice-clean"]) {
-    it.concurrent(`${name} announces as expected`, async () => {
-      const r = await play(entries.find((x) => x.name === name)!, undefined);
-      expect(r.checks.find((c) => c.name === "checkpoint c1 announced")?.verdict).toBe("pass");
-    }, 30_000);
   }
 
   it.concurrent("a session that reconnects after a 403 fails stream-gone-status", async () => {
