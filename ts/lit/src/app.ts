@@ -1,6 +1,7 @@
 import {
   HalyardClient,
   isQueryForm,
+  navKeys,
   MANY_CAP,
   PageSession,
   ProblemError,
@@ -178,6 +179,8 @@ export class HalyardAppElement extends LitElement {
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: { query: string; at: number } | null = null;
   private shortcuts = false;
+  /** When the user pressed g, to open a shell entry by its key next (spec 10.4). */
+  private gAt = 0;
   /** The key of the screen presented over the whole app. */
   private presenting: string | null = null;
   private readonly services = {
@@ -1006,6 +1009,21 @@ export class HalyardAppElement extends LitElement {
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
     if (!s || s.ctx.form || s.ctx.targets || s.ctx.confirming) return;
+    // g then a navigation key opens that shell entry (spec 10.4).
+    const g = this.gAt && Date.now() - this.gAt < 2000;
+    this.gAt = 0;
+    if (g) {
+      const path = navKeys(this.shell).get(e.key);
+      if (path) {
+        e.preventDefault();
+        this.resetTo(path);
+        return;
+      }
+    } else if (e.key === "g" && navKeys(this.shell).size) {
+      e.preventDefault();
+      this.gAt = Date.now();
+      return;
+    }
     // Keys act only in the current screen, or on the page itself.
     const root = this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(s.entry.key)}"]`);
     if (target && target !== document.body && !root?.contains(target)) return;
@@ -1016,6 +1034,16 @@ export class HalyardAppElement extends LitElement {
       e.preventDefault();
       step.click();
       return;
+    }
+    if (e.key === "/") {
+      // The first text input of the page's query form (spec 10.4).
+      const input = root?.querySelector<HTMLInputElement>('[role=search] input:is([type=text],[type=search],:not([type]))');
+      if (input) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+        return;
+      }
     }
     if (e.key === "?") {
       e.preventDefault();
@@ -1107,6 +1135,10 @@ export class HalyardAppElement extends LitElement {
     </dialog>`;
   }
 
+  private hasQueryInput(s: ScreenState | undefined): boolean {
+    return !!s && !!this.querySelector(`[data-hy-screen="${CSS.escape(s.entry.key)}"] [role=search] input`);
+  }
+
   private shortcutsDialog(): TemplateResult {
     const s = this.keyScreen();
     const own = s ? keyActions(s.ctx).filter(([a]) => !!a.key) : [];
@@ -1125,6 +1157,8 @@ export class HalyardAppElement extends LitElement {
         ${row("Esc", "Clear the selection or close")}
         ${row("⌘K / Ctrl K", "Command palette")}
         ${row("?", "This list")}
+        ${this.hasQueryInput(s) ? row("/", "Search on this page") : nothing}
+        ${[...navKeys(this.shell)].map(([k, path]) => row(`g ${k}`, t(this.shell!.nav.find((n) => n.key === k && n.path === path)!.label)))}
         ${own.map(([a]) => row(a.key!, t(a.label)))}
       </dl>
       <div class="hy-buttons"><button type="button" @click=${close}>Close</button></div>

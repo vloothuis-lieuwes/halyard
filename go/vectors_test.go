@@ -363,6 +363,8 @@ func runCase(t *testing.T, c *vectorCase) {
 		} else {
 			got = CapsFallbackShell(c.Shell, caps)
 		}
+	case "nav_keys":
+		got = NavKeys(c.Shell)
 	case "relation_path":
 		if s, ok := RelationPath(c.Source, c.Text); ok {
 			got = s

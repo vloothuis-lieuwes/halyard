@@ -18,6 +18,24 @@ defmodule Halyard.Nav do
   @doc "The most stack entries a client sends and a server uses."
   def max_stack, do: @max_stack
 
+  @doc "Whether `k` is a navigation key: one character from a-z or 0-9 (spec 10.4)."
+  @spec valid_key?(term()) :: boolean()
+  def valid_key?(<<c>>) when c in ?a..?z or c in ?0..?9, do: true
+  def valid_key?(_), do: false
+
+  @doc """
+  The usable navigation keys of a shell, from key to path (spec 10.4). A key
+  that is not valid, or that an earlier entry carries, is ignored.
+  """
+  @spec keys(Halyard.Shell.t() | nil) :: %{String.t() => String.t()}
+  def keys(nil), do: %{}
+
+  def keys(%Halyard.Shell{nav: nav}) do
+    Enum.reduce(nav, %{}, fn n, acc ->
+      if valid_key?(n.key), do: Map.put_new(acc, n.key, n.path), else: acc
+    end)
+  end
+
   @doc """
   Whether a client may follow `path`: it starts with `/`, not with `//` or
   `/\\`, and holds no ASCII control character. Browsers drop tabs and line

@@ -220,3 +220,25 @@ func NavFallbackFrame(f *Frame) *Frame {
 	c.Page = p
 	return &c
 }
+
+// ValidNavKey reports whether k is a navigation key: one character from
+// a-z or 0-9 (spec 10.4).
+func ValidNavKey(k string) bool {
+	return len(k) == 1 && (k[0] >= 'a' && k[0] <= 'z' || k[0] >= '0' && k[0] <= '9')
+}
+
+// NavKeys returns the usable navigation keys of a shell, from key to path
+// (spec 10.4). A key that is not valid, or that an earlier entry carries,
+// is ignored.
+func NavKeys(s *Shell) map[string]string {
+	out := map[string]string{}
+	if s == nil {
+		return out
+	}
+	for _, n := range s.Nav {
+		if _, seen := out[n.Key]; ValidNavKey(n.Key) && !seen {
+			out[n.Key] = n.Path
+		}
+	}
+	return out
+}

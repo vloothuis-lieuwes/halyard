@@ -390,6 +390,8 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var group: String?
     /// The client may fetch `path` early (spec 10.3). Absent: no prefetch.
     public var prefetch: PrefetchLevel?
+    /// Names the entry for the keyboard (spec 10.4).
+    public var key: String?
 }
 
 /// The label, or the id when the label is empty.

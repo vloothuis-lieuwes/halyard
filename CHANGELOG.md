@@ -3,6 +3,10 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Navigation keys (core 10.4): a shell `nav` entry may carry a one-character
+  `key`. Lit and the TUI open it on `g` then the key; SwiftUI on macOS and
+  iPadOS on Command-Shift and the key. In Lit, `/` focuses the
+  page's query input, and the shortcuts list shows the keys.
 - Actions: weight `danger`, and `confirm` on submit actions, which the
   client asks before sending (core 6.1.5). Page actions of weight `main`
   show as visible controls. Lit drops its form-page guess: an action's

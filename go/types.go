@@ -348,4 +348,6 @@ type NavItem struct {
 	Group string `json:"group,omitempty"`
 	// Prefetch lets the client fetch Path early (spec 10.3).
 	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
+	// Key names the entry for the keyboard (spec 10.4).
+	Key string `json:"key,omitempty"`
 }

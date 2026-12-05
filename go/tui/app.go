@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -145,6 +146,9 @@ type model struct {
 	menu  *menu
 	form  *form
 	help  bool
+	// gAt is when the user last pressed g, to open a nav entry by its key
+	// next (spec 10.4).
+	gAt time.Time
 
 	status  string
 	isError bool
@@ -461,6 +465,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	s := k.String()
+	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
+		m.gAt = time.Time{}
+		if path, ok := halyard.NavKeys(m.shell)[s]; ok {
+			m.openNav(path)
+			m.focus = ""
+			return nil
+		}
+	} else {
+		m.gAt = time.Time{}
+	}
+	if s == "g" {
+		m.gAt = time.Now()
+	}
 	switch s {
 	case "q":
 		return tea.Quit
@@ -1293,7 +1310,8 @@ const helpText = `Keys
   shift+tab    previous pane
   q            quit
 
-An action's own key runs it on the selection.
+An action's own key runs it on the selection. g then a
+navigation key opens that entry.
 
 Any key closes this help.`
 

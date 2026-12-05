@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  navKeys,
   pair,
   parseRaw,
   applyFallback,
@@ -222,6 +223,8 @@ function run(c: VectorCase): unknown {
       return capsFallbackPage(c.page, parseCaps(c.caps!)!);
     case "caps_fallback_shell":
       return capsFallbackShell(c.shell!, parseCaps(c.caps!)!);
+    case "nav_keys":
+      return Object.fromEntries(navKeys(c.shell));
     case "relation_path":
       return relationPath(c.source, c.text!);
     case "select_key":

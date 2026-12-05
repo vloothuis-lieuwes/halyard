@@ -359,6 +359,11 @@ defmodule Halyard.VectorsTest do
     Halyard.CapsFallback.shell(shell, caps)
   end
 
+  defp run(%{"op" => "nav_keys"} = c) do
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.Nav.keys(shell)
+  end
+
   defp run(%{"op" => "relation_path"} = c),
     do: Halyard.Upload.relation_path(c["source"], c["text"])
 

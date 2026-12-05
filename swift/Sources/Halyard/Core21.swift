@@ -69,6 +69,22 @@ public func regionKeep(_ before: [Region], _ after: [Region], _ stacks: RegionSt
     return out
 }
 
+/// Whether k is a navigation key: one character from a-z or 0-9 (spec 10.4).
+public func validNavKey(_ k: String?) -> Bool {
+    guard let k, k.utf8.count == 1, let c = k.utf8.first else { return false }
+    return (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39)
+}
+
+/// The usable navigation keys of a shell, from key to path (spec 10.4). A
+/// key that is not valid, or that an earlier entry carries, is ignored.
+public func navKeys(_ shell: Shell?) -> [String: String] {
+    var out: [String: String] = [:]
+    for n in shell?.nav ?? [] {
+        if let k = n.key, validNavKey(k), out[k] == nil { out[k] = n.path }
+    }
+    return out
+}
+
 /// The path a `relation` input with source fetches for the typed text (spec
 /// 6.5.2): source with `q=text` added as a query form adds it. Nil when
 /// source is not a path a client may follow, holds `#`, or the result is

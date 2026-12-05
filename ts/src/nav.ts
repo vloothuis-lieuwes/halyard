@@ -1,4 +1,4 @@
-import type { Action, Frame, Intent, Outcome, Page, Screen, Submit } from "./types.js";
+import type { Action, Frame, Intent, Outcome, Page, Screen, Shell, Submit } from "./types.js";
 
 /** The caps name of a client that follows navigation (spec 10.1). */
 export const NAV_CAP = "nav@1";
@@ -125,4 +125,19 @@ export function navFallbackPage(p: Page): Page {
 /** Applies {@link navFallbackPage} to a page frame. */
 export function navFallbackFrame(f: Frame): Frame {
   return f.page ? { ...f, page: navFallbackPage(f.page) } : f;
+}
+
+/** Whether k is a navigation key: one character from a-z or 0-9 (spec 10.4). */
+export function validNavKey(k: unknown): k is string {
+  return typeof k === "string" && /^[a-z0-9]$/.test(k);
+}
+
+/**
+ * The usable navigation keys of a shell, from key to path (spec 10.4). A key
+ * that is not valid, or that an earlier entry carries, is ignored.
+ */
+export function navKeys(shell: Shell | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of shell?.nav ?? []) if (validNavKey(n.key) && !out.has(n.key)) out.set(n.key, n.path);
+  return out;
 }
