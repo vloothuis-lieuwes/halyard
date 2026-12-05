@@ -74,6 +74,9 @@ func checkInputs(blocks []halyard.Block) []string {
 			continue
 		}
 		in, _, _ := baseline.DecodeInputV1(b.Props)
+		if in.Input == halyard.InputFile && (in.Value != "" || in.Readonly) {
+			out = append(out, "block "+b.ID+": a file input with a value or readonly")
+		}
 		if in.Input != halyard.InputRelation {
 			continue
 		}

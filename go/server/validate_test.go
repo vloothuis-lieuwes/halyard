@@ -91,6 +91,8 @@ func TestCheckPage(t *testing.T) {
 		{"region bad prop", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Regions: []halyard.Region{{ID: "a", Type: "d.pane@1", Props: halyard.Props{"label": 3}}}}, "prop /label"},
 		{"region on a submit", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Region: "r", Scope: halyard.Scope{Level: "page"}}), `region does not belong to kind "submit"`},
 		{"many on a page action", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}, Kind: halyard.KindSubmit, Many: true}), "not a block-level submit"},
+		{"file with a value", full, formPage("/s", "Up", in("f", "f", halyard.Props{"input": "file", "value": "/etc/passwd"})), "a file input with a value"},
+		{"readonly file", full, formPage("/s", "Up", in("f", "f", halyard.Props{"input": "file", "readonly": true})), "a file input with a value or readonly"},
 		{"relation", full, formPage("/s", "Pick", in("p", "p", halyard.Props{"input": "relation", "source": "/people?team=1"})), ""},
 		{"relation without source", full, formPage("/s", "Pick", in("p", "p", halyard.Props{"input": "relation"})), "a source a client ignores"},
 		{"relation source with q", full, formPage("/s", "Pick", in("p", "p", halyard.Props{"input": "relation", "source": "/people?q=x"})), "query key q"},

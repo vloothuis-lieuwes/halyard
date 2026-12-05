@@ -45,6 +45,10 @@ func inputOf(label string, in baseline.InputV1) input {
 		Value: in.Value, Values: in.Values, MinLength: int(min(in.MinLength, 1<<20)), MaxLength: int(min(in.MaxLength, 1<<20)),
 		Pattern: in.Pattern, Source: in.Source, Format: in.Format,
 		Min: number(in.Min), Max: number(in.Max), Step: number(in.Step)}
+	if out.Type == "file" {
+		// The app uploads only a file the user picked (spec 6.5.2).
+		out.Value, out.Readonly = "", false
+	}
 	for _, c := range in.Choices {
 		out.Choices = append(out.Choices, choice{Value: c.Value, Label: c.Label})
 	}
@@ -411,7 +415,7 @@ func (f *form) trySubmit(m *model) (bool, tea.Cmd) {
 		f.focus = bad
 		return false, f.focusCmd()
 	}
-	if f.query && slices.ContainsFunc(f.fields, func(fd *field) bool { return fd.in.Type == "file" }) {
+	if f.query && f.page == nil && slices.ContainsFunc(f.fields, func(fd *field) bool { return fd.in.Type == "file" }) {
 		// A query form with a file input is not offered (spec 6.5.2).
 		return true, nil
 	}

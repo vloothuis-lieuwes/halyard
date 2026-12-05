@@ -649,7 +649,7 @@ names fields of the form's `v`, and the client sends those tokens as
 **Drawing.** A client draws a form's actions after the form's last
 block, in action order, and not in the page header or a menu. Pressing
 Enter in a one-line input runs the form's action of weight `main` when the
-form has exactly one. Every input of a form MUST be reachable in block
+form has exactly one, or else its only action when it has one. Every input of a form MUST be reachable in block
 order: no decoration, lens or prop may hide an input whose value is sent.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.

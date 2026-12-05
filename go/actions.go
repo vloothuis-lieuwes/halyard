@@ -226,7 +226,7 @@ func (r *Resolver) FieldActions(id, field string) []*Action {
 		if a.Scope.Level != LevelField || a.Scope.Field != field || !r.matchBlock(a.Scope.Target, b) {
 			continue
 		}
-		if a.Kind == KindSubmit && (!hasCls || !slices.Contains(cls.Edit, field)) {
+		if !hasCls || !slices.Contains(cls.Edit, field) {
 			continue
 		}
 		if r.usable(a, id, "") {

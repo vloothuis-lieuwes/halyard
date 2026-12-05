@@ -329,12 +329,13 @@ func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
 	screens := []string{h.until("● static")}
 	h.key("G") // the form's button
 	h.key("k") // its input
-	screens = append(screens, h.until("C"))
+	screens = append(screens, h.until("N"))
 	h.key("enter")
 	screens = append(screens, h.until("ctrl+s"))
 	h.key("enter")
 	screens = append(screens, h.until("✗"))
 	h.key("g")
+	h.key("j") // block b
 	h.key("e")
 	screens = append(screens, h.until("Edit"))
 	h.key("enter")
