@@ -718,10 +718,17 @@ only when the caps hold `upload@1`. Without it, the server leaves the
 action out, because `text` cannot stand in for a file.
 
 **Markdown.** `format: "markdown"` says the text of a `longtext` input is
-Markdown. The client MAY offer a Markdown editor or a preview. A client
-ignores a format it does not know, and any format on another type: the
-value stays plain `longtext` and keeps its line breaks. A client never
-renders raw HTML from Markdown.
+Markdown: CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/). A
+client MAY also support the GitHub Flavored Markdown tables,
+strikethrough, task lists and autolinks; a client that does not shows
+them as text. The client MAY offer a Markdown editor or a preview. A
+client ignores a format it does not know, and any format on another type:
+the value stays plain `longtext` and keeps its line breaks. A client never
+renders raw HTML from Markdown: it shows it as text or leaves it out. A
+client never loads a remote image from Markdown and drops links whose
+scheme is not `http`, `https`, `mailto` or a path on the server. A
+terminal client removes control characters from the text before it
+renders it, and writes no escape sequence but colour and style.
 
 ### 6.6 Placeholders
 

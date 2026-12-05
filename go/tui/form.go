@@ -31,6 +31,7 @@ type field struct {
 	// copy. A text left as shown is sent back as raw, so cleaning for the
 	// screen never changes a value.
 	raw, shown string
+	preview    mdPreview // longtext with format markdown
 	// The starting state, to tell unsaved edits.
 	initChoice int
 	initOn     bool
@@ -504,7 +505,11 @@ func (f *form) view(width, height int) string {
 		sb.WriteString("\n" + label + "\n")
 		switch fd.in.Type {
 		case "longtext":
-			sb.WriteString(indent(fd.area.View(), "  ") + "\n")
+			if fd.markdown() && i != f.focus && strings.TrimSpace(fd.area.Value()) != "" {
+				sb.WriteString(indent(fd.preview.render(fd.area.Value(), width-8), "  ") + "\n")
+			} else {
+				sb.WriteString(indent(fd.area.View(), "  ") + "\n")
+			}
 		case "choice":
 			var parts []string
 			for j, c := range fd.in.Choices {
