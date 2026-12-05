@@ -41,8 +41,7 @@ public struct PageView: View {
         Task { _ = try? await session.load() }
     }
 
-    public var body: some View {
-        @Bindable var context = context
+    @ViewBuilder private var content: some View {
         let session = context.session
         Group {
             if let gone = session.gone {
@@ -63,18 +62,27 @@ public struct PageView: View {
                 ProgressView()
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if session.stale, session.held != nil {
-                HStack {
-                    Label(s(.notUpToDate), systemImage: "exclamationmark.triangle")
-                    Spacer()
-                    Button(s(.tryAgain)) { Task { _ = try? await session.load() } }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
+    }
+
+    @ViewBuilder private var staleBar: some View {
+        let session = context.session
+        if session.stale, session.held != nil {
+            HStack {
+                Label(s(.notUpToDate), systemImage: "exclamationmark.triangle")
+                Spacer()
+                Button(s(.tryAgain)) { Task { _ = try? await session.load() } }
             }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.bar)
         }
+    }
+
+    public var body: some View {
+        @Bindable var context = context
+        let session = context.session
+        content
+        .safeAreaInset(edge: .top, spacing: 0) { staleBar }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
         }
