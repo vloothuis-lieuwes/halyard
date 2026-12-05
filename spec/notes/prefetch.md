@@ -1,8 +1,9 @@
 # Prefetch and partial pages
 
-Status: stage 1 is implemented and is part of core 2.1 (10.3), which is
-the rule where this note differs. Stage 2 is proposed and not implemented.
-Revised after one design review (see the end).
+Status: the boolean form of stage 1 is implemented on the branch
+`jv/prefetch`, not merged. This revision replaces the boolean with a level
+and adds prefetch of visible items; neither is implemented. Stage 2 is not
+implemented.
 
 ## Problem
 
@@ -25,19 +26,28 @@ runs, and preview data inside the current page.
 
 | Where | Member | Meaning |
 |---|---|---|
-| Action | `prefetch` | Boolean, default `false`. The client MAY fetch the filled `to` before the user chooses the action. |
+| Action | `prefetch` | `"intent"` or `"visible"`. Absent or any other value: no prefetch. |
 | Shell `nav` entry | `prefetch` | The same for its `path`. |
+
+- `intent`: the client MAY fetch the filled `to` when the user shows intent
+  to choose it.
+- `visible`: the client MAY also fetch it because the item is on screen. A
+  server grants this only where building the page is cheap and the user is
+  likely to open it, such as unread items.
 
 The member counts only on an action of kind `open` with an empty or absent
 `form`. Otherwise the client ignores it.
 
-The default is `false` so that the client fails closed, as with classes
+The default is no prefetch so that the client fails closed, as with classes
 (core 6.3). To allow it for some blocks only, the server targets the action
 with a selector (6.2). Gesture actions never count.
 
 A path may be prefetched when a `nav` entry, or at least one offered action
-(6.3, 6.6) on a subject, gives exactly that string and has `prefetch: true`.
-Another action with `false` for the same path does not veto it.
+(6.3, 6.6) on a subject, gives exactly that string and has a level. Libraries read the member
+tolerantly: a value of another type or string means no prefetch, and never
+rejects the page.
+The highest level wins: `visible`, then `intent`. An action without the
+member does not veto.
 
 A page request already MUST NOT change data (core 11), so a prefetch cannot
 mark anything as read or done. `prefetch` says that the server accepts the
@@ -45,7 +55,8 @@ extra load and the extra entry in its access records.
 
 ### Request
 
-A prefetch is a page request with `prefetch=1` in the query. The server
+A prefetch is a page request with `prefetch=intent` or `prefetch=visible`
+in the query, so a server can shed, limit and count the two apart. The server
 MUST authorize it and build the page exactly as without it. It MAY use the
 marker for logs, metrics and priority. It MAY refuse a prefetch with 429 or
 503 before it builds the page. It SHOULD count prefetches against a separate,
@@ -59,12 +70,38 @@ A client does not open a stream for a prefetched page.
 Using a prefetch:
 
 - A client MAY ignore `prefetch`.
-- It SHOULD prefetch on a sign of intent, such as touch-down, hover or
-  keyboard focus, and not for every item on screen.
-- It limits requests in flight, and cancels one the user moved away from.
+- Intent is a hover, keyboard focus or a press. A touch press counts only
+  after 100 ms without scrolling, and its request is cancelled when a scroll
+  starts. Some requests are still sent and then aborted.
+- It limits requests in flight. Leaving cancels only a request that intent
+  started. Intent on a visible request in flight takes it over.
+- A tap or click on a path whose request is in flight does not cancel it.
+  The screen takes its answer as a held page, then fetches normally as for
+  any held page. If that request fails or is dropped, the screen goes
+  straight to the normal fetch.
 - It follows a path only under the path rules of navigation (core 10.1).
 - A failed prefetch shows nothing. After 429 or 503 the client stops
   prefetching for a while, following `Retry-After`.
+
+Visible items:
+
+- Only the primary `open` action of a block row in the screen's own page
+  counts, at level `visible`. Shell `nav`, menus and region pages do not.
+- Each screen-stack entry has a budget of 3 distinct paths. It is spent over
+  all the times scrolling rests, and is not restored by going back, a stream
+  frame, a drop or a reconnect. Paths already fetched through intent do not
+  use it.
+- When scrolling has rested for 300 ms, the client takes rows at least half
+  in view, in page order. Rows under bars or sheets are not in view. With
+  nested scrollers, all of them must rest.
+- Each path is fetched once per entry, with no timer and no retry.
+- At most 1 visible request is in flight, and intent goes first. A 429 or
+  503 to a visible request pauses only visible prefetch.
+- The embedding app switches visible prefetch on; it is off by default. The
+  client also skips it in the background, while the shown page is held, and
+  on metered, low-data or battery-saving states where it can tell.
+- A client that cannot tell which rows are in view does not do it. SwiftUI
+  needs iOS 18 or macOS 15.
 
 Holding the answer:
 
@@ -169,12 +206,16 @@ left out of the partial page too.
 | Threat | Mitigation |
 |---|---|
 | Prefetch multiplies server load. | Off unless the server allows it. Intent signals and in-flight limits in the client. The server may refuse with 429 or 503. |
+| Visible prefetch multiplies requests with no user action, for example on a live board that reorders. | A separate level, off unless the app enables it. 3 paths per screen entry, each once, 1 in flight. A hostile or faulty client can ignore this. |
+| Access records show pages the user only scrolled past. | The marker. A server whose records matter does not grant `visible` there. |
+| Which items were visible tells the server what the user looked at. | At most 3 granted paths per screen entry. This still shows where the user stopped scrolling. The app may leave it off. |
+| Visible prefetch spends mobile data or battery. | Off by default. Safari and Firefox report neither state, so on the web this risk remains when the app enables it. |
 | A hostile client skips the marker or fetches what is not marked. | `prefetch` is no control. Authorization applies to every page request. The core requires no rate limit on page requests, so this load risk remains. |
-| Access records show views that never happened. | The `prefetch=1` marker. |
+| Access records show views that never happened. | The `prefetch` request marker. |
 | A prefetch reveals the user's interest, such as a hover, to the server. | Only for navigation the server marked. A client may turn prefetch off, for example to save data. |
 | A held page is shown after access was withdrawn, or to another user. | 30 seconds at most, memory only, and fetched again on open. A 401, 403, 404 or 410 removes it. Content up to 30 seconds old may be seen before that answer. |
 | A request in flight answers after a sign-out or a submit. | Dropping also cancels requests in flight and discards late answers. |
-| Hover or focus keeps an idle session alive. | The server SHOULD NOT extend a session on `prefetch=1`. A server that does, or a client that omits the marker, still can. |
+| Hover or focus keeps an idle session alive. | The server SHOULD NOT extend a session on a prefetch request. A server that does, or a client that omits the marker, still can. |
 | Prefetches use up the rate limit, so the real tap is refused. | The server SHOULD use a separate budget, and clients back off on 429 or 503. With a shared budget the risk remains. |
 | A prefetched path leaves the server's origin. | The client checks the path; it is only a query value of a request to the base URL. |
 | A shared cache serves one user's page to another. | Core 15 already forbids it. |
@@ -189,6 +230,8 @@ left out of the partial page too.
 | Alternative | Why not |
 |---|---|
 | Preview blocks inside the current page. | Grows every page, goes stale, and needs authorization for screens never opened. |
+| A longer hold, revalidated by `position`. | Saves transfer but usually not build time, and shows older content after access is withdrawn. |
+| A ranking number for likely items. | Selectors already mark the likely blocks. |
 | Prefetch every navigation, with an opt-out. | The server pays for load it did not agree to. |
 | A server-named preview path. | Two pages to keep consistent, and the client cannot choose the size. |
 
@@ -202,15 +245,40 @@ Stage 2: a `partial` function in each server library, with vectors for
 nested markup, empty markup (including one whose `at` block is cut), links,
 classes and duplicate keys.
 
+## Measuring
+
+Before `visible` is kept, each client counts, per level, the pages it
+prefetched and the held pages it opened. If few visible ones are opened,
+remove the level.
+
+## Work for this revision
+
+Levels in the types, schema, vectors and libraries; the request values;
+`Prefetcher` support for levels, handing over a request in flight, the
+per-entry set of paths and the counters; an app setting in Lit and SwiftUI;
+row visibility in both; the delayed touch press.
+
 ## Open questions
+
+- Held pages live 30 seconds. A user who reads a list longer than that gets
+  nothing from a visible prefetch. Is that acceptable?
+- Should visible prefetch wait for stage 2 and fetch only the top of a page?
 
 - Should the server set the 30 second limit?
 - Should an outcome's `to` be prefetchable?
 
 ## Design review
 
+First review, of the original note:
+
 One independent review, done by reading, found these. All are addressed
 above: late answers surviving a drop; truncation that could give an invalid
 page; a failed fetch leaving old content on screen; a race between stream
 and fetch; unclear permission for shared paths; unspecified members of a
 partial page; and threats to sessions, rate limits and origins.
+
+Second review, of the levels and visible prefetch, done by reading: reuse of
+a request in flight against the hold rules; an unclear budget; levels the
+server could not tell apart; SwiftUI limits; missing data and battery signals
+on the web; and touch presses that turn into scrolls. All are addressed
+above. The changes after it were not reviewed again.
