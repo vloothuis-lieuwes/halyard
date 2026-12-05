@@ -269,6 +269,20 @@ describe("readForm", () => {
     expect("errors" in r && Object.keys(r.errors).sort()).toEqual(["0", "1", "3"]);
   });
 
+  it("uses hintText for a failed hint, not for required", () => {
+    const inputs: Input[] = [
+      { name: "t", label: "T", type: "text", maxLength: 2, hintText: "Two at most." },
+      { name: "r", label: "R", type: "text", required: true, hintText: "Two at most." },
+      { name: "n", label: "N", type: "number", min: 1, hintText: "" },
+    ];
+    const r = form(inputs, (f) => {
+      el(f, 0).value = "abc";
+      el(f, 1).value = "";
+      el(f, 2).value = "0";
+    });
+    expect(r).toEqual({ errors: { 0: "Two at most.", 1: "Fill this in.", 2: "At least 1." } });
+  });
+
   it("sends numbers of a query form as text", () => {
     const f = document.createElement("form");
     const e = document.createElement("input");

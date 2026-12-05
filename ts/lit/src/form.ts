@@ -30,6 +30,11 @@ function isChecked(i: Input, value: string): boolean {
   return Array.isArray(i.value) && i.value.includes(value);
 }
 
+/** The text for a failed hint: the server's `hintText`, else the client's own (spec 6.5.1). */
+function hint(input: Input, own: string): string {
+  return typeof input.hintText === "string" && input.hintText !== "" ? input.hintText : own;
+}
+
 /**
  * Reads and checks the values of a form (spec 6.5). Hints are advisory: a
  * hint the client cannot evaluate is ignored. `pattern` is always ignored,
@@ -66,11 +71,11 @@ export function readForm(
         }
         const n = Number(text);
         if (!Number.isFinite(n)) errors[i] = "Enter a number.";
-        else if (typeof input.min === "number" && n < input.min) errors[i] = `At least ${input.min}.`;
-        else if (typeof input.max === "number" && n > input.max) errors[i] = `At most ${input.max}.`;
+        else if (typeof input.min === "number" && n < input.min) errors[i] = hint(input, `At least ${input.min}.`);
+        else if (typeof input.max === "number" && n > input.max) errors[i] = hint(input, `At most ${input.max}.`);
         else if (typeof input.step === "number" && input.step > 0) {
           const k = (n - (input.min ?? 0)) / input.step;
-          if (Math.abs(k - Math.round(k)) > 1e-9) errors[i] = `Use steps of ${input.step}.`;
+          if (Math.abs(k - Math.round(k)) > 1e-9) errors[i] = hint(input, `Use steps of ${input.step}.`);
         }
         // A query form sends every value as text (spec 6.5.1).
         values[input.name] = query ? text : n;
@@ -98,8 +103,8 @@ export function readForm(
         if (input.required && text.trim() === "") errors[i] = input.type === "choice" ? "Choose one." : "Fill this in.";
         else if ((input.type === "text" || input.type === "longtext") && text !== "") {
           const n = codePoints(text);
-          if (typeof input.minLength === "number" && n < input.minLength) errors[i] = `At least ${input.minLength} characters.`;
-          else if (typeof input.maxLength === "number" && n > input.maxLength) errors[i] = `At most ${input.maxLength} characters.`;
+          if (typeof input.minLength === "number" && n < input.minLength) errors[i] = hint(input, `At least ${input.minLength} characters.`);
+          else if (typeof input.maxLength === "number" && n > input.maxLength) errors[i] = hint(input, `At most ${input.maxLength} characters.`);
         }
         values[input.name] = text;
       }
@@ -110,16 +115,17 @@ export function readForm(
 
 function control(ctx: PageContext, input: Input, i: number, id: string): TemplateResult {
   const required = input.required === true;
+  const desc = input.hintText ? `${id}-hint` : nothing;
   switch (input.type) {
     case "text":
       break;
     case "longtext":
-      return html`<textarea id=${id} data-hy-input=${i} rows="4" ?required=${required} .value=${initialText(input)}></textarea>`;
+      return html`<textarea id=${id} data-hy-input=${i} rows="4" ?required=${required} aria-describedby=${desc} .value=${initialText(input)}></textarea>`;
     case "choice": {
       const choices = input.choices ?? [];
       const v = initialText(input);
       const none = !choices.some((c) => c.value === "");
-      return html`<select id=${id} data-hy-input=${i} ?required=${required}>
+      return html`<select id=${id} data-hy-input=${i} ?required=${required} aria-describedby=${desc}>
         ${none ? html`<option value="" ?selected=${v === ""}>${required ? "Choose" : "None"}</option>` : nothing}
         ${choices.map((c) => html`<option .value=${c.value} ?selected=${c.value === v}>${c.label}</option>`)}
       </select>`;
@@ -152,7 +158,7 @@ function control(ctx: PageContext, input: Input, i: number, id: string): Templat
       if (custom) return custom(input, i, id, initialText(input));
     }
   }
-  return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} .value=${initialText(input)} />`;
+  return html`<input id=${id} type="text" data-hy-input=${i} ?required=${required} aria-describedby=${desc} .value=${initialText(input)} />`;
 }
 
 /** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
@@ -170,7 +176,8 @@ function fields(ctx: PageContext, req: FormRequest): TemplateResult {
         : html`<label for=${id}>${text}</label>`;
     return html`<div class="hy-input ${input.type === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
       ${input.type === "boolean" ? html`${control(ctx, input, i, id)}${label}` : html`${label}${control(ctx, input, i, id)}`}
-      ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
+      ${err ? html`<div class="hy-error" role="alert" id=${err === input.hintText ? `${id}-hint` : nothing}>${t(err)}</div>` : nothing}
+      ${input.hintText && err !== input.hintText ? html`<div class="hy-hint" id=${`${id}-hint`}>${t(input.hintText)}</div>` : nothing}
     </div>`;
   })}`;
 }

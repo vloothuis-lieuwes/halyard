@@ -242,6 +242,10 @@
           "description": "Hint for text inputs: an I-Regexp (RFC 9485) the whole value matches. Never a security check.",
           "type": "string"
         },
+        "hintText": {
+          "description": "Plain text that says what a valid value looks like. Shown when a hint fails.",
+          "type": "string"
+        },
         "choices": {
           "type": "array",
           "items": {
