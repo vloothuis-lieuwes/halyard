@@ -171,7 +171,8 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     var b = Block(id: "B", type: "halyard.entry@1", label: "Beta")
     b.class = "d"
     page.blocks.append(b)
-    var bulk = Action(id: "bulk", kind: "submit", label: "Move", scope: Scope(level: "gesture", gesture: "drop"))
+    var bulk = Action(id: "bulk", kind: "submit", label: "Move",
+        scope: Scope(level: "gesture", target: .object(["kind": .string("halyard.section@1")]), gesture: "drop"))
     bulk.many = true
     page.actions?.append(bulk)
     page.classes?["c"] = BlockClass(drop: ["*"])

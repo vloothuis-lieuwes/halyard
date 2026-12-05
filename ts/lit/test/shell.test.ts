@@ -535,7 +535,7 @@ describe("<halyard-app> shell", () => {
     d.dispatchEvent(new Event("cancel"));
     await settle(app);
     expect(press("/")).toBe(false);
-    expect(document.activeElement).toBe(app.querySelector(".hy-filters input"));
+    expect(document.activeElement).toBe(app.querySelector("[role=search] input"));
     (document.activeElement as HTMLElement).blur();
     press("g");
     press("x");
