@@ -4,6 +4,7 @@ import {
   isBulk,
   MAX_SUBJECTS,
   isQueryForm,
+  QUERY_INTENT,
   outcomeNav,
   PageSession,
   problemList,
@@ -296,14 +297,14 @@ export class PageContext {
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
-  private go(action: Action, to: string | undefined, subject: string, target: string | undefined): void {
+  private go(action: Action, to: string | undefined, subject: string, target: string | undefined, intent = action.intent): void {
     const dismiss = action.kind === "dismiss";
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
     if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key)) return;
     const n: Nav = {};
     if (to) n.to = to;
-    if (action.intent) n.intent = action.intent;
+    if (intent) n.intent = intent;
     if (dismiss) n.dismiss = true;
     if (until) n.until = until;
     this.host.navigate(n, this.key);
@@ -321,24 +322,31 @@ export class PageContext {
 
   /** The form of a form page, kept while the page shows it. */
   inline: FormRequest | null = null;
-  private filters: { page: Page; byAction: Map<string, FormRequest> } | null = null;
+  private filters = new Map<string, FormRequest>();
 
   /**
    * The request of a query form in the filter bar. Its inputs start from the
-   * page, which shows the current filter (spec 6.5.1). keep holds the
-   * requests while the user types in the bar, so text typed while a filter
+   * page, which shows the current filter (spec 6.5.1). The request keeps its
+   * id across pages, so the bar's elements, focus and caret stay. keep holds
+   * the inputs while the user types in the bar, so text typed while a filter
    * loads is not overwritten.
    */
   filterRequest(action: Action, keep = false): FormRequest {
-    const page = this.session.page;
-    if (!this.filters || (this.filters.page.path !== page?.path && !keep)) this.filters = { page: page!, byAction: new Map() };
-    let req = this.filters.byAction.get(action.id);
-    if (!req || req.action !== action) {
-      const subject = page?.subject;
-      req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
-      this.filters.byAction.set(action.id, req);
+    const old = this.filters.get(action.id);
+    if (old && (old.action === action || keep)) {
+      old.action = action;
+      return old;
     }
+    const subject = this.session.page?.subject;
+    const req = this.request(action, (action.form ?? []).map((i) => ({ ...i })), subject ? { subject } : {});
+    if (old) req.id = old.id;
+    this.filters.set(action.id, req);
     return req;
+  }
+
+  /** Takes over the filter bar of the screen this one replaced, so typing goes on in the same elements. */
+  adoptFilters(from: PageContext): void {
+    this.filters = from.filters;
   }
 
   /** Opens the path of a query form with the user's values. */
@@ -346,7 +354,8 @@ export class PageContext {
     const r = this.resolver;
     if (!r) return;
     const q = r.query(action, perf.subject ?? "", perf.target ?? "", perf.values ?? {});
-    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target);
+    // A query form replaces the screen in place (spec 6.5.1).
+    if (q.ok) this.go(action, q.path, perf.subject ?? "", perf.target, QUERY_INTENT);
     else this.fail(q.reason === "required" ? "Fill in the required fields." : q.reason === "too_long" ? "The search is too long." : "This action is not available.");
   }
 

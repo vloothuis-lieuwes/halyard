@@ -3,6 +3,12 @@ import type { Action } from "./types.js";
 /** The longest path in bytes a client opens or a server accepts (spec 6.5.1, 11). */
 export const MAX_PATH = 2048;
 
+/** Milliseconds a query form waits after the last key before it opens its path (spec 6.5.1). */
+export const QUERY_DEBOUNCE_MS = 250;
+
+/** The intent of the navigation of a query form: it replaces the screen in place (spec 6.5.1). */
+export const QUERY_INTENT = "replace";
+
 /** The result of {@link Resolver.query}. */
 export type QueryResult =
   | { ok: true; path: string }
