@@ -92,6 +92,17 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
     #expect(request.contains("Origin: \(server.url.absoluteString.dropLast())"))
 }
 
+@Test func sendsStartingLanguage() async throws {
+    let server = try await StubServer { _ in response("200 OK", #"{"halyard":"2.1","title":"T","nav":[]}"#) }
+    _ = try await HalyardClient(base: server.url, lang: "nl-NL").shell()
+    #expect(try #require(server.log.all.last).contains("Accept-Language: nl-NL\r\n"))
+    for bad in ["nl\r\nX-Evil: 1", "nl\u{2028}", "nl\u{85}", "nl;q=1", "ñl"] {
+        _ = try await HalyardClient(base: server.url, lang: bad).shell()
+        let sent = try #require(server.log.all.last)
+        #expect(!sent.contains("X-Evil") && !sent.contains("Accept-Language: nl;") && !sent.contains("Accept-Language: ñ"))
+    }
+}
+
 @Test func reportsProblems() async throws {
     let server = try await StubServer { _ in response("404 Not Found", #"{"code":"not_found"}"#) }
     let client = try HalyardClient(base: server.url)

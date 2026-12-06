@@ -25,6 +25,7 @@ type Client struct {
 	base  string
 	http  *http.Client
 	token string
+	lang  string
 	caps  manifest.Caps
 
 	mu        sync.Mutex
@@ -40,6 +41,20 @@ func New(base string, httpClient *http.Client, token string) (*Client, error) {
 		httpClient = http.DefaultClient
 	}
 	return &Client{base: strings.TrimRight(base, "/"), http: httpClient, token: token}, nil
+}
+
+// SetLang sets the language sent as Accept-Language, so a server without
+// a user setting can choose the shell's lang (spec 10). A tag with
+// characters other than letters, digits and hyphens is not sent. Call it
+// before the client is used.
+func (c *Client) SetLang(tag string) {
+	for _, r := range tag {
+		if !(r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			tag = ""
+			break
+		}
+	}
+	c.lang = tag
 }
 
 // SetCaps sets the types the client renders (spec 18). They are sent with
@@ -132,6 +147,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	if c.lang != "" {
+		req.Header.Set("Accept-Language", c.lang)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

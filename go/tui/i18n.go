@@ -30,7 +30,8 @@ func pickLang(tag string) string {
 }
 
 // pickZone answers the IANA zone name, or the device's zone when the name
-// is empty or unknown.
+// is empty or unknown. The device's zone is time.Local, which follows TZ:
+// it is also the starting zone before the shell arrives (spec 10).
 func pickZone(name string) *time.Location {
 	if name == "" {
 		return time.Local
@@ -40,6 +41,25 @@ func pickZone(name string) *time.Location {
 		return time.Local
 	}
 	return loc
+}
+
+// envLang answers the language of the POSIX locale: the first of LC_ALL,
+// LC_MESSAGES and LANG that is set, as a BCP 47 tag ("nl_NL.UTF-8" gives
+// "nl-NL"). The C and POSIX locales give "".
+func envLang(getenv func(string) string) string {
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		v := getenv(k)
+		if v == "" {
+			continue
+		}
+		v, _, _ = strings.Cut(v, ".")
+		v, _, _ = strings.Cut(v, "@")
+		if v == "C" || v == "POSIX" {
+			return ""
+		}
+		return strings.ReplaceAll(v, "_", "-")
+	}
+	return ""
 }
 
 // setLocale applies the shell's lang and timeZone.

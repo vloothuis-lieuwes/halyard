@@ -6,6 +6,13 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - The shell may carry `lang` (BCP 47) and `timeZone` (IANA) (core 10).
   Lit, the TUI and SwiftUI write their own text from English and Dutch
   tables and format instants in that zone.
+- Before the shell arrives, a client uses a starting language and time
+  zone (core 10). Lit reads `<halyard-app lang>`, then the page's `lang`,
+  then the browser language, and `<halyard-app time-zone>`. SwiftUI takes
+  `HalyardApp(lang:timeZone:)`, else the device settings, and sends the
+  language as `Accept-Language`. The TUI takes `Config.Lang`, else
+  `LC_ALL`, `LC_MESSAGES` or `LANG`, and sends it as `Accept-Language`;
+  its zone comes from `TZ`.
 - Navigation keys (core 10.4): a shell `nav` entry may carry a one-character
   `key`. Lit and the TUI open it on `g` then the key; SwiftUI on macOS and
   iPadOS on Command-Shift and the key. In Lit, `/` focuses the

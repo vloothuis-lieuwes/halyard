@@ -13,5 +13,5 @@ export type { Entry, Routing } from "./navigator.js";
 export { PageContext } from "./context.js";
 export type { ScreenHost, FormState, TargetRequest, OpenMode } from "./context.js";
 export { keyActions, ancestors } from "./keys.js";
-export { msg, setLocale, getLocale, localeOf, formatNumber, formatRaw } from "./i18n.js";
+export { msg, setLocale, getLocale, localeOf, startLocale, formatNumber, formatRaw } from "./i18n.js";
 export type { Locale, MessageId } from "./i18n.js";

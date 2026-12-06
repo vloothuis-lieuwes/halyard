@@ -19,6 +19,27 @@ import Testing
         #expect(UIStrings(lang: nil, timeZone: nil).lang == "en")
     }
 
+    @Test func startingLanguage() throws {
+        #expect(UIStrings(shell: nil, start: "nl-NL")(.loading) == UIStrings(lang: "nl", timeZone: nil)(.loading))
+        #expect(UIStrings(shell: nil, start: "nl")(.cannotReach) != UIStrings.en(.cannotReach))
+        let en = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","lang":"en","nav":[]}"#.utf8))
+        #expect(UIStrings(shell: en, start: "nl").lang == "en")
+        let none = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","nav":[]}"#.utf8))
+        #expect(UIStrings(shell: none, start: "nl").lang == "nl")
+        #expect(UIStrings(shell: nil, start: nil).lang == "en")
+    }
+
+    @Test func startingTimeZone() throws {
+        let device = TimeZone(identifier: "Asia/Tokyo")!
+        let ny = TimeZone(identifier: "America/New_York")!
+        #expect(UIStrings(shell: nil, startTimeZone: "America/New_York", device: device).timeZone == ny)
+        #expect(UIStrings(shell: nil, startTimeZone: "Mars/Olympus", device: device).timeZone == device)
+        let ams = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","timeZone":"Europe/Amsterdam","nav":[]}"#.utf8))
+        #expect(UIStrings(shell: ams, startTimeZone: "America/New_York").timeZone.identifier == "Europe/Amsterdam")
+        let bad = try decodeJSON(Shell.self, from: Data(#"{"halyard":"2.1","title":"T","timeZone":"Mars/Olympus","nav":[]}"#.utf8))
+        #expect(UIStrings(shell: bad, startTimeZone: "America/New_York", device: device).timeZone == ny)
+    }
+
     @Test func badZoneFallsBackToDevice() {
         let device = TimeZone(identifier: "Asia/Tokyo")!
         #expect(UIStrings(lang: "nl", timeZone: "Mars/Olympus", device: device).timeZone == device)

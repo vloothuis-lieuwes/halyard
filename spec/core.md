@@ -1356,6 +1356,14 @@ client uses `timeZone` to format an `instant` (17). It ignores a value it
 cannot use, such as an unknown zone, and then uses the device's setting.
 Both apply from the next time the client loads the shell.
 
+Before the shell arrives, a client MAY use a starting language and time
+zone: ones the hosting app gives, else the device or browser setting. It
+writes its own text, such as Loading or "Cannot reach the server.", in that
+language. The shell's `lang` and `timeZone`, when present and usable,
+replace them. A client SHOULD send the starting language in
+`Accept-Language` on the shell request, so a server without a user setting
+can choose `lang` from it.
+
 ### 10.1 Navigation
 
 The server says what a step means. The client chooses how it looks: a
