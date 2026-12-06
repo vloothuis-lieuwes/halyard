@@ -2735,7 +2735,7 @@
       }
     },
     {
-      "name": "the server refuses two inputs",
+      "name": "the server takes the whole form of an old client",
       "op": "check",
       "page": {
         "halyard": "2.0",
@@ -2867,13 +2867,18 @@
         "action": "save",
         "subject": "f:task",
         "values": {
+          "title": "Fix login",
           "status": "done",
-          "urgent": true
+          "tags": [
+            "a"
+          ],
+          "urgent": false,
+          "note": "",
+          "id": "T-1"
         }
       },
       "expect": {
-        "code": "invalid",
-        "subject": "f:task"
+        "action": "save"
       }
     },
     {
@@ -3015,148 +3020,6 @@
       }
     },
     {
-      "name": "the server refuses a readonly input",
-      "op": "check",
-      "page": {
-        "halyard": "2.0",
-        "path": "/t/1",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "f:task/title",
-            "type": "halyard.input@1",
-            "label": "title",
-            "props": {
-              "name": "title",
-              "value": "Fix login",
-              "required": true
-            }
-          },
-          {
-            "id": "f:task/status",
-            "type": "halyard.input@1",
-            "label": "status",
-            "props": {
-              "name": "status",
-              "input": "choice",
-              "value": "open",
-              "choices": [
-                {
-                  "value": "open",
-                  "label": "Open"
-                },
-                {
-                  "value": "done",
-                  "label": "Done"
-                }
-              ]
-            }
-          },
-          {
-            "id": "f:task/tags",
-            "type": "halyard.input@1",
-            "label": "tags",
-            "props": {
-              "name": "tags",
-              "input": "multichoice",
-              "values": [
-                "a"
-              ]
-            }
-          },
-          {
-            "id": "f:task/urgent",
-            "type": "halyard.input@1",
-            "label": "urgent",
-            "props": {
-              "name": "urgent",
-              "input": "boolean"
-            }
-          },
-          {
-            "id": "f:task/note",
-            "type": "halyard.input@1",
-            "label": "note",
-            "props": {
-              "name": "note",
-              "input": "longtext"
-            }
-          },
-          {
-            "id": "f:task/id",
-            "type": "halyard.input@1",
-            "label": "id",
-            "props": {
-              "name": "id",
-              "value": "T-1",
-              "readonly": true
-            }
-          }
-        ],
-        "markup": [
-          {
-            "id": "f:task",
-            "kind": "halyard.form@1",
-            "label": "Task",
-            "start": "f:task/title",
-            "end": "f:task/id",
-            "v": {
-              "title": "t1",
-              "status": "s1",
-              "tags": "g1",
-              "urgent": "u1",
-              "other": "o1"
-            }
-          }
-        ],
-        "actions": [
-          {
-            "id": "delete",
-            "kind": "submit",
-            "label": "Delete",
-            "weight": "danger",
-            "scope": {
-              "level": "markup",
-              "target": "f:task"
-            }
-          },
-          {
-            "id": "save",
-            "kind": "submit",
-            "label": "Save",
-            "commit": "change",
-            "touches": [
-              "title",
-              "status",
-              "tags",
-              "urgent",
-              "note",
-              "other"
-            ],
-            "scope": {
-              "level": "markup",
-              "target": "f:task"
-            }
-          }
-        ]
-      },
-      "submit": {
-        "path": "/t/1",
-        "position": "p1",
-        "action": "save",
-        "subject": "f:task",
-        "values": {
-          "id": "T-2"
-        }
-      },
-      "expect": {
-        "code": "invalid",
-        "path": "/values/id",
-        "subject": "f:task"
-      }
-    },
-    {
       "name": "the server refuses an unknown name",
       "op": "check",
       "page": {
@@ -3289,12 +3152,156 @@
         "action": "save",
         "subject": "f:task",
         "values": {
+          "status": "done",
           "a/b": "x"
         }
       },
       "expect": {
         "code": "invalid",
         "path": "/values/a~1b",
+        "subject": "f:task"
+      }
+    },
+    {
+      "name": "the server names the first unknown name",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/t/1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:task/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "value": "Fix login",
+              "required": true
+            }
+          },
+          {
+            "id": "f:task/status",
+            "type": "halyard.input@1",
+            "label": "status",
+            "props": {
+              "name": "status",
+              "input": "choice",
+              "value": "open",
+              "choices": [
+                {
+                  "value": "open",
+                  "label": "Open"
+                },
+                {
+                  "value": "done",
+                  "label": "Done"
+                }
+              ]
+            }
+          },
+          {
+            "id": "f:task/tags",
+            "type": "halyard.input@1",
+            "label": "tags",
+            "props": {
+              "name": "tags",
+              "input": "multichoice",
+              "values": [
+                "a"
+              ]
+            }
+          },
+          {
+            "id": "f:task/urgent",
+            "type": "halyard.input@1",
+            "label": "urgent",
+            "props": {
+              "name": "urgent",
+              "input": "boolean"
+            }
+          },
+          {
+            "id": "f:task/note",
+            "type": "halyard.input@1",
+            "label": "note",
+            "props": {
+              "name": "note",
+              "input": "longtext"
+            }
+          },
+          {
+            "id": "f:task/id",
+            "type": "halyard.input@1",
+            "label": "id",
+            "props": {
+              "name": "id",
+              "value": "T-1",
+              "readonly": true
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:task",
+            "kind": "halyard.form@1",
+            "label": "Task",
+            "start": "f:task/title",
+            "end": "f:task/id",
+            "v": {
+              "title": "t1",
+              "status": "s1",
+              "tags": "g1",
+              "urgent": "u1",
+              "other": "o1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "scope": {
+              "level": "markup",
+              "target": "f:task"
+            }
+          },
+          {
+            "id": "save",
+            "kind": "submit",
+            "label": "Save",
+            "commit": "change",
+            "touches": [
+              "title",
+              "status",
+              "tags",
+              "urgent",
+              "note",
+              "other"
+            ],
+            "scope": {
+              "level": "markup",
+              "target": "f:task"
+            }
+          }
+        ]
+      },
+      "submit": {
+        "path": "/t/1",
+        "position": "p1",
+        "action": "save",
+        "subject": "f:task",
+        "values": {
+          "zz": "x",
+          "b": "y"
+        }
+      },
+      "expect": {
+        "code": "invalid",
+        "path": "/values/b",
         "subject": "f:task"
       }
     },
@@ -3437,147 +3444,6 @@
       },
       "expect": {
         "action": "delete"
-      }
-    },
-    {
-      "name": "without autosave the action takes the whole form",
-      "op": "check",
-      "page": {
-        "halyard": "2.0",
-        "path": "/t/1",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "f:task/title",
-            "type": "halyard.input@1",
-            "label": "title",
-            "props": {
-              "name": "title",
-              "value": "Fix login",
-              "required": true
-            }
-          },
-          {
-            "id": "f:task/status",
-            "type": "halyard.input@1",
-            "label": "status",
-            "props": {
-              "name": "status",
-              "input": "choice",
-              "value": "open",
-              "choices": [
-                {
-                  "value": "open",
-                  "label": "Open"
-                },
-                {
-                  "value": "done",
-                  "label": "Done"
-                }
-              ]
-            }
-          },
-          {
-            "id": "f:task/tags",
-            "type": "halyard.input@1",
-            "label": "tags",
-            "props": {
-              "name": "tags",
-              "input": "multichoice",
-              "values": [
-                "a"
-              ]
-            }
-          },
-          {
-            "id": "f:task/urgent",
-            "type": "halyard.input@1",
-            "label": "urgent",
-            "props": {
-              "name": "urgent",
-              "input": "boolean"
-            }
-          },
-          {
-            "id": "f:task/note",
-            "type": "halyard.input@1",
-            "label": "note",
-            "props": {
-              "name": "note",
-              "input": "longtext"
-            }
-          },
-          {
-            "id": "f:task/id",
-            "type": "halyard.input@1",
-            "label": "id",
-            "props": {
-              "name": "id",
-              "value": "T-1",
-              "readonly": true
-            }
-          }
-        ],
-        "markup": [
-          {
-            "id": "f:task",
-            "kind": "halyard.form@1",
-            "label": "Task",
-            "start": "f:task/title",
-            "end": "f:task/id",
-            "v": {
-              "title": "t1",
-              "status": "s1",
-              "tags": "g1",
-              "urgent": "u1",
-              "other": "o1"
-            }
-          }
-        ],
-        "actions": [
-          {
-            "id": "delete",
-            "kind": "submit",
-            "label": "Delete",
-            "weight": "danger",
-            "scope": {
-              "level": "markup",
-              "target": "f:task"
-            }
-          },
-          {
-            "id": "save",
-            "kind": "submit",
-            "label": "Save",
-            "commit": "blur",
-            "touches": [
-              "title",
-              "status",
-              "tags",
-              "urgent",
-              "note",
-              "other"
-            ],
-            "scope": {
-              "level": "markup",
-              "target": "f:task"
-            }
-          }
-        ]
-      },
-      "submit": {
-        "path": "/t/1",
-        "position": "p1",
-        "action": "save",
-        "subject": "f:task",
-        "values": {
-          "title": "x",
-          "status": "done"
-        }
-      },
-      "expect": {
-        "action": "save"
       }
     }
   ]

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
@@ -648,28 +649,28 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	return nil, unknown
 }
 
-// checkChange refuses a change of an autosave action whose values do not
-// hold exactly one member that is a non-readonly input of the form (spec
-// 6.5.4). It returns nil for any other submit.
+// checkChange refuses a change of an autosave action with no values, or
+// with a value whose name is not an input of the form, naming the first such
+// name in code-point order (spec 6.5.4). A client that does not know commit
+// sends the whole form, so several inputs and readonly inputs pass; the
+// data source never writes a readonly input. It returns nil for any other
+// submit.
 func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
 	auto := r.AutosaveAction(s.Subject)
 	if auto == nil || auto.ID != a.ID {
 		return nil
 	}
-	if len(s.Values) != 1 {
-		return &halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: "A change sends one input."}
-	}
-	var name string
-	for name = range s.Values {
+	if len(s.Values) == 0 {
+		return &halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: "A change sends an input."}
 	}
 	inputs, _ := r.Form(s.Subject)
-	for _, fi := range inputs {
-		if fi.In.Name == name && !fi.In.Readonly {
-			return nil
+	for _, name := range slices.Sorted(maps.Keys(s.Values)) {
+		if !slices.ContainsFunc(inputs, func(fi halyard.FormInput) bool { return fi.In.Name == name }) {
+			path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
+			return &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "This form has no such input."}
 		}
 	}
-	path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
-	return &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "This input cannot be changed."}
+	return nil
 }
 
 func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {

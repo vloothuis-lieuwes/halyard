@@ -60,11 +60,13 @@ as a task dialog. That costs a dialog per edit.
 8. **Drawing.** No button. Saving, saved or error per input. An input MAY
    be drawn bare until hover or focus, where the device has hover. It keeps
    its accessible name and stays reachable by keyboard in block order.
-9. **Server.** It refuses, with `invalid` at `/values/<name>`, a change
-   whose `values` does not hold exactly one member, or names something that
-   is not a non-readonly input of the form as it now is. It writes only that
-   input and checks cross-field rules against the stored data plus the sent
-   value. 7.1 rule 5 asks only for the sent input's precondition.
+9. **Server.** It accepts any non-empty set of the form's inputs, because an
+   old client sends the whole form. It refuses, with `invalid`, a change
+   with no values, or one that names something that is not an input of the
+   form as it now is (at `/values/<name>`). It writes only the inputs sent,
+   never a readonly one, and authorizes each field in its data source. It
+   checks cross-field rules against the stored data plus the sent values.
+   7.1 rule 5 asks only for the sent inputs' preconditions.
 10. **Old clients.** `commit` is an ignorable member, like `order` and
     `prefetch` (14). A client that does not know it draws the button and
     sends the whole form with every touched precondition. That is today's
@@ -97,7 +99,7 @@ as a task dialog. That costs a dialog per edit.
 | Two quick changes land out of order, or the second carries an old token. | The queue sends them one at a time in order; rule 10 refreshes the token from the first's outcome frame. |
 | Token absorption: an outcome frame for one input shows another user's write to another input, and a queued change takes that token. | Rule 6: for an autosave change only the sent field counts as touched. |
 | A long draft takes a token from a stream frame that arrived during typing. | Rule 5: the token is recorded at draft start. |
-| A malicious client sends a readonly input, an unknown name, or several inputs. | Rule 9: the server refuses them and authorizes the one field. |
+| A malicious client sends a readonly input, an unknown name, or several inputs. | Rule 9: the library check refuses unknown names and empty changes. Several inputs are a whole-form submit, as from an old client, each with its precondition. The data source never writes a readonly input and authorizes each field, as for any submit. |
 | A refused change drops the queued changes of other inputs. | Rule 6: drops are per input. |
 | Autofill or paste then Tab writes a value the user did not mean. | Leaving is a keep, as in the legacy app. Lit turns off browser autofill on autosave inputs. |
 | An outcome's `focus` or navigation pulls the user out of the next input. | Rule 7. |
@@ -121,8 +123,10 @@ An independent review of the first draft raised 23 findings. Resolved:
 - A refusal drops other inputs' changes: drop per input (2.6). This needs
   one input per submit, so batching and merging are gone.
 - 7.1 rule 5 refuses partial submits: amended (2.9).
-- A client could write readonly or unknown names: the server refuses them
-  (2.9).
+- A client could write readonly or unknown names: the server refuses
+  unknown names and never writes readonly inputs (2.9). A later check found
+  that refusing several inputs would refuse an old client's whole form, so
+  several inputs are accepted.
 - Queue bound loses a change silently: it shows as not saved.
 - "Last sent" undefined after a refusal or unknown result: a keep needs an
   edit since the last keep (2.4).

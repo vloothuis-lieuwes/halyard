@@ -848,10 +848,11 @@ buttons that send the whole form.
 | `choice` | A pick in the open list. A change made with the list closed, such as by arrow keys, is kept on leaving. |
 | `relation` | A pick of a suggestion. Leaving with text that is not a pick keeps nothing. |
 | `longtext` | Leaving the input. Enter adds a line. |
-| `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker. |
+| `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker, where the client can tell it from typing. |
 
 Enter while text is being composed, as with an input method, keeps
-nothing. Typing alone never sends. Escape in an input with a draft drops
+nothing. Typing alone never sends. Leaving an input is a keep, even when
+focus moves for another reason. Escape in an input with a draft drops
 the draft and does nothing else; the next Escape does what it does
 elsewhere. Escape never cancels a change already kept. Only the user
 starts a send: a frame, patch or outcome that changes an input's value
@@ -899,14 +900,17 @@ was not kept, or that was not sent, the client asks, as for any unsaved
 form. A draft of a page that the client closes without asking, such as
 when the app quits, may be lost.
 
-**Server.** A change of an autosave action holds exactly one member in
-`values`. The server refuses, with `invalid` at `/values/<name>`, a change
-with no member or several, or whose member is not a non-readonly input of
-the form on the page as it now is. It writes only that input, and MUST NOT
-read the form's other inputs as cleared. It checks rules that span inputs,
-such as a start before an end, against the stored data with the sent
-value. The label of an autosave action reads well on a button: a client
-that does not know `commit` shows it as one, and sends the whole form.
+**Server.** A client sends one input per change, but a client that does
+not know `commit` sends the whole form, so a server accepts any non-empty
+set of the form's inputs. It refuses with `invalid` a change with no
+member in `values`, and, at `/values/<name>`, one that names something
+that is not an input of the form on the page as it now is. It writes only
+the inputs sent, never a `readonly` one, and MUST NOT read the form's
+other inputs as cleared. It authorizes each field it writes, as for any
+submit (7.1). It checks rules that span inputs, such as a start before an
+end, against the stored data with the sent values. The label of an
+autosave action reads well on a button, because a client that does not
+know `commit` shows it as one.
 
 ### 6.6 Placeholders
 

@@ -56,8 +56,11 @@ defmodule Halyard.Server do
     end
   end
 
-  # Refuses a change of an autosave action whose values do not hold exactly
-  # one member that is a non-readonly input of the form (spec 6.5.4).
+  # Refuses a change of an autosave action with no values, or with a value
+  # whose name is not an input of the form, naming the first such name in
+  # code-point order (spec 6.5.4). A client that does not know `commit` sends
+  # the whole form, so several inputs and readonly inputs pass; the data
+  # source never writes a readonly input.
   defp check_change(r, a, %Submit{subject: form, values: values}) do
     values = values || %{}
 
@@ -65,23 +68,26 @@ defmodule Halyard.Server do
       not match?(%Action{id: id} when id == a.id, Resolver.autosave_action(r, form)) ->
         {:ok, a}
 
-      map_size(values) != 1 ->
-        {:error, %Problem{code: "invalid", subject: form, detail: "A change sends one input."}}
+      map_size(values) == 0 ->
+        {:error, %Problem{code: "invalid", subject: form, detail: "A change sends an input."}}
 
       true ->
-        [name] = Map.keys(values)
         {:ok, fields} = Resolver.form_fields(r, form)
+        names = MapSet.new(fields, fn {_, i} -> i.name end)
 
-        if Enum.any?(fields, fn {_, i} -> i.name == name and not i.readonly end),
-          do: {:ok, a},
-          else:
+        case values |> Map.keys() |> Enum.sort() |> Enum.find(&(not MapSet.member?(names, &1))) do
+          nil ->
+            {:ok, a}
+
+          bad ->
             {:error,
              %Problem{
                code: "invalid",
-               path: "/values/" <> Halyard.Wire.escape(name),
+               path: "/values/" <> Halyard.Wire.escape(bad),
                subject: form,
-               detail: "This input cannot be changed."
+               detail: "This form has no such input."
              }}
+        end
     end
   end
 

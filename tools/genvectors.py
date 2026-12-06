@@ -2122,17 +2122,16 @@ def autosave_vectors():
           pg=variant([button, dict(save, confirm="Sure?")])),
         c("a file input makes it a button", "status", "done", None, pg=variant(extra=inp("f:task", "doc", "file"))),
         k("the server takes one input", "save", {"status": "done"}, {"action": "save"}),
-        k("the server refuses two inputs", "save", {"status": "done", "urgent": True},
-          {"code": "invalid", "subject": "f:task"}),
+        k("the server takes the whole form of an old client", "save",
+          {"title": "Fix login", "status": "done", "tags": ["a"], "urgent": False, "note": "", "id": "T-1"},
+          {"action": "save"}),
         k("the server refuses no input", "save", None, {"code": "invalid", "subject": "f:task"}),
-        k("the server refuses a readonly input", "save", {"id": "T-2"},
-          {"code": "invalid", "path": "/values/id", "subject": "f:task"}),
-        k("the server refuses an unknown name", "save", {"a/b": "x"},
+        k("the server refuses an unknown name", "save", {"status": "done", "a/b": "x"},
           {"code": "invalid", "path": "/values/a~1b", "subject": "f:task"}),
+        k("the server names the first unknown name", "save", {"zz": "x", "b": "y"},
+          {"code": "invalid", "path": "/values/b", "subject": "f:task"}),
         k("a button of the same form sends the whole form", "delete", {"title": "x", "status": "done"},
           {"action": "delete"}),
-        k("without autosave the action takes the whole form", "save", {"title": "x", "status": "done"},
-          {"action": "save"}, pg=variant([button, dict(save, commit="blur")])),
     ]})
 
 

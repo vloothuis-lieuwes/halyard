@@ -150,6 +150,39 @@ describe("autosave forms (spec 6.5.4)", () => {
     expect(server.submits[0]).toMatchObject({ values: { status: "done" }, preconditions: { status: "s1" } });
   });
 
+  it("keeps a choice changed by keys on leaving, not at once", async () => {
+    const sel = app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!;
+    key(sel, "ArrowDown");
+    pick(sel, "done");
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(sel);
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ status: "done" }]);
+  });
+
+  it("keeps a date on leaving, not on each change", async () => {
+    server.page.blocks.push({ id: "in:due", type: "halyard.input@1", label: "Due", props: { name: "due", input: "date" } });
+    server.page.markup![0]!.end = "in:due";
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers();
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+    const due = input("due");
+    for (const v of ["0002-01-01", "2026-01-01"]) {
+      type(due, v);
+      due.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(due);
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ due: "2026-01-01" }]);
+  });
+
   it("sends a revert to the page value while a change waits", async () => {
     let open!: () => void;
     server.gate = new Promise((r) => (open = r));

@@ -144,19 +144,22 @@ export function check(page: Page, s: Submit): CheckResult {
 }
 
 /**
- * Refuses a change of an autosave action whose `values` do not hold exactly
- * one member that is a non-readonly input of the form (spec 6.5.4). Null
- * for any other submit.
+ * Refuses a change of an autosave action with no values, or with a value
+ * whose name is not an input of the form, naming the first such name in
+ * code-point order (spec 6.5.4). A client that does not know `commit` sends
+ * the whole form, so several inputs and readonly inputs pass; the data
+ * source never writes a readonly input. Null for any other submit.
  */
 function checkChange(r: Resolver, a: Action, s: Submit): Problem | null {
   const form = s.subject ?? "";
   if (r.autosaveAction(form)?.id !== a.id) return null;
-  const names = Object.keys(s.values ?? {});
-  if (names.length !== 1) return { code: "invalid", subject: form, detail: "A change sends one input." };
-  const name = names[0]!;
-  if (r.formInputs(form)!.some((i) => i.props.name === name && !i.props.readonly)) return null;
-  const path = "/values/" + name.replaceAll("~", "~0").replaceAll("/", "~1");
-  return { code: "invalid", path, subject: form, detail: "This input cannot be changed." };
+  const names = Object.keys(s.values ?? {}).sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  if (names.length === 0) return { code: "invalid", subject: form, detail: "A change sends an input." };
+  const inputs = r.formInputs(form)!;
+  const bad = names.find((n) => !inputs.some((i) => i.props.name === n));
+  if (bad === undefined) return null;
+  const path = "/values/" + bad.replaceAll("~", "~0").replaceAll("/", "~1");
+  return { code: "invalid", path, subject: form, detail: "This form has no such input." };
 }
 
 function bulkShape(s: Submit): string {

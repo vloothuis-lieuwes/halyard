@@ -252,10 +252,16 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
     role=${query ? "search" : nothing} autocomplete=${auto ? "off" : nothing}
     @submit=${(e: SubmitEvent) => e.preventDefault()}
     @change=${(e: Event) => {
-      // A pick, a toggle or a date: kept at once (spec 6.5.4). Text keeps on Enter or leaving.
+      // A pick or a toggle is kept at once (spec 6.5.4). Text keeps on Enter or leaving. A date
+      // does too: browsers fire change for each part typed, so a change cannot tell a pick.
       const el = e.target as HTMLElement;
-      const picked = el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "date"));
+      // A choice changed by keys with its list closed is kept on leaving.
+      const picked = (el instanceof HTMLSelectElement && el.dataset.hyKeyed === undefined) || (el instanceof HTMLInputElement && el.type === "checkbox");
       if (auto && picked) keep(e);
+    }}
+    @pointerdown=${(e: Event) => {
+      const el = e.target as HTMLElement;
+      if (el instanceof HTMLSelectElement) delete el.dataset.hyKeyed;
     }}
     @focusout=${(e: FocusEvent) => {
       // Moving inside one input, such as between the items of a multichoice, is not leaving it.
@@ -274,6 +280,9 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       else run(query, form);
     }}
     @keydown=${(e: KeyboardEvent) => {
+      if (auto && e.target instanceof HTMLSelectElement && e.key !== "Enter" && e.key !== "Tab" && e.key !== "Escape") {
+        e.target.dataset.hyKeyed = "";
+      }
       if (auto && e.key === "Escape" && !e.isComposing) {
         // Escape drops a draft and does nothing else (spec 6.5.4).
         const id = inputOf(e);
