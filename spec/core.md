@@ -654,7 +654,8 @@ form has exactly one, or else its only action when it has one. In a form
 with an autosave action, Enter keeps the input instead (6.5.4). Every input of a form MUST be reachable in block
 order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
-trimming, as on a task page that holds one form. A client that gives the
+trimming, as on a task page that holds one form, or the label of the
+`halyard.section@1` that is its parent. A client that gives the
 form an accessible name keeps the label as that name.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.

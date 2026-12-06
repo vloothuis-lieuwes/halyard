@@ -36,6 +36,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - A client may leave out a form's label when it equals the page title
   (core 6.5). Lit, the TUI and SwiftUI do so; Lit keeps it as the form's
   accessible name.
+- A client may also leave out a form's label when it equals the label of
+  its parent section (core 6.5). The TUI does so.
 - Actions: weight `danger`, and `confirm` on submit actions, which the
   client asks before sending (core 6.1.5). Page actions of weight `main`
   show as visible controls. Lit drops its form-page guess: an action's
