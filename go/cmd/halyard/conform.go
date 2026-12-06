@@ -506,7 +506,10 @@ func (r *conformer) checkSearch() error {
 			return fmt.Errorf("search %q already has the query key q", r.shell.Search)
 		}
 	}
-	path, _ := halyard.SearchPath(r.shell, "a")
+	path, ok := halyard.SearchPath(r.shell, "a")
+	if !ok {
+		return fmt.Errorf("search %q gives no path a client may fetch", r.shell.Search)
+	}
 	if _, err := r.getPage(path, ""); err != nil {
 		return fmt.Errorf("%s: %v", path, err)
 	}

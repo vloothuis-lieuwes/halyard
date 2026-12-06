@@ -1882,8 +1882,8 @@ shell entries and actions that match. Label and detail are plain text. The
 client opens a result as a drill (10.1): it pushes the path onto the
 current stack. The action's `intent`, `region` and `prefetch` do not apply.
 
-**Server rules.** The server builds the search page for the user, so it
-lists only items the user may see, as for a relation source (6.5.2). A
+**Server rules.** A server MUST build the search page for the user and
+list only items the user may see, as for a relation source (6.5.2). A
 server SHOULD put at most 20 blocks on the page and MAY limit how often a
 user searches. A page request does not change data (11), so a fetch per
 pause is safe to repeat. The text is user input: a server checks it like

@@ -637,6 +637,35 @@ describe("<halyard-app> shell", () => {
       expect(rows()[0]).toBe("Other Go to");
     });
 
+    it("cancels a search the user typed past and ignores its late answer", async () => {
+      server.shell = { ...shell, search: "/search" };
+      server.pages["/search"] = found;
+      let release = (): void => {};
+      const held = new Promise<void>((r) => (release = r));
+      let heldSignal: AbortSignal | null | undefined;
+      const inner = server.fetch;
+      server.fetch = async (input, init) => {
+        const u = new URL(String(input));
+        if (u.searchParams.get("path") === "/search?q=one") {
+          heldSignal = init?.signal;
+          await held;
+          return new Response(JSON.stringify({ ...page("/search?q=one"), blocks: [{ id: "L", type: "halyard.entry@1", label: "Late" }], actions: found.actions }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return inner(input, init);
+      };
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      type(input, "one");
+      await pause();
+      expect(heldSignal).toBeDefined();
+      type(input, "two");
+      expect(heldSignal?.aborted).toBe(true);
+      await pause();
+      release();
+      await pause();
+      expect(rows()).toEqual(["Fix login TKT-1 Items", "<img src=x onerror=alert(1)> Items"]);
+    });
+
     it("ignores a search path that breaks the path rules", async () => {
       server.shell = { ...shell, search: "//evil.example/s" };
       await mount((a) => (a.routing = "memory"));
