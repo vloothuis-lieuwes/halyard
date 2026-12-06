@@ -8,6 +8,10 @@ import {
   regionNavigate,
   regionsOf,
   RegionTracker,
+  Resolver,
+  SEARCH_DEBOUNCE_MS,
+  searchPath,
+  searchResults,
   streamStatus,
   SubmitQueue,
   UPLOAD_CAP,
@@ -18,6 +22,7 @@ import {
   type Page,
   type Problem,
   type Region,
+  type SearchResult,
   type SessionOptions,
   type Shell,
   usableTimeZone,
@@ -89,7 +94,21 @@ interface PaneRegion {
 interface PaletteItem {
   label: string;
   group: string;
+  detail?: string;
   run: () => void;
+}
+
+/** The open command palette: the typed text, the active row and the item search of spec 10.5. */
+interface Palette {
+  query: string;
+  at: number;
+  /** The text the results answer. */
+  searched: string;
+  results: SearchResult[];
+  searching: boolean;
+  failed: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  abort: AbortController | null;
 }
 
 /**
@@ -183,7 +202,7 @@ export class HalyardAppElement extends LitElement {
   private readonly dirtyForms = new Set<string>();
   private progress = false;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
-  private palette: { query: string; at: number } | null = null;
+  private palette: Palette | null = null;
   private shortcuts = false;
   /** When the user pressed g, to open a shell entry by its key next (spec 10.4). */
   private gAt = 0;
@@ -316,7 +335,7 @@ export class HalyardAppElement extends LitElement {
     if (this.progressTimer) clearTimeout(this.progressTimer);
     this.progressTimer = null;
     this.progress = false;
-    this.palette = null;
+    this.closePalette();
     this.shortcuts = false;
     this.presenting = null;
     this.transport = null;
@@ -1024,7 +1043,8 @@ export class HalyardAppElement extends LitElement {
       // A palette over an open form could replace it and lose its edits.
       if (busy?.targets || busy?.confirming || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming)) return;
       e.preventDefault();
-      this.palette = this.palette ? null : { query: "", at: 0 };
+      if (this.palette) this.closePalette();
+      else this.palette = { query: "", at: 0, searched: "", results: [], searching: false, failed: false, timer: null, abort: null };
       this.requestUpdate();
       return;
     }
@@ -1118,13 +1138,67 @@ export class HalyardAppElement extends LitElement {
     return out;
   }
 
+  private closePalette(): void {
+    const p = this.palette;
+    if (!p) return;
+    if (p.timer) clearTimeout(p.timer);
+    p.abort?.abort();
+    this.palette = null;
+  }
+
+  /** Searches items for the typed text after a pause, cancelling an earlier search (spec 10.5). */
+  private typedInPalette(p: Palette, text: string): void {
+    p.query = text;
+    p.at = 0;
+    if (p.timer) clearTimeout(p.timer);
+    p.timer = null;
+    p.abort?.abort();
+    p.abort = null;
+    const path = searchPath(this.shell, text);
+    if (!path || !this.client) {
+      Object.assign(p, { searched: "", results: [], searching: false, failed: false });
+      return;
+    }
+    p.searching = true;
+    p.timer = setTimeout(() => void this.searchItems(p, text, path), SEARCH_DEBOUNCE_MS);
+  }
+
+  private async searchItems(p: Palette, text: string, path: string): Promise<void> {
+    p.timer = null;
+    const ctl = new AbortController();
+    p.abort = ctl;
+    let results: SearchResult[] = [];
+    let failed = false;
+    try {
+      results = searchResults(new Resolver(await this.client!.page(path, ctl.signal)));
+    } catch {
+      failed = true;
+    }
+    // A later keystroke or a closed palette makes this answer stale.
+    if (ctl.signal.aborted || this.palette !== p || p.query !== text) return;
+    Object.assign(p, { searched: text, results, failed, searching: false, abort: null });
+    this.requestUpdate();
+  }
+
+  /** Opens a found item as a drill from the current screen (spec 10.5). */
+  private drillTo(path: string): void {
+    const nav = this.nav;
+    if (!nav || !validPath(path) || !this.mayDiscard()) return;
+    if (nav.current) this.navigate({ to: path }, nav.current.key);
+    else nav.reset(path);
+  }
+
   private paletteDialog(): TemplateResult {
     const p = this.palette!;
     const q = p.query.trim().toLowerCase();
-    const items = this.paletteItems().filter((i) => !q || i.label.toLowerCase().includes(q)).slice(0, 50);
+    const found = p.searched === p.query ? p.results : [];
+    const items = [
+      ...this.paletteItems().filter((i) => !q || i.label.toLowerCase().includes(q)).slice(0, 50),
+      ...found.map((r): PaletteItem => ({ label: r.label, detail: r.detail, group: msg("foundItems"), run: () => this.drillTo(r.path) })),
+    ];
     const at = Math.min(p.at, Math.max(0, items.length - 1));
     const close = (): void => {
-      this.palette = null;
+      this.closePalette();
       this.requestUpdate();
     };
     const run = (i: PaletteItem | undefined): void => {
@@ -1136,7 +1210,7 @@ export class HalyardAppElement extends LitElement {
       @cancel=${(e: Event) => (e.preventDefault(), close())}>
       <input type="text" class="hy-palette-input" aria-label=${msg("search")} placeholder=${msg("paletteHint")} autofocus
         .value=${p.query}
-        @input=${(e: Event) => ((p.query = (e.target as HTMLInputElement).value), (p.at = 0), this.requestUpdate())}
+        @input=${(e: Event) => (this.typedInPalette(p, (e.target as HTMLInputElement).value), this.requestUpdate())}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
@@ -1150,9 +1224,11 @@ export class HalyardAppElement extends LitElement {
       <ul class="hy-palette-list" role="listbox">
         ${items.map(
           (i, n) => html`<li role="option" aria-selected=${n === at ? "true" : "false"} class=${n === at ? "hy-active" : ""}
-            @click=${() => run(i)}><span>${t(i.label)}</span><span class="hy-caption">${t(i.group)}</span></li>`,
+            @click=${() => run(i)}><span>${t(i.label)}${i.detail ? html` <span class="hy-caption hy-palette-detail">${t(i.detail)}</span>` : nothing}</span><span class="hy-caption">${t(i.group)}</span></li>`,
         )}
-        ${items.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
+        ${p.searching ? html`<li class="hy-caption" role="status">${msg("searching")}</li>` : nothing}
+        ${p.failed && !p.searching ? html`<li class="hy-caption" role="status">${msg("searchFailed")}</li>` : nothing}
+        ${items.length === 0 && !p.searching && !p.failed ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
       </ul>
     </dialog>`;
   }
