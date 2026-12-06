@@ -106,6 +106,20 @@ describe("regions", () => {
     expect(t.get("nav")!.session).toBeNull();
   });
 
+  it("lets a listener that calls gone on close see the new regions, not swap again", () => {
+    const t = new RegionTracker(new SubmitQueue(client));
+    t.follow(list(), shell);
+    const s = t.get("nav")!.session!;
+    let calls = 0;
+    s.subscribe(() => {
+      if (++calls > 5) throw new Error("gone re-entered");
+      if (t.get("nav")?.session === s) t.gone("nav");
+    });
+    t.gone("nav");
+    expect(calls).toBe(1);
+    expect(t.get("nav")).toMatchObject({ session: null, shown: null, pathGone: true });
+  });
+
   it("drops shell regions outside the caps and falls back", () => {
     const m = { halyardManifest: 1, vocabulary: "x", regions: { "pane@1": { props: {} }, "pane@2": { props: {}, fallback: [{ to: "x.pane@1" }] } } };
     const s = { ...shell, regions: [{ id: "a", type: "x.pane@2" }, { id: "b", type: "x.dock@1" }] };
