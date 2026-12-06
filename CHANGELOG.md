@@ -26,6 +26,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   asks for more input by refusing with `needs_input` and a `to` the client
   opens as a task (core 7.2). Field actions of every kind need the field
   in the class's `edit`.
+- SwiftUI: `LensItem.query(_:form:values:)` opens a query form action
+  with values a lens chooses, as Lit's lenses build query paths themselves.
 - Autosave forms (core 6.5.4). A submit form action with `commit: "change"`
   sends each input the user keeps (a pick, a toggle, Enter, or leaving a
   changed input) as its own submit, with only that input's value and
