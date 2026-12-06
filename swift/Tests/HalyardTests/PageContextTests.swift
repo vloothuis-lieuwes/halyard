@@ -165,6 +165,31 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(await client.submits.isEmpty)
 }
 
+@MainActor @Test func aLensOpensAQueryWithItsOwnValues() async throws {
+    var page = board()
+    let markupScope = Scope(level: "markup", target: .string("find"))
+    page.actions?.append(Action(id: "filter", kind: "open", label: "Filter", scope: markupScope, to: "/board"))
+    let client = StubClient(page)
+    var navs: [Nav] = []
+    let session = PageSession(client: client, path: "/board")
+    try await session.load()
+    let c = PageContext(session: session, renderers: Renderers(), hooks: ScreenHooks(navigate: { n, _ in navs.append(n) }))
+    let lens = LensItem(page: page, props: (), root: TreeNode(), context: c)
+    // Typed values do not count: the lens gives its own.
+    c.setTyped("in:q", .string("typed"))
+    lens.query(try action(c, "search"), form: "find", values: ["q": .string("a b"), "mode": .string("mine")])
+    lens.query(try action(c, "filter"), form: "find", values: ["q": .string("x")])
+    #expect(navs == [Nav(to: "/search?q=a%20b&mode=all"), Nav(to: "/board?q=x&mode=all", intent: "replace")])
+    lens.query(try action(c, "filter"), form: "find", values: ["q": .null])
+    #expect(navs.count == 2)
+    #expect(c.error != nil)
+    c.error = nil
+    lens.query(try action(c, "save"), form: "find", values: ["q": .string("x")])
+    #expect(navs.count == 2)
+    #expect(c.error != nil)
+    #expect(await client.submits.isEmpty)
+}
+
 @MainActor @Test func aLensDropsTheSelectionOnAZone() async throws {
     var page = board()
     var b = Block(id: "B", type: "halyard.entry@1", label: "Beta")

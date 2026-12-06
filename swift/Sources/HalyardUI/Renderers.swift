@@ -265,6 +265,13 @@ public struct LensItem<P> {
         context.perform(action, subject: subject, target: target)
     }
     public func open(_ path: String) { context.open(path) }
+    /// Opens the query of form action a on form with values by input name,
+    /// as the form's own controls would (spec 6.5.1). A name absent from
+    /// values takes the input's initial value. A path on the same page
+    /// replaces the screen; a failure shows as the screen's error.
+    public func query(_ action: Action, form: ID, values: [String: JSONValue]) {
+        context.openQuery(action, Performance(subject: form, values: values))
+    }
 
     /// The same page with another root, such as the open tab of a tabbed page.
     public func with(root: TreeNode) -> LensItem<P> {
