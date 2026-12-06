@@ -508,6 +508,43 @@ func TestFormLabelRepeatingTitle(t *testing.T) {
 	}
 }
 
+// TestFormLabelRepeatingSection: a form whose label repeats its enclosing
+// section's label gets no header row under the section row (spec 6.5). A
+// form with a different label keeps its row.
+func TestFormLabelRepeatingSection(t *testing.T) {
+	for _, tc := range []struct {
+		label string
+		want  string
+	}{
+		{" Task details ", "[markup@0 block@1 action@1]"},
+		{"Edit", "[markup@0 markup@1 block@2 action@2]"},
+	} {
+		p := &halyard.Page{Halyard: halyard.Version, Path: "/t", Title: "T-7", Position: "1",
+			Blocks: []halyard.Block{inputBlock("n", "Name", halyard.Props{"name": "n"})},
+			Markup: []halyard.Markup{
+				{ID: "s", Kind: "halyard.section@1", Label: "Task details", Start: "n", End: "n"},
+				{ID: "f", Kind: "halyard.form@1", Label: tc.label, Parent: "s", Start: "n", End: "n"},
+			},
+			Actions: []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}}
+		h := newHarness(t, p, nil)
+		h.until("● static")
+		var kinds []string
+		for _, r := range h.m.top().rows {
+			switch {
+			case r.markup != nil:
+				kinds = append(kinds, fmt.Sprintf("markup@%d", r.depth))
+			case r.block != nil:
+				kinds = append(kinds, fmt.Sprintf("block@%d", r.depth))
+			case r.action != nil:
+				kinds = append(kinds, fmt.Sprintf("action@%d", r.depth))
+			}
+		}
+		if got := fmt.Sprint(kinds); got != tc.want {
+			t.Errorf("label %q: rows %v, want %v", tc.label, got, tc.want)
+		}
+	}
+}
+
 // TestWorstCaseRender bounds the time and size of a frame for the largest
 // pages a server can send within the 8 MiB body limit: many blocks, and one
 // block with very long text.

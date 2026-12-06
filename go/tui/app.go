@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
@@ -339,7 +340,7 @@ func (m *model) refresh(pv *pageView) {
 				continue
 			}
 			inner := depth
-			if !pv.repeatsTitle(c.Markup) {
+			if !pv.repeatsTitle(c.Markup, n.Markup) {
 				pv.rows = append(pv.rows, row{markup: c.Markup, depth: depth})
 				inner = min(depth+1, maxDepth)
 			}
@@ -692,13 +693,17 @@ func (pv *pageView) selected() (row, bool) {
 }
 
 // repeatsTitle reports whether form markup mk only repeats the page title
-// (trimmed, exact text) and has no actions of its own besides form
-// actions, as on a task page that holds one form (spec 6.5). The header
-// line already shows the title, so the form gets no header row.
-func (pv *pageView) repeatsTitle(mk *halyard.Markup) bool {
+// or the label of parent, its enclosing section (trimmed, exact text), and
+// has no actions of its own besides form actions, as on a task page that
+// holds one form (spec 6.5). The header line or the section row already
+// shows the text, so the form gets no header row.
+func (pv *pageView) repeatsTitle(mk, parent *halyard.Markup) bool {
 	label := strings.TrimSpace(mk.Label)
-	return halyard.IsForm(mk) && label != "" && label == strings.TrimSpace(pv.page.Title) &&
-		len(pv.actionsOf(row{markup: mk})) == 0
+	if !halyard.IsForm(mk) || label == "" || len(pv.actionsOf(row{markup: mk})) > 0 {
+		return false
+	}
+	return label == strings.TrimSpace(pv.page.Title) ||
+		parent != nil && parent.Kind == baseline.TypeSectionV1 && label == strings.TrimSpace(parent.Label)
 }
 
 // actionsOf returns the actions of the selected row. A form's actions are
