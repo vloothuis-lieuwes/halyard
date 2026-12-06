@@ -21,6 +21,8 @@ list or map equals an empty one.
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
 | `prefetch_paths` | `page`, optional `shell` | The paths that may be prefetched (spec 10.3): an object from path to its level, `intent` or `visible`. |
 | `nav_keys` | `shell` | The usable navigation keys (spec 10.4): an object from key to the entry's `path`. |
+| `search_path` | `shell`, `text` | The path a client fetches to search items (spec 10.5), or `null` when it fetches nothing. |
+| `search_results` | `page` (a search page) | The results a client shows (spec 10.5), in block order, at most 20: `[{"path", "label", "detail"}]`, with `detail` absent when there is none. |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
 | `nav_fallback_action` | `item` (an action) | The action as sent to a client without `nav@1`, or `null` when it is left out. |
 | `regions_of` | `page`, `shell` | The region entries the client uses for the page's screen (spec 10.2.1), in order, after it drops bad entries. An empty `path` is absent. Props are not decoded here. |
