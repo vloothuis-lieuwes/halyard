@@ -33,8 +33,13 @@ public struct UIStrings: Equatable, Sendable {
         self.timeZone = timeZone.flatMap { TimeZone(identifier: $0) } ?? device
     }
 
-    public init(shell: Shell?) {
-        self.init(lang: shell?.lang, timeZone: shell?.timeZone)
+    /// The shell's language and zone, else the starting ones, used before
+    /// the shell arrives and when it has none it can use (spec 10). A
+    /// missing or unknown starting zone gives the device's.
+    public init(shell: Shell?, start: String? = nil, startTimeZone: String? = nil, device: TimeZone = .current) {
+        let lang = shell?.lang.flatMap { $0.isEmpty ? nil : $0 } ?? start
+        let zone = startTimeZone.flatMap { TimeZone(identifier: $0) } ?? device
+        self.init(lang: lang, timeZone: shell?.timeZone, device: zone)
     }
 
     public func callAsFunction(_ m: Msg) -> String {

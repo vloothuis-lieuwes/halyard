@@ -190,6 +190,15 @@ export interface Locale {
 
 let current: Locale = { lang: "en", locale: undefined, timeZone: undefined };
 
+/**
+ * The locale before the shell arrives (spec 10): the first tag that is set,
+ * such as the host's `lang` attribute, the page's `lang`, then the browser
+ * language.
+ */
+export function startLocale(...tags: (string | null | undefined)[]): Locale {
+  return localeOf({ lang: tags.find((t) => typeof t === "string" && t.trim() !== "")?.trim() });
+}
+
 /** The locale for a shell's `lang` and `timeZone`, ignoring values it cannot use (spec 10). */
 export function localeOf(shell: Pick<Shell, "lang" | "timeZone"> | null | undefined): Locale {
   return {

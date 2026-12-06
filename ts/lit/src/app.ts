@@ -1,4 +1,4 @@
-import { localeOf, msg, setLocale } from "./i18n.js";
+import { localeOf, msg, setLocale, startLocale, type Locale } from "./i18n.js";
 import {
   HalyardClient,
   navKeys,
@@ -20,6 +20,7 @@ import {
   type Region,
   type SessionOptions,
   type Shell,
+  usableTimeZone,
 } from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -108,6 +109,7 @@ export class HalyardAppElement extends LitElement {
     server: { type: String },
     routing: { type: String },
     allowInsecure: { type: Boolean, attribute: "allow-insecure" },
+    timeZone: { attribute: "time-zone" },
     renderers: { attribute: false },
     token: { attribute: false },
     fetch: { attribute: false },
@@ -125,6 +127,11 @@ export class HalyardAppElement extends LitElement {
    * history, for embedding.
    */
   routing: Routing = "path";
+  /**
+   * The starting time zone, an IANA name, until the shell's `timeZone`
+   * replaces it (spec 10). Default: the browser's.
+   */
+  timeZone: string | undefined = undefined;
   /** Allows plain `http` to any host. For development only. */
   allowInsecure = false;
   /** The types the client draws. Caps come from here. */
@@ -182,6 +189,8 @@ export class HalyardAppElement extends LitElement {
   private gAt = 0;
   /** The key of the screen presented over the whole app. */
   private presenting: string | null = null;
+  /** The `lang` attribute the host set, read once before the app sets its own. */
+  private hostLang: string | null = null;
   private readonly services = {
     notice: (text: string, problems?: Problem[]) => this.notice(text, problems ?? []),
     update: () => this.requestUpdate(),
@@ -322,6 +331,10 @@ export class HalyardAppElement extends LitElement {
 
   private async start(): Promise<void> {
     const gen = this.generation;
+    // The host's lang is read before the shell's replaces the attribute.
+    this.hostLang ??= this.getAttribute("lang") ?? "";
+    const boot = { ...startLocale(this.hostLang, document.documentElement.lang, navigator.language), timeZone: usableTimeZone(this.timeZone) };
+    this.applyLocale(boot);
     let base: string;
     try {
       base = checkBase(this.server, this.allowInsecure);
@@ -354,14 +367,21 @@ export class HalyardAppElement extends LitElement {
     }
     if (gen !== this.generation) return;
     this.shell = shell;
-    const locale = localeOf(shell);
-    setLocale(locale);
-    if (locale.locale) this.setAttribute("lang", locale.locale);
-    else this.removeAttribute("lang");
+    // A shell without a usable lang or zone keeps the starting one (spec 10).
+    const fromShell = localeOf(shell);
+    this.applyLocale({ ...(shell.lang ? fromShell : boot), timeZone: fromShell.timeZone ?? boot.timeZone });
     const nav = new Navigator(this.routing);
     this.nav = nav;
     this.unsubscribe = nav.subscribe(() => this.sync());
     nav.start(shell.home ?? shell.nav[0]?.path ?? "/");
+  }
+
+  /** Writes in l, and marks the element with its language or else the host's. */
+  private applyLocale(l: Locale): void {
+    setLocale(l);
+    const lang = l.locale ?? this.hostLang;
+    if (lang) this.setAttribute("lang", lang);
+    else this.removeAttribute("lang");
   }
 
   /** Reloads after a failure to reach the server. */

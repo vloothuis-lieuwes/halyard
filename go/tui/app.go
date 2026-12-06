@@ -158,6 +158,8 @@ type model struct {
 	xfer *transfer
 	// start is the first page, instead of the shell's home.
 	start string
+	// lang is the starting language, kept when the shell has none.
+	lang string
 
 	stack []*pageView
 	menu  *menu
@@ -400,7 +402,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			s.Nav[i].Label, s.Nav[i].Group = Line(s.Nav[i].Label), Line(s.Nav[i].Group)
 		}
 		m.shell = &s
-		setLocale(s.Lang, s.TimeZone)
+		// A shell without lang keeps the starting language (spec 10).
+		lang := s.Lang
+		if lang == "" {
+			lang = m.lang
+		}
+		setLocale(lang, s.TimeZone)
 		home := s.Home
 		if home == "" && len(s.Nav) > 0 {
 			home = s.Nav[0].Path

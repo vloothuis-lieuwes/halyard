@@ -21,6 +21,8 @@ public struct HalyardApp: View {
     private let settings: (() -> Void)?
     private let start: String?
     private let visiblePrefetch: Bool
+    private let lang: String?
+    private let timeZone: String?
 
     /// - Parameters:
     ///   - server: Base URL of the server. Plain `http` only to loopback, unless `allowInsecure`.
@@ -32,11 +34,18 @@ public struct HalyardApp: View {
     ///   - start: The first screen instead of the shell's home, such as a restored path.
     ///   - visiblePrefetch: Also prefetch rows because they are on screen, where
     ///     the server grants level `visible` (spec 10.3). iOS 18 and later.
+    ///   - lang: The starting language, a BCP 47 tag such as `nl`: the app
+    ///     writes in it until the shell's `lang` replaces it, and sends it as
+    ///     `Accept-Language` (spec 10). Nil uses the device language.
+    ///   - timeZone: The starting time zone, an IANA name, until the shell's
+    ///     `timeZone` replaces it (spec 10). Nil uses the device's.
     @MainActor
     public init(server: URL, renderers: Renderers = Renderers(), allowInsecure: Bool = false,
         token: (@Sendable () async -> String?)? = nil, settings: (() -> Void)? = nil, start: String? = nil,
-        visiblePrefetch: Bool = false)
+        visiblePrefetch: Bool = false, lang: String? = nil, timeZone: String? = nil)
     {
+        self.lang = lang ?? Locale.preferredLanguages.first
+        self.timeZone = timeZone
         self.server = server
         self.renderers = renderers
         self.allowInsecure = allowInsecure
@@ -50,8 +59,8 @@ public struct HalyardApp: View {
         // The client, queue and held pages belong to one server and one set
         // of types (spec 10.3): another gets new ones.
         HalyardRoot(server: server, renderers: renderers, allowInsecure: allowInsecure, token: token,
-            settings: settings, start: start, visiblePrefetch: visiblePrefetch)
-            .id([server.absoluteString, String(allowInsecure)] + renderers.caps.sorted())
+            settings: settings, start: start, visiblePrefetch: visiblePrefetch, lang: lang, timeZone: timeZone)
+            .id([server.absoluteString, String(allowInsecure), lang ?? "", timeZone ?? ""] + renderers.caps.sorted())
     }
 }
 
@@ -86,7 +95,9 @@ private struct HalyardRoot: View {
     @State private var navigator = Navigator()
     @State private var shell: Shell?
     /// The client's own texts; they apply when the shell loads (spec 10).
-    private var s: UIStrings { UIStrings(shell: shell) }
+    private var s: UIStrings { UIStrings(shell: shell, start: lang, startTimeZone: timeZone) }
+    private let lang: String?
+    private let timeZone: String?
     @State private var failed = false
     @State private var column = NavigationSplitViewColumn.sidebar
     /// The sidebar stays visible on wide screens, as in the web layout.
@@ -97,9 +108,11 @@ private struct HalyardRoot: View {
     @Environment(\.scenePhase) private var phase
 
     init(server: URL, renderers: Renderers, allowInsecure: Bool, token: (@Sendable () async -> String?)?,
-        settings: (() -> Void)?, start: String?, visiblePrefetch: Bool)
+        settings: (() -> Void)?, start: String?, visiblePrefetch: Bool, lang: String?, timeZone: String?)
     {
         self.renderers = renderers
+        self.lang = lang
+        self.timeZone = timeZone
         self.token = token
         self.settings = settings
         self.start = start
@@ -114,7 +127,7 @@ private struct HalyardRoot: View {
         // PageSession applies every frame through applyFrame, so it takes edit frames too.
         let client = try? HalyardClient(base: server,
             caps: renderers.caps + [editCap, navCap, manyCap, uploadCap],
-            allowInsecure: allowInsecure, token: { await tokens.token() })
+            allowInsecure: allowInsecure, token: { await tokens.token() }, lang: lang)
         _client = State(initialValue: client)
         let queue = client.map { SubmitQueue(client: $0) }
         _queue = State(initialValue: queue)

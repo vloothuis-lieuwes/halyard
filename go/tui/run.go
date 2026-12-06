@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -32,6 +33,10 @@ type Config struct {
 	// Start, when set, is the page opened first instead of the shell's
 	// home. It must pass the core path rules.
 	Start string
+	// Lang is the language of the app's own text until the shell's lang
+	// replaces it, and is sent as Accept-Language (spec 10). Empty uses
+	// LC_ALL, LC_MESSAGES or LANG. The starting time zone is TZ.
+	Lang string
 	// Options are passed to Bubble Tea, for example for tests.
 	Options []tea.ProgramOption
 }
@@ -54,9 +59,15 @@ func Run(ctx context.Context, cfg Config) error {
 		return err
 	}
 	c.SetCaps(cfg.Renderers.Caps())
+	lang := cfg.Lang
+	if lang == "" {
+		lang = envLang(os.Getenv)
+	}
+	c.SetLang(lang)
+	setLocale(lang, "")
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start}
+	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start, lang: lang}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
 	// Unsent submits are dropped on exit; one in flight still gets its answer.

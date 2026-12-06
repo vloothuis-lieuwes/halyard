@@ -138,6 +138,8 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
     /// The caps token sent now: the caps hash, or one the server returned (spec 18.2.2).
     private let capsToken: OSAllocatedUnfairLock<String>
     private let token: (@Sendable () async -> String?)?
+    /// Sent as `Accept-Language` when set (spec 10).
+    private let lang: String?
     private let session: URLSession
     private let access = AccessListeners()
 
@@ -162,9 +164,13 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
     ///     the server does not know it (spec 18.2.2).
     ///   - allowInsecure: Allow plain `http` to hosts other than loopback.
     ///   - token: Sent as a bearer token when it returns a value.
+    ///   - lang: A BCP 47 tag sent as `Accept-Language`, so a server without
+    ///     a user setting can choose the shell's `lang` (spec 10). A tag with
+    ///     characters other than letters, digits and hyphens is not sent.
+    ///     Nil leaves the header to URLSession.
     public init(
         base: URL, caps: [String] = [], allowInsecure: Bool = false,
-        token: (@Sendable () async -> String?)? = nil
+        token: (@Sendable () async -> String?)? = nil, lang: String? = nil
     ) throws {
         let origin = Origin(base)
         let loopback = ["localhost", "127.0.0.1", "::1"].contains(origin.host)
@@ -183,6 +189,10 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
         capsNames = Caps.format(caps).split(separator: ",").map(String.init)
         capsToken = OSAllocatedUnfairLock(initialState: Caps.hash(capsNames))
         self.token = token
+        self.lang = lang.flatMap { tag in
+            !tag.isEmpty && tag.unicodeScalars.allSatisfy { $0.isASCII && ($0 == "-" || CharacterSet.alphanumerics.contains($0)) }
+                ? tag : nil
+        }
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -206,6 +216,7 @@ public final class HalyardClient: SessionClient, FileClient, PrefetchClient {
         var r = URLRequest(url: url)
         r.setValue(accept, forHTTPHeaderField: "Accept")
         r.setValue(origin, forHTTPHeaderField: "Origin")
+        if let lang { r.setValue(lang, forHTTPHeaderField: "Accept-Language") }
         if let body {
             r.httpMethod = "POST"
             r.httpBody = body
