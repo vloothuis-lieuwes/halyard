@@ -22,6 +22,9 @@ func TestLocale(t *testing.T) {
 	if got, _ := formatInstant("2026-12-03T14:00:00Z"); got != "2026-12-03 15:00" {
 		t.Errorf("instant in Amsterdam = %q", got)
 	}
+	if got := Zone().String(); got != "Europe/Amsterdam" {
+		t.Errorf("Zone() = %q", got)
+	}
 	setLocale("nl-BE", "")
 	if got := T("Loading…"); got != "Laden…" {
 		t.Errorf("nl-BE Loading = %q", got)
@@ -30,8 +33,8 @@ func TestLocale(t *testing.T) {
 	if got := T("Cancel"); got != "Cancel" {
 		t.Errorf("en-GB Cancel = %q", got)
 	}
-	if curZone.Load() != time.Local {
-		t.Errorf("bad zone gives %v, want local", curZone.Load())
+	if Zone() != time.Local {
+		t.Errorf("bad zone gives %v, want local", Zone())
 	}
 	if _, ok := formatInstant("yesterday"); ok {
 		t.Error("formatInstant accepted a non-instant")

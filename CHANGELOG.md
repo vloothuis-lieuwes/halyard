@@ -12,7 +12,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `HalyardApp(lang:timeZone:)`, else the device settings, and sends the
   language as `Accept-Language`. The TUI takes `Config.Lang`, else
   `LC_ALL`, `LC_MESSAGES` or `LANG`, and sends it as `Accept-Language`;
-  its zone comes from `TZ`.
+  its zone comes from `TZ`. Lenses read the zone in use from
+  `getLocale().timeZone` (Lit), `@Environment(\.timeZone)` (SwiftUI) and
+  `tui.Zone()` (TUI).
 - Navigation keys (core 10.4): a shell `nav` entry may carry a one-character
   `key`. Lit and the TUI open it on `g` then the key; SwiftUI on macOS and
   iPadOS on Command-Shift and the key. In Lit, `/` focuses the

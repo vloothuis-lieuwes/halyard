@@ -86,11 +86,18 @@ func formatInstant(raw string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	loc := curZone.Load()
-	if loc == nil {
-		loc = time.Local
+	return t.In(Zone()).Format("2006-01-02 15:04"), true
+}
+
+// Zone answers the time zone the app shows times in: the shell's
+// timeZone, or the device's zone when the shell has none or one the app
+// does not know (spec 10). Lenses use it to put instants on days and
+// hours, such as a calendar's day columns and its today mark.
+func Zone() *time.Location {
+	if loc := curZone.Load(); loc != nil {
+		return loc
 	}
-	return t.In(loc).Format("2006-01-02 15:04"), true
+	return time.Local
 }
 
 var nl = map[string]string{
