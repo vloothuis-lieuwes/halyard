@@ -54,27 +54,31 @@ type vectorCase struct {
 	Home      string            `json:"home"`
 	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
-	Path      string            `json:"path"`
-	Shell     *Shell            `json:"shell"`
-	Source    string            `json:"source"`
-	IDs       []string          `json:"ids"`
-	Text      string            `json:"text"`
-	Strict    bool              `json:"strict"`
-	ChunksB64 []string          `json:"chunks_b64"`
-	Gen       scaleGen          `json:"gen"`
-	Small     scaleGen          `json:"small"`
-	Run       []string          `json:"run"`
-	Ratio     float64           `json:"ratio"`
-	Regions   []Region          `json:"regions"`
-	Stacks    RegionStacks      `json:"stacks"`
-	From      *string           `json:"from"`
-	Open      *Action           `json:"open"`
-	Rule      *string           `json:"rule"`
-	Before    []Region          `json:"before"`
-	After     []Region          `json:"after"`
-	Profiles  [][]string        `json:"profiles"`
-	Posted    []string          `json:"posted"`
-	Expect    json.RawMessage   `json:"expect"`
+	// Op commit: the kept input's name, its value and its effective value.
+	Input     string          `json:"input"`
+	Kept      any             `json:"kept"`
+	Effective any             `json:"effective"`
+	Path      string          `json:"path"`
+	Shell     *Shell          `json:"shell"`
+	Source    string          `json:"source"`
+	IDs       []string        `json:"ids"`
+	Text      string          `json:"text"`
+	Strict    bool            `json:"strict"`
+	ChunksB64 []string        `json:"chunks_b64"`
+	Gen       scaleGen        `json:"gen"`
+	Small     scaleGen        `json:"small"`
+	Run       []string        `json:"run"`
+	Ratio     float64         `json:"ratio"`
+	Regions   []Region        `json:"regions"`
+	Stacks    RegionStacks    `json:"stacks"`
+	From      *string         `json:"from"`
+	Open      *Action         `json:"open"`
+	Rule      *string         `json:"rule"`
+	Before    []Region        `json:"before"`
+	After     []Region        `json:"after"`
+	Profiles  [][]string      `json:"profiles"`
+	Posted    []string        `json:"posted"`
+	Expect    json.RawMessage `json:"expect"`
 }
 
 func (c *vectorCase) catalog(t *testing.T) *manifest.Catalog {
@@ -163,6 +167,26 @@ func runCase(t *testing.T, c *vectorCase) {
 			got = "required"
 		case errors.Is(err, ErrTooLong):
 			got = "too_long"
+		case !errors.Is(err, ErrNotOffered):
+			t.Fatal(err)
+		}
+	case "commit":
+		r := mustResolver(t, c.Page)
+		a := r.AutosaveAction(c.ID)
+		if a == nil {
+			break
+		}
+		values, pre, err := r.ChangeSubmit(a, c.ID, c.Input, c.Kept, c.Effective)
+		switch {
+		case err == nil:
+			if pre == nil {
+				pre = map[string]string{}
+			}
+			got = map[string]any{"action": a.ID, "values": values, "preconditions": pre}
+		case errors.Is(err, ErrRequired):
+			got = "required"
+		case errors.Is(err, ErrUnchanged):
+			got = "unchanged"
 		case !errors.Is(err, ErrNotOffered):
 			t.Fatal(err)
 		}

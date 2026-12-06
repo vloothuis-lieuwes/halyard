@@ -90,6 +90,14 @@ public final class PageContext {
     var bulkConfirm: BulkConfirm?
     /// The action asking its `confirm` question (spec 6.1.5).
     var actionConfirm: ActionConfirm?
+    /// The autosave state of each input block (spec 6.5.4).
+    private(set) var auto = Autosave()
+    /// The input block that has keyboard focus, if any.
+    @ObservationIgnored var focusedInput: ID?
+    /// Changes of autosave actions waiting for their answer.
+    @ObservationIgnored private var changing = 0
+    /// How long a `saved` mark stays.
+    @ObservationIgnored var savedFor: Duration = .milliseconds(1500)
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
@@ -307,13 +315,104 @@ public final class PageContext {
     /// Sets what the user typed in input block id.
     func setTyped(_ id: ID, _ v: JSONValue) {
         typed[id] = v
-        hooks.dirty(true)
+        if let r = offering, let form = r.formOf(id), r.autosaveAction(form) != nil {
+            // The draft's tokens are those of the page it started on (spec 6.5.4).
+            auto.edit(id, read: session.read())
+        }
+        updateDirty()
+    }
+
+    /// Marks the screen dirty while a typed value is unsaved: any typed
+    /// value of a form that sends on a button, and a draft of an autosave
+    /// input that is not kept or whose change failed (spec 6.5.4).
+    private func updateDirty() {
+        let r = offering
+        let on = typed.keys.contains { id in
+            guard let r, let form = r.formOf(id), r.autosaveAction(form) != nil else { return true }
+            return auto.unsaved(id)
+        }
+        hooks.dirty(on)
     }
 
     /// The form actions of form id, drawn after its last block (spec 6.5).
     func formActions(_ id: ID) -> [Action] {
         guard let r = offering else { return [] }
         return r.markupActions(id).filter { r.isFormAction($0, id) }
+    }
+
+    /// The autosave action of form id, which has no button (spec 6.5.4).
+    func autosaveAction(_ form: ID) -> Action? { offering?.autosaveAction(form) }
+
+    /// Whether input block id is in a form with an autosave action.
+    func autosaves(_ id: ID) -> Bool {
+        guard let r = offering, let form = r.formOf(id) else { return false }
+        return r.autosaveAction(form) != nil
+    }
+
+    /// Whether the page ignores an outcome's `focus`: an autosave change is
+    /// answered while an input has focus (spec 6.5.4).
+    var ignoresFocus: Bool { changing > 0 && focusedInput != nil }
+
+    /// Escape in input block id: drops its draft when it has one that is not
+    /// kept (spec 6.5.4). Returns whether it did.
+    @discardableResult
+    func dropDraft(_ id: ID) -> Bool {
+        guard autosaves(id), auto.drop(id, hasDraft: typed[id] != nil) else { return false }
+        typed[id] = nil
+        updateDirty()
+        return true
+    }
+
+    /// The user keeps input block id of an autosave form (spec 6.5.4): its
+    /// draft is sent as one change when it was edited since its last keep
+    /// and differs from its effective value.
+    func keep(_ id: ID) {
+        guard let r = offering, let form = r.formOf(id), let action = r.autosaveAction(form),
+            let input = r.form(form)?.first(where: { $0.id == id })
+        else { return }
+        switch auto.keep(id, form: form, draft: typed[id], resolver: r, strings: strings) {
+        case .nothing:
+            break
+        case .clearDraft:
+            typed[id] = nil
+        case .send(let values):
+            let value = values[input.name] ?? .null
+            var perf = Performance(subject: form, values: values, read: auto[id].read)
+            if region == nil { perf.stack = hooks.stack() }
+            auto.sending(id, value)
+            changing += 1
+            Task { await sendChange(action, id, input.name, perf, value) }
+        }
+        updateDirty()
+    }
+
+    /// Sends one change of an autosave action and shows what came of it at its input (spec 6.5.4).
+    private func sendChange(_ action: Action, _ id: ID, _ name: String, _ perf: Performance, _ value: JSONValue) async {
+        var out: Outcome?
+        var failure = strings(.notSent)
+        do {
+            out = try await session.submit(action, perf)
+        } catch let dropped as SubmitDropped {
+            failure = dropped.reason == .refused ? strings(.earlierRefused) : strings(.earlierFailed)
+        } catch SessionError.timedOut {
+            failure = strings(.noAnswer)
+        } catch {}
+        // A stored change does not pull the user out of the next input (spec 6.5.4).
+        if focusedInput != nil { _ = session.takeFocus() }
+        changing -= 1
+        let effect = auto.finish(id, name: name, value: value, outcome: out, failure: failure, draft: typed[id])
+        if effect.clearDraft { typed[id] = nil }
+        if out?.outcome == "stored" { NotificationCenter.default.post(name: .halyardStored, object: nil) }
+        if let to = effect.openTask, session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
+        if effect.reload { Task { try? await session.load() } }
+        if let g = effect.savedGeneration {
+            let wait = savedFor
+            Task {
+                try? await Task.sleep(for: wait)
+                auto.clearSaved(id, generation: g)
+            }
+        }
+        updateDirty()
     }
 
     /// Whether form markup m only repeats the page title (trimmed, exact
@@ -332,6 +431,12 @@ public final class PageContext {
     func submitMain(_ form: ID) {
         let main = formActions(form).filter { $0.weight == "main" }
         if main.count == 1 { perform(main[0], subject: form) }
+    }
+
+    /// Enter in a one-line input block id: keeps it in an autosave form,
+    /// else runs the form's Enter action (spec 6.5, 6.5.4).
+    func enter(_ id: ID, form: ID) {
+        if autosaveAction(form) != nil { keep(id) } else { submitMain(form) }
     }
 
     /// The values form id sends, keyed by input name (spec 6.5), or nil
@@ -458,7 +563,7 @@ public final class PageContext {
                 }
                 if out.outcome == "stored" {
                     for id in clear { typed[id] = nil }
-                    if typed.isEmpty { hooks.dirty(false) }
+                    updateDirty()
                     NotificationCenter.default.post(name: .halyardStored, object: nil)
                     if let sent = perf.subjects {
                         // Keep the subjects the server warned about (spec 6.8).

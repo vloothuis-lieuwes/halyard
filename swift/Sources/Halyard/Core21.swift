@@ -205,8 +205,28 @@ public func check(_ page: Page, _ s: Submit) -> CheckResult {
         candidates = r.blockActions(subject) + r.markupActions(subject)
         if subject.isEmpty || subject == page.subject { candidates += r.pageActions() }
     }
-    if let a = candidates.first(where: { $0.id == s.action && $0.submit == true }) { return .action(a) }
-    return unknown(s.subject)
+    guard let a = candidates.first(where: { $0.id == s.action && $0.kind == "submit" }) else { return unknown(s.subject) }
+    if let bad = checkChange(r, a, s) { return .problem(bad) }
+    return .action(a)
+}
+
+/// Refuses a change of an autosave action with no values, or with a value
+/// whose name is not an input of the form, naming the first such name in
+/// code-point order (spec 6.5.4). A client that does not know `commit` sends
+/// the whole form, so several inputs and readonly inputs pass; the data
+/// source never writes a readonly input. Nil for any other submit.
+private func checkChange(_ r: Resolver, _ a: Action, _ s: Submit) -> Problem? {
+    let form = s.subject ?? ""
+    guard r.autosaveAction(form)?.id == a.id else { return nil }
+    let names = (s.values ?? [:]).keys.sorted { Array($0.unicodeScalars.map(\.value)).lexicographicallyPrecedes($1.unicodeScalars.map(\.value)) }
+    var p = Problem(code: "invalid", detail: "A change sends an input.")
+    p.subject = form
+    guard !names.isEmpty else { return p }
+    let inputs = r.form(form) ?? []
+    guard let bad = names.first(where: { n in !inputs.contains(where: { $0.name == n }) }) else { return nil }
+    p.path = "/values/" + bad.map { $0 == "~" ? "~0" : $0 == "/" ? "~1" : String($0) }.joined()
+    p.detail = "This form has no such input."
+    return p
 }
 
 private func bulkShape(_ s: Submit) -> String? {

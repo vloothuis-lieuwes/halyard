@@ -17,6 +17,9 @@ var (
 	ErrNotOffered = errors.New("halyard: not an offered query form")
 	// ErrRequired: a required input has no value.
 	ErrRequired = errors.New("halyard: a required input has no value")
+	// ErrUnchanged: every kept value of an autosave change equals the
+	// input's value on the page, so nothing is sent (spec 6.5.4).
+	ErrUnchanged = errors.New("halyard: no value changed")
 	// ErrTooLong: the path is longer than MaxPath.
 	ErrTooLong = errors.New("halyard: path too long")
 )

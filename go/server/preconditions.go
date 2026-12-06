@@ -9,7 +9,7 @@ import (
 )
 
 // CheckPreconditions compares the submit's preconditions with the version
-// tokens (v) of the subject block on p, the page as the server now builds
+// tokens (v) of the subject block, or form markup, on p, the page as the server now builds
 // it (spec 7.1, rule 3). It returns nil when they match. Otherwise it
 // returns one stale problem per mismatch, in field order; a field that no
 // longer has a token counts as changed. Preconditions on a subject that is
@@ -36,11 +36,15 @@ func checkSubject(p *halyard.Page, subject string, pre map[string]string) []haly
 	if len(pre) == 0 {
 		return nil
 	}
-	i := slices.IndexFunc(p.Blocks, func(b halyard.Block) bool { return b.ID == subject })
-	if i < 0 {
-		return []halyard.Problem{{Code: halyard.CodeInvalid, Subject: subject, Detail: "Preconditions need a block subject."}}
+	var v map[string]string
+	if i := slices.IndexFunc(p.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
+		v = p.Blocks[i].V
+	} else if i := slices.IndexFunc(p.Markup, func(m halyard.Markup) bool { return m.ID == subject && halyard.IsForm(&m) }); i >= 0 {
+		// A form action's subject is the form markup (spec 6.5).
+		v = p.Markup[i].V
+	} else {
+		return []halyard.Problem{{Code: halyard.CodeInvalid, Subject: subject, Detail: "Preconditions need a block or form subject."}}
 	}
-	v := p.Blocks[i].V
 	var out []halyard.Problem
 	for _, f := range slices.Sorted(maps.Keys(pre)) {
 		if cur, ok := v[f]; !ok || cur != pre[f] {
@@ -65,16 +69,24 @@ func RequirePreconditions(p *halyard.Page, a *halyard.Action, s *halyard.Submit)
 	if len(s.Subjects) > 0 {
 		var out []halyard.Problem
 		for _, id := range s.Subjects {
-			out = append(out, requireSubject(r, a, id, s.SubjectPreconditions[id])...)
+			out = append(out, requireSubject(r, a, id, s.SubjectPreconditions[id], nil)...)
 		}
 		return out
 	}
-	return requireSubject(r, a, s.Subject, s.Preconditions)
+	return requireSubject(r, a, s.Subject, s.Preconditions, s.Values)
 }
 
-func requireSubject(r *halyard.Resolver, a *halyard.Action, subject string, pre map[string]string) []halyard.Problem {
+func requireSubject(r *halyard.Resolver, a *halyard.Action, subject string, pre map[string]string, values map[string]any) []halyard.Problem {
 	var out []halyard.Problem
-	for _, f := range slices.Sorted(maps.Keys(r.Preconditions(a, subject))) {
+	var fields []string
+	if auto := r.AutosaveAction(subject); auto != nil && a != nil && auto.ID == a.ID {
+		// A change of an autosave action needs only its input's field (spec 6.5.4).
+		fields = slices.Collect(maps.Keys(values))
+		if fields == nil {
+			fields = []string{}
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(r.PreconditionsFor(a, subject, fields))) {
 		if _, sent := pre[f]; !sent {
 			out = append(out, fieldProblem(halyard.CodeInvalid, subject, f, "Missing version for this field."))
 		}

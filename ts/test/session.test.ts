@@ -969,3 +969,88 @@ describe("submits in order", () => {
     q.close();
   });
 });
+
+describe("autosave changes (spec 6.5.4)", () => {
+  const detail = (title = "t1", status = "s1"): Page => ({
+    halyard: "2.1",
+    path: "/t/1",
+    title: "Task",
+    position: "1",
+    blocks: [
+      { id: "in:title", type: "halyard.input@1", label: "Title", props: { name: "title", value: "a" } },
+      { id: "in:status", type: "halyard.input@1", label: "Status", props: { name: "status", value: "open" } },
+    ],
+    markup: [{ id: "f", kind: "halyard.form@1", label: "Task", start: "in:title", end: "in:status", v: { title, status } }],
+    actions: [{ id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], scope: { level: "markup", target: "f" } }],
+  });
+  const formFrame = (title: string, status: string): Frame => ({
+    base: "1",
+    position: "2",
+    patch: { markup: [detail(title, status).markup![0]!] },
+  });
+  const start = async (c: FakeClient): Promise<PageSession> => {
+    c.pages = [detail(), detail()];
+    const s = new PageSession(new SubmitQueue(c), "/t/1");
+    await s.load();
+    return s;
+  };
+
+  it("sends only the changed input's precondition", async () => {
+    const c = new FakeClient();
+    const s = await start(c);
+    await s.submit(s.page!.actions![0]!, { subject: "f", values: { status: "done" } });
+    expect(c.submits[0]!.preconditions).toEqual({ status: "s1" });
+  });
+
+  it("does not drop a queued change of another input when one is refused", async () => {
+    const c = new FakeClient();
+    const first = deferred<Outcome>();
+    c.answer = (x) => (x.values!.title !== undefined ? first.promise : Promise.resolve({ outcome: "stored" }));
+    const s = await start(c);
+    const a = s.page!.actions![0]!;
+    const t = s.submit(a, { subject: "f", values: { title: "b" } });
+    const st = s.submit(a, { subject: "f", values: { status: "done" } });
+    first.resolve({ outcome: "refused", refused: [{ code: "invalid", path: "/values/title" }] });
+    await t;
+    await expect(st).resolves.toMatchObject({ outcome: "stored" });
+    expect(c.submits.map((x) => Object.keys(x.values!))).toEqual([["title"], ["status"]]);
+  });
+
+  it("takes no token for one input from the outcome of another", async () => {
+    const c = new FakeClient();
+    const first = deferred<Outcome>();
+    c.answer = (x) => (x.values!.status !== undefined ? first.promise : Promise.resolve({ outcome: "stored" }));
+    const s = await start(c);
+    const a = s.page!.actions![0]!;
+    const st = s.submit(a, { subject: "f", values: { status: "done" } });
+    const t = s.submit(a, { subject: "f", values: { title: "b" } });
+    // The status outcome shows another user's title token t9.
+    first.resolve({ outcome: "stored", frame: formFrame("t9", "s2") });
+    await st;
+    await t;
+    expect(c.submits[1]!.preconditions).toEqual({ title: "t1" });
+  });
+
+  it("takes the newer token from the outcome of an earlier change of the same input", async () => {
+    const c = new FakeClient();
+    const first = deferred<Outcome>();
+    c.answer = (x) => (x.values!.status === "done" ? first.promise : Promise.resolve({ outcome: "stored" }));
+    const s = await start(c);
+    const a = s.page!.actions![0]!;
+    const one = s.submit(a, { subject: "f", values: { status: "done" } });
+    const two = s.submit(a, { subject: "f", values: { status: "open" } });
+    first.resolve({ outcome: "stored", frame: formFrame("t9", "s2") });
+    await one;
+    await two;
+    expect(c.submits[1]!.preconditions).toEqual({ status: "s2" });
+  });
+
+  it("takes the tokens of the read point the draft started on", async () => {
+    const c = new FakeClient();
+    const s = await start(c);
+    const read = s.read()!;
+    await s.apply(formFrame("t5", "s5"));
+    await s.submit(s.page!.actions![0]!, { subject: "f", values: { title: "b" }, read });
+    expect(c.submits[0]!.preconditions).toEqual({ title: "t1" });
+  });
+});

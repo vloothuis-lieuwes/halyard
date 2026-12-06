@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -638,10 +640,37 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	}
 	for _, a := range candidates {
 		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
+			if bad := checkChange(r, a, s); bad != nil {
+				return nil, bad
+			}
 			return a, nil
 		}
 	}
 	return nil, unknown
+}
+
+// checkChange refuses a change of an autosave action with no values, or
+// with a value whose name is not an input of the form, naming the first such
+// name in code-point order (spec 6.5.4). A client that does not know commit
+// sends the whole form, so several inputs and readonly inputs pass; the
+// data source never writes a readonly input. It returns nil for any other
+// submit.
+func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
+	auto := r.AutosaveAction(s.Subject)
+	if auto == nil || auto.ID != a.ID {
+		return nil
+	}
+	if len(s.Values) == 0 {
+		return &halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: "A change sends an input."}
+	}
+	inputs, _ := r.Form(s.Subject)
+	for _, name := range slices.Sorted(maps.Keys(s.Values)) {
+		if !slices.ContainsFunc(inputs, func(fi halyard.FormInput) bool { return fi.In.Name == name }) {
+			path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
+			return &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "This form has no such input."}
+		}
+	}
+	return nil
 }
 
 func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {

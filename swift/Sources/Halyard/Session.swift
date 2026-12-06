@@ -11,9 +11,14 @@ public struct Performance: Sendable {
     public var subjects: [ID]?
     /// The client's screens, oldest first (spec 10.1). Nil sends no stack.
     public var stack: [Screen]?
+    /// The page the user's input came from, from `PageSession.read()` when
+    /// the input started. Preconditions come from it, so a stream frame that
+    /// arrives meanwhile lends no token (spec 6.5.4, 7.3 rule 11). Nil: the
+    /// confirmed page at submit.
+    public var read: ReadPoint?
 
     public init(subject: ID? = nil, target: ID? = nil, field: ID? = nil, values: [String: JSONValue]? = nil,
-        subjects: [ID]? = nil, stack: [Screen]? = nil)
+        subjects: [ID]? = nil, stack: [Screen]? = nil, read: ReadPoint? = nil)
     {
         self.subject = subject
         self.target = target
@@ -21,7 +26,14 @@ public struct Performance: Sendable {
         self.values = values
         self.subjects = subjects
         self.stack = stack
+        self.read = read
     }
+}
+
+/// A confirmed page and its read point (spec 7.3, rule 10).
+public struct ReadPoint: Sendable {
+    public let page: Page
+    public let seq: Int
 }
 
 /// Why a submit was not sent.
@@ -105,6 +117,12 @@ public final class PageSession {
         self.path = path
         self.options = options
         self.backoff = backoff
+    }
+
+    /// The confirmed page and its read point, or nil before a page is loaded.
+    /// Take it when the user starts an input whose tokens a later submit sends.
+    public func read() -> ReadPoint? {
+        confirmed.map { ReadPoint(page: $0, seq: readSeq) }
     }
 
     /// The submits sent without an outcome yet, in the order sent.
@@ -362,15 +380,35 @@ public final class PageSession {
                 }
                 if !pre.isEmpty { s.subjectPreconditions = pre }
             }
-        } else if let subject = perf.subject, action.touches?.isEmpty == false {
-            let pre = try Resolver(from).preconditions(action, subject: subject)
+        }
+        // A change of an autosave action touches only its input's field, and
+        // its subject is the form and the input (spec 6.5.4).
+        var sentFields: [ID]?
+        var touches = action.touches ?? []
+        if perf.subjects == nil, let subject = perf.subject,
+            let r = try? Resolver(from), r.autosaveAction(subject)?.id == action.id
+        {
+            let names = (perf.values ?? [:]).keys.sorted().map { ID($0) }
+            sentFields = names
+            touches = touches.filter { names.contains($0) }
+        }
+        var entryReadSeq = readSeq
+        if perf.subjects == nil, let subject = perf.subject, action.touches?.isEmpty == false {
+            var pageFrom = from
+            if let read = perf.read {
+                pageFrom = read.page
+                entryReadSeq = min(readSeq, read.seq)
+            }
+            let pre = try Resolver(pageFrom).preconditions(action, subject: subject, fields: sentFields)
             if !pre.isEmpty { s.preconditions = pre }
         }
         let subject = s.subject ?? from.subject ?? ""
+        var queueKey = from.path + "\u{0}" + subject.string
+        if let sentFields { queueKey += sentFields.map { "\u{0}" + $0.string }.joined() }
         let entry: SubmitQueue.Entry
         do {
-            entry = try submits.add(s, touches: action.touches ?? [], queued: isQueued(action),
-                key: from.path + "\u{0}" + subject.string, readSeq: readSeq)
+            entry = try submits.add(s, touches: touches, queued: sentFields != nil || isQueued(action),
+                key: queueKey, readSeq: entryReadSeq)
         } catch {
             throw SessionError.queueFull
         }

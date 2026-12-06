@@ -1,0 +1,263 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
+import "../src/app.js";
+import type { HalyardAppElement } from "../src/app.js";
+import { Renderers } from "../src/index.js";
+
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/t/1", nav: [{ label: "Task", path: "/t/1" }] };
+
+function detail(): Page {
+  return {
+    halyard: "2.1",
+    path: "/t/1",
+    title: "Task",
+    position: "1",
+    blocks: [
+      { id: "in:title", type: "halyard.input@1", label: "Title", props: { name: "title", value: "Fix login", required: true } },
+      {
+        id: "in:status",
+        type: "halyard.input@1",
+        label: "Status",
+        props: { name: "status", input: "choice", value: "open", choices: [{ value: "open", label: "Open" }, { value: "done", label: "Done" }] },
+      },
+      { id: "in:note", type: "halyard.input@1", label: "Note", props: { name: "note", input: "longtext" } },
+    ],
+    markup: [{ id: "f", kind: "halyard.form@1", label: "Details", start: "in:title", end: "in:note", v: { title: "t1", status: "s1" } }],
+    actions: [
+      { id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], scope: { level: "markup", target: "f" } },
+      { id: "delete", kind: "submit", label: "Delete", weight: "danger", scope: { level: "markup", target: "f" } },
+    ],
+  };
+}
+
+class FakeServer {
+  page = detail();
+  submits: Submit[] = [];
+  fetches = 0;
+  /** Submits wait for this, when set. */
+  gate: Promise<void> | null = null;
+  answer = (_s: Submit): Outcome => ({ outcome: "stored" });
+
+  fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const u = new URL(String(input));
+    const json = (v: unknown, status = 200): Response => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
+    switch (u.pathname) {
+      case "/h/shell":
+        return json(shell);
+      case "/h/page":
+        this.fetches++;
+        return json(this.page);
+      case "/h/stream":
+        return new Response(null, { status: 204 });
+      case "/h/submit": {
+        const s = JSON.parse(String(init?.body)) as Submit;
+        this.submits.push(s);
+        if (this.gate) await this.gate;
+        return json(this.answer(s));
+      }
+    }
+    return json({ code: "not_found" }, 404);
+  };
+}
+
+async function settle(app: HalyardAppElement): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    await app.updateComplete;
+  }
+}
+
+function type(el: HTMLInputElement | HTMLTextAreaElement, v: string): void {
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function leave(el: Element): void {
+  el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+}
+
+function key(el: Element, k: string): KeyboardEvent {
+  const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
+  el.dispatchEvent(e);
+  return e;
+}
+
+function pick(el: HTMLSelectElement, v: string): void {
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+describe("autosave forms (spec 6.5.4)", () => {
+  let server: FakeServer;
+  let app: HalyardAppElement;
+  const input = (name: string): HTMLInputElement => app.querySelector<HTMLInputElement>(`[data-hy-input="in:${name}"]`)!;
+
+  beforeEach(async () => {
+    server = new FakeServer();
+    vi.stubGlobal("fetch", server.fetch);
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers();
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+  });
+
+  afterEach(() => {
+    app.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("draws no button for the autosave action, and keeps the form's other actions", () => {
+    const buttons = [...app.querySelectorAll(".hy-form .hy-buttons button")].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual(["Delete"]);
+    expect(app.querySelector("form.hy-form")?.getAttribute("autocomplete")).toBe("off");
+    expect(app.querySelectorAll(".hy-input.hy-autosave").length).toBe(3);
+  });
+
+  it("sends one input with only its precondition when the user leaves it", async () => {
+    type(input("title"), "Fix logout");
+    expect(server.submits).toEqual([]);
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toHaveLength(1);
+    expect(server.submits[0]).toMatchObject({ action: "save", subject: "f", values: { title: "Fix logout" }, preconditions: { title: "t1" } });
+    expect(Object.keys(server.submits[0]!.values!)).toEqual(["title"]);
+    expect(app.querySelector('[data-hy-input="in:title"]')?.closest(".hy-input")?.querySelector(".hy-save-state")?.textContent).toBe("Saved");
+  });
+
+  it("sends nothing when the user leaves an input without a change", async () => {
+    leave(input("title"));
+    type(input("title"), "Fix login");
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toEqual([]);
+  });
+
+  it("sends once for Enter and the leave that follows", async () => {
+    type(input("title"), "Fix logout");
+    expect(key(input("title"), "Enter").defaultPrevented).toBe(true);
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toHaveLength(1);
+  });
+
+  it("keeps a pick at once", async () => {
+    pick(app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!, "done");
+    await settle(app);
+    expect(server.submits).toHaveLength(1);
+    expect(server.submits[0]).toMatchObject({ values: { status: "done" }, preconditions: { status: "s1" } });
+  });
+
+  it("keeps a choice changed by keys on leaving, not at once", async () => {
+    const sel = app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!;
+    key(sel, "ArrowDown");
+    pick(sel, "done");
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(sel);
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ status: "done" }]);
+  });
+
+  it("keeps a date on leaving, not on each change", async () => {
+    server.page.blocks.push({ id: "in:due", type: "halyard.input@1", label: "Due", props: { name: "due", input: "date" } });
+    server.page.markup![0]!.end = "in:due";
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers();
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+    const due = input("due");
+    for (const v of ["0002-01-01", "2026-01-01"]) {
+      type(due, v);
+      due.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(due);
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ due: "2026-01-01" }]);
+  });
+
+  it("sends a revert to the page value while a change waits", async () => {
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    const sel = app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!;
+    pick(sel, "done");
+    await settle(app);
+    pick(sel, "open");
+    open();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ status: "done" }, { status: "open" }]);
+  });
+
+  it("sends a longtext input on leaving, not on Enter", async () => {
+    const note = app.querySelector<HTMLTextAreaElement>('[data-hy-input="in:note"]')!;
+    type(note, "a");
+    key(note, "Enter");
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(note);
+    await settle(app);
+    // No token for note: it is sent without a precondition.
+    expect(server.submits[0]).toMatchObject({ values: { note: "a" } });
+    expect(server.submits[0]!.preconditions).toBeUndefined();
+  });
+
+  it("drops the draft on Escape", async () => {
+    type(input("title"), "Fix logout");
+    const e = key(input("title"), "Escape");
+    expect(e.defaultPrevented).toBe(true);
+    await settle(app);
+    expect(input("title").value).toBe("Fix login");
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toEqual([]);
+  });
+
+  it("does not send a required input with no value", async () => {
+    type(input("title"), "");
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    expect(app.querySelector(".hy-input.hy-invalid .hy-error")).not.toBeNull();
+  });
+
+  it("shows a refusal at the input and keeps the draft", async () => {
+    server.answer = () => ({ outcome: "refused", refused: [{ code: "invalid", path: "/values/title", detail: "Too long." }] });
+    type(input("title"), "Fix logout");
+    leave(input("title"));
+    await settle(app);
+    const box = input("title").closest(".hy-input")!;
+    expect(box.querySelector(".hy-error")?.textContent).toBe("Too long.");
+    expect(input("title").value).toBe("Fix logout");
+    // Leaving again without an edit does not send the refused value again.
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toHaveLength(1);
+  });
+
+  it("drops the draft and fetches the page on stale", async () => {
+    server.answer = () => ({ outcome: "refused", refused: [{ code: "stale", path: "/fields/title", detail: "Changed by someone else." }] });
+    const before = server.fetches;
+    type(input("title"), "Fix logout");
+    leave(input("title"));
+    server.page.blocks[0]!.props = { name: "title", value: "Fix sign-in", required: true };
+    await settle(app);
+    expect(server.fetches).toBeGreaterThan(before);
+    expect(input("title").value).toBe("Fix sign-in");
+    expect(input("title").closest(".hy-input")?.querySelector(".hy-error")?.textContent).toBe("Changed by someone else.");
+  });
+
+  it("ignores navigation on a stored change", async () => {
+    server.answer = () => ({ outcome: "stored", to: "/elsewhere" });
+    type(input("title"), "Fix logout");
+    leave(input("title"));
+    await settle(app);
+    expect(app.querySelector(".hy-title")?.textContent?.trim()).toBe("Task");
+  });
+});

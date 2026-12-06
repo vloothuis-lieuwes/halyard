@@ -8,16 +8,19 @@ import PhotosUI
 /// An input block (spec 6.5): its control, its help line and any problem
 /// the server gave for it. The value the user typed is kept per block id
 /// in the page context. Outside a form, or with `readonly`, it only shows
-/// its value.
+/// its value. In a form with an autosave action, each kept change is sent
+/// on its own and its state shows next to the input (spec 6.5.4).
 struct InputBlock: View {
     @Environment(\.halyardStrings) private var s
     let block: Block
     let input: FormInput
     @Environment(PageContext.self) private var context
+    @FocusState private var focused: Bool
 
     var body: some View {
         let form = context.resolver?.formOf(block.id)
         let readonly = input.readonly || form == nil || context.held
+        let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
         VStack(alignment: .leading, spacing: 4) {
             if readonly {
                 LabeledContent {
@@ -25,21 +28,40 @@ struct InputBlock: View {
                 } label: {
                     Text(verbatim: input.label)
                 }
+            } else if autosave {
+                HStack(alignment: .firstTextBaseline) {
+                    field(form, autosave: true)
+                    AutosaveMark(state: context.auto[block.id])
+                }
             } else {
-                field(form)
+                field(form, autosave: false)
             }
             if !input.props.help.isEmpty {
                 Text(verbatim: input.props.help).font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(Array(problems.enumerated()), id: \.offset) { _, p in
-                Text(verbatim: p.detail ?? p.code).font(.caption).foregroundStyle(.red)
+            ForEach(Array(problems(autosave).enumerated()), id: \.offset) { _, p in
+                Text(verbatim: p).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .onChange(of: focused) { _, now in
+            if now {
+                context.focusedInput = block.id
+            } else {
+                if context.focusedInput == block.id { context.focusedInput = nil }
+                // Leaving the input keeps it (spec 6.5.4).
+                if autosave { context.keep(block.id) }
             }
         }
     }
 
-    /// The problems of the last refused submit at this input's name.
-    private var problems: [Problem] {
-        context.session.problems.filter { $0.path == "/values/" + input.name }
+    /// The problems shown at this input: of its last autosave change, or of
+    /// the last refused submit at its name.
+    private func problems(_ autosave: Bool) -> [String] {
+        if autosave {
+            let st = context.auto[block.id]
+            return st.status == .error ? st.problem.map { [$0] } ?? [] : []
+        }
+        return context.session.problems.filter { $0.path == "/values/" + input.name }.map { $0.detail ?? $0.code }
     }
 
     /// The server value as text, for a read-only input.
@@ -55,12 +77,18 @@ struct InputBlock: View {
 
     private func set(_ v: JSONValue?) { context.setTyped(block.id, v ?? .string("")) }
 
+    /// Sets a value the user picked; in an autosave form the pick keeps it (spec 6.5.4).
+    private func pick(_ v: JSONValue?) {
+        set(v)
+        context.keep(block.id)
+    }
+
     private var text: Binding<String> {
         Binding(get: { value.stringValue ?? "" }, set: { set(.string($0)) })
     }
 
     @ViewBuilder
-    private func field(_ form: ID?) -> some View {
+    private func field(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: input.label + (input.required ? " *" : ""))
         let prompt = Text(verbatim: input.label)
         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
@@ -79,13 +107,14 @@ struct InputBlock: View {
                     TextField(text: text, prompt: prompt, axis: .vertical) { label }
                         .lineLimit(5...20)
                         .font(.system(.body, design: .monospaced))
+                        .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
                 }
             }
         case "relation":
             NavigationLink {
                 RelationPicker(input: input) { id, name in
-                    set(.string(id.string))
                     context.relationLabels[block.id] = name
+                    pick(.string(id.string))
                 }
             } label: {
                 LabeledContent {
@@ -106,9 +135,10 @@ struct InputBlock: View {
                 TextField(text: text, prompt: prompt, axis: .vertical) { label }
                     .lineLimit(3...10)
                     .frame(minHeight: 72, alignment: .topLeading)
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
             }
         case "choice":
-            Picker(selection: text) {
+            Picker(selection: Binding(get: { value.stringValue ?? "" }, set: { pick(.string($0)) })) {
                 // An empty value needs its own row, or the picker shows the first choice as chosen.
                 let choices = input.props.choices
                 if !choices.contains(where: { $0.value.isEmpty }), !input.required || (value.stringValue ?? "").isEmpty {
@@ -127,21 +157,21 @@ struct InputBlock: View {
                         set: { on in
                             var list = (value.arrayValue ?? []).filter { $0 != .string(c.value) }
                             if on { list.append(.string(c.value)) }
-                            set(.array(list))
+                            pick(.array(list))
                         })
                     ) { Text(verbatim: c.label) }
                 }
             }
         case "boolean":
-            Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { set(.bool($0)) })) { label }
+            Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { pick(.bool($0)) })) { label }
         case "date":
             if let chosen = value.stringValue, !chosen.isEmpty {
                 HStack {
                     DatePicker(selection: Binding(
                         get: { date(chosen) ?? Date() },
-                        set: { set(.string(day($0))) }), displayedComponents: .date) { label }
+                        set: { pick(.string(day($0))) }), displayedComponents: .date) { label }
                     if !input.required {
-                        Button { set(.string("")) } label: {
+                        Button { pick(.string("")) } label: {
                             Image(systemName: "xmark.circle.fill").accessibilityLabel(s(.clear))
                         }
                         .buttonStyle(.borderless).foregroundStyle(.secondary)
@@ -149,7 +179,7 @@ struct InputBlock: View {
                 }
             } else {
                 LabeledContent {
-                    Button(s(.add)) { set(.string(day(Date()))) }
+                    Button(s(.add)) { pick(.string(day(Date()))) }
                 } label: {
                     label
                 }
@@ -160,10 +190,78 @@ struct InputBlock: View {
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
-                .onSubmit { if let form { context.submitMain(form) } }
+                .onSubmit { if let form { context.enter(block.id, form: form) } }
+                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
         default:
             TextField(text: text, prompt: prompt) { label }
-                .onSubmit { if let form { context.submitMain(form) } }
+                .onSubmit { if let form { context.enter(block.id, form: form) } }
+                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+        }
+    }
+}
+
+/// A text control of an input: it tracks focus, and in an autosave form
+/// Escape drops the draft (spec 6.5.4). Where the device has hover (macOS),
+/// an autosave field is drawn bare until the pointer is over it or it has
+/// focus; it keeps its label and its place in the keyboard order.
+private struct Typing: ViewModifier {
+    let id: ID
+    let autosave: Bool
+    var focused: FocusState<Bool>.Binding
+    @Environment(PageContext.self) private var context
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .focused(focused)
+            .onKeyPress(.escape) { context.dropDraft(id) ? .handled : .ignored }
+            #if os(macOS)
+            .modifier(Bare(on: autosave, framed: hovering || focused.wrappedValue))
+            .onHover { hovering = $0 }
+            #endif
+    }
+}
+
+#if os(macOS)
+/// Draws a text field plain, with a frame only while framed. The field
+/// stays the same view either way, so it keeps focus.
+private struct Bare: ViewModifier {
+    let on: Bool
+    let framed: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(Color.secondary.opacity(framed ? 0.6 : 0), lineWidth: 1))
+        } else {
+            content
+        }
+    }
+}
+#endif
+
+/// The state of an input's last autosave change: saving, saved or failed (spec 6.5.4).
+struct AutosaveMark: View {
+    @Environment(\.halyardStrings) private var s
+    let state: AutosaveInput
+
+    var body: some View {
+        switch state.status {
+        case .saving?:
+            ProgressView().controlSize(.small).accessibilityLabel(Text(verbatim: s(.saving)))
+        case .saved?:
+            Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
+                .accessibilityLabel(Text(verbatim: s(.saved)))
+        case .error?:
+            Image(systemName: "exclamationmark.circle").foregroundStyle(.red)
+                .accessibilityLabel(Text(verbatim: s(.notSaved)))
+        case nil:
+            EmptyView()
         }
     }
 }

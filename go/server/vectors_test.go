@@ -9,9 +9,15 @@ import (
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
-// TestCheckVectors runs spec/vectors/check.json against Check.
+// TestCheckVectors runs the check cases of spec/vectors against Check.
 func TestCheckVectors(t *testing.T) {
-	raw, err := os.ReadFile("../../spec/vectors/check.json")
+	for _, f := range []string{"check", "autosave"} {
+		t.Run(f, func(t *testing.T) { checkVectors(t, f) })
+	}
+}
+
+func checkVectors(t *testing.T, file string) {
+	raw, err := os.ReadFile("../../spec/vectors/" + file + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}

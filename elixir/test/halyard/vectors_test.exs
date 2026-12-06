@@ -141,6 +141,20 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "commit"} = c) do
+    r = resolver(c)
+
+    with %Action{} = a <- Resolver.autosave_action(r, c["id"]),
+         {:ok, values, pre} <-
+           Resolver.change_submit(r, a, c["id"], c["input"], c["kept"], c["effective"]) do
+      %{"action" => a.id, "values" => values, "preconditions" => pre}
+    else
+      nil -> nil
+      {:error, :not_offered} -> nil
+      {:error, reason} -> Atom.to_string(reason)
+    end
+  end
+
   defp run(%{"op" => "parse_query"} = c),
     do: c["path"] |> Halyard.parse_query() |> Enum.map(&Tuple.to_list/1)
 

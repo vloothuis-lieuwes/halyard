@@ -26,7 +26,7 @@ func missing(subject, path string) halyard.Problem {
 }
 
 func notBlock(subject string) []halyard.Problem {
-	return []halyard.Problem{{Code: halyard.CodeInvalid, Subject: subject, Detail: "Preconditions need a block subject."}}
+	return []halyard.Problem{{Code: halyard.CodeInvalid, Subject: subject, Detail: "Preconditions need a block or form subject."}}
 }
 
 func TestCheckPreconditions(t *testing.T) {

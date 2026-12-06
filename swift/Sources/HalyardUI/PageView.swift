@@ -309,7 +309,7 @@ struct ListLayout: View {
             // live insert, move or removal animates in place (spec 4.5).
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)
             .onChange(of: session.focus) {
-                guard let id = context.session.takeFocus() else { return }
+                guard let id = context.session.takeFocus(), !context.ignoresFocus else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }
                 context.highlighted = id
                 Task {
@@ -406,7 +406,9 @@ struct FormActions: View {
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        let actions = context.formActions(form)
+        // An autosave action has no button (spec 6.5.4).
+        let auto = context.autosaveAction(form)?.id
+        let actions = context.formActions(form).filter { $0.id != auto }
         if !actions.isEmpty {
             HStack {
                 ForEach(actions) { a in

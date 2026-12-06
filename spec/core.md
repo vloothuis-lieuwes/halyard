@@ -352,7 +352,7 @@ The other members belong to kinds:
 | Kind | Members | Effect |
 |---|---|---|
 | `open` | `to` (required), `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). On a form, it is a query form (6.5.1). |
-| `submit` | `confirm`, `touches`, `optimistic`, `order`, `many` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `submit` | `confirm`, `touches`, `optimistic`, `order`, `many`, `commit` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
 
@@ -364,6 +364,7 @@ The other members belong to kinds:
 | `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
 | `order` | `queue` (default) or `any`: how the client sends the action's submits (7.3). |
 | `many` | `true`: the action may be submitted for several blocks at once (6.8). |
+| `commit` | `change`: a form action that sends each change the user keeps, with no button (6.5.4). Absent or any other value: a button. |
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `until` | The path to go back to (10.1). |
 | `region` | The `id` of a region to open `to` in (10.2.3). |
@@ -634,7 +635,7 @@ An input block outside a form reads as `readonly` and sends nothing.
 `values` (7), keyed by `name`, and only those: values never cross forms.
 A `readonly` input sends its `value`. A client MUST NOT send the form
 while a `required` input has no value (6.5.1). An open form action is a
-query form (6.5.1).
+query form (6.5.1). An autosave action sends one input instead (6.5.4).
 
 **Typed values.** The client keeps what the user typed per input block
 id until the form is submitted or the page closes. A frame that replaces
@@ -649,7 +650,8 @@ names fields of the form's `v`, and the client sends those tokens as
 **Drawing.** A client draws a form's actions after the form's last
 block, in action order, and not in the page header or a menu. Pressing
 Enter in a one-line input runs the form's action of weight `main` when the
-form has exactly one, or else its only action when it has one. Every input of a form MUST be reachable in block
+form has exactly one, or else its only action when it has one. In a form
+with an autosave action, Enter keeps the input instead (6.5.4). Every input of a form MUST be reachable in block
 order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
 trimming, as on a task page that holds one form. A client that gives the
@@ -818,6 +820,97 @@ client that checks hints SHOULD still let the user submit when it cannot
 evaluate one, such as a `pattern` it cannot compile. A client MUST NOT let a
 `pattern` block its interface: it SHOULD match with a linear-time engine or
 a time limit, and otherwise ignores the pattern.
+
+### 6.5.4 Autosave
+
+```json
+{"markup": [{"id": "form:task", "kind": "halyard.form@1", "label": "Details",
+             "start": "in:title", "end": "in:status", "v": {"title": "7a", "status": "19bc"}}],
+ "actions": [{"id": "save", "kind": "submit", "label": "Save", "commit": "change",
+              "touches": ["title", "status"], "scope": {"level": "markup", "target": "form:task"}}]}
+```
+
+A submit form action with `"commit": "change"` is an **autosave
+action**. The client draws no control for it. Instead it sends a submit
+each time the user keeps a changed input, as a detail page that saves each
+field on its own. A form uses an autosave action only when it offers
+exactly one, the action has no `confirm`, and the form holds no `file`
+input. Otherwise the client reads `commit` as absent on all of them: each
+is a button that sends the whole form. Its other form actions stay
+buttons that send the whole form.
+
+**Keeping.** The user **keeps** an input as follows:
+
+| Input | Keep |
+|---|---|
+| `boolean` | Each toggle. |
+| `multichoice` | Each toggle of an item. |
+| `choice` | A pick in the open list. A change made with the list closed, such as by arrow keys, is kept on leaving. |
+| `relation` | A pick of a suggestion. Leaving with text that is not a pick keeps nothing. |
+| `longtext` | Leaving the input. Enter adds a line. |
+| `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker, where the client can tell it from typing. |
+
+Enter while text is being composed, as with an input method, keeps
+nothing. Typing alone never sends. Leaving an input is a keep, even when
+focus moves for another reason. Escape in an input with a draft drops
+the draft and does nothing else; the next Escape does what it does
+elsewhere. Escape never cancels a change already kept. Only the user
+starts a send: a frame, patch or outcome that changes an input's value
+never does.
+
+A keep sends a submit when the input was edited since its last keep, and
+its value differs from its **effective value**: the value of its last
+pending change, else its value on the confirmed page. A `required` input
+with no value, or a value that fails a hint the client checks (6.5.3), is
+not sent: the client shows the problem and keeps the draft. An input that
+becomes `readonly` loses its draft.
+
+**The submit.** `values` holds the one kept input, by `name`, shaped as
+in 6.5.1. A field of the form's `v` belongs to the input of the same
+name. `preconditions` hold the form's token for that field when it is in
+`touches`. An input whose name has no token is sent without a
+precondition, and the last writer wins. The client records the token when
+the user starts the draft, not when the user keeps it, so that a stream
+frame that arrives during the draft lends no token (7.3, rule 11).
+
+For the queue (7.3), such a submit **touches** only its input's field,
+and its subject is the form and the input. So rule 10 takes a token only
+from the outcome of an earlier change of the same input, and rules 4 and
+5 drop only later changes of the same input.
+
+**The outcome.**
+
+- `stored`: the client clears the draft when it still equals the value
+  sent. It ignores `to`, `intent`, `dismiss` and `until`. It ignores
+  `focus` while an input of the page has focus.
+- `needs_input`: as 7.2.
+- `refused`: the client shows the problems at the input and keeps the
+  draft. A problem at `/fields/<f>` shows at the input named `f`, as one at
+  `/values/<f>` does. For `stale`, the client drops the draft and fetches
+  the page, so the input shows the newer value with the problem.
+- A dropped change (7.3, rules 4, 5 and 9) keeps its draft and shows as not
+  saved.
+
+**Drawing.** The client shows, per input or per form, whether a change
+is being saved, is saved, or failed. Where the device has hover, it MAY
+draw an input bare, as plain text, until the pointer is over it or it has
+focus. A bare input keeps its accessible name and its place in the
+keyboard order (6.5). Before it closes a page whose input has a draft that
+was not kept, or that was not sent, the client asks, as for any unsaved
+form. A draft of a page that the client closes without asking, such as
+when the app quits, may be lost.
+
+**Server.** A client sends one input per change, but a client that does
+not know `commit` sends the whole form, so a server accepts any non-empty
+set of the form's inputs. It refuses with `invalid` a change with no
+member in `values`, and, at `/values/<name>`, one that names something
+that is not an input of the form on the page as it now is. It writes only
+the inputs sent, never a `readonly` one, and MUST NOT read the form's
+other inputs as cleared. It authorizes each field it writes, as for any
+submit (7.1). It checks rules that span inputs, such as a start before an
+end, against the stored data with the sent values. The label of an
+autosave action reads well on a button, because a client that does not
+know `commit` shows it as one.
 
 ### 6.6 Placeholders
 
@@ -1002,7 +1095,7 @@ offers it for one block.
 | `subject` | no | Block or markup id, when the scope has one. |
 | `target` | no | Drop target markup id. |
 | `field` | no | For field actions. |
-| `values` | no | The values of a form action's form (6.5), or the values a gesture fills (6.4). |
+| `values` | no | The values of a form action's form (6.5), one input for an autosave action (6.5.4), or the values a gesture fills (6.4). |
 | `preconditions` | no | For each field in the action's `touches`, the subject's `v` token: of the subject block, or of the form for a form action (6.5). |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
 | `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |
@@ -1023,7 +1116,8 @@ The server:
 4. MUST NOT refuse because `position` moved. Concurrency is per field.
 5. MAY refuse with `invalid`, path `/fields/<field>`, a submit that has no
    precondition for a field in the action's `touches` when the subject
-   block has a token for that field.
+   block has a token for that field. For an autosave action, only the sent
+   input's field counts (6.5.4).
 
 The server SHOULD compare the preconditions and write in one atomic step,
 for example in the data source's write. A comparison against the page
@@ -1113,7 +1207,8 @@ user. It has one queue for the submits of all its pages.
 4. **Refused.** When a queued submit is refused, the client drops the
    unsent queued submits with the same path and subject, removes their
    pending changes, and reports them as not sent. A submit without a
-   subject counts as having the page's `subject`.
+   subject counts as having the page's `subject`. A change of an autosave
+   action has its form and input as subject (6.5.4).
 5. **Unknown result.** After a timeout, a network failure or a server
    error, the client does not know whether the server stored the submit.
    It MUST NOT send it again. It drops all unsent queued submits as in
@@ -1141,7 +1236,8 @@ user. It has one queue for the submits of all its pages.
    move the read point, because it may show the page from before an answer
    that arrived first. For each field in S's
    preconditions, it takes the last such outcome whose action touches the
-   field. If that outcome's `frame` holds the subject (block or form) with a
+   field; a change of an autosave action touches only its input's field
+   (6.5.4). If that outcome's `frame` holds the subject (block or form) with a
    token for the field, in `page`, `patch`, `edit` or an `insert` op, S uses that token. Otherwise S keeps its
    recorded token. A precondition is never dropped. For a bulk submit
    (6.8), the client does the same for each subject's entry in
@@ -1218,7 +1314,8 @@ member, so no earlier path changes meaning. `<name>` is unescaped as in any
 JSON pointer (`~1` is `/`, `~0` is `~`). The client shows the problem next
 to that input, and keeps the form open with the values the user entered
 when it can. When the form has no input of that name, the client shows the
-problem with the subject, else on the page.
+problem with the subject, else on the page. For an autosave action,
+`/fields/<name>` also names the input (6.5.4).
 
 ```json
 {"code": "invalid", "path": "/values/qty", "detail": "At most 99."}
@@ -1993,7 +2090,9 @@ client sees a `relation` input as `text`, ignores `regions` and opens the
 ignore the member. Core 2.1 also adds the outcome member `notice`
 (7.2). A 2.0 client ignores it. Core 2.1 adds typed values to
 `halyard.field` (17): `kind`, `raw` and `currency`. A 2.0 client ignores
-them and shows `value`.
+them and shows `value`. Core 2.1 also adds autosave forms (6.5.4): the
+action member `commit`. A client that does not know it shows the action
+as a button that sends the whole form.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,

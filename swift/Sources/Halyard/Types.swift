@@ -145,6 +145,9 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var optimistic: String?
     /// Kind `submit`: `queue` (default) waits for the client's earlier submits; `any` is sent at once (spec 6.1).
     public var order: String?
+    /// Kind `submit` on a form: `change` sends each kept change on its own,
+    /// with no button (spec 6.5.4). Absent or any other value: a button.
+    public var commit: String?
     /// Kinds `open` (required) and `dismiss`. Takes placeholders (spec 6.6).
     public var to: String?
     /// Kinds `open` and `dismiss`: how to open `to` (spec 10.1). Absent or unknown: `drill`.

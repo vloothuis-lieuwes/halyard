@@ -45,6 +45,10 @@ type submittedMsg struct {
 	subjects []string
 	// form is the form of a form action's submit.
 	form string
+	// field is the input of a change of an autosave action, and sent the
+	// value it sent (spec 6.5.4).
+	field *field
+	sent  any
 }
 
 // pageView is one open page.
@@ -557,8 +561,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			} else {
 				m.focus = ""
 			}
-		default:
+		case len(m.stack) <= 1:
 			m.back()
+		default:
+			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).back)
 		}
 	case "space":
 		m.toggleMark(pv)
@@ -622,7 +628,8 @@ func (m *model) navKey(s string) tea.Cmd {
 	case "down", "j":
 		m.navSel = (m.navSel + 1) % n
 	case "enter", "right", "l":
-		m.openNav(m.shell.Nav[m.navSel].Path)
+		path := m.shell.Nav[m.navSel].Path
+		return m.askLeave(m.stack, T("Discard and open"), func(m *model) { m.openNav(path) })
 	case "esc":
 		if len(m.stack) > 0 {
 			m.focus = ""
@@ -999,6 +1006,9 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		return nil
 	}
 	m.refresh(msg.pv)
+	if msg.field != nil {
+		return m.autosaved(msg, rg)
+	}
 	if msg.err != nil {
 		m.setError(errText(msg.err))
 		return nil
