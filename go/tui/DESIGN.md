@@ -116,6 +116,9 @@ it while the page has the same lens.
   markup, such as a download.
 - `SetPage` keeps the selection on the same id, so an edit frame does not
   move the user. A lens draws only what is on screen and caches per change.
+- `tui.Zone()` answers the time zone the app shows times in: the shell's
+  `timeZone`, else the device's (`TZ`). A lens puts instants on days and
+  hours in it.
 - A panic in a lens is recovered and the page falls back to the list.
 
 ### 4.2 Key hints, menus and addresses
