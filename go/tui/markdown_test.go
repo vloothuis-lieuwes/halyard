@@ -84,3 +84,79 @@ func TestRenderMarkdownWorstCaseIsBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestDropComments(t *testing.T) {
+	cases := map[string]string{
+		"plain":       "plain",
+		"line":        "a <!-- hint --> b",
+		"block":       "# T\n\n<!--\nWat is er [gedaan](https://e.com)?\n-->\n\nNext",
+		"many":        "a\n\n<!-- x -->\n\n<!-- y -->\n\nb",
+		"unclosed":    "a <!-- open",
+		"two open":    "<!-- a\n\n`<!--` <!-- b",
+		"code span":   "keep `<!-- c -->` and ``x ` <!-- d -->`` <!-- gone -->",
+		"no closer":   "a `b <!-- gone --> c",
+		"escaped":     "a \\`<!-- gone -->`",
+		"fenced":      "```\n<!-- f -->\n```\n<!-- gone -->",
+		"long fence":  "````\n```\n<!-- f -->\n````\n<!-- gone -->",
+		"tilde fence": "~~~\n<!-- f -->\n~~~",
+		"open fence":  "```\n<!-- f -->",
+	}
+	want := map[string]string{
+		"plain":       "plain",
+		"line":        "a  b",
+		"block":       "# T\n\nNext",
+		"many":        "a\n\nb",
+		"unclosed":    "a \\<!-- open",
+		"two open":    "\\<!-- a\n\n`<!--` \\<!-- b",
+		"code span":   "keep `<!-- c -->` and ``x ` <!-- d -->`` ",
+		"no closer":   "a `b  c",
+		"escaped":     "a \\``",
+		"fenced":      "```\n<!-- f -->\n```\n",
+		"long fence":  "````\n```\n<!-- f -->\n````\n",
+		"tilde fence": "~~~\n<!-- f -->\n~~~",
+		"open fence":  "```\n<!-- f -->",
+	}
+	for name, src := range cases {
+		if got := dropComments(src); got != want[name] {
+			t.Errorf("%s: got %q, want %q", name, got, want[name])
+		}
+	}
+}
+
+func TestRenderMarkdownDropsComments(t *testing.T) {
+	src := "## Checklist\n\n<!-- Voeg stappen toe -->\n\n- [ ] Stap\n\n<!--\nWat is er [gedaan](https://e.com/x)?\n-->\n\nNotitie <!-- kort --> hier `<!-- code -->`\n\n<!-- a --> Zichtbaar\n\n<!-- open\n\nEinde"
+	plain := onlySGRStrip(RenderMarkdown(src, 80))
+	for _, gone := range []string{"Voeg", "gedaan", "e.com", "kort"} {
+		if strings.Contains(plain, gone) {
+			t.Fatalf("comment text %q drawn:\n%s", gone, plain)
+		}
+	}
+	for _, kept := range []string{"Checklist", "Stap", "Notitie", "hier", "<!-- code -->", "Zichtbaar", "<!-- open", "Einde"} {
+		if !strings.Contains(plain, kept) {
+			t.Fatalf("%q missing:\n%s", kept, plain)
+		}
+	}
+}
+
+func TestDropCommentsWorstCase(t *testing.T) {
+	const n = 1 << 20
+	var ticks strings.Builder
+	for i := 1; ticks.Len() < n; i++ {
+		ticks.WriteString(strings.Repeat("`", i%2000) + " <!-- ")
+	}
+	cases := map[string]string{
+		"opens":    strings.Repeat("<!--", n/4),
+		"closed":   strings.Repeat("<!--x-->\n", n/9),
+		"dashes":   "<!--" + strings.Repeat("-", n),
+		"ticks":    ticks.String() + "-->",
+		"unpaired": strings.Repeat("`", n/2) + strings.Repeat("` <!-- --> ", n/12),
+		"fences":   strings.Repeat("```\n<!-- -->\n", n/14),
+	}
+	for name, src := range cases {
+		start := time.Now()
+		_ = dropComments(src)
+		if d := time.Since(start); d > time.Second {
+			t.Errorf("%s: %d bytes took %v", name, len(src), d)
+		}
+	}
+}
