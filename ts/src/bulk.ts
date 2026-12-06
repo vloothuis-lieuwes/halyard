@@ -138,7 +138,25 @@ export function check(page: Page, s: Submit): CheckResult {
     if (subject === "" || subject === page.subject) candidates.push(...r.pageActions());
   }
   const a = candidates.find((x) => x.id === s.action && x.kind === "submit");
-  return a ? { action: a } : unknown(s.subject);
+  if (!a) return unknown(s.subject);
+  const bad = checkChange(r, a, s);
+  return bad ? { problem: bad } : { action: a };
+}
+
+/**
+ * Refuses a change of an autosave action whose `values` do not hold exactly
+ * one member that is a non-readonly input of the form (spec 6.5.4). Null
+ * for any other submit.
+ */
+function checkChange(r: Resolver, a: Action, s: Submit): Problem | null {
+  const form = s.subject ?? "";
+  if (r.autosaveAction(form)?.id !== a.id) return null;
+  const names = Object.keys(s.values ?? {});
+  if (names.length !== 1) return { code: "invalid", subject: form, detail: "A change sends one input." };
+  const name = names[0]!;
+  if (r.formInputs(form)!.some((i) => i.props.name === name && !i.props.readonly)) return null;
+  const path = "/values/" + name.replaceAll("~", "~0").replaceAll("/", "~1");
+  return { code: "invalid", path, subject: form, detail: "This input cannot be changed." };
 }
 
 function bulkShape(s: Submit): string {

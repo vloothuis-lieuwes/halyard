@@ -331,3 +331,66 @@ private actor Slow: SessionClient {
     await #expect(throws: SubmitDropped.self) { try await b.value }
     #expect(await client.submits.count == 1)
 }
+
+/// A task page whose form saves each field on its own (spec 6.5.4).
+func autosavePage(_ position: String = "p1", status: String = "s1") -> Page {
+    var p = Page(path: "/task", title: "Task", position: position)
+    p.blocks = [
+        Block(id: "in:title", type: "halyard.input@1", label: "Title", props: ["name": .string("title"), "value": .string("Fix")]),
+        Block(id: "in:status", type: "halyard.input@1", label: "Status",
+            props: ["name": .string("status"), "input": .string("choice"), "value": .string("open"),
+                "choices": .array([.object(["value": .string("open"), "label": .string("Open")]),
+                    .object(["value": .string("done"), "label": .string("Done")])])]),
+    ]
+    var form = Markup(id: "f", kind: "halyard.form@1", label: "Details")
+    form.start = "in:title"
+    form.end = "in:status"
+    form.v = ["title": "t1", "status": status]
+    p.markup = [form]
+    var save = Action(id: "save", kind: "submit", label: "Save", scope: Scope(level: "markup", target: .string("f")))
+    save.commit = "change"
+    save.touches = ["title", "status"]
+    p.actions = [save]
+    return p
+}
+
+@MainActor private func loadedTask(_ client: FakeClient) async throws -> PageSession {
+    let s = PageSession(client: client, path: "/task", backoff: { _ in .zero })
+    try await s.load()
+    return s
+}
+
+@MainActor @Test func aChangeSendsTheTokenOfItsInputFromWhereTheDraftStarted() async throws {
+    let client = FakeClient([autosavePage()])
+    let s = try await loadedTask(client)
+    let save = try #require(s.page?.actions?.first)
+    let read = s.read()
+    #expect(read?.page.position == "p1")
+    // A stream frame during the draft shows another token for status.
+    try await s.apply(Frame(position: "p2", base: "p1", patch: Patch(markup: autosavePage("p2", status: "s2").markup)))
+    let task = Task { try await s.submit(save, .init(subject: "f", values: ["status": .string("done")], read: read)) }
+    try await until { await client.submits.count == 1 }
+    #expect(await client.submits[0].preconditions == ["status": "s1"])
+    #expect(await client.submits[0].values == ["status": .string("done")])
+    await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p3", page: autosavePage("p3")))))
+    _ = try await task.value
+}
+
+@MainActor @Test func aRefusedChangeDropsOnlyLaterChangesOfTheSameInput() async throws {
+    let client = FakeClient([autosavePage()])
+    let s = try await loadedTask(client)
+    let save = try #require(s.page?.actions?.first)
+    let first = Task { try await s.submit(save, .init(subject: "f", values: ["status": .string("done")])) }
+    try await until { await client.submits.count == 1 }
+    let title = Task { try await s.submit(save, .init(subject: "f", values: ["title": .string("Fix it")])) }
+    let again = Task { try await s.submit(save, .init(subject: "f", values: ["status": .string("open")])) }
+    try await until { s.pending.count == 3 }
+    await client.answer(0, .success(Outcome(outcome: "refused", refused: [Problem(code: "invalid")])))
+    _ = try await first.value
+    await #expect(throws: SubmitDropped.self) { try await again.value }
+    try await until { await client.submits.count == 2 }
+    #expect(await client.submits[1].values == ["title": .string("Fix it")])
+    #expect(await client.submits[1].preconditions == ["title": "t1"])
+    await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p2", page: autosavePage("p2")))))
+    _ = try await title.value
+}

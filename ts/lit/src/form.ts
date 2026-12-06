@@ -105,7 +105,7 @@ export function checkInputs(
 }
 
 /** The control of an input block with its props p, showing value; set records what the user typed. */
-function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, readonly: boolean): TemplateResult {
+function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, readonly: boolean, form: string | null): TemplateResult {
   const required = p.required;
   const set = (v: unknown): void => ctx.setTyped(b.id, v);
   const text = typeof value === "string" ? value : "";
@@ -157,8 +157,11 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
         @input=${(e: Event) => {
           const el = e.currentTarget as HyRelationElement;
           // Typing inside the element searches its source; its choice arrives as an input event of the element itself.
-          if (e.target === el) set(el.value);
-          else e.stopPropagation();
+          if (e.target === el) {
+            set(el.value);
+            // A pick keeps a relation input of an autosave form (spec 6.5.4).
+            if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id, el.closest("form"));
+          } else e.stopPropagation();
         }}></hy-relation>`;
     }
     case "text":
@@ -187,9 +190,13 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
   const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
   const label = p.input === "multichoice" ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label for=${id}>${text}</label>`;
-  const c = control(ctx, b, p, id, value, readonly);
-  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""}">
+  const c = control(ctx, b, p, id, value, readonly, form);
+  const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
+  const state =
+    auto === "saving" ? msg("saving") : auto === "saved" ? msg("saved") : auto === "error" && !err ? msg("notSaved") : "";
+  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""}">
     ${p.input === "boolean" ? html`${c}${label}` : html`${label}${c}`}
+    ${auto !== null ? html`<span class="hy-save-state ${auto ? `hy-state-${auto}` : ""}" aria-live="polite">${state}</span>` : nothing}
     ${p.help ? html`<div class="hy-help">${t(p.help)}</div>` : nothing}
     ${err ? html`<div class="hy-error" role="alert">${t(err)}</div>` : nothing}
   </div>`;
@@ -198,10 +205,16 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
 /** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
 export const SAVING_MS = 400;
 
-/** The form actions of form markup id, in action order (spec 6.5). */
+/** The form actions of form markup id that are drawn, in action order (spec 6.5): all but its autosave action (spec 6.5.4). */
 export function formActions(ctx: PageContext, id: string): Action[] {
   const r = ctx.resolver;
-  return r ? ctx.markupActions(id).filter((a) => r.isFormAction(a, id)) : [];
+  const auto = r?.autosaveAction(id);
+  return r ? ctx.markupActions(id).filter((a) => r.isFormAction(a, id) && a !== auto) : [];
+}
+
+/** The input block id a form event came from, or null. */
+function inputOf(e: Event): string | null {
+  return (e.target as Element | null)?.closest?.("[data-hy-input]")?.getAttribute("data-hy-input") ?? null;
 }
 
 /**
@@ -228,10 +241,27 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
   const actions = formActions(ctx, m.id);
   const st = ctx.formState(m.id);
   const query = liveQuery(ctx, m.id, actions);
+  const auto = ctx.resolver?.autosaveAction(m.id) ?? null;
   const run = (a: Action, form: HTMLFormElement): void => ctx.performForm(a, m.id, form);
-  return html`<form class="hy-form" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
-    role=${query ? "search" : nothing}
+  const keep = (e: Event): void => {
+    const id = inputOf(e);
+    // A relation input is kept by a pick, never by leaving its search text (spec 6.5.4).
+    if (id && !(e.type === "focusout" && (e.target as Element).closest("hy-relation"))) ctx.keep(id, e.currentTarget as HTMLFormElement);
+  };
+  return html`<form class="hy-form ${auto ? "hy-autosave-form" : ""}" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
+    role=${query ? "search" : nothing} autocomplete=${auto ? "off" : nothing}
     @submit=${(e: SubmitEvent) => e.preventDefault()}
+    @change=${(e: Event) => {
+      // A pick, a toggle or a date: kept at once (spec 6.5.4). Text keeps on Enter or leaving.
+      const el = e.target as HTMLElement;
+      const picked = el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "date"));
+      if (auto && picked) keep(e);
+    }}
+    @focusout=${(e: FocusEvent) => {
+      // Moving inside one input, such as between the items of a multichoice, is not leaving it.
+      const to = (e.relatedTarget as Element | null)?.closest?.("[data-hy-input]")?.getAttribute("data-hy-input");
+      if (auto && to !== inputOf(e)) keep(e);
+    }}
     @input=${(e: Event) => {
       if (!query) return;
       const form = e.currentTarget as HTMLFormElement;
@@ -244,9 +274,26 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       else run(query, form);
     }}
     @keydown=${(e: KeyboardEvent) => {
+      if (auto && e.key === "Escape" && !e.isComposing) {
+        // Escape drops a draft and does nothing else (spec 6.5.4).
+        const id = inputOf(e);
+        if (id && ctx.dropDraft(id)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       if (e.key !== "Enter" || e.isComposing) return;
       const el = e.target as HTMLElement;
       const oneLine = el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "file" && !el.closest("hy-relation");
+      if (auto) {
+        // In an autosave form, Enter keeps the input (spec 6.5.4).
+        if (oneLine) {
+          e.preventDefault();
+          keep(e);
+        }
+        return;
+      }
       // Cmd or Ctrl Enter also runs it from a text area.
       if (!oneLine && !((e.metaKey || e.ctrlKey) && el instanceof HTMLTextAreaElement)) return;
       const main = actions.filter((a) => a.weight === "main");

@@ -316,13 +316,21 @@ func (m *model) regionNav(rg *region, n halyard.Nav) tea.Cmd {
 // askDirty runs do, asking first when an open form has unsaved edits. The
 // form closes.
 func (m *model) askDirty(do func(*model)) tea.Cmd {
-	if m.form != nil && m.form.dirty() {
+	return m.askLeave(nil, T("Discard and open"), do)
+}
+
+// askLeave runs do, which closes the pages pvs, asking first when an open
+// form has unsaved edits or an autosave input of pvs has a draft that was
+// not kept or not sent (spec 6.5.4). yes labels the answer that runs do.
+// The form closes.
+func (m *model) askLeave(pvs []*pageView, yes string, do func(*model)) tea.Cmd {
+	if m.form != nil && m.form.dirty() || slices.ContainsFunc(pvs, (*pageView).hasUnsaved) {
 		mn := &menu{title: T("Discard unsaved edits?"), items: []menuItem{
 			{label: T("Keep editing"), run: func(m *model) tea.Cmd {
 				m.focus = ""
 				return nil
 			}},
-			{label: T("Discard and open"), decline: true, run: func(m *model) tea.Cmd {
+			{label: yes, decline: true, run: func(m *model) tea.Cmd {
 				m.form = nil
 				do(m)
 				return nil
@@ -342,7 +350,7 @@ func (m *model) reset(path string) tea.Cmd {
 		m.setError(T("The server sent a path the app cannot open."))
 		return nil
 	}
-	return m.askDirty(func(m *model) { m.openNav(path) })
+	return m.askLeave(m.stack, T("Discard and open"), func(m *model) { m.openNav(path) })
 }
 
 // setLens picks the lens of page view pv after a change: the registered

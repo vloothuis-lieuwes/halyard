@@ -329,11 +329,13 @@ public struct Resolver: Sendable {
 
     /// The subject's version tokens for the fields an action of kind `submit`
     /// touches: of the subject block, or of the form for a form action (spec 6.5).
-    public func preconditions(_ a: Action, subject: ID) -> [ID: String] {
+    /// With fields, only those fields: the input a change of an autosave
+    /// action sends (spec 6.5.4).
+    public func preconditions(_ a: Action, subject: ID, fields: [ID]? = nil) -> [ID: String] {
         let v = blocks[subject]?.v ?? markup[subject]?.v
         var out: [ID: String] = [:]
         guard a.kind == "submit" else { return out }
-        for field in a.touches ?? [] { out[field] = v?[field] }
+        for field in a.touches ?? [] where fields?.contains(field) ?? true { out[field] = v?[field] }
         return out
     }
 }

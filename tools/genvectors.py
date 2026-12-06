@@ -2062,7 +2062,86 @@ def raw_vectors():
     ]})
 
 
+def autosave_vectors():
+    """Autosave forms (spec 6.5.4)."""
+    I = lambda name, type="text", **kw: inp("f:task", name, type, **kw)
+    blocks = [I("title", value="Fix login", required=True), I("status", "choice", value="open",
+              choices=[{"value": "open", "label": "Open"}, {"value": "done", "label": "Done"}]),
+              I("tags", "multichoice", values=["a"]), I("urgent", "boolean"),
+              I("note", "longtext"), I("id", value="T-1", readonly=True)]
+    markup = [{"id": "f:task", "kind": "halyard.form@1", "label": "Task", "start": "f:task/title", "end": "f:task/id",
+               "v": {"title": "t1", "status": "s1", "tags": "g1", "urgent": "u1", "other": "o1"}}]
+    save = {"id": "save", "kind": "submit", "label": "Save", "commit": "change",
+            "touches": ["title", "status", "tags", "urgent", "note", "other"],
+            "scope": {"level": "markup", "target": "f:task"}}
+    button = {"id": "delete", "kind": "submit", "label": "Delete", "weight": "danger",
+              "scope": {"level": "markup", "target": "f:task"}}
+    p = page("/t/1", blocks, markup)
+    p["actions"] = [button, save]
+    def variant(actions=None, extra=None):
+        q = copy.deepcopy(p)
+        if actions is not None:
+            q["actions"] = actions
+        if extra:
+            q["blocks"].append(extra)
+            q["markup"][0]["end"] = extra["id"]
+        return q
+    c = lambda name, input, kept, expect, pg=p, **kw: dict({"name": name, "op": "commit", "page": pg, "id": "f:task",
+                                                           "input": input, "kept": kept, "expect": expect}, **kw)
+    ok = lambda values, pre: {"action": "save", "values": values, "preconditions": pre}
+
+    def k(name, action, values, expect, pg=p):
+        sub = {"path": "/t/1", "position": "p1", "action": action, "subject": "f:task"}
+        if values is not None:
+            sub["values"] = values
+        return {"name": name, "op": "check", "page": pg, "submit": sub, "expect": expect}
+    write("autosave", {"name": "autosave", "description": "Autosave forms (spec 6.5.4).", "cases": [
+        {"name": "an autosave action is a form action", "op": "markup_actions", "page": p, "id": "f:task",
+         "expect": ["delete", "save"]},
+        c("a pick sends that input only", "status", "done", ok({"status": "done"}, {"status": "s1"})),
+        c("text sends that input only", "title", "Fix logout", ok({"title": "Fix logout"}, {"title": "t1"})),
+        c("a boolean sends a bool", "urgent", True, ok({"urgent": True}, {"urgent": "u1"})),
+        c("a multichoice sends a list", "tags", ["a", "b"], ok({"tags": ["a", "b"]}, {"tags": "g1"})),
+        c("an input without a token sends no precondition", "note", "x", ok({"note": "x"}, {})),
+        c("an input not in touches sends no precondition", "status", "done", ok({"status": "done"}, {}),
+          pg=variant([button, dict(save, touches=["title"])])),
+        c("a value equal to the page sends nothing", "status", "open", "unchanged"),
+        c("an unchecked boolean equal to the page sends nothing", "urgent", False, "unchanged"),
+        c("a revert to the page value differs from a pending change", "status", "open",
+          ok({"status": "open"}, {"status": "s1"}), effective="done"),
+        c("a value equal to a pending change sends nothing", "status", "done", "unchanged", effective="done"),
+        c("a readonly input is not sent", "id", "T-2", None),
+        c("an unknown name is not sent", "nope", "x", None),
+        c("a required input with no value", "title", "", "required"),
+        c("a wrong shape is refused", "urgent", "true", None),
+        c("another commit value is a button", "status", "done", None,
+          pg=variant([button, dict(save, commit="blur")])),
+        c("two autosave actions are buttons", "status", "done", None,
+          pg=variant([button, save, dict(save, id="again")])),
+        c("an autosave action with confirm is a button", "status", "done", None,
+          pg=variant([button, dict(save, confirm="Sure?")])),
+        c("a file input makes it a button", "status", "done", None, pg=variant(extra=inp("f:task", "doc", "file"))),
+        k("the server takes one input", "save", {"status": "done"}, {"action": "save"}),
+        k("the server refuses two inputs", "save", {"status": "done", "urgent": True},
+          {"code": "invalid", "subject": "f:task"}),
+        k("the server refuses no input", "save", None, {"code": "invalid", "subject": "f:task"}),
+        k("the server refuses a readonly input", "save", {"id": "T-2"},
+          {"code": "invalid", "path": "/values/id", "subject": "f:task"}),
+        k("the server refuses an unknown name", "save", {"a/b": "x"},
+          {"code": "invalid", "path": "/values/a~1b", "subject": "f:task"}),
+        k("a button of the same form sends the whole form", "delete", {"title": "x", "status": "done"},
+          {"action": "delete"}),
+        k("without autosave the action takes the whole form", "save", {"title": "x", "status": "done"},
+          {"action": "save"}, pg=variant([button, dict(save, commit="blur")])),
+    ]})
+
+
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:]:
+        for n in sys.argv[1:]:
+            globals()[n + "_vectors"]()
+        sys.exit(0)
     raw_vectors()
     caps_vectors()
     decode_vectors()
@@ -2089,4 +2168,5 @@ if __name__ == "__main__":
     prefetch_vectors()
     robust_vectors()
     scale_vectors()
+    autosave_vectors()
     print("wrote", sorted(os.listdir(OUT)))

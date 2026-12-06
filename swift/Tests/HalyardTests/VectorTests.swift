@@ -135,6 +135,15 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         case .failure(.notOffered): return .null
         case .failure(let f): return .string(f.rawValue)
         }
+    case "commit":
+        let r = try resolver()
+        guard let a = r.autosaveAction(c.id("id")) else { return .null }
+        switch r.changeSubmit(a, form: c.id("id"), name: c.text("input"), value: c.input["kept"], effective: c.input["effective"]) {
+        case .success(let ch):
+            return .object(["action": .string(a.id.string), "values": .object(ch.values), "preconditions": .of(ch.preconditions)])
+        case .failure(.notOffered): return .null
+        case .failure(let f): return .string(f.rawValue)
+        }
     case "parse_query":
         return .array(parseQuery(c.text("path")).map { .array([.string($0.name), .string($0.value)]) })
     case "fill_until":
@@ -169,6 +178,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         case .problem(let p):
             var o: [String: JSONValue] = ["code": .string(p.code)]
             if let s = p.subject { o["subject"] = .string(s.string) }
+            if let path = p.path { o["path"] = .string(path) }
             return .object(o)
         }
     case "select_key": return try resolver().selectKey(c.id("id")).map { .string($0) } ?? .null

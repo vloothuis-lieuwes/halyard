@@ -403,18 +403,23 @@ export class PageSession {
     }
     if (perf.values) s.values = perf.values;
     if (perf.stack?.length) s.stack = stackToSend(perf.stack);
+    // A change of an autosave action touches only its input's field, and its
+    // subject is the form and the input (spec 6.5.4).
+    const changed = !s.subjects && perf.subject && new Resolver(page).autosaveAction(perf.subject)?.id === action.id
+      ? Object.keys(perf.values ?? {})
+      : undefined;
     if (!s.subjects && perf.subject && action.touches?.length) {
-      const pre = new Resolver(perf.read?.page ?? page).preconditions(action, perf.subject);
+      const pre = new Resolver(perf.read?.page ?? page).preconditions(action, perf.subject, changed);
       if (Object.keys(pre).length) s.preconditions = pre;
     }
-    const touches = action.touches ?? [];
+    const touches = changed ? (action.touches ?? []).filter((f) => changed.includes(f)) : (action.touches ?? []);
     // A bulk submit has no subject; it counts as having the page's (spec 7.3).
     const subject = (s.subjects ? undefined : perf.subject) ?? page.subject ?? "";
     const e = this.queue.add({
       submit: s,
       touches,
-      queued: touches.length > 0 || action.order !== "any",
-      key: `${page.path}\n${subject}`,
+      queued: changed !== undefined || touches.length > 0 || action.order !== "any",
+      key: changed ? `${page.path}\n${subject}\n${changed.join("\n")}` : `${page.path}\n${subject}`,
       readSeq: perf.read ? Math.min(perf.read.seq, this.readSeq) : this.readSeq,
       ...(signal ? { signal } : {}),
     });

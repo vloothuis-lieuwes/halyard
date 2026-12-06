@@ -19,6 +19,10 @@ defmodule Halyard.Server do
   present on a bulk action that is not a drop or absent on a bulk drop, or
   naming the first subject the action does not apply to. Authorize each
   subject in the data source as well.
+
+  A change of an autosave action (spec 6.5.4) is refused as `invalid`
+  unless its `values` hold exactly one member that is a non-readonly input
+  of the form.
   """
   @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
   def check(%Page{} = p, %Submit{subjects: [_ | _]} = s) do
@@ -44,11 +48,40 @@ defmodule Halyard.Server do
              }}
 
           a ->
-            {:ok, a}
+            check_change(r, a, s)
         end
 
       {:error, _} ->
         {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
+    end
+  end
+
+  # Refuses a change of an autosave action whose values do not hold exactly
+  # one member that is a non-readonly input of the form (spec 6.5.4).
+  defp check_change(r, a, %Submit{subject: form, values: values}) do
+    values = values || %{}
+
+    cond do
+      not match?(%Action{id: id} when id == a.id, Resolver.autosave_action(r, form)) ->
+        {:ok, a}
+
+      map_size(values) != 1 ->
+        {:error, %Problem{code: "invalid", subject: form, detail: "A change sends one input."}}
+
+      true ->
+        [name] = Map.keys(values)
+        {:ok, fields} = Resolver.form_fields(r, form)
+
+        if Enum.any?(fields, fn {_, i} -> i.name == name and not i.readonly end),
+          do: {:ok, a},
+          else:
+            {:error,
+             %Problem{
+               code: "invalid",
+               path: "/values/" <> Halyard.Wire.escape(name),
+               subject: form,
+               detail: "This input cannot be changed."
+             }}
     end
   end
 
@@ -99,8 +132,9 @@ defmodule Halyard.Server do
 
   @doc """
   Refuses a submit that lacks a precondition the client should have sent:
-  a field in the action's `touches` for which the subject block has a
-  token. `action` is the one `check/2` returned. It returns `:ok`, or one
+  a field in the action's `touches` for which the subject block or form
+  has a token. A change of an autosave action needs only the field of the
+  input it sends (spec 6.5.4). `action` is the one `check/2` returned. It returns `:ok`, or one
   `invalid` problem per missing field, in field order. Core 2 lets a client
   omit preconditions, so this is opt-in. It does not compare tokens; use
   `check_preconditions/2` for that.
@@ -113,8 +147,8 @@ defmodule Halyard.Server do
     case Resolver.new(p) do
       {:ok, r} ->
         case s.subjects do
-          [] -> require_subject(r, a, s.subject, s.preconditions)
-          ids -> Enum.flat_map(ids, &require_subject(r, a, &1, s.subject_preconditions[&1]))
+          [] -> require_subject(r, a, s.subject, s.preconditions, change_fields(r, a, s))
+          ids -> Enum.flat_map(ids, &require_subject(r, a, &1, s.subject_preconditions[&1], nil))
         end
         |> result()
 
@@ -123,10 +157,18 @@ defmodule Halyard.Server do
     end
   end
 
-  defp require_subject(r, a, subject, pre) do
+  # A change of an autosave action needs only its input's field (spec 6.5.4).
+  defp change_fields(r, a, s) do
+    case Resolver.autosave_action(r, s.subject) do
+      %Action{id: id} when id == a.id -> Map.keys(s.values || %{})
+      _ -> nil
+    end
+  end
+
+  defp require_subject(r, a, subject, pre, fields) do
     pre = pre || %{}
 
-    (Resolver.preconditions(r, a, subject) || %{})
+    (Resolver.preconditions(r, a, subject, fields) || %{})
     |> Map.keys()
     |> Enum.sort()
     |> Enum.reject(&Map.has_key?(pre, &1))

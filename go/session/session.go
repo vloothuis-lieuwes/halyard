@@ -9,7 +9,9 @@ package session
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -76,6 +78,29 @@ type Performance struct {
 	// (spec 6.8). Target goes with them for a bulk drop. Each subject's
 	// preconditions are sent as SubjectPreconditions.
 	Subjects []string
+	// Read is the page the user's input came from, from [Session.Read] when
+	// the input started. Preconditions come from it, so a stream frame that
+	// arrives meanwhile lends no token (spec 6.5.4, 7.3 rule 11). Nil: the
+	// confirmed page at submit.
+	Read *ReadPoint
+}
+
+// ReadPoint is a confirmed page and its read point (spec 7.3, rule 10).
+type ReadPoint struct {
+	Page *halyard.Page
+	Seq  uint64
+}
+
+// Read returns the confirmed page and its read point, or nil before a page
+// is loaded. Take it when the user starts an input whose tokens a later
+// submit sends.
+func (s *Session) Read() *ReadPoint {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.confirmed == nil {
+		return nil
+	}
+	return &ReadPoint{Page: s.confirmed, Seq: s.readSeq}
 }
 
 // Snapshot is the state of a session at one moment. Its pages are copies
@@ -680,11 +705,28 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 				}
 			}
 		}
-	} else {
+	}
+	// A change of an autosave action touches only its input's field, and its
+	// subject is the form and the input (spec 6.5.4).
+	var changed []string
+	touches := a.Touches
+	if len(perf.Subjects) == 0 && perf.Subject != "" {
+		if r, err := halyard.NewResolver(from); err == nil {
+			if auto := r.AutosaveAction(perf.Subject); auto != nil && auto.ID == a.ID {
+				changed = slices.Sorted(maps.Keys(perf.Values))
+				touches = slices.DeleteFunc(slices.Clone(a.Touches), func(f string) bool { return !slices.Contains(changed, f) })
+			}
+		}
+	}
+	if len(perf.Subjects) == 0 {
 		sub.Subject, sub.Target, sub.Field = perf.Subject, perf.Target, perf.Field
+		pageFrom := from
+		if perf.Read != nil && perf.Read.Page != nil {
+			pageFrom, readSeq = perf.Read.Page, min(readSeq, perf.Read.Seq)
+		}
 		if perf.Subject != "" && len(a.Touches) > 0 {
-			if r, err := halyard.NewResolver(from); err == nil {
-				if pre := r.Preconditions(a, perf.Subject); len(pre) > 0 {
+			if r, err := halyard.NewResolver(pageFrom); err == nil {
+				if pre := r.PreconditionsFor(a, perf.Subject, changed); len(pre) > 0 {
 					sub.Preconditions = pre
 				}
 			}
@@ -695,9 +737,13 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	if subject == "" {
 		subject = from.Subject
 	}
+	key := from.Path + "\n" + subject
+	if changed != nil {
+		key += "\n" + strings.Join(changed, "\n")
+	}
 	e, err := s.q.Add(Request{
-		Submit: sub, Touches: a.Touches, Queued: len(a.Touches) > 0 || a.Order != "any",
-		Key: from.Path + "\n" + subject, ReadSeq: readSeq, Ctx: ctx,
+		Submit: sub, Touches: touches, Queued: changed != nil || len(touches) > 0 || a.Order != "any",
+		Key: key, ReadSeq: readSeq, Ctx: ctx,
 	})
 	if err != nil {
 		return nil, err

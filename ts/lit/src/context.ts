@@ -23,6 +23,7 @@ import {
   type Page,
   type Performance,
   type Problem,
+  type ReadPoint,
   type Screen,
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
@@ -87,6 +88,24 @@ export interface FormState {
   timer?: ReturnType<typeof setTimeout> | undefined;
 }
 
+/** The autosave state of one input block (spec 6.5.4). */
+export interface AutoState {
+  /** The page the draft started on: its tokens go with the change. */
+  read?: ReadPoint | null;
+  /** Edited since its last keep. */
+  edited: boolean;
+  /** The values of its changes that wait for their outcome, oldest first. */
+  pending: unknown[];
+  /** What the last change did, while it is worth showing. */
+  status?: "saving" | "saved" | "error";
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** Milliseconds a "Saved" mark stays. */
+export const SAVED_MS = 1500;
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 let inputCounter = 0;
 
 /** A choice of drop targets for the twin of a drop gesture (spec 6.4). */
@@ -102,6 +121,8 @@ export class PageContext {
   typed = new Map<string, unknown>();
   /** The state of each form, by form markup id. */
   forms = new Map<string, FormState>();
+  /** The autosave state of each input block, by block id (spec 6.5.4). */
+  auto = new Map<string, AutoState>();
   private ids = new Map<string, string>();
   targets: TargetRequest | null = null;
   /** A submit action asking its `confirm` question; run sends it on yes (spec 6.1.5). */
@@ -359,6 +380,12 @@ export class PageContext {
   setTyped(id: string, v: unknown): void {
     this.typed.set(id, v);
     const form = this.resolver?.formOf(id);
+    if (form && this.resolver?.autosaveAction(form)) {
+      // The draft's tokens are those of the page it started on (spec 6.5.4).
+      const st = this.autoState(id);
+      if (!st.edited && !st.read) st.read = this.session.read();
+      st.edited = true;
+    }
     if (form) {
       const st = this.formState(form);
       if (st.errors[id]) {
@@ -373,6 +400,155 @@ export class PageContext {
   /** The key of form id in the app's set of forms with unsaved edits. */
   private dirtyId(form: string): string {
     return `${this.key}\u0000${form}`;
+  }
+
+  /** The autosave state of input block id, made on first use. */
+  autoState(id: string): AutoState {
+    let st = this.auto.get(id);
+    if (!st) {
+      st = { edited: false, pending: [] };
+      this.auto.set(id, st);
+    }
+    return st;
+  }
+
+  /** Marks autosave form id as having unsaved edits while an input has a draft that is not kept, or failed. */
+  private autoDirty(form: string): void {
+    const on = (this.resolver?.formInputs(form) ?? []).some((i) => {
+      const st = this.auto.get(i.block.id);
+      return this.typed.has(i.block.id) && (!st || st.edited || st.status === "error");
+    });
+    this.host.dirty(this.dirtyId(form), on);
+  }
+
+  /** Drops the draft of input block id in an autosave form (spec 6.5.4). Returns whether it had one. */
+  dropDraft(id: string): boolean {
+    const st = this.auto.get(id);
+    const had = this.typed.has(id) && (st?.edited ?? true);
+    if (!had) return false;
+    this.typed.delete(id);
+    if (st) {
+      st.edited = false;
+      st.read = undefined;
+    }
+    const form = this.resolver?.formOf(id);
+    if (form) {
+      const { [id]: _drop, ...rest } = this.formState(form).errors;
+      this.formState(form).errors = rest;
+      this.autoDirty(form);
+    }
+    this.update();
+    return true;
+  }
+
+  /**
+   * Keeps input block id of an autosave form (spec 6.5.4): sends its draft
+   * as one change when it was edited since its last keep and differs from
+   * its effective value. el finds controls, for hints and relation text.
+   */
+  keep(id: string, el?: HTMLFormElement | null): void {
+    const r = this.resolver;
+    const form = r?.formOf(id);
+    const a = form ? r!.autosaveAction(form) : null;
+    const st = this.auto.get(id);
+    if (!r || !form || !a || !st?.edited || !this.typed.has(id)) return;
+    st.edited = false;
+    const input = r.formInputs(form)!.find((i) => i.block.id === id);
+    if (!input) return;
+    const fs = this.formState(form);
+    const find = (x: string): Element | null => el?.querySelector(`[data-hy-input="${CSS.escape(x)}"]`) ?? null;
+    const local = checkInputs([input], () => this.typed.get(id), find)[id];
+    const res = local ? null : r.changeSubmit(a, form, input.props.name, this.typed.get(id), st.pending.length ? st.pending.at(-1) : undefined);
+    if (!res || !res.ok) {
+      if (res?.reason === "unchanged" && !st.pending.length) {
+        // Back at the page's value: nothing to keep.
+        this.typed.delete(id);
+        st.read = undefined;
+      } else if (res?.reason === "not_offered" && input.props.readonly) {
+        this.typed.delete(id);
+      } else if (local || res?.reason === "required") {
+        fs.errors = { ...fs.errors, [id]: local ?? msg("fillThisIn") };
+        st.status = "error";
+      }
+      this.autoDirty(form);
+      this.update();
+      return;
+    }
+    const perf: Performance = { subject: form, values: res.values };
+    if (st.read) perf.read = st.read;
+    void this.sendChange(a, form, id, perf, this.typed.get(id));
+  }
+
+  /** Sends one change of an autosave action and shows what came of it at its input (spec 6.5.4). */
+  private async sendChange(a: Action, form: string, id: string, perf: Performance, value: unknown): Promise<void> {
+    const st = this.autoState(id);
+    const fs = this.formState(form);
+    st.pending.push(value);
+    st.status = "saving";
+    if (st.timer) clearTimeout(st.timer);
+    const { [id]: _drop, ...rest } = fs.errors;
+    fs.errors = rest;
+    this.autoDirty(form);
+    this.sending++;
+    this.update();
+    let out: Outcome | null = null;
+    let failed = "";
+    try {
+      out = await this.session.submit(a, perf);
+    } catch (e) {
+      // Dropped, timed out or unknown: never sent again without a new edit (spec 7.3, rule 5).
+      failed = e instanceof DOMException && e.name === "TimeoutError" ? msg("noAnswer") : msg("notSent");
+    } finally {
+      this.sending--;
+      const i = st.pending.findIndex((v) => same(v, value));
+      if (i >= 0) st.pending.splice(i, 1);
+    }
+    const current = this.host.isCurrent(this.key);
+    if (out?.outcome === "stored") {
+      // A stored change keeps no navigation, and does not pull the user out of the next input (spec 6.5.4).
+      if (globalThis.document?.activeElement?.closest?.("[data-hy-input]")) this.session.takeFocus();
+      this.host.stored?.();
+      if (!st.edited && same(this.typed.get(id), value)) {
+        this.typed.delete(id);
+        st.read = undefined;
+      }
+      if (st.status === "saving" && !st.pending.length) {
+        st.status = "saved";
+        st.timer = setTimeout(() => {
+          if (st.status === "saved") st.status = undefined;
+          this.update();
+        }, SAVED_MS);
+      }
+    } else if (out) {
+      const ask = needsInput(out);
+      if (ask !== null && current) {
+        this.host.navigate({ to: ask, intent: "task" }, this.key);
+      } else {
+        const problems = problemList(out.refused);
+        if (!current) this.host.notice(msg("leftRefused"), problems);
+        const name = this.resolver?.formInputs(form)?.find((i) => i.block.id === id)?.props.name;
+        const at = (p: Problem): boolean => {
+          const m = /^\/(values|fields)\/([^/]+)$/.exec(p.path ?? "");
+          return !!m && m[2]!.replace(/~1/g, "/").replace(/~0/g, "~") === name;
+        };
+        const mine = problems.find(at) ?? problems[0];
+        fs.errors = { ...fs.errors, [id]: mine ? mine.detail || mine.code : msg("notSent") };
+        st.status = "error";
+        if (problems.some((p) => p.code === "stale")) {
+          // Someone else changed it: show their value (spec 6.5.4).
+          this.typed.delete(id);
+          st.edited = false;
+          st.read = undefined;
+          void this.session.load().catch(() => undefined);
+        }
+      }
+    } else {
+      fs.errors = { ...fs.errors, [id]: failed };
+      st.status = "error";
+      if (!current) this.host.notice(failed);
+    }
+    this.autoDirty(form);
+    this.update();
   }
 
   /** The keys of this screen's forms with unsaved edits, for the app. */

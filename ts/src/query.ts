@@ -27,6 +27,15 @@ export type FormValuesResult =
   | { ok: true; values: Record<string, unknown> }
   | { ok: false; reason: "not_offered" | "required" };
 
+/**
+ * The submit of one kept change of an autosave action (spec 6.5.4): the
+ * changed values and their preconditions; or why nothing is sent.
+ * `unchanged`: every value equals the input's value on the page.
+ */
+export type ChangeResult =
+  | { ok: true; values: Record<string, unknown>; preconditions: Record<string, string> }
+  | { ok: false; reason: "not_offered" | "required" | "unchanged" };
+
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 function wellFormed(s: string): boolean {

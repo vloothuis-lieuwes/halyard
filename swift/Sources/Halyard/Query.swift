@@ -150,3 +150,66 @@ extension Resolver {
     }
 }
 
+
+/// The `commit` of an autosave action (spec 6.5.4).
+public let commitChange = "change"
+
+/// Why a kept change of an autosave action sends nothing (spec 6.5.4).
+public enum ChangeFailure: String, Error, Sendable {
+    /// The action is not the form's autosave action, the name is not a
+    /// non-readonly input of the form, or a value has the wrong shape.
+    case notOffered = "not_offered"
+    /// A required input has no value.
+    case required
+    /// The value equals the input's effective value.
+    case unchanged
+}
+
+/// What one kept change of an autosave action sends (spec 6.5.4).
+public struct ChangeSubmit: Equatable, Sendable {
+    /// The one kept input by name, shaped as in 6.5.1.
+    public var values: [String: JSONValue]
+    /// The form's token for that input's field, when the action touches it.
+    public var preconditions: [ID: String]
+}
+
+/// The value a submit sends for an input of type that gives values (spec 6.5).
+func submitValue(_ type: String, _ values: [String]) -> JSONValue {
+    switch type {
+    case "boolean": .bool(!values.isEmpty)
+    case "multichoice": .array(values.map(JSONValue.string))
+    default: .string(values.first ?? "")
+    }
+}
+
+extension Resolver {
+    /// The autosave action of form id (spec 6.5.4): its one offered submit
+    /// form action with `commit` `change`. Nil when it offers none or several,
+    /// when that action has a `confirm`, or when the form holds a `file` input.
+    public func autosaveAction(_ id: ID) -> Action? {
+        guard let inputs = form(id), !inputs.contains(where: { $0.type == "file" }) else { return nil }
+        let auto = markupActions(id).filter { $0.kind == "submit" && $0.commit == commitChange && isFormAction($0, id) }
+        guard auto.count == 1, (auto[0].confirm ?? "").isEmpty else { return nil }
+        return auto[0]
+    }
+
+    /// What the change of autosave action a on form id sends when the user
+    /// keeps value in input name (spec 6.5.4): values with that one input,
+    /// and the form's token for its field when `touches` names it. effective
+    /// is the value of the input's last pending change, if any; else its
+    /// value on this page counts.
+    public func changeSubmit(_ a: Action, form id: ID, name: String, value: JSONValue?, effective: JSONValue? = nil)
+        -> Result<ChangeSubmit, ChangeFailure>
+    {
+        guard let auto = autosaveAction(id), auto.id == a.id,
+            let input = form(id)?.first(where: { $0.name == name }), !input.readonly
+        else { return .failure(.notOffered) }
+        guard let vs = queryValues(input.type, value), let was = queryValues(input.type, effective ?? input.initial) else {
+            return .failure(.notOffered)
+        }
+        if input.required && vs.isEmpty { return .failure(.required) }
+        if vs == was { return .failure(.unchanged) }
+        return .success(ChangeSubmit(values: [name: submitValue(input.type, vs)],
+            preconditions: preconditions(auto, subject: id, fields: [ID(name)])))
+    }
+}

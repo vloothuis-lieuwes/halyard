@@ -33,20 +33,57 @@ func (m *model) syncFields(pv *pageView) {
 			continue
 		}
 		pv.hasInputs = true
-		props, _, ok := baseline.DecodeInputV1(b.Props)
+		in, ok := pv.blockInput(b)
 		if !ok {
 			continue
 		}
-		in := inputOf(b.Name(), props)
-		if pv.inputForm[b.ID] == "" && in.Type != "file" {
-			in.Readonly = true
+		fd := old[b.ID]
+		if fd != nil && pv.isAutosave(pv.inputForm[b.ID]) {
+			// An input of an autosave form follows the page in place, so an
+			// open box keeps its fields, unless it holds a draft. An input
+			// that becomes readonly loses its draft (spec 6.5.4).
+			if in.Readonly && !fd.in.Readonly || !fd.dirty() && !sameInput(fd.in, in) {
+				fd.edited, fd.unsent, fd.read = false, false, nil
+				fd.rebase(in, m.width)
+			}
+			pv.fields[b.ID] = fd
+			continue
 		}
-		if fd := old[b.ID]; fd != nil && (keepAll || fd.dirty() || sameInput(fd.in, in)) {
+		if fd != nil && (keepAll || fd.dirty() || sameInput(fd.in, in)) {
 			pv.fields[b.ID] = fd
 			continue
 		}
 		pv.fields[b.ID] = newField(in, m.width)
 	}
+}
+
+// blockInput returns the input of input block b as the page has it. An
+// input block outside a form that offers actions is read-only.
+func (pv *pageView) blockInput(b *halyard.Block) (input, bool) {
+	props, _, ok := baseline.DecodeInputV1(b.Props)
+	if !ok {
+		return input{}, false
+	}
+	in := inputOf(b.Name(), props)
+	if pv.inputForm[b.ID] == "" && in.Type != "file" {
+		in.Readonly = true
+	}
+	return in, true
+}
+
+// pageInput returns the input of fd as the page now has it.
+func (pv *pageView) pageInput(fd *field) (input, bool) {
+	for id, f := range pv.fields {
+		if f != fd || pv.snap.Page == nil {
+			continue
+		}
+		for i := range pv.snap.Page.Blocks {
+			if b := &pv.snap.Page.Blocks[i]; b.ID == id {
+				return pv.blockInput(b)
+			}
+		}
+	}
+	return input{}, false
 }
 
 // resetForm drops what the user typed in the inputs of form, after the
@@ -76,9 +113,14 @@ func (pv *pageView) formFields(form string) []*field {
 }
 
 // formActions returns the offered form actions of form, in action order.
+// An autosave action has no button (spec 6.5.4), so it is left out.
 func (pv *pageView) formActions(form string) []*halyard.Action {
 	var out []*halyard.Action
+	auto := pv.res.AutosaveAction(form)
 	for _, a := range pv.res.MarkupActions(form) {
+		if a == auto {
+			continue
+		}
 		if pv.res.IsFormAction(a, form) {
 			out = append(out, a)
 		}
@@ -129,7 +171,7 @@ func (m *model) editForm(pv *pageView, fid string, at int) tea.Cmd {
 	if mk := pv.markupByID[fid]; mk != nil {
 		title = mk.Name()
 	}
-	f := &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv,
+	f := &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv, fid: fid,
 		submit: func(m *model, _ map[string]any) tea.Cmd {
 			if a := pv.enterAction(fid); a != nil {
 				return m.formAction(pv, a, fid)
@@ -256,7 +298,7 @@ func drawField(fd *field, selected bool) string {
 	if value == "" {
 		value = Styles.Dim.Render("—")
 	}
-	s := Styles.Label.Render(label) + ": " + value
+	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)
 	if in.Readonly {
 		s += Styles.Dim.Render(" (read-only)")
 	} else if selected {

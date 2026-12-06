@@ -136,6 +136,13 @@ function run(c: VectorCase): unknown {
       const q = r().query(findAction(c.page, c.action), c.subject ?? "", c.target ?? "", c.values ?? {});
       return q.ok ? q.path : q.reason === "not_offered" ? null : q.reason;
     }
+    case "commit": {
+      const a = r().autosaveAction(c.id!);
+      if (!a) return null;
+      const res = r().changeSubmit(a, c.id!, c.input!, c.kept, c.effective);
+      if (res.ok) return { action: a.id, values: res.values, preconditions: res.preconditions };
+      return res.reason === "not_offered" ? null : res.reason;
+    }
     case "parse_query":
       return parseQuery(c.path!);
     case "apply_frame":

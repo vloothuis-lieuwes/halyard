@@ -16,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
 // choice is one option of a choice input.
@@ -97,6 +98,17 @@ type field struct {
 	relID    string
 	relLabel string
 	relQuery string
+	// Autosave (spec 6.5.4): edited is set when the user changed the input
+	// since its last keep; unsent when a keep was not sent, for a problem
+	// or a dropped change; read is the read point taken when the draft
+	// started. pending counts changes sent and not answered; sentVal is the
+	// value of the last one, as sent, and sent what the user had entered.
+	edited, unsent bool
+	read           *session.ReadPoint
+	pending        int
+	sentVal        any
+	sent           typedState
+	save           saveState
 }
 
 // form asks for an action's inputs, then calls submit with the values.
@@ -111,9 +123,15 @@ type form struct {
 	query  bool
 	submit func(m *model, values map[string]any) tea.Cmd
 	// page is set for a form of the page (spec 6.5): its fields are the
-	// page view's, so what the user typed stays when the box closes.
+	// page view's, so what the user typed stays when the box closes. fid
+	// is the id of its form markup.
 	page *pageView
+	fid  string
 }
+
+// autosave reports whether the form is a page form with an autosave
+// action (spec 6.5.4).
+func (f *form) autosave() bool { return f.page != nil && f.page.isAutosave(f.fid) }
 
 func knownType(in input) string {
 	switch in.Type {
@@ -205,8 +223,12 @@ func newField(in input, width int) *field {
 	return fd
 }
 
-// dirty reports whether the user changed any input.
+// dirty reports whether the user changed any input. In an autosave form,
+// only a draft that was not kept or not sent counts (spec 6.5.4).
 func (f *form) dirty() bool {
+	if f.autosave() {
+		return slices.ContainsFunc(f.fields, func(fd *field) bool { return f.page.unsaved(f.fid, fd) })
+	}
 	return slices.ContainsFunc(f.fields, (*field).dirty)
 }
 
@@ -275,6 +297,54 @@ func (f *form) focusCmd() tea.Cmd {
 
 // update handles a message. done is true when the form closes.
 func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
+	if len(f.fields) > 0 && f.autosave() {
+		return f.autoUpdate(m, msg)
+	}
+	return f.edit(m, msg)
+}
+
+// autoUpdate handles a message in an autosave form (spec 6.5.4). The user
+// keeps an input by leaving it, by Enter in a one-line input, by each
+// toggle of a boolean or multichoice item and by a pick of a relation
+// suggestion. Esc in an input with a draft drops the draft only.
+func (f *form) autoUpdate(m *model, msg tea.Msg) (bool, tea.Cmd) {
+	pv, at := f.page, f.focus
+	fd := f.fields[at]
+	if k, ok := msg.(tea.KeyPressMsg); ok {
+		switch k.String() {
+		case "esc":
+			if !fd.in.Readonly && pv.hasDraft(f.fid, fd) {
+				m.dropDraft(pv, fd)
+				return false, nil
+			}
+			return true, nil
+		case "ctrl+s":
+			return false, m.keep(pv, f.fid, fd)
+		case "enter":
+			switch {
+			case fd.in.Type == "relation" && len(fd.rel) > 0, fd.in.Type == "longtext", fd.in.Type == "multichoice":
+			default:
+				return false, m.keep(pv, f.fid, fd)
+			}
+		}
+	}
+	before := fd.typedKey()
+	done, cmd := f.edit(m, msg)
+	if fd.typedKey() != before {
+		pv.edited(fd)
+		switch fd.in.Type {
+		case "boolean", "multichoice", "relation":
+			cmd = tea.Batch(cmd, m.keep(pv, f.fid, fd))
+		}
+	}
+	if f.focus != at {
+		cmd = tea.Batch(cmd, m.keep(pv, f.fid, fd))
+	}
+	return done, cmd
+}
+
+// edit handles a message for the focused input.
+func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 	k, isKey := msg.(tea.KeyPressMsg)
 	if len(f.fields) == 0 {
 		if isKey && k.String() == "esc" {
@@ -572,7 +642,7 @@ func (f *form) view(width, height int) string {
 		} else {
 			label = "  " + label
 		}
-		sb.WriteString("\n" + label + "\n")
+		sb.WriteString("\n" + label + saveText(fd.save) + "\n")
 		switch fd.in.Type {
 		case "longtext":
 			if fd.markdown() && i != f.focus && strings.TrimSpace(fd.area.Value()) != "" {
@@ -632,6 +702,9 @@ func (f *form) view(width, height int) string {
 		}
 	}
 	hint := Styles.Dim.Render(T("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel"))
+	if f.autosave() {
+		hint = Styles.Dim.Render(T("tab next · ←/→ choose · space toggle · enter save · esc undo or close"))
+	}
 	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
 	// The box takes 2 lines, the hint 2.
 	if room := max(3, height-4); len(lines) > room {

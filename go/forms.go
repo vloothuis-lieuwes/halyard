@@ -1,6 +1,8 @@
 package halyard
 
 import (
+	"slices"
+
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
@@ -11,6 +13,8 @@ const (
 	InputRelation    = "relation"
 	InputFile        = "file"
 	FormatMarkdown   = "markdown"
+	// CommitChange is the Commit of an autosave action (spec 6.5.4).
+	CommitChange = "change"
 )
 
 // FormInput is one input block of a form with its decoded props.
@@ -174,23 +178,84 @@ func (r *Resolver) FormValues(form string, typed map[string]any) (map[string]any
 		if fi.In.Required && len(pairs) == 0 {
 			missing = true
 		}
-		switch fi.In.Input {
-		case InputBoolean:
-			out[fi.In.Name] = len(pairs) > 0
-		case InputMultichoice:
-			out[fi.In.Name] = append([]string{}, pairs...)
-		default:
-			s := ""
-			if len(pairs) > 0 {
-				s = pairs[0]
-			}
-			out[fi.In.Name] = s
-		}
+		out[fi.In.Name] = submitValue(fi.In.Input, pairs)
 	}
 	if missing {
 		return nil, ErrRequired
 	}
 	return out, nil
+}
+
+// AutosaveAction returns the autosave action of form id (spec 6.5.4): its
+// one offered submit form action with Commit "change". It returns nil when
+// the form offers none or several, when that action has a Confirm, or when
+// the form holds a file input.
+func (r *Resolver) AutosaveAction(id string) *Action {
+	inputs, ok := r.Form(id)
+	if !ok || hasFile(inputs) {
+		return nil
+	}
+	var auto []*Action
+	for _, a := range r.MarkupActions(id) {
+		if a.Kind == KindSubmit && a.Commit == CommitChange && r.formTarget(a, id) {
+			auto = append(auto, a)
+		}
+	}
+	if len(auto) != 1 || auto[0].Confirm != "" {
+		return nil
+	}
+	return auto[0]
+}
+
+// ChangeSubmit returns what the change of autosave action a on form id
+// sends when the user keeps value in input name (spec 6.5.4): values with
+// that one input, and the form's token for its field when touches names
+// it. effective is the value of the input's last pending change, or nil
+// when none is pending; then its value on this page counts. It returns
+// ErrNotOffered when a is not the form's autosave action, name is not a
+// non-readonly input of the form, or a value has the wrong shape;
+// ErrRequired when a required input has no value; and ErrUnchanged when
+// value equals the effective value.
+func (r *Resolver) ChangeSubmit(a *Action, id, name string, value, effective any) (values map[string]any, pre map[string]string, err error) {
+	auto := r.AutosaveAction(id)
+	if auto == nil || a == nil || auto.ID != a.ID {
+		return nil, nil, ErrNotOffered
+	}
+	inputs, _ := r.Form(id)
+	i := slices.IndexFunc(inputs, func(fi FormInput) bool { return fi.In.Name == name })
+	if i < 0 || inputs[i].In.Readonly {
+		return nil, nil, ErrNotOffered
+	}
+	in := inputs[i].In
+	if effective == nil {
+		effective = InitialValue(in)
+	}
+	pairs, ok := QueryValues(in.Input, value)
+	was, ok2 := QueryValues(in.Input, effective)
+	switch {
+	case !ok || !ok2:
+		return nil, nil, ErrNotOffered
+	case in.Required && len(pairs) == 0:
+		return nil, nil, ErrRequired
+	case slices.Equal(pairs, was):
+		return nil, nil, ErrUnchanged
+	}
+	return map[string]any{name: submitValue(in.Input, pairs)}, r.PreconditionsFor(auto, id, []string{name}), nil
+}
+
+// submitValue returns the value a submit sends for an input of type typ
+// that gives pairs (spec 6.5).
+func submitValue(typ string, pairs []string) any {
+	switch typ {
+	case InputBoolean:
+		return len(pairs) > 0
+	case InputMultichoice:
+		return append([]string{}, pairs...)
+	}
+	if len(pairs) > 0 {
+		return pairs[0]
+	}
+	return ""
 }
 
 // NeedsInput returns the path a refused outcome asks the client to open

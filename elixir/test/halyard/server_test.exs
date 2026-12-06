@@ -368,4 +368,59 @@ defmodule Halyard.ServerTest do
     s = %{s | subject_preconditions: %{"t1" => %{"status" => "s1", "priority" => "p1"}}}
     assert {:error, [missing("t3", "status")]} == Server.require_preconditions(p, a, s)
   end
+
+  test "a change of an autosave action needs only its own field" do
+    input = fn name, ro ->
+      %Block{
+        id: "in:" <> name,
+        type: "halyard.input@1",
+        label: name,
+        props: %{"name" => name, "readonly" => ro}
+      }
+    end
+
+    p = %Page{
+      halyard: "2.0",
+      path: "/t/1",
+      position: "1",
+      blocks: [input.("title", false), input.("status", false), input.("id", true)],
+      markup: [
+        %Markup{
+          id: "f",
+          kind: "halyard.form@1",
+          label: "Task",
+          start: "in:title",
+          end: "in:id",
+          v: %{"title" => "t1", "status" => "s1"}
+        }
+      ],
+      actions: [
+        %Action{
+          id: "save",
+          kind: "submit",
+          label: "Save",
+          commit: "change",
+          touches: ["title", "status"],
+          scope: %Scope{level: "markup", target: "f"}
+        }
+      ]
+    }
+
+    s = %Submit{
+      path: "/t/1",
+      action: "save",
+      subject: "f",
+      values: %{"status" => "done"},
+      preconditions: %{"status" => "s0"}
+    }
+
+    assert {:error, [stale("f", "status")]} == Server.check_preconditions(p, s)
+    s = %{s | preconditions: %{"status" => "s1"}}
+    assert :ok = Server.check_preconditions(p, s)
+    assert {:ok, a} = Server.check(p, s)
+    assert :ok = Server.require_preconditions(p, a, s)
+
+    assert {:error, [missing("f", "status")]} ==
+             Server.require_preconditions(p, a, %{s | preconditions: %{}})
+  end
 end

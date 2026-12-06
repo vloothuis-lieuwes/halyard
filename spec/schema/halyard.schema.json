@@ -245,6 +245,13 @@
           "description": "queue (default) or any. Unknown values read as queue.",
           "type": "string"
         },
+        "commit": {
+          "description": "Kind submit on a form: change sends each kept change on its own, with no button (6.5.4). Absent or any other value: a button.",
+          "type": "string",
+          "examples": [
+            "change"
+          ]
+        },
         "to": {
           "description": "Kinds open (required) and dismiss.",
           "type": "string"

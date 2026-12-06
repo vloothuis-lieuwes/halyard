@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -638,10 +639,37 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	}
 	for _, a := range candidates {
 		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
+			if bad := checkChange(r, a, s); bad != nil {
+				return nil, bad
+			}
 			return a, nil
 		}
 	}
 	return nil, unknown
+}
+
+// checkChange refuses a change of an autosave action whose values do not
+// hold exactly one member that is a non-readonly input of the form (spec
+// 6.5.4). It returns nil for any other submit.
+func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
+	auto := r.AutosaveAction(s.Subject)
+	if auto == nil || auto.ID != a.ID {
+		return nil
+	}
+	if len(s.Values) != 1 {
+		return &halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: "A change sends one input."}
+	}
+	var name string
+	for name = range s.Values {
+	}
+	inputs, _ := r.Form(s.Subject)
+	for _, fi := range inputs {
+		if fi.In.Name == name && !fi.In.Readonly {
+			return nil
+		}
+	}
+	path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
+	return &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "This input cannot be changed."}
 }
 
 func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {

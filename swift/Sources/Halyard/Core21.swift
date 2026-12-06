@@ -205,8 +205,26 @@ public func check(_ page: Page, _ s: Submit) -> CheckResult {
         candidates = r.blockActions(subject) + r.markupActions(subject)
         if subject.isEmpty || subject == page.subject { candidates += r.pageActions() }
     }
-    if let a = candidates.first(where: { $0.id == s.action && $0.submit == true }) { return .action(a) }
-    return unknown(s.subject)
+    guard let a = candidates.first(where: { $0.id == s.action && $0.kind == "submit" }) else { return unknown(s.subject) }
+    if let bad = checkChange(r, a, s) { return .problem(bad) }
+    return .action(a)
+}
+
+/// Refuses a change of an autosave action whose `values` do not hold exactly
+/// one member that is a non-readonly input of the form (spec 6.5.4). Nil for
+/// any other submit.
+private func checkChange(_ r: Resolver, _ a: Action, _ s: Submit) -> Problem? {
+    let form = s.subject ?? ""
+    guard r.autosaveAction(form)?.id == a.id else { return nil }
+    let names = Array((s.values ?? [:]).keys)
+    var p = Problem(code: "invalid", detail: "A change sends one input.")
+    p.subject = form
+    guard names.count == 1 else { return p }
+    let name = names[0]
+    if r.form(form)?.contains(where: { $0.name == name && !$0.readonly }) == true { return nil }
+    p.path = "/values/" + name.map { $0 == "~" ? "~0" : $0 == "/" ? "~1" : String($0) }.joined()
+    p.detail = "This input cannot be changed."
+    return p
 }
 
 private func bulkShape(_ s: Submit) -> String? {

@@ -366,6 +366,12 @@ func (r *Resolver) subjectProp(id, prop string) string {
 // action of kind submit touches: of the subject block, or of the form for
 // a form action (spec 6.5, 7).
 func (r *Resolver) Preconditions(a *Action, subject string) map[string]string {
+	return r.PreconditionsFor(a, subject, nil)
+}
+
+// PreconditionsFor is Preconditions limited to fields, when fields is not
+// nil: the inputs a change of an autosave action sends (spec 6.5.4).
+func (r *Resolver) PreconditionsFor(a *Action, subject string, fields []string) map[string]string {
 	var v map[string]string
 	if b, ok := r.blocks[subject]; ok {
 		v = b.V
@@ -379,6 +385,9 @@ func (r *Resolver) Preconditions(a *Action, subject string) map[string]string {
 	}
 	out := map[string]string{}
 	for _, f := range a.Touches {
+		if fields != nil && !slices.Contains(fields, f) {
+			continue
+		}
 		if t, ok := v[f]; ok {
 			out[f] = t
 		}

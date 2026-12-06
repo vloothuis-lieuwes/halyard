@@ -158,6 +158,12 @@ var nl = map[string]string{
 	"Discard unsaved edits?":                                                 "Niet-opgeslagen wijzigingen weggooien?",
 	"Keep editing":                                                           "Verder bewerken",
 	"Discard and open":                                                       "Weggooien en openen",
+	"Discard and go back":                                                    "Weggooien en teruggaan",
+	"saving…":                                                                "opslaan…",
+	"saved":                                                                  "opgeslagen",
+	"not saved":                                                              "niet opgeslagen",
+	"Not saved.":                                                             "Niet opgeslagen.",
+	"tab next · ←/→ choose · space toggle · enter save · esc undo or close": "tab volgende · ←/→ kiezen · spatie aan/uit · enter opslaan · esc ongedaan maken of sluiten",
 
 	// Form messages.
 	"Choose one.":                  "Kies er een.",

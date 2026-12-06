@@ -1,7 +1,7 @@
 import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
 import { isTypeName } from "./typename.js";
-import { initialValue, MAX_PATH, queryValues, submitValue, type FormValuesResult, type QueryResult } from "./query.js";
+import { initialValue, MAX_PATH, queryValues, submitValue, type ChangeResult, type FormValuesResult, type QueryResult } from "./query.js";
 import { decodeInputV1, type InputV1 } from "./baseline.gen.js";
 import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
 import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
@@ -418,6 +418,38 @@ export class Resolver {
     return missing ? { ok: false, reason: "required" } : { ok: true, values: out };
   }
 
+  /**
+   * Returns the autosave action of form id (spec 6.5.4): its one offered
+   * submit form action with `commit: "change"`. Null when it offers none or
+   * several, when that action has a `confirm`, or when the form holds a
+   * `file` input.
+   */
+  autosaveAction(id: string): Action | null {
+    const inputs = this.formInputs(id);
+    if (!inputs || inputs.some((i) => i.props.input === "file")) return null;
+    const auto = this.markupActions(id).filter((a) => a.kind === "submit" && a.commit === "change" && this.isFormAction(a, id));
+    return auto.length === 1 && !auto[0]!.confirm ? auto[0]! : null;
+  }
+
+  /**
+   * Returns what the change of autosave action a on form id sends when the
+   * user keeps value in input name (spec 6.5.4): `values` with that one
+   * input, and the form's token for its field when `touches` names it.
+   * effective is the value of the input's last pending change, if any;
+   * else its value on this page counts. `unchanged`: the value equals it.
+   */
+  changeSubmit(a: Action, id: string, name: string, value: unknown, effective?: unknown): ChangeResult {
+    if (this.autosaveAction(id)?.id !== a.id) return { ok: false, reason: "not_offered" };
+    const input = this.formInputs(id)!.find((i) => i.props.name === name)?.props;
+    if (!input || input.readonly) return { ok: false, reason: "not_offered" };
+    const vs = queryValues(input.input, value);
+    const was = queryValues(input.input, effective === undefined ? initialValue(input) : effective);
+    if (vs === null || was === null) return { ok: false, reason: "not_offered" };
+    if (input.required && vs.length === 0) return { ok: false, reason: "required" };
+    if (vs.length === was.length && vs.every((v, i) => v === was[i])) return { ok: false, reason: "unchanged" };
+    return { ok: true, values: { [name]: submitValue(input.input, vs) }, preconditions: this.preconditions(a, id, [name]) };
+  }
+
   private subjectProp(id: string, prop: string): string {
     const props = this.blocks.get(id)?.props ?? this.markup.get(id)?.props;
     const v = props?.[prop];
@@ -427,13 +459,15 @@ export class Resolver {
   /**
    * Returns the subject's version tokens for the fields a submit action
    * touches: of the subject block, or of the form markup for a form action
-   * (spec 6.5).
+   * (spec 6.5). With fields, only those fields: the inputs a change of an
+   * autosave action sends (spec 6.5.4).
    */
-  preconditions(a: Action, subject: string): Record<string, string> {
+  preconditions(a: Action, subject: string, fields?: readonly string[]): Record<string, string> {
     if (a.kind !== "submit") return {};
     const b = this.blocks.get(subject) ?? this.markup.get(subject);
     const out: Record<string, string> = {};
     for (const f of a.touches ?? []) {
+      if (fields && !fields.includes(f)) continue;
       const t = b?.v?.[f];
       if (t !== undefined) out[f] = t;
     }

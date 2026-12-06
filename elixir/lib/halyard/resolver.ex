@@ -554,13 +554,87 @@ defmodule Halyard.Resolver do
 
   @doc """
   Returns the subject's version tokens for the fields the action touches,
-  or nil. The subject is a block, or the form of a form action (spec 6.5). Only an action of kind `submit` touches fields.
+  or nil. The subject is a block, or the form of a form action (spec 6.5).
+  Only an action of kind `submit` touches fields. With `fields`, only
+  those fields count: the inputs a change of an autosave action sends
+  (spec 6.5.4).
   """
-  @spec preconditions(t(), Action.t(), String.t()) :: %{optional(String.t()) => String.t()} | nil
-  def preconditions(%__MODULE__{} = r, %Action{kind: "submit", touches: touches}, subject) do
+  @spec preconditions(t(), Action.t(), String.t(), [String.t()] | nil) ::
+          %{optional(String.t()) => String.t()} | nil
+  def preconditions(r, a, subject, fields \\ nil)
+
+  def preconditions(%__MODULE__{} = r, %Action{kind: "submit", touches: touches}, subject, fields) do
     item = Map.get(r.blocks, subject) || Map.get(r.markup, subject)
+    touches = if fields == nil, do: touches, else: Enum.filter(touches, &(&1 in fields))
     if item != nil and touches != [], do: Map.take(item.v, touches)
   end
 
-  def preconditions(%__MODULE__{}, %Action{}, _subject), do: nil
+  def preconditions(%__MODULE__{}, %Action{}, _subject, _fields), do: nil
+
+  @doc """
+  Returns the autosave action of form `id` (spec 6.5.4): its one offered
+  submit form action with `commit: "change"`. It returns nil when the form
+  offers none or several, when that action has a `confirm`, or when the
+  form holds a `file` input.
+  """
+  @spec autosave_action(t(), String.t()) :: Action.t() | nil
+  def autosave_action(%__MODULE__{} = r, id) do
+    with {:ok, fields} <- form_fields(r, id),
+         false <- Enum.any?(fields, fn {_, i} -> i.input == "file" end),
+         m = r.markup[id],
+         [%Action{confirm: ""} = a] <-
+           Enum.filter(
+             markup_actions(r, id),
+             &(&1.kind == "submit" and &1.commit == "change" and form_action?(&1, m))
+           ) do
+      a
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Returns what the change of autosave action `a` on form `id` sends when
+  the user keeps `value` in input `name` (spec 6.5.4): `values` with that
+  one input, and the form's tokens for its field when `touches` names it.
+  `effective` is the value of the input's last pending change, or nil when
+  none is pending; then its value on this page counts.
+
+  It returns `:not_offered` when `a` is not the form's autosave action,
+  `name` is not a non-readonly input of the form, or a value has the wrong
+  shape; `:required` when a required input has no value; and `:unchanged`
+  when `value` equals the effective value.
+  """
+  @spec change_submit(t(), Action.t(), String.t(), String.t(), term(), term()) ::
+          {:ok, %{optional(String.t()) => term()}, %{optional(String.t()) => String.t()}}
+          | {:error, :not_offered | :required | :unchanged}
+  def change_submit(%__MODULE__{} = r, %Action{} = a, id, name, value, effective \\ nil) do
+    with %Action{id: auto} when auto == a.id <- autosave_action(r, id),
+         {:ok, fields} = form_fields(r, id),
+         {_, %{readonly: false} = input} <- Enum.find(fields, fn {_, i} -> i.name == name end),
+         {:ok, vs} <- Query.values(input.input, value),
+         {:ok, was} <-
+           Query.values(
+             input.input,
+             if(effective == nil, do: Form.initial(input), else: effective)
+           ) do
+      cond do
+        input.required and vs == [] ->
+          {:error, :required}
+
+        vs == was ->
+          {:error, :unchanged}
+
+        true ->
+          {:ok, %{name => submit_value(input.input, vs)}, preconditions(r, a, id, [name]) || %{}}
+      end
+    else
+      _ -> {:error, :not_offered}
+    end
+  end
+
+  defp submit_value("boolean", vs), do: vs != []
+  defp submit_value("multichoice", vs), do: vs
+  defp submit_value(_type, [v | _]), do: v
+  defp submit_value(_type, []), do: ""
 end

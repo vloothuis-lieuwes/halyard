@@ -491,6 +491,45 @@ halyard-app .hy-indent {
   border-color: var(--hy-danger);
 }
 
+/* Autosave (spec 6.5.4): where there is hover, inputs read as text until hovered or focused. */
+@media (hover: hover) {
+  .hy-input.hy-autosave:not(.hy-invalid) input[type="text"],
+  .hy-input.hy-autosave:not(.hy-invalid) input[type="date"],
+  .hy-input.hy-autosave:not(.hy-invalid) select,
+  .hy-input.hy-autosave:not(.hy-invalid) textarea {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .hy-input.hy-autosave:not(.hy-invalid) select {
+    appearance: none;
+  }
+
+  .hy-input.hy-autosave input:hover,
+  .hy-input.hy-autosave select:hover,
+  .hy-input.hy-autosave textarea:hover,
+  .hy-input.hy-autosave input:focus,
+  .hy-input.hy-autosave select:focus,
+  .hy-input.hy-autosave textarea:focus {
+    border-color: var(--hy-border);
+    background: var(--hy-bg);
+  }
+}
+
+.hy-save-state {
+  color: var(--hy-muted);
+  font-size: 0.85rem;
+  min-height: 1lh;
+}
+
+.hy-save-state:empty {
+  display: none;
+}
+
+.hy-save-state.hy-state-error {
+  color: var(--hy-danger);
+}
+
 .hy-error {
   color: var(--hy-danger);
   font-size: 0.85rem;

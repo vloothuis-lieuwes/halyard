@@ -54,6 +54,10 @@ export interface VectorCase {
   ratio?: number;
   status?: number;
   values?: Record<string, unknown>;
+  /** Op `commit`: the kept input's name, its value and its effective value. */
+  input?: string;
+  kept?: unknown;
+  effective?: unknown;
   path?: string;
   manifests?: Manifest[];
   kind?: string;

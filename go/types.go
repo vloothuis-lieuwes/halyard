@@ -126,9 +126,12 @@ type Action struct {
 	Touches    []string `json:"touches,omitempty"`
 	Optimistic string   `json:"optimistic,omitempty"`
 	Order      string   `json:"order,omitempty"`
-	To         string   `json:"to,omitempty"`
-	Intent     string   `json:"intent,omitempty"`
-	Until      string   `json:"until,omitempty"`
+	// Commit "change" makes a submit form action an autosave action (spec
+	// 6.5.4). Any other value is a button.
+	Commit string `json:"commit,omitempty"`
+	To     string `json:"to,omitempty"`
+	Intent string `json:"intent,omitempty"`
+	Until  string `json:"until,omitempty"`
 	// Region is the id of a region to open To in (spec 10.2.3). Kind open.
 	Region string `json:"region,omitempty"`
 	// Prefetch lets the client fetch the filled To early (spec 10.3). Kind
