@@ -327,6 +327,20 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
   });
 
+  it("shows an empty region frame when the region's path answers 404, and the main page still works", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/side" }];
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(errors).not.toHaveBeenCalled();
+    const frame = app.querySelector('.hy-sidebar [data-hy-region="nav"]');
+    expect(frame).not.toBeNull();
+    expect(frame?.querySelector(".hy-entry, .hy-title")).toBeNull();
+    expect(server.fetched.filter((p) => p === "/side").length).toBe(1);
+    app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
   it("keeps the region page through a hidden tab, and opens each stream once on show", async () => {
     server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
     server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });

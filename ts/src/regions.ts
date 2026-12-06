@@ -204,7 +204,12 @@ export class RegionTracker {
     this.swap(this.list.map((s) => ({ ...s, stack: stacks[s.region.id] ?? [] })));
   }
 
-  /** Installs next and opens or closes sessions so each region has the session of its shown path. */
+  /**
+   * Installs next and opens or closes sessions so each region has the
+   * session of its shown path. next is installed before old sessions
+   * close: a listener that a close calls sees the new regions, not the
+   * closing session, and does not swap again.
+   */
   private swap(next: RegionState[]): void {
     const keep = new Set<PageSession>();
     for (const s of next) {
@@ -215,7 +220,8 @@ export class RegionTracker {
       }
       if (s.session) keep.add(s.session);
     }
-    for (const s of this.list) if (s.session && !keep.has(s.session)) s.session.close();
+    const old = this.list;
     this.list = next;
+    for (const s of old) if (s.session && !keep.has(s.session)) s.session.close();
   }
 }
