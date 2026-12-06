@@ -152,6 +152,39 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(a.runs.allSatisfy { $0.imageURL == nil })
 }
 
+@Test func markdownDropsCommentsOutsideCode() {
+    #expect(withoutComments("plain") == "plain")
+    #expect(withoutComments("a <!-- hint --> b") == "a  b")
+    #expect(withoutComments("a <!-- open") == "a <!-- open")
+    #expect(withoutComments("keep `<!-- c -->` and ``x ` <!-- d -->`` <!-- gone -->") == "keep `<!-- c -->` and ``x ` <!-- d -->`` ")
+    #expect(withoutComments("a `b <!-- gone --> c") == "a `b  c")
+    #expect(withoutComments("a \\`<!-- gone -->`") == "a \\``")
+    #expect(withoutComments("é <!-- ü --> ß") == "é  ß")
+    let md = "## Log\n\n<!--\nWat is er [gedaan](/p/x)?\n-->\n\nNotitie <!-- kort --> hier\n\n```\n<!-- code -->\n```\n<b>x</b> <!-- open"
+    #expect(markdownBlocks(md) == [
+        .heading(2, "Log"), .paragraph("Notitie  hier"), .code("<!-- code -->"), .paragraph("<b>x</b> <!-- open"),
+    ])
+    #expect(inlineMarkdown(withoutComments("a <!-- [x](/p/x) --> b")).runs.allSatisfy { $0.link == nil })
+}
+
+@Test func markdownCommentsWorstCaseIsFast() {
+    let clock = ContinuousClock()
+    var ticks = ""
+    var i = 1
+    while ticks.utf8.count < 200_000 {
+        ticks += String(repeating: "`", count: i % 500) + " <!-- "
+        i += 1
+    }
+    for src in [
+        String(repeating: "<!--", count: 50_000), String(repeating: "<!--x-->\n", count: 20_000),
+        "<!--" + String(repeating: "-", count: 200_000), ticks + "-->",
+        String(repeating: "```\n<!-- -->\n", count: 10_000),
+    ] {
+        let took = clock.measure { _ = markdownBlocks(src) }
+        #expect(took < .seconds(1))
+    }
+}
+
 @Test func relationPathsAreQueryForms() {
     #expect(relationPath("/people", query: "a b") == "/people?q=a%20b")
     #expect(relationPath("/people?team=1", query: "") == "/people?team=1")

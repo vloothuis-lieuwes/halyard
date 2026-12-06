@@ -62,7 +62,8 @@ enum MarkdownBlock: Equatable {
 }
 
 /// Splits Markdown into blocks by lines: headings, list items, quotes,
-/// fenced code, rules and paragraphs. Tables and HTML stay as paragraph text.
+/// fenced code, rules and paragraphs. HTML comments are left out
+/// (`withoutComments`); tables and other HTML stay as paragraph text.
 func markdownBlocks(_ source: String) -> [MarkdownBlock] {
     var out: [MarkdownBlock] = []
     var paragraph: [String] = []
@@ -71,7 +72,8 @@ func markdownBlocks(_ source: String) -> [MarkdownBlock] {
         if !paragraph.isEmpty { out.append(.paragraph(paragraph.joined(separator: "\n"))) }
         paragraph = []
     }
-    for raw in source.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
+    let source = withoutComments(source.replacingOccurrences(of: "\r\n", with: "\n"))
+    for raw in source.split(separator: "\n", omittingEmptySubsequences: false) {
         let line = String(raw)
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         if code != nil {
@@ -113,6 +115,87 @@ func markdownBlocks(_ source: String) -> [MarkdownBlock] {
     if let code { out.append(.code(code.joined(separator: "\n"))) }
     flush()
     return out
+}
+
+/// Markdown without its closed HTML comments (`<!-- ... -->`): templates
+/// use them as writing hints, not text. Comments inside fenced code (as
+/// `markdownBlocks` finds it) and code spans stay, and so does an unclosed
+/// `<!--`. It takes linear time.
+func withoutComments(_ source: String) -> String {
+    guard source.contains("<!--") else { return source }
+    var out: [Substring] = []
+    var run: [Substring] = []
+    var fenced = false
+    func flush() {
+        guard !run.isEmpty else { return }
+        out.append(contentsOf: stripComments(run.joined(separator: "\n")).split(separator: "\n", omittingEmptySubsequences: false))
+        run = []
+    }
+    for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+            flush()
+            fenced.toggle()
+            out.append(line)
+        } else if fenced {
+            out.append(line)
+        } else {
+            run.append(line)
+        }
+    }
+    flush()
+    return out.joined(separator: "\n")
+}
+
+/// Removes closed HTML comments outside code spans. A code span opens at a
+/// backtick run and closes at the next run of the same length. Each run
+/// length keeps a cursor into its list of runs, so every run and every
+/// comment is scanned once. The cuts fall on ASCII bytes, so the UTF-8
+/// stays valid.
+private func stripComments(_ text: String) -> String {
+    let s = Array(text.utf8)
+    let tick = UInt8(ascii: "`"), lt = UInt8(ascii: "<"), bang = UInt8(ascii: "!"), dash = UInt8(ascii: "-")
+    let gt = UInt8(ascii: ">"), slash = UInt8(ascii: "\\")
+    var runs: [Int: [Int]] = [:]  // run length: start of each backtick run
+    var i = 0
+    while i < s.count {
+        guard s[i] == tick else { i += 1; continue }
+        var j = i
+        while j < s.count && s[j] == tick { j += 1 }
+        runs[j - i, default: []].append(i)
+        i = j
+    }
+    func opens(_ i: Int) -> Bool { i + 3 < s.count && s[i] == lt && s[i + 1] == bang && s[i + 2] == dash && s[i + 3] == dash }
+    func closes(_ i: Int) -> Bool { i + 2 < s.count && s[i] == dash && s[i + 1] == dash && s[i + 2] == gt }
+    var cursor: [Int: Int] = [:]
+    var out: [UInt8] = []
+    var last = 0
+    i = 0
+    scan: while i < s.count {
+        if s[i] == slash {
+            i += 2
+        } else if s[i] == tick {
+            var j = i
+            while j < s.count && s[j] == tick { j += 1 }
+            let n = j - i
+            let starts = runs[n] ?? []
+            var k = cursor[n] ?? 0
+            while k < starts.count && starts[k] < j { k += 1 }
+            cursor[n] = k
+            i = k < starts.count ? starts[k] + n : j
+        } else if opens(i) {
+            var end = i + 4
+            while end < s.count && !closes(end) { end += 1 }
+            if end >= s.count { break scan }  // No closed comment follows.
+            out.append(contentsOf: s[last..<i])
+            i = end + 3
+            last = i
+        } else {
+            i += 1
+        }
+    }
+    out.append(contentsOf: s[last...])
+    return String(decoding: out, as: UTF8.self)
 }
 
 private func heading(_ line: String) -> MarkdownBlock? {

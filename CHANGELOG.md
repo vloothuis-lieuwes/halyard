@@ -43,6 +43,10 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   or focus and shows saving, saved or an error per input; SwiftUI and the
   TUI save the same way. Servers refuse a change that names more than one
   input or a readonly one. Go's `CheckPreconditions` accepts a form subject.
+- A client leaves HTML comments out of displayed Markdown; templates use
+  them as writing hints (core 6.5.2). Comments in code stay, and so does an
+  unclosed `<!--`. SwiftUI and the TUI do so; Lit
+  draws no Markdown. Editing shows the source.
 - A client may leave out a form's label when it equals the page title
   (core 6.5). Lit, the TUI and SwiftUI do so; Lit keeps it as the form's
   accessible name.

@@ -788,10 +788,14 @@ format the core adds later. A
 client ignores a format it does not know, and any format on another type:
 the value stays plain `longtext` and keeps its line breaks. A client never
 renders raw HTML from Markdown: it shows it as text or leaves it out. A
-client never loads a remote image from Markdown and drops links whose
-scheme is not `http`, `https`, `mailto` or a path on the server. A
-terminal client removes control characters from the text before it
-renders it, and writes no escape sequence but colour and style.
+client that displays Markdown leaves out closed HTML comments
+(`<!-- ... -->`) outside code, which templates use as writing hints, and
+offers no link inside one; an unclosed `<!--` stays text. An editor shows
+the source, comments included. A client never loads a remote image from
+Markdown and drops links whose scheme is not `http`, `https`, `mailto` or
+a path on the server. A terminal client removes control characters from
+the text before it renders it, and writes no escape sequence but colour
+and style.
 
 ### 6.5.3 Hints
 
