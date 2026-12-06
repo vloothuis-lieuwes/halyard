@@ -376,6 +376,12 @@ func runCase(t *testing.T, c *vectorCase) {
 		if s, ok := RelationPath(c.Source, c.Text); ok {
 			got = s
 		}
+	case "search_path":
+		if s, ok := SearchPath(c.Shell, c.Text); ok {
+			got = s
+		}
+	case "search_results":
+		got = mustResolver(t, c.Page).SearchResults()
 	case "check":
 		t.Skip("run by package server")
 	case "select_key":

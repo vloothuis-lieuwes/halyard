@@ -200,6 +200,7 @@ func (r *conformer) run() {
 	r.check("catalog and manifests", r.checkCatalog)
 	r.check("page", r.checkPage)
 	r.check("page: other nav entries", r.checkNav)
+	r.check("page: shell search", r.checkSearch)
 	r.check("page: 404 with not_found", r.checkMissing)
 	for _, c := range badCaps() {
 		for _, ep := range []string{"page", "submit", "stream"} {
@@ -488,6 +489,26 @@ func (r *conformer) checkNav() error {
 		if _, err := r.getPage(n.Path, ""); err != nil {
 			return fmt.Errorf("%s: %v", n.Path, err)
 		}
+	}
+	return nil
+}
+
+// checkSearch fetches the shell's search page for a query (spec 10.5).
+func (r *conformer) checkSearch() error {
+	if r.shell == nil || r.shell.Search == "" {
+		return skip("no search")
+	}
+	if !halyard.ValidPath(r.shell.Search) || strings.Contains(r.shell.Search, "#") {
+		return fmt.Errorf("search %q breaks the path rules of 10.1 or holds #", r.shell.Search)
+	}
+	for _, kv := range halyard.ParseQuery(r.shell.Search) {
+		if kv[0] == "q" {
+			return fmt.Errorf("search %q already has the query key q", r.shell.Search)
+		}
+	}
+	path, _ := halyard.SearchPath(r.shell, "a")
+	if _, err := r.getPage(path, ""); err != nil {
+		return fmt.Errorf("%s: %v", path, err)
 	}
 	return nil
 }

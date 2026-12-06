@@ -269,6 +269,8 @@ export interface Shell {
   lang?: string;
   /** The user's time zone, as an IANA name such as `Europe/Amsterdam` (spec 10). */
   timeZone?: string;
+  /** The path of a page that finds items by text (spec 10.5). */
+  search?: string;
 }
 
 /** One navigation entry. */

@@ -170,6 +170,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "region_keep":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
         return .of(regionKeep(try c.get("before"), try c.get("after"), stacks))
+    case "search_path":
+        return searchPath(try c.get("shell"), query: c.text("text")).map { .string($0) } ?? .null
+    case "search_results":
+        return .of(try resolver().searchResults())
     case "relation_path":
         return relationPath(c.input["source"]?.stringValue, query: c.text("text")).map { .string($0) } ?? .null
     case "check":

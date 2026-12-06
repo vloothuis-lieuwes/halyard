@@ -316,6 +316,9 @@ type Shell struct {
 	// TimeZone is the user's time zone, as an IANA name such as
 	// "Europe/Amsterdam" (spec 10). Clients format instants in it.
 	TimeZone string `json:"timeZone,omitempty"`
+	// Search is the path of a page that finds items by text (spec 10.5).
+	// A client fetches it with the text as query q.
+	Search string `json:"search,omitempty"`
 }
 
 // NavItem is one navigation entry.

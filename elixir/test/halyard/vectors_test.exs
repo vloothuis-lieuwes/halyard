@@ -384,6 +384,16 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "relation_path"} = c),
     do: Halyard.Upload.relation_path(c["source"], c["text"])
 
+  defp run(%{"op" => "search_path"} = c) do
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.Search.path(shell, c["text"])
+  end
+
+  defp run(%{"op" => "search_results"} = c) do
+    {:ok, r} = Resolver.new(page(c))
+    Halyard.Search.results(r)
+  end
+
   defp run(%{"op" => "check"} = c) do
     {:ok, s} = Submit.from_map(c["submit"])
 
