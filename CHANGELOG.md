@@ -3,6 +3,14 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- The shell may carry `search`, the path of a page that finds items by
+  text (core 10.5). A client fetches it with the trimmed text as `q`
+  after a 200 ms pause, cancels stale fetches, and offers each block's
+  first `open` action as a result, at most 20. Libraries: `SearchPath` and
+  `Resolver.SearchResults` (Go), `searchPath` and `searchResults` (TS,
+  Swift), `Halyard.Search` (Elixir). The Lit palette lists found items
+  under "Items". SwiftUI and the TUI have no palette and do not search.
+  `halyard conform` checks the search path and fetches it.
 - The shell may carry `lang` (BCP 47) and `timeZone` (IANA) (core 10).
   Lit, the TUI and SwiftUI write their own text from English and Dutch
   tables and format instants in that zone.

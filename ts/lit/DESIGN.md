@@ -163,7 +163,9 @@ app.server = "/halyard";
   one, Escape clears the bulk choice, and an action's `key` runs it, for
   the selected block first, then its fields, its markup and the page.
   Cmd-K or Ctrl-K opens a palette of shell entries, leading region entries and page
-  actions. `?` lists the keys.
+  actions. When the shell has `search` (core 10.5), the palette also lists
+  the items of the search page under an "Items" group, 200 ms after the
+  user stops typing; Enter on one drills into it. `?` lists the keys.
   In a deck, arrow keys do nothing while a button or link has focus.
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
   menu, and in the shell's `nav`. A plain click opens it in place; a click

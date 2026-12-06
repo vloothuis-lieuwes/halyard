@@ -101,7 +101,7 @@ func under(path, prefix string) bool {
 }
 
 func (f *fixture) Shell(context.Context) (*halyard.Shell, error) {
-	return &halyard.Shell{Halyard: halyard.Version, Title: "Fixture", Home: fixtureLive,
+	return &halyard.Shell{Halyard: halyard.Version, Title: "Fixture", Home: fixtureLive, Search: fixtureEcho + "/search",
 		Nav: []halyard.NavItem{{Label: "Live", Path: fixtureLive}, {Label: "Static", Path: fixtureStatic}}}, nil
 }
 
@@ -279,6 +279,14 @@ func TestConformFails(t *testing.T) {
 				h.ServeHTTP(w, r)
 			})
 		}, `/: missing "title"`},
+		{"bad search", on(func(r *http.Request) bool { return r.URL.Path == "/shell" }, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"halyard": "2.1", "title": "x", "nav": [], "search": "//evil.example/s"}`))
+		}), `FAIL page: shell search: search "//evil.example/s" breaks the path rules`},
+		{"search with q", on(func(r *http.Request) bool { return r.URL.Path == "/shell" }, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"halyard": "2.1", "title": "x", "nav": [], "search": "/s?q=x"}`))
+		}), `already has the query key q`},
 		{"no recheck", func(h http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/stream" && r.URL.Query().Get("path") == fixtureRace {

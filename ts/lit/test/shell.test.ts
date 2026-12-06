@@ -44,6 +44,7 @@ function formButton(root: ParentNode, label: string): HTMLButtonElement {
 }
 
 class FakeServer {
+  shell: Shell = shell;
   pages: Record<string, Page> = {};
   submits: Submit[] = [];
   fetched: string[] = [];
@@ -76,7 +77,7 @@ class FakeServer {
     if (this.strictCaps && caps && caps !== this.capsToken) return json({ code: "caps-unknown" }, 409);
     switch (u.pathname) {
       case "/h/shell":
-        return json(shell);
+        return json(this.shell);
       case "/h/page": {
         const path = u.searchParams.get("path") ?? "";
         this.fetched.push(path);
@@ -578,6 +579,112 @@ describe("<halyard-app> shell", () => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await settle(app);
     expect(titles(app)).toEqual(["Other"]);
+  });
+
+  describe("item search in the command palette (spec 10.5)", () => {
+    const found = page("/search", {
+      blocks: [
+        { id: "T1", type: "halyard.entry@1", label: "Fix login", props: { text: "TKT-1" } },
+        { id: "T2", type: "halyard.entry@1", label: "<img src=x onerror=alert(1)>" },
+      ],
+      actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/tickets/{id}" }],
+    });
+    const openPalette = async (): Promise<HTMLInputElement> => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+      await settle(app);
+      return app.querySelector<HTMLInputElement>(".hy-palette-input")!;
+    };
+    const pause = async (): Promise<void> => {
+      await new Promise((r) => setTimeout(r, 250));
+      await settle(app);
+    };
+    const rows = (): string[] => [...app.querySelectorAll(".hy-palette-list li[role=option]")].map((li) => [...li.querySelectorAll("bdi")].map((b) => b.textContent).join(" "));
+
+    it("lists found items after the matching entries and opens one as a drill", async () => {
+      server.shell = { ...shell, search: "/search" };
+      server.pages["/search"] = found;
+      server.pages["/tickets/T1"] = page("/tickets/T1", { title: "Ticket 1" });
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      type(input, "  fix ");
+      await settle(app);
+      expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Searching");
+      await pause();
+      expect(server.fetched).toContain("/search?q=fix");
+      expect(rows()).toEqual(["Fix login TKT-1 Items", "<img src=x onerror=alert(1)> Items"]);
+      expect(app.querySelector(".hy-palette-list img")).toBeNull();
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await settle(app);
+      expect(titles(app)).toEqual(["Ticket 1"]);
+      expect(server.fetched).toContain("/tickets/T1");
+    });
+
+    it("waits for a pause, fetches only the latest text and skips white space", async () => {
+      server.shell = { ...shell, search: "/search" };
+      server.pages["/search"] = found;
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      for (const v of ["f", "fi", "fix"]) type(input, v);
+      type(input, "   ");
+      await pause();
+      expect(server.fetched.filter((p) => p.startsWith("/search"))).toEqual([]);
+      expect(rows().filter((r) => r.endsWith(" Items"))).toEqual([]);
+      type(input, "o");
+      type(input, "ot");
+      await pause();
+      expect(server.fetched.filter((p) => p.startsWith("/search"))).toEqual(["/search?q=ot"]);
+      // The shell entry matches first; found items follow.
+      expect(rows()[0]).toBe("Other Go to");
+    });
+
+    it("cancels a search the user typed past and ignores its late answer", async () => {
+      server.shell = { ...shell, search: "/search" };
+      server.pages["/search"] = found;
+      let release = (): void => {};
+      const held = new Promise<void>((r) => (release = r));
+      let heldSignal: AbortSignal | null | undefined;
+      const inner = server.fetch;
+      server.fetch = async (input, init) => {
+        const u = new URL(String(input));
+        if (u.searchParams.get("path") === "/search?q=one") {
+          heldSignal = init?.signal;
+          await held;
+          return new Response(JSON.stringify({ ...page("/search?q=one"), blocks: [{ id: "L", type: "halyard.entry@1", label: "Late" }], actions: found.actions }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return inner(input, init);
+      };
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      type(input, "one");
+      await pause();
+      expect(heldSignal).toBeDefined();
+      type(input, "two");
+      expect(heldSignal?.aborted).toBe(true);
+      await pause();
+      release();
+      await pause();
+      expect(rows()).toEqual(["Fix login TKT-1 Items", "<img src=x onerror=alert(1)> Items"]);
+    });
+
+    it("ignores a search path that breaks the path rules", async () => {
+      server.shell = { ...shell, search: "//evil.example/s" };
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      type(input, "fix");
+      await pause();
+      expect(server.urls.some((u) => u.includes("evil"))).toBe(false);
+      expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Nothing found");
+    });
+
+    it("shows a failed search without blocking the entries", async () => {
+      server.shell = { ...shell, search: "/missing" };
+      await mount((a) => (a.routing = "memory"));
+      const input = await openPalette();
+      type(input, "oth");
+      await pause();
+      expect(rows()).toEqual(["Other Go to"]);
+      expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Search failed.");
+    });
   });
 
   it("lists the keys with ?", async () => {

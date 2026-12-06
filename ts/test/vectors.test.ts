@@ -32,6 +32,8 @@ import {
   bulkActions,
   dropZones,
   relationPath,
+  searchPath,
+  searchResults,
   regionKeep,
   regionNavigate,
   regionOpen,
@@ -236,6 +238,10 @@ function run(c: VectorCase): unknown {
       return Object.fromEntries(navKeys(c.shell));
     case "relation_path":
       return relationPath(c.source, c.text!);
+    case "search_path":
+      return searchPath(c.shell, c.text!);
+    case "search_results":
+      return searchResults(r());
     case "select_key":
       return selectKey(r(), c.id!);
     case "bulk_actions":

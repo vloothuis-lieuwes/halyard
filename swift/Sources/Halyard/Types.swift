@@ -328,6 +328,8 @@ public struct Shell: Codable, Equatable, Sendable {
     public var lang: String?
     /// The user's time zone, an IANA name (spec 10).
     public var timeZone: String?
+    /// The path of a page that finds items by text (spec 10.5).
+    public var search: String?
 }
 
 /// A place beside the screen where the client shows live pages (spec 10.2.1).

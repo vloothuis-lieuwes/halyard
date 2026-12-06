@@ -1,0 +1,779 @@
+{
+  "name": "search",
+  "description": "The path a client fetches to search items, and the results it shows (spec 10.5).",
+  "cases": [
+    {
+      "name": "text becomes q",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/search"
+      },
+      "text": "fix",
+      "expect": "/search?q=fix"
+    },
+    {
+      "name": "text is trimmed",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/search"
+      },
+      "text": "  fix login \n",
+      "expect": "/search?q=fix%20login"
+    },
+    {
+      "name": "a query in search is kept",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/search?scope=all"
+      },
+      "text": "TKT-1",
+      "expect": "/search?scope=all&q=TKT-1"
+    },
+    {
+      "name": "text is percent-encoded",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s"
+      },
+      "text": "é&=?#",
+      "expect": "/s?q=%C3%A9%26%3D%3F%23"
+    },
+    {
+      "name": "empty text fetches nothing",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/search"
+      },
+      "text": "",
+      "expect": null
+    },
+    {
+      "name": "white space fetches nothing",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/search"
+      },
+      "text": " \t ",
+      "expect": null
+    },
+    {
+      "name": "only ASCII white space is trimmed",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s"
+      },
+      "text": " a \f\r\n",
+      "expect": "/s?q=%E2%80%A8a%C2%85%C2%A0"
+    },
+    {
+      "name": "line separators in text are percent-encoded",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s"
+      },
+      "text": "a bc",
+      "expect": "/s?q=a%E2%80%A8b%C2%85c"
+    },
+    {
+      "name": "no search fetches nothing",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": []
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "an empty search fetches nothing",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": ""
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a search with two slashes is ignored",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "//evil.example/s"
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a search with a backslash is ignored",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/\\evil.example/s"
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a relative search is ignored",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "search"
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a search with # is ignored",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s#x"
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a control character in search is ignored",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s\t"
+      },
+      "text": "fix",
+      "expect": null
+    },
+    {
+      "name": "a path over 2048 bytes fetches nothing",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s"
+      },
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": null
+    },
+    {
+      "name": "a path of 2048 bytes is allowed",
+      "op": "search_path",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "nav": [],
+        "search": "/s"
+      },
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": "/s?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "each block opens its first open action",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "Fix login",
+            "props": {
+              "text": "TKT-1 · Open"
+            }
+          },
+          {
+            "id": "T2",
+            "type": "halyard.entry@1"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/tickets/{id}"
+          },
+          {
+            "id": "other",
+            "kind": "open",
+            "label": "other",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/x/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/tickets/T1",
+          "label": "Fix login",
+          "detail": "TKT-1 · Open"
+        },
+        {
+          "path": "/tickets/T2",
+          "label": "T2"
+        }
+      ]
+    },
+    {
+      "name": "empty text gives no detail",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "Fix login",
+            "props": {
+              "text": ""
+            }
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/tickets/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/tickets/T1",
+          "label": "Fix login"
+        }
+      ]
+    },
+    {
+      "name": "only halyard.entry@1 gives a detail",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "C1",
+            "type": "acme.card@1",
+            "label": "Card",
+            "props": {
+              "text": "Hidden"
+            }
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/cards/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/cards/C1",
+          "label": "Card"
+        }
+      ]
+    },
+    {
+      "name": "a block without an open action gives no result",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "One",
+            "class": "c"
+          },
+          {
+            "id": "T2",
+            "type": "halyard.entry@1",
+            "label": "Two"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "close",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/x"
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block",
+              "target": "T2"
+            },
+            "to": "/tickets/{id}"
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "close"
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "path": "/tickets/T2",
+          "label": "Two"
+        }
+      ]
+    },
+    {
+      "name": "actions are matched by selector",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "Ticket",
+            "class": "ticket"
+          },
+          {
+            "id": "P1",
+            "type": "halyard.entry@1",
+            "label": "Project",
+            "class": "project"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "ticket",
+            "kind": "open",
+            "label": "ticket",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "ticket"
+              }
+            },
+            "to": "/tickets/{id}"
+          },
+          {
+            "id": "project",
+            "kind": "open",
+            "label": "project",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "project"
+              }
+            },
+            "to": "/projects/{id}"
+          }
+        ],
+        "classes": {
+          "ticket": {},
+          "project": {}
+        }
+      },
+      "expect": [
+        {
+          "path": "/tickets/T1",
+          "label": "Ticket"
+        },
+        {
+          "path": "/projects/P1",
+          "label": "Project"
+        }
+      ]
+    },
+    {
+      "name": "a to that breaks the path rules is skipped for the next action",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "One"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "bad",
+            "kind": "open",
+            "label": "bad",
+            "scope": {
+              "level": "block"
+            },
+            "to": "//evil.example/{id}"
+          },
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/tickets/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/tickets/T1",
+          "label": "One"
+        }
+      ]
+    },
+    {
+      "name": "a placeholder without a value is skipped",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "One"
+          },
+          {
+            "id": "T2",
+            "type": "acme.card@1",
+            "label": "Two"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/by/{props.text}"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "page actions give no result",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T1",
+            "type": "halyard.entry@1",
+            "label": "One"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "all",
+            "kind": "open",
+            "label": "All",
+            "scope": {
+              "level": "page"
+            },
+            "to": "/all"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "at most 20 results",
+      "op": "search_results",
+      "page": {
+        "halyard": "2.1",
+        "path": "/search?q=x",
+        "title": "Search",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "T00",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T01",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T02",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T03",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T04",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T05",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T06",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T07",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T08",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T09",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T10",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T11",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T12",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T13",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T14",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T15",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T16",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T17",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T18",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T19",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T20",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T21",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T22",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T23",
+            "type": "halyard.entry@1"
+          },
+          {
+            "id": "T24",
+            "type": "halyard.entry@1"
+          }
+        ],
+        "markup": [],
+        "actions": [
+          {
+            "id": "open",
+            "kind": "open",
+            "label": "open",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/t/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "path": "/t/T00",
+          "label": "T00"
+        },
+        {
+          "path": "/t/T01",
+          "label": "T01"
+        },
+        {
+          "path": "/t/T02",
+          "label": "T02"
+        },
+        {
+          "path": "/t/T03",
+          "label": "T03"
+        },
+        {
+          "path": "/t/T04",
+          "label": "T04"
+        },
+        {
+          "path": "/t/T05",
+          "label": "T05"
+        },
+        {
+          "path": "/t/T06",
+          "label": "T06"
+        },
+        {
+          "path": "/t/T07",
+          "label": "T07"
+        },
+        {
+          "path": "/t/T08",
+          "label": "T08"
+        },
+        {
+          "path": "/t/T09",
+          "label": "T09"
+        },
+        {
+          "path": "/t/T10",
+          "label": "T10"
+        },
+        {
+          "path": "/t/T11",
+          "label": "T11"
+        },
+        {
+          "path": "/t/T12",
+          "label": "T12"
+        },
+        {
+          "path": "/t/T13",
+          "label": "T13"
+        },
+        {
+          "path": "/t/T14",
+          "label": "T14"
+        },
+        {
+          "path": "/t/T15",
+          "label": "T15"
+        },
+        {
+          "path": "/t/T16",
+          "label": "T16"
+        },
+        {
+          "path": "/t/T17",
+          "label": "T17"
+        },
+        {
+          "path": "/t/T18",
+          "label": "T18"
+        },
+        {
+          "path": "/t/T19",
+          "label": "T19"
+        }
+      ]
+    }
+  ]
+}

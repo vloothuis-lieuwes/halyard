@@ -182,6 +182,7 @@ defmodule Halyard.ConformFixture do
        halyard: Halyard.version(),
        title: "Fixture",
        home: @live,
+       search: @echo <> "/search",
        nav: [
          %NavItem{label: "Live", path: @live},
          %NavItem{label: "Static", path: @static}

@@ -89,7 +89,7 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     c.perform(try action(c, "move"), subject: "A")
     #expect(c.targets?.targets.map(\.label) == ["To do", "Done"])
     c.perform(try action(c, "move"), subject: "A", target: "done")
-    try await Task.sleep(for: .milliseconds(50))
+    try await until { await client.submits.first != nil }
     #expect(await client.submits.first?.target == "done")
 }
 
@@ -109,7 +109,7 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     c.setTyped("in:q", .string("bug"))
     c.setTyped("in:ro", .string("mine"))
     c.submitMain("find")
-    try await Task.sleep(for: .milliseconds(50))
+    try await until { c.typed.isEmpty }
     let sent = try #require(await client.submits.first)
     #expect(sent.subject == "find")
     #expect(sent.values == ["q": .string("bug"), "mode": .string("all")])
@@ -127,7 +127,7 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     try await session.load()
     let c = PageContext(session: session, renderers: Renderers(), hooks: ScreenHooks(navigate: { n, _ in navs.append(n) }))
     c.perform(try action(c, "move"), subject: "A", target: "done")
-    try await Task.sleep(for: .milliseconds(50))
+    try await until { !navs.isEmpty }
     #expect(navs == [Nav(to: "/why", intent: "task")])
     #expect(c.session.problems.isEmpty)
     #expect(c.error == nil)
@@ -140,7 +140,7 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     out.to = "/board"
     await client.set(outcome: out, gone: true)
     c.perform(try action(c, "delete"))
-    try await Task.sleep(for: .milliseconds(100))
+    try await until { c.session.gone != nil && !opened().isEmpty }
     #expect(c.session.gone?.code == "not_found")
     #expect(opened().first?.0 == "/board")
     #expect(opened().first?.1 == true)
@@ -209,7 +209,7 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(lens.bulkDropZones(for: "A").map(\.target) == ["todo", "done"])
     #expect(lens.bulkDropZones(for: "A").map(\.subjects) == [["A", "B"], ["A"]])
     #expect(lens.bulkDrop("A", on: "done"))
-    try await Task.sleep(for: .milliseconds(50))
+    try await until { await client.submits.first != nil }
     let s = await client.submits.first
     #expect(s?.target == "done")
     #expect(s?.subjects == ["A"])
@@ -236,4 +236,13 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     p.actions?.append(Action(id: "close", kind: "dismiss", label: "Close", scope: Scope(level: "markup", target: .string("find"))))
     let (d, _) = try await context(StubClient(p))
     #expect(!d.repeatsTitle(form))
+}
+
+/// Waits until condition holds, for at most about five seconds, instead of a fixed sleep a busy runner may outlast.
+@MainActor private func until(_ condition: () async -> Bool) async throws {
+    for _ in 0..<2500 {
+        if await condition() { return }
+        try await Task.sleep(for: .milliseconds(2))
+    }
+    Issue.record("condition not met")
 }

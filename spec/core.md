@@ -1432,7 +1432,8 @@ The shell is what a client loads first. `nav` entries are in display order;
 `group` is a heading. The shell MAY carry `regions`, the regions of
 screens whose page declares none (10.2). A `nav` entry MAY carry
 `prefetch`, `intent` or `visible`, to let the client fetch its `path` early
-(10.3), and a `key` (10.4).
+(10.3), and a `key` (10.4). The shell MAY carry `search`, the path of a
+page that finds items by text (10.5).
 
 **Language and time zone.** The shell MAY carry `lang` and `timeZone`:
 
@@ -1838,6 +1839,55 @@ the form's first text input when the user presses `/` outside a text input.
 
 Single-character shortcuts get in the way of speech input and of some
 assistive technology. A client SHOULD let the user turn them off.
+
+### 10.5 Search
+
+```json
+{"halyard": "2.1", "title": "Tickets", "search": "/search", "nav": []}
+```
+
+The shell's `search` is the path of a **search page**: an ordinary page
+that lists the items whose title, id or other text matches a query. A
+client that offers a quick way to go somewhere, such as a command palette,
+uses it to find items as well as shell entries.
+
+**Query.** The client removes ASCII white space (U+0009, U+000A, U+000C,
+U+000D and U+0020) from both ends of the user's text.
+When the trimmed text is empty, it fetches nothing. Otherwise it builds the
+path as a relation input builds its source path (6.5.2): the trimmed text
+becomes the query value `q`. The client ignores `search` when it is absent,
+breaks the path rules of 10.1 or contains `#`, and fetches nothing when the
+built path is longer than 2048 bytes. A server MUST NOT use a `search` that
+already has the query key `q`.
+
+The client fetches as the user types. It waits until the user has paused
+for at least 200 ms, and fetches only the latest text. When the text
+changes, it cancels a fetch that has not answered and ignores its answer.
+A failed fetch shows no results and does not block the rest of the
+palette.
+
+**Results.** Each block of the search page, in block order, gives at most
+one result: the block's first block action (6.2) of kind `open` whose
+filled `to` (6.6) follows the path rules of 10.1. A block without one gives
+no result.
+
+| Result | Value |
+|---|---|
+| path | The filled `to`. |
+| label | The block label, default the id. |
+| detail | For a block of type `halyard.entry@1`: its `text` prop, when not empty. Otherwise none. |
+
+The client shows at most the first 20 results, as one group after the
+shell entries and actions that match. Label and detail are plain text. The
+client opens a result as a drill (10.1): it pushes the path onto the
+current stack. The action's `intent`, `region` and `prefetch` do not apply.
+
+**Server rules.** A server MUST build the search page for the user and
+list only items the user may see, as for a relation source (6.5.2). A
+server SHOULD put at most 20 blocks on the page and MAY limit how often a
+user searches. A page request does not change data (11), so a fetch per
+pause is safe to repeat. The text is user input: a server checks it like
+any other value, and SHOULD NOT write it to logs.
 
 ## 11. HTTP binding
 
