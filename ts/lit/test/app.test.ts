@@ -768,7 +768,7 @@ describe("<halyard-app>", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     r.place(
       "x.grid@1",
-      (p) => (p["bad"] ? { value: p, problems: [], ok: false as const } : { value: p, problems: [], ok: true as const }),
+      (p: unknown) => ((p as { bad?: boolean }).bad ? { value: p, problems: [], ok: false as const } : { value: p, problems: [], ok: true as const }),
       () => {
         throw new Error("server text");
       },
