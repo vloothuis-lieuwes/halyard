@@ -84,12 +84,17 @@ public final class PageSession {
     public private(set) var isStatic = false
     /// The last stream or reload error, cleared when the stream opens.
     public private(set) var streamError: (any Error)?
+    /// The stream failed with an error and has not opened since. A normal
+    /// end that reconnects, a static page and a gone page leave it false.
+    public private(set) var connectionLost = false
 
     private var sent: [(key: Int, submit: Submit)] = []
     private var nextKey = 0
     @ObservationIgnored private var listeners: [Int: (PageSession) -> Void] = [:]
     @ObservationIgnored private var queue: Task<Void, Never>?
     @ObservationIgnored private var watching: Task<Void, Never>?
+    /// The backoff wait of the current watch, which `retry` cuts short.
+    @ObservationIgnored private var waiting: Task<Void, Never>?
     private let client: any SessionClient
     private let options: OptimisticOptions
     private let backoff: @Sendable (Int) -> Duration
@@ -268,6 +273,7 @@ public final class PageSession {
         focus = nil
         held = nil
         stale = false
+        connectionLost = false
         submits.invalidate()
         watching?.cancel()
         stream = .idle
@@ -285,6 +291,7 @@ public final class PageSession {
     /// a second watch stops the first.
     public func watch() async {
         watching?.cancel()
+        waiting = nil
         let task = Task { await follow() }
         watching = task
         await withTaskCancellationHandler {
@@ -294,6 +301,7 @@ public final class PageSession {
         }
         if watching == task {
             watching = nil
+            connectionLost = false
             setStream(.idle)
         }
     }
@@ -304,6 +312,7 @@ public final class PageSession {
             guard let self, !Task.isCancelled else { return }
             attempt = 0
             streamError = nil
+            connectionLost = false
             setStream(.live)
         }
         isStatic = false
@@ -320,9 +329,11 @@ public final class PageSession {
                     })
                 if end == .static {
                     streamError = nil
+                    connectionLost = false
                     isStatic = true
                     break
                 }
+                connectionLost = false
             } catch {
                 if Task.isCancelled { break }
                 if let e = error as? ProblemError, StreamAnswer(status: e.status) == .gone {
@@ -330,12 +341,27 @@ public final class PageSession {
                     break
                 }
                 streamError = error
+                connectionLost = true
             }
             if Task.isCancelled || gone != nil { break }
             setStream(.reconnecting)
-            try? await Task.sleep(for: backoff(attempt))
+            let wait = Task { [backoff, attempt] in _ = try? await Task.sleep(for: backoff(attempt)) }
+            waiting = wait
+            await withTaskCancellationHandler { await wait.value } onCancel: { wait.cancel() }
+            if waiting == wait { waiting = nil }
             attempt += 1
         }
+    }
+
+    /// Reconnects at once when the stream waits to reconnect, and returns
+    /// true. It keeps the backoff growing, so taps cannot flood the server.
+    /// Returns false when no reconnect waits.
+    @discardableResult
+    public func retry() -> Bool {
+        guard let wait = waiting else { return false }
+        waiting = nil
+        wait.cancel()
+        return true
     }
 
     /// Stops `watch`.

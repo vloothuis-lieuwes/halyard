@@ -81,6 +81,13 @@ export class PageSession {
   isStatic = false;
   /** The last stream or fetch error, cleared when the stream opens. */
   streamError: unknown = null;
+  /**
+   * The stream failed with an error and has not opened since. A normal end
+   * that reconnects, a static page and a gone page leave it false.
+   */
+  connectionLost = false;
+  /** Cuts short the backoff wait of the current watch; see {@link PageSession.retry}. */
+  private waking: AbortController | null = null;
   private entries: QueuedSubmit[] = [];
   private readonly problemsBy = new Map<string, Problem[]>();
   private readonly warningsBy = new Map<string, Problem[]>();
@@ -278,6 +285,7 @@ export class PageSession {
   private setGone(p: Problem): void {
     this.gone = p;
     this.focus = null;
+    this.connectionLost = false;
     this.watching?.abort();
     this.stream = "idle";
     this.queue.dropPath(this.path, "gone");
@@ -301,6 +309,7 @@ export class PageSession {
   async watch(signal?: AbortSignal): Promise<void> {
     if (!this.client.stream) throw new Error("halyard session: client cannot stream");
     this.watching?.abort();
+    this.waking = null;
     const ctl = new AbortController();
     this.watching = ctl;
     const sig = signal ? AbortSignal.any([signal, ctl.signal]) : ctl.signal;
@@ -308,6 +317,7 @@ export class PageSession {
     const opened = (): void => {
       attempt = 0;
       this.streamError = null;
+      this.connectionLost = false;
       this.setStream("live");
     };
     this.isStatic = false;
@@ -319,9 +329,11 @@ export class PageSession {
           const end = await this.client.stream(this.path, p.position, (f) => (opened(), this.apply(f)), sig, opened);
           if (end === "static") {
             this.streamError = null;
+            this.connectionLost = false;
             this.isStatic = true;
             break;
           }
+          this.connectionLost = false;
         } catch (e) {
           if (sig.aborted) break;
           if (e instanceof ProblemError && streamStatus(e.status) === "gone") {
@@ -329,17 +341,35 @@ export class PageSession {
             break;
           }
           this.streamError = e;
+          this.connectionLost = true;
         }
         if (sig.aborted || this.gone) break;
         this.setStream("reconnecting");
-        await sleep(this.backoff(attempt++), sig);
+        const wake = new AbortController();
+        this.waking = wake;
+        await sleep(this.backoff(attempt++), AbortSignal.any([sig, wake.signal]));
+        if (this.waking === wake) this.waking = null;
       }
     } finally {
       if (this.watching === ctl) {
         this.watching = null;
+        this.connectionLost = false;
         this.setStream("idle");
       }
     }
+  }
+
+  /**
+   * Reconnects at once when the stream waits to reconnect, and returns
+   * true. The backoff keeps growing, so taps cannot flood the server.
+   * Returns false when no reconnect waits.
+   */
+  retry(): boolean {
+    const wake = this.waking;
+    if (!wake) return false;
+    this.waking = null;
+    wake.abort();
+    return true;
   }
 
   /**

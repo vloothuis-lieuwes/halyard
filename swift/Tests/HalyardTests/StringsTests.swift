@@ -48,7 +48,7 @@ import Testing
 
     @Test func everyMessageHasDutch() {
         let en = UIStrings.en, nl = UIStrings(lang: "nl", timeZone: nil)
-        for m in Msg.allCases where m != .live && m != .links {
+        for m in Msg.allCases where m != .links {
             #expect(nl(m) != en(m), "\(m)")
         }
     }

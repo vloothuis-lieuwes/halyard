@@ -394,3 +394,41 @@ func autosavePage(_ position: String = "p1", status: String = "s1") -> Page {
     await client.answer(0, .success(Outcome(outcome: "stored", frame: Frame(position: "p2", page: autosavePage("p2")))))
     _ = try await title.value
 }
+
+@MainActor @Test func aFailedStreamMarksTheConnectionLostUntilItOpens() async throws {
+    let client = FakeClient([board()])
+    await client.set(streams: [{ _, _ in throw Offline() }])
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .seconds(3600) })
+    let watch = Task { await s.watch() }
+    try await until { s.connectionLost && s.stream == .reconnecting }
+    #expect(s.retry())
+    // The reconnect opens the stream without waiting an hour.
+    try await until { s.stream == .live }
+    #expect(!s.connectionLost)
+    #expect(!s.retry())
+    watch.cancel()
+    await watch.value
+}
+
+@MainActor @Test func aNormalEndIsNotALostConnection() async throws {
+    let client = FakeClient([board()])
+    await client.set(streams: [{ open, _ in await open(); return .closed }])
+    let s = PageSession(client: client, path: "/board", backoff: { _ in .seconds(3600) })
+    let watch = Task { await s.watch() }
+    try await until { s.stream == .reconnecting }
+    #expect(!s.connectionLost)
+    #expect(s.retry())
+    try await until { s.stream == .live }
+    watch.cancel()
+    await watch.value
+    #expect(!s.connectionLost)
+}
+
+@MainActor @Test func aSubmitErrorIsNotALostConnection() async throws {
+    let s = PageSession(client: ReloadFails(), path: "/board")
+    try await s.load()
+    let add = Action(id: "add", kind: "submit", label: "Add", scope: Scope(level: "page"))
+    _ = try await s.submit(add)
+    #expect(s.streamError is Offline)
+    #expect(!s.connectionLost)
+}

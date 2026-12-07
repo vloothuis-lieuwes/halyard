@@ -64,19 +64,6 @@ public struct PageView: View {
         }
     }
 
-    @ViewBuilder private var staleBar: some View {
-        let session = context.session
-        if session.stale, session.held != nil {
-            HStack {
-                Label(s(.notUpToDate), systemImage: "exclamationmark.triangle")
-                Spacer()
-                Button(s(.tryAgain)) { Task { _ = try? await session.load() } }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
-        }
-    }
 
     public var body: some View {
         @Bindable var context = context
@@ -86,7 +73,7 @@ public struct PageView: View {
         // A review capture outside any tagged view names the page.
         .modifier(ReviewTag(id: nil, page: context))
         #endif
-        .safeAreaInset(edge: .top, spacing: 0) { staleBar }
+        .safeAreaInset(edge: .top, spacing: 0) { if context.region == nil { ConnectionNotice() } }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
         }
@@ -199,7 +186,7 @@ struct PageToolbar: ToolbarContent {
         let session = context.session
         let actions = context.toolbarActions
         ToolbarItemGroup(placement: .primaryAction) {
-            StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
+            if !session.pending.isEmpty { ProgressView().accessibilityLabel(s(.sending)) }
             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
                 if let menu = g.menu {
                     Menu {
@@ -497,26 +484,40 @@ struct Notices: View {
     }
 }
 
-/// Shows whether the page is live.
-struct StreamBadge: View {
+/// Says that the screen's page may be out of date: its held page could not
+/// be fetched, or its stream failed and has not opened for a few seconds.
+/// A live page shows nothing. Try again reconnects at once.
+struct ConnectionNotice: View {
     @Environment(\.halyardStrings) private var s
-    let state: StreamState
-    let pending: Bool
+    @Environment(PageContext.self) private var context
+    @State private var lostLong = false
+
+    /// How long a failed stream may stay closed before the notice shows.
+    static let grace: Duration = .seconds(3)
 
     var body: some View {
-        if pending {
-            ProgressView().accessibilityLabel(s(.sending))
-        } else {
-            switch state {
-            case .live:
-                Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
-                    .accessibilityLabel(s(.live))
-            case .connecting, .reconnecting:
-                Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
-                    .accessibilityLabel(s(.connecting))
-            case .idle:
-                EmptyView()
+        let session = context.session
+        let lost = session.connectionLost && session.page != nil && session.gone == nil
+        Group {
+            if (session.stale && session.held != nil) || (lost && lostLong) {
+                HStack {
+                    Label(s(.notUpToDate), systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button(s(.tryAgain)) {
+                        if !session.retry() { Task { _ = try? await session.load() } }
+                    }
+                }
+                .font(.subheadline)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
+        }
+        .task(id: lost) {
+            lostLong = false
+            guard lost else { return }
+            try? await Task.sleep(for: Self.grace)
+            if !Task.isCancelled { lostLong = true }
         }
     }
 }

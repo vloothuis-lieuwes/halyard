@@ -7,7 +7,7 @@ public enum Msg: String, CaseIterable, Sendable {
     case settings, cannotReach, tryAgain, notSaved, discardChanges, discard, keepEditing, needsHTTPS
     case choose, none, clear, add, choicesFailed, remove, chooseFile, photo, uploadFailed, preview
     case close, notAvailable, cannotLoad, tryingAgain, notUpToDate, selectionChanged, error
-    case openLink, open, cancel, done, select, sending, live, connecting, actions
+    case openLink, open, cancel, done, select, sending, actions
     case pageGone, cannotShow, links, yes, no, unsupported, loading
     case noLongerApplies, waitForUpload, fillRequired, searchTooLong, actionNotAvailable
     case earlierRefused, earlierFailed, noAnswer, notSent
@@ -98,7 +98,7 @@ private let tables: [String: [Msg: String]] = [
         .notAvailable: "Not available", .cannotLoad: "Cannot load the page", .tryingAgain: "Trying again.",
         .notUpToDate: "Not up to date", .selectionChanged: "The selection changed. Run the action on these items?",
         .error: "Error", .openLink: "Open this link?", .open: "Open", .cancel: "Cancel", .done: "Done",
-        .select: "Select", .sending: "Sending", .live: "Live", .connecting: "Connecting", .actions: "Actions",
+        .select: "Select", .sending: "Sending", .actions: "Actions",
         .pageGone: "This page is no longer available.", .cannotShow: "This page cannot be shown",
         .links: "Links", .yes: "Yes", .no: "No", .unsupported: "Unsupported", .loading: "Loading",
         .noLongerApplies: "This action no longer applies to the selection.",
@@ -121,7 +121,7 @@ private let tables: [String: [Msg: String]] = [
         .tryingAgain: "Opnieuw proberen.", .notUpToDate: "Niet actueel",
         .selectionChanged: "De selectie is veranderd. Actie uitvoeren op deze items?",
         .error: "Fout", .openLink: "Deze link openen?", .open: "Openen", .cancel: "Annuleren", .done: "Klaar",
-        .select: "Kies", .sending: "Versturen", .live: "Live", .connecting: "Verbinden", .actions: "Paginaacties",
+        .select: "Kies", .sending: "Versturen", .actions: "Paginaacties",
         .pageGone: "Geen pagina gevonden.", .cannotShow: "Deze pagina kan niet worden getoond",
         .links: "Links", .yes: "Ja", .no: "Nee", .unsupported: "Niet ondersteund", .loading: "Laden…",
         .noLongerApplies: "Deze actie geldt niet meer voor de selectie.",

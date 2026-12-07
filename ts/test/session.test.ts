@@ -450,6 +450,36 @@ describe("PageSession", () => {
     expect(states).toEqual(["connecting", "live", "reconnecting", "live", "idle"]);
   });
 
+  it("marks a failed stream as a lost connection until it opens, and retry reconnects at once", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [async () => Promise.reject(new Error("network"))];
+    const s = open(c, { backoff: () => 3_600_000 });
+    const watching = s.watch();
+    await until(() => s.connectionLost && s.stream === "reconnecting");
+    expect(s.retry()).toBe(true);
+    await until(() => s.stream === "live");
+    expect(s.connectionLost).toBe(false);
+    expect(s.retry()).toBe(false);
+    s.close();
+    await watching;
+  });
+
+  it("does not count a normal end as a lost connection", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    c.streams = [async (_f, _sig, onOpen) => onOpen?.()];
+    const s = open(c, { backoff: () => 3_600_000 });
+    const watching = s.watch();
+    await until(() => s.stream === "reconnecting");
+    expect(s.connectionLost).toBe(false);
+    expect(s.retry()).toBe(true);
+    await until(() => s.stream === "live");
+    s.close();
+    await watching;
+    expect(s.connectionLost).toBe(false);
+  });
+
   it("covers frames that arrive while a fetch waits, and applies frames that arrive while it runs", async () => {
     const c = new FakeClient();
     c.pages = [board(), { ...board(), position: "p5" }];

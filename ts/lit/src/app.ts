@@ -39,7 +39,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type Vocabulary } from "./renderers.js";
-import { actionButtons, actionMenu, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
+import { actionButtons, actionMenu, connectionNotice, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
   entry: Entry;
@@ -1325,7 +1325,8 @@ export class HalyardAppElement extends LitElement {
       <h1 class="hy-title">${t(page?.title ?? "")}</h1>
       ${streamBadge(s.ctx)}
       ${s.ctx.session.gone ? nothing : this.pageActions(s.ctx)}
-    </header>`;
+    </header>
+    ${connectionNotice(s.ctx)}`;
   }
 
   private screen(s: ScreenState, task: boolean): TemplateResult | ReturnType<typeof keyed> {
