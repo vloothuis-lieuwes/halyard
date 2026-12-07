@@ -82,6 +82,10 @@ public struct PageView: View {
         @Bindable var context = context
         let session = context.session
         content
+        #if DEBUG
+        // A review capture outside any tagged view names the page.
+        .modifier(ReviewTag(id: nil, page: context))
+        #endif
         .safeAreaInset(edge: .top, spacing: 0) { staleBar }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
@@ -403,6 +407,7 @@ struct MarkupHeader: View {
             if !actions.isEmpty { ActionMenu(actions: actions, subject: markup.id) }
         }
         .modifier(Decorated(markup: markup))
+        .reviewTarget(markup.id)
     }
 }
 

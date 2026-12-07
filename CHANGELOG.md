@@ -3,6 +3,13 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Review capture, a debugging aid (`spec/review-capture.md`). With
+  `HALYARD_REVIEW_DIR` set, a reviewer points at a block and saves a
+  record (`halyard.review@1`: the block, its ancestors, page, client,
+  note) with a window image (Swift debug builds: Cmd+Opt+I, iOS also
+  shake) or the screen text (TUI: `ctrl+o`). Swift lenses tag their own
+  block views with `reviewTarget(_:)`; TUI lenses may implement
+  `LensLines`.
 - A `relation` input may carry `create`, `{"label", "to"}` entries (core
   6.5.2). A client that follows 10.1 shows one control per entry with the
   choices and opens `to`, with the search text as `q`, as a task. A stored

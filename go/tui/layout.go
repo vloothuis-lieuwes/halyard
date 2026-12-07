@@ -277,6 +277,9 @@ func (m *model) footer() string {
 		}
 		hints += T(" · tab pane · ? help · q quit")
 	}
+	if m.note != nil {
+		return lipgloss.NewStyle().MaxWidth(m.width).Render(m.note.in.View() + Styles.Dim.Render("  "+T("enter save · esc cancel")))
+	}
 	return lipgloss.NewStyle().MaxWidth(m.width).Render(state + status + Styles.Dim.Render("  "+hints))
 }
 

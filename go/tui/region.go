@@ -461,5 +461,12 @@ func (m *model) lensView(pv *pageView, width, height int) string {
 	if len(lines) > height {
 		lines = lines[:height]
 	}
+	if ll, ok := pv.lens.(LensLines); ok && m.mark != nil && m.mark.pv == pv {
+		var first, count int
+		var has bool
+		if m.guard(pv, func() { first, count, has = ll.SelectedLines() }) && has {
+			m.markLine(lines, first, count, width)
+		}
+	}
 	return strings.Join(lines, "\n")
 }

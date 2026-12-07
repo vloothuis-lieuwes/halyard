@@ -130,6 +130,16 @@ HalyardApp(server: url, renderers: renderers)
   as pages, `http(s)` links open after the user confirms, images are not
   loaded.
 
+- Review capture (`spec/review-capture.md`), in debug builds with
+  `HALYARD_REVIEW_DIR` set: Cmd+Opt+I (iOS also shake or a three-finger
+  long press) starts inspect mode, a click or tap picks the tagged view
+  under it, and a note alert saves a record. `reviewTarget(_:)` tags a
+  view with a block or markup id; each tag puts a probe view behind it
+  that registers with its window, so picks also work inside `List` cells.
+  The pick is the smallest tagged visible rect at the point. Windows are
+  drawn with `cacheDisplay` (macOS) or `drawHierarchy` (iOS), so no screen
+  recording permission is needed.
+
 The example app in `swift/Example` uses the Go demo server
 `go/cmd/halyard-demo`, which serves the `tasks` vocabulary.
 
@@ -171,6 +181,7 @@ Other inputs and outputs, with what they do not cover:
 | Path | Notes |
 |---|---|
 | `allowInsecure` | Lets the client use plain `http` to any host. For development only; with it, the token and pages cross the network in clear text. |
+| `HALYARD_REVIEW_DIR` | Debug builds only; release builds hold no capture code. Captures may hold personal data from the page; they are written only to that folder (0700, files 0600, a `.gitignore` of `*`), never sent anywhere, and hold no token. Folder names come from the time, never from server text. |
 | `HALYARD_URL` (example app) | Read from the environment at launch. The example allows plain `http` only to local addresses (ATS `NSAllowsLocalNetworking`). |
 | Demo server (`go/cmd/halyard-demo`) | No authentication. Listens on `127.0.0.1:7730` unless `-addr` says otherwise. Refuses a foreign `Host` (DNS rebinding), a foreign `Origin`, and submits that are not JSON, so a web page cannot read or change it; tested. Its task list is in memory and grows with every add; restart it to reset. Never expose it on a network. |
 | Generated code | Written by `halyard gen -swift` from a manifest the developer chooses. |

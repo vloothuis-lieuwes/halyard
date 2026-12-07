@@ -183,13 +183,26 @@ type model struct {
 
 	status  string
 	isError bool
+
+	// reviewDir is the folder of review captures, or "" when they are off
+	// (review.go). note is a capture waiting for its note; mark is set
+	// while the screen is drawn for a capture. dark is the terminal's
+	// background, once known.
+	reviewDir string
+	note      *reviewNote
+	mark      *reviewMark
+	dark      *bool
 }
 
 func (m *model) Init() tea.Cmd {
-	return func() tea.Msg {
+	shell := func() tea.Msg {
 		s, err := m.c.Shell(m.ctx)
 		return shellMsg{s, err}
 	}
+	if m.reviewDir != "" {
+		return tea.Batch(shell, tea.RequestBackgroundColor)
+	}
+	return shell
 }
 
 func (m *model) top() *pageView {
@@ -482,9 +495,24 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case openFormMsg:
 		m.form = msg.form
 		return m, m.form.focusCmd()
+	case reviewSavedMsg:
+		m.reviewSaved(msg)
+		return m, nil
+	case tea.BackgroundColorMsg:
+		dark := msg.IsDark()
+		m.dark = &dark
+		return m, nil
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		// The review note takes every key while it is open; the capture
+		// key works over menus and forms.
+		if m.note != nil {
+			return m, m.reviewUpdate(msg)
+		}
+		if m.reviewDir != "" && msg.String() == reviewKey {
+			return m, m.startReview()
 		}
 		// A menu may ask about the open form, so it comes first.
 		if m.menu != nil {
@@ -1190,6 +1218,9 @@ func (m *model) renderNav() string {
 			label = "  " + Styles.Nav.Render(label)
 		}
 		lines = append(lines, label)
+		if m.mark != nil && m.mark.pv == nil && m.focus == focusNav && i == m.navSel {
+			m.markLine(lines, len(lines)-1, 1, 28)
+		}
 	}
 	return lipgloss.NewStyle().MaxWidth(28).Render(strings.Join(lines, "\n"))
 }
@@ -1259,7 +1290,11 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 // the line after the selection, or -1 when the selection is not drawn.
 func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, selEnd int) {
 	selEnd = -1
+	selStart := -1
 	for i := top; i < len(pv.rows) && len(lines) < height; i++ {
+		if i == pv.sel {
+			selStart = len(lines)
+		}
 		lines = append(lines, m.rowLines(pv, i, width, height)...)
 		if i == pv.sel {
 			selEnd = len(lines)
@@ -1267,6 +1302,11 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 	}
 	if len(lines) > height {
 		lines = lines[:height]
+	}
+	if m.mark != nil && m.mark.pv == pv && selStart >= 0 && pv.rows[pv.sel].selectable() {
+		// The lines are cached: mark a copy.
+		lines = slices.Clone(lines)
+		m.markLine(lines, selStart, selEnd-selStart, width)
 	}
 	return lines, selEnd
 }

@@ -139,6 +139,16 @@ it while the page has the same lens.
   hours in it.
 - A panic in a lens is recovered and the page falls back to the list.
 
+### 4.1.1 Review capture
+
+With `HALYARD_REVIEW_DIR` set, `ctrl+o` saves the screen and the
+selection of the focused pane to a new folder there, after a note typed
+in the status line (`spec/review-capture.md`). The screen is the one at
+the key press. To find the selection on it, the app draws that one frame
+with a zero-width APC escape before the selection's first line, then
+removes it. A lens reports its selection's lines with the optional
+`LensLines`. Without the variable the key does nothing.
+
 ### 4.2 Key hints, menus and addresses
 
 - Action `key` hints are written for the web (`KeyboardEvent.key`). The

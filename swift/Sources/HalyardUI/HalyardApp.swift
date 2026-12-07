@@ -175,6 +175,9 @@ private struct HalyardRoot: View {
             }
             .navigationSplitViewStyle(.balanced)
             .background { NavKeyShortcuts(shell: shell, navigator: navigator) }
+            #if DEBUG
+            .background { ReviewShortcut() }
+            #endif
             .environment(\.halyardMoves, moves)
             .environment(\.halyardStrings, s)
             .environment(\.locale, s.locale)

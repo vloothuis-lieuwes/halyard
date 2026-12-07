@@ -55,7 +55,7 @@ struct BlockContent: View {
             log.debug("unsupported block type \(block.type, privacy: .public)")
             view = AnyView(Unsupported(label: block.name, type: block.type))
         }
-        return r.decorate(view, .block, block.type, block.decor)
+        return AnyView(r.decorate(view, .block, block.type, block.decor).reviewTarget(block.id))
     }
 }
 
