@@ -82,25 +82,74 @@ defmodule Halyard.Regions do
   @doc """
   Applies the user's activation of an action of kind `open` (spec
   10.2.3). `regions` are the current screen's entries; `from` is the
-  region id of the page the action is on, or nil for the screen. Returns
-  `{:ok, stacks}` with the stacks of every region in `regions`, or
-  `:screen` when the client opens `to` as a screen by intent instead
-  (spec 10.1). A bad `to` leaves the stacks unchanged.
+  region id of the page the action is on, or nil for the screen; `depth`
+  is that page's index in `from`'s region stack, -1 for the region's own
+  path, nil for the top. Returns `{:ok, stacks}` with the stacks of every
+  region in `regions`, or `:screen` when the client opens `to` as a screen
+  by intent instead (spec 10.1). From a page in the region, a `to` with the
+  same part before `?` as that page replaces it in place and keeps the
+  pages above it; another `to` drops the pages above it and is pushed. A
+  bad `to` leaves the stacks unchanged.
   """
-  @spec open([Region.t()], map(), String.t() | nil, Action.t() | nil) :: {:ok, map()} | :screen
-  def open(regions, stacks, from, action) do
+  @spec open([Region.t()], map(), String.t() | nil, Action.t() | nil, integer() | nil) ::
+          {:ok, map()} | :screen
+  def open(regions, stacks, from, action, depth \\ nil) do
     with %Action{region: id, to: to} when id != "" <- action,
-         true <- Enum.any?(regions, &(&1.id == id)) do
+         %Region{} = r <- Enum.find(regions, &(&1.id == id)) do
       stacks = stacks || %{}
       out = Map.new(regions, &{&1.id, Map.get(stacks, &1.id) || []})
 
       cond do
         not Nav.valid_path?(to) -> {:ok, out}
-        from == id -> {:ok, Map.update!(out, id, &(&1 ++ [to]))}
-        true -> {:ok, Map.put(out, id, [to])}
+        from != id -> {:ok, Map.put(out, id, [to])}
+        true -> {:ok, Map.put(out, id, open_from(r, out[id], depth, to))}
       end
     else
       _ -> :screen
+    end
+  end
+
+  defp open_from(r, st, depth, to) do
+    at = min(depth || length(st) - 1, length(st) - 1)
+
+    cond do
+      not same_page?(page_at(r, st, at), to) -> Enum.take(st, at + 1) ++ [to]
+      at >= 0 -> List.replace_at(st, at, to)
+      true -> [to]
+    end
+  end
+
+  defp page_at(_r, st, at) when at >= 0, do: Enum.at(st, at)
+  defp page_at(r, _st, _at), do: r.path
+
+  @doc """
+  Reports whether paths `a` and `b` are both set and have the same part
+  before `?` (spec 6.5.1, 10.2.3).
+  """
+  @spec same_page?(String.t() | nil, String.t() | nil) :: boolean()
+  def same_page?(a, b) when is_binary(a) and is_binary(b) and a != "" and b != "",
+    do: hd(String.split(a, "?", parts: 2)) == hd(String.split(b, "?", parts: 2))
+
+  def same_page?(_, _), do: false
+
+  @doc """
+  Returns `{:ok, stacks}` after navigation to `to` from the page at `depth`
+  in region `from` (as for `open/5`), when `to` updates that page in place
+  (spec 10.2.3): it has the same part before `?` as that page. Returns
+  `:no` otherwise, or when there is no such region.
+  """
+  @spec in_place([Region.t()], map(), String.t(), String.t(), integer() | nil) ::
+          {:ok, map()} | :no
+  def in_place(regions, stacks, from, to, depth \\ nil) do
+    stacks = stacks || %{}
+    st = Map.get(stacks, from) || []
+    at = min(depth || length(st) - 1, length(st) - 1)
+
+    with %Region{} = r <- Enum.find(regions, &(&1.id == from)),
+         true <- Nav.valid_path?(to) and same_page?(page_at(r, st, at), to) do
+      open(regions, stacks, from, %Action{kind: "open", region: from, to: to}, at)
+    else
+      _ -> :no
     end
   end
 

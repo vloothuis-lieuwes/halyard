@@ -57,20 +57,57 @@ export function regionProblems(rs: readonly Region[]): string[] {
   return out;
 }
 
+/** Reports whether paths a and b have the same part before `?` (spec 6.5.1, 10.2.3). */
+export function samePage(a: string, b: string): boolean {
+  return a.split("?")[0] === b.split("?")[0];
+}
+
 /**
  * Applies the user's activation of an action of kind `open` (spec 10.2.3).
  * regions are the current screen's entries, from is the region id of the
- * page the action is on (null for the screen). Returns the new stacks of
- * every region, or null when the client opens `to` as a screen by intent
- * (10.1). A bad `to` leaves the stacks unchanged. stacks is not changed.
+ * page the action is on (null for the screen), and depth that page's index
+ * in from's region stack: -1 for the region's own path, undefined for the
+ * top. Returns the new stacks of every region, or null when the client
+ * opens `to` as a screen by intent (10.1). From a page in the region, a
+ * `to` with the same part before `?` as that page replaces it in place and
+ * keeps the pages above it; another `to` drops the pages above it and is
+ * pushed. A bad `to` leaves the stacks unchanged. stacks is not changed.
  */
-export function regionOpen(regions: readonly Region[], stacks: RegionStacks, from: string | null, a: Action): RegionStacks | null {
-  if (!a.region || !regions.some((r) => r.id === a.region)) return null;
+export function regionOpen(regions: readonly Region[], stacks: RegionStacks, from: string | null, a: Action, depth?: number): RegionStacks | null {
+  const r = a.region ? regions.find((x) => x.id === a.region) : undefined;
+  if (!r) return null;
   const out: RegionStacks = {};
-  for (const r of regions) out[r.id] = [...(stacks[r.id] ?? [])];
+  for (const x of regions) out[x.id] = [...(stacks[x.id] ?? [])];
   if (!a.to || !validPath(a.to)) return out;
-  out[a.region] = from === a.region ? [...out[a.region]!, a.to] : [a.to];
+  if (from !== r.id) {
+    out[r.id] = [a.to];
+    return out;
+  }
+  const st = out[r.id]!;
+  const at = Math.min(depth ?? st.length - 1, st.length - 1);
+  const shown = at >= 0 ? st[at] : r.path;
+  if (shown && samePage(shown, a.to)) {
+    if (at >= 0) st[at] = a.to;
+    else out[r.id] = [a.to];
+  } else {
+    out[r.id] = [...st.slice(0, at + 1), a.to];
+  }
   return out;
+}
+
+/**
+ * The stacks after navigation to `to` from the page at depth in region
+ * from (as for {@link regionOpen}), when `to` updates that page in place
+ * (spec 10.2.3): it has the same part before `?` as that page. Null
+ * otherwise, or when there is no such region. stacks is not changed.
+ */
+export function regionInPlace(regions: readonly Region[], stacks: RegionStacks, from: string, to: string, depth?: number): RegionStacks | null {
+  const r = regions.find((x) => x.id === from);
+  const st = stacks[from] ?? [];
+  const at = Math.min(depth ?? st.length - 1, st.length - 1);
+  const shown = at >= 0 ? st[at] : r?.path;
+  if (!r || !shown || !validPath(to) || !samePage(shown, to)) return null;
+  return regionOpen(regions, stacks, from, { id: "", kind: "open", label: "", scope: { level: "page" }, to, region: from }, at);
 }
 
 /**

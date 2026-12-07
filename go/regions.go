@@ -1,5 +1,7 @@
 package halyard
 
+import "strings"
+
 // MaxRegions is the most region entries a list holds (spec 10.2.1).
 const MaxRegions = 32
 
@@ -100,19 +102,33 @@ type RegionStacks map[string][]string
 
 // RegionOpen applies the user's activation of an action of kind open
 // (spec 10.2.3). regions are the current screen's entries, from is the
-// region id of the page the action is on ("" for the screen). It returns
-// the new stacks of every region in regions and true; or nil and false
-// when the client opens a.To as a screen by intent instead (10.1). A bad
-// to leaves the stacks unchanged. stacks is not changed.
+// region id of the page the action is on ("" for the screen), which is the
+// top page of its region. It returns the new stacks of every region in
+// regions and true; or nil and false when the client opens a.To as a
+// screen by intent instead (10.1). See [RegionOpenAt]. stacks is not
+// changed.
 func RegionOpen(regions []Region, stacks RegionStacks, from string, a *Action) (RegionStacks, bool) {
+	return RegionOpenAt(regions, stacks, from, len(stacks[from])-1, a)
+}
+
+// RegionOpenAt is [RegionOpen] from the page at index depth of from's
+// region stack, -1 for the region's own path. A depth past the top is the
+// top. From a page in the region, a to with the same part before "?" as
+// that page replaces it in place and keeps the pages above it; another to
+// drops the pages above it and is pushed. A bad to leaves the stacks
+// unchanged. stacks is not changed.
+func RegionOpenAt(regions []Region, stacks RegionStacks, from string, depth int, a *Action) (RegionStacks, bool) {
 	if a == nil || a.Region == "" {
 		return nil, false
 	}
-	found := false
-	for _, r := range regions {
-		found = found || r.ID == a.Region
+	var reg *Region
+	for i := range regions {
+		if regions[i].ID == a.Region {
+			reg = &regions[i]
+			break
+		}
 	}
-	if !found {
+	if reg == nil {
 		return nil, false
 	}
 	out := RegionStacks{}
@@ -122,12 +138,60 @@ func RegionOpen(regions []Region, stacks RegionStacks, from string, a *Action) (
 	if !ValidPath(a.To) {
 		return out, true
 	}
-	if from == a.Region {
-		out[a.Region] = append(out[a.Region], a.To)
-	} else {
+	if from != a.Region {
+		out[a.Region] = []string{a.To}
+		return out, true
+	}
+	st := out[a.Region]
+	at := min(depth, len(st)-1)
+	switch {
+	case !SamePage(regionPageAt(*reg, st, at), a.To):
+		out[a.Region] = append(st[:at+1:at+1], a.To)
+	case at >= 0:
+		st[at] = a.To
+	default:
 		out[a.Region] = []string{a.To}
 	}
 	return out, true
+}
+
+// regionPageAt returns the page at index at of region stack st of r, or
+// r.Path for -1.
+func regionPageAt(r Region, st []string, at int) string {
+	if at >= 0 {
+		return st[at]
+	}
+	return r.Path
+}
+
+// SamePage reports whether paths a and b are both set and have the same
+// part before "?" (spec 6.5.1, 10.2.3).
+func SamePage(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	pa, _, _ := strings.Cut(a, "?")
+	pb, _, _ := strings.Cut(b, "?")
+	return pa == pb
+}
+
+// RegionInPlace returns the stacks after navigation to to from the page
+// at index depth of region from's stack (as for [RegionOpenAt]), when to
+// updates that page in place (spec 10.2.3): it has the same part before
+// "?" as that page. It returns nil and false otherwise, or when there is
+// no such region. stacks is not changed.
+func RegionInPlace(regions []Region, stacks RegionStacks, from string, depth int, to string) (RegionStacks, bool) {
+	for _, r := range regions {
+		if r.ID != from {
+			continue
+		}
+		at := min(depth, len(stacks[from])-1)
+		if !ValidPath(to) || !SamePage(regionPageAt(r, stacks[from], at), to) {
+			return nil, false
+		}
+		return RegionOpenAt(regions, stacks, from, at, &Action{Kind: "open", To: to, Region: from})
+	}
+	return nil, false
 }
 
 // NavOpen applies the user's activation of shell nav entry e (spec 10.2.3,

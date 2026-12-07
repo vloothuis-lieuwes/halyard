@@ -897,11 +897,11 @@ export class HalyardAppElement extends LitElement {
   /** One region with the page it shows, and a close control when its region stack is not empty (spec 10.2.3). */
   private regionPane(r: PaneRegion, ctx: PageContext | null): TemplateResult {
     if (!ctx) {
-      return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} aria-label=${r.id} aria-busy="true"></section>`;
+      return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${r.id} aria-busy="true"></section>`;
     }
     const title = ctx.session.page?.title ?? "";
     const live = this.regionViews.get(r.id)?.ctx === ctx;
-    return html`<section class="hy-region" data-hy-region=${r.id} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!live}>
+    return html`<section class="hy-region" data-hy-region=${r.id} data-hy-region-type=${r.type} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!live}>
       ${r.depth
         ? html`<header class="hy-region-header">
             <span class="hy-region-title">${t(title)}</span>

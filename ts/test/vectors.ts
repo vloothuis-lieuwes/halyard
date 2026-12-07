@@ -85,7 +85,9 @@ export interface VectorCase {
   regions?: Region[];
   stacks?: RegionStacks;
   from?: string | null;
+  from_depth?: number;
   open?: Action;
+  to?: string;
   entry?: NavItem;
   task?: boolean;
   rule?: RegionRule | null;

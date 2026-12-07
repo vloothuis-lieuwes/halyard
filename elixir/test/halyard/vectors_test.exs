@@ -375,9 +375,22 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "region_open"} = c) do
     {:ok, a} = Action.from_map(c["open"])
 
-    case Halyard.Regions.open(regions(c["regions"]), c["stacks"], c["from"], a) do
+    case Halyard.Regions.open(regions(c["regions"]), c["stacks"], c["from"], a, c["from_depth"]) do
       {:ok, stacks} -> stacks
       :screen -> nil
+    end
+  end
+
+  defp run(%{"op" => "region_in_place"} = c) do
+    case Halyard.Regions.in_place(
+           regions(c["regions"]),
+           c["stacks"],
+           c["from"],
+           c["to"],
+           c["from_depth"]
+         ) do
+      {:ok, stacks} -> stacks
+      :no -> nil
     end
   end
 

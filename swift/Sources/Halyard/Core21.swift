@@ -32,15 +32,52 @@ public func regionsOf(_ page: Page?, _ shell: Shell?) -> [Region] {
 }
 
 /// The region stacks of every region after the user activates open action a
-/// from region from (nil: the screen) (spec 10.2.3). Nil when the client
-/// opens `to` as a screen instead. A bad `to` leaves the stacks unchanged.
-public func regionOpen(_ regions: [Region], _ stacks: RegionStacks, from: String?, _ a: Action) -> RegionStacks? {
-    guard let id = a.region, !id.isEmpty, regions.contains(where: { $0.id == id }) else { return nil }
+/// from region from (nil: the screen) (spec 10.2.3). depth is the index of
+/// the page the action is on in from's region stack, -1 for the region's
+/// own path, nil for the top. Nil when the client opens `to` as a screen
+/// instead. From a page in the region, a `to` with the same part before `?`
+/// as that page replaces it in place and keeps the pages above it; another
+/// `to` drops the pages above it and is pushed. A bad `to` leaves the
+/// stacks unchanged.
+public func regionOpen(_ regions: [Region], _ stacks: RegionStacks, from: String?, _ a: Action, depth: Int? = nil) -> RegionStacks? {
+    guard let id = a.region, !id.isEmpty, let r = regions.first(where: { $0.id == id }) else { return nil }
     var out = RegionStacks()
-    for r in regions { out[r.id] = stacks[r.id] ?? [] }
+    for x in regions { out[x.id] = stacks[x.id] ?? [] }
     guard let to = a.to, validPath(to) else { return out }
-    if from == id { out[id, default: []].append(to) } else { out[id] = [to] }
+    guard from == id else {
+        out[id] = [to]
+        return out
+    }
+    var st = out[id] ?? []
+    let at = min(depth ?? st.count - 1, st.count - 1)
+    let shown = at >= 0 ? st[at] : r.path
+    if let shown, samePage(shown, to) {
+        if at >= 0 { st[at] = to } else { st = [to] }
+    } else {
+        st = Array(st.prefix(at + 1)) + [to]
+    }
+    out[id] = st
     return out
+}
+
+/// Whether paths a and b have the same part before `?` (spec 6.5.1, 10.2.3).
+public func samePage(_ a: String, _ b: String) -> Bool {
+    a.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first
+        == b.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first
+}
+
+/// The region stacks after navigation to `to` from the page at depth in
+/// region from (as for `regionOpen`), when `to` updates that page in place
+/// (spec 10.2.3): it has the same part before `?` as that page. Nil
+/// otherwise, or when there is no such region.
+public func regionInPlace(_ regions: [Region], _ stacks: RegionStacks, from: String, to: String, depth: Int? = nil) -> RegionStacks? {
+    guard let r = regions.first(where: { $0.id == from }), validPath(to) else { return nil }
+    let st = stacks[from] ?? []
+    let at = min(depth ?? st.count - 1, st.count - 1)
+    guard let shown = at >= 0 ? st[at] : r.path, samePage(shown, to) else { return nil }
+    var a = Action(id: "", kind: "open", label: "", scope: Scope(level: "page"), to: to)
+    a.region = from
+    return regionOpen(regions, stacks, from: from, a, depth: at)
 }
 
 /// The region stacks of every region after the user activates shell nav

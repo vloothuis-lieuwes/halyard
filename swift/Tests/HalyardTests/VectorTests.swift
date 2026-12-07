@@ -174,7 +174,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         return .of(regionsOf(p, shell))
     case "region_open":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
-        return try regionOpen(c.get("regions"), stacks, from: c.input["from"]?.stringValue, c.get("open")).map { .of($0) } ?? .null
+        return try regionOpen(c.get("regions"), stacks, from: c.input["from"]?.stringValue, c.get("open"), depth: c.input["from_depth"].flatMap { if case .number(let d) = $0 { Int(d) } else { nil } }).map { .of($0) } ?? .null
+    case "region_in_place":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return try regionInPlace(c.get("regions"), stacks, from: c.text("from"), to: c.text("to"), depth: c.input["from_depth"].flatMap { if case .number(let d) = $0 { Int(d) } else { nil } }).map { .of($0) } ?? .null
     case "nav_open":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
         return try navOpen(c.get("regions"), stacks, c.get("entry"), task: c.input["task"] == .bool(true)).map { .of($0) } ?? .null
