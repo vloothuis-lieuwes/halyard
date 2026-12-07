@@ -1448,10 +1448,7 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	}
 	// A renderer may return any amount of text: draw what fits.
 	s = clip(s, maxRowBytes)
-	parts := strings.SplitN(lipgloss.Wrap(s, w, " "), "\n", height+1)
-	if len(parts) > height {
-		parts = parts[:height]
-	}
+	parts := wrapRow(s, w, height)
 	if opens && len(parts) > 0 {
 		parts[0] += Styles.Dim.Render(" ›")
 	}
