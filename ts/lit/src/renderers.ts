@@ -22,7 +22,7 @@ import {
   type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
-import { BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
+import { appInputType, BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
 import type { TemplateResult } from "lit";
 import type { OpenMode } from "./context.js";
 import type { FileTransport } from "./files.js";
@@ -43,6 +43,11 @@ export interface InputControl {
   props: baseline.InputV1;
   /** The text to show: what the user typed, or the initial value. */
   value: string;
+  /**
+   * Keeps the input in an autosave form, as a pick does (spec 6.5.4). Call it
+   * after the input event of a pick. Typing is kept on Enter or leaving.
+   */
+  keep: () => void;
 }
 
 /**
@@ -341,8 +346,13 @@ export class Renderers {
   /** @internal Controls registered for unknown input types. */
   readonly inputs = new Map<string, InputRenderer>();
 
-  /** Registers a control for an unknown input type; built-in types keep their normal controls. */
+  /**
+   * Registers a control for an app input type (spec 6.5), such as
+   * `acme.color`. It throws for any other name, so a core type always keeps
+   * its own control.
+   */
   input(type: string, render: InputRenderer): this {
+    if (!appInputType(type)) throw new Error(`halyard: ${type} is not an app input type`);
     this.inputs.set(type, render);
     return this;
   }

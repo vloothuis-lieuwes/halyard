@@ -89,6 +89,19 @@ struct InputBlock: View {
 
     @ViewBuilder
     private func field(_ form: ID?, autosave: Bool) -> some View {
+        if let custom = context.renderers.inputs[input.props.input] {
+            custom(InputControl(
+                label: input.label, required: input.required, props: input.props, value: text,
+                keep: { context.keep(block.id) },
+                apply: { AnyView($0.onSubmit { if let form { context.enter(block.id, form: form) } }
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))) }))
+        } else {
+            builtIn(form, autosave: autosave)
+        }
+    }
+
+    @ViewBuilder
+    private func builtIn(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: input.label + (input.required ? " *" : ""))
         let prompt = Text(verbatim: input.label)
         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
@@ -198,6 +211,28 @@ struct InputBlock: View {
                 .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
         }
     }
+}
+
+/// What a control for an app input type gets (spec 6.5). The value is the
+/// input's text: set it as the user types or picks. Server text, such as
+/// the label and the value, must be shown verbatim.
+@MainActor
+public struct InputControl {
+    /// The input block's label.
+    public let label: String
+    public let required: Bool
+    /// The decoded props of the input block.
+    public let props: Baseline.InputV1
+    /// What the user typed, else the initial value.
+    public let value: Binding<String>
+    /// Keeps the input in an autosave form, as a pick does (spec 6.5.4).
+    /// Call it after a pick sets `value`.
+    public let keep: () -> Void
+    let apply: (AnyView) -> AnyView
+
+    /// Makes view the control's text field: Enter runs or keeps the form,
+    /// leaving keeps it and Escape drops the draft, as for a text input.
+    public func textField<V: View>(_ view: V) -> some View { apply(AnyView(view)) }
 }
 
 /// A text control of an input: it tracks focus, and in an autosave form

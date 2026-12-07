@@ -8,12 +8,14 @@ import { openModal } from "./modal.js";
 export class HyColorElement extends LitElement {
   static override properties = {
     fieldId: { attribute: false }, label: { attribute: false },
-    required: { attribute: false }, value: { attribute: false }, choosing: { state: true },
+    required: { attribute: false }, value: { attribute: false }, keep: { attribute: false }, choosing: { state: true },
   };
   fieldId = "";
   label = "";
   required = false;
   value = "";
+  /** Keeps the input after a pick, in an autosave form (spec 6.5.4). */
+  keep: () => void = () => {};
   private choosing = false;
   private readonly text = createRef<HTMLInputElement>();
   private readonly picker = createRef<HTMLInputElement>();
@@ -55,6 +57,7 @@ export class HyColorElement extends LitElement {
               this.value = selected;
               text.value = selected;
               text.dispatchEvent(new Event("input", { bubbles: true }));
+              this.keep();
             }
           }}>${msg("useColor")}</button>
         </div>
@@ -65,6 +68,6 @@ export class HyColorElement extends LitElement {
 
 if (!customElements.get("hy-color")) customElements.define("hy-color", HyColorElement);
 
-/** Register explicitly for an application-specific input type with Renderers.input. */
+/** A control for an app input type whose value is `#rrggbb`; register it with Renderers.input. */
 export const colorInput: InputRenderer = (c) => html`
-  <hy-color .fieldId=${c.id} .label=${c.label} .required=${c.props.required} .value=${c.value}></hy-color>`;
+  <hy-color .fieldId=${c.id} .label=${c.label} .required=${c.props.required} .value=${c.value} .keep=${c.keep}></hy-color>`;

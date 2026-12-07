@@ -17,6 +17,17 @@ export function queryIntent(a: Action, from: string, path: string): string | und
   return base(path) === base(from) ? "replace" : a.intent;
 }
 
+const APP_INPUT = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+
+/**
+ * Whether type is an app input type (spec 6.5): `vocab.name`, where the
+ * vocabulary is not `halyard`. A client draws one with an app control, or
+ * else as `text`.
+ */
+export function appInputType(type: string): boolean {
+  return APP_INPUT.test(type) && !type.startsWith("halyard.");
+}
+
 /** The result of {@link Resolver.query}. */
 export type QueryResult =
   | { ok: true; path: string }

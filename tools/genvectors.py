@@ -1339,6 +1339,7 @@ def query_vectors():
     q("req", "/r", [T("q", required=True)])
     q("reqbool", "/rb", [T("on", "boolean", required=True)])
     q("unk", "/u", [T("c", "color")])
+    q("app", "/a", [T("c", "acme.color")])
     q("prefilled", "/p", [T("q", value="x"), T("tags", "multichoice", values=["a", "b"]), T("on", "boolean", value="true")])
     q("odd", "/o", [T("a b")])
     q("long", "/s", [T("q")])
@@ -1398,6 +1399,7 @@ def query_vectors():
         c("a user string for multichoice is refused", "search", {"status": "open"}, None),
         c("a user string for boolean is refused", "search", {"mine": "true"}, None),
         c("an unknown type is text", "unk", {"c": "red"}, "/u?c=red"),
+        c("an app type is text", "app", {"c": "#3366cc"}, "/a?c=%233366cc"),
         c("initial values are used", "prefilled", {}, "/p?q=x&tags=a&tags=b&on=true"),
         c("user values replace initial values", "prefilled", {"q": "y", "tags": [], "on": False}, "/p?q=y"),
         c("null clears an initial value", "prefilled", {"q": None}, "/p?tags=a&tags=b&on=true"),

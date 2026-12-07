@@ -53,7 +53,7 @@ func (m *model) syncFields(pv *pageView) {
 			pv.fields[b.ID] = fd
 			continue
 		}
-		pv.fields[b.ID] = newField(in, m.width)
+		pv.fields[b.ID] = newField(in, m.width).setApp(m.r)
 	}
 }
 

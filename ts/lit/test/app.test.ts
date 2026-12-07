@@ -219,17 +219,8 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-refused")).toBeNull();
   });
 
-  it("keeps core text inputs when a custom text renderer is registered", async () => {
-    app.renderers.input("text", colorInput);
-    setInputs(server.pages["/new"]!, [{ label: "Name", props: { name: "name", value: "hello" } }]);
-    const form = await openNew(app);
-    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
-    expect(text.value).toBe("hello");
-    expect(form.querySelector('input[type="color"]')).toBeNull();
-    type(text, "ordinary text");
-    formButton(form, "Name").click();
-    await settle(app);
-    expect(server.submits[0]!.values).toEqual({ name: "ordinary text" });
+  it.each(["text", "date", "color", "halyard.color", "a.b.c", "Acme.color"])("refuses %s as an app input type", (type) => {
+    expect(() => app.renderers.input(type, colorInput)).toThrow();
   });
   it("marks a longtext textarea with its format", async () => {
     setInputs(server.pages["/new"]!, [

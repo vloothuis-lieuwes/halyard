@@ -94,6 +94,9 @@ func (fd *field) typedKey() string {
 // user entered. Its save state, problem and pending changes stay.
 func (fd *field) rebase(in input, width int) {
 	nf := newField(in, width)
+	if nf.appType == fd.appType {
+		nf.use(fd.app)
+	}
 	nf.err, nf.save, nf.pending, nf.sentVal, nf.sent = fd.err, fd.save, fd.pending, fd.sentVal, fd.sent
 	nf.cur = min(fd.cur, max(0, len(in.Choices)-1))
 	if fd.text.Focused() {
