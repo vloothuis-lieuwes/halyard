@@ -255,12 +255,20 @@ func (m *model) footer() string {
 	focused := m.focusedPV()
 	var hints string
 	switch {
+	case m.textSel != nil:
+		hints = m.selectHint()
 	case focused != nil && len(focused.marked) > 0:
 		hints = fmt.Sprintf(T("%d selected · space mark · a bulk actions · esc clear"), len(focused.marked))
 	case m.focus == focusNav:
 		hints = T("enter open · tab page · ? help · q quit")
 	default:
-		hints = T("enter open · a actions · e edit · p page")
+		// Enter says what it does on the selection (stops.go).
+		if focused != nil {
+			if l := focused.enterLabel(); l != "" {
+				hints = "enter " + l + " · "
+			}
+		}
+		hints += T("a actions · e edit · p page")
 		if focused != nil && focused.hasBulk() {
 			hints += T(" · space select")
 		}

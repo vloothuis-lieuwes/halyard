@@ -63,8 +63,8 @@ func newAutosave(t *testing.T, answer func(*halyard.Submit) *halyard.Outcome) (*
 	if !strings.Contains(screen, "[ Archive ]") || strings.Contains(screen, "[ Save ]") {
 		t.Fatalf("want the Archive button and no Save button:\n%s", screen)
 	}
-	h.key("j") // the form
-	h.key("j") // Title
+	// Alpha has no action and the form header only the form's: the
+	// cursor starts on Title.
 	h.key("enter")
 	h.until("esc undo or close")
 	return h, s

@@ -21,7 +21,7 @@ func (m *model) choose(title string, cs []Choice) tea.Cmd {
 	if len(cs) == 0 {
 		return nil
 	}
-	mn := &menu{title: Line(clip(title, 256))}
+	mn := &menu{title: Line(clip(title, 256)), typeahead: true}
 	for _, c := range cs {
 		run := c.Run
 		mn.items = append(mn.items, menuItem{label: Line(clip(c.Label, 512)), run: func(*model) tea.Cmd { return run() }})

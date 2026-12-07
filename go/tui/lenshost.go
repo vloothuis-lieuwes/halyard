@@ -19,7 +19,7 @@ func (m *model) lensSubmit(pv *pageView, a *halyard.Action, subject string, valu
 		m.setError(T("This action is not available here."))
 		return none(m)
 	}
-	perf := session.Performance{Subject: subject, Values: values}
+	perf := session.Performance{Subject: subject, Values: values, Stack: m.stackOf(pv)}
 	if raw.Scope.Level == halyard.LevelField {
 		perf.Field = raw.Scope.Field
 	}

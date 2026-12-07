@@ -167,17 +167,7 @@ func (m *model) editInput(pv *pageView, id string) tea.Cmd {
 // editForm opens a box over the inputs of form, focused on input at. The
 // box shares the page's fields; Enter runs the form's enter action.
 func (m *model) editForm(pv *pageView, fid string, at int) tea.Cmd {
-	title := ""
-	if mk := pv.markupByID[fid]; mk != nil {
-		title = mk.Name()
-	}
-	f := &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv, fid: fid,
-		submit: func(m *model, _ map[string]any) tea.Cmd {
-			if a := pv.enterAction(fid); a != nil {
-				return m.formAction(pv, a, fid)
-			}
-			return nil
-		}}
+	f := m.pageForm(pv, fid, at)
 	if len(f.fields) == 0 {
 		if a := pv.enterAction(fid); a != nil {
 			return m.formAction(pv, a, fid)
@@ -185,6 +175,21 @@ func (m *model) editForm(pv *pageView, fid string, at int) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg { return openFormMsg{f} }
+}
+
+// pageForm makes the box over the inputs of form fid, focused on input at.
+func (m *model) pageForm(pv *pageView, fid string, at int) *form {
+	title := ""
+	if mk := pv.markupByID[fid]; mk != nil {
+		title = mk.Name()
+	}
+	return &form{title: title, fields: pv.formFields(fid), focus: at, query: true, page: pv, fid: fid,
+		submit: func(m *model, _ map[string]any) tea.Cmd {
+			if a := pv.enterAction(fid); a != nil {
+				return m.formAction(pv, a, fid)
+			}
+			return nil
+		}}
 }
 
 // formAction runs form action a on form: it gathers the values of the
@@ -257,7 +262,10 @@ func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) 
 	if rg == nil && msg.pv != m.top() {
 		return nil, true
 	}
-	m.open(to, false)
+	m.push(to, halyard.IntentTask)
+	if top := m.top(); top != nil && top.sess.Path() == to {
+		top.autoEdit = true
+	}
 	return nil, true
 }
 
@@ -301,8 +309,6 @@ func drawField(fd *field, selected bool) string {
 	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)
 	if in.Readonly {
 		s += Styles.Dim.Render(" (read-only)")
-	} else if selected {
-		s += Styles.Dim.Render("  enter to edit")
 	}
 	if in.Help != "" {
 		s += "\n  " + Styles.Dim.Render(Line(clip(in.Help, 512)))

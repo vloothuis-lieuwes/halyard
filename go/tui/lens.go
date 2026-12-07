@@ -54,7 +54,8 @@ type LensEnv struct {
 	// the server's origin, in the system browser after showing it and
 	// asking. Other addresses are refused.
 	OpenURL func(address string) tea.Cmd
-	// Choose shows a menu of choices, such as the links of a text.
+	// Choose shows a menu of choices, such as the links of a text or the
+	// spaces of a switcher. Typing filters it by label.
 	Choose func(title string, items []Choice) tea.Cmd
 	// Submit sends submit action a, taken from LensPage.Res, on subject with
 	// values, such as an inline edit's `value` or a tick's `task` (spec 6.1,

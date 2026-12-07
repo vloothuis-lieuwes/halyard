@@ -61,10 +61,31 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   with the page's current query; `/` opens its inputs), then the page;
   the trailing regions on the right.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
-  navigation action of the selected block, `a` opens the action menu of the
-  selection, `p` the page actions, `e` the field actions, `esc` or
-  `backspace` goes back, `r` reloads, `q` quits. An action's `key` hint runs
-  it directly on the selection, unless it clashes with one of these.
+  navigation action of the selected row, else its only action that is not
+  a gesture when that is a core `open` or `submit` and not of weight
+  `danger`, else opens the action menu. `a` opens the action menu of the
+  selection, `p` the page actions, `e` the field actions, `v` a text
+  selection (4.1.2), `esc` or `backspace` goes back, `r` reloads, `q`
+  quits. An action's `key` hint runs it directly on the selection, unless
+  it clashes with one of these.
+- Cursor stops. The cursor of a list stops only on rows the user can act
+  on: form buttons, editable inputs, blocks with an action (a gesture
+  included), a field action, a mark with actions or a bulk action that
+  selects them, and headers with actions of their own. Display-only rows,
+  such as entries of a change history, read-only inputs and links, are
+  skipped. A header's actions show on its line, dim, with their keys
+  (`Comments · Add comment c`). A form header whose actions are its
+  form's, or those of its only block, is no stop. When the next stop is
+  more than a screen away, or there is none, `j`/`k` scroll half a screen
+  instead, so the text between stays readable; the selection clears when
+  it leaves the screen, and the next `j` or `k` takes the first or last
+  stop on screen. `pgdown`/`pgup` scroll a screen, `ctrl+d`/`ctrl+u` half
+  a screen, `g`/`G` go to the first and last stop. A page without stops
+  has no selection.
+- The status line starts with what `enter` does on the selection: `enter
+  open`, `enter edit`, `enter <action label>` or `enter actions`, in the
+  app's language, or nothing. A row whose `enter` opens a page ends its
+  first line with a dim `›`.
 - A `drop` gesture's twin is a menu of its targets, by label. A `drag`
   twin, a field submit and a bulk submit send no values; a server that
   needs values answers `needs_input` (spec 7.2).
@@ -74,7 +95,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   user typed stays when it closes and across frames, kept per input block
   id until the form is submitted. Form actions are rows after the form's
   last block, never in a menu or the toolbar. `enter` in a one-line input
-  runs the form's sole `main` action, else its sole action. An input
+  runs the form's sole `main` action, else its sole action. The box's
+  hint line lists only the keys that work for the focused input: in a long
+  text `enter` is a new line and `ctrl+s` submits. An input
   outside a form that offers actions is read-only. A page with an input
   block is drawn by its lens only when the lens claims every form with an
   input (`LensForms`); otherwise it is drawn as a list, so no input is
@@ -88,15 +111,25 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   query, built by `Resolver.Query`. A path over 2048 bytes is not opened;
   the status line says the input is too long.
 - A refusal with one `needs_input` problem and a valid `to` opens `to` as
-  a screen when the submit's screen is still current, and shows no error.
+  a task screen when the submit's screen is still current, and shows no
+  error. When that page's only input is an editable long text, it opens
+  in the full-screen editor (4.3.1) as soon as the page arrives, once.
 - Errors show the server's problem `detail` or its status and code. Other
   errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject
   block marked. Warnings show the same way, dimmed.
 - A status line shows the stream state: live, connecting, reconnecting,
   static or gone.
-- After a stored outcome with `to`, the app opens `to`. When the outcome
-  made its own page gone, `to` replaces that page in the history.
+- Navigation (core 10.1): the app lists `nav@1`. Each screen keeps its
+  intent (`task` for a page opened for `needs_input`), and screens are
+  page views, so two screens with the same path stay two. An outcome's
+  `dismiss`, `until`, `to` and `intent`, actions of kind `dismiss`, and
+  `intent` on `open` actions follow the steps of 10.1; the terminal draws
+  every intent alike. A drill to the current path fetches it again. A
+  dismiss of the last screen opens the shell's home. A screen that
+  becomes current again is fetched again when its stream answered 204,
+  and is dismissed when its page is not found. Submits from the main
+  stack send the stack, newest 32 entries; region submits send none.
 - A renderer gets the typed props, the block and its width. It returns a
   string. It never gets the client, the session or the token.
 - `Config.Start` opens a page other than the shell's home first.
@@ -125,8 +158,9 @@ it while the page has the same lens.
   removes. `halyard.entry@1` underlines them, and a lens can do the same
   with `Marked` or `MarkedText`. The block menu lists every mark by
   label; choosing one opens its actions from `Res.MarkActions`.
-  `Perform` and `Submit` take a mark id as subject. The terminal has no
-  text selection, so a `quote` action is its twin and sends no values.
+  `Perform` and `Submit` take a mark id as subject. A `quote` action is
+  reached with `v` (4.1.2) in the list; from the menu it is the twin and
+  sends no values.
 - The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
   and `q`, and the selection's actions. The lens gets the other keys
   first, such as arrows, and reports the selected block or markup id.
@@ -148,6 +182,24 @@ the key press. To find the selection on it, the app draws that one frame
 with a zero-width APC escape before the selection's first line, then
 removes it. A lens reports its selection's lines with the optional
 `LensLines`. Without the variable the key does nothing.
+
+### 4.1.2 Text selection for a quote
+
+The terminal has no text selection of its own, so the list gives one
+(spec 6.4). `v` on a `halyard.entry@1` block with a `quote` action shows
+its text with a cursor. The arrows (or `h`/`j`/`k`/`l`) move it; `v` drops
+an anchor, after which the arrows extend the selection; the shift arrows
+extend it at once. `o` moves to the other end, `w`/`b` by word,
+`home`/`end` to the ends of the drawn line. The status line counts the
+code points. `enter` runs the block's quote action (a menu when it has
+several) with `quote`, the passage without white space at either end, and
+`prefix` and `suffix`, up to 32 code points of the text before and after
+it. A passage of 0 or over 1000 code points is not sent. `esc` cancels.
+The text is the block's `text` prop as the list draws it: cleaned,
+paragraphs split at `\n`, wrapped without breaks. Blocks of other types
+draw their text their own way, so they offer no selection; `a` still
+offers the twin. A change of the text clears the selection. Lens pages
+do not offer it.
 
 ### 4.2 Key hints, menus and addresses
 
@@ -171,7 +223,11 @@ removes it. A lens reports its selection's lines with the optional
   other schemes, and any byte that is not printable ASCII (spaces, quotes,
   control, bidi and other non-ASCII characters) are refused, as are
   addresses over 2048 bytes (tested).
-  `LensEnv.Choose` shows a menu, such as the links of a text.
+  `LensEnv.Choose` shows a menu, such as the links of a text or the
+  spaces of a switcher; typing filters it by label.
+- `LensEnv.Reset` from a region page keeps the keyboard in that region,
+  so a switcher can be used again at once. When a region shows a new page,
+  the selected id carries over when the new page has it.
 
 ### 4.3 Regions, bulk actions, inputs
 
@@ -193,7 +249,7 @@ removes it. A lens reports its selection's lines with the optional
   action with `region` uses `halyard.RegionOpen`. Navigation and outcomes
   from a region page use `halyard.RegionNavigate` with the region's rule;
   a dismiss closes the top page. An outcome applies only while its page
-  is still the top of its region stack. Submits send no stack. `esc` in
+  is still the top of its region stack. Region submits send no stack. `esc` in
   a focused region closes its top page; `tab`, `shift+tab` and `ctrl+b`
   (also from a form) cycle the focus through the nav or leading regions,
   the main screen and the trailing regions. A region page that is gone
@@ -214,6 +270,33 @@ removes it. A lens reports its selection's lines with the optional
   list only. The TUI does not follow core 10.1, so a relation input
   offers no `create`. Downloads ask for a local path and never
   overwrite a file.
+
+### 4.3.1 The editor
+
+- A box over a form with one editable long text input is the full-screen
+  editor: it takes the whole page pane. `ctrl+s` sends the form's enter
+  action; input waits until the outcome. A stored outcome closes the
+  editor (its navigation follows, such as a `dismiss` back to the page
+  the edit began on); a refusal keeps it open with the problem and the
+  text. `esc` closes it, after asking "Discard changes?" when the text
+  changed. An editor that opened by itself for `needs_input` also leaves
+  that page when it closes without saving. The hint line lists `ctrl+s
+  save · esc close`, and `ctrl+e editor` when one is set.
+- `$VISUAL`, else `$EDITOR`: `ctrl+e` in a long text input, or `e` on
+  its row in the list, opens the text in that editor. The app gives the
+  terminal to the editor (`tea.ExecProcess`) and takes it back after. The
+  text goes to `text.md` in a new directory under the user's temp
+  directory, made with mode 0700, the file with `O_EXCL` and mode 0600.
+  After the editor ends the file is read back (opened without following a symlink; a regular file of at most
+  1 MiB and 10000 lines; CRLF becomes LF, one final line end is dropped, the text is
+  cleaned as server text is) and the directory is removed. In the
+  full-screen editor a changed text is saved at once, with the page's
+  preconditions as for any save, so a `stale` refusal keeps the editor
+  open with the text. In a box with several inputs the text goes into its
+  input only. An editor that fails leaves the text as it was. One that
+  returns at once with no change gets a hint to make it wait (`code
+  --wait`). When the box closed or the page changed while the editor ran,
+  the file is kept and its path shown.
 
 ## 5. Threat model
 
@@ -239,7 +322,14 @@ where the token goes. The network is untrusted.
 | A download overwrites or plants a file, or never ends. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL`, at most 1 GiB, and removed when the limit is passed. A download that receives no bytes for a minute ends. All tested. Residual: a slow but steady download runs until it ends or the app quits; there is no cancel key. |
 | A server makes the app open a harmful address. | Only `http`, `https` or a server path open, at most 2048 bytes of printable ASCII without spaces or quotes, so no control, bidi or other non-ASCII character can make the shown address differ from the opened one. The user sees the whole address, wrapped, and confirms. The opener gets one argument; no shell. Tested. |
 | An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The size and regular-file checks are tested. |
-| Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download. The example's `-log` file is off by default; it records type names only, never pages, values or the token. |
+| Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download, and the text of an input while the user edits it in their own editor (4.3.1): in a private directory, removed when the editor ends, and by `Run` for any still open when the app ends. When the box closed during the edit, the file is kept and its path shown, so the text is not lost; the user removes it. The example's `-log` file is off by default; it records type names only, never pages, values or the token. Residual: a killed app leaves the directory; an editor's own swap, backup or undo files outside that directory stay. |
+| `$EDITOR` holds shell syntax that runs other commands. | No shell. The value is split into words: blanks separate, single and double quotes group, a backslash keeps the next character; `$`, `~`, globs, `;` and `|` stay plain characters. The file path is the last argument. An open quote means no editor (tested). Whoever sets `$EDITOR` can run code as the user anyway; the parser only keeps the path from being read as shell code. |
+| Another local user reads or swaps the text in the editor. | The directory is made with `os.MkdirTemp` (0700), the file inside with `O_EXCL` and 0600. It is opened with `O_NOFOLLOW` and read back only when the opened file is a regular file of at most 1 MiB and 10000 lines, the most the box holds (tested). The box takes more than 99 lines (tested). |
+| Server text in the file attacks the editor (modelines, Emacs file variables, escape sequences). | The file holds the cleaned text: no control or bidi characters. Residual: server text can hold a vim modeline or Emacs local variables, which an editor that reads them would act on. Use an editor with modelines off. |
+| The terminal stays in raw or alt-screen mode after the editor. | Bubble Tea releases the terminal before the editor and restores it after, whatever the exit status. A failed editor changes nothing (tested). Residual: `ctrl+c` in an editor that leaves the terminal in cooked mode also reaches the app, which then quits; its deferred cleanup removes the directory. |
+| A late external edit overwrites a newer value or a new page. | The save carries the page's preconditions; `stale` keeps the editor open. When the box closed meanwhile, nothing is sent and the file is kept (tested). |
+| Quote values exceed the bounds or take text from another block. | Values come from one block's displayed text; the quote is trimmed and 1 to 1000 code points, prefix and suffix at most 32, checked with `halyard.QuoteProblem` before sending (tested). |
+| Navigation (`nav@1`) moves the user somewhere unexpected. | Only paths `halyard.ValidPath` accepts; applied only while the submit's screen is current; a dismiss never leaves the app: an empty stack opens the shell's home (tested). |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
 | A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn, and each drawn row is kept until the page changes, so a costly row is decoded once per change, width and selection. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test loads a page of 60 000 blocks, 2 000 actions and 2 000 warnings, and a page with one block of 5 MB of text and 20 000 fields. It moves through each page and opens the page menu, and asserts that every frame takes under 200 ms and fits the screen; measured frames take under 3 ms. Residual: each change of a page costs time that grows with its size, about 1 s for these pages (the test asserts under 20 s, for slow runners with the race detector), and the screen does not respond during it. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |
@@ -321,5 +411,6 @@ Reviewed with Jeroen on 2026-12-03.
 | Where does the page session live? | A new core package, `go/session`, reusable by other Go clients. |
 | Which server do clients test against? | One shared demo server for every client implementation, `go/cmd/halyard-demo`. It is being added in the Swift branch. |
 | Lenses and decorations? | Lenses through the lens hook (4.1), registered by vocabulary packages. Decorations not claimed. |
-| Navigation intents (core 10.1)? | Not claimed in the first build: servers send the fallback actions. |
+| Navigation intents (core 10.1)? | Claimed since 2026-12-07 (`nav@1`), so a save on a page opened for input can return to the page it began on. The terminal draws every intent alike. |
+| UX review of the rela demo, 2026-12-07 | Approved by Jeroen: the cursor stops only on rows that act, with the enter action in the status line and `›` on rows that open; header actions inline; the body edits in a full-screen editor opened by enter, with `ctrl+s`, `esc` and `$EDITOR`; `v` selects text for a quote; a region switcher keeps the focus and lists filter as the user types. A design review before the code asked for identity-based screens with intents, the stack on submits, no auto-run of vocabulary kinds, quote selection only where the displayed text is known, and safeguards for a late or failed external edit; all were taken. It also proposed `sh -c` for `$EDITOR`; the task asked for no shell, so the word parser stays. |
 | Submit queue (core 7.3)? | Decided 2026-12-04, after Jeroen asked for it: the queue follows the TypeScript one, with the same defaults (30 s, 100). `session.New` takes the queue, a breaking change to an untagged package. |

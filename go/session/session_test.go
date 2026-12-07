@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -294,5 +295,29 @@ func TestNoticeAnnouncedAfterFetchAndFocus(t *testing.T) {
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%+v: announced %q, want %q", tc.out, got, tc.want)
 		}
+	}
+}
+
+func TestSubmitSendsNewestStack(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann"), board("2", "Ann")}}
+	f.submit = func(*halyard.Submit) (*halyard.Outcome, error) {
+		return &halyard.Outcome{Outcome: halyard.Stored}, nil
+	}
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{})
+	ctx := context.Background()
+	if err := s.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var stack []halyard.Screen
+	for i := range halyard.MaxStack + 5 {
+		stack = append(stack, halyard.Screen{Path: fmt.Sprintf("/p%d", i)})
+	}
+	p := s.Snapshot().Page
+	if _, err := s.Submit(ctx, &p.Actions[0], Performance{Subject: "a", Field: "owner", Values: map[string]any{"value": "Bo"}, Stack: stack}); err != nil {
+		t.Fatal(err)
+	}
+	got := f.sent[0].Stack
+	if len(got) != halyard.MaxStack || got[0].Path != "/p5" || got[len(got)-1].Path != stack[len(stack)-1].Path {
+		t.Fatalf("stack %d entries, first %v", len(got), got[0])
 	}
 }

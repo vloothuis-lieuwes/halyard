@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -146,6 +147,12 @@ type form struct {
 	// is the id of its form markup.
 	page *pageView
 	fid  string
+	// The full-screen editor (editor.go): saving while its save waits for
+	// the outcome, problem the last refusal, auto when it opened by itself
+	// on a page that asked for input.
+	saving  bool
+	problem string
+	auto    bool
 }
 
 // autosave reports whether the form is a page form with an autosave
@@ -202,6 +209,7 @@ func newField(in input, width int) *field {
 		fd.raw, fd.shown = initial, Clean(initial)
 		fd.area = textarea.New()
 		fd.area.ShowLineNumbers = false
+		fd.area.MaxHeight = 0 // the default stops new lines at 99
 		fd.area.SetWidth(max(20, width-8))
 		fd.area.SetHeight(4)
 		if in.Format == "markdown" {
@@ -356,6 +364,14 @@ func (f *form) focusCmd() tea.Cmd {
 
 // update handles a message. done is true when the form closes.
 func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
+	if k, ok := msg.(tea.KeyPressMsg); ok && len(f.fields) > 0 {
+		if done, cmd, ok := f.editorKey(m, k); ok {
+			return done, cmd
+		}
+		if fd := f.fields[f.focus]; k.String() == "ctrl+e" && fd.in.Type == "longtext" && !fd.in.Readonly {
+			return false, m.externalEdit(f, fd)
+		}
+	}
 	if len(f.fields) > 0 && f.autosave() {
 		return f.autoUpdate(m, msg)
 	}
@@ -695,6 +711,9 @@ func (fd *field) value(query bool) (any, string) {
 // view draws the form in at most height lines: when it is taller, it
 // shows the inputs around the focused one.
 func (f *form) view(width, height int) string {
+	if f.editorField() != nil && !f.autosave() {
+		return f.editorView(width, height)
+	}
 	var sb strings.Builder
 	sb.WriteString(Styles.Title.Render(Line(f.title)) + "\n")
 	focusLine := 0
@@ -717,6 +736,12 @@ func (f *form) view(width, height int) string {
 		sb.WriteString("\n" + label + saveText(fd.save) + "\n")
 		switch fd.in.Type {
 		case "longtext":
+			fd.area.SetWidth(max(20, width-8))
+			if fd.markdown() {
+				fd.area.SetHeight(10)
+			} else {
+				fd.area.SetHeight(4)
+			}
 			if fd.markdown() && i != f.focus && strings.TrimSpace(fd.area.Value()) != "" {
 				sb.WriteString(indent(fd.preview.render(fd.area.Value(), width-8), "  ") + "\n")
 			} else {
@@ -785,10 +810,7 @@ func (f *form) view(width, height int) string {
 			sb.WriteString("  " + Styles.Problem.Render(fd.err) + "\n")
 		}
 	}
-	hint := Styles.Dim.Render(T("tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel"))
-	if f.autosave() {
-		hint = Styles.Dim.Render(T("tab next · ←/→ choose · space toggle · enter save · esc undo or close"))
-	}
+	hint := Styles.Dim.Render(f.hint())
 	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
 	// The box takes 2 lines, the hint 2.
 	if room := max(3, height-4); len(lines) > room {
@@ -802,6 +824,50 @@ func (f *form) view(width, height int) string {
 		}
 	}
 	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n") + "\n\n" + hint)
+}
+
+// hint lists the keys that work in the box for the focused input.
+func (f *form) hint() string {
+	var parts []string
+	if len(f.fields) > 1 {
+		parts = append(parts, T("tab next"))
+	}
+	auto := f.autosave()
+	if len(f.fields) > 0 {
+		fd := f.fields[f.focus]
+		switch {
+		case fd.in.Readonly:
+		case fd.in.Type == "choice":
+			parts = append(parts, T("←/→ choose"))
+		case fd.in.Type == "multichoice" || fd.in.Type == "boolean":
+			parts = append(parts, T("space toggle"))
+		case fd.in.Type == "longtext":
+			parts = append(parts, T("enter new line"))
+			if _, ok := editorCommand(os.Getenv); ok {
+				parts = append(parts, T("ctrl+e editor"))
+			}
+			if auto {
+				parts = append(parts, T("ctrl+s save"))
+			} else {
+				parts = append(parts, T("ctrl+s submit"))
+			}
+		}
+		if fd.in.Type != "longtext" {
+			if auto {
+				parts = append(parts, T("enter save"))
+			} else {
+				parts = append(parts, T("enter or ctrl+s submit"))
+			}
+		}
+	} else {
+		parts = append(parts, T("enter or ctrl+s submit"))
+	}
+	if auto {
+		parts = append(parts, T("esc undo or close"))
+	} else {
+		parts = append(parts, T("esc cancel"))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func indent(s, pre string) string {

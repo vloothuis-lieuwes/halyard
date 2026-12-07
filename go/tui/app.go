@@ -24,7 +24,7 @@ const maxDepth = 64
 
 // Keys the app uses itself. An action key hint that clashes is shown but
 // runs only from the menu.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b"}
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end"}
 
 // appKeys are the keys the app handles before a lens sees them.
 var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/"}
@@ -69,8 +69,16 @@ type pageView struct {
 	// so cleaning text for display never changes where the app goes.
 	raw  *halyard.Resolver
 	rows []row
-	sel  int
-	top  int // the first row on screen
+	// stops marks the rows the cursor stops on (stops.go); sel is the
+	// selected row, or -1.
+	stops []bool
+	sel   int
+	top   int // the first row on screen
+	// viewW and viewH are the size of the list as last drawn.
+	viewW, viewH int
+	// childBlocks holds the ids of the blocks directly in each markup
+	// entry, per change.
+	childBlocks map[string][]string
 	// names maps block ids to cleaned names; problemIDs holds the subjects
 	// of the last refused submit. Both are built once per change.
 	names      map[string]string
@@ -96,6 +104,14 @@ type pageView struct {
 	// region is the id of the region showing this page, or "" for a
 	// screen (spec 10.2).
 	region string
+	// intent is how the screen was opened (spec 10.1): "" (drill) or
+	// task. revealed is set once it became current again after a screen
+	// above it closed.
+	intent   string
+	revealed bool
+	// autoEdit is set on a page opened for needs_input until its first
+	// page arrives; then its only long text input opens in the editor.
+	autoEdit bool
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools     string
@@ -144,8 +160,6 @@ func (r row) id() string {
 	return ""
 }
 
-func (r row) selectable() bool { return r.block != nil || r.markup != nil || r.action != nil }
-
 type model struct {
 	ctx context.Context
 	c   *client.Client
@@ -192,6 +206,12 @@ type model struct {
 	note      *reviewNote
 	mark      *reviewMark
 	dark      *bool
+	// tempDirs are the directories of external edits still open; Run
+	// removes them when the app ends.
+	tempDirs []string
+	// textSel is the open text selection for a quote, or nil
+	// (selection.go).
+	textSel *textSel
 }
 
 func (m *model) Init() tea.Cmd {
@@ -295,7 +315,7 @@ func (m *model) back() {
 	m.status = ""
 	// Hidden screens keep their streams, so only a static page can be
 	// stale. It stays on view while it loads (spec 10.1).
-	m.reloadStatic(m.top())
+	m.reveal(m.top())
 }
 
 // reloadStatic fetches pv's page again in the background when its stream
@@ -311,11 +331,12 @@ func (m *model) reloadStatic(pv *pageView) {
 // refresh rebuilds a page view from its session.
 func (m *model) refresh(pv *pageView) {
 	var prev string
-	if pv.sel < len(pv.rows) {
+	prevAt := pv.sel
+	if pv.sel >= 0 && pv.sel < len(pv.rows) {
 		prev = pv.rows[pv.sel].id()
 	}
 	pv.snap = pv.sess.Snapshot()
-	pv.page, pv.res, pv.rows = nil, nil, nil
+	pv.page, pv.res, pv.rows, pv.stops = nil, nil, nil, nil
 	if pv.snap.Page == nil {
 		return
 	}
@@ -344,6 +365,7 @@ func (m *model) refresh(pv *pageView) {
 	pv.pruneMarks(res)
 	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
+	pv.childBlocks = map[string][]string{}
 	for _, pr := range pv.snap.Problems {
 		pv.problemIDs[pr.Subject] = true
 	}
@@ -358,6 +380,11 @@ func (m *model) refresh(pv *pageView) {
 				// Layout markup (core 4): no row, no depth.
 				walk(c, depth)
 				continue
+			}
+			for _, k := range c.Children {
+				if k.Block != nil {
+					pv.childBlocks[c.Markup.ID] = append(pv.childBlocks[c.Markup.ID], k.Block.ID)
+				}
 			}
 			inner := depth
 			if !pv.repeatsTitle(c.Markup, n.Markup) {
@@ -378,10 +405,15 @@ func (m *model) refresh(pv *pageView) {
 	for i := range p.Links {
 		pv.rows = append(pv.rows, row{link: &p.Links[i]})
 	}
+	pv.stops = make([]bool, len(pv.rows))
+	for i, r := range pv.rows {
+		pv.stops[i] = pv.isStop(r)
+	}
 	if f := pv.sess.TakeFocus(); f != "" {
 		pv.pendingSel = f
 	}
 	m.setLens(pv)
+	m.keepSelect(pv)
 	pv.tools, pv.bulk = toolbar(pv), findBulk(pv)
 	pv.query, pv.queryForm = findQuery(pv)
 	want := prev
@@ -390,7 +422,7 @@ func (m *model) refresh(pv *pageView) {
 	}
 	pv.sel = -1
 	for i, r := range pv.rows {
-		if r.selectable() && r.id() == want {
+		if pv.stop(i) && r.id() == want {
 			pv.sel = i
 			if want == pv.pendingSel {
 				pv.pendingSel = ""
@@ -398,11 +430,28 @@ func (m *model) refresh(pv *pageView) {
 			break
 		}
 	}
-	if pv.sel < 0 {
-		// Prefer the first block, then the first markup.
-		pv.sel = slices.IndexFunc(pv.rows, func(r row) bool { return r.block != nil })
+	if pv.sel < 0 && prev == "" {
+		// Prefer the first block, then any stop; a page without stops has
+		// no selection.
+		for i, r := range pv.rows {
+			if pv.stop(i) && r.block != nil {
+				pv.sel = i
+				break
+			}
+		}
 		if pv.sel < 0 {
-			pv.sel = max(0, slices.IndexFunc(pv.rows, row.selectable))
+			pv.sel = slices.IndexFunc(pv.stops, func(b bool) bool { return b })
+		}
+	} else if pv.sel < 0 {
+		// The selected row left: take the nearest stop at or after its
+		// place.
+		pv.sel = min(max(prevAt, 0), len(pv.rows)-1)
+		if !pv.stop(pv.sel) {
+			if j := pv.nextStop(pv.sel, 1); j >= 0 {
+				pv.sel = j
+			} else {
+				pv.sel = pv.nextStop(pv.sel, -1)
+			}
 		}
 	}
 }
@@ -460,6 +509,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.refresh(msg.pv)
 			if msg.pv == m.top() {
 				m.syncRegions()
+				m.dismissGone(msg.pv)
+				return m, m.autoEdit(msg.pv)
 			}
 		}
 		return m, nil
@@ -495,6 +546,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case openFormMsg:
 		m.form = msg.form
 		return m, m.form.focusCmd()
+	case editedMsg:
+		return m, m.edited(msg)
 	case reviewSavedMsg:
 		m.reviewSaved(msg)
 		return m, nil
@@ -521,6 +574,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.menu = nil
 			}
 			return m, cmd
+		}
+		if m.textSel != nil {
+			if m.form == nil && m.focusedPV() == m.textSel.pv {
+				return m, m.selectKey(msg)
+			}
+			m.endSelect()
 		}
 		if msg.String() == "ctrl+b" {
 			m.cycleFocus(1)
@@ -611,6 +670,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	case "space":
 		m.toggleMark(pv)
+	case "v":
+		if list {
+			m.startSelect(pv)
+		}
 	case "/":
 		return m.filter(pv)
 	case "up", "k":
@@ -623,13 +686,22 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	case "g", "home":
 		if list {
-			pv.sel = 0
-			m.move(pv, 0)
+			m.edge(pv, -1)
 		}
 	case "G", "end":
 		if list {
-			pv.sel = len(pv.rows) - 1
-			m.move(pv, 0)
+			m.edge(pv, 1)
+		}
+	case "pgdown", "ctrl+d", "pgup", "ctrl+u":
+		if list {
+			n := max(1, pv.viewH-1)
+			if s == "ctrl+d" || s == "ctrl+u" {
+				n = max(1, pv.viewH/2)
+			}
+			if s == "pgup" || s == "ctrl+u" {
+				n = -n
+			}
+			m.scroll(pv, n)
 		}
 	case "r":
 		m.setInfo(T("Reloading…"))
@@ -653,6 +725,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "p":
 		m.pageMenu(pv)
 	case "e":
+		if cmd, ok := m.editExternal(pv); ok {
+			return cmd
+		}
 		m.fieldMenu(pv)
 	default:
 		return m.hotkey(pv, s)
@@ -681,40 +756,22 @@ func (m *model) navKey(s string) tea.Cmd {
 	return nil
 }
 
-// move moves the selection by d selectable rows.
-func (m *model) move(pv *pageView, d int) {
-	if len(pv.rows) == 0 {
-		return
-	}
-	i := min(max(pv.sel, 0), len(pv.rows)-1)
-	step := 1
-	if d < 0 {
-		step = -1
-	}
-	for n := abs(d); n > 0; n-- {
-		j := i + step
-		for j >= 0 && j < len(pv.rows) && !pv.rows[j].selectable() {
-			j += step
-		}
-		if j < 0 || j >= len(pv.rows) {
-			break
-		}
-		i = j
-	}
-	for d == 0 && i < len(pv.rows)-1 && !pv.rows[i].selectable() {
-		i++
-	}
-	for d == 0 && i > 0 && !pv.rows[i].selectable() {
-		i--
-	}
-	pv.sel = i
-}
-
 func abs(n int) int {
 	if n < 0 {
 		return -n
 	}
 	return n
+}
+
+// selectedID returns the id of the selected block or markup, or "".
+func (pv *pageView) selectedID() string {
+	if pv.lens != nil {
+		return pv.lens.Selected()
+	}
+	if r, ok := pv.selected(); ok {
+		return r.id()
+	}
+	return ""
 }
 
 func (pv *pageView) selected() (row, bool) {
@@ -728,7 +785,7 @@ func (pv *pageView) selected() (row, bool) {
 		}
 		return row{}, false
 	}
-	if pv.res == nil || pv.sel < 0 || pv.sel >= len(pv.rows) || !pv.rows[pv.sel].selectable() {
+	if pv.res == nil || !pv.stop(pv.sel) {
 		return row{}, false
 	}
 	return pv.rows[pv.sel], true
@@ -766,9 +823,9 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	return nil
 }
 
-// activate runs the first navigation action of the selection. Without
-// one, a page action whose key is enter runs, such as a form's Create;
-// else the action menu opens.
+// activate runs the first navigation action of the selection, else its
+// sole action (soleAction). Without one, a page action whose key is enter
+// runs, such as a form's Create; else the action menu opens.
 func (m *model) activate(pv *pageView) tea.Cmd {
 	r, ok := pv.selected()
 	switch {
@@ -778,10 +835,11 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 		return m.editInput(pv, r.block.ID)
 	}
 	if ok {
-		for _, a := range pv.actionsOf(r) {
-			if a.Kind == halyard.KindOpen && a.Scope.Level != halyard.LevelGesture {
-				return m.perform(pv, a, r.id())
-			}
+		if a := pv.openAction(r); a != nil {
+			return m.perform(pv, a, r.id())
+		}
+		if a := pv.soleAction(r); a != nil {
+			return m.perform(pv, a, r.id())
 		}
 	}
 	if pv.res != nil {
@@ -979,8 +1037,14 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 	if a.Kind == halyard.KindDismiss {
 		if rg := m.regionOf(pv); rg != nil {
 			m.closeTop(rg)
+			return nil
 		}
-		return nil
+		if pv != m.top() {
+			return nil
+		}
+		raw := rawAction(pv, a)
+		n := halyard.Nav{Dismiss: true, Until: raw.Until, To: raw.To, Intent: raw.Intent}
+		return m.askLeave([]*pageView{pv}, T("Discard and go back"), func(m *model) { m.follow(n) })
 	}
 	if pv.raw.IsFormAction(rawAction(pv, a), subject) {
 		return m.formAction(pv, a, subject)
@@ -1044,6 +1108,10 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 	if !ok {
 		return nil
 	}
+	if raw.Region == "" && m.regionOf(pv) == nil {
+		m.follow(halyard.Nav{To: to, Intent: raw.Intent})
+		return nil
+	}
 	return m.goTo(pv, to, raw.Region)
 }
 
@@ -1063,6 +1131,7 @@ func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance
 		form = perf.Subject
 	}
 	m.setInfo(a.Label + "…")
+	perf.Stack = m.stackOf(pv)
 	return func() tea.Msg {
 		out, err := pv.sess.Submit(m.ctx, raw, perf)
 		return submittedMsg{pv: pv, action: raw, out: out, err: err, form: form}
@@ -1094,6 +1163,9 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 	if msg.field != nil {
 		return m.autosaved(msg, rg)
+	}
+	if m.editorOutcome(msg) {
+		return nil
 	}
 	if msg.err != nil {
 		m.setError(errText(msg.err))
@@ -1127,18 +1199,10 @@ func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 		// 10.2.5).
 		return m.regionNav(rg, msg.out.Nav())
 	}
-	if msg.out.To != "" && msg.pv == m.top() {
-		gone := msg.pv.snap.Gone != nil
-		// When the submit made its own page gone and `to` is earlier in the
-		// history, go back to it. Otherwise the new page replaces a gone one.
-		if i := slices.IndexFunc(m.stack, func(p *pageView) bool { return p.sess.Path() == msg.out.To }); gone && i >= 0 {
-			for _, p := range m.stack[i+1:] {
-				p.close()
-			}
-			m.stack = m.stack[:i+1]
-		} else {
-			m.open(msg.out.To, gone)
-		}
+	// Navigation applies only while the submit's screen is current (spec
+	// 10.1).
+	if n := msg.out.Nav(); (n.To != "" || n.Dismiss) && msg.pv == m.top() {
+		m.follow(n)
 		m.setInfo(Line(msg.action.Label) + ": done.")
 	}
 	return nil
@@ -1258,13 +1322,16 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 	if len(pv.rows) == 0 {
 		return Styles.Dim.Render(T("Nothing here yet. p for page actions."))
 	}
-	sel := min(max(pv.sel, 0), len(pv.rows)-1)
-	if sel < pv.top {
+	if pv.viewW != width || pv.viewH != listH {
+		pv.viewW, pv.viewH = width, listH
+	}
+	pv.top = min(max(pv.top, 0), len(pv.rows)-1)
+	sel := pv.sel
+	if sel >= 0 && sel < pv.top {
 		pv.top = sel
 	}
-	pv.top = min(pv.top, len(pv.rows)-1)
 	lines, selEnd := m.rowsFrom(pv, pv.top, width, listH)
-	if selEnd < 0 || selEnd > listH {
+	if sel >= 0 && (selEnd < 0 || selEnd > listH) {
 		// The selection is below the screen: find the first row from which
 		// it fits, going up from the selection.
 		top, h := sel, 0
@@ -1303,7 +1370,7 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 	if len(lines) > height {
 		lines = lines[:height]
 	}
-	if m.mark != nil && m.mark.pv == pv && selStart >= 0 && pv.rows[pv.sel].selectable() {
+	if m.mark != nil && m.mark.pv == pv && selStart >= 0 && pv.stop(pv.sel) {
 		// The lines are cached: mark a copy.
 		lines = slices.Clone(lines)
 		m.markLine(lines, selStart, selEnd-selStart, width)
@@ -1314,6 +1381,10 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
+	if s := m.textSel; s != nil && s.pv == pv && pv.rows[i].block != nil && pv.rows[i].block.ID == s.id {
+		// The block under selection changes with each key: not cached.
+		return m.drawSelect(pv, i, width, height)
+	}
 	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
 	if out, ok := pv.drawn[key]; ok {
 		return out
@@ -1327,6 +1398,11 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	r := pv.rows[i]
 	ind := strings.Repeat("  ", r.depth)
 	w := max(10, width-len(ind)-2)
+	// A row whose enter opens a page ends its first line with a dim ›.
+	opens := pv.stop(i) && (r.block != nil || r.markup != nil) && pv.openAction(r) != nil
+	if opens {
+		w = max(10, w-2)
+	}
 	var s string
 	gap := false
 	switch {
@@ -1344,7 +1420,15 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		}
 	case r.markup != nil:
 		gap = i > 0
-		s = m.r.markupHeader(r.markup, w, r.depth)
+		acts := headerHints(pv.headerActions(r.markup))
+		s = m.r.markupHeader(r.markup, max(10, w-lipgloss.Width(acts)), r.depth)
+		if acts != "" {
+			first, rest, _ := strings.Cut(s, "\n")
+			s = first + acts
+			if rest != "" {
+				s += "\n" + rest
+			}
+		}
 	case r.link != nil:
 		from, ok1 := pv.names[r.link.From]
 		to, ok2 := pv.names[r.link.To]
@@ -1359,6 +1443,9 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	parts := strings.SplitN(lipgloss.Wrap(s, w, " "), "\n", height+1)
 	if len(parts) > height {
 		parts = parts[:height]
+	}
+	if opens && len(parts) > 0 {
+		parts[0] += Styles.Dim.Render(" ›")
 	}
 	var out []string
 	if gap {
@@ -1377,6 +1464,30 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		out = append(out, ind+marker+l)
 	}
 	return out
+}
+
+// drawSelect draws row i, the block of the open text selection.
+func (m *model) drawSelect(pv *pageView, i, width, height int) []string {
+	ind := strings.Repeat("  ", pv.rows[i].depth)
+	w := max(10, width-len(ind)-2)
+	marker := Styles.Marker.Render("▌ ")
+	var out []string
+	for _, l := range m.selectLines(w, height) {
+		out = append(out, ind+marker+l)
+	}
+	return out
+}
+
+// headerHints draws a header's actions inline: " · label [key]", dim.
+func headerHints(acts []*halyard.Action) string {
+	var b strings.Builder
+	for _, a := range acts {
+		b.WriteString(Styles.Dim.Render(" · " + Line(clip(a.Label, 40))))
+		if a.Key != "" && !slices.Contains(reserved, a.Key) {
+			b.WriteString(" " + Styles.Key.Render(a.Key))
+		}
+	}
+	return b.String()
 }
 
 // Limits on what one row or text may cost to draw.
@@ -1436,11 +1547,14 @@ func problemText(p halyard.Problem) string {
 
 const helpText = `Keys
 
-  j/k, ↑/↓     move
+  j/k, ↑/↓     next item that acts; scrolls past text
   g/G          first, last
-  enter        open the selection
+  pgdn/pgup    scroll a screen (ctrl+d/ctrl+u half)
+  enter        what the status line says: open, edit, run
   a            actions of the selection
-  e            edit a field of the selection
+  e            edit a field of the selection; on a long
+               text input, open it in $EDITOR
+  v            select text to quote (arrows, v, o, enter)
   p            page actions
   space        select for a bulk action
   /            filter
