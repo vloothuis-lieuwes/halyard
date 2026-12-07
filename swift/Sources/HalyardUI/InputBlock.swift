@@ -18,6 +18,10 @@ struct InputBlock: View {
     @FocusState private var focused: Bool
     /// The open query of a Markdown input's suggestions (spec 6.5.2).
     @State private var sugQ: SuggestQuery?
+    /// Whether the relation picker is open.
+    @State private var picking = false
+    /// A create entry chosen in the relation picker, opened once it closes.
+    @State private var creating: String?
 
     var body: some View {
         let form = context.resolver?.formOf(block.id)
@@ -168,21 +172,44 @@ struct InputBlock: View {
                 }
             }
         case "relation":
-            NavigationLink {
-                RelationPicker(input: input, create: createOffered(form) ? input.props.create.map { ($0.label, $0.to) } : []) { id, name in
-                    context.relationLabels[block.id] = name
-                    pick(.string(id.string))
-                } onCreate: { path in
-                    context.openCreate(block.id, path: path)
-                }
-            } label: {
+            // A sheet, not a navigation link: a region has no navigation
+            // stack, and a screen's stack follows the navigator's path.
+            Button { picking = true } label: {
                 LabeledContent {
                     let id = value.stringValue ?? ""
-                    Text(verbatim: context.relationLabels[block.id]
-                        ?? input.props.choices.first { $0.value == id }?.label ?? (id.isEmpty ? s(.none) : id))
+                    HStack(spacing: 4) {
+                        Text(verbatim: context.relationLabels[block.id]
+                            ?? input.props.choices.first { $0.value == id }?.label ?? (id.isEmpty ? s(.none) : id))
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
                 } label: {
                     label
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $picking, onDismiss: {
+                // A create opens after the picker is gone (spec 6.5.2).
+                if let path = creating {
+                    creating = nil
+                    context.openCreate(block.id, path: path)
+                }
+            }) {
+                NavigationStack {
+                    RelationPicker(input: input, create: createOffered(form) ? input.props.create.map { ($0.label, $0.to) } : []) { id, name in
+                        context.relationLabels[block.id] = name
+                        pick(.string(id.string))
+                    } onCreate: { path in
+                        creating = path
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(s(.cancel)) { picking = false } }
+                    }
+                }
+                .environment(context)
+                #if os(macOS)
+                .frame(minWidth: 360, minHeight: 420)
+                #endif
             }
         case "file":
             FileInput(label: label, value: Binding(get: { context.typed[block.id] }, set: { set($0) }),

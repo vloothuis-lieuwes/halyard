@@ -45,6 +45,16 @@ public final class Navigator {
     }
     /// Screens with unsaved edits, by stack index.
     private(set) var dirty: Set<Int> = []
+    /// Screens whose page went away while a screen covered them, by stack
+    /// index. Each is dismissed once it is revealed (spec 10.1).
+    private var goneCovered: [Int: Screen] = [:]
+    /// How often the screen at each stack index was loaded anew in place, as
+    /// when an outcome replaces a gone page with itself. Part of its view identity.
+    private(set) var renewals: [Int: Int] = [:]
+    /// The top screen whose page went away, which leaves the way back does:
+    /// its view dismisses itself. A path change made from outside does not
+    /// pop a screen in a collapsed split view, whose stack root is out of the window.
+    private(set) var leaving: Int?
     /// Bumped when the stack is replaced from the side, so a compact split view shows the detail.
     private(set) var resets = 0
     /// For a screen opened from an item with a match key: the zoom source it opens from, by stack index.
@@ -103,10 +113,19 @@ public final class Navigator {
         if gone, n.dismiss != true, n.intent == nil || n.intent == "drill" { n.intent = "replace" }
         let old = stack
         stack = navigate(stack, n, home: home)
+        // Navigation to a screen whose page went away loads it anew there.
+        let top = stack.count - 1
+        if n.to?.isEmpty == false, let was = goneCovered[top], was == stack[top] {
+            goneCovered[top] = nil
+            renewals[top, default: 0] += 1
+        }
         // A screen keeps its unsaved mark only while the same entry stays.
         dirty = dirty.filter { $0 < stack.count && $0 < old.count && stack[$0] == old[$0] }
         moves = moves.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
-        if let move = nextMove, stack.count == old.count + 1, Array(stack.dropLast()) == old {
+        // Only a push zooms: a task shows in a sheet, whose presenter has no zoom source.
+        if let move = nextMove, stack.count == old.count + 1, Array(stack.dropLast()) == old,
+            stack.last?.intent != "task"
+        {
             moves[stack.count - 1] = move
         }
         nextMove = nil
@@ -137,6 +156,9 @@ public final class Navigator {
         moves = [:]
         declared = [:]
         prefetched = [:]
+        goneCovered = [:]
+        renewals = [:]
+        leaving = nil
         stack = [Screen(path: path)]
         resets += 1
     }
@@ -153,7 +175,19 @@ public final class Navigator {
     /// Keeps a stack change's marks only for entries that stay.
     private func stackChanged(from old: [Screen]) {
         declared = declared.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
-        if let top = declared[stack.count - 1] { setRegions(top) }
+        goneCovered = goneCovered.filter { $0.key < stack.count && stack[$0.key] == $0.value }
+        renewals = renewals.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+        if let l = leaving, l >= stack.count || l >= old.count || stack[l] != old[l] { leaving = nil }
+        // A revealed screen whose page went away is dismissed as well (spec 10.1).
+        // Under a task it waits until the sheet is gone: a screen that is
+        // still dismissing its sheet does not pop.
+        let top = stack.count - 1
+        if top > 0, goneCovered[top] != nil {
+            if old.count > top + 1, old[top + 1].intent == "task" { return }
+            settleGone()
+            return
+        }
+        if let top = declared[top] { setRegions(top) }
     }
 
     // MARK: Regions (spec 10.2)
@@ -270,11 +304,26 @@ public final class Navigator {
         moves[index] = nil
     }
 
-    /// Dismisses the screen at index when its page is gone with `not_found` (spec 10.1).
+    /// Dismisses the screen at index when its page is gone with `not_found`
+    /// (spec 10.1). A covered screen is dismissed once it is revealed, so the
+    /// screens above it, such as the task an outcome opened, stay.
     func revealedGone(_ index: Int, path: String) {
         dropMove(index)
         guard index > 0, index < stack.count, stack[index].path == path else { return }
-        truncate(to: index)
+        if index == stack.count - 1 {
+            leaving = index
+        } else {
+            goneCovered[index] = stack[index]
+        }
+    }
+
+    /// Dismisses the top screen when its page went away while it was covered.
+    /// The view calls it once a task sheet over that screen is dismissed.
+    func settleGone() {
+        let top = stack.count - 1
+        guard top > 0, goneCovered[top] != nil else { return }
+        goneCovered[top] = nil
+        leaving = top
     }
 
     /// Records the page shown at index; the top screen's page chooses the regions.
@@ -349,6 +398,12 @@ struct ScreenRef: Hashable {
     let path: String
 }
 
+/// The view identity of a screen's page.
+private struct ScreenKey: Hashable {
+    let ref: ScreenRef
+    let renewal: Int
+}
+
 /// What a screen needs to show a page.
 struct Host {
     let client: HalyardClient
@@ -396,23 +451,45 @@ struct ScreenStack: View {
             get: { (start + 1..<max(start + 1, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) } },
             set: { nav.truncate(to: start + 1 + $0.count) }
         )) {
-            screen(start)
-                .navigationDestination(for: ScreenRef.self) { screen($0.index) }
+            screen(start, end: end)
+                .navigationDestination(for: ScreenRef.self) { screen($0.index, end: end) }
         }
-        .sheet(isPresented: Binding(get: { end < nav.stack.count }, set: { if !$0 { nav.truncate(to: end) } })) {
+    }
+
+    /// The screen at index. The top screen of this stack presents the
+    /// sheet: a screen under it is out of the window, as is the stack's
+    /// root in a collapsed split view, and a sheet needs its presenter there.
+    @ViewBuilder
+    private func screen(_ index: Int, end: Int) -> some View {
+        let nav = host.navigator
+        if index < nav.stack.count {
+            let path = nav.stack[index].path
+            ScreenPage(host: host, index: index, path: path)
+                .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewals[index] ?? 0))
+                .modifier(TaskSheet(host: host, end: end, on: index == ScreenStack.top(start: start, end: end)))
+        }
+    }
+
+    /// The index of the top screen of the stack that starts at start and ends before end.
+    static func top(start: Int, end: Int) -> Int { max(start, end - 1) }
+}
+
+/// Shows the entries from end on in a sheet, on the screen that presents it.
+private struct TaskSheet: ViewModifier {
+    let host: Host
+    let end: Int
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        let nav = host.navigator
+        content.sheet(
+            isPresented: Binding(get: { on && end < nav.stack.count }, set: { if !$0, on { nav.truncate(to: end) } }),
+            onDismiss: { if on { nav.settleGone() } }
+        ) {
             ScreenStack(host: host, start: end)
                 #if os(macOS)
                 .frame(minWidth: 520, minHeight: 480)
                 #endif
-        }
-    }
-
-    @ViewBuilder
-    private func screen(_ index: Int) -> some View {
-        let nav = host.navigator
-        if index < nav.stack.count {
-            let path = nav.stack[index].path
-            ScreenPage(host: host, index: index, path: path).id(ScreenRef(index: index, path: path))
         }
     }
 }
@@ -420,6 +497,7 @@ struct ScreenStack: View {
 /// The page of one stack entry.
 struct ScreenPage: View {
     @Environment(\.halyardStrings) private var s
+    @Environment(\.dismiss) private var dismiss
     let host: Host
     let index: Int
     let path: String
@@ -444,6 +522,7 @@ struct ScreenPage: View {
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })
         .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))
+        .onChange(of: nav.leaving == index, initial: true) { _, now in if now { dismiss() } }
         .toolbar {
             if index > 0, nav.stack[safe: index]?.intent == "task" {
                 ToolbarItem(placement: .cancellationAction) {

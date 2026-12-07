@@ -102,5 +102,5 @@ import Testing
     nav.nextMove = moveSourceID(path: "/board", key: "task:1")
     nav.apply(Nav(to: "/task/2"), from: 0, path: "/board", gone: false)
     nav.revealedGone(1, path: "/task/2")
-    #expect(nav.moves.isEmpty && nav.stack.count == 1)
+    #expect(nav.moves.isEmpty && nav.leaving == 1)
 }

@@ -1767,7 +1767,9 @@ entries, and reads an unknown intent as `drill`.
 - When a revealed screen's page answers 404 or 410, or its stream sends
   `gone` with code `not_found`, the client dismisses it as well, also when
   the user goes back. A 403 or another problem is shown in place. When
-  `home` is gone, the client shows the problem.
+  `home` is gone, the client shows the problem. When the page goes away
+  while a submit from it awaits its outcome, the client handles the
+  outcome first, so a delete's outcome can open a screen over it.
 - A client MUST always offer a way to leave a screen: back, cancel or
   close.
 - A web client replaces browser history on a dismiss, so forward does not

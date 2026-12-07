@@ -14,11 +14,7 @@ struct BlockRow: View {
         HStack(alignment: .top) {
             BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { if let primary { context.perform(primary, subject: block.id) } }
-                .modifier(PrefetchIntent(
-                    path: { primary.flatMap { context.prefetchPath($0, subject: block.id) } },
-                    intent: context.hooks.intent, leave: context.hooks.leave))
+                .modifier(PrimaryTap(block: block.id, primary: primary))
             if !actions.isEmpty || !marks.isEmpty { ActionMenu(actions: actions, subject: block.id, marks: marks) }
             if primary != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -32,6 +28,29 @@ struct BlockRow: View {
         .id(block.id)
     }
 
+}
+
+/// A tap on a block with a primary `open` action runs it, and a resting
+/// touch reports intent to open (spec 10.3). A block without one gets no
+/// gesture: a tap gesture on a list row takes the tap from the buttons and
+/// links inside it, such as those of an input.
+private struct PrimaryTap: ViewModifier {
+    let block: ID
+    let primary: Action?
+    @Environment(PageContext.self) private var context
+
+    func body(content: Content) -> some View {
+        if let primary {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture { context.perform(primary, subject: block) }
+                .modifier(PrefetchIntent(
+                    path: { context.prefetchPath(primary, subject: block) },
+                    intent: context.hooks.intent, leave: context.hooks.leave))
+        } else {
+            content
+        }
+    }
 }
 
 /// The registered view, the generic view or the unsupported placeholder of
@@ -101,6 +120,7 @@ public struct FieldLine: View {
     let subject: ID
     let field: Baseline.Field
     @Environment(PageContext.self) private var context
+    @Environment(\.halyardStrings) private var s
 
     /// One field of block subject. Use it in custom block views.
     public init(subject: ID, field: Baseline.Field) {
@@ -112,7 +132,7 @@ public struct FieldLine: View {
         let actions = field.field.isEmpty ? [] : context.fieldActions(subject, ID(field.field))
         LabeledContent {
             HStack(spacing: 4) {
-                Text(verbatim: field.value)
+                Text(verbatim: s.shown(field))
                 if !actions.isEmpty {
                     Menu {
                         ForEach(actions) { a in

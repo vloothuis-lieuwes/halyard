@@ -60,6 +60,18 @@ import Testing
         #expect(s.instant("2026-12-03") == nil)
     }
 
+    @Test func fieldsShowInstantsInTheUsersZone() {
+        let s = UIStrings(lang: "en-US", timeZone: "Europe/Amsterdam")
+        let at = Baseline.Field(["label": .string("When"), "value": .string("3 Dec 2026, 14:00 UTC"),
+            "kind": .string("instant"), "raw": .string("2026-12-03T14:00:00Z")])
+        #expect(s.shown(at).contains("3:00") == true)
+        #expect(!s.shown(at).contains("UTC"))
+        let plain = Baseline.Field(["label": .string("By"), "value": .string("Demo")])
+        #expect(s.shown(plain) == "Demo")
+        let bad = Baseline.Field(["value": .string("soon"), "kind": .string("instant"), "raw": .string("x")])
+        #expect(s.shown(bad) == "soon")
+    }
+
     @Test func shellDecodes() throws {
         let json = #"{"halyard":"2.1","title":"Taken","lang":"nl","timeZone":"Europe/Amsterdam","nav":[]}"#
         let shell = try JSONDecoder().decode(Shell.self, from: Data(json.utf8))

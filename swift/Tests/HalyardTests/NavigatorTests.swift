@@ -155,14 +155,45 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(n.regions.map(\.id) == ["nav"])
 }
 
-@MainActor @Test func aGoneScreenUnderneathIsDismissed() {
+@MainActor @Test func aGoneScreenIsDismissedOnceRevealed() {
     let n = started()
+    // The view of the leaving screen dismisses itself, as back does.
+    func leave() { if let i = n.leaving { n.truncate(to: i) } }
     n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
-    n.apply(Nav(to: "/b"), from: 1, path: "/a", gone: false)
     n.revealedGone(1, path: "/a")
+    #expect(n.leaving == 1)
+    leave()
     #expect(n.stack.map(\.path) == ["/home"])
+    #expect(n.leaving == nil)
     n.revealedGone(0, path: "/home")
     #expect(n.stack.map(\.path) == ["/home"])
+    #expect(n.leaving == nil)
+    // A delete opens its undo task, then the page under it goes away: the
+    // task stays, and closing it dismisses the gone page too.
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    n.apply(Nav(to: "/deleted", intent: "task"), from: 1, path: "/a", gone: false)
+    n.revealedGone(1, path: "/a")
+    #expect(n.stack.map(\.path) == ["/home", "/a", "/deleted"])
+    #expect(n.leaving == nil)
+    // Closing the task reveals it; it leaves once the sheet is gone.
+    n.truncate(to: 2)
+    #expect(n.leaving == nil)
+    n.settleGone()
+    #expect(n.leaving == 1)
+    leave()
+    #expect(n.stack.map(\.path) == ["/home"])
+    // Undo replaces the page, which then stays.
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    n.apply(Nav(to: "/deleted", intent: "task"), from: 1, path: "/a", gone: false)
+    n.revealedGone(1, path: "/a")
+    n.apply(Nav(to: "/a", intent: "replace", dismiss: true), from: 2, path: "/deleted", gone: false)
+    #expect(n.stack.map(\.path) == ["/home", "/a"])
+    #expect(n.renewals[1] == 1)
+    n.settleGone()
+    #expect(n.leaving == nil)
+    n.apply(Nav(to: "/b"), from: 1, path: "/a", gone: false)
+    n.truncate(to: 2)
+    #expect(n.stack.map(\.path) == ["/home", "/a"])
 }
 
 @Test func linksLeadOnlyToPagesOrConfirmedSites() {

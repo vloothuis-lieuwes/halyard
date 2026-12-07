@@ -127,8 +127,10 @@ public struct PageView: View {
         }
         .onAppear { context.strings = s }
         .onChange(of: s) { context.strings = s }
-        .onChange(of: session.gone) {
-            if let gone = session.gone { onGone(gone) }
+        // A page gone while its own submit awaits an outcome waits for it,
+        // so the outcome's navigation applies first (spec 10.1).
+        .onChange(of: session.gone != nil && context.delivering == 0) {
+            if let gone = session.gone, context.delivering == 0 { onGone(gone) }
         }
         .confirmationDialog(
             Text(verbatim: context.targets?.action.label ?? ""),
