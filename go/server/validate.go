@@ -55,6 +55,20 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	return out
 }
 
+// CheckShell checks a shell after the caps fallback against the catalog
+// and the caps (spec/manifest.md 4.4): bad region entries and region props
+// (10.2.1). Check nav entries whose region breaks the id grammar or names
+// no region of the shell (10.2.3) with halyard.NavRegionProblems on the
+// shell before the fallback. It returns one line per problem, for logs only.
+func CheckShell(cat *manifest.Catalog, caps manifest.Caps, s *halyard.Shell) []string {
+	out := halyard.RegionProblems(s.Regions)
+	for i := range s.Regions {
+		rg := &s.Regions[i]
+		out = append(out, checkItem(cat, caps, manifest.KindRegion, "region "+rg.ID, rg.Type, rg.Props)...)
+	}
+	return out
+}
+
 // checkMany reports a bulk flag on an action that cannot be a bulk action
 // (spec 6.8).
 func checkMany(a *halyard.Action) []string {

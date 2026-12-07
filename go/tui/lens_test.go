@@ -942,3 +942,34 @@ func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
 	h.key("@")
 	h.until("The suggestions could not be loaded.")
 }
+
+func TestNavEntryOpensInRegion(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1"}}
+	s := &server{pages: map[string]*halyard.Page{
+		"/p": p, "/mine": page("/mine", "Mine page", entry("m", "My task")),
+		"/q": page("/q", "Q page", entry("q", "Quiet")),
+	}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
+		{Label: "Home", Path: "/p"}, {Label: "Mine", Path: "/mine", Region: "peek", Key: "m"},
+	}}
+	h := newMulti(t, s, regionRenderers())
+	h.until("Alpha")
+	// Its key opens it in the region of the screen; the stack stays.
+	h.key("g")
+	h.key("m")
+	h.until("My task")
+	rg := h.m.regions[0]
+	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/p" || strings.Join(rg.paths, ",") != "/mine" {
+		t.Fatalf("stack %d, region %v", len(h.m.stack), rg.paths)
+	}
+	// On a screen without the region it opens as a screen.
+	h.m.open("/q", false)
+	h.until("Quiet")
+	h.key("g")
+	h.key("m")
+	h.until("Mine page")
+	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/mine" {
+		t.Fatalf("stack %d", len(h.m.stack))
+	}
+}

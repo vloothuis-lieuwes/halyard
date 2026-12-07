@@ -429,6 +429,41 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-regions-trailing")).toBeNull();
   });
 
+  it("opens a nav entry with region in that region, and as a screen without it (spec 10.2.3)", async () => {
+    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail", key: "m" }] };
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    await mount((a) => (a.renderers = regionRenderers()));
+    const entry = (): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Mine")!;
+    expect(entry().getAttribute("aria-current")).toBeNull();
+    entry().click();
+    await settle(app);
+    expect(titles(app)).toEqual(["/list"]);
+    expect(app.querySelector('.hy-regions-trailing [data-hy-region="detail"]')?.textContent).toContain("Item A");
+    // Choosing it again fetches the region page again and adds nothing.
+    const before = server.fetched.filter((p) => p === "/item/a").length;
+    entry().click();
+    await settle(app);
+    expect(server.fetched.filter((p) => p === "/item/a").length).toBe(before + 1);
+    expect(app.querySelectorAll('[data-hy-region="detail"] .hy-close').length).toBe(1);
+    app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
+    await settle(app);
+    expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+    // Its key opens it in the region as well.
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "g", bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true }));
+    await settle(app);
+    expect(titles(app)).toEqual(["/list"]);
+    expect(app.querySelector('[data-hy-region="detail"]')?.textContent).toContain("Item A");
+  });
+
+  it("opens a nav entry with region as a screen when the screen has no such region", async () => {
+    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail" }] };
+    await mount((a) => (a.renderers = regionRenderers()));
+    [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Mine")!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
   it("chooses blocks and runs a bulk action with subjects", async () => {
     await mount();
     for (const id of ["a", "b"]) {

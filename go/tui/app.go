@@ -611,9 +611,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
 		m.gAt = time.Time{}
 		if path, ok := halyard.NavKeys(m.shell)[s]; ok {
-			m.openNav(path)
-			m.focus = ""
-			return nil
+			for _, n := range m.shell.Nav {
+				if n.Key == s && n.Path == path {
+					return m.openEntry(n)
+				}
+			}
 		}
 	} else {
 		m.gAt = time.Time{}
@@ -746,8 +748,7 @@ func (m *model) navKey(s string) tea.Cmd {
 	case "down", "j":
 		m.navSel = (m.navSel + 1) % n
 	case "enter", "right", "l":
-		path := m.shell.Nav[m.navSel].Path
-		return m.askLeave(m.stack, T("Discard and open"), func(m *model) { m.openNav(path) })
+		return m.openEntry(m.shell.Nav[m.navSel])
 	case "esc":
 		if len(m.stack) > 0 {
 			m.focus = ""

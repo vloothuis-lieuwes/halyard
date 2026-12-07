@@ -10,6 +10,13 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   control gets the draft, keep, Enter, focus and Escape hooks, the
   suggestions of 6.5.2 and, in SwiftUI, the Preview toggle and a link
   opener. Other core types still refuse a control.
+- A shell `nav` entry may carry `region` (core 10.2.3). When the current
+  screen has that region and no task is on top, choosing the entry (its
+  control, its key or the palette) replaces the region's stack with the
+  entry's `path`; otherwise it opens as a screen. Lit, SwiftUI and the TUI
+  follow it. Libraries: `NavOpen`, `NavRegionProblems`, `server.CheckShell`
+  (Go), `navOpen` (TS, Swift), `Halyard.Regions.nav_open/4` and
+  `nav_problems/1` (Elixir). Strict servers check the shell too.
 - Review capture, a debugging aid (`spec/review-capture.md`). With
   `HALYARD_REVIEW_DIR` set, a reviewer points at a block and saves a
   record (`halyard.review@1`: the block, its ancestors, page, client,

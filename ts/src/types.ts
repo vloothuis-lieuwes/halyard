@@ -286,6 +286,8 @@ export interface NavItem {
   prefetch?: PrefetchLevel;
   /** Names the entry for the keyboard (spec 10.4). */
   key?: string;
+  /** Opens path in this region of the current screen, when it has one (spec 10.2.3). */
+  region?: string;
 }
 
 /** Returns a deep copy of a JSON value. */

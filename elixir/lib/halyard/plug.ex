@@ -224,8 +224,11 @@ if Code.ensure_loaded?(Plug) do
       with {:ok, q} <- query(conn),
            {:ok, caps} <- caps(q, o),
            {:ok, shell} <- call_provider(o, :shell, [conn]),
-           {:ok, shell} <- Halyard.Fallback.shell(o.catalog, caps, shell, fallback(conn, o)) do
-        json(conn, 200, Halyard.CapsFallback.shell(shell, caps))
+           {:ok, shell} <- Halyard.Fallback.shell(o.catalog, caps, shell, fallback(conn, o)),
+           nav = Halyard.Regions.nav_problems(shell),
+           shell = Halyard.CapsFallback.shell(shell, caps),
+           :ok <- check(o, fn cat -> Server.check_shell(cat, caps, shell) ++ nav end) do
+        json(conn, 200, shell)
       else
         err -> fail(conn, err)
       end

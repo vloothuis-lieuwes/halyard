@@ -1,6 +1,6 @@
 {
   "name": "regions",
-  "description": "Regions: which regions a screen has, opening a page in a region, navigation from a region and what a screen change keeps (spec 10.2).",
+  "description": "Regions: which regions a screen has, opening a page in a region from an action or a nav entry, navigation from a region and what a screen change keeps (spec 10.2).",
   "cases": [
     {
       "name": "the page's regions win",
@@ -1542,6 +1542,197 @@
           "/x"
         ]
       }
+    },
+    {
+      "name": "a nav entry opens in its region",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/a",
+          "/b"
+        ]
+      },
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks/mine"
+        ]
+      }
+    },
+    {
+      "name": "a nav entry replaces the region stack even when it shows the path",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks/mine"
+        ]
+      },
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks/mine"
+        ]
+      }
+    },
+    {
+      "name": "a nav entry keeps the other regions",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "nav": [
+          "/x"
+        ]
+      },
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [
+          "/x"
+        ],
+        "peek": [
+          "/tasks/mine"
+        ]
+      }
+    },
+    {
+      "name": "a nav entry whose region the screen lacks opens a screen",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "detail"
+      },
+      "expect": null
+    },
+    {
+      "name": "a nav entry without region opens a screen",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine"
+      },
+      "expect": null
+    },
+    {
+      "name": "a nav entry with a bad region id opens a screen",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "Peek!"
+      },
+      "expect": null
+    },
+    {
+      "name": "a nav entry opens a screen when a task is on top",
+      "op": "nav_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "task": true,
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "peek"
+      },
+      "expect": null
+    },
+    {
+      "name": "a nav entry with no regions opens a screen",
+      "op": "nav_open",
+      "regions": [],
+      "entry": {
+        "label": "My tasks",
+        "path": "/tasks/mine",
+        "region": "peek"
+      },
+      "expect": null
     }
   ]
 }

@@ -39,6 +39,8 @@ private let shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
     #expect(shellMains(s).map(\.label) == ["A", "D", "E"])
     s.nav = [item("A", "/a")]
     #expect(shellMains(s).isEmpty)
+    s.nav = [NavItem(label: "R", path: "/r", weight: "main", region: "peek"), item("A", "/a", main: true)]
+    #expect(shellMains(s).map(\.path) == ["/a"])
     #expect(shellMains(nil).isEmpty)
 }
 

@@ -42,6 +42,7 @@ import {
   regionKeep,
   regionNavigate,
   regionOpen,
+  navOpen,
   regionsOf,
   parseQuery,
   refreshPreconditions,
@@ -237,6 +238,8 @@ function run(c: VectorCase): unknown {
       return regionsOf(c.page, c.shell);
     case "region_open":
       return regionOpen(c.regions!, c.stacks ?? {}, c.from ?? null, c.open!);
+    case "nav_open":
+      return navOpen(c.regions!, c.stacks ?? {}, c.entry!, c.task ?? false);
     case "region_navigate":
       return regionNavigate(c.rule, c.stack!, c.nav!);
     case "region_keep":

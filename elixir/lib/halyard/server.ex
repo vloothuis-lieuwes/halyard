@@ -319,6 +319,16 @@ defmodule Halyard.Server do
       forms(caps, p)
   end
 
+  @doc """
+  Checks a shell after the caps fallback against the catalog and the caps:
+  bad region entries and region types and props (spec 10.2.1). Nav entries
+  whose region names no region are checked with
+  `Halyard.Regions.nav_problems/1` before the fallback.
+  """
+  @spec check_shell(Catalog.t(), Caps.t(), Halyard.Shell.t()) :: [String.t()]
+  def check_shell(%Catalog{} = cat, %Caps{} = caps, %Halyard.Shell{} = s),
+    do: regions(cat, caps, s.regions)
+
   # Bad region entries and region types and props (spec 10.2.1).
   defp regions(cat, caps, rs) do
     Halyard.Regions.problems(rs) ++

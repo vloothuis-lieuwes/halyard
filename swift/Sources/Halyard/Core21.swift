@@ -43,6 +43,17 @@ public func regionOpen(_ regions: [Region], _ stacks: RegionStacks, from: String
     return out
 }
 
+/// The region stacks of every region after the user activates shell nav
+/// entry e (spec 10.2.3, nav entries). Nil when the client resets the
+/// screen stack to the entry's path instead: the screen has no such region,
+/// or task is true (the current entry of the screen stack is a task).
+public func navOpen(_ regions: [Region], _ stacks: RegionStacks, _ e: NavItem, task: Bool = false) -> RegionStacks? {
+    guard !task, let id = e.region, !id.isEmpty else { return nil }
+    var a = Action(id: "", kind: "open", label: e.label, scope: Scope(level: "page"), to: e.path)
+    a.region = id
+    return regionOpen(regions, stacks, from: nil, a)
+}
+
 /// The screen stack after navigation n from a page in a region whose type
 /// has rule (spec 10.2.5), and whether the region's top page closes. `push`
 /// opens `to` by intent, as does intent `task` under any rule; any other

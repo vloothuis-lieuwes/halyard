@@ -77,6 +77,8 @@ type vectorCase struct {
 	Stacks    RegionStacks       `json:"stacks"`
 	From      *string            `json:"from"`
 	Open      *Action            `json:"open"`
+	Entry     *NavItem           `json:"entry"`
+	Task      bool               `json:"task"`
 	Rule      *string            `json:"rule"`
 	Before    []Region           `json:"before"`
 	After     []Region           `json:"after"`
@@ -360,6 +362,10 @@ func runCase(t *testing.T, c *vectorCase) {
 			from = *c.From
 		}
 		if s, ok := RegionOpen(c.Regions, c.Stacks, from, c.Open); ok {
+			got = s
+		}
+	case "nav_open":
+		if s, ok := NavOpen(c.Regions, c.Stacks, *c.Entry, c.Task); ok {
 			got = s
 		}
 	case "region_navigate":

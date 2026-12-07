@@ -30,6 +30,9 @@ public final class Navigator {
     private(set) var regionGone: Set<String> = []
     /// Regions whose shown page holds unsaved edits.
     private(set) var regionDirty: Set<String> = []
+    /// How often each region's page was chosen again from a nav entry; a
+    /// change draws the page anew, which fetches it (spec 10.2.3).
+    private(set) var regionReloads: [String: Int] = [:]
     /// A change that waits for the user to confirm discarding unsaved edits.
     var pending: PendingChange?
     /// The regions each screen's page declared, by stack index.
@@ -275,6 +278,30 @@ public final class Navigator {
         a.region = id
         guard let next = regionOpen(regions, regionStacks, from: from, a) else { return false }
         if next != regionStacks { setStacks(next) }
+        return true
+    }
+
+    /// Opens shell entry item: in its region when the current screen has it
+    /// and no task is on top, else as a new stack (spec 10.2.3, nav
+    /// entries).
+    public func openNav(_ item: NavItem) {
+        if !openEntry(item.path, region: item.region) { reset(item.path) }
+    }
+
+    /// Opens path in region id for a nav entry or a tab that names it (spec
+    /// 10.2.3, nav entries). False when the screen has no such region or a
+    /// task is on top: the caller then opens path as a new stack. Choosing
+    /// the page the region shows again draws it anew, which fetches it,
+    /// unless it holds unsaved edits.
+    func openEntry(_ path: String, region id: String?) -> Bool {
+        guard let id else { return false }
+        let item = NavItem(label: "", path: path, region: id)
+        guard let next = Halyard.navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") else { return false }
+        if next == regionStacks {
+            if !regionDirty.contains(id) { regionReloads[id, default: 0] += 1 }
+        } else {
+            setStacks(next)
+        }
         return true
     }
 
@@ -635,7 +662,7 @@ struct RegionPane: View {
                     dirty: { nav.setRegionDirty($0, region: id) },
                     openRegion: { target, to in nav.openRegion(target, to, from: id) }
                 )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
-            .id("\(id)/\(depth)/\(path)")
+            .id("\(id)/\(depth)/\(path)/\(nav.regionReloads[id] ?? 0)")
             .environment(\.halyardCurrentPath, nav.currentPath)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if depth >= 0 {

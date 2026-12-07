@@ -130,6 +130,42 @@ func RegionOpen(regions []Region, stacks RegionStacks, from string, a *Action) (
 	return out, true
 }
 
+// NavOpen applies the user's activation of shell nav entry e (spec 10.2.3,
+// nav entries). regions are the current screen's entries; task is true when
+// the current entry of the screen stack is a task. It returns the new
+// stacks of every region in regions and true; or nil and false when the
+// client resets the screen stack to e.Path instead. stacks is not changed.
+func NavOpen(regions []Region, stacks RegionStacks, e NavItem, task bool) (RegionStacks, bool) {
+	if task || e.Region == "" {
+		return nil, false
+	}
+	return RegionOpen(regions, stacks, "", &Action{Kind: KindOpen, Label: e.Label, To: e.Path, Region: e.Region})
+}
+
+// NavRegionProblems lists the nav entries of s whose region breaks the id
+// grammar or names no region of the shell, for a library's strict check
+// (spec 10.2.3). It holds no values.
+func NavRegionProblems(s *Shell) []string {
+	if s == nil {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, r := range s.Regions {
+		ids[r.ID] = true
+	}
+	var out []string
+	for _, n := range s.Nav {
+		switch {
+		case n.Region == "":
+		case !ValidRegionID(n.Region):
+			out = append(out, "nav: a region id breaks the grammar")
+		case !ids[n.Region]:
+			out = append(out, "nav: a region names no region of the shell")
+		}
+	}
+	return out
+}
+
 // RegionNavigate applies navigation n from a page in a region whose type
 // has navigation rule rule (spec 10.2.5). It returns the new screen stack
 // and whether the region's top page closes. A dismiss closes it; until has

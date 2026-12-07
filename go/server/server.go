@@ -282,7 +282,15 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, halyard.CapsFallbackShell(s, caps))
+	// Nav regions are checked against the shell's own regions, before the
+	// caps remove any: a client without the region opens a screen.
+	nav := halyard.NavRegionProblems(s)
+	s = halyard.CapsFallbackShell(s, caps)
+	if h.o.Validate && h.invalid(append(CheckShell(h.o.Catalog, caps, s), nav...)) {
+		h.failInvalid(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, s)
 }
 
 func (h *handler) page(w http.ResponseWriter, r *http.Request) {
