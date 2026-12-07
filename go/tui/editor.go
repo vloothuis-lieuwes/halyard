@@ -314,10 +314,14 @@ func (m *model) externalEdit(f *form, fd *field) tea.Cmd {
 	before := fd.area.Value()
 	start := time.Now()
 	c := exec.Command(args[0], append(args[1:], path)...)
-	return tea.ExecProcess(c, func(err error) tea.Msg {
+	return runEditor(c, func(err error) tea.Msg {
 		return editedMsg{f: f, fd: fd, dir: dir, before: before, start: start, err: err}
 	})
 }
+
+// runEditor gives the terminal to c until it ends, then sends fn's message.
+// Tests replace it.
+var runEditor = tea.ExecProcess
 
 // writeTemp writes text to a new file only the user can read, in a new
 // directory only the user can enter.

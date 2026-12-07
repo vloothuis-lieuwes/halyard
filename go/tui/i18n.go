@@ -178,7 +178,6 @@ var nl = map[string]string{
 	"saved":                                                                  "opgeslagen",
 	"not saved":                                                              "niet opgeslagen",
 	"Not saved.":                                                             "Niet opgeslagen.",
-	"tab next · ←/→ choose · space toggle · enter save · esc undo or close": "tab volgende · ←/→ kiezen · spatie aan/uit · enter opslaan · esc ongedaan maken of sluiten",
 
 	// Form messages.
 	"Choose one.":                  "Kies er een.",
@@ -197,7 +196,6 @@ var nl = map[string]string{
 	"none":                         "geen",
 	"[ ] no":                       "[ ] nee",
 	"[x] yes":                      "[x] ja",
-	"tab next · ←/→ choose · space toggle · enter or ctrl+s submit · esc cancel": "tab volgende · ←/→ kiezen · spatie aan/uit · enter of ctrl+s versturen · esc annuleren",
 
 	// Values and cards.
 	"yes":         "ja",
@@ -217,25 +215,64 @@ var nl = map[string]string{
 	" · %d pending":             " · %d wachtend",
 	"%d selected · space mark · a bulk actions · esc clear": "%d gekozen · spatie markeren · a bulkacties · esc wissen",
 	"enter open · tab page · ? help · q quit":               "enter openen · tab pagina · ? hulp · q stoppen",
-	"a actions · e edit · p page":                           "a acties · e bewerken · p pagina",
-	"open":                                                  "openen",
-	"edit":                                                  "bewerken",
-	"actions":                                               "acties",
-	" · space select":                                       " · spatie kiezen",
-	" · / filter":                                           " · / filteren",
-	" · esc close":                                          " · esc sluiten",
-	" · esc main":                                           " · esc hoofdvenster",
-	" · esc back":                                           " · esc terug",
-	" · tab pane · ? help · q quit":                         " · tab venster · ? hulp · q stoppen",
-	"\n\nGo to":                                             "\n\nGa naar",
-	"Any key closes this help.":                             "Elke toets sluit deze hulp.",
+	"  No matches.":                         "  Geen resultaten.",
+	" · ctrl+e editor":                      " · ctrl+e editor",
+	"Could not make a file for the editor.": "Kon geen bestand maken voor de editor.",
+	"Could not read the editor's file; the text is unchanged.": "Kon het bestand van de editor niet lezen; de tekst is niet veranderd.",
+	"Discard":                       "Weggooien",
+	"Discard changes?":              "Wijzigingen weggooien?",
+	"Nothing here takes a passage.": "Hier kan geen passage worden gekozen.",
+	"Passage":                       "Passage",
+	"Saving…":                       "Opslaan…",
+	"Select 1 to %d characters.":    "Kies 1 tot %d tekens.",
+	"Select a passage first: v, then the arrows.":                                                    "Kies eerst een passage: v, dan de pijltjes.",
+	"Set $EDITOR to edit in your own editor.":                                                        "Stel $EDITOR in om in je eigen editor te bewerken.",
+	"The editor ended with an error; the text is unchanged.":                                         "De editor stopte met een fout; de tekst is niet veranderd.",
+	"The editor returned at once. An editor that opens a window must wait, for example code --wait.": "De editor kwam meteen terug. Een editor met een eigen venster moet wachten, bijvoorbeeld code --wait.",
+	"The form closed while you edited. Your text is in %s":                                           "Het formulier sloot terwijl je bewerkte. Je tekst staat in %s",
+	"The text changed; the selection was cleared.":                                                   "De tekst is veranderd; de selectie is gewist.",
+	"The text is over %d bytes; it is unchanged.":                                                    "De tekst is langer dan %d bytes; hij is niet veranderd.",
+	"This form has no action to save it.":                                                            "Dit formulier heeft geen actie om het op te slaan.",
+	"This passage cannot be sent.":                                                                   "Deze passage kan niet worden verstuurd.",
+	"This text cannot be selected here. a offers the action without a passage.":                      "Deze tekst kan hier niet worden geselecteerd. a biedt de actie zonder passage.",
+	"arrows extend · o other end · w/b word":                                                         "pijltjes uitbreiden · o andere kant · w/b woord",
+	"arrows move · v or shift+arrows select · esc cancel":                                            "pijltjes verplaatsen · v of shift+pijltjes selecteren · esc annuleren",
+	"ctrl+e editor":           "ctrl+e editor",
+	"ctrl+s save":             "ctrl+s opslaan",
+	"ctrl+s save · esc close": "ctrl+s opslaan · esc sluiten",
+	"ctrl+s submit":           "ctrl+s versturen",
+	"enter new line":          "enter nieuwe regel",
+	"enter or ctrl+s submit":  "enter of ctrl+s versturen",
+	"enter save":              "enter opslaan",
+	"esc cancel":              "esc annuleren",
+	"esc undo or close":       "esc ongedaan maken of sluiten",
+	"quote":                   "citeren",
+	"space toggle":            "spatie aan/uit",
+	"tab next":                "tab volgende",
+	"type to filter · ↑/↓ move · enter choose · esc cancel": "typ om te filteren · ↑/↓ verplaatsen · enter kiezen · esc annuleren",
+	"←/→ choose":                    "←/→ kiezen",
+	"a actions · e edit · p page":   "a acties · e bewerken · p pagina",
+	"open":                          "openen",
+	"edit":                          "bewerken",
+	"actions":                       "acties",
+	" · space select":               " · spatie kiezen",
+	" · / filter":                   " · / filteren",
+	" · esc close":                  " · esc sluiten",
+	" · esc main":                   " · esc hoofdvenster",
+	" · esc back":                   " · esc terug",
+	" · tab pane · ? help · q quit": " · tab venster · ? hulp · q stoppen",
+	"\n\nGo to":                     "\n\nGa naar",
+	"Any key closes this help.":     "Elke toets sluit deze hulp.",
 	helpText: `Sneltoetsen
 
-  j/k, ↑/↓     verplaatsen
+  j/k, ↑/↓     volgend item met een actie; scrollt langs tekst
   g/G          eerste, laatste
-  enter        selectie openen
+  pgdn/pgup    een scherm scrollen (ctrl+d/ctrl+u een half)
+  enter        wat de statusregel zegt: openen, bewerken, uitvoeren
   a            acties van de selectie
-  e            een veld van de selectie bewerken
+  e            een veld van de selectie bewerken; op een lange
+               tekst: openen in $EDITOR
+  v            tekst kiezen om te citeren (pijltjes, v, o, enter)
   p            paginaacties
   spatie       kiezen voor een bulkactie
   /            filteren

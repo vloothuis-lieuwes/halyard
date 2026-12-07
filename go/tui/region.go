@@ -33,6 +33,17 @@ type region struct {
 // show closes the page view of rg and starts one for the page it shows now.
 func (m *model) show(rg *region) {
 	if rg.pv != nil {
+		// A new page of the same region keeps the selected id when it has
+		// it.
+		var next string
+		m.guard(rg.pv, func() { next = rg.pv.selectedID() })
+		defer func() {
+			if rg.pv != nil && next != "" {
+				rg.pv.pendingSel = next
+			}
+		}()
+	}
+	if rg.pv != nil {
 		rg.pv.close()
 		rg.pv = nil
 	}
@@ -350,14 +361,20 @@ func (m *model) askLeave(pvs []*pageView, yes string, do func(*model)) tea.Cmd {
 	return nil
 }
 
-// reset replaces the whole stack with path, as a shell nav entry does. When
-// an open form has unsaved edits it asks first.
-func (m *model) reset(path string) tea.Cmd {
+// resetFrom replaces the whole stack with path, as a shell nav entry does,
+// for page view pv. When an open form has unsaved edits it asks first. A
+// region page keeps the focus.
+func (m *model) resetFrom(pv *pageView, path string) tea.Cmd {
 	if !halyard.ValidPath(path) {
 		m.setError(T("The server sent a path the app cannot open."))
 		return nil
 	}
-	return m.askLeave(m.stack, T("Discard and open"), func(m *model) { m.openNav(path) })
+	return m.askLeave(m.stack, T("Discard and open"), func(m *model) {
+		m.openNav(path)
+		if pv.region != "" && m.regionByID(pv.region) != nil {
+			m.focus = pv.region
+		}
+	})
 }
 
 // setLens picks the lens of page view pv after a change: the registered
@@ -440,10 +457,14 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 		Renderers: m.r,
 		Perform:   func(a *halyard.Action, subject string) tea.Cmd { return m.perform(pv, a, subject) },
 		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "") },
-		Reset:     m.reset,
-		Save:      m.save,
-		OpenURL:   m.openURL,
-		Choose:    m.choose,
+		Reset: func(path string) tea.Cmd {
+			// A region page that resets the stack keeps the keyboard, so a
+			// switcher can be used again at once.
+			return m.resetFrom(pv, path)
+		},
+		Save:    m.save,
+		OpenURL: m.openURL,
+		Choose:  m.choose,
 		Submit: func(a *halyard.Action, subject string, values map[string]any, then func(*halyard.Outcome) tea.Cmd) tea.Cmd {
 			return m.lensSubmit(pv, a, subject, values, then)
 		},

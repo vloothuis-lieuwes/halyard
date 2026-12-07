@@ -763,6 +763,17 @@ func abs(n int) int {
 	return n
 }
 
+// selectedID returns the id of the selected block or markup, or "".
+func (pv *pageView) selectedID() string {
+	if pv.lens != nil {
+		return pv.lens.Selected()
+	}
+	if r, ok := pv.selected(); ok {
+		return r.id()
+	}
+	return ""
+}
+
 func (pv *pageView) selected() (row, bool) {
 	if pv.lens != nil && pv.res != nil {
 		id := pv.lens.Selected()
@@ -1536,11 +1547,14 @@ func problemText(p halyard.Problem) string {
 
 const helpText = `Keys
 
-  j/k, ↑/↓     move
+  j/k, ↑/↓     next item that acts; scrolls past text
   g/G          first, last
-  enter        open the selection
+  pgdn/pgup    scroll a screen (ctrl+d/ctrl+u half)
+  enter        what the status line says: open, edit, run
   a            actions of the selection
-  e            edit a field of the selection
+  e            edit a field of the selection; on a long
+               text input, open it in $EDITOR
+  v            select text to quote (arrows, v, o, enter)
   p            page actions
   space        select for a bulk action
   /            filter
