@@ -69,11 +69,19 @@ func Marked(s string, marks []halyard.Mark) string {
 		return s
 	}
 	runes := []rune(s)
-	on := make([]bool, len(runes))
+	// depth counts the marks open at each code point, so the work is
+	// linear in the text and the marks however long they are.
+	depth := make([]int, len(runes)+1)
 	for _, mk := range marks {
-		for i := max(mk.Start, 0); i < min(mk.End, len(runes)); i++ {
-			on[i] = true
+		if from, to := max(mk.Start, 0), min(mk.End, len(runes)); from < to {
+			depth[from]++
+			depth[to]--
 		}
+	}
+	on := make([]bool, len(runes))
+	for i, n := 0, 0; i < len(runes); i++ {
+		n += depth[i]
+		on[i] = n > 0
 	}
 	var sb strings.Builder
 	for i := 0; i < len(runes); {
