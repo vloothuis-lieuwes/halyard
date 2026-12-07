@@ -15,7 +15,7 @@ import (
 // Styles are the styles the app and the generic views use. Custom
 // renderers may use them to fit in.
 var Styles = struct {
-	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Key, Nav, NavActive, Mark, Box lipgloss.Style
+	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Key, Nav, NavActive, Box lipgloss.Style
 }{
 	Title:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12")),
 	Label:     lipgloss.NewStyle().Bold(true),
@@ -28,7 +28,6 @@ var Styles = struct {
 	Key:       lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
 	Nav:       lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
 	NavActive: lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
-	Mark:      lipgloss.NewStyle().Underline(true),
 	Box:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(0, 1),
 }
 
@@ -90,7 +89,9 @@ func Marked(s string, marks []halyard.Mark) string {
 			j++
 		}
 		if on[i] {
-			sb.WriteString(Styles.Mark.Render(string(runes[i:j])))
+			// One underline sequence per run: a style would wrap each
+			// character.
+			sb.WriteString("\x1b[4m" + string(runes[i:j]) + "\x1b[24m")
 		} else {
 			sb.WriteString(string(runes[i:j]))
 		}

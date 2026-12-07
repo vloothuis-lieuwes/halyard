@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -42,8 +43,8 @@ func TestMarkedUnderlinesOnlyThePassage(t *testing.T) {
 	if lipgloss.Width(out) != len("one two three") || !strings.HasPrefix(out, "one ") {
 		t.Fatalf("text changed: %q", out)
 	}
-	if out == "one two three" && Styles.Mark.Render("x") != "x" {
-		t.Fatal("nothing underlined")
+	if want := "one \x1b[4mtwo three\x1b[24m"; out != want {
+		t.Fatalf("got %q, want %q", out, want)
 	}
 	if Marked("abc", nil) != "abc" {
 		t.Fatal("no marks changes the text")
@@ -92,5 +93,26 @@ func TestAppMarkMenu(t *testing.T) {
 	h.until("done.")
 	if len(got) != 2 || got[1].Action != "comment" || got[1].Subject != "a" || got[1].Values != nil {
 		t.Fatalf("submits %+v", got)
+	}
+}
+
+// The worst case: the most marks, each over the whole long text, and as
+// many separate runs as the marks allow.
+func TestMarkedWorstCase(t *testing.T) {
+	text := strings.Repeat("ab", maxText/2)
+	var whole, runs []halyard.Mark
+	for i := range halyard.MaxMarks {
+		whole = append(whole, halyard.Mark{Start: 0, End: len(text)})
+		runs = append(runs, halyard.Mark{Start: 2 * i, End: 2*i + 1})
+	}
+	start := time.Now()
+	for _, marks := range [][]halyard.Mark{whole, runs} {
+		out := Marked(text, marks)
+		if extra := len(out) - len(text); extra > (2*halyard.MaxMarks+1)*32 {
+			t.Fatalf("output grew by %d bytes", extra)
+		}
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("took %v", d)
 	}
 }
