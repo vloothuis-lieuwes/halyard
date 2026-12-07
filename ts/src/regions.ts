@@ -59,7 +59,7 @@ export function regionProblems(rs: readonly Region[]): string[] {
 
 /** Reports whether paths a and b have the same part before `?` (spec 6.5.1, 10.2.3). */
 export function samePage(a: string, b: string): boolean {
-  return a.split("?")[0] === b.split("?")[0];
+  return a !== "" && b !== "" && a.split("?")[0] === b.split("?")[0];
 }
 
 /**
@@ -67,7 +67,8 @@ export function samePage(a: string, b: string): boolean {
  * regions are the current screen's entries, from is the region id of the
  * page the action is on (null for the screen), and depth that page's index
  * in from's region stack: -1 for the region's own path, undefined for the
- * top. Returns the new stacks of every region, or null when the client
+ * top. Another depth below -1, or not an integer, leaves the stacks
+ * unchanged. Returns the new stacks of every region, or null when the client
  * opens `to` as a screen by intent (10.1). From a page in the region, a
  * `to` with the same part before `?` as that page replaces it in place and
  * keeps the pages above it; another `to` drops the pages above it and is
@@ -78,7 +79,7 @@ export function regionOpen(regions: readonly Region[], stacks: RegionStacks, fro
   if (!r) return null;
   const out: RegionStacks = {};
   for (const x of regions) out[x.id] = [...(stacks[x.id] ?? [])];
-  if (!a.to || !validPath(a.to)) return out;
+  if (!a.to || !validPath(a.to) || (depth !== undefined && !(Number.isInteger(depth) && depth >= -1))) return out;
   if (from !== r.id) {
     out[r.id] = [a.to];
     return out;
@@ -102,6 +103,7 @@ export function regionOpen(regions: readonly Region[], stacks: RegionStacks, fro
  * otherwise, or when there is no such region. stacks is not changed.
  */
 export function regionInPlace(regions: readonly Region[], stacks: RegionStacks, from: string, to: string, depth?: number): RegionStacks | null {
+  if (depth !== undefined && !(Number.isInteger(depth) && depth >= -1)) return null;
   const r = regions.find((x) => x.id === from);
   const st = stacks[from] ?? [];
   const at = Math.min(depth ?? st.length - 1, st.length - 1);

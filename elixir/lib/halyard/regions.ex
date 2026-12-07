@@ -84,7 +84,8 @@ defmodule Halyard.Regions do
   10.2.3). `regions` are the current screen's entries; `from` is the
   region id of the page the action is on, or nil for the screen; `depth`
   is that page's index in `from`'s region stack, -1 for the region's own
-  path, nil for the top. Returns `{:ok, stacks}` with the stacks of every
+  path, nil for the top; a depth below -1 leaves the stacks unchanged.
+  Returns `{:ok, stacks}` with the stacks of every
   region in `regions`, or `:screen` when the client opens `to` as a screen
   by intent instead (spec 10.1). From a page in the region, a `to` with the
   same part before `?` as that page replaces it in place and keeps the
@@ -101,6 +102,7 @@ defmodule Halyard.Regions do
 
       cond do
         not Nav.valid_path?(to) -> {:ok, out}
+        is_integer(depth) and depth < -1 -> {:ok, out}
         from != id -> {:ok, Map.put(out, id, [to])}
         true -> {:ok, Map.put(out, id, open_from(r, out[id], depth, to))}
       end
@@ -145,7 +147,8 @@ defmodule Halyard.Regions do
     st = Map.get(stacks, from) || []
     at = min(depth || length(st) - 1, length(st) - 1)
 
-    with %Region{} = r <- Enum.find(regions, &(&1.id == from)),
+    with true <- not is_integer(depth) or depth >= -1,
+         %Region{} = r <- Enum.find(regions, &(&1.id == from)),
          true <- Nav.valid_path?(to) and same_page?(page_at(r, st, at), to) do
       open(regions, stacks, from, %Action{kind: "open", region: from, to: to}, at)
     else

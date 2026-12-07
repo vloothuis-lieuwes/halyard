@@ -1196,6 +1196,46 @@
       }
     },
     {
+      "name": "a depth below -1 leaves the stacks unchanged",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/b",
+          "/c"
+        ]
+      },
+      "from": "peek",
+      "from_depth": -3,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/d",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/b",
+          "/c"
+        ]
+      }
+    },
+    {
       "name": "in place: the same page with another query replaces the shown page",
       "op": "region_in_place",
       "regions": [
@@ -1341,6 +1381,30 @@
       },
       "from": "peek",
       "to": "//tasks?x=1",
+      "expect": null
+    },
+    {
+      "name": "in place: a depth below -1 is not in place",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/b?x=1"
+        ]
+      },
+      "from": "peek",
+      "from_depth": -2,
+      "to": "/b?x=2",
       "expect": null
     },
     {

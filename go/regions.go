@@ -113,7 +113,7 @@ func RegionOpen(regions []Region, stacks RegionStacks, from string, a *Action) (
 
 // RegionOpenAt is [RegionOpen] from the page at index depth of from's
 // region stack, -1 for the region's own path. A depth past the top is the
-// top. From a page in the region, a to with the same part before "?" as
+// top; a depth below -1 leaves the stacks unchanged. From a page in the region, a to with the same part before "?" as
 // that page replaces it in place and keeps the pages above it; another to
 // drops the pages above it and is pushed. A bad to leaves the stacks
 // unchanged. stacks is not changed.
@@ -135,7 +135,7 @@ func RegionOpenAt(regions []Region, stacks RegionStacks, from string, depth int,
 	for _, r := range regions {
 		out[r.ID] = append([]string{}, stacks[r.ID]...)
 	}
-	if !ValidPath(a.To) {
+	if !ValidPath(a.To) || depth < -1 {
 		return out, true
 	}
 	if from != a.Region {
@@ -186,7 +186,7 @@ func RegionInPlace(regions []Region, stacks RegionStacks, from string, depth int
 			continue
 		}
 		at := min(depth, len(stacks[from])-1)
-		if !ValidPath(to) || !SamePage(regionPageAt(r, stacks[from], at), to) {
+		if depth < -1 || !ValidPath(to) || !SamePage(regionPageAt(r, stacks[from], at), to) {
 			return nil, false
 		}
 		return RegionOpenAt(regions, stacks, from, at, &Action{Kind: "open", To: to, Region: from})
