@@ -1339,6 +1339,7 @@ def query_vectors():
     q("req", "/r", [T("q", required=True)])
     q("reqbool", "/rb", [T("on", "boolean", required=True)])
     q("unk", "/u", [T("c", "color")])
+    q("app", "/a", [T("c", "acme.color")])
     q("prefilled", "/p", [T("q", value="x"), T("tags", "multichoice", values=["a", "b"]), T("on", "boolean", value="true")])
     q("odd", "/o", [T("a b")])
     q("long", "/s", [T("q")])
@@ -1398,6 +1399,7 @@ def query_vectors():
         c("a user string for multichoice is refused", "search", {"status": "open"}, None),
         c("a user string for boolean is refused", "search", {"mine": "true"}, None),
         c("an unknown type is text", "unk", {"c": "red"}, "/u?c=red"),
+        c("an app type is text", "app", {"c": "#3366cc"}, "/a?c=%233366cc"),
         c("initial values are used", "prefilled", {}, "/p?q=x&tags=a&tags=b&on=true"),
         c("user values replace initial values", "prefilled", {"q": "y", "tags": [], "on": False}, "/p?q=y"),
         c("null clears an initial value", "prefilled", {"q": None}, "/p?tags=a&tags=b&on=true"),
@@ -2135,6 +2137,127 @@ def autosave_vectors():
     ]})
 
 
+def marks_vectors():
+    text = "The token expires after one hour. The token is signed."  # 54 code points
+    def page(blocks=None, actions=None, classes=None, extra=None):
+        p = {"halyard": "2.0", "path": "/doc", "title": "Doc", "position": "p1",
+             "blocks": blocks, "actions": actions or [], "classes": classes or {}}
+        if extra: p.update(extra)
+        return p
+    def blk(id, marks, text=text, cls=None, typ="halyard.entry@1"):
+        b = {"id": id, "type": typ, "label": id, "props": {"text": text} if text is not None else {}}
+        if marks is not None: b["marks"] = marks
+        if cls: b["class"] = cls
+        return b
+    M = lambda id, s, e, label="Comment", **kw: dict({"id": id, "start": s, "end": e, "label": label}, **kw)
+    actions = [
+        {"id": "open-thread", "kind": "open", "label": "Open thread", "scope": {"level": "mark"}, "to": "/threads/{id}", "prefetch": "intent"},
+        {"id": "open-prop", "kind": "open", "label": "Open by prop", "scope": {"level": "mark"}, "to": "/x/{props.text}"},
+        {"id": "resolve", "kind": "submit", "label": "Resolve", "scope": {"level": "mark"}, "submit": True},
+        {"id": "resolve-b", "kind": "submit", "label": "Resolve B only", "scope": {"level": "mark", "target": "B"}, "submit": True},
+        {"id": "comment", "kind": "submit", "label": "Comment", "scope": {"level": "gesture", "gesture": "quote"}, "submit": True},
+        {"id": "comment-open", "kind": "open", "label": "Comment (open)", "scope": {"level": "gesture", "gesture": "quote"}, "to": "/new"},
+        {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "optimistic": "set"},
+    ]
+    classes = {"blk": {"actions": ["comment", "comment-open", "resolve", "close"]}, "own": {"actions": ["resolve", "resolve-b"]}}
+    main = page([
+        blk("A", [M("c1", 4, 9, "Ann: which token?", **{"class": "own"}), M("c2", 0, 33, "Bob"), M("c3", 4, 9, "No class")], cls="blk"),
+        blk("B", [M("c4", 34, 54, "Cy", **{"class": "own"})], cls="blk"),
+        blk("C", None),
+    ], actions, classes)
+    cases = []
+    def case(name, op, expect, **kw):
+        c = {"name": name, "op": op}; c.update(kw); c["expect"] = expect; cases.append(c)
+
+    # marks op
+    case("kept marks, in order", "marks", [
+        {"id": "c1", "start": 4, "end": 9, "label": "Ann: which token?", "class": "own"},
+        {"id": "c2", "start": 0, "end": 33, "label": "Bob"},
+        {"id": "c3", "start": 4, "end": 9, "label": "No class"}], page=main, id="A")
+    case("no marks", "marks", [], page=main, id="C")
+    bad = page([blk("A", [
+        M("ok", 0, 3), "not an object", {"start": 0, "end": 3, "label": "x"}, M("", 0, 3), M(7, 0, 3),
+        M("s", "0", 3), M("f", 0.5, 3), M("neg", -1, 3), M("eq", 3, 3), M("rev", 5, 3), M("past", 50, 55),
+        M("end", 50, 54), M("nolabel", 0, 3, None), M("emptylabel", 0, 3, ""), M("numlabel", 0, 3, 5),
+        M("longlabel", 0, 3, "x" * 257), M("label256", 0, 3, "x" * 256), M("badclass", 0, 3, **{"class": 5}),
+        M("intfloat", 1.0, 2.0)])])
+    for m in bad["blocks"][0]["marks"]:
+        if isinstance(m, dict) and m.get("label") is None and "label" in m: del m["label"]
+    case("ignored marks", "marks", [
+        {"id": "ok", "start": 0, "end": 3, "label": "Comment"},
+        {"id": "end", "start": 50, "end": 54, "label": "Comment"},
+        {"id": "label256", "start": 0, "end": 3, "label": "x" * 256},
+        {"id": "intfloat", "start": 1, "end": 2, "label": "Comment"}], page=bad, id="A")
+    astral = page([blk("A", [M("e", 1, 2, "Emoji"), M("e2", 2, 3, "After")], text="a😀b")])
+    case("offsets count code points", "marks", [
+        {"id": "e", "start": 1, "end": 2, "label": "Emoji"}, {"id": "e2", "start": 2, "end": 3, "label": "After"}], page=astral, id="A")
+    case("a mark past the last code point", "marks", [], page=page([blk("A", [M("e", 0, 4)], text="a😀b")]), id="A")
+    case("text not a string", "marks", [], page=page([blk("A", [M("e", 0, 1)], text=None)]), id="A")
+    case("text a number", "marks", [], page=page([dict(blk("A", [M("e", 0, 1)]), props={"text": 5})]), id="A")
+    case("marks not a list", "marks", [], page=page([dict(blk("A", None), marks={"id": "e"})]), id="A")
+    many = [M("m%d" % i, 0, 1) for i in range(257)]
+    many[0] = M("m0", 0, 99)  # ignored, still counts toward 256
+    case("only the first 256 entries", "marks", [{"id": "m%d" % i, "start": 0, "end": 1, "label": "Comment"} for i in range(1, 256)],
+         page=page([blk("A", many)]), id="A")
+    # validate
+    case("valid with marks", "validate", None, page=main)
+    case("mark id equals a block id", "validate", "duplicate_id", page=page([blk("A", [M("B", 0, 1)]), blk("B", None)]))
+    case("mark id equals a markup id", "validate", "duplicate_id",
+         page=page([blk("A", [M("s", 0, 1)])], extra={"markup": [{"id": "s", "kind": "halyard.section@1", "label": "S", "start": "A", "end": "A"}]}))
+    case("two marks share an id", "validate", "duplicate_id", page=page([blk("A", [M("m", 0, 1)]), blk("B", [M("m", 2, 3)])]))
+    case("an ignored mark still counts", "validate", "duplicate_id", page=page([blk("A", [M("m", 0, 1), M("m", 9, 1)])]))
+    case("an ignored mark without text still counts", "validate", "duplicate_id", page=page([blk("A", [M("A", 0, 1)], text=None)]))
+    case("a non-string mark id does not count", "validate", None, page=page([blk("A", [M(5, 0, 1), M(5, 0, 1)])]))
+    # mark_actions
+    case("open needs no class; submit needs the mark's class", "mark_actions", ["open-thread", "resolve"], page=main, id="c1")
+    case("a mark without a class has no submit", "mark_actions", ["open-thread"], page=main, id="c2")
+    case("the block's class does not count", "mark_actions", ["open-thread"], page=main, id="c3")
+    case("target matches the mark's block", "mark_actions", ["open-thread", "resolve", "resolve-b"], page=main, id="c4")
+    case("an ignored mark has no actions", "mark_actions", [], page=bad, id="rev")
+    case("a block id is not a mark", "mark_actions", [], page=main, id="A")
+    case("mark actions are not block actions", "block_actions", ["comment", "close"], page=main, id="A")
+    case("no quote twin without the class", "block_actions", [], page=main, id="C")
+    # fill
+    case("{id} is the mark id", "fill", "/threads/c1", page=main, action="open-thread", subject="c1", target="")
+    case("a mark has no props", "fill", None, page=main, action="open-prop", subject="c1", target="")
+    # prefetch
+    case("mark actions give one path per kept mark", "prefetch_paths",
+         {"/threads/c1": "intent", "/threads/c2": "intent", "/threads/c3": "intent", "/threads/c4": "intent"}, page=main)
+    # check
+    sub = lambda action, subject, **kw: dict({"path": "/doc", "position": "p1", "action": action, "subject": subject}, **kw)
+    case("a submit on a mark", "check", {"action": "resolve"}, page=main, submit=sub("resolve", "c1"))
+    case("a mark submit the mark's class does not list", "check", {"code": "unknown_action", "subject": "c2"}, page=main, submit=sub("resolve", "c2"))
+    case("a mark action on a block", "check", {"code": "unknown_action", "subject": "A"}, page=main, submit=sub("resolve", "A"))
+    q = {"quote": "token", "prefix": "The ", "suffix": " expires after one hour"[:32]}
+    case("a quote", "check", {"action": "comment"}, page=main, submit=sub("comment", "A", values=q))
+    case("a quote twin without values", "check", {"action": "comment"}, page=main, submit=sub("comment", "A"))
+    case("a quote of kind open is no action", "check", {"code": "unknown_action", "subject": "A"}, page=main, submit=sub("comment-open", "A"))
+    case("a quote without a class", "check", {"code": "unknown_action", "subject": "C"}, page=main, submit=sub("comment", "C", values=q))
+    case("an empty quote", "check", {"code": "invalid", "subject": "A", "path": "/values/quote"}, page=main, submit=sub("comment", "A", values={"quote": ""}))
+    case("a quote of 1000 code points", "check", {"action": "comment"}, page=main, submit=sub("comment", "A", values={"quote": "😀" * 1000}))
+    case("a quote of 1001 code points", "check", {"code": "invalid", "subject": "A", "path": "/values/quote"}, page=main, submit=sub("comment", "A", values={"quote": "x" * 1001}))
+    case("a quote that is not a string", "check", {"code": "invalid", "subject": "A", "path": "/values/quote"}, page=main, submit=sub("comment", "A", values={"quote": 5}))
+    case("values without a quote", "check", {"code": "invalid", "subject": "A", "path": "/values/quote"}, page=main, submit=sub("comment", "A", values={"prefix": "x"}))
+    case("a prefix of 33 code points", "check", {"code": "invalid", "subject": "A", "path": "/values/prefix"}, page=main, submit=sub("comment", "A", values={"quote": "x", "prefix": "y" * 33}))
+    case("a suffix that is not a string", "check", {"code": "invalid", "subject": "A", "path": "/values/suffix"}, page=main, submit=sub("comment", "A", values={"quote": "x", "suffix": None}))
+    case("other values are the type's", "check", {"action": "comment"}, page=main, submit=sub("comment", "A", values={"quote": "x", "part": "2"}))
+    # hostile text is data: marks and quotes keep it as sent
+    odd = "a\u2028b\u0085c\u001b[31m**d**<b>e</b>"
+    oddp = page([blk("A", [M("o", 0, 3, odd)], text=odd)])
+    case("odd characters in a label and text stay as sent", "marks", [{"id": "o", "start": 0, "end": 3, "label": odd}], page=oddp, id="A")
+    case("odd characters in a quote", "check", {"action": "comment"}, page=main,
+         submit=sub("comment", "A", values={"quote": odd, "prefix": "\u2028\u0085", "suffix": "\u001b"}))
+    # optimistic
+    qset = copy.deepcopy(main)
+    qset["actions"][4]["optimistic"] = "set"
+    qset["actions"][2]["optimistic"] = "set"
+    case("a quote has no optimistic change", "optimistic", None, page=qset, submit=sub("comment", "A", values={"quote": "token"}))
+    case("a mark action has no optimistic change", "optimistic", None, page=qset, submit=sub("resolve", "c1", values={"status": "done"}))
+    # outline ignores marks
+    case("the outline ignores marks", "outline", "- C\n  > %s\n" % text, page=page([blk("C", [M("m", 0, 3)])]))
+    write("marks", {"name": "marks", "description": "Marks, mark actions and the quote gesture (spec 3.1, 6.2 to 6.4, 6.7).", "cases": cases})
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:]:
@@ -2168,4 +2291,5 @@ if __name__ == "__main__":
     robust_vectors()
     scale_vectors()
     autosave_vectors()
+    marks_vectors()
     print("wrote", sorted(os.listdir(OUT)))

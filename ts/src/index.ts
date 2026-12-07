@@ -10,6 +10,7 @@ export * as baseline from "./baseline.gen.js";
 export type { Field, EntryV1 } from "./baseline.gen.js";
 export * from "./tree.js";
 export * from "./resolver.js";
+export * from "./marks.js";
 export * from "./query.js";
 export * from "./frame.js";
 export * from "./outline.js";

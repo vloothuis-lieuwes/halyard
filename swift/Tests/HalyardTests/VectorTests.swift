@@ -55,6 +55,17 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "markup_actions": return ids(try resolver().markupActions(c.id("id")).map(\.id))
     case "form_inputs": return ids(try resolver().formInputs(c.id("id")).map(\.id))
     case "block_actions": return ids(try resolver().blockActions(c.id("id")).map(\.id))
+    case "mark_actions": return ids(try resolver().markActions(c.id("id")).map(\.id))
+    case "marks":
+        let b = try page().blocks.first { $0.id == c.id("id") }
+        return .array(b.map(marks)?.map { m in
+            var o: [String: JSONValue] = [
+                "id": .string(m.id.string), "start": .number(Double(m.start)), "end": .number(Double(m.end)),
+                "label": .string(m.label),
+            ]
+            if let cls = m.class { o["class"] = .string(cls.string) }
+            return .object(o)
+        } ?? [])
     case "field_actions": return ids(try resolver().fieldActions(c.id("id"), c.id("field")).map(\.id))
     case "drop_targets": return ids(try resolver().dropTargets(c.id("action"), c.id("id")))
     case "preconditions": return .of(try resolver().preconditions(action(), subject: c.id("id")))

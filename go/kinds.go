@@ -65,8 +65,12 @@ func (k Kinds) Props(a *Action) (props map[string]any, ok bool) {
 // runs reports whether a client with these kinds offers a at its level:
 // open needs to, submit and dismiss always run, a vocabulary kind runs as
 // Props says, and anything else never runs. A gesture action runs only
-// with kind open or submit (spec 6.4).
+// with kind open or submit, and a quote gesture only with submit (spec
+// 6.4).
 func (k Kinds) runs(a *Action) bool {
+	if a.Scope.Level == LevelGesture && a.Scope.Gesture == GestureQuote && a.Kind != KindSubmit {
+		return false
+	}
 	switch a.Kind {
 	case KindOpen:
 		return a.To != ""
@@ -104,6 +108,9 @@ func KindProblems(a *Action) []string {
 	}
 	if a.Scope.Level == LevelGesture && a.Kind != KindOpen && a.Kind != KindSubmit {
 		out = append(out, fmt.Sprintf("%sa gesture of kind %q", at, a.Kind))
+	}
+	if a.Scope.Level == LevelGesture && a.Scope.Gesture == GestureQuote && a.Kind == KindOpen {
+		out = append(out, at+"a quote gesture of kind open")
 	}
 	wrong := func(member string, set bool, kinds ...string) {
 		if !set {

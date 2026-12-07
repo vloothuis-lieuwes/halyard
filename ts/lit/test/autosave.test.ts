@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
-import { Renderers } from "../src/index.js";
+import { colorInput, Renderers } from "../src/index.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/t/1", nav: [{ label: "Task", path: "/t/1" }] };
 
@@ -181,6 +181,31 @@ describe("autosave forms (spec 6.5.4)", () => {
     leave(due);
     await settle(app);
     expect(server.submits.map((s) => s.values)).toEqual([{ due: "2026-01-01" }]);
+  });
+
+  it("keeps an app control on a pick and on leaving its text", async () => {
+    server.page.blocks.push({ id: "in:accent", type: "halyard.input@1", label: "Accent", props: { name: "accent", input: "acme.color", value: "#000000" } });
+    server.page.markup![0]!.end = "in:accent";
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers().input("acme.color", colorInput);
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+    const text = app.querySelector<HTMLInputElement>("hy-color input[type=text]")!;
+    type(text, "#111111");
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    leave(text);
+    await settle(app);
+    app.querySelector<HTMLButtonElement>('button[aria-label="Choose Accent color"]')!.click();
+    await settle(app);
+    const picker = app.querySelector<HTMLInputElement>("hy-color input[type=color]")!;
+    picker.value = "#abcdef";
+    app.querySelector<HTMLButtonElement>('button[aria-label="Use Accent color"]')!.click();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ accent: "#111111" }, { accent: "#abcdef" }]);
   });
 
   it("sends a revert to the page value while a change waits", async () => {

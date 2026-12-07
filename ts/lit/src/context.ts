@@ -9,6 +9,7 @@ import {
   isBulk,
   MAX_SUBJECTS,
   initialValue,
+  isQuote,
   needsInput,
   queryIntent,
   outcomeNav,
@@ -24,12 +25,14 @@ import {
   type Performance,
   type Choice,
   type Problem,
+  type QuoteValues,
   type ReadPoint,
   type Screen,
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
 import { checkInputs, SAVING_MS } from "./form.js";
-import type { PerformOptions, Renderers } from "./renderers.js";
+import type { MarkItem, PerformOptions, Renderers } from "./renderers.js";
+import { quotes } from "./quote.js";
 
 /** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
 export type OpenMode = "drill" | "replace" | "reset";
@@ -134,8 +137,10 @@ export class PageContext {
   auto = new Map<string, AutoState>();
   private ids = new Map<string, string>();
   targets: TargetRequest | null = null;
-  /** A submit action asking its `confirm` question; run sends it on yes (spec 6.1.5). */
-  confirming: { action: Action; run: () => void } | null = null;
+  /** Marks the user activated, to pick one and an action (spec 3.1). */
+  markChoice: MarkItem[] | null = null;
+  /** A submit action asking its `confirm` question; run sends it on yes, cancel gives it up (spec 6.1.5). */
+  confirming: { action: Action; run: () => void; cancel?: () => void } | null = null;
   highlighted: string | null = null;
   /** The current step of a deck lens. */
   readonly deck = { id: "", at: 0 };
@@ -200,6 +205,33 @@ export class PageContext {
   }
   fieldActions(id: string, field: string): Action[] {
     return this.resolver?.fieldActions(id, field) ?? [];
+  }
+  markActions(id: string): Action[] {
+    return this.resolver?.markActions(id) ?? [];
+  }
+
+  /** The kept marks of block id with their actions, in mark order (spec 3.1). */
+  marks(id: string): MarkItem[] {
+    return (this.resolver?.marksOf(id) ?? []).map((mark) => ({ mark, actions: this.markActions(mark.id) }));
+  }
+
+  /** Activates drawn marks: runs the only action of the only mark, else lets the user pick (spec 3.1). */
+  openMarks(ids: readonly string[]): void {
+    const items: MarkItem[] = [];
+    for (const b of this.session.page?.blocks ?? []) for (const m of this.marks(b.id)) if (ids.includes(m.mark.id)) items.push(m);
+    if (items.length === 0) return;
+    if (items.length === 1 && items[0]!.actions.length === 1) {
+      this.perform(items[0]!.actions[0]!, items[0]!.mark.id);
+      return;
+    }
+    this.markChoice = items;
+    this.update();
+  }
+
+  /** Sends the quote submit of block id with values; null when it has none, the user cancelled, or it failed (spec 6.4). */
+  quote(id: string, values: QuoteValues): Promise<Outcome | null> {
+    const a = this.blockActions(id).find(isQuote);
+    return a ? this.submit(a, { subject: id, values: { ...values } }) : Promise.resolve(null);
   }
 
   /** Opens path: on top of this screen, in its place, or as a new stack. */
@@ -269,9 +301,20 @@ export class PageContext {
     void this.send(action, { subjects: ids });
   }
 
-  /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
+  /**
+   * Submits action and resolves to its outcome, or null when the user
+   * cancelled its `confirm` question or it failed. Lenses use it for
+   * composers, quick add, inline edits and ticks.
+   */
   submit(action: Action, perf: Performance): Promise<Outcome | null> {
-    return this.send(action, perf);
+    if (!action.confirm) return this.send(action, perf);
+    return new Promise((resolve) => {
+      this.askConfirm(
+        action,
+        () => resolve(this.send(action, perf)),
+        () => resolve(null),
+      );
+    });
   }
 
   /** Whether a submit of the action, or for the subject, waits for its outcome. */
@@ -309,10 +352,11 @@ export class PageContext {
 
   private confirmed = false;
 
-  /** Asks action's `confirm` question, if any, and runs run on yes. Returns whether it asked. */
-  private askConfirm(action: Action, run: () => void): boolean {
+  /** Asks action's `confirm` question, if any, and runs run on yes. A question that another takes the place of is cancelled. Returns whether it asked. */
+  private askConfirm(action: Action, run: () => void, cancel?: () => void): boolean {
     if (!action.confirm) return false;
-    this.confirming = { action, run };
+    this.confirming?.cancel?.();
+    this.confirming = { action, run, ...(cancel ? { cancel } : {}) };
     this.update();
     return true;
   }
@@ -357,8 +401,11 @@ export class PageContext {
       return;
     }
     // A submit carries no values of its own; a server that needs some answers `needs_input` (spec 6.4, 7.2).
+    // A quote takes the user's text selection in the block, if any.
     const field = opts.field ?? action.scope.field;
     const perf: Performance = {};
+    const values = isQuote(action) ? (opts.values ?? quotes.take(this, subj)) : null;
+    if (values) perf.values = { ...values };
     if (subj) perf.subject = subj;
     if (target) perf.target = target;
     if (field) perf.field = field;

@@ -16,6 +16,10 @@ type Resolver struct {
 	blocks map[string]*Block
 	markup map[string]*Markup
 	nodes  map[string]*Node
+	// markOf maps the id of each kept mark to its block, and mark to the
+	// mark (spec 3.1).
+	markOf map[string]*Block
+	mark   map[string]Mark
 	kinds  Kinds
 }
 
@@ -41,6 +45,12 @@ func NewResolver(p *Page) (*Resolver, error) {
 		}
 	}
 	walk(root, "")
+	r.markOf, r.mark = map[string]*Block{}, map[string]Mark{}
+	for i := range p.Blocks {
+		for _, m := range Marks(&p.Blocks[i]) {
+			r.markOf[m.ID], r.mark[m.ID] = &p.Blocks[i], m
+		}
+	}
 	return r, nil
 }
 
@@ -203,11 +213,38 @@ func (r *Resolver) BlockActions(id string) []*Action {
 				if len(r.dropTargets(a, b)) > 0 {
 					out = append(out, a)
 				}
-			case GestureDrag:
+			case GestureDrag, GestureQuote:
 				if r.matchBlock(a.Scope.Target, b) && hasCls && slices.Contains(cls.Actions, a.ID) && r.kinds.runs(a) {
 					out = append(out, a)
 				}
 			}
+		}
+	}
+	return out
+}
+
+// MarkActions returns the actions on mark id: actions of level mark whose
+// target matches the mark's block. A submit applies only when the mark's
+// own class lists it (spec 3.1, 6.2, 6.3). A mark the client ignores has
+// none.
+func (r *Resolver) MarkActions(id string) []*Action {
+	b, ok := r.markOf[id]
+	if !ok {
+		return nil
+	}
+	cls, hasCls := r.p.Classes[r.mark[id].Class]
+	hasCls = hasCls && r.mark[id].Class != ""
+	var out []*Action
+	for i := range r.p.Actions {
+		a := &r.p.Actions[i]
+		if a.Scope.Level != LevelMark || !r.matchBlock(a.Scope.Target, b) {
+			continue
+		}
+		if a.Kind == KindSubmit && (!hasCls || !slices.Contains(cls.Actions, a.ID)) {
+			continue
+		}
+		if r.usable(a, id, "") {
+			out = append(out, a)
 		}
 	}
 	return out

@@ -153,7 +153,14 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = s
-	case "page_actions", "markup_actions", "block_actions", "field_actions", "drop_targets", "preconditions":
+	case "marks":
+		got = []Mark{}
+		for i := range c.Page.Blocks {
+			if c.Page.Blocks[i].ID == c.ID {
+				got = append([]Mark{}, Marks(&c.Page.Blocks[i])...)
+			}
+		}
+	case "page_actions", "markup_actions", "block_actions", "mark_actions", "field_actions", "drop_targets", "preconditions":
 		got = runActions(t, c)
 	case "fill":
 		r := mustResolver(t, c.Page)
@@ -446,6 +453,8 @@ func runActions(t *testing.T, c *vectorCase) any {
 		acts = r.MarkupActions(c.ID)
 	case "block_actions":
 		acts = r.BlockActions(c.ID)
+	case "mark_actions":
+		acts = r.MarkActions(c.ID)
 	case "field_actions":
 		acts = r.FieldActions(c.ID, c.Field)
 	case "drop_targets":

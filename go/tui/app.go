@@ -50,6 +50,10 @@ type submittedMsg struct {
 	// value it sent (spec 6.5.4).
 	field *field
 	sent  any
+	// then is a lens's callback for the outcome, and lens the lens that
+	// sent it (LensEnv.Submit).
+	then func(*halyard.Outcome) tea.Cmd
+	lens LensView
 }
 
 // pageView is one open page.
@@ -106,6 +110,9 @@ type pageView struct {
 	fields    map[string]*field
 	inputForm map[string]string
 	hasInputs bool
+	// claimed holds the forms the page's lens draws, set when it claims
+	// every form with an input (spec 6.5).
+	claimed map[string]bool
 }
 
 type drawKey struct {
@@ -451,8 +458,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case openMenuMsg:
+		var cmd tea.Cmd
+		if m.menu != nil && m.menu.cancel != nil {
+			cmd = m.menu.cancel(m)
+		}
 		m.menu = msg.menu
-		return m, nil
+		return m, cmd
 	case relationMsg:
 		m.relationDone(msg)
 		return m, nil
@@ -807,6 +818,7 @@ func (m *model) actionMenu(pv *pageView) {
 	items := m.grouped(pv, pv.actionsOf(r), r.id())
 	if r.block != nil {
 		items = append(items, m.fieldItems(pv, r.block)...)
+		items = append(items, m.markItems(pv, r.block)...)
 	}
 	name := ""
 	if r.block != nil {
@@ -819,6 +831,24 @@ func (m *model) actionMenu(pv *pageView) {
 		return
 	}
 	m.menu = &menu{title: name, items: items}
+}
+
+// markItems returns one item per mark of block b, by label in mark order
+// (spec 3.1). Each opens a menu of the mark's actions, or says it has none.
+func (m *model) markItems(pv *pageView, b *halyard.Block) []menuItem {
+	var items []menuItem
+	for _, mk := range halyard.Marks(b) {
+		items = append(items, menuItem{label: mk.Label, run: func(m *model) tea.Cmd {
+			acts := m.grouped(pv, pv.res.MarkActions(mk.ID), mk.ID)
+			if len(acts) == 0 {
+				m.setInfo(fmt.Sprintf(T("No actions on %s."), mk.Label))
+				return nil
+			}
+			// Opened after the current menu closes.
+			return func() tea.Msg { return openMenuMsg{&menu{title: mk.Label, items: acts}} }
+		}})
+	}
+	return items
 }
 
 func (m *model) pageMenu(pv *pageView) {
@@ -956,11 +986,17 @@ func (m *model) ask(pv *pageView, a *halyard.Action, perf session.Performance) t
 // confirmFirst runs do, after the user answers question with the action's
 // label. An empty question runs do at once.
 func (m *model) confirmFirst(a *halyard.Action, question string, do func(*model) tea.Cmd) tea.Cmd {
+	return m.confirmOr(a, question, do, func(*model) tea.Cmd { return nil })
+}
+
+// confirmOr is confirmFirst that runs cancel when the user does not
+// answer with the label: Cancel, Esc, or another menu taking its place.
+func (m *model) confirmOr(a *halyard.Action, question string, do, cancel func(*model) tea.Cmd) tea.Cmd {
 	if question == "" {
 		return do(m)
 	}
-	mn := &menu{title: question, items: []menuItem{
-		{label: T("Cancel"), run: func(*model) tea.Cmd { return nil }},
+	mn := &menu{title: question, cancel: cancel, items: []menuItem{
+		{label: T("Cancel"), run: cancel},
 		{label: a.Label, decline: isDanger(a), run: do},
 	}}
 	return func() tea.Msg { return openMenuMsg{mn} }
@@ -1014,6 +1050,20 @@ func (m *model) submitted(msg submittedMsg) tea.Cmd {
 		return nil
 	}
 	m.refresh(msg.pv)
+	cmd := m.afterSubmit(msg, rg)
+	if msg.then != nil {
+		out := msg.out
+		if msg.err != nil {
+			out = nil
+		}
+		cmd = tea.Batch(cmd, m.lensThen(msg.pv, msg.lens, msg.then, out))
+	}
+	return cmd
+}
+
+// afterSubmit handles the outcome of a submit of a page the user has not
+// left.
+func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 	if msg.field != nil {
 		return m.autosaved(msg, rg)
 	}

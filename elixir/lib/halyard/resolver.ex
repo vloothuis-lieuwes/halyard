@@ -30,6 +30,7 @@ defmodule Halyard.Resolver do
             parent: %{},
             blocks: %{},
             markup: %{},
+            marks: %{},
             catalog: nil,
             caps: %Caps{}
 
@@ -39,6 +40,7 @@ defmodule Halyard.Resolver do
           parent: %{optional(String.t()) => String.t()},
           blocks: %{optional(String.t()) => Block.t()},
           markup: %{optional(String.t()) => Markup.t()},
+          marks: %{optional(String.t()) => {Block.t(), Halyard.Marks.mark()}},
           catalog: Catalog.t(),
           caps: Caps.t()
         }
@@ -66,7 +68,10 @@ defmodule Halyard.Resolver do
         caps: Keyword.get(opts, :caps, %Caps{})
       }
 
-      {:ok, index(root.children, "", r)}
+      marks =
+        for b <- p.blocks, m <- Halyard.Marks.marks(b), into: %{}, do: {m.id, {b, m}}
+
+      {:ok, index(root.children, "", %{r | marks: marks})}
     end
   end
 
@@ -125,6 +130,10 @@ defmodule Halyard.Resolver do
   decode. A missing or unknown kind never runs.
   """
   @spec runs?(t(), Action.t()) :: boolean()
+  def runs?(%__MODULE__{}, %Action{scope: %{level: "gesture", gesture: "quote"}, kind: k})
+      when k != "submit",
+      do: false
+
   def runs?(%__MODULE__{}, %Action{kind: "open", to: to}), do: to != ""
   def runs?(%__MODULE__{}, %Action{kind: k}) when k in ["submit", "dismiss"], do: true
 
@@ -196,7 +205,8 @@ defmodule Halyard.Resolver do
   end
 
   defp prefetch_marked?(%Action{prefetch: p, kind: "open", to: to, scope: scope}),
-    do: p in ["intent", "visible"] and to != "" and scope.level in ~w(page markup block field)
+    do:
+      p in ["intent", "visible"] and to != "" and scope.level in ~w(page markup block field mark)
 
   defp prefetch_marked?(_), do: false
 
@@ -216,6 +226,16 @@ defmodule Halyard.Resolver do
   defp prefetch_subjects(r, %{scope: %{level: level, target: t}})
        when level in ["block", "field"],
        do: for(%{id: id} <- r.page.blocks || [], b = r.blocks[id], match_block(r, t, b), do: id)
+
+  defp prefetch_subjects(r, %{scope: %{level: "mark", target: t}}),
+    do:
+      for(
+        %{id: id} <- r.page.blocks || [],
+        b = r.blocks[id],
+        match_block(r, t, b),
+        m <- Halyard.Marks.marks(b),
+        do: m.id
+      )
 
   defp prefetch_subjects(_r, _a), do: []
 
@@ -264,12 +284,34 @@ defmodule Halyard.Resolver do
   defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drop"}} = a, b, _cls),
     do: drop_targets_of(r, a, b) != []
 
-  defp block_action?(r, %Action{scope: %{level: "gesture", gesture: "drag"}} = a, b, cls),
-    do:
-      gesture_kind?(a) and runs?(r, a) and match_block(r, a.scope.target, b) and
-        class_has?(cls, :actions, a.id)
+  defp block_action?(r, %Action{scope: %{level: "gesture", gesture: g}} = a, b, cls)
+       when g in ["drag", "quote"],
+       do:
+         gesture_kind?(a) and runs?(r, a) and match_block(r, a.scope.target, b) and
+           class_has?(cls, :actions, a.id)
 
   defp block_action?(_r, _a, _b, _cls), do: false
+
+  @doc """
+  Returns the actions on mark `id`: actions of level `mark` whose target
+  matches the mark's block. A submit applies only when the mark's own
+  class lists it (spec 3.1, 6.2, 6.3). A mark the client ignores has none.
+  """
+  @spec mark_actions(t(), String.t()) :: [Action.t()]
+  def mark_actions(%__MODULE__{} = r, id) do
+    case Map.fetch(r.marks, id) do
+      {:ok, {b, m}} ->
+        cls = if m.class == "", do: nil, else: Map.get(r.page.classes, m.class)
+
+        Enum.filter(r.page.actions, fn a ->
+          a.scope.level == "mark" and match_block(r, a.scope.target, b) and
+            (a.kind != "submit" or class_has?(cls, :actions, a.id)) and usable?(r, a, id, "")
+        end)
+
+      :error ->
+        []
+    end
+  end
 
   @doc "Returns the actions on `field` of block `id`."
   @spec field_actions(t(), String.t(), String.t()) :: [Action.t()]

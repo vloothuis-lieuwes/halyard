@@ -76,7 +76,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   last block, never in a menu or the toolbar. `enter` in a one-line input
   runs the form's sole `main` action, else its sole action. An input
   outside a form that offers actions is read-only. A page with an input
-  block is never drawn by a lens, so no input is hidden.
+  block is drawn by its lens only when the lens claims every form with an
+  input (`LensForms`); otherwise it is drawn as a list, so no input is
+  hidden.
 - Inputs: text, long text, choice and multichoice as a list, boolean as a
   toggle, date and number as text. Hints are checked before submit. A
   `pattern` uses Go's RE2 engine, which runs in linear time; a pattern it
@@ -109,6 +111,22 @@ it while the page has the same lens.
   for building paths only, and the subjects of the last refusal. It gets a
   `LensEnv` to act: `Perform` an action on a subject, `Open` a path,
   `Reset` the stack, `Save` a file. It gets no session, client or token.
+- `LensEnv.Submit` sends a submit with values a lens chose, such as an
+  inline edit's `value` or a tick's `task`, and runs the lens's `then`
+  once with the outcome, or with nil when the user cancelled the
+  `confirm` question, the page does not offer the action for the subject,
+  or no outcome came. It refuses form actions. The app shows the outcome
+  as for any submit. `then` does not run once the lens no longer draws
+  the page. `LensEnv.Prompt` asks for one line of text, for an inline
+  edit. `LensEnv.EditForm` opens the app's box over a form the lens
+  claims, as `enter` on an input does in the list.
+- Marks (core 3.1). The cleaned page carries each block's kept marks
+  with clean labels and offsets moved for the bidi controls `Clean`
+  removes. `halyard.entry@1` underlines them, and a lens can do the same
+  with `Marked` or `MarkedText`. The block menu lists every mark by
+  label; choosing one opens its actions from `Res.MarkActions`.
+  `Perform` and `Submit` take a mark id as subject. The terminal has no
+  text selection, so a `quote` action is its twin and sends no values.
 - The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
   and `q`, and the selection's actions. The lens gets the other keys
   first, such as arrows, and reports the selected block or markup id.

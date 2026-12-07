@@ -250,6 +250,12 @@ describe("checkInputs", () => {
     expect(Object.keys(errors).sort()).toEqual(["in:n", "in:r", "in:t"]);
   });
 
+  it("checks length hints on app types", () => {
+    const inputs = [input("a", { input: "acme.code", maxLength: 2 })];
+    expect(Object.keys(checkInputs(inputs, () => "abc"))).toEqual(["in:a"]);
+    expect(checkInputs(inputs, () => "")).toEqual({});
+  });
+
   it("asks for at least one choice of a required multichoice", () => {
     const inputs = [input("m", { input: "multichoice", required: true })];
     expect(checkInputs(inputs, () => [""])).toEqual({ "in:m": "Choose at least one." });

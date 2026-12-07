@@ -36,6 +36,7 @@ import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
 import { keyActions, moveFocus } from "./keys.js";
+import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
@@ -268,10 +269,17 @@ export class HalyardAppElement extends LitElement {
     document.addEventListener("keydown", this.onKey);
     document.addEventListener("visibilitychange", this.onVisibility);
     window.addEventListener("beforeunload", this.onBeforeUnload);
+    quotes.connect();
+    this.stopQuotes = onQuoteChange(() => this.requestUpdate());
   }
+
+  private stopQuotes: (() => void) | null = null;
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    quotes.disconnect();
+    this.stopQuotes?.();
+    this.stopQuotes = null;
     document.removeEventListener("click", this.closeMenus);
     document.removeEventListener("keydown", this.closeMenus);
     document.removeEventListener("keydown", this.onKey);
@@ -1082,7 +1090,7 @@ export class HalyardAppElement extends LitElement {
       if (this.presenting) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
-      if (busy?.targets || busy?.confirming || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming)) return;
+      if (busy?.targets || busy?.confirming || busy?.markChoice || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming || v.ctx.markChoice)) return;
       e.preventDefault();
       if (this.palette) this.closePalette();
       else this.palette = { query: "", at: 0, searched: "", results: [], searching: false, failed: false, timer: null, abort: null };
@@ -1091,7 +1099,7 @@ export class HalyardAppElement extends LitElement {
     }
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
-    if (!s || s.ctx.targets || s.ctx.confirming) return;
+    if (!s || s.ctx.targets || s.ctx.confirming || s.ctx.markChoice) return;
     // g then a navigation key opens that shell entry (spec 10.4).
     const g = this.gAt && Date.now() - this.gAt < 2000;
     this.gAt = 0;
@@ -1342,8 +1350,17 @@ export class HalyardAppElement extends LitElement {
 
   private dialogs(ctx: PageContext): TemplateResult {
     const req = ctx.targets;
+    const picks = ctx.markChoice;
+    const closePicks = (): void => {
+      ctx.markChoice = null;
+      this.requestUpdate();
+    };
     const ask = ctx.confirming;
-    const no = (): void => ((ctx.confirming = null), this.requestUpdate());
+    const no = (): void => {
+      ctx.confirming = null;
+      ask?.cancel?.();
+      this.requestUpdate();
+    };
     return html`
       ${ask
         ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
@@ -1372,6 +1389,25 @@ export class HalyardAppElement extends LitElement {
               )}
             </div>
             <div class="hy-buttons"><button type="button" @click=${() => ((ctx.targets = null), this.requestUpdate())}>${msg("cancel")}</button></div>
+          </dialog>`
+        : nothing}
+      ${picks
+        ? html`<dialog class="hy-dialog hy-mark-choice" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), closePicks())}>
+            ${picks.map(
+              ({ mark, actions }) => html`<section role="group" aria-label=${mark.label}>
+                <h2>${t(mark.label)}</h2>
+                <div class="hy-targets">
+                  ${actions.map(
+                    (a) => html`<button type="button" class=${weightClass(a)} @click=${() => {
+                      ctx.markChoice = null;
+                      ctx.perform(a, mark.id);
+                      this.requestUpdate();
+                    }}>${t(a.label)}</button>`,
+                  )}
+                </div>
+              </section>`,
+            )}
+            <div class="hy-buttons"><button type="button" @click=${closePicks}>${msg("cancel")}</button></div>
           </dialog>`
         : nothing}
     `;
@@ -1407,6 +1443,7 @@ export class HalyardAppElement extends LitElement {
       ${base ? this.dialogs(base.ctx) : nothing}
       ${task ? this.dialogs(task.ctx) : nothing}
       ${[...this.regionViews.values()].map((v) => this.dialogs(v.ctx))}
+      ${quotes.button()}
       <div class="hy-toasts" role="status" aria-live="polite">
         ${this.notes.map(
           (n) => html`<div class="hy-toast">

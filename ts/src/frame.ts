@@ -152,6 +152,8 @@ export interface OptimisticOptions {
 export function optimistic(page: Page, s: Submit, opts: OptimisticOptions = {}): Page | null {
   const a = page.actions?.find((x) => x.id === s.action && x.kind === "submit");
   if (!a?.optimistic) return null;
+  // A quote action and an action on a mark have no optimistic change (spec 6.7).
+  if (a.scope.level === "mark" || (a.scope.level === "gesture" && a.scope.gesture === "quote")) return null;
   if (s.subjects?.length) {
     const bulkDrop = a.many === true && a.scope.level === "gesture" && a.scope.gesture === "drop";
     if (!bulkDrop || a.optimistic !== "move" || !s.target) return null;

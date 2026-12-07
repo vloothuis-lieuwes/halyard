@@ -52,13 +52,16 @@ With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 
-Unknown form input types normally use a text input. A client can opt in to a
-control for a particular unknown type without changing other clients:
+An app input type (core 6.5), such as `acme.color`, uses a text input
+unless the client registers a control for it:
 
 ```ts
 import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
-const r = new Renderers().input("example.color", colorInput);
+const r = new Renderers().input("acme.color", colorInput);
 ```
+
+`input` throws for a name that is not an app type, so core types keep their
+own controls.
 
 `colorInput` keeps text authoritative and opens a separate color dialog. The
 native picker previews a color: **Use color** applies its current value to the
@@ -70,10 +73,12 @@ picker, but is left intact in the text and submitted value. Blank and invalid
 guidance is associated with the text input as its accessible description.
 Register only types whose server accepts color text. Other custom renderers can use
 `Renderers.input`: they get an `InputControl` (`id`, `label`, the decoded
-input block `props` and the `value` to show), must render the authoritative
-text input with the provided id, preserve its required state, and let its
-`input` events bubble: the client reads what the user typed from them.
-Built-in types cannot be overridden.
+input block `props`, the `value` to show and `keep`), must render the
+authoritative text input with the provided id, preserve its required state,
+and let its `input` events bubble: the client reads what the user typed from
+them. After a pick, a control calls `keep()` so an autosave form sends it;
+Enter and leaving keep it as for text. A control shows server text only
+through Lit text bindings.
 
 Region types (spec 10.2) come from vocabularies. Register each one the
 client draws with its placement and navigation rule, as the vocabulary

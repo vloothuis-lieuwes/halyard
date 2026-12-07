@@ -59,7 +59,7 @@ defmodule Halyard.VectorsTest do
   end
 
   defp run(%{"op" => op} = c)
-       when op in ~w(page_actions markup_actions block_actions field_actions) do
+       when op in ~w(page_actions markup_actions block_actions mark_actions field_actions) do
     r = resolver(c)
 
     acts =
@@ -67,10 +67,25 @@ defmodule Halyard.VectorsTest do
         "page_actions" -> Resolver.page_actions(r)
         "markup_actions" -> Resolver.markup_actions(r, c["id"])
         "block_actions" -> Resolver.block_actions(r, c["id"])
+        "mark_actions" -> Resolver.mark_actions(r, c["id"])
         "field_actions" -> Resolver.field_actions(r, c["id"], c["field"])
       end
 
     Enum.map(acts, & &1.id)
+  end
+
+  defp run(%{"op" => "marks"} = c) do
+    for b <- page(c).blocks, b.id == c["id"], m <- Halyard.Marks.marks(b) do
+      m = %{
+        "id" => m.id,
+        "start" => m.start,
+        "end" => m.end,
+        "label" => m.label,
+        "class" => m.class
+      }
+
+      if m["class"] == "", do: Map.delete(m, "class"), else: m
+    end
   end
 
   defp run(%{"op" => "form_inputs"} = c),

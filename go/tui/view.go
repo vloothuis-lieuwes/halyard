@@ -54,6 +54,52 @@ func Prop(label string, v any) Row {
 // Text is a paragraph, wrapped to the width. Very long text is cut.
 func Text(s string) Row { return Row{text: clip(s, maxText)} }
 
+// MarkedText is [Text] with the passages of marks underlined (spec 3.1),
+// such as the marks of a block from [halyard.Marks]. Marks past the cut
+// are not drawn. The block menu lists every mark.
+func MarkedText(s string, marks []halyard.Mark) Row {
+	return Row{text: Marked(clip(s, maxText), marks)}
+}
+
+// Marked returns s with the code points that marks cover underlined.
+// Offsets past the end of s are cut to it.
+func Marked(s string, marks []halyard.Mark) string {
+	if len(marks) == 0 {
+		return s
+	}
+	runes := []rune(s)
+	// depth counts the marks open at each code point, so the work is
+	// linear in the text and the marks however long they are.
+	depth := make([]int, len(runes)+1)
+	for _, mk := range marks {
+		if from, to := max(mk.Start, 0), min(mk.End, len(runes)); from < to {
+			depth[from]++
+			depth[to]--
+		}
+	}
+	on := make([]bool, len(runes))
+	for i, n := 0, 0; i < len(runes); i++ {
+		n += depth[i]
+		on[i] = n > 0
+	}
+	var sb strings.Builder
+	for i := 0; i < len(runes); {
+		j := i
+		for j < len(runes) && on[j] == on[i] {
+			j++
+		}
+		if on[i] {
+			// One underline sequence per run: a style would wrap each
+			// character.
+			sb.WriteString("\x1b[4m" + string(runes[i:j]) + "\x1b[24m")
+		} else {
+			sb.WriteString(string(runes[i:j]))
+		}
+		i = j
+	}
+	return sb.String()
+}
+
 // Card draws a block: its name, then rows. It is the shape of the generic
 // view and of the generated scaffold.
 func Card(b *halyard.Block, width int, selected bool, rows ...Row) string {
@@ -134,7 +180,7 @@ func Value(v any) string {
 }
 
 func viewEntry(it Item[baseline.EntryV1]) string {
-	return Card(it.Block, it.Width, it.Selected, Prop("", it.Props.Fields), Text(it.Props.Text))
+	return Card(it.Block, it.Width, it.Selected, Prop("", it.Props.Fields), MarkedText(it.Props.Text, halyard.Marks(it.Block)))
 }
 
 func unsupported(typ, name string, _ int) string {

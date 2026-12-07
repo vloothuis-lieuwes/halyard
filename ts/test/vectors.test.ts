@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  marks,
   navKeys,
   pair,
   parseRaw,
@@ -130,6 +131,12 @@ function run(c: VectorCase): unknown {
       return (r().formInputs(c.id!) ?? []).map((i) => i.block.id);
     case "block_actions":
       return r().blockActions(c.id!).map((a) => a.id);
+    case "mark_actions":
+      return r().markActions(c.id!).map((a) => a.id);
+    case "marks": {
+      const b = c.page.blocks.find((x) => x.id === c.id);
+      return b ? marks(b) : [];
+    }
     case "field_actions":
       return r().fieldActions(c.id!, c.field!).map((a) => a.id);
     case "drop_targets":

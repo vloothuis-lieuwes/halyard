@@ -191,7 +191,7 @@ struct PageToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         let session = context.session
-        let actions = context.pageActions
+        let actions = context.toolbarActions
         ToolbarItemGroup(placement: .primaryAction) {
             StreamBadge(state: session.stream, pending: !session.pending.isEmpty)
             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
@@ -521,7 +521,13 @@ private struct ActionConfirmDialog: ViewModifier {
     func body(content: Content) -> some View {
         content.confirmationDialog(
             Text(verbatim: context.actionConfirm?.action.confirm ?? ""),
-            isPresented: Binding(get: { context.actionConfirm != nil }, set: { if !$0 { context.actionConfirm = nil } }),
+            isPresented: Binding(get: { context.actionConfirm != nil }, set: { shown in
+                guard !shown, let c = context.actionConfirm else { return }
+                // A dismissal that is not a tap on the action cancels it. The
+                // tap may come after the dismissal, so the cancel waits a turn.
+                Task { @MainActor in c.cancel() }
+                context.actionConfirm = nil
+            }),
             titleVisibility: .visible,
             presenting: context.actionConfirm
         ) { c in

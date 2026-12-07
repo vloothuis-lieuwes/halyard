@@ -132,7 +132,7 @@ as an unsupported type.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique among the page's blocks and markup. |
+| `id` | yes | Unique among the page's blocks, markup and marks. |
 | `type` | yes | A type name (2.1). |
 | `label` | no | Plain text. The block's accessible name. Default: the id. |
 | `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
@@ -140,6 +140,7 @@ as an unsupported type.
 | `class` | no | A key of `Page.classes`. |
 | `v` | no | Version token per field, for preconditions (section 7). |
 | `decor` | no | Decorations, outermost first (section 20). |
+| `marks` | no | Marked passages of the block's text (3.1). |
 
 Version tokens SHOULD be per field, not per row: a write to one field
 changes only that field's token. With per-row tokens, a quick edit of a
@@ -148,6 +149,61 @@ second field after an edit of the first is refused as `stale` (7.3).
 `label` is a core member, not a prop, because every block needs an
 accessible name. Keyboard and screen-reader use, the drop twin (6.4),
 focus and problems all name a block by its label.
+
+### 3.1 Marks
+
+A mark is a passage of a block's text that the server points out, such
+as text a comment is about. Actions on marks (6.2) let the user open or
+change what the mark stands for.
+
+```json
+{"id": "TKT-1", "type": "halyard.entry@1", "label": "Fix login",
+ "props": {"text": "The token expires after one hour."},
+ "marks": [{"id": "c:17", "start": 4, "end": 9, "label": "Comment by Ann", "class": "own"}]}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | A non-empty string, unique among the page's blocks, markup and marks. |
+| `start`, `end` | yes | Offsets into the block's string prop `text`: the mark covers the code points from `start` up to, not including, `end`. |
+| `label` | yes | Plain text, 1 to 256 code points. The mark's accessible name. |
+| `class` | no | A key of `Page.classes`: the mark's capabilities (6.3). |
+
+Offsets count the Unicode code points of `text` as sent. For Markdown
+that is the source, not the displayed text. A `\u` escape of a lone
+surrogate counts as one code point. The core reads `text` only to check
+offsets; how the block shows its text is up to its renderer. The server
+decides what a mark covers. Clients never search for text.
+
+A client ignores a mark that is not an object, or whose `id` is not a
+non-empty string, whose `start` or `end` is not an integer, whose `start`
+is negative, whose `end` is not greater than `start` or is past the end
+of `text`, or whose `label` is not a string of 1 to 256 code points. It
+ignores every mark of a block whose `text` prop is absent or not a
+string, and every entry of `marks` after the first 256. A `marks` that
+is not a list reads as absent. An ignored mark still counts for
+`duplicate_id` (12) when its `id` is a non-empty string.
+
+Marks may overlap. A client draws each mark it keeps over the text it
+covers, for example as a background, and keeps the text and any link in
+it as they are: a link inside a mark keeps its own click. Where a mark
+covers text the client does not display as text, such as Markdown syntax
+or a picture, the client MAY draw it on the nearest element it displays,
+such as a badge on the picture, or not draw it. A mark whose ends split a
+grapheme cluster is drawn as the client sees fit.
+
+Every mark the client keeps is reachable without a pointer: the client
+lists the marks of a block, by label in mark order, where it lists the
+block's actions, each with the actions that apply to it, even when none
+do. Activating a drawn mark offers the same actions, or runs the only
+one. Where marks overlap, the client lets the user pick the mark first.
+
+A server finds each passage again whenever it builds the page. A mark
+whose passage it no longer finds is left out; what it stands for, such
+as a comment, is shown elsewhere, for example as detached in a thread.
+Marks are not structure (9): a patch that replaces a block replaces its
+marks. Marks have no `v`: a mark action sends no preconditions, and has
+no optimistic change (6.7).
 
 ## 4. Markup
 
@@ -158,7 +214,7 @@ focus and problems all name a block by its label.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique among the page's blocks and markup. |
+| `id` | yes | Unique among the page's blocks, markup and marks. |
 | `kind` | yes | A type name (2.1). |
 | `label` | no | Plain text. The markup's accessible name. No default: markup without a label is layout (4.6). |
 | `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
@@ -440,8 +496,8 @@ When the user activates an action of a vocabulary kind, the client gives
 the kind's code:
 
 - the decoded `props`;
-- the subject: the block or markup id for a block, field or markup action,
-  or `Page.subject` for a page action;
+- the subject: the block, markup or mark id for a block, field, markup or
+  mark action, or `Page.subject` for a page action;
 - for a field action, the field key.
 
 Nothing else. A kind that needs a value from the subject block reads it
@@ -512,7 +568,8 @@ client does not ask without `confirm`, whatever the weight.
 | `markup` | each matching markup entry that is not layout (4.6) | the markup | markup |
 | `block` | each matching block | the block | blocks |
 | `field` | field `field` of each matching block | the block | blocks |
-| `gesture` | a gesture on a block | the dragged block | see 6.4 |
+| `mark` | each mark (3.1) of each matching block | the mark | blocks |
+| `gesture` | a gesture on a block | the dragged or quoted block | see 6.4 |
 
 `target` is either a string (one id) or a **selector**: an object whose
 members all must match. Absent `target` matches everything at that level.
@@ -545,8 +602,11 @@ Capabilities **fail closed**:
 
 - A block-level action of kind `submit` applies to a block only when the
   block's class lists the action id in `actions`.
-- A `drag` gesture action applies to a block only when the block's class
-  lists the action id in `actions`.
+- A `drag` or `quote` gesture action applies to a block only when the
+  block's class lists the action id in `actions`.
+- A mark action of kind `submit` applies to a mark only when the mark's
+  own `class` lists the action id in `actions`. The block's class does
+  not count. A mark without a class has no submit actions.
 - A field action of any kind applies only when the class lists the field
   in `edit`.
 - A drop applies only when the class's `drop` lists the target markup id or
@@ -560,19 +620,50 @@ that keep the client from offering what will be refused.
 
 ### 6.4 Gestures
 
-The core defines two gestures:
+The core defines three gestures:
 
 - `drop`: drag a block onto a markup entry. `target` matches the markup
   entries that are drop zones. Layout markup (4.6) is never a drop zone.
 - `drag`: drag a block along an axis a vocabulary defines, such as moving a
   bar in time. `target` matches the blocks. The vocabulary defines which
   `values` the gesture fills, for example through the action's `props`.
+- `quote`: select a passage of one block's displayed text. `target`
+  matches the blocks. The submit carries the text selection in `values`:
+  - `quote`: the selected text as displayed, without white space at
+    either end, 1 to 1000 code points;
+  - `prefix`: up to 32 code points of the block's displayed text just
+    before the selection, or `""` at its start;
+  - `suffix`: the same just after the selection.
+
+  Breaks between displayed paragraphs or lines are `\n`; a line the
+  client wraps to fit has no break. The client offers the action only
+  while the text selection lies inside one block's text and its length
+  is within the bound. It sends nothing on the selection alone: only when
+  the user activates the action's control. It fills the values only from
+  that block. Selecting text never changes the bulk selection (6.8). The
+  block type's manifest MAY define more values, such as the index of a
+  picture the user chose; a client that does not know the type sends the
+  three above. A `quote` action has kind `submit`; a client skips one of
+  another kind.
+
+  Displayed text, not offsets, crosses the wire: only the server can map
+  it to its source (3.1). Finding the passage is the server's own logic:
+  it uses `prefix` and `suffix` to tell repeats apart and SHOULD tolerate
+  differences in white space. It refuses a quote outside the bounds with
+  `invalid` and path `/values/quote`, `/values/prefix` or
+  `/values/suffix`, and one it cannot find with a problem (7.2). So that
+  a quote of text that changed meanwhile is refused as `stale`, a server
+  gives the action `touches` with the field whose token covers the text.
 
 Every gesture action MUST have a non-gesture twin: the client MUST offer it
 as a block action as well. For `drop`, the twin asks for the target in a
 choice of the allowed drop zones, each shown by its `label` (default the
 id). For `drag`, the twin sends the submit without values; a server that
-needs values answers `needs_input` (7.2). A keyboard or terminal
+needs values answers `needs_input` (7.2). For `quote`, the twin sends
+the values of the user's text selection when it lies inside the block
+and within the bound, and no values otherwise; a server that needs a
+passage then answers `needs_input`. A client whose menu takes the text
+selection away keeps it from before the menu opened. A keyboard or terminal
 client therefore loses no capability.
 
 A gesture action has kind `open` or `submit`. A client skips a gesture
@@ -606,7 +697,7 @@ An input block's `label` is the input's label. Its props (17):
 | Prop | Meaning |
 |---|---|
 | `name` | The key of the value in the submit. |
-| `input` | `text`, `longtext`, `choice`, `multichoice`, `date`, `number`, `boolean`, `relation` or `file` (6.5.2). A client that does not know a type uses `text`. |
+| `input` | `text`, `longtext`, `choice`, `multichoice`, `date`, `number`, `boolean`, `relation` or `file` (6.5.2), or an app type (below). A client that does not know a type uses `text`. |
 | `required` | `true`: the client does not send the form while the input has no value. |
 | `value` | The initial value as a string. For `boolean`, `"true"` is checked and any other value unchecked. Not used by `multichoice`. |
 | `values` | For `multichoice`: the initial values, a list of strings. |
@@ -615,6 +706,21 @@ An input block's `label` is the input's label. Its props (17):
 | `readonly` | `true`: the client shows the value and does not let the user change it. |
 | hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
 | `source`, `format`, `create`, `suggest` | For `relation` and `longtext` (6.5.2). |
+
+**App input types.** A vocabulary MAY define its own input types, such
+as a colour picker. An **app type** is an `input` value of the form
+`vocab.name`: a vocabulary name, one `.`, and a name part, each matching
+`[a-z][a-z0-9-]*` as in 2.1, such as `halyard-components.color`. It is
+not a type name (2.1): it has no `@` and no version, and a new value form
+is a new name. A core input type never contains a `.`, and the vocabulary
+`halyard` defines no app type, so an app type never clashes with one the
+core adds later. The vocabulary defines the value: one string, in a form a
+user can type, because a client without a control for the type uses
+`text`. Values, query pairs and keeping (6.5.4) are as for `text`, and so
+are the hints `minLength`, `maxLength` and `pattern` (6.5.3). A client
+draws an app type with a control only when the app registers one for that
+name. An app control never replaces the control of a core type, and an
+`input` value that is neither a core type nor an app type reads as `text`.
 
 **The form's inputs** are every input block in the form's subtree (4.3),
 including blocks under child markup, in block order. A **form action** is
@@ -917,12 +1023,14 @@ An input block MAY carry **hints** in its props: limits a client can check befor
 | `min` | `number` | The smallest value. |
 | `max` | `number` | The largest value. |
 | `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
-| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). 0: no limit. |
-| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). 0: no limit. |
+| `minLength` | `text`, `longtext`, app types | The fewest characters (Unicode code points). 0: no limit. |
+| `maxLength` | `text`, `longtext`, app types | The most characters (Unicode code points). 0: no limit. |
+| `pattern` | `text`, `longtext`, app types | An I-Regexp (RFC 9485) the whole value matches. |
 
 `min`, `max` and `step` are strings in the `number` form of 17, such as
 `"-12.5"`. The empty string, or a string not in that form, sets no limit.
-| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
+
+Hints do not apply to the empty value; `required` covers it.
 
 Hints are advisory. The server still decides: it MUST check every value
 itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
@@ -959,7 +1067,7 @@ buttons that send the whole form.
 | `choice` | A pick in the open list. A change made with the list closed, such as by arrow keys, is kept on leaving. |
 | `relation` | A pick of a suggestion. Leaving with text that is not a pick keeps nothing. |
 | `longtext` | Leaving the input. Enter adds a line, or picks while a list of suggestions is open (6.5.2). |
-| `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker, where the client can tell it from typing. |
+| `text`, `number`, `date`, app types and unknown types | Enter, or leaving the input. A pick in a picker, such as a date picker or an app type's control, where the client can tell it from typing. |
 
 Enter while text is being composed, as with an input method, keeps
 nothing. Typing alone never sends. Leaving an input is a keep, even when
@@ -1031,10 +1139,10 @@ MAY contain placeholders:
 
 | Placeholder | Value |
 |---|---|
-| `{id}` | the subject block or markup id |
+| `{id}` | the subject block, markup or mark id |
 | `{subject}` | `Page.subject` |
 | `{target}` | the drop target markup id |
-| `{props.<name>}` | a string prop of the subject, read as is from `props` |
+| `{props.<name>}` | a string prop of the subject, read as is from `props`; a mark has none |
 
 Values are percent-encoded: every byte of the UTF-8 value except the
 unreserved characters `A-Z a-z 0-9 - . _ ~` becomes `%XX` with upper-case
@@ -1066,6 +1174,7 @@ or roll it back on the outcome (section 7.3).
   one. Fields the block does not have are ignored. A block whose type the
   client does not know waits for the outcome.
 
+A `quote` action and an action on a mark have no optimistic change.
 A vocabulary MAY define more kinds, such as a kind that changes a span. A
 client that does not know a kind, or does not support optimism, waits for
 the outcome. Optimism is a hint and is not negotiated.
@@ -1127,12 +1236,12 @@ only.
 
 **Bulk drop.** Dragging a selected block drags the selection. Dragging a
 block that is not selected drags that block alone. While the user drags a
-selection, the client marks the drop zones that at least one dragged block
+selection, the client highlights the drop zones that at least one dragged block
 may drop on, and SHOULD show on each zone how many may. On a drop, it
 sends, with `target`, the blocks that may drop on that zone. With a
 selection, the twin asks the user to choose a zone among those that at
 least one selected block may drop on, with the counts when not all may. A
-client whose platform cannot mark zones while dragging uses the twin.
+client whose platform cannot highlight zones while dragging uses the twin.
 
 **Submit.** A submit with a non-empty `subjects` is a bulk submit. The
 server checks it in this order:
@@ -1204,10 +1313,10 @@ offers it for one block.
 | `path` | yes | The page the action came from. |
 | `position` | yes | The page position the user saw. Informational; not a lock. |
 | `action` | yes | The action id. The client never sends an operation of its own. |
-| `subject` | no | Block or markup id, when the scope has one. |
+| `subject` | no | Block, markup or mark id, when the scope has one. |
 | `target` | no | Drop target markup id. |
 | `field` | no | For field actions. |
-| `values` | no | The values of a form action's form (6.5), one input for an autosave action (6.5.4), or the values a gesture fills (6.4). |
+| `values` | no | The values of a form action's form (6.5), one input for an autosave action (6.5.4), the values a gesture fills (6.4) such as a quote, or values a vocabulary defines for a submit through its `props` (6.1), such as an inline edit's `value`. A client sends them only for a vocabulary it knows. |
 | `preconditions` | no | For each field in the action's `touches`, the subject's `v` token: of the subject block, or of the form for a form action (6.5). |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
 | `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |
@@ -1256,7 +1365,7 @@ and the page as it now is.
 | `warnings` | Problems the write was stored with. |
 | `frame` | A frame for the page the submit came from. |
 | `to` | A path to open next, such as a created item. |
-| `focus` | A block or markup id to select after applying `frame`, such as a created block. |
+| `focus` | A block, markup or mark id to select after applying `frame`, such as a created block. For a mark, the client selects its block. |
 | `choice` | `{"value", "label"}`: the item a create page made, for the relation input that opened it (6.5.2). |
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `dismiss` | `true`: dismiss the screen the submit came from (10.1). |
@@ -1419,7 +1528,8 @@ SHOULD use its `notice`, with its warnings.
 `code` is a short machine word. `path` is a JSON pointer into the subject,
 such as `/fields/<field>`. `detail` is text for people. A client shows a
 problem next to the field `path` names when it can, else with the subject,
-else on the page.
+else on the page. A mark (3.1) has no fields: with a mark subject the
+client shows the problem with the mark's block.
 
 In an outcome (7.2), a `path` of `/values/<name>` instead names the input
 `name` in the form of the submitted form action (6.5). No subject has a `values`
@@ -1855,7 +1965,8 @@ Only the first 16 actions of the page, in page order, that have a level,
 kind `open`, are not a query form and have a scope level other than `gesture` count. The rest
 are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
 nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
-its subjects in the order of `blocks` or `markup`. Later subjects get none.
+its subjects in the order of `blocks` or `markup`; for level `mark`, the
+kept marks of each block in `blocks` order, in mark order. Later subjects get none.
 So actions give at most 1000 paths of at most 2048 bytes, and `nav` entries
 add their own.
 
@@ -2148,7 +2259,7 @@ A client or library MUST report these errors for an invalid page:
 
 | Code | When |
 |---|---|
-| `duplicate_id` | An id is used twice among blocks and markup, or among actions. |
+| `duplicate_id` | An id is used twice among blocks, markup and marks, or among actions. |
 | `unknown_block` | `start`, `end`, `at`, or a link names no block. Links are exempt: they are ignored. |
 | `unknown_parent` | `parent` names no markup. |
 | `parent_cycle` | Following `parent` loops. |
@@ -2184,7 +2295,7 @@ at depth 0). For each node:
 - any other block, or an `halyard.entry@1` whose props do not decode: `- ! ` +
   type + `: ` + label. This is the **unsupported** line.
 
-The outline ignores decorations (section 20).
+The outline ignores decorations (section 20) and marks (3.1).
 
 A block's label is its `label`, or its id when `label` is absent or
 empty. A markup line uses the markup's `label` as sent.
@@ -2324,6 +2435,13 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   authority again on the follow-up submit.
 - Text from a query that the server puts in a label can be chosen by
   whoever wrote the link. Clients show it as text only.
+- A `quote` submit carries text the user chose from one block, and only
+  when the user activates the action (6.4). A server treats `quote`,
+  `prefix` and `suffix` as untrusted values: it checks their length and
+  finds the quote in text the user may read before it stores anything.
+- A mark label is plain text. A mark only adds emphasis: it never hides
+  or replaces text, and never takes a link's click (3.1). A server checks
+  every submit on a mark subject as on a block (7.1).
 - `to` and `until` are paths on the same server. A client ignores one that
   does not start with exactly one `/` or that holds a control character,
   so a server cannot send the user to another origin (10.1). A client that

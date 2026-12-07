@@ -21,6 +21,34 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `QueryBefore` and `SuggestChoices` (Go), `suggestEntries`,
   `suggestQuery` and `suggestChoices` (TS, Swift), `Halyard.Upload`
   (Elixir).
+- Marks and the `quote` gesture (core 3.1, 6.2 to 6.4), for comments on
+  part of a block. A block's `marks` point out passages of its `text` by
+  code point offsets; actions of scope level `mark` act on one, with a
+  mark's own `class` for submits. A `quote` gesture sends the text the
+  user selected as `values.quote`, `prefix` and `suffix`. Libraries:
+  `Marks`, `Resolver.MarkActions`, `QuoteProblem` (Go) and the same in
+  TS, Swift and Elixir; the server check refuses quotes out of bounds.
+  Clients draw marks, list them in the block menu, and send a quote from
+  the text selection (web) or through the twin (Swift, terminal).
+- A vocabulary may define app input types named `vocab.name`, such as
+  `acme.color` (core 6.5). A client without a control for one draws it as
+  `text`; the text hints apply. Lit `Renderers.input` now accepts only app
+  type names and gives the control `keep()`. New: SwiftUI
+  `Renderers.input` with `InputControl`, TUI `tui.Input` with
+  `InputControl` (placeholder and colour swatch), `AppInputType` (Go),
+  `appInputType` (TS, Swift).
+- Lens host APIs. A submit's `values` may hold values a vocabulary
+  defines through the action's `props` (core 7). TUI: `LensEnv.Submit`
+  sends a submit with values and gives the lens the outcome,
+  `LensEnv.Prompt` asks for one line, `LensForms` lets a lens claim the
+  page forms it draws (a page with unclaimed inputs stays a list) and
+  `LensEnv.EditForm` opens one. SwiftUI: `LensItem.submit` and
+  `BlockItem.submit` are `async` and return the outcome, `ServerImage`
+  draws a server path's image fetched with the user's credentials, and
+  `Renderers.lens(_:claims:_:)` leaves the claimed page actions out of
+  the toolbar. Lit: `submit` asks the action's `confirm` question first
+  and resolves null on cancel. In every client a confirm question that
+  another takes the place of counts as cancelled.
 - The shell may carry `search`, the path of a page that finds items by
   text (core 10.5). A client fetches it with the trimmed text as `q`
   after a 200 ms pause, cancels stale fetches, and offers each block's

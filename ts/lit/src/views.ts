@@ -1,12 +1,13 @@
 import { msg, formatNumber, formatRaw } from "./i18n.js";
-import { BASELINE_FORM, FIELD_LIST, linkName, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
 import { formElement, inputBlock } from "./form.js";
-import type { Host, View } from "./renderers.js";
+import { quoteTarget } from "./quote.js";
+import type { Host, MarkItem, View } from "./renderers.js";
 
 /** The name of an error, never its message, which may hold server text. */
 export function errorName(e: unknown): string {
@@ -58,6 +59,11 @@ export function hostFor(ctx: PageContext): Host {
     markupActions: (id) => ctx.markupActions(id),
     fieldActions: (id, f) => ctx.fieldActions(id, f),
     pageActions: () => ctx.pageActions(),
+    marks: (id) => ctx.marks(id),
+    openMarks: (ids) => ctx.openMarks(ids),
+    markedText: (b) => markedText(ctx, b),
+    quoteTarget: (id) => quoteTarget(ctx, id),
+    quote: (id, values) => ctx.quote(id, values),
     perform: (a, subject, opts) => ctx.perform(a, subject, opts),
     open: (p, mode) => ctx.open(p, mode),
     href: (p) => ctx.href(p),
@@ -139,9 +145,13 @@ function closeMenu(e: Event): void {
   (e.target as Element).closest("details")?.removeAttribute("open");
 }
 
-/** A menu of actions on subject: the page when subject is undefined. The twin of a drop gesture lists its targets. */
-export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions")): View {
-  if (actions.length === 0) return nothing;
+/**
+ * A menu of actions on subject: the page when subject is undefined. The twin
+ * of a drop gesture lists its targets. After the actions come the block's
+ * marks, by label, each with its actions, even when it has none (spec 3.1).
+ */
+export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions"), marks: readonly MarkItem[] = []): View {
+  if (actions.length === 0 && marks.length === 0) return nothing;
   const markup = ctx.session.page?.markup ?? [];
   const item = (a: Action): TemplateResult => {
     const targets = isDrop(a) ? (ctx.resolver?.dropTargets(a.id, subject ?? "") ?? []) : [];
@@ -173,8 +183,39 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
   };
   return html`<details class="hy-menu">
     <summary class="hy-icon-button" aria-label=${label} title=${label}>⋯</summary>
-    <div class="hy-menu-list" role="menu">${actions.map(item)}</div>
+    <div class="hy-menu-list" role="menu">${actions.map(item)}${marks.map(
+      ({ mark, actions: acts }) => html`<div class="hy-menu-group" role="group" aria-label=${mark.label}>
+        <div class="hy-menu-heading hy-mark-heading">${t(mark.label)}</div>
+        ${acts.map(
+          (a) => html`<button type="button" role="menuitem" class="hy-menu-item hy-indent ${weightClass(a)}" title=${a.help ?? nothing}
+            @click=${(e: Event) => (closeMenu(e), ctx.perform(a, mark.id))}>${t(a.label)}</button>`,
+        )}
+      </div>`,
+    )}</div>
   </details>`;
+}
+
+/**
+ * The text of block b with its kept marks (spec 3.1), in an element the
+ * user can quote from (spec 6.4). A run covered by marks is a `<mark>`;
+ * clicking it activates those marks. The text itself is unchanged.
+ */
+export function markedText(ctx: PageContext, b: Block): View {
+  const text = b.props?.["text"];
+  if (typeof text !== "string" || text === "") return nothing;
+  const marks = ctx.resolver?.marksOf(b.id) ?? [];
+  const runs = markSegments(text, marks).map((s) => {
+    if (s.marks.length === 0) return html`${s.text}`;
+    // The title names the first mark only, so the output stays bounded.
+    const title = s.marks.length > 1 ? msg("markMore", s.marks[0]!.label, formatNumber(s.marks.length - 1)) : s.marks[0]!.label;
+    return html`<mark class="hy-mark" title=${title} @click=${(e: Event) => {
+      e.stopPropagation();
+      // A click that ends a text selection does not activate the marks.
+      if (!document.getSelection()?.isCollapsed) return;
+      ctx.openMarks(s.marks.map((m) => m.id));
+    }}>${s.text}</mark>`;
+  });
+  return html`<p class="hy-text" data-hy-text ${quoteTarget(ctx, b.id)}><bdi>${runs}</bdi></p>`;
 }
 
 /** Refusals or warnings. */
@@ -209,7 +250,7 @@ export function genericBlock(ctx: PageContext, b: Block): View {
       }
       const text = describe(props[n]);
       if (!text) return nothing;
-      if (n === "text") return html`<p class="hy-text">${t(text)}</p>`;
+      if (n === "text") return typeof b.props?.["text"] === "string" ? markedText(ctx, b) : html`<p class="hy-text">${t(text)}</p>`;
       return html`<dl class="hy-fields"><div class="hy-field"><dt>${humanize(n)}</dt><dd>${t(text)}</dd></div></dl>`;
     })}
   </div>`;
@@ -277,6 +318,8 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
   ];
   const click = (e: MouseEvent): void => {
     if (!primary || (e.target as Element).closest("button,summary,details,a,input,select,textarea,label")) return;
+    // A click that ends a text selection selects text; it opens nothing (spec 6.4).
+    if (!document.getSelection()?.isCollapsed) return;
     ctx.perform(primary, b.id);
   };
   const bulk = ctx.selectKey(b.id) !== null;
@@ -300,7 +343,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
           @change=${(e: Event) => ctx.choose(b.id, (e.target as HTMLInputElement).checked)} />`
       : nothing}
     <div class="hy-content">${drawBlock(ctx, b)}</div>
-    ${actionMenu(ctx, actions, b.id)}
+    ${actionMenu(ctx, actions, b.id, undefined, ctx.marks(b.id))}
     ${primary
       ? url
         ? html`<a class="hy-icon-button hy-open" href=${url} aria-label=${`${primary.label}: ${name}`}

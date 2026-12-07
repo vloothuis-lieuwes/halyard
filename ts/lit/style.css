@@ -887,3 +887,24 @@ halyard-app .hy-deck-exit {
     display: none;
   }
 }
+
+/* Marks (core 3.1): emphasis only, the text stays as it is. */
+.hy-mark {
+  background: var(--hy-accent-soft);
+  color: inherit;
+  border-bottom: 2px solid var(--hy-accent);
+  cursor: pointer;
+}
+
+.hy-mark-heading {
+  font-weight: 600;
+}
+
+/* The floating quote button (core 6.4) sits over the text selection. */
+.hy-quote-button {
+  position: fixed;
+  z-index: 30;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
