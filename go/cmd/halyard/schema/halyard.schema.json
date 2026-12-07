@@ -963,6 +963,13 @@
               "key": {
                 "type": "string",
                 "description": "A navigation key (10.4): one character from a-z or 0-9. A client ignores any other value."
+              },
+              "weight": {
+                "type": "string",
+                "description": "`main`: a destination the user needs in reach at all times (10). A client honours at most 3. Any other value: an ordinary entry.",
+                "examples": [
+                  "main"
+                ]
               }
             }
           }

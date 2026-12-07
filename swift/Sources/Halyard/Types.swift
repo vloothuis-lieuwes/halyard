@@ -384,6 +384,8 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var prefetch: PrefetchLevel?
     /// Names the entry for the keyboard (spec 10.4).
     public var key: String?
+    /// `main`: a destination a phone keeps in reach as a tab (spec 10).
+    public var weight: String?
 }
 
 /// The label, or the id when the label is empty.

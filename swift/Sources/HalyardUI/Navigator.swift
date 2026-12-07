@@ -64,13 +64,27 @@ public final class Navigator {
     /// The zoom source of the next push, set by the page that is about to navigate.
     var nextMove: MoveID?
 
-    public init() {}
+    /// A rooted stack may be empty: its root is a view, not a page, such as
+    /// the search of a phone's Search tab. Back from its bottom screen shows the root.
+    let rooted: Bool
 
-    /// Starts from the shell: the stack is its home.
-    public func start(_ shell: Shell) {
-        home = shell.home.flatMap { validPath($0) ? $0 : nil } ?? shell.nav?.first?.path ?? "/"
+    public init() { rooted = false }
+
+    init(rooted: Bool) { self.rooted = rooted }
+
+    /// Starts from the shell: the stack is its home. With home, the stack
+    /// starts there instead, as a phone's tab does (spec 10). A rooted stack
+    /// starts empty.
+    public func start(_ shell: Shell, home: String? = nil) {
+        if rooted {
+            self.home = ""
+        } else if let home, validPath(home) {
+            self.home = home
+        } else {
+            self.home = shell.home.flatMap { validPath($0) ? $0 : nil } ?? shell.nav?.first?.path ?? "/"
+        }
         self.shell = shell
-        if stack.isEmpty { stack = [Screen(path: home)] }
+        if stack.isEmpty, !rooted { stack = [Screen(path: self.home)] }
         if declared.isEmpty { setRegions(regionsOf(nil, shell)) }
     }
 
@@ -113,6 +127,8 @@ public final class Navigator {
         if gone, n.dismiss != true, n.intent == nil || n.intent == "drill" { n.intent = "replace" }
         let old = stack
         stack = navigate(stack, n, home: home)
+        // A dismiss of a rooted stack's last screen shows its root.
+        if rooted { stack.removeAll { $0.path.isEmpty } }
         // Navigation to a screen whose page went away loads it anew there.
         let top = stack.count - 1
         if n.to?.isEmpty == false, let was = goneCovered[top], was == stack[top] {
@@ -168,8 +184,33 @@ public final class Navigator {
         switch pending {
         case .reset(let p)?: reset(p, force: true)
         case .regions(let s)?: setStacks(s, force: true)
+        case .root?:
+            pending = nil
+            truncate(to: rooted ? 0 : 1)
         case nil: break
         }
+    }
+
+    /// Goes back to the stack's root, as tapping a phone's selected tab
+    /// does. Asks first when a screen it closes holds unsaved edits.
+    func popToRoot() {
+        let keep = rooted ? 0 : 1
+        guard stack.count > keep else { return }
+        if dirty.contains(where: { $0 >= keep }) {
+            pending = .root
+            return
+        }
+        truncate(to: keep)
+    }
+
+    /// Opens path over the top screen as a drill, from outside any page,
+    /// as a phone's menu or search does (spec 10.1).
+    func open(_ path: String) {
+        guard validPath(path) else { return }
+        let old = stack
+        stack = navigate(stack, Nav(to: path), home: home)
+        prefetched = prefetched.filter { $0.key < old.count }
+        stackChanged(from: old)
     }
 
     /// Keeps a stack change's marks only for entries that stay.
@@ -291,7 +332,7 @@ public final class Navigator {
     func truncate(to count: Int) {
         guard count < stack.count else { return }
         let old = stack
-        stack = Array(stack.prefix(max(count, 1)))
+        stack = Array(stack.prefix(max(count, rooted ? 0 : 1)))
         dirty = dirty.filter { $0 < stack.count }
         moves = moves.filter { $0.key < stack.count }
         prefetched = prefetched.filter { $0.key < stack.count }
@@ -415,12 +456,19 @@ struct Host {
     let client: HalyardClient
     let queue: SubmitQueue
     let renderers: Renderers
-    let navigator: Navigator
+    var navigator: Navigator
     let epoch: Int
     /// The namespace of zoom transitions between screens.
     var moves: Namespace.ID?
     var prefetcher: Prefetcher?
     var visiblePrefetch = false
+
+    /// The same host for another navigator, as a phone's tab has.
+    func with(_ navigator: Navigator) -> Host {
+        var h = self
+        h.navigator = navigator
+        return h
+    }
 
     /// Adds what a page needs to report intent to open (spec 10.3).
     @MainActor
@@ -447,27 +495,20 @@ struct Host {
 /// The entries from start up to the next `task`, as a navigation stack. The
 /// next `task` and what follows it show in a sheet, recursively.
 ///
-/// With root, the stack's root is that view and the entry at start is
-/// pushed over it, unless rootShown. The entry at start then has no back
-/// button: back calls back, which may ask about unsaved edits first.
+/// With root, the stack's root is that view and every entry from start on
+/// is pushed over it, as in a rooted navigator.
 struct ScreenStack: View {
     let host: Host
     let start: Int
     var root: AnyView?
-    var rootShown = false
-    var back: () -> Void = {}
 
     var body: some View {
         let nav = host.navigator
         let end = nav.sheetStart(after: start)
         let first = root == nil ? start + 1 : start
         NavigationStack(path: Binding(
-            get: {
-                rootShown ? [] : (first..<max(first, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) }
-            },
-            set: { refs in
-                if refs.isEmpty, root != nil { back() } else { nav.truncate(to: first + refs.count) }
-            }
+            get: { (first..<max(first, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) } },
+            set: { nav.truncate(to: first + $0.count) }
         )) {
             Group {
                 if let root { root } else { screen(start, end: end) }
@@ -487,7 +528,8 @@ struct ScreenStack: View {
             ScreenPage(host: host, index: index, path: path)
                 .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewals[index] ?? 0))
                 .modifier(TaskSheet(host: host, end: end, on: index == ScreenStack.top(start: start, end: end)))
-                .modifier(RootChrome(index: index, start: start, overList: root != nil, back: back))
+                // A phone's tab adds its chrome to the bottom screen of a stack without a root view.
+                .modifier(BottomChrome(on: index == 0 && root == nil))
         }
     }
 
@@ -495,33 +537,11 @@ struct ScreenStack: View {
     static func top(start: Int, end: Int) -> Int { max(start, end - 1) }
 }
 
-/// On a phone's tab bar: the title menu on the bottom screen, or over the
-/// More list a back button that may ask first.
-private struct RootChrome: ViewModifier {
-    @Environment(\.halyardStrings) private var s
-    let index: Int
-    let start: Int
-    let overList: Bool
-    let back: () -> Void
+private struct BottomChrome: ViewModifier {
+    let on: Bool
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        if index == 0, start == 0, overList {
-            content
-                .navigationBarBackButtonHidden(true)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(action: back) { Label(s(.more), systemImage: "chevron.backward") }
-                    }
-                }
-        } else if index == 0, start == 0 {
-            content.modifier(PhoneRootChrome())
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
+        if on { content.modifier(PhoneRootChrome()) } else { content }
     }
 }
 
@@ -592,6 +612,8 @@ extension Array {
 enum PendingChange: Equatable {
     case reset(String)
     case regions(RegionStacks)
+    /// Back to the stack's root.
+    case root
 }
 
 /// The shown page of one region, with a close control while its region stack is not empty.

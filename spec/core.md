@@ -1657,25 +1657,42 @@ screens whose page declares none (10.2). A `nav` entry MAY carry
 (10.3), and a `key` (10.4). The shell MAY carry `search`, the path of a
 page that finds items by text (10.5).
 
-**On a phone.** A client on a phone MAY show the shell `nav` as a tab bar
-instead of a list. This rule needs no server hints:
+**Main entries.** A `nav` entry MAY carry `weight`. The value `main` says
+the user needs this destination in reach at all times. It is the server's
+choice, not a user setting. Any other value, or none, is an ordinary entry.
+A client that always shows the whole `nav` MAY ignore `weight`. A client
+with little room keeps main entries in reach. It honours at most 3 main
+entries, in `nav` order, and ignores the rest. It does not honour an entry
+whose `path` fails the path check (10.1).
 
-- The primary entries are the entries of the first group: those with the
-  same `group` as the first entry, in order.
-- When the `nav` has at most 5 entries, every entry is a tab.
-- Otherwise the first 4 primary entries are tabs. A More tab lists the
-  other entries, by group with its heading.
-- Choosing a tab replaces the whole stack with its `path`, as choosing a
-  `nav` entry does. It asks first when a screen holds unsaved edits.
-- The selected tab is the one whose `path`, without its query, equals the
-  path of the bottom screen or is a prefix of it followed by `/`. The longest
-  such path wins. With no such tab, More is selected. The client judges by
-  the bottom screen, so a drill keeps its tab.
+A leading region type MAY give the main entries instead, from its page.
+Its vocabulary says how. While the screen has such a region, the client
+uses its entries, not the shell `nav`.
 
-A leading region type MAY give the tabs instead, from its page. Its
-vocabulary says which entries become tabs. While the screen has such a
-region, the client uses its tabs, not the shell `nav`. Once a phone shows a
-tab bar, it keeps it while the user moves between screens.
+**On a phone.** A client on a phone SHOULD show a tab bar with these tabs,
+in this order:
+
+- Home: the shell `home`. A switch between places (spaces) that the
+  leading region offers stays visible here, for example as a title menu.
+- One tab per honoured main entry, labelled with the entry's `label`.
+- Menu: the whole menu. That is the leading region's page when the screen
+  has one, else every shell `nav` entry. The client MAY fold headed parts.
+- Search, when the shell has `search` (10.5).
+
+Each tab keeps its own stack of screens (10.1). The bottom screen of Home
+is `home`, and the bottom screen of a main tab is its entry's `path`.
+Opening an entry from Menu or a result from Search pushes a screen in that
+tab, so back returns to the menu or the results. Switching tabs keeps every
+stack. Choosing the tab that is already selected returns it to its bottom
+screen, and asks first when a screen it drops holds unsaved edits. A
+switch to another place resets every stack: Home starts at the new path
+and the other tabs start afresh. It asks once first when any tab holds
+unsaved edits. With no main entries, no menu and no `search`, a phone
+shows Home alone, without a tab bar.
+
+A terminal client MAY show the main entries as a one-line bar with keys,
+beside its key hints. A browser in a narrow window MAY show the same tabs
+as a phone.
 
 **Language and time zone.** The shell MAY carry `lang` and `timeZone`:
 
@@ -1724,7 +1741,7 @@ request hold `nav@1`. Without it, the server falls back:
   removed from an action that was of kind `dismiss`.
 
 **The stack.** A client keeps a stack of screens per window and server,
-oldest first. The last entry is the current screen. An entry has a `path`,
+oldest first. A phone keeps one per tab (10). The last entry is the current screen. An entry has a `path`,
 as the client fetched it, and an `intent`: `drill` (absent) or `task`, how
 the screen was opened. A screen opened from the shell or as a deep link is
 the bottom entry. Two entries with the same path are still two entries; the
