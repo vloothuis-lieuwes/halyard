@@ -136,6 +136,8 @@ type testLens struct {
 	p    *LensPage
 	sel  int
 	sets int
+	// keys run for keys the lens does not use itself.
+	keys map[string]func() tea.Cmd
 }
 
 func (l *testLens) SetPage(p *LensPage) {
@@ -168,6 +170,9 @@ func (l *testLens) Key(k string) (bool, tea.Cmd) {
 	case "o":
 		return true, l.env.Open("/other")
 	default:
+		if f, ok := l.keys[k]; ok {
+			return true, f()
+		}
 		return false, nil
 	}
 	return true, nil

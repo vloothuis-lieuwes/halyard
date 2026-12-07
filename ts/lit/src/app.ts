@@ -1302,7 +1302,11 @@ export class HalyardAppElement extends LitElement {
   private dialogs(ctx: PageContext): TemplateResult {
     const req = ctx.targets;
     const ask = ctx.confirming;
-    const no = (): void => ((ctx.confirming = null), this.requestUpdate());
+    const no = (): void => {
+      ctx.confirming = null;
+      ask?.cancel?.();
+      this.requestUpdate();
+    };
     return html`
       ${ask
         ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>

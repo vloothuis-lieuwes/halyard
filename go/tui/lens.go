@@ -56,6 +56,22 @@ type LensEnv struct {
 	OpenURL func(address string) tea.Cmd
 	// Choose shows a menu of choices, such as the links of a text.
 	Choose func(title string, items []Choice) tea.Cmd
+	// Submit sends submit action a, taken from LensPage.Res, on subject with
+	// values, such as an inline edit's `value` or a tick's `task` (spec 6.1,
+	// 7). It asks the action's confirm question first. The app handles the
+	// outcome as for any submit: problems, needs_input, navigation and the
+	// status line. Then then runs once with the outcome, or with nil when
+	// the user cancelled, the action is not offered for subject, or nothing
+	// was answered; it does not run when the lens has left the page. A form
+	// action is refused: use EditForm.
+	Submit func(a *halyard.Action, subject string, values map[string]any, then func(*halyard.Outcome) tea.Cmd) tea.Cmd
+	// Prompt asks for one line of text, starting from value. Enter runs
+	// then with the text; Esc closes it without running then.
+	Prompt func(label, value string, then func(string) tea.Cmd) tea.Cmd
+	// EditForm opens the app's box over the inputs of form, a form the
+	// lens claims with [LensForms]. Enter runs the form's Enter action, as
+	// in the list (spec 6.5).
+	EditForm func(form string) tea.Cmd
 }
 
 // LensView draws one page with a lens. The app makes one per page view and
@@ -82,6 +98,7 @@ type LensView interface {
 type lensReg struct {
 	check func(*halyard.Page) bool
 	open  func(LensEnv) LensView
+	forms func(*halyard.Page) []string
 }
 
 // Lens draws pages with lens name. check reports whether a page has the
@@ -89,6 +106,21 @@ type lensReg struct {
 // as a list. open makes a view for one page.
 func Lens(r *Renderers, name string, check func(*halyard.Page) bool, open func(LensEnv) LensView) {
 	r.lenses[r.mustKnow(manifest.KindLens, name)] = lensReg{check: check, open: open}
+}
+
+// LensForms registers the page forms lens name draws itself: forms returns
+// the ids of the form markup it draws on page p. A page with input blocks
+// is drawn by the lens only when every input block is in a form it claims;
+// otherwise it is drawn as a list, so no input is hidden (spec 6.5). Call
+// it after [Lens].
+func LensForms(r *Renderers, name string, forms func(p *halyard.Page) []string) {
+	name = r.mustKnow(manifest.KindLens, name)
+	l, ok := r.lenses[name]
+	if !ok {
+		panic("tui: LensForms before Lens for " + name)
+	}
+	l.forms = forms
+	r.lenses[name] = l
 }
 
 // lensFor returns the lens for page p, raw as the server sent it.

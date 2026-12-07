@@ -20,6 +20,8 @@ public struct Renderers {
     var blocks: [String: (Block, PageContext) -> AnyView?] = [:]
     var markup: [String: (Markup, PageContext) -> AnyView?] = [:]
     var lenses: [String: (Page, TreeNode, PageContext) -> AnyView?] = [:]
+    /// The page actions each lens draws itself, by lens name.
+    var lensClaims: [String: (Page) -> Set<ID>] = [:]
     var decorations: [String: (AnyView, Props) -> AnyView] = [:]
     var links: [String: (Halyard.Link, PageContext) -> AnyView?] = [:]
     var kinds: [String: OptimisticKind] = [:]
@@ -59,13 +61,27 @@ public struct Renderers {
     }
 
     /// Draws whole pages whose lens is P. Other pages use the list layout.
+    /// claims returns the ids of the page actions the lens draws itself,
+    /// such as period steps or a composer; the toolbar leaves them out.
     public mutating func lens<P: LensProps, V: View>(
-        _ type: P.Type, @ViewBuilder _ view: @escaping (LensItem<P>) -> V
+        _ type: P.Type, claims: ((Page) -> Set<ID>)? = nil,
+        @ViewBuilder _ view: @escaping (LensItem<P>) -> V
     ) {
         lenses[P.typeName] = { page, root, context in
             guard let props = P.decode(page.props) else { return nil }
             return AnyView(view(LensItem(page: page, props: props, root: root, context: context)))
         }
+        if let claims {
+            lensClaims[P.typeName] = { page in P.decode(page.props) == nil ? [] : claims(page) }
+        } else {
+            lensClaims[P.typeName] = nil
+        }
+    }
+
+    /// The page actions the lens of page draws itself, or none.
+    func claimed(_ page: Page) -> Set<ID> {
+        guard let name = page.lens, lenses[name] != nil, let claims = lensClaims[name] else { return [] }
+        return claims(page)
     }
 
     /// Draws links of kind P in the page's links section and wherever a lens asks.
@@ -201,6 +217,15 @@ public struct BlockItem<P> {
         context.perform(action, subject: block.id, field: ID(field), values: ["value": value])
     }
 
+    /// Submits an action of this block with values, such as a tick's `task`
+    /// and `done`, and returns the outcome (spec 7). It asks the action's
+    /// `confirm` question first. nil: not a submit, cancelled, or nothing
+    /// was answered. A form action sends its form's values instead.
+    @discardableResult
+    public func submit(_ action: Action, field: ID? = nil, values: [String: JSONValue]) async -> Outcome? {
+        await context.submit(action, subject: block.id, target: nil, field: field, values: values)
+    }
+
     /// Marks the screen as holding unsaved edits, so navigation away asks first.
     public func setDirty(_ on: Bool) { context.hooks.dirty(on) }
 
@@ -320,6 +345,19 @@ public struct LensItem<P> {
         values: [String: JSONValue])
     {
         context.perform(action, subject: subject, target: target, field: field, values: values)
+    }
+
+    /// Submits action with values, such as an inline edit's `value`, and
+    /// returns the outcome, as the web host's submit does (spec 7). It asks
+    /// the action's `confirm` question first. nil: not a submit, cancelled,
+    /// a drop without a target, or nothing was answered. While it waits the
+    /// lens can show the change as saving. A form action sends its form's
+    /// values instead.
+    @discardableResult
+    public func submit(_ action: Action, subject: ID? = nil, target: ID? = nil, field: ID? = nil,
+        values: [String: JSONValue] = [:]) async -> Outcome?
+    {
+        await context.submit(action, subject: subject, target: target, field: field, values: values)
     }
 
     /// Whether block may be dropped on markup target.

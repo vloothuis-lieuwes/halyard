@@ -21,10 +21,32 @@ struct BulkConfirm: Identifiable {
 }
 
 /// An action whose `confirm` question waits for the user's answer (spec 6.1.5).
+@MainActor
 struct ActionConfirm: Identifiable {
     let id = UUID()
     let action: Action
-    let run: () -> Void
+    private let yes: () -> Void
+    private let no: () -> Void
+    private let answered = Answered()
+
+    init(action: Action, run: @escaping () -> Void, cancel: @escaping () -> Void = {}) {
+        self.action = action
+        yes = run
+        no = cancel
+    }
+
+    /// Runs the action, unless the question was already answered.
+    func run() { if answered.take() { yes() } }
+    /// Gives up the action, unless the question was already answered.
+    func cancel() { if answered.take() { no() } }
+
+    private final class Answered {
+        private var done = false
+        func take() -> Bool {
+            defer { done = true }
+            return !done
+        }
+    }
 }
 
 /// What a page needs from the screen that shows it.
@@ -88,8 +110,13 @@ public final class PageContext {
     /// Set it with `setSelection`, which keeps one group key (spec 6.8).
     private(set) var selection: Set<ID> = []
     var bulkConfirm: BulkConfirm?
-    /// The action asking its `confirm` question (spec 6.1.5).
-    var actionConfirm: ActionConfirm?
+    /// Images of server paths by size and path, loading or loaded.
+    @ObservationIgnored private var images: [String: Task<CGImage?, Never>] = [:]
+    /// The action asking its `confirm` question (spec 6.1.5). A question
+    /// that another takes the place of is cancelled.
+    var actionConfirm: ActionConfirm? {
+        didSet { if let old = oldValue, let new = actionConfirm, old.id != new.id { old.cancel() } }
+    }
     /// The autosave state of each input block (spec 6.5.4).
     private(set) var auto = Autosave()
     /// The input block that has keyboard focus, if any.
@@ -178,6 +205,12 @@ public final class PageContext {
     private var offering: Resolver? { held ? nil : resolver }
 
     var pageActions: [Action] { offering?.pageActions() ?? [] }
+    /// The page actions for the toolbar: those the page's lens does not draw itself.
+    var toolbarActions: [Action] {
+        guard let page = session.page else { return pageActions }
+        let claimed = renderers.claimed(page)
+        return claimed.isEmpty ? pageActions : pageActions.filter { !claimed.contains($0.id) }
+    }
     func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
     func markupActions(_ id: ID) -> [Action] { offering?.markupActions(id) ?? [] }
     func fieldActions(_ id: ID, _ field: ID) -> [Action] { offering?.fieldActions(id, field) ?? [] }
@@ -551,41 +584,85 @@ public final class PageContext {
     /// Sends a submit. clear names the input blocks whose typed values go
     /// once the submit is stored.
     func send(_ action: Action, _ perf: Performance, clear: [ID] = []) {
+        Task { _ = await deliver(action, perf, clear: clear) }
+    }
+
+    /// Sends a submit and handles its outcome as send does. It returns the
+    /// outcome, or nil when nothing was answered.
+    private func deliver(_ action: Action, _ perf: Performance, clear: [ID]) async -> Outcome? {
         var perf = perf
         if region == nil { perf.stack = hooks.stack() }
-        Task {
-            do {
-                let out = try await session.submit(action, perf)
-                if let to = needsInput(out) {
-                    // The server asks for more: open its page as a task (spec 7.2).
-                    if session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
-                    return
-                }
-                if out.outcome == "stored" {
-                    for id in clear { typed[id] = nil }
-                    updateDirty()
-                    NotificationCenter.default.post(name: .halyardStored, object: nil)
-                    if let sent = perf.subjects {
-                        // Keep the subjects the server warned about (spec 6.8).
-                        let warned = Set((out.warnings ?? []).compactMap(\.subject))
-                        selection.subtract(sent.filter { !warned.contains($0) })
-                        if selection.isEmpty { selecting = false }
-                    }
-                    let nav = outcomeNav(out)
-                    if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
-                }
-            } catch let dropped as SubmitDropped {
-                self.error = dropped.reason == .refused
-                    ? self.strings(.earlierRefused)
-                    : self.strings(.earlierFailed)
-            } catch SessionError.timedOut {
-                self.error = self.strings(.noAnswer)
-            } catch SessionError.badSubjects {
-                self.error = self.strings.selectAtMost(maxSubjects)
-            } catch {
-                self.error = self.strings(.notSent)
+        do {
+            let out = try await session.submit(action, perf)
+            if let to = needsInput(out) {
+                // The server asks for more: open its page as a task (spec 7.2).
+                if session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
+                return out
             }
+            if out.outcome == "stored" {
+                for id in clear { typed[id] = nil }
+                updateDirty()
+                NotificationCenter.default.post(name: .halyardStored, object: nil)
+                if let sent = perf.subjects {
+                    // Keep the subjects the server warned about (spec 6.8).
+                    let warned = Set((out.warnings ?? []).compactMap(\.subject))
+                    selection.subtract(sent.filter { !warned.contains($0) })
+                    if selection.isEmpty { selecting = false }
+                }
+                let nav = outcomeNav(out)
+                if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
+            }
+            return out
+        } catch let dropped as SubmitDropped {
+            error = dropped.reason == .refused ? strings(.earlierRefused) : strings(.earlierFailed)
+        } catch SessionError.timedOut {
+            error = strings(.noAnswer)
+        } catch SessionError.badSubjects {
+            error = strings.selectAtMost(maxSubjects)
+        } catch {
+            self.error = strings(.notSent)
         }
+        return nil
+    }
+
+    /// Submits action as perform does, with values a lens or block chose,
+    /// and returns the outcome (spec 7). It asks the action's `confirm`
+    /// question first. It returns nil when the action is not a submit, the
+    /// user cancels, a drop has no target, or nothing was answered. The
+    /// submit runs in its own task, so cancelling the caller does not cut
+    /// it off.
+    func submit(_ action: Action, subject: ID?, target: ID?, field: ID?,
+        values: [String: JSONValue]) async -> Outcome?
+    {
+        guard let resolver = offering, action.kind == "submit" else { return nil }
+        let subject = subject ?? resolver.page.subject ?? ""
+        if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil { return nil }
+        if let q = action.confirm, !q.isEmpty {
+            let yes = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                actionConfirm = ActionConfirm(action: action, run: { c.resume(returning: true) },
+                    cancel: { c.resume(returning: false) })
+            }
+            guard yes, let r = offering else { return nil }
+            return await submitNow(action, r, subject: subject, target: target, field: field, values: values)
+        }
+        return await submitNow(action, resolver, subject: subject, target: target, field: field, values: values)
+    }
+
+    private func submitNow(_ action: Action, _ resolver: Resolver, subject: ID, target: ID?, field: ID?,
+        values: [String: JSONValue]) async -> Outcome?
+    {
+        var perf = Performance(subject: subject.isEmpty ? nil : subject, target: target, field: field ?? action.scope.field)
+        var clear: [ID] = []
+        if resolver.isFormAction(action, subject) {
+            // A form action sends its form's values, never others (spec 6.5).
+            guard let v = formValues(subject, resolver) else { return nil }
+            perf.values = v
+            clear = resolver.formInputs(subject).map(\.id)
+        } else if !values.isEmpty {
+            perf.values = values
+        }
+        let perfSent = perf
+        return await Task { await self.deliver(action, perfSent, clear: clear) }.value
     }
 
     /// Uploads a file for a `file` input (spec 11.1).
@@ -598,6 +675,21 @@ public final class PageContext {
     func download(_ path: String) async throws -> (data: Data, name: String?) {
         guard let files = client as? any FileClient else { throw URLError(.unsupportedURL) }
         return try await files.download(path)
+    }
+
+    /// The decoded image at a server path, fetched once per screen and
+    /// size (see ServerImage). nil when it does not load.
+    func image(_ path: String, maxPixelSize: Int) async -> CGImage? {
+        let key = "\(maxPixelSize) \(path)"
+        if let t = images[key] { return await t.value }
+        // A screen with very many images keeps only the recent ones.
+        if images.count >= 512 { images.removeAll() }
+        let t = Task { [weak self] () -> CGImage? in
+            guard let self, let (data, _) = try? await self.download(path) else { return nil }
+            return await Task.detached { decodeThumbnail(data, maxPixelSize: maxPixelSize) }.value
+        }
+        images[key] = t
+        return await t.value
     }
 
     /// The blocks of the page a relation input lists (spec 6.5.2).

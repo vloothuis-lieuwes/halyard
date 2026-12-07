@@ -20,6 +20,8 @@ type menu struct {
 	body  string
 	items []menuItem
 	cur   int
+	// cancel, if set, runs when the menu closes without a choice.
+	cancel func(m *model) tea.Cmd
 }
 
 // update handles a key. done is true when the menu closes; cmd is the
@@ -27,6 +29,9 @@ type menu struct {
 func (mn *menu) update(m *model, k tea.KeyPressMsg) (done bool, cmd tea.Cmd) {
 	switch k.String() {
 	case "esc", "q", "backspace":
+		if mn.cancel != nil {
+			return true, mn.cancel(m)
+		}
 		return true, nil
 	case "up", "k", "shift+tab":
 		mn.cur = (mn.cur - 1 + len(mn.items)) % len(mn.items)

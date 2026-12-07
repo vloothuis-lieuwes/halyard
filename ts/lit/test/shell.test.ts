@@ -742,6 +742,33 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
   });
 
+  it.each([
+    ["yes", true],
+    ["cancel", false],
+  ])("asks a lens submit's confirm question first and resolves its outcome: %s", async (_case, yes) => {
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "v", lenses: { "deck@1": {} } });
+    let host: import("../src/index.js").Host | null = null;
+    r.lens("v.deck@1", (p) => ({ value: p, problems: [], ok: true }), (it) => ((host = it.host), "DECK"));
+    server.pages["/p"] = page("/p", {
+      lens: "v.deck@1",
+      blocks: [{ id: "a", type: "halyard.entry@1", label: "A" }],
+      actions: [{ id: "tick", kind: "submit", label: "Tick", confirm: "Tick it?", scope: { level: "block" } }],
+    });
+    history.replaceState(null, "", "/p");
+    await mount((a) => (a.renderers = r));
+    const action = server.pages["/p"]!.actions![0]!;
+    const out = host!.submit(action, { subject: "a", values: { task: "0" } });
+    await settle(app);
+    expect(server.submits).toHaveLength(0);
+    const [cancel, ok] = [...app.querySelectorAll<HTMLButtonElement>("dialog.hy-confirm button")];
+    (yes ? ok : cancel)!.click();
+    await settle(app);
+    const got = await out;
+    expect(got?.outcome ?? null).toBe(yes ? "stored" : null);
+    expect(server.submits).toHaveLength(yes ? 1 : 0);
+    if (yes) expect(server.submits[0]).toMatchObject({ action: "tick", subject: "a", values: { task: "0" } });
+  });
+
   it("shows the forms of region page actions, and asks before closing one with unsaved edits", async () => {
     server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
     server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
