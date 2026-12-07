@@ -52,8 +52,8 @@ With `path` routing, serve the app for every path of its origin.
 It renders into the light DOM. `style.css` is optional and is themed with
 the `--hy-*` custom properties.
 
-An app input type (core 6.5), such as `acme.color`, is drawn as a text
-input unless the app registers a control for it:
+An app input type (core 6.5), such as `acme.color`, uses a text input
+unless the client registers a control for it:
 
 ```ts
 import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
@@ -61,11 +61,43 @@ const r = new Renderers().input("acme.color", colorInput);
 ```
 
 `input` throws for a name that is not an app type, so core types keep their
-own controls. `colorInput` keeps text authoritative and adds a labelled
-native colour picker. A control renders the authoritative text input with
-the given id, keeps its required state, lets input events bubble, and calls
-`keep()` after a pick so an autosave form sends it. Enter and leaving the
-control keep it as for text.
+own controls.
+
+`colorInput` keeps text authoritative and opens a separate color dialog. The
+native picker previews a color: **Use color** applies its current value to the
+text, including black when the text was blank. Cancel or Escape dismisses the
+color dialog without changing the text or canceling its parent form.
+Applying an identical text value does not mark the parent form edited.
+Surrounding whitespace is ignored when synchronizing a valid HEX value to the
+picker, but is left intact in the text and submitted value. Blank and invalid
+guidance is associated with the text input as its accessible description.
+Register only types whose server accepts color text. Other custom renderers can use
+`Renderers.input`: they get an `InputControl` (`id`, `label`, the decoded
+input block `props`, the `value` to show and `keep`), must render the
+authoritative text input with the provided id, preserve its required state,
+and let its `input` events bubble: the client reads what the user typed from
+them. After a pick, a control calls `keep()` so an autosave form sends it;
+Enter and leaving keep it as for text. A control shows server text only
+through Lit text bindings.
+
+Region types (spec 10.2) come from vocabularies. Register each one the
+client draws with its placement and navigation rule, as the vocabulary
+defines them:
+
+```ts
+r.vocabulary(ui.manifest).region("halyard-ui.sidebar@1", { placement: "leading", rule: "reset" });
+```
+
+Only registered region types go in the caps. Leading regions show in the
+sidebar instead of the shell's `nav`; trailing regions show after the main
+screen.
+
+The sidebar has a drag handle on its edge (`.hy-sidebar-resize`, a
+`separator`). Drag it, or focus it and use the arrow keys (Shift for bigger
+steps, Home and End for the limits), to set a width from 160 to 560 CSS
+pixels; double-click resets it. The app sets `--hy-sidebar` on itself and
+keeps the width in `localStorage` under `halyard.sidebarWidth`, a layout
+preference only. A stored value that is not a number is ignored.
 
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
