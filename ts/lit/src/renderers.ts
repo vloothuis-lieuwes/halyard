@@ -11,6 +11,7 @@ import {
   type Kind,
   type Link,
   type Manifest,
+  type Mark,
   type Markup,
   type OptimisticKind,
   type Page,
@@ -18,12 +19,14 @@ import {
   type Performance,
   type Problem,
   type Props,
+  type QuoteValues,
   type RegionRule,
   type Resolver,
   type TreeNode,
 } from "@sourcehaven/halyard";
 import { appInputType, BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION, BASELINE_VOCABULARY } from "@sourcehaven/halyard";
 import type { TemplateResult } from "lit";
+import type { DirectiveResult } from "lit/directive.js";
 import type { OpenMode } from "./context.js";
 import type { FileTransport } from "./files.js";
 
@@ -62,6 +65,14 @@ export interface PerformOptions {
   field?: string;
   /** The markup id of a drop target. */
   target?: string;
+  /** The values of a quote submit, such as {@link QuoteValues} (spec 6.4). Without them, the quote twin takes the user's text selection in the block, if any. Other actions ignore them. */
+  values?: Record<string, unknown>;
+}
+
+/** A mark of a block with the actions that apply to it (spec 3.1). */
+export interface MarkItem {
+  mark: Mark;
+  actions: Action[];
 }
 
 /** What renderers may do on a page. The page context implements it; renderers never see the client or token. */
@@ -70,6 +81,23 @@ export interface Host {
   markupActions(id: string): Action[];
   fieldActions(id: string, field: string): Action[];
   pageActions(): Action[];
+  /** The kept marks of block id, in mark order, each with its actions (spec 3.1). */
+  marks(id: string): MarkItem[];
+  /** Activates drawn marks, by id: runs the only action of the only mark, or lets the user pick a mark and an action. */
+  openMarks(ids: readonly string[]): void;
+  /**
+   * The block's `text` drawn with its marks, in an element the user can
+   * quote from. Use it where a view shows the text as is.
+   */
+  markedText(block: Block): View;
+  /**
+   * A directive for the element that shows block id's displayed text, so the
+   * floating quote button works there (spec 6.4). Put `data-hy-text` on the
+   * same element. For views that draw the text themselves, such as Markdown.
+   */
+  quoteTarget(id: string): DirectiveResult;
+  /** Sends the quote submit of block id with values, and resolves to its outcome; null when the block has no quote action, the user cancelled, or it failed. */
+  quote(id: string, values: QuoteValues): Promise<Outcome | null>;
   perform(action: Action, subject: string | undefined, opts?: PerformOptions): void;
   /** Opens a page path: on top (default), in place of the current screen, or as a new stack. */
   open(path: string, mode?: OpenMode): void;
@@ -152,6 +180,11 @@ export class BlockItem<P> {
   /** The block's actions, including the twins of gestures. */
   get actions(): Action[] {
     return this.host.blockActions(this.block.id);
+  }
+
+  /** The kept marks of the block with their actions (spec 3.1). */
+  get marks(): MarkItem[] {
+    return this.host.marks(this.block.id);
   }
 
   /** The actions on one field of the block. */

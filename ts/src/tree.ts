@@ -1,3 +1,4 @@
+import { markIds } from "./marks.js";
 import type { Block, Markup, Page } from "./types.js";
 
 /** Validation error codes (spec 12). */
@@ -64,8 +65,15 @@ class Builder {
       if (this.blockAt.has(b.id)) throw new InvalidPage("duplicate_id", b.id);
       this.blockAt.set(b.id, i);
     });
+    const marks = new Set<string>();
+    for (const b of this.page.blocks) {
+      for (const id of markIds(b)) {
+        if (this.blockAt.has(id) || marks.has(id)) throw new InvalidPage("duplicate_id", id);
+        marks.add(id);
+      }
+    }
     for (const m of this.list) {
-      if (this.blockAt.has(m.id) || this.markup.has(m.id)) throw new InvalidPage("duplicate_id", m.id);
+      if (this.blockAt.has(m.id) || this.markup.has(m.id) || marks.has(m.id)) throw new InvalidPage("duplicate_id", m.id);
       this.markup.set(m.id, m);
       const parent = m.parent ?? "";
       const siblings = this.children.get(parent);
