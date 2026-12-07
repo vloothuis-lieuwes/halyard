@@ -120,6 +120,13 @@ it while the page has the same lens.
   the page. `LensEnv.Prompt` asks for one line of text, for an inline
   edit. `LensEnv.EditForm` opens the app's box over a form the lens
   claims, as `enter` on an input does in the list.
+- Marks (core 3.1). The cleaned page carries each block's kept marks
+  with clean labels and offsets moved for the bidi controls `Clean`
+  removes. `halyard.entry@1` underlines them, and a lens can do the same
+  with `Marked` or `MarkedText`. The block menu lists every mark by
+  label; choosing one opens its actions from `Res.MarkActions`.
+  `Perform` and `Submit` take a mark id as subject. The terminal has no
+  text selection, so a `quote` action is its twin and sends no values.
 - The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
   and `q`, and the selection's actions. The lens gets the other keys
   first, such as arrows, and reports the selected block or markup id.

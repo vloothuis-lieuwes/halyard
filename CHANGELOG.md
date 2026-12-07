@@ -3,6 +3,15 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Marks and the `quote` gesture (core 3.1, 6.2 to 6.4), for comments on
+  part of a block. A block's `marks` point out passages of its `text` by
+  code point offsets; actions of scope level `mark` act on one, with a
+  mark's own `class` for submits. A `quote` gesture sends the text the
+  user selected as `values.quote`, `prefix` and `suffix`. Libraries:
+  `Marks`, `Resolver.MarkActions`, `QuoteProblem` (Go) and the same in
+  TS, Swift and Elixir; the server check refuses quotes out of bounds.
+  Clients draw marks, list them in the block menu, and send a quote from
+  the text selection (web) or through the twin (Swift, terminal).
 - A vocabulary may define app input types named `vocab.name`, such as
   `acme.color` (core 6.5). A client without a control for one draws it as
   `text`; the text hints apply. Lit `Renderers.input` now accepts only app
