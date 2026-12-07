@@ -11,7 +11,7 @@ const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ lab
 const panes = {
   halyardManifest: 1,
   vocabulary: "panes",
-  regions: { "sidebar@1": { props: {} }, "inspector@1": { props: {} }, "dock@1": { props: {} } },
+  regions: { "sidebar@1": { props: {} }, "inspector@1": { props: {} }, "dock@1": { props: {} }, "flyout@1": { props: {} } },
 };
 
 /** Renderers that draw panes.sidebar@1 (leading, reset) and inspector@1 (trailing, push), but not dock@1. */
@@ -427,6 +427,64 @@ describe("<halyard-app> shell", () => {
     app.querySelector<HTMLButtonElement>('[data-hy-region="detail"] .hy-close')!.click();
     await settle(app);
     expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+  });
+
+  it("draws a transient overlay region with 2 pages, updates a page in place, and closes on Escape and on a screen change", async () => {
+    const tasks = page("/tasks", {
+      title: "Tasks",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A" },
+        { id: "b", type: "halyard.entry@1", label: "B" },
+        { id: "in:q", type: "halyard.input@1", label: "Search", props: { name: "q" } },
+      ],
+      actions: [
+        { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" },
+        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
+      ],
+      markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
+    });
+    server.pages["/tasks"] = tasks;
+    server.pages["/item/b"] = page("/item/b", { title: "Item B" });
+    server.shell = {
+      ...shell,
+      nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other" }, { label: "Tasks", path: "/tasks", region: "peek" }],
+      regions: [{ id: "peek", type: "panes.flyout@1" }],
+    };
+    await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
+    const overlay = (): Element | null => app.querySelector('.hy-regions-overlay [data-hy-region="peek"][data-hy-region-type="panes.flyout@1"]');
+    const entry = (label: string): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === label)!;
+    expect(overlay()).toBeNull();
+    entry("Tasks").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["/list"]);
+    expect(overlay()?.textContent).toContain("Tasks");
+    // A row opens beside the list; a second row replaces it.
+    overlay()!.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    const columns = (): string[] => [...overlay()!.querySelectorAll(".hy-region-column .hy-region-title")].map((x) => x.textContent!.trim());
+    expect(columns()).toEqual(["Tasks", "Item A"]);
+    overlay()!.querySelector<HTMLElement>('.hy-region-column [data-hy-id="b"] .hy-open')!.click();
+    await settle(app);
+    expect(columns()).toEqual(["Tasks", "Item B"]);
+    expect(server.fetched.filter((p) => p === "/tasks").length).toBe(1);
+    // A query on the list updates it in place; the detail stays and the screen does not move.
+    const input = overlay()!.querySelector<HTMLInputElement>('.hy-region-column input[data-hy-input="in:q"]')!;
+    type(input, "x");
+    formButton(overlay()!, "Find").click();
+    await settle(app);
+    expect(server.fetched).toContain("/tasks?q=x");
+    expect(columns()).toEqual(["Tasks", "Item B"]);
+    expect(titles(app)).toEqual(["/list"]);
+    // Escape closes the top page.
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await settle(app);
+    expect(overlay()?.querySelector(".hy-region-column")).toBeNull();
+    expect(overlay()?.textContent).toContain("Tasks");
+    // Another screen closes the transient region.
+    entry("Other").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+    expect(overlay()).toBeNull();
   });
 
   it("opens a nav entry with region in that region, and as a screen without it (spec 10.2.3)", async () => {

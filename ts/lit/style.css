@@ -18,6 +18,7 @@ halyard-app {
   --hy-radius: 8px;
   --hy-sidebar: 15rem;
   --hy-trailing: 22rem;
+  --hy-overlay: 22rem;
 
   display: block;
   font-family: var(--hy-font);
@@ -723,6 +724,57 @@ halyard-app a.hy-open {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+/* Overlay regions (core 10.2): beside the sidebar, over the main screen, which does not move. */
+.hy-regions-overlay {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 100vh;
+  max-width: 100%;
+  display: flex;
+  background: var(--hy-bg);
+  border-right: 1px solid var(--hy-border);
+  box-shadow: 6px 0 24px rgb(0 0 0 / 0.12);
+}
+
+.hy-regions-overlay > .hy-region:not(.hy-region-pages),
+.hy-region-pages > .hy-region-column {
+  width: var(--hy-overlay);
+  min-width: 0;
+  overflow: auto;
+  padding: 1rem 0.75rem;
+}
+
+.hy-region-pages {
+  display: flex;
+}
+
+.hy-region-pages > .hy-region-column + .hy-region-column {
+  border-left: 1px solid var(--hy-border);
+}
+
+@media (max-width: 40rem) {
+  .hy-regions-overlay {
+    position: fixed;
+    inset: 0;
+    height: auto;
+  }
+
+  .hy-regions-overlay > .hy-region:not(.hy-region-pages),
+  .hy-region-pages,
+  .hy-region-pages > .hy-region-column:last-child {
+    width: 100%;
+  }
+
+  /* Without room for 2, only the top page shows (core 10.2.3). */
+  .hy-region-pages > .hy-region-column:not(:last-child) {
+    display: none;
+  }
 }
 
 .hy-region-header {

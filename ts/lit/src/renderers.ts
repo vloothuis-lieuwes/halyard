@@ -167,6 +167,14 @@ export interface Host {
   perform(action: Action, subject: string | undefined, opts?: PerformOptions): void;
   /** Opens a page path: on top (default), in place of the current screen, or as a new stack. */
   open(path: string, mode?: OpenMode): void;
+  /**
+   * Opens the path query form action builds on form id from values, as the
+   * core form does (spec 6.5.1): a same-page query updates the page in
+   * place, also in a region, and `region` opens it in a region (10.2.3).
+   * Call it only on the user's input. It does nothing when the action is
+   * not a query form action of that form on this page.
+   */
+  openQuery(action: Action, form: string, values: Record<string, unknown>): void;
   /** The URL of a page path for a real link, or null. Use it only through {@link Host.link}. */
   href(path: string): string | null;
   /** A real link to a page path: a plain click opens it in place, a modified click is left to the browser. Text only when there is no URL. */
@@ -410,15 +418,23 @@ export interface RenderersOptions {
  * source only through `host.asset`.
  * Every declared prop is visible to the user in the generic view.
  */
-/** Where a region type draws its regions: before the main screen or after it. */
-export type RegionPlacement = "leading" | "trailing";
+/** Where a region type draws its regions: before the main screen, after it, or over it beside the sidebar. */
+export type RegionPlacement = "leading" | "trailing" | "overlay";
 
-/** How a client draws a region type (spec 10.2). The region type's vocabulary defines both. */
+/** How a client draws a region type (spec 10.2). The region type's vocabulary defines each option. */
 export interface RegionOptions {
-  /** Where its regions go: `leading` where the sidebar is, `trailing` after the main screen. */
+  /**
+   * Where its regions go: `leading` where the sidebar is, `trailing` after
+   * the main screen, `overlay` beside the sidebar over the main screen,
+   * only while its region stack holds a page.
+   */
   placement: RegionPlacement;
   /** What navigation from a region page does: `push` opens on the screen stack, `reset` starts a new stack (spec 10.2.5). */
   rule: RegionRule;
+  /** How many top pages of the region stack it shows side by side, older first (spec 10.2.3). Default 1. */
+  pages?: 1 | 2;
+  /** Whether its regions close when the screen changes (spec 10.2.4). Default false. */
+  transient?: boolean;
 }
 
 export class Renderers {
@@ -598,6 +614,9 @@ export class Renderers {
    * server sends no other regions.
    */
   region(name: string, opts: RegionOptions): this {
+    if (!["leading", "trailing", "overlay"].includes(opts.placement) || !["push", "reset"].includes(opts.rule) || ![undefined, 1, 2].includes(opts.pages)) {
+      throw new Error(`halyard: region ${name}: bad placement, rule or pages`);
+    }
     this.views.region.set(this.need("region", name), { ...opts });
     return this;
   }

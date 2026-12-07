@@ -153,6 +153,14 @@ export function regionKeep(before: readonly Region[], after: readonly Region[], 
   return out;
 }
 
+/** A page of a region stack shown below the top one, as {@link RegionTracker} keeps it. */
+export interface RegionPage {
+  /** Its index in the region stack. */
+  depth: number;
+  path: string;
+  session: PageSession;
+}
+
 /** One region as {@link RegionTracker} keeps it. */
 export interface RegionState {
   region: Region;
@@ -162,22 +170,27 @@ export interface RegionState {
   shown: string | null;
   /** The session of the shown page, or null. Submit from it without a `stack`. */
   session: PageSession | null;
+  /** The page below the top one, when the region type shows 2 pages and the stack holds 2 (spec 10.2.3). */
+  older: RegionPage | null;
   /** True when the region's own path was gone; it stays empty until the regions change (spec 10.2.6). */
   pathGone: boolean;
 }
 
 /**
  * Keeps the regions of the current screen, their region stacks and the
- * session of each region's shown page (spec 10.2.4). It closes the session
- * of a page it no longer shows. Subscribe to sessions yourself; call
- * {@link RegionTracker.gone} when a shown page is gone.
+ * session of each page a region shows (spec 10.2.3, 10.2.4): the top page,
+ * and the page below it for a region type that shows 2. It closes the
+ * session of a page it no longer shows. Subscribe to sessions yourself;
+ * call {@link RegionTracker.gone} when a shown page is gone.
  */
 export class RegionTracker {
   private list: RegionState[] = [];
 
+  /** pages gives how many top pages of a region's stack the client shows: 1 or 2. */
   constructor(
     private readonly queue: SubmitQueue,
     private readonly opts: SessionOptions = {},
+    private readonly pages: (r: Region) => number = () => 1,
   ) {}
 
   /** The current regions in display order. */
@@ -196,6 +209,18 @@ export class RegionTracker {
   }
 
   /**
+   * The index in region id's stack of the page session shows: -1 for the
+   * region's own path, or null when the region does not show it.
+   */
+  depthOf(id: string, session: PageSession): number | null {
+    const st = this.get(id);
+    if (!st) return null;
+    if (st.session === session) return st.stack.length - 1;
+    if (st.older?.session === session) return st.older.depth;
+    return null;
+  }
+
+  /**
    * Call with the page of each new current screen and the shell. A page
    * that is still loading (null) keeps the regions. accept filters the
    * entries, for example to the region types the client renders.
@@ -209,17 +234,30 @@ export class RegionTracker {
       const old = this.get(r.id);
       const same = old && old.region.type === r.type && (old.region.path ?? "") === (r.path ?? "");
       if (old && same) return { ...old, region: r };
-      return { region: r, stack: kept[r.id] ?? [], shown: null, session: null, pathGone: false };
+      return { region: r, stack: kept[r.id] ?? [], shown: null, session: null, older: null, pathGone: false };
     });
     this.swap(next);
   }
 
   /**
    * Opens action a (kind `open`) from the region from (null for the
-   * screen). Returns false when the client should open `to` as a screen.
+   * screen), from the page at depth in from's stack (default its top).
+   * Returns false when the client should open `to` as a screen.
    */
-  open(a: Action, from: string | null): boolean {
-    const s = regionOpen(this.list.map((x) => x.region), this.stacks(), from, a);
+  open(a: Action, from: string | null, depth?: number): boolean {
+    const s = regionOpen(this.list.map((x) => x.region), this.stacks(), from, a, depth);
+    if (!s) return false;
+    this.setStacks(s);
+    return true;
+  }
+
+  /**
+   * Replaces the page at depth in region from's stack with to when to is
+   * the same page with another query (spec 10.2.3, updates in place).
+   * Returns false, and changes nothing, otherwise.
+   */
+  inPlace(from: string, to: string, depth?: number): boolean {
+    const s = regionInPlace(this.list.map((x) => x.region), this.stacks(), from, to, depth);
     if (!s) return false;
     this.setStacks(s);
     return true;
@@ -228,16 +266,33 @@ export class RegionTracker {
   /** Closes the top page of region id's stack. */
   closeTop(id: string): void {
     const st = this.get(id);
-    if (!st || !st.stack.length) return;
-    this.setStacks({ ...this.stacks(), [id]: st.stack.slice(0, -1) });
+    if (st) this.closeFrom(id, st.stack.length - 1);
   }
 
-  /** Removes the shown page of region id after a 403, 404, 410 or `gone` (spec 10.2.6). */
-  gone(id: string): void {
+  /** Closes the page at depth in region id's stack and the pages above it. */
+  closeFrom(id: string, depth: number): void {
+    const st = this.get(id);
+    if (!st || depth < 0 || depth >= st.stack.length) return;
+    this.setStacks({ ...this.stacks(), [id]: st.stack.slice(0, depth) });
+  }
+
+  /** Starts the regions ids again from their path, or empty (spec 10.2.4, transient). */
+  restart(ids: readonly string[]): void {
+    if (!ids.some((id) => this.get(id)?.stack.length || this.get(id)?.pathGone)) return;
+    this.swap(this.list.map((s) => (ids.includes(s.region.id) ? { ...s, stack: [], pathGone: false } : s)));
+  }
+
+  /**
+   * Removes the page session shows from region id after a 403, 404, 410 or
+   * `gone` (spec 10.2.6), with the pages above it.
+   */
+  gone(id: string, session?: PageSession): void {
     const st = this.get(id);
     if (!st) return;
-    if (st.stack.length) {
-      this.closeTop(id);
+    const depth = session ? this.depthOf(id, session) : st.stack.length - 1;
+    if (depth === null) return;
+    if (depth >= 0) {
+      this.closeFrom(id, depth);
       return;
     }
     this.swap(this.list.map((x) => (x === st ? { ...x, pathGone: true } : x)));
@@ -245,7 +300,10 @@ export class RegionTracker {
 
   /** Closes every region session. */
   close(): void {
-    for (const s of this.list) s.session?.close();
+    for (const s of this.list) {
+      s.session?.close();
+      s.older?.session.close();
+    }
     this.list = [];
   }
 
@@ -254,23 +312,39 @@ export class RegionTracker {
   }
 
   /**
-   * Installs next and opens or closes sessions so each region has the
-   * session of its shown path. next is installed before old sessions
-   * close: a listener that a close calls sees the new regions, not the
-   * closing session, and does not swap again.
+   * Installs next and opens or closes sessions so each region has a
+   * session for each page it shows. A page that moves between top and
+   * older keeps its session. next is installed before old sessions close:
+   * a listener that a close calls sees the new regions, not the closing
+   * session, and does not swap again.
    */
   private swap(next: RegionState[]): void {
     const keep = new Set<PageSession>();
-    for (const s of next) {
-      const shown = s.stack.length ? s.stack[s.stack.length - 1]! : s.pathGone ? null : (s.region.path ?? null);
-      if (shown !== s.shown || (shown && !s.session)) {
-        s.shown = shown;
-        s.session = shown ? new PageSession(this.queue, shown, this.opts) : null;
-      }
-      if (s.session) keep.add(s.session);
-    }
     const old = this.list;
+    for (const s of next) {
+      const prev = old.find((x) => x.region.id === s.region.id && x.region.type === s.region.type);
+      const pool = new Map<string, PageSession>();
+      if (prev?.older) pool.set(prev.older.path, prev.older.session);
+      if (prev?.session && prev.shown) pool.set(prev.shown, prev.session);
+      const take = (path: string): PageSession => {
+        const got = pool.get(path);
+        pool.delete(path);
+        return got ?? new PageSession(this.queue, path, this.opts);
+      };
+      const n = s.stack.length;
+      const olderPath = this.pages(s.region) >= 2 && n >= 2 ? s.stack[n - 2]! : null;
+      const shown = n ? s.stack[n - 1]! : s.pathGone ? null : (s.region.path ?? null);
+      // The older page takes its session first: a push moves the top page there.
+      s.older = olderPath ? { depth: n - 2, path: olderPath, session: take(olderPath) } : null;
+      s.session = shown ? take(shown) : null;
+      s.shown = shown;
+      if (s.session) keep.add(s.session);
+      if (s.older) keep.add(s.older.session);
+    }
     this.list = next;
-    for (const s of old) if (s.session && !keep.has(s.session)) s.session.close();
+    for (const s of old) {
+      if (s.session && !keep.has(s.session)) s.session.close();
+      if (s.older && !keep.has(s.older.session)) s.older.session.close();
+    }
   }
 }

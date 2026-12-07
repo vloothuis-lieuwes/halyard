@@ -66,6 +66,12 @@ export interface ScreenHost {
    * such region; the action then opens to as a screen.
    */
   openRegion?(action: Action, to: string, from: string): boolean;
+  /**
+   * Updates the region page this context shows in place with to, the same
+   * page with another query (spec 10.2.3). Returns false when to is not in
+   * place, or the context is not a region page.
+   */
+  inPlace?(to: string): boolean;
   /** Whether the screen key is presented, or null when it cannot be. */
   presenting?(key: string): boolean | null;
   present?(key: string): void;
@@ -715,6 +721,7 @@ export class PageContext {
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
     if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key)) return;
+    if (!dismiss && !action.region && to && this.host.inPlace?.(to)) return;
     const n: Nav = {};
     if (to) n.to = to;
     if (intent) n.intent = intent;

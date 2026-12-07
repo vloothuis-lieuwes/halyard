@@ -106,6 +106,30 @@ describe("regions", () => {
     expect(t.get("nav")!.session).toBeNull();
   });
 
+  it("keeps a live session for each of 2 shown pages, and moves a session between them", () => {
+    const t = new RegionTracker(new SubmitQueue(client), {}, () => 2);
+    const flyout = { ...shell, regions: [{ id: "peek", type: "x.pane@1" }] };
+    t.follow({ ...list(), regions: undefined }, flyout);
+    t.open(open("/tasks", "peek"), null);
+    const listSession = t.get("peek")!.session!;
+    t.open(open("/e/1", "peek"), "peek");
+    expect(t.get("peek")!.older).toMatchObject({ depth: 0, path: "/tasks", session: listSession });
+    expect(t.depthOf("peek", listSession)).toBe(0);
+    // From the older page, another row replaces the top one.
+    t.open(open("/e/2", "peek"), "peek", 0);
+    expect(t.get("peek")!.stack).toEqual(["/tasks", "/e/2"]);
+    expect(t.get("peek")!.older?.session).toBe(listSession);
+    expect(t.inPlace("peek", "/tasks?page=2", 0)).toBe(true);
+    expect(t.get("peek")!.stack).toEqual(["/tasks?page=2", "/e/2"]);
+    expect(t.inPlace("peek", "/e/9", 0)).toBe(false);
+    // A gone older page leaves with the page above it.
+    t.gone("peek", t.get("peek")!.older!.session);
+    expect(t.get("peek")!.stack).toEqual([]);
+    t.open(open("/tasks", "peek"), null);
+    t.restart(["peek"]);
+    expect(t.get("peek")).toMatchObject({ stack: [], session: null, older: null });
+  });
+
   it("lets a listener that calls gone on close see the new regions, not swap again", () => {
     const t = new RegionTracker(new SubmitQueue(client));
     t.follow(list(), shell);
