@@ -109,6 +109,9 @@ type pageView struct {
 	// above it closed.
 	intent   string
 	revealed bool
+	// autoEdit is set on a page opened for needs_input until its first
+	// page arrives; then its only long text input opens in the editor.
+	autoEdit bool
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools     string
@@ -203,6 +206,12 @@ type model struct {
 	note      *reviewNote
 	mark      *reviewMark
 	dark      *bool
+	// tempDirs are the directories of external edits still open; Run
+	// removes them when the app ends.
+	tempDirs []string
+	// textSel is the open text selection for a quote, or nil
+	// (selection.go).
+	textSel *textSel
 }
 
 func (m *model) Init() tea.Cmd {
@@ -404,6 +413,7 @@ func (m *model) refresh(pv *pageView) {
 		pv.pendingSel = f
 	}
 	m.setLens(pv)
+	m.keepSelect(pv)
 	pv.tools, pv.bulk = toolbar(pv), findBulk(pv)
 	pv.query, pv.queryForm = findQuery(pv)
 	want := prev
@@ -500,6 +510,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.pv == m.top() {
 				m.syncRegions()
 				m.dismissGone(msg.pv)
+				return m, m.autoEdit(msg.pv)
 			}
 		}
 		return m, nil
@@ -535,6 +546,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case openFormMsg:
 		m.form = msg.form
 		return m, m.form.focusCmd()
+	case editedMsg:
+		return m, m.edited(msg)
 	case reviewSavedMsg:
 		m.reviewSaved(msg)
 		return m, nil
@@ -561,6 +574,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.menu = nil
 			}
 			return m, cmd
+		}
+		if m.textSel != nil {
+			if m.form == nil && m.focusedPV() == m.textSel.pv {
+				return m, m.selectKey(msg)
+			}
+			m.endSelect()
 		}
 		if msg.String() == "ctrl+b" {
 			m.cycleFocus(1)
@@ -651,6 +670,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	case "space":
 		m.toggleMark(pv)
+	case "v":
+		if list {
+			m.startSelect(pv)
+		}
 	case "/":
 		return m.filter(pv)
 	case "up", "k":
@@ -702,6 +725,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "p":
 		m.pageMenu(pv)
 	case "e":
+		if cmd, ok := m.editExternal(pv); ok {
+			return cmd
+		}
 		m.fieldMenu(pv)
 	default:
 		return m.hotkey(pv, s)
@@ -1127,6 +1153,9 @@ func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 	if msg.field != nil {
 		return m.autosaved(msg, rg)
 	}
+	if m.editorOutcome(msg) {
+		return nil
+	}
 	if msg.err != nil {
 		m.setError(errText(msg.err))
 		return nil
@@ -1341,6 +1370,10 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
+	if s := m.textSel; s != nil && s.pv == pv && pv.rows[i].block != nil && pv.rows[i].block.ID == s.id {
+		// The block under selection changes with each key: not cached.
+		return m.drawSelect(pv, i, width, height)
+	}
 	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
 	if out, ok := pv.drawn[key]; ok {
 		return out
@@ -1417,6 +1450,18 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		marker = Styles.Marker.Render("▌ ")
 	}
 	for _, l := range parts {
+		out = append(out, ind+marker+l)
+	}
+	return out
+}
+
+// drawSelect draws row i, the block of the open text selection.
+func (m *model) drawSelect(pv *pageView, i, width, height int) []string {
+	ind := strings.Repeat("  ", pv.rows[i].depth)
+	w := max(10, width-len(ind)-2)
+	marker := Styles.Marker.Render("▌ ")
+	var out []string
+	for _, l := range m.selectLines(w, height) {
 		out = append(out, ind+marker+l)
 	}
 	return out

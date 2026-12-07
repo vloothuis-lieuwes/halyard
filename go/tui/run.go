@@ -76,6 +76,10 @@ func Run(ctx context.Context, cfg Config) error {
 		if m.q != nil {
 			m.q.Close()
 		}
+		// Files of external edits still open when the app ends.
+		for _, d := range m.tempDirs {
+			os.RemoveAll(d)
+		}
 	}()
 	_, err = p.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {

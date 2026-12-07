@@ -255,6 +255,8 @@ func (m *model) footer() string {
 	focused := m.focusedPV()
 	var hints string
 	switch {
+	case m.textSel != nil:
+		hints = m.selectHint()
 	case focused != nil && len(focused.marked) > 0:
 		hints = fmt.Sprintf(T("%d selected · space mark · a bulk actions · esc clear"), len(focused.marked))
 	case m.focus == focusNav:
