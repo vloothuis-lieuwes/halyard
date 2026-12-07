@@ -67,7 +67,8 @@ func Run(ctx context.Context, cfg Config) error {
 	setLocale(lang, "")
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start, lang: lang}
+	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start, lang: lang,
+		reviewDir: os.Getenv(reviewEnv)}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
 	// Unsent submits are dropped on exit; one in flight still gets its answer.

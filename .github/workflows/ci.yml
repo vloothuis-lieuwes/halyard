@@ -114,6 +114,9 @@ jobs:
       - run: swift --version
       - run: swift build -Xswiftc -warnings-as-errors
       - run: swift test
+      # Again with review capture on, so its window test runs too.
+      - run: HALYARD_REVIEW_DIR="$RUNNER_TEMP/review" swift test --filter review
+      - run: swift build -c release -Xswiftc -warnings-as-errors
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: swift/Example

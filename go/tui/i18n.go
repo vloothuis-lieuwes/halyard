@@ -102,9 +102,14 @@ func Zone() *time.Location {
 
 var nl = map[string]string{
 	// Status lines and errors.
-	"The server sent a path the app cannot open.":                            "De server stuurde een pad dat de app niet kan openen.",
-	"The server sent a page that is not valid.":                              "De server stuurde een ongeldige pagina.",
-	"Could not load the shell: ":                                             "Kon de shell niet laden: ",
+	"The server sent a path the app cannot open.": "De server stuurde een pad dat de app niet kan openen.",
+	"The server sent a page that is not valid.":   "De server stuurde een ongeldige pagina.",
+	"Could not load the shell: ":                  "Kon de shell niet laden: ",
+	"Review note: ":                               "Reviewnotitie: ",
+	"enter save · esc cancel":                     "enter bewaren · esc annuleren",
+	"Review capture dropped.":                     "Reviewopname weggegooid.",
+	"Could not save the review capture.":          "Kon de reviewopname niet bewaren.",
+	"Review saved: ":                              "Review bewaard: ",
 	"This page stopped updating after an internal error. Press r to reload.": "Deze pagina wordt niet meer bijgewerkt na een interne fout. Druk op r om te herladen.",
 	"Reloading…":                         "Herladen…",
 	"Press enter to run %s.":             "Druk op enter voor %s.",
