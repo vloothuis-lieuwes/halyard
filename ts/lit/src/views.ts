@@ -3,11 +3,12 @@ import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, problemList
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap, type StyleInfo } from "lit/directives/style-map.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
 import { formElement, inputBlock } from "./form.js";
 import { quoteTarget } from "./quote.js";
-import type { Host, MarkItem, View } from "./renderers.js";
+import type { Host, MarkItem, Placement, PlaceStyle, View } from "./renderers.js";
 
 /** The name of an error, never its message, which may hold server text. */
 export function errorName(e: unknown): string {
@@ -302,7 +303,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
 }
 
 /** One block: its view inside its decorations, with its actions. */
-export function blockRow(ctx: PageContext, b: Block): TemplateResult {
+export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; style: StyleInfo }): TemplateResult {
   const actions = ctx.blockActions(b.id);
   const primary = actions.find((a) => a.kind === "open" && !!a.to);
   const drag = actions.some((a) => isDrop(a));
@@ -316,6 +317,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
     problem ? "hy-problem" : "",
     selected ? "hy-selected" : "",
     busy ? "hy-busy" : "",
+    cell?.class ?? "",
   ];
   const click = (e: MouseEvent): void => {
     if (!primary || (e.target as Element).closest("button,summary,details,a,input,select,textarea,label")) return;
@@ -327,7 +329,7 @@ export function blockRow(ctx: PageContext, b: Block): TemplateResult {
   const chosen = ctx.chosen.includes(b.id);
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   const name = b.label || b.id;
-  return html`<li class=${classes.filter(Boolean).join(" ")} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
+  return html`<li class=${classes.filter(Boolean).join(" ")} style=${cell ? styleMap(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
     aria-busy=${busy ? "true" : nothing}
     draggable=${drag ? "true" : "false"}
     @focus=${() => {
@@ -445,8 +447,8 @@ function markupSection(ctx: PageContext, n: TreeNode, depth: number, nest: numbe
   return html`<section class="hy-markup ${target ? "hy-drop-target" : ""}" data-hy-id=${m.id}
     @dragover=${d.over} @drop=${d.drop}>
     ${isOuterForm(ctx, m)
-      ? formElement(ctx, m, html`${markupHeader(ctx, m, depth)}${nodes(ctx, n.children, depth + 1, nest)}`)
-      : html`${markupHeader(ctx, m, depth)}${nodes(ctx, n.children, depth + 1, nest)}`}
+      ? formElement(ctx, m, html`${markupHeader(ctx, m, depth)}${children(ctx, m, n.children, depth + 1, nest)}`)
+      : html`${markupHeader(ctx, m, depth)}${children(ctx, m, n.children, depth + 1, nest)}`}
   </section>`;
 }
 
@@ -466,20 +468,85 @@ function nodes(ctx: PageContext, list: TreeNode[], depth: number, nest = 0): Vie
       run.push(n.block);
     } else if (n.markup) {
       flush();
-      if (!n.markup.label) {
-        // Layout markup (core 4.6): no section, heading or actions; children
-        // at this depth. Layout nested deeper than MAX_DEPTH is drawn flat.
-        out.push(nest + depth >= MAX_DEPTH ? flatBlocks(ctx, n.children) : html`${nodes(ctx, n.children, depth, nest + 1)}`);
-      } else if (nest + depth >= MAX_DEPTH) {
-        const flat = html`${markupHeader(ctx, n.markup, depth)}${flatBlocks(ctx, n.children)}`;
-        out.push(isOuterForm(ctx, n.markup) ? formElement(ctx, n.markup, flat) : flat);
-      } else {
-        out.push(markupSection(ctx, n, depth, nest));
-      }
+      out.push(html`${markupNode(ctx, n, depth, nest)}`);
     }
   }
   flush();
   return html`${out}`;
+}
+
+/** A markup node as the list draws it: a section, or for layout markup its children. */
+function markupNode(ctx: PageContext, n: TreeNode, depth: number, nest: number): View {
+  const m = n.markup!;
+  if (!m.label) {
+    // Layout markup (core 4.6): no section, heading or actions; children at
+    // this depth, inside its decorations. Layout nested deeper than
+    // MAX_DEPTH is drawn flat.
+    if (nest + depth >= MAX_DEPTH) return flatBlocks(ctx, n.children);
+    return ctx.renderers.decorate(children(ctx, m, n.children, depth, nest + 1), "markup", m.kind, m.decor);
+  }
+  if (nest + depth >= MAX_DEPTH) {
+    const flat = html`${markupHeader(ctx, m, depth)}${flatBlocks(ctx, n.children)}`;
+    return isOuterForm(ctx, m) ? formElement(ctx, m, flat) : flat;
+  }
+  return markupSection(ctx, n, depth, nest);
+}
+
+const CLASS_NAME = /^[a-z][a-z0-9-]*$/;
+const VAR_NAME = /^--[A-Za-z0-9_-]+$/;
+
+/** The class names of a placement that are safe to put in the DOM. */
+function placeClass(s: PlaceStyle | undefined): string {
+  return typeof s?.class === "string" ? s.class.split(/\s+/).filter((c) => CLASS_NAME.test(c)).join(" ") : "";
+}
+
+/**
+ * The number variables of a placement; other names and values are dropped.
+ * They are set through the CSSOM (styleMap), which a policy of
+ * `style-src 'self'` allows, unlike a style attribute.
+ */
+function placeVars(s: PlaceStyle | undefined): StyleInfo {
+  const out: StyleInfo = {};
+  if (!s?.vars || typeof s.vars !== "object") return out;
+  for (const [k, v] of Object.entries(s.vars)) if (VAR_NAME.test(k) && typeof v === "number" && Number.isFinite(v)) out[k] = String(v);
+  return out;
+}
+
+/** The placement of markup m's children, or null to draw them as a plain list. */
+function placementOf(ctx: PageContext, m: Markup, list: readonly TreeNode[]): Placement | null {
+  const r = ctx.renderers;
+  const fn = r.views.place.get(m.kind);
+  if (!fn || r.catalog.kind(m.kind) !== "markup") return null;
+  try {
+    const p = fn(m, list);
+    return p && typeof p === "object" ? p : null;
+  } catch (e) {
+    console.warn(`halyard: placement of ${m.kind} failed: ${errorName(e)}`);
+    return null;
+  }
+}
+
+/**
+ * The children of markup m. With a placement, each child is one cell of one
+ * list, in block order: a block as its row, labelled markup as its section,
+ * unlabelled markup as its own children. Without one, a plain list.
+ */
+function children(ctx: PageContext, m: Markup, list: TreeNode[], depth: number, nest: number): View {
+  if (list.length === 0) return nothing;
+  const p = placementOf(ctx, m, list);
+  if (!p) return nodes(ctx, list, depth, nest);
+  const cells = Array.isArray(p.cells) ? p.cells : [];
+  return html`<ul class="hy-blocks hy-placed ${placeClass(p)}" style=${styleMap(placeVars(p))}>
+    ${repeat(
+      list,
+      (c) => c.block?.id ?? c.markup?.id ?? "",
+      (c, i) => {
+        const cell = { class: `hy-cell ${placeClass(cells[i])}`, style: placeVars(cells[i]) };
+        if (c.block) return blockRow(ctx, c.block, cell);
+        return html`<li class=${cell.class} style=${styleMap(cell.style)}>${c.markup ? markupNode(ctx, c, depth, nest) : nothing}</li>`;
+      },
+    )}
+  </ul>`;
 }
 
 /** Every block below list, in tree order, without markup. */

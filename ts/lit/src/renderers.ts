@@ -312,6 +312,28 @@ export class MarkupItem<P> {
   }
 }
 
+/** Class names and number variables for a placed container or cell (see {@link Renderers.place}). */
+export interface PlaceStyle {
+  /** Space-separated class names, each matching `[a-z][a-z0-9-]*`. Others are dropped. */
+  class?: string;
+  /** CSS custom properties: names start with `--`, values are finite numbers. Others are dropped. */
+  vars?: Readonly<Record<string, number>>;
+}
+
+/** Where a placement puts markup's children: the container, and one entry per child in order. */
+export interface Placement extends PlaceStyle {
+  cells?: readonly (PlaceStyle | undefined)[];
+}
+
+/** Markup whose children a placement places: its props and its children's tree nodes, with their decorations. */
+export class PlaceItem<P> {
+  constructor(
+    readonly markup: Markup,
+    readonly props: P,
+    readonly children: readonly TreeNode[],
+  ) {}
+}
+
 /** A link as a renderer sees it, with the labels of its ends. */
 export class LinkItem<P> {
   constructor(
@@ -452,6 +474,7 @@ export class Renderers {
     lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
     decoration: new Map<string, (content: View, props: Props) => View>(),
     region: new Map<string, RegionOptions>(),
+    place: new Map<string, (m: Markup, children: readonly TreeNode[]) => Placement | null>(),
   };
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
@@ -571,6 +594,29 @@ export class Renderers {
     return this;
   }
 
+  /**
+   * Places the children of markup of kind name, such as a grid. The library
+   * still draws every child in block order: a block as its row, labelled
+   * markup as its section, unlabelled markup as its own children. The
+   * placement only gives class names and number variables for the
+   * container and for each cell; the vocabulary's stylesheet does the
+   * rest. It MUST fill rows in block order, in the reading direction, so
+   * the stylesheet does not use `order` or reversed directions (core 4.6).
+   * Markup whose props fail to decode, or whose placement throws, is drawn
+   * as a plain list. Form and section markup take no placement.
+   */
+  place<P>(name: string, decode: Decode<P>, placement: (it: PlaceItem<P>) => Placement): this {
+    const n = this.need("markup", name);
+    if (n === BASELINE_FORM || n === BASELINE_SECTION) throw new Error(`halyard: ${n} takes no placement`);
+    this.views.place.set(n, (m, children) => {
+      const r = decode(m.props ?? {});
+      return r.ok ? placement(new PlaceItem(m, r.value, children)) : null;
+    });
+    // Placed markup draws its label as plain text when no header view is registered.
+    if (!this.views.markup.has(n)) this.views.markup.set(n, () => null);
+    return this;
+  }
+
   /** Draws links of kind name. Without a view, the link shows its label. */
   link<P>(name: string, decode: Decode<P>, view?: (it: LinkItem<P>) => View): this {
     this.views.link.set(
@@ -653,8 +699,8 @@ export class Renderers {
   /** The names to send as caps: the registered types beyond the baseline, `edit@1` and `nav@1`. */
   get caps(): string[] {
     const base = new Set<string>(baseline.names as readonly string[]);
-    const names = Object.values(this.views).flatMap((m) => [...m.keys()]);
-    return [...names.filter((n) => !base.has(n)), EDIT_CAP, NAV_CAP];
+    const names = new Set(Object.values(this.views).flatMap((m) => [...m.keys()]));
+    return [...[...names].filter((n) => !base.has(n)), EDIT_CAP, NAV_CAP];
   }
 
   /** Reports whether the client draws type name of kind k. */
