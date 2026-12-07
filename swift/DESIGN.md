@@ -110,8 +110,8 @@ HalyardApp(server: url, renderers: renderers)
   picks a file or photo and uploads it, `longtext` with `format:
   markdown` has a preview.
 - Registered input controls (spec 6.5): `Renderers.input(_:format:_:)`
-  takes an app input type, or replaces the control of `text`, `longtext`,
-  or `longtext` with `format` `markdown` or `x-...`; it traps for other core
+  takes an app input type, or replaces the control of `text`, of
+  `longtext`, or of `longtext` with `format` `markdown` or `x-...`; it traps for other core
   types. A `longtext` with a format that has no control of its own uses the
   plain `longtext` control, except `markdown`, which keeps the core one;
   read-only inputs keep the core display. The control gets an
@@ -124,7 +124,8 @@ HalyardApp(server: url, renderers: renderers)
   after `InputSuggest.pause`, nil when its task is cancelled, at most 50),
   `preview` (the core Preview toggle's state for a Markdown input) and
   `openLink(_:)` (asks, then opens an http(s) URL or a server path; a
-  Markdown control opens links only through it and loads no remote image).
+  Markdown control must open links only through it and must load no remote
+  image).
 - A `relation` input's `create` entries (spec 6.5.2) show under its list
   on a screen of the stack. One closes the list and opens its path as a
   task; the `Navigator` keeps one pending create per screen, and a stored

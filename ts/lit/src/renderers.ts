@@ -73,7 +73,8 @@ export interface InputControl {
   keep(): void;
   /**
    * What Enter does in a one-line input (spec 6.5.4): keeps the input in an
-   * autosave form, else runs the form's main action. Call it on Enter for
+   * autosave form, else runs the form's main action when it has exactly
+   * one. Call it on Enter for
    * `text`, and on Cmd or Ctrl Enter for `longtext`, then prevent the key's
    * default.
    */

@@ -60,8 +60,8 @@ import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
 const r = new Renderers().input("acme.color", colorInput);
 ```
 
-A library may also replace the core control of `text`, `longtext`, or
-`longtext` with a format (core 6.5), such as a Markdown editor:
+A library may also replace the core control of `text`, of `longtext`, or
+of `longtext` with one format (core 6.5), such as a Markdown editor:
 
 ```ts
 r.input("longtext", markdownEditor, { format: "markdown" });
@@ -95,11 +95,11 @@ Register only types whose server accepts color text. Other custom renderers can 
 | `value` | The draft, else the server value. Replace the editor's content only when it differs from the text you last passed to `set`. |
 | `set(text)` | Records the draft. Call it only for the user's edits; a call with the shown text and no draft does nothing. A one-line `<input>` inside may instead let its `input` events bubble. |
 | `keep()` | Keeps the input of an autosave form, as a pick (core 6.5.4). |
-| `enter()` | Keeps in an autosave form, else runs the form's main action. Call it on Enter for `text`, on Cmd or Ctrl Enter for `longtext`, and prevent the key's default. |
+| `enter()` | Keeps in an autosave form, else runs the form's main action when it has exactly one. Call it on Enter for `text`, on Cmd or Ctrl Enter for `longtext`, and prevent the key's default. |
 | `suggest` | For a Markdown input with `suggest`: `entries`, `query(before)` (text from the start of the caret's text block to the caret; `start` counts code points in it) and `choices(q, signal?)` (waits the core pause, newest call only, cleaned, at most 50; `null` when replaced). Insert `insert` as inline Markdown. |
 
 Leaving the input (focus moving out of the control) keeps it in an
-autosave form. Escape drops the draft unless the control prevented the key,
+autosave form. In an autosave form, Escape drops the draft unless the control prevented the key,
 for example because it closed its own list. A control that shows Markdown
 follows core 6.5.2: no raw HTML, no remote images, links only with `http`,
 `https`, `mailto` or a server path. The web core control has no Markdown

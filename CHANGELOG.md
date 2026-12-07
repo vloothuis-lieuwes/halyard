@@ -3,8 +3,8 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
-- A library may replace the control of `text`, `longtext` or `longtext`
-  with a format (core 6.5), such as a Markdown editor:
+- A library may replace the control of `text`, of `longtext`, or of
+  `longtext` with one format (core 6.5), such as a Markdown editor:
   `Renderers.input("longtext", render, { format: "markdown" })` (Lit) and
   `Renderers.input("longtext", format: "markdown") { ... }` (SwiftUI). The
   control gets the draft, keep, Enter, focus and Escape hooks, the

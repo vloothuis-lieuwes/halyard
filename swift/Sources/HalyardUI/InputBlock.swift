@@ -345,7 +345,8 @@ public struct InputControl {
     /// Call it after a pick sets `value`.
     public let keep: () -> Void
     /// What Enter does in a one-line input (spec 6.5.4): keeps the input in
-    /// an autosave form, else sends the form's main action. Call it on Enter
+    /// an autosave form, else sends the form's main action when it has
+    /// exactly one. Call it on Enter
     /// for `text`, and on Command-Return for `longtext`.
     public let enter: () -> Void
     /// Reports the control gaining (true) or losing (false) focus. Losing it
