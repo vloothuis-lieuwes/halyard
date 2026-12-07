@@ -690,6 +690,25 @@ export class HalyardAppElement extends LitElement {
     });
   }
 
+  /**
+   * Opens shell entry item: in its region when the current screen has it
+   * and no task is on top, else as a new stack (spec 10.2.3, nav entries).
+   */
+  private openEntry(item: NavItem): void {
+    const t = this.tracker;
+    const st = item.region ? t?.get(item.region) : undefined;
+    if (t && st && this.nav?.current?.intent !== "task" && validPath(item.path)) {
+      // Choosing the page the region already shows fetches it again.
+      if (st.stack.length === 1 && st.shown === item.path) {
+        const v = this.regionViews.get(item.region!);
+        if (v && !v.ctx.session.gone) void v.ctx.session.load().catch(() => {});
+        return;
+      }
+      if (this.openRegion({ id: "", kind: "open", label: item.label, scope: { level: "page" }, to: item.path, region: item.region }, item.path, null)) return;
+    }
+    this.resetTo(item.path);
+  }
+
   /** Starts a new stack at path, as a shell entry does (spec 10.1). */
   private resetTo(path: string): void {
     if (!this.nav || !validPath(path) || !this.mayDiscard()) return;
@@ -1046,12 +1065,14 @@ export class HalyardAppElement extends LitElement {
             const open = (e: MouseEvent): void => {
               if (url && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
               e.preventDefault();
-              this.resetTo(item.path);
+              this.openEntry(item);
             };
+            // An entry that opens in a region is never the current screen (spec 10.2.3).
+            const current = !item.region && item.path === bottom ? "page" : nothing;
             return html`<li>
               ${url
-                ? html`<a class="hy-nav-item" href=${url} aria-current=${item.path === bottom ? "page" : nothing} @click=${open}>${t(item.label)}</a>`
-                : html`<button type="button" class="hy-nav-item" aria-current=${item.path === bottom ? "page" : nothing} @click=${open}>${t(item.label)}</button>`}
+                ? html`<a class="hy-nav-item" href=${url} aria-current=${current} @click=${open}>${t(item.label)}</a>`
+                : html`<button type="button" class="hy-nav-item" aria-current=${current} @click=${open}>${t(item.label)}</button>`}
             </li>`;
           })}
         </ul>
@@ -1105,9 +1126,10 @@ export class HalyardAppElement extends LitElement {
     this.gAt = 0;
     if (g) {
       const path = navKeys(this.shell).get(e.key);
-      if (path) {
+      const item = path ? this.shell?.nav.find((n) => n.key === e.key && n.path === path) : undefined;
+      if (item) {
         e.preventDefault();
-        this.resetTo(path);
+        this.openEntry(item);
         return;
       }
     } else if (e.key === "g" && navKeys(this.shell).size) {
@@ -1173,7 +1195,7 @@ export class HalyardAppElement extends LitElement {
   /** Palette entries: shell entries, entries of leading region pages, then the actions of the current page. */
   private paletteItems(): PaletteItem[] {
     const out: PaletteItem[] = [];
-    for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || msg("goTo"), run: () => this.resetTo(item.path) });
+    for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || msg("goTo"), run: () => this.openEntry(item) });
     for (const { r, ctx } of this.placed("leading")) {
       // A held page from an earlier session takes no actions.
       if (!ctx || this.regionViews.get(r.id)?.ctx !== ctx) continue;

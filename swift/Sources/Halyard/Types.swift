@@ -386,6 +386,8 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var key: String?
     /// `main`: a destination a phone keeps in reach as a tab (spec 10).
     public var weight: String?
+    /// Opens `path` in this region of the current screen, when it has one (spec 10.2.3).
+    public var region: String?
 }
 
 /// The label, or the id when the label is empty.

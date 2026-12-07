@@ -175,6 +175,9 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "region_open":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
         return try regionOpen(c.get("regions"), stacks, from: c.input["from"]?.stringValue, c.get("open")).map { .of($0) } ?? .null
+    case "nav_open":
+        let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
+        return try navOpen(c.get("regions"), stacks, c.get("entry"), task: c.input["task"] == .bool(true)).map { .of($0) } ?? .null
     case "region_navigate":
         let got = regionNavigate(c.input["rule"]?.stringValue, try c.get("stack"), try c.get("nav"))
         return .object(["stack": .of(got.stack), "close": .bool(got.close)])

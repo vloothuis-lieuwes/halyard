@@ -423,7 +423,7 @@ struct NavKeyShortcuts: View {
         ZStack {
             ForEach(shell?.nav ?? [], id: \.path) { item in
                 if let k = item.key, keys[k] == item.path, validPath(item.path), let c = k.first {
-                    Button(item.label) { if let open { open(item) } else { navigator.reset(item.path) } }
+                    Button(item.label) { if let open, item.region == nil { open(item) } else { navigator.openNav(item) } }
                         .keyboardShortcut(KeyEquivalent(c), modifiers: [.command, .shift])
                 }
             }
@@ -452,7 +452,7 @@ struct ShellNav: View {
             ForEach(groups, id: \.name) { group in
                 Section {
                     ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                        Button { if let open { open(item.path) } else { navigator.reset(item.path) } } label: {
+                        Button { if let open, item.region == nil { open(item.path) } else { navigator.openNav(item) } } label: {
                             Text(verbatim: item.label)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -460,7 +460,8 @@ struct ShellNav: View {
                                     intent: { prefetcher?.prefetch($0) }, leave: { prefetcher?.cancel($0) }))
                         }
                         .buttonStyle(.plain)
-                        .listRowBackground(base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
+                        // An entry that opens in a region is never the current screen (spec 10.2.3).
+                        .listRowBackground(item.region == nil && base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
                     }
                 } header: {
                     if !group.name.isEmpty { Text(verbatim: group.name) }

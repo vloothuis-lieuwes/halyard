@@ -1664,7 +1664,8 @@ The shell is what a client loads first. `nav` entries are in display order;
 `group` is a heading. The shell MAY carry `regions`, the regions of
 screens whose page declares none (10.2). A `nav` entry MAY carry
 `prefetch`, `intent` or `visible`, to let the client fetch its `path` early
-(10.3), and a `key` (10.4). The shell MAY carry `search`, the path of a
+(10.3), a `key` (10.4), and a `region`, to open its page in a region
+of the current screen (10.2.3). The shell MAY carry `search`, the path of a
 page that finds items by text (10.5).
 
 **Main entries.** A `nav` entry MAY carry `weight`. The value `main` says
@@ -1927,9 +1928,40 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
   last page closes, the region is empty again, or shows its `path`. The
   client need not offer to close a region that shows only its `path`.
 - An outcome cannot name a region. Only the user's activation of an `open`
-  action, with its own control or its `key`, fills a region.
+  action or a shell `nav` entry (below), with its own control or its
+  `key`, fills a region.
 - A client MAY mark the block whose action filled a region as selected,
   while the page that action opened is in the region.
+
+**Nav entries.** A shell `nav` entry MAY carry `region`, the `id` of a
+region:
+
+```json
+{"label": "My tasks", "path": "/tasks/mine", "region": "peek", "key": "t"}
+```
+
+The user's activation of the entry, from any control that offers it (a
+sidebar, a tab bar, a command palette, its `key`), follows these rules:
+
+- When the current screen has a region with that id, and the current entry
+  of the screen stack is not a task, the client replaces that region's
+  stack with `{path}`, as an `open` action from the screen does. When the
+  region already shows `path`, the client fetches it again. The screen
+  stack does not change.
+- Otherwise the client ignores `region` and resets the screen stack to
+  `{path}`, as for any `nav` entry. This includes a client that draws no
+  region of that type, a screen whose regions have no such id, and a task
+  on top, which a region page would open behind.
+- A client does not mark an entry with `region` as the current screen,
+  such as with `aria-current`. A link the client draws for the entry still
+  leads to `path` as a screen, so opening it in a new window or tab opens
+  a screen.
+
+The regions of a page replace the shell's (10.2.1). A server that wants an
+entry to open in a region on every screen declares that region on the
+shell, and on each page that declares its own `regions`. A library's strict
+check reports a `nav` entry whose `region` breaks the id grammar or names
+no region of the shell.
 
 #### 10.2.4 Lifetime
 

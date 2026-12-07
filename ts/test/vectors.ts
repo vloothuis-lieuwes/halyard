@@ -23,6 +23,7 @@ import {
   type RegionRule,
   type RegionStacks,
   type Action,
+  type NavItem,
   type Screen,
   type Shell,
   type Submit,
@@ -85,6 +86,8 @@ export interface VectorCase {
   stacks?: RegionStacks;
   from?: string | null;
   open?: Action;
+  entry?: NavItem;
+  task?: boolean;
   rule?: RegionRule | null;
   before?: Region[];
   after?: Region[];

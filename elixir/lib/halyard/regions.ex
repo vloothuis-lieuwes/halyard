@@ -105,6 +105,47 @@ defmodule Halyard.Regions do
   end
 
   @doc """
+  Applies the user's activation of shell nav entry `entry` (spec 10.2.3,
+  nav entries). `regions` are the current screen's entries; `task?` is
+  true when the current entry of the screen stack is a task. Returns
+  `{:ok, stacks}`, or `:screen` when the client resets the screen stack to
+  the entry's path instead.
+  """
+  @spec nav_open([Region.t()], map(), Halyard.NavItem.t(), boolean()) :: {:ok, map()} | :screen
+  def nav_open(_regions, _stacks, _entry, true), do: :screen
+  def nav_open(_regions, _stacks, %Halyard.NavItem{region: r}, _) when r in [nil, ""], do: :screen
+
+  def nav_open(regions, stacks, %Halyard.NavItem{} = e, false) do
+    open(regions, stacks, nil, %Action{
+      id: "",
+      kind: "open",
+      label: e.label,
+      to: e.path,
+      region: e.region
+    })
+  end
+
+  @doc """
+  Lists the nav entries of `shell` whose `region` breaks the id grammar or
+  names no region of the shell, for a strict check (spec 10.2.3). Check
+  the shell before the caps fallback removes regions. The lines hold no
+  values.
+  """
+  @spec nav_problems(Halyard.Shell.t()) :: [String.t()]
+  def nav_problems(%Halyard.Shell{nav: nav, regions: rs}) do
+    ids = MapSet.new(rs || [], & &1.id)
+
+    Enum.flat_map(nav || [], fn n ->
+      cond do
+        n.region in [nil, ""] -> []
+        not valid_id?(n.region) -> ["nav: a region id breaks the grammar"]
+        not MapSet.member?(ids, n.region) -> ["nav: a region names no region of the shell"]
+        true -> []
+      end
+    end)
+  end
+
+  @doc """
   Applies navigation `nav` from a page in a region whose type has
   navigation rule `rule` (`"push"` or `"reset"`, spec 10.2.5). Returns the
   new screen stack and whether the region's top page closes. A dismiss

@@ -289,23 +289,45 @@ func (m *model) setScreens(sc []halyard.Screen) {
 	}
 }
 
+// setStacks shows the region stacks st. A region whose stack changed, or
+// region again, shows its page anew.
+func (m *model) setStacks(st halyard.RegionStacks, again string) {
+	for _, rg := range m.regions {
+		if !slices.Equal(rg.paths, st[rg.entry.ID]) || rg.entry.ID == again {
+			rg.paths = st[rg.entry.ID]
+			if len(rg.paths) > maxRegionStack {
+				rg.paths = rg.paths[len(rg.paths)-maxRegionStack:]
+			}
+			m.show(rg)
+		}
+	}
+}
+
+// openEntry opens shell entry n: in its region when the current screen has
+// it and no task is on top, else as a new stack, after asking about unsaved
+// edits (spec 10.2.3, nav entries). Choosing it again fetches the region
+// page anew.
+func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
+	task := m.top() != nil && m.top().intent == halyard.IntentTask
+	if st, ok := halyard.NavOpen(m.entries(), m.stacks(), n, task); ok {
+		return m.askDirty(func(m *model) {
+			m.setStacks(st, n.Region)
+			m.focus = ""
+		})
+	}
+	return m.askLeave(m.stack, T("Discard and open"), func(m *model) {
+		m.openNav(n.Path)
+		m.focus = ""
+	})
+}
+
 // goTo opens path from page view pv. in is the region the action names,
 // or "". On the main page it pushes a screen; on a region page it follows
 // the region's rule (spec 10.2.5).
 func (m *model) goTo(pv *pageView, path, in string) tea.Cmd {
 	if in != "" {
 		if st, ok := halyard.RegionOpen(m.entries(), m.stacks(), pv.region, &halyard.Action{Kind: halyard.KindOpen, To: path, Region: in}); ok {
-			return m.askDirty(func(m *model) {
-				for _, rg := range m.regions {
-					if !slices.Equal(rg.paths, st[rg.entry.ID]) {
-						rg.paths = st[rg.entry.ID]
-						if len(rg.paths) > maxRegionStack {
-							rg.paths = rg.paths[len(rg.paths)-maxRegionStack:]
-						}
-						m.show(rg)
-					}
-				}
-			})
+			return m.askDirty(func(m *model) { m.setStacks(st, "") })
 		}
 	}
 	if rg := m.regionOf(pv); rg != nil {

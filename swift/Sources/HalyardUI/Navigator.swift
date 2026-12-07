@@ -30,6 +30,9 @@ public final class Navigator {
     private(set) var regionGone: Set<String> = []
     /// Regions whose shown page holds unsaved edits.
     private(set) var regionDirty: Set<String> = []
+    /// How often each region's page was chosen again from a nav entry; a
+    /// change draws the page anew, which fetches it (spec 10.2.3).
+    private(set) var regionReloads: [String: Int] = [:]
     /// A change that waits for the user to confirm discarding unsaved edits.
     var pending: PendingChange?
     /// The regions each screen's page declared, by stack index.
@@ -276,6 +279,22 @@ public final class Navigator {
         guard let next = regionOpen(regions, regionStacks, from: from, a) else { return false }
         if next != regionStacks { setStacks(next) }
         return true
+    }
+
+    /// Opens shell entry item: in its region when the current screen has it
+    /// and no task is on top, else as a new stack (spec 10.2.3, nav
+    /// entries). Choosing it again while its region shows it fetches the
+    /// page anew.
+    public func openNav(_ item: NavItem) {
+        if let id = item.region, let next = navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") {
+            if next == regionStacks, regionStacks[id] == [item.path] {
+                regionReloads[id, default: 0] += 1
+            } else {
+                setStacks(next)
+            }
+            return
+        }
+        reset(item.path)
     }
 
     /// Closes the top page of region id's stack, as its close control does.
@@ -635,7 +654,7 @@ struct RegionPane: View {
                     dirty: { nav.setRegionDirty($0, region: id) },
                     openRegion: { target, to in nav.openRegion(target, to, from: id) }
                 )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
-            .id("\(id)/\(depth)/\(path)")
+            .id("\(id)/\(depth)/\(path)/\(nav.regionReloads[id] ?? 0)")
             .environment(\.halyardCurrentPath, nav.currentPath)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if depth >= 0 {

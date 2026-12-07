@@ -272,3 +272,25 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(groups.map(\.menu) == [nil, "Create", nil])
     #expect(groups[1].actions.map(\.id) == ["b", "d"])
 }
+
+@MainActor @Test func navEntryOpensInItsRegion() {
+    let n = started()
+    let mine = NavItem(label: "Mine", path: "/mine", region: "detail")
+    n.openNav(mine)
+    #expect(n.regionStacks["detail"] == ["/mine"])
+    #expect(n.stack.map(\.path) == ["/home"])
+    // Choosing it again draws the region page anew and adds nothing.
+    n.openNav(mine)
+    #expect(n.regionStacks["detail"] == ["/mine"])
+    #expect(n.regionReloads["detail"] == 1)
+    // A region the screen lacks opens a screen.
+    n.openNav(NavItem(label: "Other", path: "/other", region: "peek"))
+    #expect(n.stack.map(\.path) == ["/other"])
+}
+
+@MainActor @Test func navEntryOpensAScreenOverATask() {
+    let n = started()
+    n.apply(Nav(to: "/t", intent: "task"), from: 0, path: "/home", gone: false)
+    n.openNav(NavItem(label: "Mine", path: "/mine", region: "detail"))
+    #expect(n.stack.map(\.path) == ["/mine"])
+}

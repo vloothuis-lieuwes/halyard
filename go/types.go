@@ -347,4 +347,7 @@ type NavItem struct {
 	Key string `json:"key,omitempty"`
 	// Weight "main" keeps the entry in reach on a small screen (spec 10).
 	Weight string `json:"weight,omitempty"`
+	// Region is the id of a region of the current screen to open Path in
+	// (spec 10.2.3). Without that region the entry opens as a screen.
+	Region string `json:"region,omitempty"`
 }

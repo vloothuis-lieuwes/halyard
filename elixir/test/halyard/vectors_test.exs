@@ -363,6 +363,15 @@ defmodule Halyard.VectorsTest do
     Halyard.Regions.regions_of(c["page"] && page(c), shell)
   end
 
+  defp run(%{"op" => "nav_open"} = c) do
+    {:ok, e} = Halyard.NavItem.from_map(c["entry"])
+
+    case Halyard.Regions.nav_open(regions(c["regions"]), c["stacks"], e, c["task"] == true) do
+      {:ok, stacks} -> stacks
+      :screen -> nil
+    end
+  end
+
   defp run(%{"op" => "region_open"} = c) do
     {:ok, a} = Action.from_map(c["open"])
 

@@ -970,6 +970,10 @@
                 "examples": [
                   "main"
                 ]
+              },
+              "region": {
+                "type": "string",
+                "description": "The id of a region of the current screen to open `path` in (10.2.3). Without that region, the entry opens as a screen."
               }
             }
           }
