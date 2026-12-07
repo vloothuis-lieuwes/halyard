@@ -271,3 +271,10 @@ func NeedsInput(o *Outcome) (to string, ok bool) {
 	}
 	return o.To, true
 }
+
+// Created returns the stored outcome of a create page opened from a
+// relation input (spec 6.5.2): it dismisses the create page and names the
+// new item, so the input that opened it takes value, shown as label.
+func Created(value, label string) *Outcome {
+	return &Outcome{Outcome: Stored, Dismiss: true, Choice: &Choice{Value: value, Label: label}}
+}

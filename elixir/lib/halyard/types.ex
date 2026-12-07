@@ -497,6 +497,19 @@ defmodule Halyard.Outcome do
       to: to,
       intent: "task"
     }
+
+  @doc """
+  Returns the stored outcome of a create page opened from a relation input
+  (spec 6.5.2): it dismisses the create page and names the new item, so the
+  input that opened it takes `value`, shown as `label`.
+  """
+  @spec created(String.t(), String.t()) :: t()
+  def created(value, label),
+    do: %__MODULE__{
+      outcome: "stored",
+      dismiss: true,
+      choice: %Halyard.Choice{value: value, label: label}
+    }
 end
 
 defmodule Halyard.NavItem do
