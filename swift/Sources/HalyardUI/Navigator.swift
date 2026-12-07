@@ -8,7 +8,16 @@ import SwiftUI
 /// screen, so a late outcome cannot move a user who has moved on.
 @MainActor @Observable
 public final class Navigator {
-    public private(set) var stack: [Screen] = []
+    public private(set) var stack: [Screen] = [] {
+        didSet { pruneCreates() }
+    }
+    /// Pending creates (spec 6.5.2), by the stack index of the screen whose
+    /// relation input opened them.
+    private(set) var creates: [Int: PendingCreate] = [:]
+    /// The new item of a create, waiting for the screen at its index to set
+    /// its input (spec 6.5.2).
+    private(set) var choices: [Int: DeliveredChoice] = [:]
+    private var choiceToken = 0
     /// The shell's home path, the bottom of the stack after a full dismiss.
     public private(set) var home: String = "/"
     /// The shell, for its default regions.
@@ -58,9 +67,36 @@ public final class Navigator {
     /// The path of the top screen without its query, for marking sidebar entries.
     public var currentPath: String { stack.last.map { base($0.path) } ?? "" }
 
-    /// Applies the navigation of the page at index with path.
-    func apply(_ n: Nav, from index: Int, path: String, gone: Bool) {
+    /// Opens to, a create entry of relation input id on the screen at index
+    /// with path, as a task, and remembers it as that screen's pending create
+    /// (spec 6.5.2). A newer create of the screen replaces it.
+    func openCreate(_ to: String, input id: ID, from index: Int, path: String) {
         guard index == stack.count - 1, stack[index].path == path else { return }
+        apply(Nav(to: to, intent: "task"), from: index, path: path, gone: false)
+        guard stack.count == index + 2 else { return }
+        creates[index] = PendingCreate(input: id, entry: index + 1, screen: stack[index + 1])
+    }
+
+    /// The screen at index took its delivered choice.
+    func takeChoice(_ index: Int) { choices[index] = nil }
+
+    /// Drops pending creates whose screen or create entry left the stack, and
+    /// choices for screens that left.
+    private func pruneCreates() {
+        creates = creates.filter { o, c in
+            o < stack.count && c.entry < stack.count && stack[c.entry] == c.screen
+        }
+        choices = choices.filter { $0.key < stack.count }
+    }
+
+    /// Applies the navigation of the page at index with path. With choice,
+    /// the outcome's new item goes to the input of a pending create when the
+    /// navigation removes its create entry and its screen is the top again
+    /// (spec 6.5.2).
+    func apply(_ n: Nav, from index: Int, path: String, gone: Bool, choice: Choice? = nil) {
+        guard index == stack.count - 1, stack[index].path == path else { return }
+        // The submit came from the create entry or a screen above it.
+        let create = choice == nil ? nil : creates.first { $0.value.entry <= index }
         var n = n
         // A page that is gone leaves the history instead of staying under the next one.
         if gone, n.dismiss != true, n.intent == nil || n.intent == "drill" { n.intent = "replace" }
@@ -79,6 +115,10 @@ public final class Navigator {
                 && (stack[$0.key] == old[$0.key] || (n.intent == "replace" && stack.count == old.count))
         }
         stackChanged(from: old)
+        if let create, let choice, stack.count == create.key + 1, stack[create.key] == old[create.key] {
+            choiceToken += 1
+            choices[create.key] = DeliveredChoice(input: create.value.input, choice: choice, token: choiceToken)
+        }
     }
 
     /// Replaces the whole stack with path, as a shell `nav` entry, a region
@@ -91,6 +131,8 @@ public final class Navigator {
         }
         pending = nil
         dirty = []
+        creates = [:]
+        choices = [:]
         moves = [:]
         declared = [:]
         prefetched = [:]
@@ -276,6 +318,22 @@ public final class Navigator {
     }
 }
 
+/// A create opened from a relation input (spec 6.5.2): the input and the
+/// stack entry the create pushed.
+struct PendingCreate: Equatable {
+    var input: ID
+    var entry: Int
+    var screen: Screen
+}
+
+/// The new item of a create for the input of a screen (spec 6.5.2). The
+/// token tells two deliveries apart.
+struct DeliveredChoice: Equatable {
+    var input: ID
+    var choice: Choice
+    var token: Int
+}
+
 /// What one screen-stack entry prefetched (spec 10.3).
 struct PrefetchBudget {
     /// How many distinct paths an entry may prefetch because they are on screen.
@@ -371,6 +429,10 @@ struct ScreenPage: View {
             prefetcher: host.prefetcher, hooks: host.prefetching(ScreenHooks(
             stack: { Array(nav.stack.prefix(index + 1)) },
             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
+            navigateChoice: { n, gone, c in nav.apply(n, from: index, path: path, gone: gone, choice: c) },
+            openCreate: { id, to in nav.openCreate(to, input: id, from: index, path: path) },
+            choice: { nav.choices[index] },
+            tookChoice: { nav.takeChoice(index) },
             reset: { nav.reset($0) },
             shown: { nav.shown($0, at: index) },
             dirty: { nav.setDirty($0, at: index) },

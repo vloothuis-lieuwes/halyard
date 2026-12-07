@@ -16,6 +16,8 @@ struct InputBlock: View {
     let input: FormInput
     @Environment(PageContext.self) private var context
     @FocusState private var focused: Bool
+    /// The open query of a Markdown input's suggestions (spec 6.5.2).
+    @State private var sugQ: SuggestQuery?
 
     var body: some View {
         let form = context.resolver?.formOf(block.id)
@@ -87,6 +89,42 @@ struct InputBlock: View {
         Binding(get: { value.stringValue ?? "" }, set: { set(.string($0)) })
     }
 
+    /// Whether the relation input offers its create entries: on a screen of
+    /// the stack, not in a query form (spec 6.5.2).
+    private func createOffered(_ form: ID?) -> Bool {
+        guard context.canCreate, let form else { return false }
+        return !context.formActions(form).contains { context.resolver?.isQueryForm($0, form) == true }
+    }
+
+    /// The text of a Markdown input with suggestions (spec 6.5.2). SwiftUI
+    /// gives no caret here, so the end of the text is the caret: one
+    /// character typed at the end opens the list when it ends a query.
+    private var suggestText: Binding<String> {
+        Binding(get: { value.stringValue ?? "" }, set: { new in
+            let old = value.stringValue ?? ""
+            set(.string(new))
+            let entries = suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) })
+            guard !entries.isEmpty else { return }
+            let q = suggestQuery(entries, text: new, caret: new.unicodeScalars.count)
+            if let open = sugQ {
+                sugQ = q.flatMap { $0.trigger == open.trigger && $0.start == open.start ? $0 : nil }
+            } else if new.count == old.count + 1, new.hasPrefix(old) {
+                sugQ = q
+            }
+        })
+    }
+
+    /// Replaces the trigger and the query at the end of the text with insert.
+    private func insertSuggestion(_ insert: String) {
+        guard let q = sugQ else { return }
+        sugQ = nil
+        var scalars = Array((value.stringValue ?? "").unicodeScalars)
+        scalars = Array(scalars.prefix(q.start))
+        var out = String.UnicodeScalarView()
+        out.append(contentsOf: scalars)
+        set(.string(String(out) + insert))
+    }
+
     @ViewBuilder
     private func field(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: input.label + (input.required ? " *" : ""))
@@ -104,17 +142,25 @@ struct InputBlock: View {
                 if context.preview.contains(block.id) {
                     MarkdownView(value.stringValue ?? "")
                 } else {
-                    TextField(text: text, prompt: prompt, axis: .vertical) { label }
+                    TextField(text: suggestText, prompt: prompt, axis: .vertical) { label }
                         .lineLimit(5...20)
                         .font(.system(.body, design: .monospaced))
                         .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+                        .onKeyPress(.escape) {
+                            guard sugQ != nil else { return .ignored }
+                            sugQ = nil
+                            return .handled
+                        }
+                    if let q = sugQ { SuggestionList(entries: suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }), query: q) { insertSuggestion($0) } }
                 }
             }
         case "relation":
             NavigationLink {
-                RelationPicker(input: input) { id, name in
+                RelationPicker(input: input, create: createOffered(form) ? input.props.create.map { ($0.label, $0.to) } : []) { id, name in
                     context.relationLabels[block.id] = name
                     pick(.string(id.string))
+                } onCreate: { path in
+                    context.openCreate(block.id, path: path)
                 }
             } label: {
                 LabeledContent {
@@ -279,11 +325,43 @@ func day(_ d: Date) -> String {
     return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
 }
 
+/// The suggestions of a Markdown input for the open query (spec 6.5.2).
+struct SuggestionList: View {
+    @Environment(\.halyardStrings) private var s
+    @Environment(PageContext.self) private var context
+    let entries: [SuggestEntry]
+    let query: SuggestQuery
+    let pick: (String) -> Void
+    @State private var choices: [SuggestChoice] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(choices, id: \.value) { c in
+                Button { pick(c.insert) } label: {
+                    Text(verbatim: c.label).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            }
+            if choices.isEmpty { Text(verbatim: s(.nothingFound)).foregroundStyle(.secondary) }
+        }
+        .padding(6)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+        .task(id: query) {
+            if !query.query.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            guard !Task.isCancelled, let e = entries.first(where: { $0.trigger == query.trigger }) else { return }
+            choices = Array(((try? await context.suggestions(e.source, query: query.query)) ?? []).prefix(50))
+        }
+    }
+}
+
 /// A searchable list of the blocks of a relation input's source page (spec 6.5.2).
 struct RelationPicker: View {
     @Environment(\.halyardStrings) private var s
     let input: FormInput
+    /// The input's create entries, when offered (spec 6.5.2).
+    var create: [(label: String, to: String)] = []
     let choose: (ID, String) -> Void
+    var onCreate: (String) -> Void = { _ in }
     @State private var query = ""
     @State private var choices: [(id: ID, label: String)] = []
     @State private var failed = false
@@ -308,6 +386,15 @@ struct RelationPicker: View {
                 .buttonStyle(.plain)
             }
             if failed { Text(verbatim: s(.choicesFailed)).foregroundStyle(.secondary) }
+            // Create a new item when the one sought is missing (spec 6.5.2).
+            ForEach(createEntries(create, query: query), id: \.path) { c in
+                Button {
+                    dismiss()
+                    onCreate(c.path)
+                } label: {
+                    Label { Text(verbatim: c.label) } icon: { Image(systemName: "plus") }
+                }
+            }
         }
         .searchable(text: $query)
         .navigationTitle(Text(verbatim: input.label))

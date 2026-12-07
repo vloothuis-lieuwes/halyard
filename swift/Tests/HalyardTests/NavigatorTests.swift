@@ -31,6 +31,34 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(n.stack.map(\.path) == ["/home", "/list"])
 }
 
+@MainActor @Test func aCreateHandsItsNewItemToTheInput() {
+    let n = started()
+    let jan = Choice(value: "P-9", label: "Jan")
+    n.openCreate("/person/new?q=jan", input: "in:who", from: 0, path: "/home")
+    #expect(n.stack.last == Screen(path: "/person/new?q=jan", intent: "task"))
+    // A page that asks for input sits above the create entry; its outcome counts.
+    n.apply(Nav(to: "/ask", intent: "task"), from: 1, path: "/person/new?q=jan", gone: false)
+    n.apply(Nav(dismiss: true, until: "/home"), from: 2, path: "/ask", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home"])
+    #expect(n.choices[0] == DeliveredChoice(input: "in:who", choice: jan, token: 1))
+    n.takeChoice(0)
+    #expect(n.choices.isEmpty && n.creates.isEmpty)
+
+    // An outcome that opens another page instead hands nothing over.
+    n.openCreate("/person/new", input: "in:who", from: 0, path: "/home")
+    n.apply(Nav(to: "/person/P-9", dismiss: true), from: 1, path: "/person/new", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home", "/person/P-9"])
+    #expect(n.choices.isEmpty)
+
+    // Closing the create entry ends the pending create.
+    n.reset("/home")
+    n.openCreate("/person/new", input: "in:who", from: 0, path: "/home")
+    n.truncate(to: 1)
+    #expect(n.creates.isEmpty)
+    n.apply(Nav(to: "/x"), from: 0, path: "/home", gone: false, choice: jan)
+    #expect(n.choices.isEmpty)
+}
+
 @MainActor @Test func aResetAsksBeforeDiscardingEdits() {
     let n = started()
     n.apply(Nav(to: "/form", intent: "task"), from: 0, path: "/home", gone: false)
