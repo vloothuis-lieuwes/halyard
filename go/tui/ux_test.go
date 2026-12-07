@@ -16,6 +16,14 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
+// TestMain runs the tests without the user's own editor: with $VISUAL or
+// $EDITOR set, a long text opens in it.
+func TestMain(m *testing.M) {
+	os.Unsetenv("VISUAL")
+	os.Unsetenv("EDITOR")
+	os.Exit(m.Run())
+}
+
 // press sends a key with a code and modifiers.
 func (h *harness) press(code rune, mod tea.KeyMod) {
 	_, cmd := h.m.Update(tea.KeyPressMsg{Code: code, Mod: mod})
@@ -36,7 +44,7 @@ func bodyPages() (*halyard.Page, *halyard.Page) {
 	body.Props = halyard.Props{"text": "Hello brave new world"}
 	t := page("/t", "Task", entry("head", "Header"), body)
 	t.Actions = []halyard.Action{
-		{ID: "edit", Label: "Edit description", Kind: halyard.KindSubmit, Key: "b", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
+		{ID: "edit", Label: "Edit description", Kind: halyard.KindSubmit, Key: "b", Touches: []string{"text"}, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
 		{ID: "quote", Label: "Comment on the passage", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureQuote, Target: &halyard.Target{ID: "body"}}},
 	}
@@ -196,6 +204,8 @@ func fakeEditor(t *testing.T, edit func(args []string, path string) error) {
 
 func TestExternalEditorSendsTheChange(t *testing.T) {
 	var path string
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openEditor(t, s)
 	fakeEditor(t, func(args []string, p string) error {
 		path = p
 		if !slices.Equal(args[:2], []string{"my editor", "--wait"}) {
@@ -214,8 +224,6 @@ func TestExternalEditorSendsTheChange(t *testing.T) {
 		}
 		return os.WriteFile(p, []byte("new\r\ntext‮\n"), 0o600)
 	})
-	s := bodyServer(func(int) *halyard.Outcome { return stored() })
-	h := openEditor(t, s)
 	if !strings.Contains(h.m.form.view(100, 20), "ctrl+e") {
 		t.Fatal("hint has no ctrl+e")
 	}
@@ -233,12 +241,12 @@ func TestExternalEditorSendsTheChange(t *testing.T) {
 }
 
 func TestExternalEditorFailureKeepsText(t *testing.T) {
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openEditor(t, s)
 	fakeEditor(t, func(_ []string, p string) error {
 		os.WriteFile(p, []byte("lost"), 0o600)
 		return fmt.Errorf("exit status 1")
 	})
-	s := bodyServer(func(int) *halyard.Outcome { return stored() })
-	h := openEditor(t, s)
 	h.ctrl('e')
 	h.until("the text is unchanged")
 	if v := h.m.form.fields[0].area.Value(); v != "old" || s.count() != 1 {
@@ -247,19 +255,19 @@ func TestExternalEditorFailureKeepsText(t *testing.T) {
 }
 
 func TestExternalEditorReturningAtOnce(t *testing.T) {
-	fakeEditor(t, func([]string, string) error { return nil })
 	h := openEditor(t, bodyServer(func(int) *halyard.Outcome { return stored() }))
+	fakeEditor(t, func([]string, string) error { return nil })
 	h.ctrl('e')
 	h.until("code --wait")
 }
 
 func TestExternalEditorAfterTheFormClosed(t *testing.T) {
 	paths := make(chan string, 1)
+	h := openEditor(t, bodyServer(func(int) *halyard.Outcome { return stored() }))
 	fakeEditor(t, func(_ []string, p string) error {
 		paths <- p
 		return os.WriteFile(p, []byte("mine"), 0o600)
 	})
-	h := openEditor(t, bodyServer(func(int) *halyard.Outcome { return stored() }))
 	h.ctrl('e')
 	h.m.form = nil // the box closed while the editor ran
 	h.until("Your text is in")
@@ -748,5 +756,174 @@ func TestBoxTakesMoreThan99Lines(t *testing.T) {
 	}
 	if n := strings.Count(h.m.form.editorField().area.Value(), "\n"); n != 150 {
 		t.Fatalf("%d line ends", n)
+	}
+}
+
+// TestRegionTaskReturnsFocus edits a description from an item in a
+// trailing region: the needs_input task opens over the screen, and when it
+// is stored the region still shows the item, with the focus on the edited
+// block.
+func TestRegionTaskReturnsFocus(t *testing.T) {
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	l := page("/l", "List", entry("i1", "Item one"))
+	l.Actions = []halyard.Action{{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/t", Region: "insp", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "i1"}}}}
+	l.Regions = []halyard.Region{{ID: "insp", Type: "t.peek@1"}}
+	s.pages["/l"] = l
+	s.pages["/act"].Regions = l.Regions
+	s.shell.Home = "/l"
+	h := newMulti(t, s, regionRenderers())
+	h.until("Item one")
+	h.key("enter")
+	h.until("Hello brave")
+	rg := h.m.regionByID("insp")
+	h.key("tab")
+	if h.m.focus != "insp" {
+		t.Fatalf("focus %q", h.m.focus)
+	}
+	h.key("j")
+	if id := rg.pv.selectedID(); id != "body" {
+		t.Fatalf("selected %q", id)
+	}
+	h.key("enter")
+	h.until("ctrl+s save · esc close")
+	h.key("x")
+	h.ctrl('s')
+	h.wait(func() bool { return h.m.form == nil && len(h.m.stack) == 1 })
+	if p := rg.pv.sess.Path(); p != "/t" || strings.Join(rg.paths, ",") != "/t" {
+		t.Fatalf("region shows %q, stack %v", p, rg.paths)
+	}
+	if h.m.focus != "insp" || rg.pv.selectedID() != "body" {
+		t.Fatalf("focus %q on %q", h.m.focus, rg.pv.selectedID())
+	}
+	// Leaving the editor without saving also gives the focus back.
+	h.key("enter")
+	h.until("ctrl+s save · esc close")
+	h.key("esc")
+	if h.m.form != nil || len(h.m.stack) != 1 || h.m.focus != "insp" {
+		t.Fatalf("form %v, stack %d, focus %q", h.m.form != nil, len(h.m.stack), h.m.focus)
+	}
+}
+
+func TestEditKeyRunsTheEditAction(t *testing.T) {
+	plain := bodyServer(nil)
+	plain.pages["/t"].Actions[0].Touches = nil
+	h := newMulti(t, plain, nil)
+	h.until("Hello brave")
+	if f := h.footer(); strings.Contains(f, "e edit") {
+		t.Fatalf("footer offers e on a block it does not edit: %q", f)
+	}
+	h.key("e")
+	h.until("No fields to edit on Description.")
+
+	h = newMulti(t, bodyServer(func(int) *halyard.Outcome { return stored() }), nil)
+	h.until("Hello brave")
+	if f := h.footer(); !strings.Contains(f, "e edit") {
+		t.Fatalf("footer does not offer e: %q", f)
+	}
+	h.key("e")
+	h.until("ctrl+s save · esc close")
+	if h.m.form == nil || h.m.form.editorField() == nil {
+		t.Fatal("e did not open the editor")
+	}
+}
+
+func TestEditActionsSkipsOtherActions(t *testing.T) {
+	t1, _ := bodyPages()
+	t1.Actions = append(t1.Actions,
+		halyard.Action{ID: "del", Label: "Delete", Kind: halyard.KindSubmit, Weight: "danger", Touches: []string{"text"}, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
+		halyard.Action{ID: "ask", Label: "Clear", Kind: halyard.KindSubmit, Confirm: "Sure?", Touches: []string{"text"}, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
+		halyard.Action{ID: "ping", Label: "Ping", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
+		halyard.Action{ID: "go", Label: "Go", Kind: halyard.KindOpen, To: "/x", Touches: []string{"text"}, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
+	)
+	t1.Classes["body"] = halyard.Class{Actions: []string{"edit", "quote", "del", "ask", "ping", "go"}}
+	s := &server{pages: map[string]*halyard.Page{"/t": t1}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/t"}
+	h := newMulti(t, s, nil)
+	h.until("Hello brave")
+	h.key("j")
+	pv := h.m.top()
+	r, _ := pv.selected()
+	var ids []string
+	for _, a := range pv.editActions(r) {
+		ids = append(ids, a.ID)
+	}
+	if strings.Join(ids, ",") != "edit" {
+		t.Fatalf("edit actions %v", ids)
+	}
+}
+
+// openDirect opens the body editor from the task page with enter while
+// the user's editor is set: it opens the text there at once.
+func openDirect(t *testing.T, s *server, edit func(args []string, path string) error) *harness {
+	t.Helper()
+	fakeEditor(t, edit)
+	h := newMulti(t, s, nil)
+	h.until("Hello brave")
+	h.key("enter")
+	return h
+}
+
+func TestEditorOpensTheUsersEditorAtOnce(t *testing.T) {
+	var path string
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openDirect(t, s, func(_ []string, p string) error {
+		path = p
+		if b, _ := os.ReadFile(p); string(b) != "old" {
+			return fmt.Errorf("file holds %q", b)
+		}
+		return os.WriteFile(p, []byte("new text\n"), 0o600)
+	})
+	h.wait(func() bool { return s.count() == 2 && h.m.form == nil && len(h.m.stack) == 1 })
+	if v := s.lastSubmit().Values["content"]; v != "new text" {
+		t.Fatalf("sent %q", v)
+	}
+	if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
+		t.Fatalf("temp dir left: %v", err)
+	}
+}
+
+func TestEditorUnchangedInTheUsersEditorCloses(t *testing.T) {
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openDirect(t, s, func([]string, string) error {
+		time.Sleep(1100 * time.Millisecond) // not an editor that returns at once
+		return nil
+	})
+	h.wait(func() bool { return len(h.m.stack) == 2 })
+	h.wait(func() bool { return h.m.form == nil && len(h.m.stack) == 1 })
+	if s.count() != 1 {
+		t.Fatalf("%d submits", s.count())
+	}
+}
+
+func TestEditorFallsBackWhenTheUsersEditorFails(t *testing.T) {
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openDirect(t, s, func([]string, string) error { return fmt.Errorf("exit status 1") })
+	h.until("the text is unchanged")
+	h.until("ctrl+s save · esc close")
+	if f := h.m.form; f == nil || f.direct || f.fields[0].area.Value() != "old" || s.count() != 1 {
+		t.Fatalf("the full-screen editor did not take over")
+	}
+	h.key("x")
+	h.ctrl('s')
+	h.wait(func() bool { return h.m.form == nil && s.count() == 2 })
+}
+
+func TestEnterOnLongTextOpensTheUsersEditor(t *testing.T) {
+	_, act := bodyPages()
+	s := &server{pages: map[string]*halyard.Page{"/act": act}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/act"}
+	fakeEditor(t, func(_ []string, p string) error { return os.WriteFile(p, []byte("typed"), 0o600) })
+	h := newMulti(t, s, nil)
+	h.until("old")
+	for {
+		if r, ok := h.m.top().selected(); ok && r.block != nil && r.block.ID == "content" {
+			break
+		}
+		h.key("j")
+	}
+	h.key("enter")
+	h.wait(func() bool { return s.count() == 1 })
+	if v := s.lastSubmit().Values["content"]; v != "typed" {
+		t.Fatalf("sent %q", v)
 	}
 }

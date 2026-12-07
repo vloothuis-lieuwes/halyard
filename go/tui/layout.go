@@ -281,7 +281,11 @@ func (m *model) footer() string {
 				hints = "enter " + l + " · "
 			}
 		}
-		hints += T("a actions · e edit · p page")
+		hints += T("a actions")
+		if focused != nil && focused.canEdit() {
+			hints += T(" · e edit")
+		}
+		hints += T(" · p page")
 		if focused != nil && focused.hasBulk() {
 			hints += T(" · space select")
 		}

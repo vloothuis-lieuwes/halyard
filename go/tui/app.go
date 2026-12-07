@@ -114,6 +114,9 @@ type pageView struct {
 	// autoEdit is set on a page opened for needs_input until its first
 	// page arrives; then its only long text input opens in the editor.
 	autoEdit bool
+	// returnFocus is the region whose page opened this task screen for
+	// needs_input; the focus goes back to it when the task closes.
+	returnFocus string
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools     string
@@ -316,9 +319,11 @@ func (m *model) back() {
 		}
 		return
 	}
+	ret := m.top().returnFocus
 	m.top().close()
 	m.stack = m.stack[:len(m.stack)-1]
 	m.status = ""
+	m.focusRegion(ret)
 	// Hidden screens keep their streams, so only a static page can be
 	// stale. It stays on view while it loads (spec 10.1).
 	m.reveal(m.top())
@@ -734,10 +739,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "p":
 		m.pageMenu(pv)
 	case "e":
-		if cmd, ok := m.editExternal(pv); ok {
-			return cmd
-		}
-		m.fieldMenu(pv)
+		return m.edit(pv)
 	default:
 		return m.hotkey(pv, s)
 	}
@@ -976,17 +978,69 @@ func (m *model) fieldItems(pv *pageView, b *halyard.Block) []menuItem {
 	return items
 }
 
-func (m *model) fieldMenu(pv *pageView) {
+// edit runs e on the selection: a long text input opens in the user's
+// editor; else the menu of its field actions opens; else its edit action
+// runs, as enter does on a block whose only action edits it.
+func (m *model) edit(pv *pageView) tea.Cmd {
+	if cmd, ok := m.editExternal(pv); ok {
+		return cmd
+	}
 	r, ok := pv.selected()
 	if !ok || r.block == nil {
-		return
+		return nil
 	}
-	items := m.fieldItems(pv, r.block)
-	if len(items) == 0 {
+	if items := m.fieldItems(pv, r.block); len(items) > 0 {
+		m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+		return nil
+	}
+	acts := pv.editActions(r)
+	switch len(acts) {
+	case 0:
 		m.setInfo(fmt.Sprintf(T("No fields to edit on %s."), r.block.Name()))
-		return
+		return nil
+	case 1:
+		return m.perform(pv, acts[0], r.id())
+	}
+	var items []menuItem
+	for _, a := range acts {
+		items = append(items, m.itemFor(pv, a, r.id()))
 	}
 	m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+	return nil
+}
+
+// editActions returns the actions that edit block row r: its submit
+// actions of block level that change a field of it (touches), with no
+// confirm question and not of weight danger.
+func (pv *pageView) editActions(r row) []*halyard.Action {
+	if r.block == nil || pv.res == nil {
+		return nil
+	}
+	var out []*halyard.Action
+	for _, a := range pv.actionsOf(r) {
+		if a.Kind == halyard.KindSubmit && a.Scope.Level == halyard.LevelBlock && len(a.Touches) > 0 && a.Confirm == "" && !isDanger(a) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// canEdit reports whether e does something on the selection, for the
+// footer.
+func (pv *pageView) canEdit() bool {
+	r, ok := pv.selected()
+	if !ok || r.block == nil || pv.res == nil || pv.page == nil {
+		return false
+	}
+	if fd, _ := pv.externalField(); fd != nil {
+		return true
+	}
+	for _, f := range pv.page.Classes[r.block.Class].Edit {
+		if len(pv.res.FieldActions(r.block.ID, f)) > 0 {
+			return true
+		}
+	}
+	return len(pv.editActions(r)) > 0
 }
 
 // fieldValue returns the label and value of field key in the block's
@@ -1557,8 +1611,8 @@ const helpText = `Keys
   pgdn/pgup    scroll a screen (ctrl+d/ctrl+u half)
   enter        what the status line says: open, edit, run
   a            actions of the selection
-  e            edit a field of the selection; on a long
-               text input, open it in $EDITOR
+  e            edit the selection: a field, or its edit
+               action; a long text opens in $EDITOR
   v            select text to quote (arrows, v, o, enter)
   p            page actions
   space        select for a bulk action

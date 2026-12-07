@@ -287,9 +287,16 @@ do not offer it.
   text. `esc` closes it, after asking "Discard changes?" when the text
   changed. An editor that opened by itself for `needs_input` also leaves
   that page when it closes without saving. The hint line lists `ctrl+s
-  save · esc close`, and `ctrl+e editor` when one is set.
-- `$VISUAL`, else `$EDITOR`: `ctrl+e` in a long text input, or `e` on
-  its row in the list, opens the text in that editor. The app gives the
+  save · esc close`, and `ctrl+e editor` when one is set. A task screen
+  opened for `needs_input` from a region page gives the focus back to that
+  region when it closes, so the cursor is on the block the edit began on.
+- `$VISUAL`, else `$EDITOR`: when one is set, the full-screen editor
+  opens the text in that editor at once, whether it opened by itself for
+  `needs_input` or by enter on the input. The full-screen editor stays
+  behind it: a changed text is saved at once, an unchanged one closes it,
+  and an editor that fails or returns at once leaves the full-screen editor
+  with the text. `ctrl+e` in a long text input, or `e` on its row in the
+  list, also opens the text in that editor. The app gives the
   terminal to the editor (`tea.ExecProcess`) and takes it back after. The
   text goes to `text.md` in a new directory under the user's temp
   directory, made with mode 0700, the file with `O_EXCL` and mode 0600.
@@ -303,6 +310,12 @@ do not offer it.
   returns at once with no change gets a hint to make it wait (`code
   --wait`). When the box closed or the page changed while the editor ran,
   the file is kept and its path shown.
+- `e` edits the selection: a long text input opens in the user's editor;
+  else the menu of the block's field actions opens; else the block's edit
+  action runs, as enter does. An edit action is a submit action of block
+  level with `touches` (core 6.1), no `confirm` and not of weight
+  `danger`; several open as a menu. The status line lists `e edit` only
+  when `e` does something on the selection.
 
 ## 5. Threat model
 

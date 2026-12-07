@@ -251,7 +251,9 @@ var nl = map[string]string{
 	"tab next":                "tab volgende",
 	"type to filter · ↑/↓ move · enter choose · esc cancel": "typ om te filteren · ↑/↓ verplaatsen · enter kiezen · esc annuleren",
 	"←/→ choose":                    "←/→ kiezen",
-	"a actions · e edit · p page":   "a acties · e bewerken · p pagina",
+	"a actions":                     "a acties",
+	" · e edit":                     " · e bewerken",
+	" · p page":                     " · p pagina",
 	"open":                          "openen",
 	"edit":                          "bewerken",
 	"actions":                       "acties",
@@ -270,8 +272,8 @@ var nl = map[string]string{
   pgdn/pgup    een scherm scrollen (ctrl+d/ctrl+u een half)
   enter        wat de statusregel zegt: openen, bewerken, uitvoeren
   a            acties van de selectie
-  e            een veld van de selectie bewerken; op een lange
-               tekst: openen in $EDITOR
+  e            de selectie bewerken: een veld of de bewerkactie;
+               een lange tekst opent in $EDITOR
   v            tekst kiezen om te citeren (pijltjes, v, o, enter)
   p            paginaacties
   spatie       kiezen voor een bulkactie

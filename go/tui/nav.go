@@ -14,7 +14,9 @@ func (m *model) follow(n halyard.Nav) {
 		return
 	}
 	revealed := false
+	ret := ""
 	if n.Dismiss && len(m.stack) > 0 {
+		ret = m.top().returnFocus
 		revealed = m.dismiss(n.Until)
 		if len(m.stack) == 0 {
 			if home := m.home(); home != "" {
@@ -48,6 +50,9 @@ func (m *model) follow(n halyard.Nav) {
 	m.focus = ""
 	if len(m.stack) == 0 && m.hasNav() {
 		m.focus = focusNav
+	}
+	if n.To == "" {
+		m.focusRegion(ret)
 	}
 	if revealed {
 		m.reveal(m.top())
@@ -102,6 +107,17 @@ func (m *model) dismissGone(pv *pageView) {
 	m.top().close()
 	m.stack = m.stack[:len(m.stack)-1]
 	m.reveal(m.top())
+}
+
+// focusRegion moves the focus to region id when it still shows a page,
+// such as the region a closed task was opened from.
+func (m *model) focusRegion(id string) {
+	if id == "" {
+		return
+	}
+	if rg := m.regionByID(id); rg != nil && rg.pv != nil {
+		m.focus = id
+	}
 }
 
 // push opens path as a new screen with intent.

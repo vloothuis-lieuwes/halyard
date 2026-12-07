@@ -164,6 +164,12 @@ func (m *model) editInput(pv *pageView, id string) tea.Cmd {
 			at = i
 		}
 	}
+	if f := m.pageForm(pv, form, at); f.editorField() != nil {
+		if cmd := m.editDirect(f); cmd != nil {
+			m.form = f
+			return tea.Batch(f.focusCmd(), cmd)
+		}
+	}
 	return m.editForm(pv, form, at)
 }
 
@@ -268,6 +274,9 @@ func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) 
 	m.push(to, halyard.IntentTask)
 	if top := m.top(); top != nil && top.sess.Path() == to {
 		top.autoEdit = true
+		if rg != nil {
+			top.returnFocus = rg.entry.ID
+		}
 	}
 	return nil, true
 }

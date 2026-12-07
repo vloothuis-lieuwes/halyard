@@ -152,10 +152,12 @@ type form struct {
 	fid  string
 	// The full-screen editor (editor.go): saving while its save waits for
 	// the outcome, problem the last refusal, auto when it opened by itself
-	// on a page that asked for input.
+	// on a page that asked for input, direct while the user's own editor
+	// stands in for it: an unchanged text then closes it.
 	saving  bool
 	problem string
 	auto    bool
+	direct  bool
 }
 
 // autosave reports whether the form is a page form with an autosave
