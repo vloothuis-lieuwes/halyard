@@ -15,7 +15,7 @@ import (
 // Styles are the styles the app and the generic views use. Custom
 // renderers may use them to fit in.
 var Styles = struct {
-	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Key, Nav, NavActive, Box lipgloss.Style
+	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Key, Nav, NavActive, Mark, Box lipgloss.Style
 }{
 	Title:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12")),
 	Label:     lipgloss.NewStyle().Bold(true),
@@ -28,6 +28,7 @@ var Styles = struct {
 	Key:       lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
 	Nav:       lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
 	NavActive: lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
+	Mark:      lipgloss.NewStyle().Underline(true),
 	Box:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(0, 1),
 }
 
@@ -53,6 +54,42 @@ func Prop(label string, v any) Row {
 
 // Text is a paragraph, wrapped to the width. Very long text is cut.
 func Text(s string) Row { return Row{text: clip(s, maxText)} }
+
+// MarkedText is [Text] with the passages of marks underlined (spec 3.1),
+// such as the marks of a block from [halyard.Marks]. Marks past the cut
+// are not drawn. The block menu lists every mark.
+func MarkedText(s string, marks []halyard.Mark) Row {
+	return Row{text: Marked(clip(s, maxText), marks)}
+}
+
+// Marked returns s with the code points that marks cover underlined.
+// Offsets past the end of s are cut to it.
+func Marked(s string, marks []halyard.Mark) string {
+	if len(marks) == 0 {
+		return s
+	}
+	runes := []rune(s)
+	on := make([]bool, len(runes))
+	for _, mk := range marks {
+		for i := max(mk.Start, 0); i < min(mk.End, len(runes)); i++ {
+			on[i] = true
+		}
+	}
+	var sb strings.Builder
+	for i := 0; i < len(runes); {
+		j := i
+		for j < len(runes) && on[j] == on[i] {
+			j++
+		}
+		if on[i] {
+			sb.WriteString(Styles.Mark.Render(string(runes[i:j])))
+		} else {
+			sb.WriteString(string(runes[i:j]))
+		}
+		i = j
+	}
+	return sb.String()
+}
 
 // Card draws a block: its name, then rows. It is the shape of the generic
 // view and of the generated scaffold.
@@ -134,7 +171,7 @@ func Value(v any) string {
 }
 
 func viewEntry(it Item[baseline.EntryV1]) string {
-	return Card(it.Block, it.Width, it.Selected, Prop("", it.Props.Fields), Text(it.Props.Text))
+	return Card(it.Block, it.Width, it.Selected, Prop("", it.Props.Fields), MarkedText(it.Props.Text, halyard.Marks(it.Block)))
 }
 
 func unsupported(typ, name string, _ int) string {
