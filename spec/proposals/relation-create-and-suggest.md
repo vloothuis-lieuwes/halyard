@@ -100,14 +100,13 @@ way to ask it:
 
 | Threat | Mitigation |
 |---|---|
-| A `create`, `source` or `{to}` path sends the client to another origin. | The paths follow 10.1: start with `/`, not `//` or `/\`, no control characters. The client fetches and opens them only on the server of the page. |
+| A `create` or `source` path sends the client to another origin. | The paths follow 10.1: start with `/`, not `//` or `/\`, no control characters. The client fetches and opens them only on the server of the page. |
 | The search text leaks into logs through `q` in the create path. | Same as `source` today: the text is what the user typed into a search box. A server MUST NOT use either for secrets (6.5.1, 15). |
 | A page sets an input's value without the user. | `choice` applies only to the input whose `create` the user pressed, from the outcome of the create screen the user submitted, while that input's screen is current. |
 | A stale or late outcome sets a value after the user moved on. | The input's screen must be current after navigation (10.1 client rules); otherwise `choice` is ignored. |
 | An autosave form writes because of an outcome. | Only after the user picked create and submitted the create form: two gestures. The value then goes through the normal keep, preconditions and server checks. |
 | The server is handed an id the user may not see. | The server checks every submitted id (6.5.2, 15), whatever the client shows. |
-| A label injects markup or a link into the text. | `{label}` is escaped; `{id}` is limited to safe characters; `{to}` is a server path. The display rules still drop raw HTML, remote images and bad schemes. |
-| The insert template itself injects markup. | It comes from the server, which builds the page; it is no more trusted than the page. The text is the user's to edit before saving. |
+| An `insert` injects markup, a link or terminal escapes. | It comes from the server, which builds the page, and is no more trusted than the page. The client removes control characters; the display rules of 6.5.2 drop raw HTML, remote images and bad schemes; the text is the user's to edit before saving. |
 | Requests on every keystroke. | The same delay as a relation input; a trigger after a letter opens nothing; the list closes after 64 characters. |
 | Terminal escape sequences in labels. | The TUI removes control characters from labels, as for any text. |
 

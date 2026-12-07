@@ -4,6 +4,7 @@ import {
   initialValue,
   QUERY_DEBOUNCE_MS,
   relationPath,
+  suggestEntries,
   type Action,
   type Block,
   type FormInput,
@@ -112,9 +113,15 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   const onText = (e: Event): void => set((e.target as HTMLInputElement).value);
   const label = b.label || b.id;
   switch (p.input) {
-    case "longtext":
+    case "longtext": {
+      // Suggestions in a Markdown input that can be edited (spec 6.5.2).
+      const entries = p.format === "markdown" && !readonly ? suggestEntries(p.suggest) : [];
+      if (entries.length)
+        return html`<hy-suggest .inputId=${id} .block=${b.id} .format=${p.format} .required=${required} .value=${text}
+          .entries=${entries} .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} @input=${onText}></hy-suggest>`;
       return html`<textarea id=${id} data-hy-input=${b.id} data-hy-format=${p.format || nothing} rows="4" ?required=${required}
         ?readonly=${readonly} .value=${live(text)} @input=${onText}></textarea>`;
+    }
     case "choice": {
       const none = !p.choices.some((c) => c.value === "");
       return html`<select id=${id} data-hy-input=${b.id} ?required=${required} ?disabled=${readonly} .value=${live(text)} @input=${onText}>
@@ -151,13 +158,17 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
     case "relation": {
       // Without a usable source, a relation input is text (spec 6.5.2).
       if (readonly || relationPath(p.source, "") === null) break;
-      const known = p.choices.find((c) => c.value === text);
-      return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source}
-        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known?.label ?? text}
+      const known = ctx.relationLabels.get(b.id) ?? p.choices.find((c) => c.value === text)?.label;
+      // Create is offered on a screen of the stack, not in a query form (spec 6.5.2).
+      const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a, form))) ? p.create : [];
+      return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source} .create=${create}
+        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known ?? text}
+        @hy-create=${(e: CustomEvent<string>) => ctx.openCreate(b.id, e.detail)}
         @input=${(e: Event) => {
           const el = e.currentTarget as HyRelationElement;
           // Typing inside the element searches its source; its choice arrives as an input event of the element itself.
           if (e.target === el) {
+            ctx.relationLabels.set(b.id, el.text);
             set(el.value);
             // A pick keeps a relation input of an autosave form (spec 6.5.4).
             if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id, el.closest("form"));
