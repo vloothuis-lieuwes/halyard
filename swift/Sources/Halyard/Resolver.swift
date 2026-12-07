@@ -23,6 +23,8 @@ public struct Resolver: Sendable {
     private var blocks: [ID: Block] = [:]
     private var markup: [ID: Markup] = [:]
     private var nodes: [ID: TreeNode] = [:]
+    /// Each kept mark (spec 3.1) with its block.
+    private var markOf: [ID: (block: Block, mark: Mark)] = [:]
     private let catalog: Catalog
     private let caps: Set<String>
 
@@ -37,6 +39,9 @@ public struct Resolver: Sendable {
         var seen: Set<ID> = []
         for a in page.actions ?? [] where !seen.insert(a.id).inserted { throw InvalidPage(.duplicateID, a.id) }
         index(root, "")
+        for b in page.blocks {
+            for m in marks(b) { markOf[m.id] = (b, m) }
+        }
     }
 
     private mutating func index(_ node: TreeNode, _ parentID: ID) {
@@ -84,9 +89,11 @@ public struct Resolver: Sendable {
     /// Reports whether the client runs a's kind at its level (spec 6.1.1, 6.4):
     /// `open` needs `to`, `submit` and `dismiss` always run, a vocabulary kind
     /// runs when the caps hold it and its props decode, anything else never.
-    /// A gesture action runs only with kind `open` or `submit`.
+    /// A gesture action runs only with kind `open` or `submit`, and a quote
+    /// gesture only with `submit`.
     public func runs(_ a: Action) -> Bool {
         let gesture = a.scope.level == "gesture"
+        if isQuote(a) && a.kind != "submit" { return false }
         switch a.kind {
         case "open"?: return !(a.to ?? "").isEmpty
         case "submit"?: return true
@@ -195,7 +202,7 @@ public struct Resolver: Sendable {
         }
         let marked = actions.lazy.filter { a in
             (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && !(a.to ?? "").isEmpty && (a.to ?? "").utf8.count <= maxPath
-                && ["page", "markup", "block", "field"].contains(a.scope.level)
+                && ["page", "markup", "block", "field", "mark"].contains(a.scope.level)
         }
         // At most 1000 paths are filled, subjects taken in page order.
         var fills = 0
@@ -204,6 +211,8 @@ public struct Resolver: Sendable {
             case "page": [page.subject ?? ""]
             case "markup": (page.markup ?? []).compactMap { markup[$0.id] }.filter { matches(a.scope.target, markup: $0) && !isForm($0) }.map(\.id)
             case "block", "field": page.blocks.compactMap { blocks[$0.id] }.filter { matches(a.scope.target, block: $0) }.map(\.id)
+            case "mark":
+                page.blocks.compactMap { blocks[$0.id] }.filter { matches(a.scope.target, block: $0) }.flatMap { marks($0).map(\.id) }
             default: []
             }
             for s in subjects.prefix(max(0, 1000 - fills)) {
@@ -237,10 +246,22 @@ public struct Resolver: Sendable {
                 matches(a.scope.target, block: b) && (a.kind != "submit" || allowed(a)) && usable(a, id)
             case "gesture" where a.scope.gesture == "drop":
                 !targets(a, b).isEmpty
-            case "gesture" where a.scope.gesture == "drag":
+            case "gesture" where a.scope.gesture == "drag" || a.scope.gesture == "quote":
                 matches(a.scope.target, block: b) && allowed(a) && runs(a)
             default: false
             }
+        }
+    }
+
+    /// The actions on mark id (spec 3.1, 6.2, 6.3): actions of level `mark`
+    /// whose target matches the mark's block. A submit applies only when the
+    /// mark's own class lists it. A mark the client ignores has none.
+    public func markActions(_ id: ID) -> [Action] {
+        guard let (b, m) = markOf[id] else { return [] }
+        let listed = m.class.flatMap { page.classes?[$0]?.actions } ?? []
+        return actions.filter { a in
+            a.scope.level == "mark" && matches(a.scope.target, block: b) && (a.kind != "submit" || listed.contains(a.id))
+                && usable(a, id)
         }
     }
 

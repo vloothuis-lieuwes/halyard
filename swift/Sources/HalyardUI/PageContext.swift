@@ -214,6 +214,9 @@ public final class PageContext {
     func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
     func markupActions(_ id: ID) -> [Action] { offering?.markupActions(id) ?? [] }
     func fieldActions(_ id: ID, _ field: ID) -> [Action] { offering?.fieldActions(id, field) ?? [] }
+    func markActions(_ id: ID) -> [Action] { offering?.markActions(id) ?? [] }
+    /// The kept marks of block id on the page (spec 3.1).
+    func marks(_ id: ID) -> [Mark] { session.page?.blocks.first { $0.id == id }.map(Halyard.marks) ?? [] }
 
     /// The path an action of kind `open` leads to as a screen, when it may be
     /// prefetched. A region opens no screen, so it is not prefetched.
