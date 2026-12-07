@@ -2065,8 +2065,9 @@ A region is not part of the screen stack.
 #### 10.2.6 Failure
 
 When a region page answers 403, 404 or 410, or its stream sends `gone`, the
-client removes it from the region stack. The screen and the other regions
-stay. When it was the region's `path`, the region stays empty until the
+client removes it from the region stack, with the pages above it, which
+were opened from it. The screen and the other regions stay. When it was
+the region's `path`, the region stays empty until the
 regions of the screen change.
 
 ### 10.3 Prefetch

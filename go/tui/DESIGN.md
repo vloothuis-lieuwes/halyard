@@ -235,9 +235,15 @@ do not offer it.
   `tasks.task@1`, make the caps. The client sends their caps hash. On a
   409 `caps-unknown` it posts the list to `{base}/caps` and retries,
   streams included, with the token the server returns.
-- Regions (core 10.2): `Region(r, name, placement, rule)` registers a
-  region type of a vocabulary with its placement (`Leading` or
-  `Trailing`) and navigation rule (`push` or `reset`). Only registered
+- Regions (core 10.2): `Region(r, name, placement, rule, opts...)`
+  registers a region type of a vocabulary with its placement (`Leading`,
+  `Trailing` or `Overlay`) and navigation rule (`push` or `reset`).
+  `RegionPages(2)` is accepted, but a terminal draws only the top page.
+  `Transient()` closes the region when the last non-task screen changes,
+  except for a same-page replace. Overlay regions draw in a column after
+  the left pane while they hold a page; the shell nav stays. A same-page
+  `open` or query from a region page updates it in place
+  (`halyard.RegionInPlace`). Only registered
   types go into caps; none is registered by default. Region entries of
   other types are dropped and logged. Each region keeps its region stack
   of paths, and only the page it shows has a page view and a stream: the

@@ -3,6 +3,25 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A region type may say more about its regions (core 10.2): placement
+  `overlay` (beside the sidebar, over the screen, only while it holds a
+  page; its entry carries no `path`), `pages: 2` (the two top pages side by
+  side, older first, both live) and `transient` (it closes when the last
+  screen that is not a task changes). An `open` action or query form on a
+  region page that leads to the same page with another query updates that
+  page in place. An open from the older page replaces the pages above it.
+  Escape closes the top page of the last overlay (web, macOS, iPadOS).
+  Register with `region(type, { placement: "overlay", rule, pages: 2,
+  transient: true })` (Lit), `region(type, placement: .overlay, rule:,
+  pages: 2, transient: true)` (SwiftUI) or `tui.Region(r, type,
+  tui.Overlay, rule, tui.RegionPages(2), tui.Transient())`. Lit renderers
+  get `Host.openQuery(action, form, values)`, and every region section
+  carries `data-hy-region-type`. Libraries: `regionOpen` takes the depth of
+  the page the action is on, and `regionInPlace`, `samePage` (TS, Swift),
+  `RegionOpenAt`, `RegionInPlace`, `SamePage` (Go),
+  `Halyard.Regions.open/5`, `in_place/5` (Elixir). The `RegionTracker`
+  (TS) keeps a session per shown page (`older`, `depthOf`, `closeFrom`,
+  `inPlace`, `restart`).
 - A library may replace the control of `text`, of `longtext`, or of
   `longtext` with one format (core 6.5), such as a Markdown editor:
   `Renderers.input("longtext", render, { format: "markdown" })` (Lit) and
