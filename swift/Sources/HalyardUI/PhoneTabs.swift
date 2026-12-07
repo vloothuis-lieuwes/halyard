@@ -346,7 +346,7 @@ struct PhoneShell: View {
     @State private var switching: String?
 
     var body: some View {
-        TabView(selection: Binding(get: { stacks.selected }, set: select)) {
+        TabView(selection: Binding(get: { stacks.selected }, set: { select($0) })) {
             Tab(value: PhoneStacks.home) {
                 TabStack(host: home, decorate: decorate)
                     .environment(\.halyardPhoneRoot, PhoneRoot(switcher: tabs.switcher, switchTo: switchSpace,
