@@ -116,15 +116,24 @@ app.server = "/halyard";
 
 - **Regions (spec 10.2).** The runtime knows no region type. An app
   registers each region type it draws with `Renderers.region`, with a
-  placement (`leading` or `trailing`) and a navigation rule (`push` or
-  `reset`). Only registered types are in the caps; an entry of another
-  type is ignored and logged. Leading regions show in the sidebar instead
-  of the shell's `nav`; trailing regions show after the main screen. A
-  `RegionTracker` keeps each region's stack and one session and stream
-  per shown page, and closes the stream of a page it no longer shows. A
-  region keeps its stack while its id, type and path stay. An `open`
-  action with `region` fills that region; from the same region it pushes.
-  The top page of a non-empty region stack has a close control. A region
+  placement (`leading`, `trailing` or `overlay`), a navigation rule
+  (`push` or `reset`), how many top pages it shows (1 or 2) and whether
+  it is transient. Only registered types are in the caps; an entry of
+  another type, or an overlay entry with a `path`, is ignored and logged.
+  Leading regions show in the sidebar instead of the shell's `nav`;
+  trailing regions show after the main screen; overlay regions show over
+  the main screen beside the sidebar while they hold a page, and Escape
+  closes their top page. A `RegionTracker` keeps each region's stack and
+  one session and stream per shown page (the top one, and the one below
+  it for a type that shows 2), and closes the stream of a page it no
+  longer shows. A push moves the top session to the older place. A region
+  keeps its stack while its id, type and path stay; a transient region
+  restarts when the last non-task entry of the screen stack changes,
+  except for an update in place. An `open` action with `region` fills
+  that region; from the same region it drops the pages above the page it
+  came from and pushes. A same-page `open` or query from a region page
+  updates that page in place and keeps what the user typed. Each page of
+  a non-empty region stack has a close control. A region
   page's submits send no stack; its navigation follows the type's rule. A
   gone region page leaves the stack. Closing or replacing a region page
   with unsaved edits asks first.

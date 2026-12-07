@@ -9,7 +9,10 @@ import SwiftUI
 @MainActor @Observable
 public final class Navigator {
     public private(set) var stack: [Screen] = [] {
-        didSet { pruneCreates() }
+        didSet {
+            pruneCreates()
+            followAnchor(oldValue)
+        }
     }
     /// Pending creates (spec 6.5.2), by the stack index of the screen whose
     /// relation input opened them.
@@ -41,6 +44,13 @@ public final class Navigator {
     @ObservationIgnored var accepts: (Region) -> Bool = { _ in true }
     /// The navigation rule of a region type (spec 10.2.5); nil resets.
     @ObservationIgnored var rule: (String) -> String? = { _ in nil }
+    /// How many top pages of its region stack a region type shows (spec 10.2.3).
+    @ObservationIgnored var pages: (String) -> Int = { _ in 1 }
+    /// Whether a region type is transient (spec 10.2.4).
+    @ObservationIgnored var transient: (String) -> Bool = { _ in false }
+    /// Set while a navigation with intent `replace` changes the stack, which
+    /// may be an update in place that keeps transient regions (spec 10.2.4).
+    @ObservationIgnored private var replacing = false
 
     /// A reset that waits for the user to confirm, kept for callers that only reset.
     var pendingReset: String? {
@@ -129,7 +139,9 @@ public final class Navigator {
         // A page that is gone leaves the history instead of staying under the next one.
         if gone, n.dismiss != true, n.intent == nil || n.intent == "drill" { n.intent = "replace" }
         let old = stack
+        replacing = n.intent == "replace"
         stack = navigate(stack, n, home: home)
+        replacing = false
         // A dismiss of a rooted stack's last screen shows its root.
         if rooted { stack.removeAll { $0.path.isEmpty } }
         // Navigation to a screen whose page went away loads it anew there.
@@ -164,7 +176,8 @@ public final class Navigator {
     /// page or a switch does. Asks first when a screen holds unsaved edits.
     public func reset(_ path: String, force: Bool = false) {
         guard validPath(path) else { return }
-        if !force, !dirty.isEmpty {
+        // A transient region closes with the screen, so its edits count too (spec 10.2.4).
+        if !force, !dirty.isEmpty || regions.contains(where: { transient($0.type) && regionDirty.contains($0.id) }) {
             pending = .reset(path)
             return
         }
@@ -272,13 +285,59 @@ public final class Navigator {
     }
 
     /// Opens path in region id after the user's activation, from region from
-    /// (nil: a screen). False when the screen has no such region (spec 10.2.3).
-    func openRegion(_ id: String, _ path: String, from: String?) -> Bool {
+    /// (nil: a screen) at depth in its stack (nil: the top). False when the
+    /// screen has no such region (spec 10.2.3).
+    func openRegion(_ id: String, _ path: String, from: String?, depth: Int? = nil) -> Bool {
         var a = Action(id: "open", kind: "open", label: "", scope: Scope(level: "page"), to: path)
         a.region = id
-        guard let next = regionOpen(regions, regionStacks, from: from, a) else { return false }
+        guard let next = regionOpen(regions, regionStacks, from: from, a, depth: depth) else { return false }
         if next != regionStacks { setStacks(next) }
         return true
+    }
+
+    /// Updates the page at depth of region id in place with to, the same
+    /// page with another query (spec 10.2.3). False when to is not in place.
+    /// What the user typed carries over, so it asks nothing.
+    func inPlace(_ id: String, _ to: String, depth: Int) -> Bool {
+        guard let next = regionInPlace(regions, regionStacks, from: id, to: to, depth: depth) else { return false }
+        if next != regionStacks { setStacks(next, force: true) }
+        return true
+    }
+
+    /// The pages region r shows with their depth in its region stack, older
+    /// first: the top one, and the one below it when its type shows 2 and
+    /// wide is true (spec 10.2.3). Depth -1 is the region's own path.
+    func regionPages(_ r: Region, wide: Bool = true) -> [(depth: Int, path: String)] {
+        let st = regionStacks[r.id] ?? []
+        if wide, pages(r.type) >= 2, st.count >= 2 { return [(st.count - 2, st[st.count - 2]), (st.count - 1, st[st.count - 1])] }
+        guard let path = regionPath(r) else { return [] }
+        return [(st.count - 1, path)]
+    }
+
+    /// Whether region id shows path at depth of its region stack.
+    private func regionShows(_ id: String, depth: Int, path: String) -> Bool {
+        guard let r = regions.first(where: { $0.id == id }) else { return false }
+        let st = regionStacks[id] ?? []
+        if depth < 0 { return st.isEmpty && regionPath(r) == path }
+        return depth < st.count && st[depth] == path && depth >= st.count - max(pages(r.type), 1)
+    }
+
+    /// Starts transient regions again when the last entry of the stack that
+    /// is not a task becomes another entry (spec 10.2.4). An update in place
+    /// keeps them.
+    private func followAnchor(_ old: [Screen]) {
+        func anchor(_ s: [Screen]) -> (Int, Screen)? {
+            s.lastIndex { $0.intent != "task" }.map { ($0, s[$0]) }
+        }
+        guard let a = anchor(old) else { return }
+        let b = anchor(stack)
+        if let b, b.0 == a.0, b.1 == a.1 { return }
+        if replacing, let b, b.0 == a.0, samePage(a.1.path, b.1.path) { return }
+        for r in regions where transient(r.type) {
+            if regionStacks[r.id]?.isEmpty == false { regionStacks[r.id] = [] }
+            regionGone.remove(r.id)
+            regionDirty.remove(r.id)
+        }
     }
 
     /// Opens shell entry item: in its region when the current screen has it
@@ -306,12 +365,23 @@ public final class Navigator {
     }
 
     /// Closes the top page of region id's stack, as its close control does.
-    public func closeRegion(_ id: String) {
-        guard var s = regionStacks[id], !s.isEmpty else { return }
-        s.removeLast()
+    /// With depth, closes the page at depth and the pages above it.
+    public func closeRegion(_ id: String, from depth: Int? = nil) {
+        guard let s = regionStacks[id], !s.isEmpty else { return }
+        let at = depth ?? s.count - 1
+        guard at >= 0, at < s.count else { return }
         var next = regionStacks
-        next[id] = s
+        next[id] = Array(s.prefix(at))
         setStacks(next)
+    }
+
+    /// Closes the top page of the last overlay region that holds a page, as
+    /// Escape does (spec 10.2.3). False when there is none.
+    @discardableResult
+    func closeOverlay(_ overlay: (String) -> Bool) -> Bool {
+        guard let r = regions.last(where: { overlay($0.type) && regionStacks[$0.id]?.isEmpty == false }) else { return false }
+        closeRegion(r.id)
+        return true
     }
 
     /// Empties the region stacks of ids, as hiding their column does. Asks first for unsaved edits.
@@ -322,11 +392,11 @@ public final class Navigator {
     }
 
     /// Applies navigation n of the page at depth in region id (spec 10.2.5),
-    /// only while that page is still the top of its region stack.
+    /// only while that page is still shown in its region.
     func applyRegion(_ n: Nav, region id: String, depth: Int, path: String) {
-        guard let r = regions.first(where: { $0.id == id }), regionDepth(id) == depth, regionPath(r) == path else { return }
+        guard let r = regions.first(where: { $0.id == id }), regionShows(id, depth: depth, path: path) else { return }
         let (next, close) = regionNavigate(rule(r.type), stack, n)
-        if close { closeRegion(id) }
+        if close, depth >= 0 { closeRegion(id, from: depth) }
         guard next != stack else { return }
         if rule(r.type) == regionPush || n.intent == "task" {
             let old = stack
@@ -342,12 +412,13 @@ public final class Navigator {
 
     /// Removes the refused page at depth of region id (spec 10.2.6).
     func regionPageGone(_ id: String, depth: Int, path: String) {
-        guard regionDepth(id) == depth, let r = regions.first(where: { $0.id == id }), regionPath(r) == path else { return }
+        guard regionShows(id, depth: depth, path: path) else { return }
         regionDirty.remove(id)
         if depth < 0 {
             regionGone.insert(id)
         } else {
-            regionStacks[id]?.removeLast()
+            // The pages above it came from it, so they go too.
+            regionStacks[id] = Array((regionStacks[id] ?? []).prefix(depth))
         }
     }
 
@@ -648,33 +719,44 @@ struct RegionPane: View {
     @Environment(\.halyardStrings) private var s
     let host: Host
     let region: Region
+    /// Whether there is room for 2 pages side by side (spec 10.2.3).
+    var wide = true
 
     var body: some View {
+        let pages = host.navigator.regionPages(region, wide: wide)
+        HStack(spacing: 0) {
+            ForEach(Array(pages.enumerated()), id: \.element.depth) { i, p in
+                if i > 0 { Divider() }
+                page(depth: p.depth, path: p.path)
+                    .frame(minWidth: 0, maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func page(depth: Int, path: String) -> some View {
         let nav = host.navigator
-        if let path = nav.regionPath(region) {
-            let depth = nav.regionDepth(region.id)
-            let id = region.id
-            PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: id,
-                queue: host.queue,
-                hooks: host.prefetching(ScreenHooks(
-                    navigate: { n, _ in nav.applyRegion(n, region: id, depth: depth, path: path) },
-                    reset: { nav.reset($0) },
-                    dirty: { nav.setRegionDirty($0, region: id) },
-                    openRegion: { target, to in nav.openRegion(target, to, from: id) }
-                )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
-            .id("\(id)/\(depth)/\(path)/\(nav.regionReloads[id] ?? 0)")
-            .environment(\.halyardCurrentPath, nav.currentPath)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if depth >= 0 {
-                    HStack {
-                        Spacer()
-                        Button { nav.closeRegion(id) } label: { Label(s(.close), systemImage: "xmark") }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 4)
+        let id = region.id
+        return PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: id,
+            queue: host.queue,
+            hooks: host.prefetching(ScreenHooks(
+                navigate: { n, _ in nav.applyRegion(n, region: id, depth: depth, path: path) },
+                reset: { nav.reset($0) },
+                dirty: { nav.setRegionDirty($0, region: id) },
+                openRegion: { target, to in nav.openRegion(target, to, from: id, depth: depth) },
+                inPlace: { to in nav.inPlace(id, to, depth: depth) }
+            )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
+        .id("\(id)/\(depth)/\(path)/\(nav.regionReloads[id] ?? 0)")
+        .environment(\.halyardCurrentPath, nav.currentPath)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if depth >= 0 {
+                HStack {
+                    Spacer()
+                    Button { nav.closeRegion(id, from: depth) } label: { Label(s(.close), systemImage: "xmark") }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
                 }
+                .padding(.horizontal)
+                .padding(.vertical, 4)
             }
         }
     }

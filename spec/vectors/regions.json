@@ -968,6 +968,446 @@
       }
     },
     {
+      "name": "from the region, the same page with another query replaces the top page in place",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1",
+          "/e/4"
+        ]
+      },
+      "from": "peek",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/4?tab=log",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?page=1",
+          "/e/4?tab=log"
+        ]
+      }
+    },
+    {
+      "name": "from the region, paging its own path makes the new page the only entry",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {},
+      "from": "nav",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/_side?page=2",
+        "region": "nav"
+      },
+      "expect": {
+        "nav": [
+          "/_side?page=2"
+        ],
+        "peek": []
+      }
+    },
+    {
+      "name": "from the region, another page is pushed",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1"
+        ]
+      },
+      "from": "peek",
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/tasks/7",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?page=1",
+          "/tasks/7"
+        ]
+      }
+    },
+    {
+      "name": "from the screen, the same page is not updated in place",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1",
+          "/e/4"
+        ]
+      },
+      "from": null,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/4?tab=log",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/e/4?tab=log"
+        ]
+      }
+    },
+    {
+      "name": "from the older page, another page replaces the pages above it",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1",
+          "/e/4"
+        ]
+      },
+      "from": "peek",
+      "from_depth": 0,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/e/5",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?page=1",
+          "/e/5"
+        ]
+      }
+    },
+    {
+      "name": "from the older page, its own page with another query keeps the pages above it",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1",
+          "/e/4"
+        ]
+      },
+      "from": "peek",
+      "from_depth": 0,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/tasks?page=2",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?page=2",
+          "/e/4"
+        ]
+      }
+    },
+    {
+      "name": "a depth below -1 leaves the stacks unchanged",
+      "op": "region_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/b",
+          "/c"
+        ]
+      },
+      "from": "peek",
+      "from_depth": -3,
+      "open": {
+        "id": "o",
+        "kind": "open",
+        "label": "O",
+        "scope": {
+          "level": "block"
+        },
+        "to": "/d",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/b",
+          "/c"
+        ]
+      }
+    },
+    {
+      "name": "in place: the same page with another query replaces the shown page",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks?page=1"
+        ]
+      },
+      "from": "peek",
+      "to": "/tasks?page=2&q=x",
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?page=2&q=x"
+        ]
+      }
+    },
+    {
+      "name": "in place: the region's own path becomes the only entry",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {},
+      "from": "nav",
+      "to": "/_side?page=3",
+      "expect": {
+        "nav": [
+          "/_side?page=3"
+        ],
+        "peek": []
+      }
+    },
+    {
+      "name": "in place: on the older page, the pages above it stay",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks",
+          "/e/4"
+        ]
+      },
+      "from": "peek",
+      "from_depth": 0,
+      "to": "/tasks?status=open",
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks?status=open",
+          "/e/4"
+        ]
+      }
+    },
+    {
+      "name": "in place: another page is not in place",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks"
+        ]
+      },
+      "from": "peek",
+      "to": "/tasks/4",
+      "expect": null
+    },
+    {
+      "name": "in place: an empty region has no page",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {},
+      "from": "peek",
+      "to": "/tasks",
+      "expect": null
+    },
+    {
+      "name": "in place: a bad path is not in place",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/tasks"
+        ]
+      },
+      "from": "peek",
+      "to": "//tasks?x=1",
+      "expect": null
+    },
+    {
+      "name": "in place: a depth below -1 is not in place",
+      "op": "region_in_place",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side?page=1"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "stacks": {
+        "peek": [
+          "/b?x=1"
+        ]
+      },
+      "from": "peek",
+      "from_depth": -2,
+      "to": "/b?x=2",
+      "expect": null
+    },
+    {
       "name": "reset replaces the screen stack",
       "op": "region_navigate",
       "rule": "reset",

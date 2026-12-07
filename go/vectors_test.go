@@ -76,6 +76,8 @@ type vectorCase struct {
 	Regions   []Region           `json:"regions"`
 	Stacks    RegionStacks       `json:"stacks"`
 	From      *string            `json:"from"`
+	FromDepth *int               `json:"from_depth"`
+	To        string             `json:"to"`
 	Open      *Action            `json:"open"`
 	Entry     *NavItem           `json:"entry"`
 	Task      bool               `json:"task"`
@@ -361,7 +363,19 @@ func runCase(t *testing.T, c *vectorCase) {
 		if c.From != nil {
 			from = *c.From
 		}
-		if s, ok := RegionOpen(c.Regions, c.Stacks, from, c.Open); ok {
+		depth := len(c.Stacks[from]) - 1
+		if c.FromDepth != nil {
+			depth = *c.FromDepth
+		}
+		if s, ok := RegionOpenAt(c.Regions, c.Stacks, from, depth, c.Open); ok {
+			got = s
+		}
+	case "region_in_place":
+		depth := len(c.Stacks[*c.From]) - 1
+		if c.FromDepth != nil {
+			depth = *c.FromDepth
+		}
+		if s, ok := RegionInPlace(c.Regions, c.Stacks, *c.From, depth, c.To); ok {
 			got = s
 		}
 	case "nav_open":

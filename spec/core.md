@@ -851,7 +851,8 @@ opens the path with intent `replace` (10.1), whatever the action's
 `intent`. Otherwise, such as a search box on home that opens `/search`, the
 client opens the path by the action's `intent`, so back still returns to
 the page the form was on. With `region`, the path opens in the region as
-10.2.3 says. The client updates the screen in place for a same-page query,
+10.2.3 says. On a region page, a same-page query updates that region page
+in place (10.2.3). The client updates the screen in place for a same-page query,
 as 10.1 says under "Updates in place". A client MAY apply a query form
 while the user types, without a button. It then waits until the user has
 stopped typing text for about 250 ms, and applies other inputs, such as a
@@ -1857,6 +1858,25 @@ Core gives every region the same rules for streams, safety, opening and
 fallback. What a region is for, where it goes, how it looks on a small
 screen and what navigation from it does belong to its region type.
 
+**What a region type says.** Besides what its regions are for, a region
+type says:
+
+- Its placement on a wide screen. `leading` regions go where a sidebar
+  goes, in display order. `trailing` regions go after the main screen.
+  `overlay` regions go beside the leading regions, over the main screen,
+  which does not move or shrink. An `overlay` region shows only while its
+  region stack holds a page, and its entry carries no `path` (10.2.1). A
+  client that cannot draw over the screen, such as a terminal, places it
+  as `leading`. On a narrow screen the region type says where its regions
+  go, such as a sheet.
+- Its navigation rule, `push` or `reset` (10.2.5).
+- How many top pages of the region stack it shows: 1 or 2 (10.2.3).
+- Whether it is transient: its regions close when the screen changes
+  (10.2.4).
+
+Dialogs, such as a confirm question or a task, are drawn over every
+region.
+
 #### 10.2.1 Declaring regions
 
 A page or the shell MAY carry `regions`, a list of region entries in
@@ -1882,8 +1902,9 @@ A list holds at most 32 entries. The regions of a screen are the
 means no regions on that screen.
 
 A client drops an entry whose `id` breaks the grammar or repeats an
-earlier `id`, whose `path` breaks the path rules of 10.1, or whose props
-fail to decode. It uses at most the first 32 entries. It reports each of
+earlier `id`, whose `path` breaks the path rules of 10.1, whose props
+fail to decode, or that has a `path` while its type has placement
+`overlay` (10.2). It uses at most the first 32 entries. It reports each of
 these to developers. A library's strict check (`manifest.md` 4.4) reports
 such a list to the server's developers.
 
@@ -1914,19 +1935,41 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
 
 - When the current screen has a region with that id, the client opens `to`
   in it and ignores `intent`.
-  - From a page in the same region, it pushes `to` onto the region stack.
+  - From a page in the same region, it drops the pages above that page
+    from the region stack, then pushes `to`. So a row in the older of 2
+    shown pages replaces the newer one.
   - From anywhere else, it replaces the region stack with `{to}`.
 - When the current screen has no region with that id, the client ignores
   `region` and opens `to` by `intent` (10.1). So when the server removed a
   region for lack of caps, the action still works as a screen.
 - A query form (6.5.1) with `region` opens the path it builds in the
   region.
+- **Updates in place.** When an `open` action or a query form on a region
+  page leads to a path with the same part before `?` as that page, and
+  names no region or that page's own region, the client replaces that
+  page in the region stack with the new path. The pages above it stay. It
+  does not push, and it does not navigate the screen (10.2.5). It follows
+  the rules of 10.1 under "Updates in place". Unlike on a screen, this
+  holds for every `open` action, so paging links stay in the region. When
+  the page was the region's `path`, the new page becomes the only entry of
+  the region stack, so closing it shows the `path` again.
 - A client keeps at least 2 pages in a region stack, and MAY keep more.
-  When it keeps no more, a push drops the oldest. The region type says how
-  many pages it shows.
+  When it keeps no more, a push drops the oldest.
+- A region type shows 1 or 2 top pages of the region stack. With 2, the
+  client draws the top 2 pages of the region stack side by side, older
+  first. It never draws the region's `path` beside a page of the stack.
+  Both pages are live: each has its stream, and the user can act on both.
+  A client without room for 2 draws only the top page.
 - The client offers a way to close the top page of a region stack. When the
   last page closes, the region is empty again, or shows its `path`. The
-  client need not offer to close a region that shows only its `path`.
+  client need not offer to close a region that shows only its `path`. With
+  2 pages shown, closing the older one closes both.
+- On a client with a keyboard, Escape closes the top page of the last
+  `overlay` region in display order that holds a page, when nothing else
+  uses the key first: an open dialog or menu, an input that drops a draft
+  (6.5.4), or a page's own use such as clearing a bulk choice (6.8). It
+  asks first as 10.2.5 says. Focus then moves to the page that remains in
+  the region, else to the current screen.
 - An outcome cannot name a region. Only the user's activation of an `open`
   action or a shell `nav` entry (below), with its own control or its
   `key`, fills a region.
@@ -1977,6 +2020,14 @@ When the current screen changes:
   what actions opened in it.
 - While the new screen's page loads, the client keeps the regions it has.
 
+A region whose type is transient starts again from its `path`, or empty,
+whenever the anchor of the screen stack becomes another entry, even when
+the region keeps its entry. The anchor is the last entry that is not a
+task. So a drill, back, or a reset of the stack, such as a switch to
+another space (10), closes it. An update in place (10.1) keeps the entry
+and does not, nor does a task opened over the current screen, nor the
+return from such a task.
+
 A region keeps the last page it showed on view until a new page of that
 region arrives or its path changes: through a fetch, a reconnect, a hidden
 tab and a restart of the client. A region with no page yet shows an empty
@@ -1991,8 +2042,9 @@ A region is not part of the screen stack.
 - A submit from a region page sends no `stack`.
 - An outcome's `frame` and `focus` apply to that region page only.
 - A dismiss, of an action of kind `dismiss` or of an outcome with
-  `dismiss: true`, closes the top page of the region stack. On an empty
-  region stack it closes nothing. `until` has no effect.
+  `dismiss: true`, closes the page it came from and the pages above it in
+  the region stack. On an empty region stack it closes nothing. `until`
+  has no effect.
 - Navigation to `to` from a region page, of an action that names no region
   or of an outcome, follows the region type. A type that **pushes** opens
   `to` on the screen stack by `intent` (10.1, step 2). A type that
@@ -2002,7 +2054,7 @@ A region is not part of the screen stack.
   form or dialog from a sidebar opens over the current page. A client that
   knows no rule for the type resets. A `to` that breaks the path rules of 10.1 is ignored.
 - The client applies an outcome's navigation and `focus` only while the
-  page the submit came from is still the top of its region stack.
+  page the submit came from is still shown in its region.
 - After a `stored` outcome of any submit, the client fetches each region
   page it shows again when that page's stream answered 204, because no
   stream will show the write. It shows the page it has until the fetch
@@ -2013,8 +2065,9 @@ A region is not part of the screen stack.
 #### 10.2.6 Failure
 
 When a region page answers 403, 404 or 410, or its stream sends `gone`, the
-client removes it from the region stack. The screen and the other regions
-stay. When it was the region's `path`, the region stays empty until the
+client removes it from the region stack, with the pages above it, which
+were opened from it. The screen and the other regions stay. When it was
+the region's `path`, the region stays empty until the
 regions of the screen change.
 
 ### 10.3 Prefetch

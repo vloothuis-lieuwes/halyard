@@ -115,7 +115,21 @@ r.vocabulary(ui.manifest).region("halyard-ui.sidebar@1", { placement: "leading",
 
 Only registered region types go in the caps. Leading regions show in the
 sidebar instead of the shell's `nav`; trailing regions show after the main
-screen.
+screen. `overlay` regions show beside the sidebar, over the main screen,
+while they hold a page; Escape closes their top page. Two more options
+come from the vocabulary: `pages: 2` draws the two top pages side by side,
+and `transient: true` closes the region when the screen changes:
+
+```ts
+r.region("halyard-components.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true });
+```
+
+Each region section carries `data-hy-region` (its id) and
+`data-hy-region-type`; with 2 pages each page is a `.hy-region-column`.
+`--hy-overlay` sets the width of one overlay page. A renderer that draws
+its own query form calls `host.openQuery(action, form, values)` on the
+user's input, so a same-page query updates the page in place, also in a
+region.
 
 The sidebar has a drag handle on its edge (`.hy-sidebar-resize`, a
 `separator`). Drag it, or focus it and use the arrow keys (Shift for bigger

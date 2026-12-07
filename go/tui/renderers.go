@@ -140,22 +140,51 @@ type Placement string
 const (
 	Leading  Placement = "leading"
 	Trailing Placement = "trailing"
+	// Overlay regions show beside the left column while their region stack
+	// holds a page. A terminal cannot draw over the screen, so the main
+	// screen narrows (spec 10.2).
+	Overlay Placement = "overlay"
 )
 
 type regionReg struct {
-	place Placement
-	rule  string
+	place     Placement
+	rule      string
+	pages     int
+	transient bool
+}
+
+// RegionOption sets an option of a region type for [Region].
+type RegionOption func(*regionReg)
+
+// RegionPages says how many top pages of the region stack the type shows,
+// 1 or 2 (spec 10.2.3). A terminal has no room for 2, so it draws the top
+// page. It panics on another number.
+func RegionPages(n int) RegionOption {
+	if n != 1 && n != 2 {
+		panic(fmt.Sprintf("tui: region pages %d: must be 1 or 2", n))
+	}
+	return func(r *regionReg) { r.pages = n }
+}
+
+// Transient makes regions of the type close when the screen changes
+// (spec 10.2.4).
+func Transient() RegionOption {
+	return func(r *regionReg) { r.transient = true }
 }
 
 // Region draws regions of type name at place. rule is the type's
 // navigation rule, [halyard.RegionPush] or [halyard.RegionReset]. Only
 // registered region types are listed in caps; none is registered by
 // default. It panics on an unknown place or rule.
-func Region(r *Renderers, name string, place Placement, rule string) {
-	if place != Leading && place != Trailing || rule != halyard.RegionPush && rule != halyard.RegionReset {
+func Region(r *Renderers, name string, place Placement, rule string, opts ...RegionOption) {
+	if place != Leading && place != Trailing && place != Overlay || rule != halyard.RegionPush && rule != halyard.RegionReset {
 		panic(fmt.Sprintf("tui: region %s: bad placement or rule", name))
 	}
-	r.regions[r.mustKnow(manifest.KindRegion, name)] = regionReg{place: place, rule: rule}
+	reg := regionReg{place: place, rule: rule, pages: 1}
+	for _, o := range opts {
+		o(&reg)
+	}
+	r.regions[r.mustKnow(manifest.KindRegion, name)] = reg
 }
 
 // Remove stops drawing type name, so it is no longer claimed. The server

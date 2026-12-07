@@ -134,6 +134,40 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(n.regionPath(n.regions[0]) == nil)
 }
 
+@MainActor @Test func flyoutShowsTwoPagesUpdatesInPlaceAndCloses() {
+    let n = started(regions: [Region(id: "peek", type: "x.flyout@1")])
+    n.pages = { $0 == "x.flyout@1" ? 2 : 1 }
+    n.transient = { $0 == "x.flyout@1" }
+    let peek = n.regions[0]
+    #expect(n.openRegion("peek", "/tasks", from: nil))
+    #expect(n.openRegion("peek", "/e/1", from: "peek"))
+    #expect(n.regionPages(peek).map(\.path) == ["/tasks", "/e/1"])
+    #expect(n.regionPages(peek, wide: false).map(\.path) == ["/e/1"])
+    // A row in the older page replaces the newer one; both pages act.
+    #expect(n.openRegion("peek", "/e/2", from: "peek", depth: 0))
+    #expect(n.regionStacks["peek"] == ["/tasks", "/e/2"])
+    #expect(n.inPlace("peek", "/tasks?page=2", depth: 0))
+    #expect(n.regionStacks["peek"] == ["/tasks?page=2", "/e/2"])
+    #expect(!n.inPlace("peek", "/e/3", depth: 0))
+    // A dismiss from the older page closes it and the page above it.
+    n.applyRegion(Nav(dismiss: true), region: "peek", depth: 0, path: "/tasks?page=2")
+    #expect(n.regionStacks["peek"] == [])
+    // Escape closes the top page of the last overlay.
+    _ = n.openRegion("peek", "/tasks", from: nil)
+    _ = n.openRegion("peek", "/e/1", from: "peek")
+    #expect(n.closeOverlay { $0 == "x.flyout@1" })
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    // A same-page replace keeps the region; a drill and a task do not, and do.
+    n.apply(Nav(to: "/home?q=1", intent: "replace"), from: 0, path: "/home", gone: false)
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    n.apply(Nav(to: "/t", intent: "task"), from: 0, path: "/home?q=1", gone: false)
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    n.truncate(to: 1)
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    n.apply(Nav(to: "/a"), from: 0, path: "/home?q=1", gone: false)
+    #expect(n.regionStacks["peek"] == [])
+}
+
 @MainActor @Test func regionChangesAskBeforeDiscardingEdits() {
     let n = started()
     _ = n.openRegion("detail", "/e/1/edit", from: nil)

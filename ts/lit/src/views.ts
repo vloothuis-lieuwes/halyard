@@ -66,6 +66,7 @@ export function hostFor(ctx: PageContext): Host {
     quote: (id, values) => ctx.quote(id, values),
     perform: (a, subject, opts) => ctx.perform(a, subject, opts),
     open: (p, mode) => ctx.open(p, mode),
+    openQuery: (a, form, values) => ctx.openQuery(a, form, values),
     href: (p) => ctx.href(p),
     link: (p, content, mode, cls) => pathLink(ctx, p, content, mode, cls),
     actionHref: (a, subject) => ctx.actionHref(a, subject),
