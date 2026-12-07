@@ -198,7 +198,7 @@ func (l *testLens) Select(id string) bool {
 var testManifest = func() *manifest.Manifest {
 	m, err := manifest.Parse([]byte(`{"halyardManifest":1,"vocabulary":"t",
 		"lenses":{"strip@1":{"doc":"A strip."}},
-		"regions":{"pane@1":{"doc":"A pane."},"peek@1":{"doc":"A peek."}}}`))
+		"regions":{"pane@1":{"doc":"A pane."},"peek@1":{"doc":"A peek."},"fly@1":{"doc":"A flyout."}}}`))
 	if err != nil {
 		panic(err)
 	}
@@ -971,5 +971,51 @@ func TestNavEntryOpensInRegion(t *testing.T) {
 	h.until("Mine page")
 	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/mine" {
 		t.Fatalf("stack %d", len(h.m.stack))
+	}
+}
+
+func TestOverlayTransientRegion(t *testing.T) {
+	r := regionRenderers()
+	Region(r, "t.fly@1", Overlay, halyard.RegionReset, RegionPages(2), Transient())
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Actions = []halyard.Action{nav("open", "/deep")}
+	tasks := page("/tasks", "Tasks", entry("t1", "Task one"))
+	next := halyard.Action{ID: "next", Kind: halyard.KindOpen, Label: "Next", To: "/tasks?page=2", Key: "N", Scope: halyard.Scope{Level: halyard.LevelPage}}
+	tasks.Actions = []halyard.Action{next}
+	s := &server{pages: map[string]*halyard.Page{
+		"/p": p, "/tasks": tasks, "/deep": page("/deep", "Deep", entry("d", "D")),
+	}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
+		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}},
+		Nav:     []halyard.NavItem{{Label: "Home", Path: "/p"}, {Label: "Tasks", Path: "/tasks", Region: "peek", Key: "t"}}}
+	h := newMulti(t, s, r)
+	h.until("Alpha")
+	if len(h.m.shownRegions(Overlay)) != 0 {
+		t.Fatal("an empty overlay shows")
+	}
+	h.key("g")
+	h.key("t")
+	h.until("Task one")
+	rg := h.m.regions[0]
+	if !h.m.hasNav() || len(h.m.shownRegions(Overlay)) != 1 {
+		t.Fatal("the overlay hides the nav, or does not show")
+	}
+	// Paging the region page updates it in place; the screen stays.
+	h.key("tab")
+	h.key("tab")
+	if h.m.focus != "peek" {
+		t.Fatalf("focus %q", h.m.focus)
+	}
+	h.key("N")
+	h.wait(func() bool { return strings.Join(rg.paths, ",") == "/tasks?page=2" })
+	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/p" {
+		t.Fatalf("stack %d", len(h.m.stack))
+	}
+	// Another screen closes the transient region.
+	h.key("tab")
+	h.key("enter")
+	h.until("Deep")
+	if len(rg.paths) != 0 || rg.pv != nil {
+		t.Fatalf("region %v kept on another screen", rg.paths)
 	}
 }

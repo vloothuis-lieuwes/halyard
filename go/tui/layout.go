@@ -41,9 +41,17 @@ func (m *model) render() string {
 	if len(trail) > 0 {
 		rightW = min(40, max(22, m.width/4))
 	}
+	over := m.shownRegions(Overlay)
+	overW := 0
+	if len(over) > 0 {
+		overW = min(40, max(22, m.width/4))
+	}
 	mainW := m.width
 	if leftW > 0 {
 		mainW -= leftW + 2
+	}
+	if overW > 0 {
+		mainW -= overW + 2
 	}
 	if rightW > 0 {
 		mainW -= rightW + 2
@@ -83,6 +91,11 @@ func (m *model) render() string {
 		right := lipgloss.NewStyle().Width(rightW).MaxWidth(rightW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(trail, rightW, bodyH))
 		rg := m.focusedRegion()
 		main = lipgloss.JoinHorizontal(lipgloss.Top, main, " "+sep(rg != nil && rg.place == Trailing)+" ", right)
+	}
+	if overW > 0 {
+		o := lipgloss.NewStyle().Width(overW).MaxWidth(overW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(over, overW, bodyH))
+		rg := m.focusedRegion()
+		main = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay)+" ", main)
 	}
 	if left != "" {
 		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)

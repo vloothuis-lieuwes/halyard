@@ -161,8 +161,12 @@ func (r row) id() string {
 }
 
 type model struct {
-	ctx context.Context
-	c   *client.Client
+	// anchor is the last screen of the stack that is not a task, at index
+	// anchorAt, for transient regions (spec 10.2.4).
+	anchor   *pageView
+	anchorAt int
+	ctx      context.Context
+	c        *client.Client
 	// q sends the submits of every page in order (spec 7.3); made on first
 	// use.
 	q      *session.Queue
@@ -460,6 +464,7 @@ func (m *model) setError(s string) { m.status, m.isError = s, true }
 func (m *model) setInfo(s string)  { m.status, m.isError = s, false }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	defer m.followAnchor()
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height

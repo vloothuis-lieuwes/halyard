@@ -21,6 +21,8 @@ type region struct {
 	entry halyard.Region
 	place Placement
 	rule  string
+	// transient regions close when the screen changes (spec 10.2.4).
+	transient bool
 	// paths is the region stack, oldest first, without entry.Path.
 	paths []string
 	// pv shows the top of paths, or entry.Path when paths is empty.
@@ -129,8 +131,14 @@ func (m *model) syncRegions() {
 	}
 	var after []halyard.Region
 	for _, e := range halyard.RegionsOf(top.snap.Page, m.shell) {
-		if _, ok := m.r.regions[e.Type]; !ok {
+		reg, ok := m.r.regions[e.Type]
+		if !ok {
 			m.r.log.Warn("unsupported region", "type", Line(e.Type))
+			continue
+		}
+		// An overlay shows only what the user opened (spec 10.2.1).
+		if reg.place == Overlay && e.Path != "" {
+			m.r.log.Warn("overlay region with a path", "type", Line(e.Type))
 			continue
 		}
 		after = append(after, e)
@@ -149,7 +157,7 @@ func (m *model) syncRegions() {
 			continue
 		}
 		reg := m.r.regions[e.Type]
-		rg := &region{entry: e, place: reg.place, rule: reg.rule, paths: kept[e.ID]}
+		rg := &region{entry: e, place: reg.place, rule: reg.rule, transient: reg.transient, paths: kept[e.ID]}
 		next = append(next, rg)
 		m.regions = append(m.regions, rg) // so show sees it while focus is fixed
 		m.show(rg)
@@ -180,8 +188,8 @@ func (m *model) hasNav() bool {
 	return len(m.shownRegions(Leading)) == 0 && m.shell != nil && len(m.shell.Nav) > 0
 }
 
-// focusTargets lists what tab cycles through: the left pane, the main
-// screen, then the trailing regions.
+// focusTargets lists what tab cycles through: the left pane, the overlay
+// regions, the main screen, then the trailing regions.
 func (m *model) focusTargets() []string {
 	var out []string
 	for _, rg := range m.shownRegions(Leading) {
@@ -189,6 +197,9 @@ func (m *model) focusTargets() []string {
 	}
 	if m.hasNav() {
 		out = append(out, focusNav)
+	}
+	for _, rg := range m.shownRegions(Overlay) {
+		out = append(out, rg.entry.ID)
 	}
 	if len(m.stack) > 0 {
 		out = append(out, "")
@@ -327,10 +338,22 @@ func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
 func (m *model) goTo(pv *pageView, path, in string) tea.Cmd {
 	if in != "" {
 		if st, ok := halyard.RegionOpen(m.entries(), m.stacks(), pv.region, &halyard.Action{Kind: halyard.KindOpen, To: path, Region: in}); ok {
+			// An update in place drops nothing (spec 10.2.3).
+			if in == pv.region && halyard.SamePage(pv.sess.Path(), path) {
+				m.setStacks(st, "")
+				return nil
+			}
 			return m.askDirty(func(m *model) { m.setStacks(st, "") })
 		}
 	}
 	if rg := m.regionOf(pv); rg != nil {
+		// The same page with another query updates the region page in place (spec 10.2.3).
+		if in == "" {
+			if st, ok := halyard.RegionInPlace(m.entries(), m.stacks(), rg.entry.ID, len(rg.paths)-1, path); ok {
+				m.setStacks(st, "")
+				return nil
+			}
+		}
 		return m.regionNav(rg, halyard.Nav{To: path})
 	}
 	m.open(path, false)
@@ -518,4 +541,33 @@ func (m *model) lensView(pv *pageView, width, height int) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// followAnchor starts transient regions again when the last screen that is
+// not a task becomes another screen (spec 10.2.4). A screen replaced by
+// the same page with another query is an update in place and keeps them.
+func (m *model) followAnchor() {
+	i := len(m.stack) - 1
+	for i >= 0 && m.stack[i].intent == halyard.IntentTask {
+		i--
+	}
+	var pv *pageView
+	if i >= 0 {
+		pv = m.stack[i]
+	}
+	before, at := m.anchor, m.anchorAt
+	m.anchor, m.anchorAt = pv, i
+	if before == nil || pv == before {
+		return
+	}
+	if pv != nil && at == i && !slices.Contains(m.stack, before) && halyard.SamePage(before.sess.Path(), pv.sess.Path()) {
+		return
+	}
+	for _, rg := range m.regions {
+		if rg.transient && (len(rg.paths) > 0 || rg.baseFailed) {
+			rg.paths = nil
+			rg.baseFailed = false
+			m.show(rg)
+		}
+	}
 }
