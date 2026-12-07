@@ -48,11 +48,29 @@ defmodule Halyard.Server do
              }}
 
           a ->
-            check_change(r, a, s)
+            with {:ok, a} <- check_change(r, a, s), do: check_quote(a, s)
         end
 
       {:error, _} ->
         {:error, %Problem{code: "invalid", detail: "The page is invalid."}}
+    end
+  end
+
+  # Refuses a quote submit whose values break the bounds (spec 6.4). The
+  # server still has to find the quote in the block's text.
+  defp check_quote(a, s) do
+    case Halyard.Marks.quote?(a) and Halyard.Marks.quote_problem(s.values) do
+      path when is_binary(path) ->
+        {:error,
+         %Problem{
+           code: "invalid",
+           path: path,
+           subject: s.subject,
+           detail: "The quote is not valid."
+         }}
+
+      _ ->
+        {:ok, a}
     end
   end
 
@@ -251,7 +269,10 @@ defmodule Halyard.Server do
     do: Resolver.field_actions(r, s.subject, field)
 
   defp candidates(r, p, s) do
-    own = Resolver.block_actions(r, s.subject) ++ Resolver.markup_actions(r, s.subject)
+    own =
+      Resolver.block_actions(r, s.subject) ++
+        Resolver.markup_actions(r, s.subject) ++ Resolver.mark_actions(r, s.subject)
+
     if s.subject in ["", p.subject], do: own ++ Resolver.page_actions(r), else: own
   end
 
@@ -483,7 +504,12 @@ defmodule Halyard.Server do
         do: [at <> ": a gesture of kind #{q(a.kind)}"],
         else: []
 
-    kind ++ members ++ open ++ gesture
+    quote =
+      if Halyard.Marks.quote?(a) and a.kind == "open",
+        do: [at <> ": a quote gesture of kind \"open\""],
+        else: []
+
+    kind ++ members ++ open ++ gesture ++ quote
   end
 
   defp wrong_members(at, a, keys) do

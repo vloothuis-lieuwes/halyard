@@ -7,6 +7,7 @@ import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
 import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
 import { validPath } from "./nav.js";
 import { isLayout } from "./types.js";
+import { marks, type Mark } from "./marks.js";
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
 const encoder = new TextEncoder();
@@ -45,6 +46,8 @@ export class Resolver {
   private readonly decoded = new WeakMap<Action, boolean>();
   private readonly nodes = new Map<string, TreeNode>();
   private readonly forms = new Map<string, FormInput[] | null>();
+  /** The kept marks by id, with their blocks (spec 3.1). */
+  private readonly marks = new Map<string, { mark: Mark; block: Block }>();
 
   /**
    * Resolves the page's tree. Throws InvalidPage on an invalid page. Without
@@ -78,6 +81,7 @@ export class Resolver {
       }
     };
     walk(this.root, "");
+    for (const block of page.blocks) for (const mark of marks(block)) this.marks.set(mark.id, { mark, block });
   }
 
   private get actions(): Action[] {
@@ -109,12 +113,13 @@ export class Resolver {
    * Reports whether the client runs action a (spec 6.1.1): kind `open` with
    * a `to`, kind `submit` or `dismiss`, or a vocabulary kind in the caps and
    * the catalog whose props decode. A gesture action runs only with kind
-   * `open` or `submit` (spec 6.4).
+   * `open` or `submit`, and a quote gesture only with `submit` (spec 6.4).
    */
   runs(a: Action): boolean {
     const k: unknown = a.kind;
     if (typeof k !== "string") return false;
     if (a.scope.level === "gesture" && k !== "open" && k !== "submit") return false;
+    if (a.scope.level === "gesture" && a.scope.gesture === "quote" && k !== "submit") return false;
     if (k === "open") return !!a.to;
     if (k === "submit" || k === "dismiss") return true;
     if (!isTypeName(k)) return false;
@@ -220,7 +225,7 @@ export class Resolver {
         a.kind === "open" &&
         !!a.to &&
         encoder.encode(a.to).length <= MAX_PATH &&
-        ["page", "markup", "block", "field"].includes(a.scope.level),
+        ["page", "markup", "block", "field", "mark"].includes(a.scope.level),
     );
     // At most 1000 paths are filled, subjects taken in page order.
     let fills = 0;
@@ -242,6 +247,11 @@ export class Resolver {
         for (const { id } of this.page.blocks) {
           const b = this.blocks.get(id);
           if (b && this.matchBlock(target, b)) fill(a.to!, id, a.prefetch);
+        }
+      } else if (level === "mark") {
+        for (const { id } of this.page.blocks) {
+          const b = this.blocks.get(id);
+          if (b && this.matchBlock(target, b)) for (const m of marks(b)) fill(a.to!, m.id, a.prefetch);
         }
       }
     }
@@ -276,12 +286,35 @@ export class Resolver {
       }
       if (a.scope.level !== "gesture") return false;
       if (a.scope.gesture === "drop") return this.targetsFor(a, b).length > 0;
-      if (a.scope.gesture === "drag")
+      if (a.scope.gesture === "drag" || a.scope.gesture === "quote")
         return (
           this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a)
         );
       return false;
     });
+  }
+
+  /**
+   * Returns the actions on mark id: actions of level `mark` whose target
+   * matches the mark's block. A submit applies only when the mark's own
+   * class lists it (spec 3.1, 6.2, 6.3). A mark the client ignores has none.
+   */
+  markActions(id: string): Action[] {
+    const found = this.marks.get(id);
+    if (!found) return [];
+    const { mark, block } = found;
+    const cls = mark.class ? this.page.classes?.[mark.class] : undefined;
+    return this.actions.filter((a) => {
+      if (a.scope.level !== "mark" || !this.matchBlock(a.scope.target, block)) return false;
+      if (a.kind === "submit" && !cls?.actions?.includes(a.id)) return false;
+      return this.usable(a, id, "");
+    });
+  }
+
+  /** Returns the kept marks of block id, in order (spec 3.1). */
+  marksOf(id: string): Mark[] {
+    const b = this.blocks.get(id);
+    return b ? marks(b) : [];
   }
 
   /** Returns the actions on field of block id. */

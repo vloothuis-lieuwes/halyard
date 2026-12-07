@@ -63,6 +63,10 @@ public struct Block: Codable, Equatable, Sendable, Identifiable {
     public var `class`: ID?
     public var v: [ID: String]?
     public var decor: [Decoration]?
+    /// Passages of the block's text (spec 3.1). Kept raw, so a malformed
+    /// entry or a value that is not a list does not fail the page. Read
+    /// them with `marks(_:)`.
+    public var marks: JSONValue?
 
     public init(id: ID, type: String, label: String? = nil, props: Props? = nil) {
         self.id = id

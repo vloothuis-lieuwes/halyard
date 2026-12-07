@@ -942,4 +942,135 @@ describe("<halyard-app> shell", () => {
     await settle(app);
     expect((app.querySelector("keep-state") as Keep).draft).toBe("");
   });
+
+  describe("marks and quotes", () => {
+    const text = "The token expires after one hour.";
+    beforeEach(() => {
+      server.pages["/doc"] = page("/doc", {
+        blocks: [
+          {
+            id: "d",
+            type: "halyard.entry@1",
+            label: "Doc",
+            class: "c",
+            props: { text },
+            marks: [
+              { id: "m1", start: 4, end: 9, label: "Ann: which token?", class: "own" },
+              { id: "m2", start: 4, end: 17, label: "Bob" },
+            ],
+          },
+        ],
+        actions: [
+          { id: "thread", kind: "open", label: "Open thread", scope: { level: "mark" }, to: "/thread/{id}" },
+          { id: "resolve", kind: "submit", label: "Resolve", scope: { level: "mark" } },
+          { id: "comment", kind: "submit", label: "Comment", scope: { level: "gesture", gesture: "quote" } },
+        ],
+        classes: { c: { actions: ["comment"] }, own: { actions: ["resolve"] } },
+      });
+      server.pages["/thread/m1"] = page("/thread/m1");
+      server.pages["/thread/m2"] = page("/thread/m2");
+    });
+
+    it("draws marks over the text, unchanged, and lists them in the block menu", async () => {
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      const p = app.querySelector<HTMLElement>("[data-hy-text]")!;
+      expect(p.textContent).toBe(text);
+      const marks = [...p.querySelectorAll("mark")].map((m) => m.textContent);
+      expect(marks).toEqual(["token", " expires"]);
+      const menu = app.querySelector(".hy-row .hy-menu-list")!;
+      const headings = [...menu.querySelectorAll(".hy-mark-heading")].map((h) => h.textContent?.trim());
+      expect(headings).toEqual(["Ann: which token?", "Bob"]);
+      const items = [...menu.querySelectorAll(".hy-menu-item")].map((b) => b.textContent?.trim());
+      expect(items).toEqual(["Comment", "Open thread", "Resolve", "Open thread"]);
+    });
+
+    it("runs the only action of one mark, and lets the user pick where marks overlap", async () => {
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      const [both, one] = [...app.querySelectorAll<HTMLElement>("[data-hy-text] mark")];
+      one!.click();
+      await settle(app);
+      expect(server.fetched).toContain("/thread/m2");
+      app.querySelector<HTMLButtonElement>(".hy-back")?.click();
+      await settle(app);
+      app.querySelector<HTMLElement>("[data-hy-text] mark")!.click();
+      await settle(app);
+      const dialog = app.querySelector(".hy-mark-choice")!;
+      expect([...dialog.querySelectorAll("h2")].map((h) => h.textContent?.trim())).toEqual(["Ann: which token?", "Bob"]);
+      [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Resolve")!.click();
+      await settle(app);
+      expect(server.submits.at(-1)).toMatchObject({ action: "resolve", subject: "m1" });
+      expect(both).toBeDefined();
+    });
+
+    it("offers the quote action over a text selection and sends the selected text", async () => {
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      const p = app.querySelector<HTMLElement>("[data-hy-text]")!;
+      const node = [...p.querySelector("bdi")!.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes("after"))!;
+      const range = document.createRange();
+      range.setStart(node, 1);
+      range.setEnd(node, 6);
+      const sel = document.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      await settle(app);
+      const button = app.querySelector<HTMLButtonElement>(".hy-quote-button")!;
+      expect(button.textContent?.trim()).toBe("Comment");
+      expect(button.tabIndex).toBe(-1);
+      button.click();
+      await settle(app);
+      expect(server.submits.at(-1)).toEqual(expect.objectContaining({
+        action: "comment",
+        subject: "d",
+        values: { quote: "after", prefix: "The token expires ", suffix: " one hour." },
+      }));
+    });
+
+    it("draws 256 marks over a long text quickly, with bounded output", async () => {
+      const n = 65536;
+      const long = "x".repeat(n);
+      const shapes = [
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: 0, end: n, label: "Comment" })),
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: i * 2, end: i * 2 + 1, label: "Comment" })),
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: i, end: n - i, label: "Comment" })),
+      ];
+      server.shell = { ...shell, home: "/doc" };
+      for (const [k, list] of shapes.entries()) {
+        server.pages["/doc"] = page("/doc", { position: String(k), blocks: [{ id: "d", type: "halyard.entry@1", label: "Doc", props: { text: long }, marks: list }] });
+        const t0 = performance.now();
+        await mount((a) => (a.routing = "memory"));
+        expect(performance.now() - t0).toBeLessThan(1000);
+        const p = app.querySelector<HTMLElement>("[data-hy-text]")!;
+        expect(p.textContent).toBe(long);
+        expect(p.querySelectorAll("mark").length).toBeLessThanOrEqual(513);
+        expect(p.outerHTML.length).toBeLessThan(n + 513 * 200);
+        app.remove();
+      }
+    });
+
+    it("shows mark labels with line separators, control characters and Markdown as text only", async () => {
+      const odd = "a\u2028b\u0085c\u001b[31m**d**<b>e</b>";
+      server.pages["/doc"]!.blocks[0]!.marks = [{ id: "m1", start: 4, end: 9, label: odd }];
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      const heading = app.querySelector(".hy-mark-heading")!;
+      expect(heading.textContent?.trim()).toBe(odd);
+      expect(heading.querySelector("b")).toBeNull();
+      expect(app.querySelector("[data-hy-text] mark")!.getAttribute("title")).toBe(odd);
+    });
+
+    it("sends the quote twin without values when nothing is selected", async () => {
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      document.getSelection()?.removeAllRanges();
+      document.dispatchEvent(new Event("selectionchange"));
+      [...app.querySelectorAll<HTMLButtonElement>(".hy-row .hy-menu-item")].find((b) => b.textContent?.trim() === "Comment")!.click();
+      await settle(app);
+      expect(server.submits.at(-1)).toMatchObject({ action: "comment", subject: "d" });
+      expect(server.submits.at(-1)!.values).toBeUndefined();
+    });
+  });
 });

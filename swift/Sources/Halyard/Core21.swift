@@ -202,11 +202,17 @@ public func check(_ page: Page, _ s: Submit) -> CheckResult {
     } else if let field = s.field, !field.isEmpty {
         candidates = r.fieldActions(subject, field)
     } else {
-        candidates = r.blockActions(subject) + r.markupActions(subject)
+        candidates = r.blockActions(subject) + r.markupActions(subject) + r.markActions(subject)
         if subject.isEmpty || subject == page.subject { candidates += r.pageActions() }
     }
     guard let a = candidates.first(where: { $0.id == s.action && $0.kind == "submit" }) else { return unknown(s.subject) }
     if let bad = checkChange(r, a, s) { return .problem(bad) }
+    if isQuote(a), let path = quoteProblem(s.values) {
+        var p = Problem(code: "invalid", detail: "The quote is not valid.")
+        p.path = path
+        if !subject.isEmpty { p.subject = subject }
+        return .problem(p)
+    }
     return .action(a)
 }
 

@@ -99,6 +99,7 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 	for i := range out.Blocks {
 		b := &out.Blocks[i]
 		b.Label = Line(b.Name())
+		b.Marks = cleanMarks(b)
 		b.Props = cleanProps(b.Props)
 	}
 	for i := range out.Markup {
@@ -121,6 +122,36 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 		a.Key = keyName(a.Key)
 	}
 	out.Warnings = cleanProblems(out.Warnings)
+	return out
+}
+
+// cleanMarks returns the marks a client keeps for b (spec 3.1), with
+// clean labels and offsets into the cleaned text: Clean removes bidi
+// controls, so later code points move. A mark that covers only removed
+// code points, or whose label cleans to nothing, is left out.
+func cleanMarks(b *halyard.Block) halyard.MarkList {
+	kept := halyard.Marks(b)
+	if len(kept) == 0 {
+		return nil
+	}
+	text, _ := b.Props["text"].(string)
+	// at[i] is the cleaned offset of original code point i.
+	at := make([]int, 0, len(text)+1)
+	n := 0
+	for _, r := range text {
+		at = append(at, n)
+		if !isBidiControl(r) {
+			n++
+		}
+	}
+	at = append(at, n)
+	var out halyard.MarkList
+	for _, mk := range kept {
+		mk.Start, mk.End, mk.Label = at[mk.Start], at[mk.End], Line(mk.Label)
+		if mk.End > mk.Start && mk.Label != "" {
+			out = append(out, mk)
+		}
+	}
 	return out
 }
 

@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/session"
@@ -32,7 +34,7 @@ func (m *model) lensSubmit(pv *pageView, a *halyard.Action, subject string, valu
 
 // offers reports whether the page offers action a on subject: a page
 // action when subject is empty or the page's subject, else an action of
-// the block, markup entry or field.
+// the block, markup entry, mark or field.
 func (pv *pageView) offers(a *halyard.Action, subject string) bool {
 	if pv.res == nil {
 		return false
@@ -44,7 +46,7 @@ func (pv *pageView) offers(a *halyard.Action, subject string) bool {
 	case subject == "" || pv.page != nil && subject == pv.page.Subject:
 		acts = pv.res.PageActions()
 	default:
-		acts = append(pv.res.BlockActions(subject), pv.res.MarkupActions(subject)...)
+		acts = slices.Concat(pv.res.BlockActions(subject), pv.res.MarkupActions(subject), pv.res.MarkActions(subject))
 	}
 	for _, x := range acts {
 		if x.ID == a.ID {

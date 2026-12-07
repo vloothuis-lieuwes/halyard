@@ -72,9 +72,17 @@ defmodule Halyard.Tree do
         Map.put(acc, b.id, i)
       end)
 
+    marks =
+      p.blocks
+      |> Enum.flat_map(&Halyard.Marks.ids/1)
+      |> Enum.reduce(MapSet.new(), fn id, acc ->
+        if Map.has_key?(block_at, id) or MapSet.member?(acc, id), do: invalid("duplicate_id", id)
+        MapSet.put(acc, id)
+      end)
+
     markup =
       Enum.reduce(p.markup, %{}, fn m, acc ->
-        if Map.has_key?(block_at, m.id) or Map.has_key?(acc, m.id),
+        if Map.has_key?(block_at, m.id) or Map.has_key?(acc, m.id) or MapSet.member?(marks, m.id),
           do: invalid("duplicate_id", m.id)
 
         Map.put(acc, m.id, m)

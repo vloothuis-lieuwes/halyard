@@ -67,6 +67,46 @@
         "match": {
           "type": "string",
           "description": "Opaque. Items with equal match stand for the same thing (4.5). A client ignores one that is not 1 to 128 printable ASCII characters, or that two items on the page carry."
+        },
+        "marks": {
+          "type": "array",
+          "maxItems": 256,
+          "description": "Passages of the block's text prop (3.1).",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        }
+      }
+    },
+    "mark": {
+      "type": "object",
+      "required": [
+        "id",
+        "start",
+        "end",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Code point offset into the block's text prop."
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Code point offset, greater than start, at most the text's length."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "class": {
+          "type": "string"
         }
       }
     },

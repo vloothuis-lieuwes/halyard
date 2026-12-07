@@ -9,6 +9,7 @@ struct BlockRow: View {
 
     var body: some View {
         let actions = context.blockActions(block.id)
+        let marks = context.marks(block.id)
         let primary = primaryOpen(actions)
         HStack(alignment: .top) {
             BlockContent(block: block)
@@ -18,14 +19,14 @@ struct BlockRow: View {
                 .modifier(PrefetchIntent(
                     path: { primary.flatMap { context.prefetchPath($0, subject: block.id) } },
                     intent: context.hooks.intent, leave: context.hooks.leave))
-            if !actions.isEmpty { ActionMenu(actions: actions, subject: block.id) }
+            if !actions.isEmpty || !marks.isEmpty { ActionMenu(actions: actions, subject: block.id, marks: marks) }
             if primary != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
         .modifier(VisibleRow(block: block.id))
-        .contextMenu { ActionButtons(actions: actions, subject: block.id) }
+        .contextMenu { ActionButtons(actions: actions, subject: block.id, marks: marks) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
         .selectionDisabled(!context.canSelect(block.id))
         .id(block.id)
@@ -79,7 +80,7 @@ struct GenericBlock: View {
                     }
                 } else if let text = describe(props[name], s), !text.isEmpty {
                     if name == "text" {
-                        Text(verbatim: text).font(.body).foregroundStyle(.secondary)
+                        MarkedText(text: text, marks: context.marks(block.id)).font(.body).foregroundStyle(.secondary)
                     } else {
                         LabeledContent { Text(verbatim: text) } label: { Text(verbatim: humanize(name)) }
                             .font(.subheadline)
@@ -151,16 +152,19 @@ public struct ActionMenu: View {
     @Environment(\.halyardStrings) private var s
     let actions: [Action]
     var subject: ID?
+    var marks: [Mark] = []
 
-    /// A menu of the actions on subject: the page when nil.
-    public init(actions: [Action], subject: ID? = nil) {
+    /// A menu of the actions on subject: the page when nil. With marks,
+    /// it also lists each mark with its actions (spec 3.1).
+    public init(actions: [Action], subject: ID? = nil, marks: [Mark] = []) {
         self.actions = actions
         self.subject = subject
+        self.marks = marks
     }
 
     public var body: some View {
         Menu {
-            ActionButtons(actions: actions, subject: subject)
+            ActionButtons(actions: actions, subject: subject, marks: marks)
         } label: {
             Image(systemName: "ellipsis.circle").accessibilityLabel(s(.actions))
         }
@@ -169,12 +173,41 @@ public struct ActionMenu: View {
 }
 
 /// One button per action. The twin of a drop gesture lists its targets.
+/// Then each mark of the block, by label in mark order, as a menu of its
+/// actions, or as a disabled item when it has none (spec 3.1).
 struct ActionButtons: View {
     let actions: [Action]
     var subject: ID?
+    var marks: [Mark] = []
     @Environment(PageContext.self) private var context
 
     var body: some View {
+        groups
+        if !marks.isEmpty {
+            Section {
+                ForEach(marks) { m in
+                    let acts = context.markActions(m.id)
+                    if acts.isEmpty {
+                        Button {} label: { Text(verbatim: m.label) }.disabled(true)
+                    } else {
+                        Menu {
+                            ForEach(acts) { a in
+                                Button(role: isDanger(a) ? .destructive : nil) {
+                                    context.perform(a, subject: m.id)
+                                } label: {
+                                    Text(verbatim: a.label)
+                                }
+                            }
+                        } label: {
+                            Text(verbatim: m.label)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var groups: some View {
         ForEach(actionGroups(actions)) { g in
             if let menu = g.menu {
                 Menu {

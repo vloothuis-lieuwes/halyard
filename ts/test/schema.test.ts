@@ -33,6 +33,12 @@ const knownRejected = new Set([
   "check/more than 500 is invalid",
   "check/an empty list is absent",
   // A match that is not a string breaks the schema; clients read it as absent (spec 4.5).
+  // Marks that break the schema on purpose; clients ignore them (spec 3.1).
+  "marks/ignored marks",
+  "marks/an ignored mark has no actions",
+  "marks/marks not a list",
+  "marks/only the first 256 entries",
+  "marks/a non-string mark id does not count",
   "pair/a number reads as absent",
   "pair/a number never pairs across pages",
   "pair/null reads as absent",

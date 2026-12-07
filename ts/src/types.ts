@@ -47,6 +47,8 @@ export interface Block {
   class?: string;
   v?: Record<string, string>;
   decor?: Decoration[];
+  /** Passages of the block's text (spec 3.1). Read them with `marks`. */
+  marks?: unknown;
 }
 
 /** A stand-off annotation over a range of blocks (spec 4). */
@@ -83,10 +85,10 @@ export interface Link {
 }
 
 /** Scope levels (spec 6.2). */
-export type Level = "page" | "markup" | "block" | "field" | "gesture";
+export type Level = "page" | "markup" | "block" | "field" | "mark" | "gesture";
 
 /** Core gestures (spec 6.4). */
-export type Gesture = "drop" | "drag";
+export type Gesture = "drop" | "drag" | "quote";
 
 /** A selector: every member must match (spec 6.2). */
 export type Selector = Record<string, unknown>;

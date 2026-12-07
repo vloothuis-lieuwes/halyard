@@ -52,8 +52,16 @@ private struct Builder {
             if blockAt[b.id] != nil { throw InvalidPage(.duplicateID, b.id) }
             blockAt[b.id] = i
         }
+        var markSeen: Set<ID> = []
+        for b in page.blocks {
+            for id in markIDs(b) where blockAt[id] != nil || !markSeen.insert(id).inserted {
+                throw InvalidPage(.duplicateID, id)
+            }
+        }
         for m in list {
-            if blockAt[m.id] != nil || markup[m.id] != nil { throw InvalidPage(.duplicateID, m.id) }
+            if blockAt[m.id] != nil || markup[m.id] != nil || markSeen.contains(m.id) {
+                throw InvalidPage(.duplicateID, m.id)
+            }
             markup[m.id] = m
         }
         for m in list {

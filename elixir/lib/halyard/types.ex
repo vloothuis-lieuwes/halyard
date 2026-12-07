@@ -17,7 +17,10 @@ defmodule Halyard.Block do
       props: {"props", :props, :omitempty},
       class: {"class", :string, :omitempty},
       v: {"v", {:map, :string}, :omitempty},
-      decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
+      decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty},
+      # Passages of the block's text (spec 3.1), kept as sent. Read them
+      # with `Halyard.Marks.marks/1`.
+      marks: {"marks", :any, :omitempty}
     ]
 
   @type t :: %__MODULE__{
@@ -28,7 +31,8 @@ defmodule Halyard.Block do
           props: map(),
           class: String.t(),
           v: %{optional(String.t()) => String.t()},
-          decor: [Halyard.Decoration.t()]
+          decor: [Halyard.Decoration.t()],
+          marks: term()
         }
 
   @doc "Returns the label, or the id when the label is empty."

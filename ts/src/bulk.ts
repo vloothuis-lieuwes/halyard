@@ -1,3 +1,4 @@
+import { isQuote, quoteProblem } from "./marks.js";
 import { Resolver } from "./resolver.js";
 import type { Action, Page, Problem, Submit } from "./types.js";
 
@@ -107,6 +108,8 @@ const unknown = (subject: string | undefined): CheckResult => ({
  * it breaks the shape rules, then with `unknown_action` when the action is
  * not bulk, when `target` is present iff it is not a bulk drop, or naming
  * the first subject the action does not apply to. Preconditions are not checked.
+ * A subject may be a mark (spec 3.1). A quote submit (spec 6.4) with values
+ * outside the bounds is refused as `invalid`.
  */
 export function check(page: Page, s: Submit): CheckResult {
   let r: Resolver;
@@ -134,11 +137,15 @@ export function check(page: Page, s: Submit): CheckResult {
   } else if (s.field) {
     candidates = r.fieldActions(subject, s.field);
   } else {
-    candidates = [...r.blockActions(subject), ...r.markupActions(subject)];
+    candidates = [...r.blockActions(subject), ...r.markupActions(subject), ...r.markActions(subject)];
     if (subject === "" || subject === page.subject) candidates.push(...r.pageActions());
   }
   const a = candidates.find((x) => x.id === s.action && x.kind === "submit");
   if (!a) return unknown(s.subject);
+  if (isQuote(a)) {
+    const path = quoteProblem(s.values);
+    if (path) return { problem: { code: "invalid", path, ...(s.subject ? { subject: s.subject } : {}), detail: "The quote is not valid." } };
+  }
   const bad = checkChange(r, a, s);
   return bad ? { problem: bad } : { action: a };
 }

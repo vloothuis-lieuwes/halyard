@@ -48,6 +48,9 @@ type Block struct {
 	Class string            `json:"class,omitempty"`
 	V     map[string]string `json:"v,omitempty"`
 	Decor []Decoration      `json:"decor,omitempty"`
+	// Marks are passages of the block's text (spec 3.1). Read them with
+	// the function Marks.
+	Marks MarkList `json:"marks,omitempty"`
 }
 
 // Name returns the label, or the id when the label is empty.
@@ -152,6 +155,8 @@ const (
 	LevelGesture = "gesture"
 	GestureDrop  = "drop"
 	GestureDrag  = "drag"
+	GestureQuote = "quote"
+	LevelMark    = "mark"
 )
 
 // Scope says where an action applies.

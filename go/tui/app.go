@@ -815,6 +815,7 @@ func (m *model) actionMenu(pv *pageView) {
 	items := m.grouped(pv, pv.actionsOf(r), r.id())
 	if r.block != nil {
 		items = append(items, m.fieldItems(pv, r.block)...)
+		items = append(items, m.markItems(pv, r.block)...)
 	}
 	name := ""
 	if r.block != nil {
@@ -827,6 +828,24 @@ func (m *model) actionMenu(pv *pageView) {
 		return
 	}
 	m.menu = &menu{title: name, items: items}
+}
+
+// markItems returns one item per mark of block b, by label in mark order
+// (spec 3.1). Each opens a menu of the mark's actions, or says it has none.
+func (m *model) markItems(pv *pageView, b *halyard.Block) []menuItem {
+	var items []menuItem
+	for _, mk := range halyard.Marks(b) {
+		items = append(items, menuItem{label: mk.Label, run: func(m *model) tea.Cmd {
+			acts := m.grouped(pv, pv.res.MarkActions(mk.ID), mk.ID)
+			if len(acts) == 0 {
+				m.setInfo(fmt.Sprintf(T("No actions on %s."), mk.Label))
+				return nil
+			}
+			// Opened after the current menu closes.
+			return func() tea.Msg { return openMenuMsg{&menu{title: mk.Label, items: acts}} }
+		}})
+	}
+	return items
 }
 
 func (m *model) pageMenu(pv *pageView) {

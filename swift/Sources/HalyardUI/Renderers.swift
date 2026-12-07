@@ -201,6 +201,26 @@ public struct BlockItem<P> {
     /// The actions on one field of the block.
     public func fieldActions(_ field: ID) -> [Action] { context.fieldActions(block.id, field) }
 
+    /// The marks the client keeps for this block, in order (spec 3.1).
+    /// Draw them over the text they cover, for example with `MarkedText`.
+    public var marks: [Mark] { Halyard.marks(block) }
+    /// The actions on a mark of this block (spec 6.2).
+    public func markActions(_ mark: ID) -> [Action] { context.markActions(mark) }
+    /// Runs an action on a mark of this block.
+    public func perform(_ action: Action, mark: ID) { context.perform(action, subject: mark) }
+
+    /// Sends a quote action of this block (spec 6.4) with values from
+    /// `quoteValues(_:before:after:)`, plus any the type defines, and
+    /// returns the outcome. nil: not a quote action of this block, values
+    /// outside the bounds, cancelled, or nothing was answered.
+    @discardableResult
+    public func quote(_ action: Action, values: [String: JSONValue]) async -> Outcome? {
+        guard isQuote(action), actions.contains(where: { $0.id == action.id }), quoteProblem(values) == nil else {
+            return nil
+        }
+        return await context.submit(action, subject: block.id, target: nil, field: nil, values: values)
+    }
+
     /// Runs an action of this block: opens it, asks for its target, or submits it.
     public func perform(_ action: Action, field: ID? = nil) {
         context.perform(action, subject: block.id, field: field)
@@ -328,6 +348,10 @@ public struct LensItem<P> {
     public func content(for block: Block) -> some View { BlockContent(block: block).environment(context) }
 
     public func blockActions(_ id: ID) -> [Action] { context.blockActions(id) }
+    /// The marks the client keeps for block id, in order (spec 3.1).
+    public func marks(of id: ID) -> [Mark] { context.marks(id) }
+    /// The actions on mark id (spec 6.2). Run one with `perform(_:subject:)`.
+    public func markActions(_ id: ID) -> [Action] { context.markActions(id) }
     public func markupActions(_ id: ID) -> [Action] { context.markupActions(id) }
     public func fieldActions(_ id: ID, _ field: String) -> [Action] { context.fieldActions(id, ID(field)) }
     /// The path a navigation action opens for subject, or nil when a placeholder has no value.

@@ -11,7 +11,7 @@ import (
 
 // TestCheckVectors runs the check cases of spec/vectors against Check.
 func TestCheckVectors(t *testing.T) {
-	for _, f := range []string{"check", "autosave"} {
+	for _, f := range []string{"check", "autosave", "marks"} {
 		t.Run(f, func(t *testing.T) { checkVectors(t, f) })
 	}
 }
