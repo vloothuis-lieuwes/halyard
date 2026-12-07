@@ -109,6 +109,23 @@ HalyardApp(server: url, renderers: renderers)
 - Inputs: `relation` opens a searchable list over `source?q=`, `file`
   picks a file or photo and uploads it, `longtext` with `format:
   markdown` has a preview.
+- Registered input controls (spec 6.5): `Renderers.input(_:format:_:)`
+  takes an app input type, or replaces the control of `text`, of
+  `longtext`, or of `longtext` with `format` `markdown` or `x-...`; it traps for other core
+  types. A `longtext` with a format that has no control of its own uses the
+  plain `longtext` control, except `markdown`, which keeps the core one;
+  read-only inputs keep the core display. The control gets an
+  `InputControl`: `value` (a binding; setting the shown text with no draft
+  does nothing, so set it only for the user's edits), `keep()`, `enter()`
+  (Enter for `text`, Command-Return for `longtext`), `focusChanged(_:)` and
+  `dropDraft()` for a view that is not a `TextField` (a wrapped
+  `UITextView` or `NSTextView` reports focus and Escape itself), `textField(_:)`
+  for one that is, `suggest` (`entries`, `query(_ before:)`, `choices(_:)`
+  after `InputSuggest.pause`, nil when its task is cancelled, at most 50),
+  `preview` (the core Preview toggle's state for a Markdown input) and
+  `openLink(_:)` (asks, then opens an http(s) URL or a server path; a
+  Markdown control must open links only through it and must load no remote
+  image).
 - A `relation` input's `create` entries (spec 6.5.2) show under its list
   on a screen of the stack. One closes the list and opens its path as a
   task; the `Navigator` keeps one pending create per screen, and a stored

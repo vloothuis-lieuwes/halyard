@@ -719,8 +719,18 @@ user can type, because a client without a control for the type uses
 `text`. Values, query pairs and keeping (6.5.4) are as for `text`, and so
 are the hints `minLength`, `maxLength` and `pattern` (6.5.3). A client
 draws an app type with a control only when the app registers one for that
-name. An app control never replaces the control of a core type, and an
+name. An app control never replaces the control of a core type with a
+value form of its own, such as `choice`, `relation` or `file`, and an
 `input` value that is neither a core type nor an app type reads as `text`.
+
+**Replacing a text control.** A client library MAY let an app replace the
+control of `text`, of `longtext`, or of `longtext` with one `format`, such
+as a rich Markdown editor for `format: "markdown"`. The value stays the
+input's text. The replacing control follows the same rules as the core
+one: keeping (6.5.4), Escape, Enter, focus, the display rules of the
+format and the suggestions of 6.5.2. It sets a draft only for the user's
+edits, never when it loads or reformats the text. A read-only input keeps
+the client's own display.
 
 **The form's inputs** are every input block in the form's subtree (4.3),
 including blocks under child markup, in block order. A **form action** is

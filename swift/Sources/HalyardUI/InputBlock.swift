@@ -49,15 +49,12 @@ struct InputBlock: View {
                 Text(verbatim: p).font(.caption).foregroundStyle(.red)
             }
         }
-        .onChange(of: focused) { _, now in
-            if now {
-                context.focusedInput = block.id
-            } else {
-                if context.focusedInput == block.id { context.focusedInput = nil }
-                // Leaving the input keeps it (spec 6.5.4).
-                if autosave { context.keep(block.id) }
-            }
-        }
+        .onChange(of: focused) { _, now in focusChanged(now, autosave: autosave) }
+    }
+
+    /// Tracks the input's focus; leaving it keeps it in an autosave form (spec 6.5.4).
+    private func focusChanged(_ now: Bool, autosave: Bool) {
+        context.inputFocus(block.id, now, autosave: autosave)
     }
 
     /// The problems shown at this input: of its last autosave change, or of
@@ -131,14 +128,20 @@ struct InputBlock: View {
 
     @ViewBuilder
     private func field(_ form: ID?, autosave: Bool) -> some View {
-        if let custom = context.renderers.inputs[input.props.input] {
-            custom(InputControl(
-                label: input.label, required: input.required, props: input.props, value: text,
-                keep: { context.keep(block.id) },
-                apply: { AnyView($0.onSubmit { if let form { context.enter(block.id, form: form) } }
-                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))) }))
+        if let custom = context.renderers.inputFor(input.props) {
+            custom(control(form, autosave: autosave))
         } else {
             builtIn(form, autosave: autosave)
+        }
+    }
+
+    /// What a registered control gets (spec 6.5).
+    private func control(_ form: ID?, autosave: Bool) -> InputControl {
+        let id = block.id
+        let context = context
+        return makeInputControl(context, block: block, input: input, form: form, autosave: autosave) {
+            AnyView($0.onSubmit { if let form { context.enter(id, form: form) } }
+                .modifier(Typing(id: id, autosave: autosave, focused: $focused)))
         }
     }
 
@@ -286,9 +289,44 @@ struct InputBlock: View {
     }
 }
 
-/// What a control for an app input type gets (spec 6.5). The value is the
-/// input's text: set it as the user types or picks. Server text, such as
-/// the label and the value, must be shown verbatim.
+/// The control a registered view gets for input block of context (spec
+/// 6.5). apply makes a view the control's text field.
+@MainActor
+func makeInputControl(_ context: PageContext, block: Block, input: FormInput, form: ID?, autosave: Bool,
+    apply: @escaping (AnyView) -> AnyView) -> InputControl
+{
+    let id = block.id
+    let page = input.initial.stringValue ?? ""
+    let markdown = input.type == "longtext" && input.props.format == "markdown"
+    let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
+    return InputControl(
+        label: input.label, required: input.required, props: input.props,
+        value: Binding(get: { (context.typed[id] ?? input.initial).stringValue ?? "" }, set: { v in
+            // Loading or reformatting the shown text is not an edit.
+            if context.typed[id] == nil, v == page { return }
+            context.setTyped(id, .string(v))
+        }),
+        keep: { context.keep(id) },
+        enter: { if let form { context.enter(id, form: form) } },
+        focusChanged: { context.inputFocus(id, $0, autosave: autosave) },
+        dropDraft: { context.dropDraft(id) },
+        suggest: entries.isEmpty ? nil : InputSuggest(entries: entries) { try await context.suggestions($0, query: $1) },
+        preview: markdown ? Binding(get: { context.preview.contains(id) },
+            set: { if $0 { context.preview.insert(id) } else { context.preview.remove(id) } }) : nil,
+        openLink: { context.openExternal($0) },
+        apply: apply)
+}
+
+/// What a registered input control gets (spec 6.5): a control for an app
+/// input type, or one that replaces the core control of `text` or
+/// `longtext` with a format (see `Renderers.input(_:format:_:)`). Server
+/// text, such as the label and the value, must be shown verbatim.
+///
+/// A control built on `TextField` passes it through `textField(_:)`, which
+/// does focus, Enter and Escape. Any other control, such as a wrapped
+/// `UITextView` or `NSTextView`, reports focus with `focusChanged`, calls
+/// `enter` and `dropDraft` from its own key handling, and writes its last
+/// edit to `value` before it reports losing focus.
 @MainActor
 public struct InputControl {
     /// The input block's label.
@@ -296,16 +334,81 @@ public struct InputControl {
     public let required: Bool
     /// The decoded props of the input block.
     public let props: Baseline.InputV1
-    /// What the user typed, else the initial value.
+    /// The draft, else the server value. It changes when the draft is dropped
+    /// (Escape), cleared after a save, or the page changes: replace the
+    /// editor's content only when it differs from the text you last set, so
+    /// the caret and undo history survive. Set it only for changes the user
+    /// made, never when the editor loads or reformats the text; setting the
+    /// shown text with no draft does nothing.
     public let value: Binding<String>
     /// Keeps the input in an autosave form, as a pick does (spec 6.5.4).
     /// Call it after a pick sets `value`.
     public let keep: () -> Void
+    /// What Enter does in a one-line input (spec 6.5.4): keeps the input in
+    /// an autosave form, else sends the form's main action when it has
+    /// exactly one. Call it on Enter
+    /// for `text`, and on Command-Return for `longtext`.
+    public let enter: () -> Void
+    /// Reports the control gaining (true) or losing (false) focus. Losing it
+    /// keeps the input in an autosave form (spec 6.5.4). Do not report
+    /// losing it while focus is in the control's own list or popover.
+    public let focusChanged: (Bool) -> Void
+    /// Drops the draft in an autosave form, as Escape does (spec 6.5.4).
+    /// True when there was one. Call it on Escape unless Escape closed the
+    /// control's own list.
+    public let dropDraft: () -> Bool
+    /// The suggestions of a Markdown input (spec 6.5.2), or nil when it has none.
+    public let suggest: InputSuggest?
+    /// The state of the core Preview toggle of a Markdown input, or nil for
+    /// other inputs. A control that shows a preview draws `MarkdownView` while
+    /// it is on; a rich editor may leave it out.
+    public let preview: Binding<Bool>?
+    /// Opens a link from the text: an http(s) URL or a path on the server,
+    /// after asking the user; anything else is ignored (spec 6.5.2). A
+    /// control that shows Markdown must open links only through it, and must
+    /// not load remote images or show raw HTML.
+    public let openLink: (String) -> Void
     let apply: (AnyView) -> AnyView
 
     /// Makes view the control's text field: Enter runs or keeps the form,
     /// leaving keeps it and Escape drops the draft, as for a text input.
     public func textField<V: View>(_ view: V) -> some View { apply(AnyView(view)) }
+}
+
+/// The suggestions of a Markdown input (spec 6.5.2), for a control that
+/// replaces the core one. The control draws the list and inserts the pick.
+@MainActor
+public struct InputSuggest {
+    /// The usable entries, in order (spec 6.5.2).
+    public let entries: [SuggestEntry]
+    let fetch: (String, String) async throws -> [SuggestChoice]
+
+    /// The pause in typing before a non-empty query is fetched.
+    public static let pause = Duration.milliseconds(250)
+
+    init(entries: [SuggestEntry], fetch: @escaping (String, String) async throws -> [SuggestChoice]) {
+        self.entries = entries
+        self.fetch = fetch
+    }
+
+    /// The query at the caret: before is the text from the start of the
+    /// caret's text block (a paragraph, or the whole text in a plain editor)
+    /// up to the caret. `start` counts Unicode scalars in before: replace
+    /// from there to the caret with the pick's `insert`, parsed as inline
+    /// Markdown.
+    public func query(_ before: String) -> SuggestQuery? {
+        suggestQuery(entries, text: before, caret: before.unicodeScalars.count)
+    }
+
+    /// The choices for q, after the pause for a non-empty query: at most 50,
+    /// empty when the fetch failed, nil when the task was cancelled. Call it
+    /// from a task that a newer query cancels, such as `.task(id: query)`.
+    public func choices(_ q: SuggestQuery) async -> [SuggestChoice]? {
+        if !q.query.isEmpty { try? await Task.sleep(for: Self.pause) }
+        guard !Task.isCancelled, let e = entries.first(where: { $0.trigger == q.trigger }) else { return Task.isCancelled ? nil : [] }
+        let got = (try? await fetch(e.source, q.query)) ?? []
+        return Task.isCancelled ? nil : Array(got.prefix(50))
+    }
 }
 
 /// A text control of an input: it tracks focus, and in an autosave form

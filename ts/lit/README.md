@@ -60,8 +60,19 @@ import { colorInput, Renderers } from "@sourcehaven/halyard-lit";
 const r = new Renderers().input("acme.color", colorInput);
 ```
 
-`input` throws for a name that is not an app type, so core types keep their
-own controls.
+A library may also replace the core control of `text`, of `longtext`, or
+of `longtext` with one format (core 6.5), such as a Markdown editor:
+
+```ts
+r.input("longtext", markdownEditor, { format: "markdown" });
+```
+
+`input` throws for any other core type (`choice`, `relation`, `file` and
+the rest), and for a format other than `markdown` or `x-...`. A `longtext`
+with a format that has no control of its own uses the plain `longtext`
+control, except `markdown`, which keeps the core one. Read-only inputs keep
+the core display. See "Registered input controls" below for what a control
+must do.
 
 `colorInput` keeps text authoritative and opens a separate color dialog. The
 native picker previews a color: **Use color** applies its current value to the
@@ -72,13 +83,27 @@ Surrounding whitespace is ignored when synchronizing a valid HEX value to the
 picker, but is left intact in the text and submitted value. Blank and invalid
 guidance is associated with the text input as its accessible description.
 Register only types whose server accepts color text. Other custom renderers can use
-`Renderers.input`: they get an `InputControl` (`id`, `label`, the decoded
-input block `props`, the `value` to show and `keep`), must render the
-authoritative text input with the provided id, preserve its required state,
-and let its `input` events bubble: the client reads what the user typed from
-them. After a pick, a control calls `keep()` so an autosave form sends it;
-Enter and leaving keep it as for text. A control shows server text only
-through Lit text bindings.
+`Renderers.input`.
+
+**Registered input controls.** A control gets an `InputControl`:
+
+| Member | Use |
+|---|---|
+| `id`, `labelId` | Put `id` on the focusable element. A control that is not an `<input>` or `<textarea>` sets `aria-labelledby` to `labelId`. |
+| `part` | Set `data-hy-input-part` to it on a part drawn outside the control, such as a list attached to the body, so moving focus into it is not leaving the input. Return focus to the editor when it closes. |
+| `label`, `props` | The block's label and decoded props. Show server text only through Lit text bindings. |
+| `value` | The draft, else the server value. Replace the editor's content only when it differs from the text you last passed to `set`. |
+| `set(text)` | Records the draft. Call it only for the user's edits; a call with the shown text and no draft does nothing. A one-line `<input>` inside may instead let its `input` events bubble. |
+| `keep()` | Keeps the input of an autosave form, as a pick (core 6.5.4). |
+| `enter()` | Keeps in an autosave form, else runs the form's main action when it has exactly one. Call it on Enter for `text`, on Cmd or Ctrl Enter for `longtext`, and prevent the key's default. |
+| `suggest` | For a Markdown input with `suggest`: `entries`, `query(before)` (text from the start of the caret's text block to the caret; `start` counts code points in it) and `choices(q, signal?)` (waits the core pause, newest call only, cleaned, at most 50; `null` when replaced). Insert `insert` as inline Markdown. |
+
+Leaving the input (focus moving out of the control) keeps it in an
+autosave form. In an autosave form, Escape drops the draft unless the control prevented the key,
+for example because it closed its own list. A control that shows Markdown
+follows core 6.5.2: no raw HTML, no remote images, links only with `http`,
+`https`, `mailto` or a server path. The web core control has no Markdown
+preview, so there is none to share.
 
 Region types (spec 10.2) come from vocabularies. Register each one the
 client draws with its placement and navigation rule, as the vocabulary

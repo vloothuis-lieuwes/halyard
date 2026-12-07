@@ -482,6 +482,16 @@ public final class PageContext {
         if main.count == 1 { perform(main[0], subject: form) }
     }
 
+    /// Tracks the focus of input id; leaving it keeps it in an autosave form (spec 6.5.4).
+    func inputFocus(_ id: ID, _ now: Bool, autosave: Bool) {
+        if now {
+            focusedInput = id
+        } else {
+            if focusedInput == id { focusedInput = nil }
+            if autosave { keep(id) }
+        }
+    }
+
     /// Enter in a one-line input block id: keeps it in an autosave form,
     /// else runs the form's Enter action (spec 6.5, 6.5.4).
     func enter(_ id: ID, form: ID) {
