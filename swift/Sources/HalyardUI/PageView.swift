@@ -276,22 +276,22 @@ struct ListLayout: View {
                 if !session.warnings.isEmpty || !(page.warnings ?? []).isEmpty {
                     Notices(problems: session.warnings + (page.warnings ?? []), refused: false)
                 }
-                let loose = root.children.filter { $0.block != nil }
-                if !loose.isEmpty || root.children.isEmpty {
-                    Section {
-                        ForEach(loose, id: \.block!.id) { BlockRow(block: $0.block!) }
-                    }
-                }
-                ForEach(root.children.compactMap(\.markup), id: \.id) { m in
-                    if let node = root.children.first(where: { $0.markup?.id == m.id }), m.isLayout {
+                if root.children.isEmpty { Section {} }
+                // Root children in tree order (core 4.6): a run of blocks is one section.
+                ForEach(rootParts(root.children)) { part in
+                    if let m = part.markup, m.isLayout {
                         // Layout markup (core 4): no header, no group.
-                        Section { Nodes(nodes: node.children, depth: 0) }
-                    } else if let node = root.children.first(where: { $0.markup?.id == m.id }) {
+                        Section { Nodes(nodes: [part.nodes[0]], depth: 0) }
+                    } else if let m = part.markup {
                         Section {
-                            Nodes(nodes: node.children, depth: 0)
+                            Nodes(nodes: part.nodes[0].children, depth: 0, level: 1, placedBy: m)
                             FormActions(form: m.id)
                         } header: {
                             MarkupHeader(markup: m).id(m.id)
+                        }
+                    } else {
+                        Section {
+                            ForEach(part.nodes, id: \.block!.id) { BlockRow(block: $0.block!) }
                         }
                     }
                 }
@@ -337,30 +337,140 @@ public struct SelectableList<Content: View>: View {
     }
 }
 
-/// The children of a markup entry. Nested markup shows as an indented header row.
+/// A part of the root: one markup node, or a run of blocks.
+struct RootPart: Identifiable {
+    let id: String
+    let markup: Markup?
+    let nodes: [TreeNode]
+}
+
+/// The root's children as parts in tree order: each markup alone, and each
+/// run of blocks between them together.
+func rootParts(_ list: [TreeNode]) -> [RootPart] {
+    var out: [RootPart] = []
+    var run: [TreeNode] = []
+    func flush() {
+        guard let first = run.first?.block else { return }
+        out.append(RootPart(id: "b:" + first.id.string, markup: nil, nodes: run))
+        run = []
+    }
+    for n in list {
+        if n.block != nil {
+            run.append(n)
+        } else if let m = n.markup {
+            flush()
+            out.append(RootPart(id: "m:" + m.id.string, markup: m, nodes: [n]))
+        }
+    }
+    flush()
+    return out
+}
+
+/// Markup nested deeper than this is drawn flat, as on the web.
+let maxDepth = 64
+
+/// Every block below list, in tree order, without markup.
+func flatBlocks(_ list: [TreeNode]) -> [Block] {
+    var out: [Block] = []
+    var stack = Array(list.reversed())
+    while let n = stack.popLast() {
+        if let b = n.block { out.append(b) } else { stack.append(contentsOf: n.children.reversed()) }
+    }
+    return out
+}
+
+/// The children of a markup entry. Nested markup shows as an indented
+/// header row. When placedBy has a placement, the children are one row,
+/// placed by it (core 4.6).
 struct Nodes: View {
     let nodes: [TreeNode]
     let depth: Int
+    /// How many markup levels are above nodes.
+    var level = 0
+    /// The markup whose children nodes are.
+    var placedBy: Markup? = nil
 
     @Environment(PageContext.self) private var context
 
     var body: some View {
         let keys = context.keys
-        ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
-            if let b = n.block {
-                BlockRow(block: b).padding(.leading, CGFloat(depth) * 16)
-            } else if let m = n.markup, m.isLayout {
-                Nodes(nodes: n.children, depth: depth)
-            } else if let m = n.markup {
-                MarkupHeader(markup: m).padding(.leading, CGFloat(depth) * 16).id(m.id)
-                Nodes(nodes: n.children, depth: depth + 1)
-                FormActions(form: m.id).padding(.leading, CGFloat(depth + 1) * 16)
+        if level >= maxDepth {
+            ForEach(flatBlocks(nodes)) { b in BlockRow(block: b).padding(.leading, CGFloat(depth) * 16) }
+        } else if let m = placedBy, let layout = placement(m) {
+            PlacedRow(markup: m, nodes: nodes, layout: layout, level: level)
+                .padding(.leading, CGFloat(depth) * 16)
+        } else {
+            ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
+                if let b = n.block {
+                    BlockRow(block: b).padding(.leading, CGFloat(depth) * 16)
+                } else if let m = n.markup, m.isLayout {
+                    Nodes(nodes: n.children, depth: depth, level: level + 1, placedBy: m)
+                } else if let m = n.markup {
+                    MarkupHeader(markup: m).padding(.leading, CGFloat(depth) * 16).id(m.id)
+                    Nodes(nodes: n.children, depth: depth + 1, level: level + 1, placedBy: m)
+                    FormActions(form: m.id).padding(.leading, CGFloat(depth + 1) * 16)
+                }
+            }
+        }
+    }
+
+    /// The layout that places m's children, or nil to draw them as rows: no
+    /// placement, props that do not decode, or a page that is selecting,
+    /// because a list selects whole rows (spec 6.8).
+    private func placement(_ m: Markup) -> AnyLayout? {
+        guard !context.selecting, !nodes.isEmpty, let place = context.renderers.placements[m.kind] else { return nil }
+        return place(m, nodes, context)
+    }
+}
+
+/// The children of placed markup as one list row: each child is a cell, in
+/// block order, inside the markup's decorations.
+struct PlacedRow: View {
+    let markup: Markup
+    let nodes: [TreeNode]
+    let layout: AnyLayout
+    let level: Int
+
+    @Environment(PageContext.self) private var context
+
+    var body: some View {
+        let keys = context.keys
+        layout {
+            ForEach(nodes.map { (keys.identity($0), $0) }, id: \.0) { _, n in
+                PlacedCell(node: n, level: level)
+            }
+        }
+        // In a list row every default-style button fires on a tap; borderless ones fire alone.
+        .buttonStyle(.borderless)
+        .modifier(Decorated(markup: markup))
+    }
+}
+
+/// One cell of placed markup: a block as its row, labelled markup as its
+/// section, unlabelled markup as its own children.
+struct PlacedCell: View {
+    let node: TreeNode
+    let level: Int
+
+    @Environment(PageContext.self) private var context
+
+    var body: some View {
+        if let b = node.block {
+            BlockRow(block: b)
+                // A list row background does nothing inside a cell.
+                .background(context.highlighted == b.id ? Color.accentColor.opacity(0.15) : nil)
+        } else if let m = node.markup, m.isLayout {
+            VStack(alignment: .leading) { Nodes(nodes: node.children, depth: 0, level: level + 1, placedBy: m) }
+        } else if let m = node.markup {
+            VStack(alignment: .leading) {
+                MarkupHeader(markup: m).id(m.id)
+                Nodes(nodes: node.children, depth: 0, level: level + 1, placedBy: m)
+                FormActions(form: m.id)
             }
         }
     }
 }
 
-/// The header of a markup entry: the registered view, or its label, with its actions.
 struct MarkupHeader: View {
     let markup: Markup
     @Environment(PageContext.self) private var context
