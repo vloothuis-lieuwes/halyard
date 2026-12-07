@@ -176,6 +176,16 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         return .of(try resolver().searchResults())
     case "relation_path":
         return relationPath(c.input["source"]?.stringValue, query: c.text("text")).map { .string($0) } ?? .null
+    case "create_entries":
+        let create: [CreateEntryInput] = try c.get("create")
+        return .of(createEntries(create.map { ($0.label, $0.to) }, query: c.text("text")))
+    case "suggest_entries":
+        return .of(suggestEntries(try c.get("suggest")))
+    case "suggest_query":
+        let caret: Int = try c.get("caret")
+        return suggestQuery(suggestEntries(try c.get("suggest")), text: c.text("text"), caret: caret).map { .of($0) } ?? .null
+    case "suggest_choices":
+        return .of(suggestChoices(try page()))
     case "check":
         switch check(try page(), try c.get("submit")) {
         case .action(let a): return .object(["action": .string(a.id.string)])
@@ -297,4 +307,9 @@ func vector(_ c: VectorCase) throws {
     outcome.frame = frame
     let got = refreshSubjectPreconditions(s, [OwnAnswer(submit: earlier, touches: ["status"], outcome: outcome)])
     #expect(got == ["A": ["status": "2"], "B": ["status": "1"]])
+}
+
+private struct CreateEntryInput: Decodable {
+    var label: String
+    var to: String
 }

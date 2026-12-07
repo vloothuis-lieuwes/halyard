@@ -1,0 +1,15 @@
+{
+  "doc": "A list of text to insert in a Markdown input after a trigger character.",
+  "members": {
+    "source": {
+      "type": "string",
+      "role": "core",
+      "doc": "The path of the page that lists the choices; each block's props hold insert."
+    },
+    "trigger": {
+      "type": "string",
+      "role": "core",
+      "doc": "One ASCII punctuation character, such as @."
+    }
+  }
+}

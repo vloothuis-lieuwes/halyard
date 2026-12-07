@@ -36,4 +36,87 @@ defmodule Halyard.Upload do
         if byte_size(out) <= max, do: out
     end
   end
+
+  @doc """
+  Returns the create controls of a relation input for the search text
+  (spec 6.5.2) as `%{"label" => ..., "path" => ...}` maps: each entry's
+  `to` with the text as `q`, built as for `source`. Entries with an empty
+  label or a path a client may not follow are left out.
+  """
+  @spec create_entries([map()], String.t()) :: [map()]
+  def create_entries(create, text) do
+    for %{"label" => label, "to" => to} <- create,
+        is_binary(label) and label != "" and is_binary(to),
+        path = relation_path(to, text),
+        path != nil,
+        do: %{"label" => label, "path" => path}
+  end
+
+  @doc """
+  Returns the entries of a Markdown input's `suggest` a client uses (spec
+  6.5.2): an ASCII punctuation trigger, once, and a usable source.
+  """
+  @spec suggest_entries([map()]) :: [map()]
+  def suggest_entries(suggest) do
+    suggest
+    |> Enum.reduce([], fn
+      %{"trigger" => <<c>> = t, "source" => source}, acc when is_binary(source) ->
+        if trigger?(c) and not Enum.any?(acc, &(&1["trigger"] == t)) and
+             relation_path(source, "") != nil,
+           do: [%{"trigger" => t, "source" => source} | acc],
+           else: acc
+
+      _, acc ->
+        acc
+    end)
+    |> Enum.reverse()
+  end
+
+  defp trigger?(c), do: c in ?!..?/ or c in ?:..?@ or c in ?[..?` or c in ?{..?~
+
+  @max_query 64
+  @max_insert 1024
+
+  @doc """
+  Returns the query before the caret, which counts code points, in text
+  (spec 6.5.2): `%{"trigger", "query", "start"}`, or nil. `entries` are the
+  ones `suggest_entries/1` keeps.
+  """
+  @spec suggest_query([map()], String.t(), integer()) :: map() | nil
+  def suggest_query(entries, text, caret) do
+    cps = String.to_charlist(text)
+
+    if caret < 1 or caret > length(cps) do
+      nil
+    else
+      before = cps |> Enum.take(caret) |> Enum.reverse()
+      word = Enum.take_while(before, &(&1 not in [?\s, ?\t, ?\n, ?\r]))
+      n = length(word)
+
+      with true <- n > 0 and n <= @max_query + 1,
+           [t | rest] = Enum.reverse(word),
+           %{} = e <- Enum.find(entries, &(&1["trigger"] == <<t::utf8>>)) do
+        %{"trigger" => e["trigger"], "query" => List.to_string(rest), "start" => caret - n}
+      else
+        _ -> nil
+      end
+    end
+  end
+
+  @doc """
+  Returns the choices of a suggestion page (spec 6.5.2) as `%{"value",
+  "label", "insert"}` maps: blocks whose props hold a string `insert`,
+  without control characters, of 1 to 1024 code points.
+  """
+  @spec suggest_choices(Halyard.Page.t()) :: [map()]
+  def suggest_choices(%Halyard.Page{blocks: blocks}) do
+    for b <- blocks,
+        raw = (b.props || %{})["insert"],
+        is_binary(raw),
+        cps = raw |> String.to_charlist() |> Enum.reject(&control?/1),
+        cps != [] and length(cps) <= @max_insert,
+        do: %{"value" => b.id, "label" => Halyard.Block.name(b), "insert" => List.to_string(cps)}
+  end
+
+  defp control?(c), do: c <= 0x1F or c in 0x7F..0x9F
 end

@@ -46,10 +46,20 @@
       "default": "",
       "doc": "For relation: the path of the page that lists the choices."
     },
+    "create": {
+      "type": "list<create>",
+      "default": [],
+      "doc": "For relation: pages that create a new item, one control each."
+    },
     "format": {
       "type": "string",
       "default": "",
       "doc": "For longtext: the kind of text, such as markdown."
+    },
+    "suggest": {
+      "type": "list<suggest>",
+      "default": [],
+      "doc": "For longtext with format markdown: lists of text to insert after a trigger."
     },
     "pattern": {
       "type": "string",

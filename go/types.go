@@ -32,6 +32,13 @@ type Page struct {
 	Regions []Region `json:"regions,omitzero"`
 }
 
+// Choice is one value with its label, as an input's choices and an
+// outcome's choice hold it (spec 6.5, 6.5.2).
+type Choice struct {
+	Value string `json:"value"`
+	Label string `json:"label,omitempty"`
+}
+
 // Props holds the data of a type, as its manifest declares. The core reads
 // no key inside it.
 type Props map[string]any
@@ -261,9 +268,12 @@ type Outcome struct {
 	Frame    *Frame    `json:"frame,omitempty"`
 	To       string    `json:"to,omitempty"`
 	Focus    string    `json:"focus,omitempty"`
-	Intent   string    `json:"intent,omitempty"`
-	Dismiss  bool      `json:"dismiss,omitempty"`
-	Until    string    `json:"until,omitempty"`
+	// Choice is the item a create page made, for the relation input that
+	// opened it (spec 6.5.2).
+	Choice  *Choice `json:"choice,omitempty"`
+	Intent  string  `json:"intent,omitempty"`
+	Dismiss bool    `json:"dismiss,omitempty"`
+	Until   string  `json:"until,omitempty"`
 	// Notice says what a stored write did, in one line of plain text, for
 	// announcement and logs (spec 7.2). Refused outcomes have none.
 	Notice string `json:"notice,omitempty"`

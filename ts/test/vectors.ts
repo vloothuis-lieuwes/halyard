@@ -77,6 +77,9 @@ export interface VectorCase {
   shell?: Shell;
   source?: string;
   text?: string;
+  create?: { label: string; to: string }[];
+  suggest?: { trigger: string; source: string }[];
+  caret?: number;
   strict?: boolean;
   regions?: Region[];
   stacks?: RegionStacks;

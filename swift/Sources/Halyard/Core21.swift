@@ -103,6 +103,101 @@ public func relationChoices(_ page: Page) -> [Choice] {
     page.blocks.map { Choice(value: $0.id.string, label: $0.name) }
 }
 
+/// A create control of a relation input: its label and the path it opens (spec 6.5.2).
+public struct CreateEntry: Codable, Equatable, Sendable {
+    public var label: String
+    public var path: String
+}
+
+/// The create controls of a relation input for the search text (spec
+/// 6.5.2): each entry's `to` with the text as `q`, built as for `source`.
+/// Entries with an empty label or a path the client may not follow are left
+/// out.
+public func createEntries(_ create: [(label: String, to: String)], query text: String) -> [CreateEntry] {
+    create.compactMap { c in
+        guard !c.label.isEmpty, let path = relationPath(c.to, query: text) else { return nil }
+        return CreateEntry(label: c.label, path: path)
+    }
+}
+
+/// A suggestion entry of a Markdown input (spec 6.5.2).
+public struct SuggestEntry: Codable, Equatable, Sendable {
+    public var trigger: String
+    public var source: String
+
+    public init(trigger: String, source: String) {
+        self.trigger = trigger
+        self.source = source
+    }
+}
+
+/// The entries of a Markdown input's `suggest` a client uses (spec 6.5.2):
+/// an ASCII punctuation trigger, once, and a usable source.
+public func suggestEntries(_ suggest: [SuggestEntry]) -> [SuggestEntry] {
+    var out: [SuggestEntry] = []
+    for e in suggest {
+        let u = Array(e.trigger.unicodeScalars)
+        guard u.count == 1, let c = u.first, c.isASCII else { continue }
+        let v = c.value
+        guard (0x21...0x2F).contains(v) || (0x3A...0x40).contains(v) || (0x5B...0x60).contains(v) || (0x7B...0x7E).contains(v)
+        else { continue }
+        guard !out.contains(where: { $0.trigger == e.trigger }), relationPath(e.source, query: "") != nil else { continue }
+        out.append(e)
+    }
+    return out
+}
+
+/// The longest query after a trigger, in code points (spec 6.5.2).
+public let maxSuggestQuery = 64
+
+/// The longest `insert` of a suggestion, in code points (spec 6.5.2).
+public let maxSuggestInsert = 1024
+
+/// The query before the caret: its entry's trigger, the query, and the code
+/// point index of the trigger (spec 6.5.2).
+public struct SuggestQuery: Codable, Equatable, Sendable {
+    public var trigger: String
+    public var query: String
+    public var start: Int
+}
+
+/// The query before the caret, which counts code points (Unicode scalars),
+/// in text (spec 6.5.2). entries are the ones `suggestEntries` keeps.
+public func suggestQuery(_ entries: [SuggestEntry], text: String, caret: Int) -> SuggestQuery? {
+    let cps = Array(text.unicodeScalars)
+    guard caret >= 1, caret <= cps.count else { return nil }
+    func space(_ c: Unicode.Scalar) -> Bool { c == " " || c == "\t" || c == "\n" || c == "\r" }
+    // The word before the caret starts at i; the trigger is its first character.
+    var i = caret
+    while i > 0, !space(cps[i - 1]) {
+        i -= 1
+        if caret - i > maxSuggestQuery + 1 { return nil }
+    }
+    guard i < caret, let e = entries.first(where: { $0.trigger == String(cps[i]) }) else { return nil }
+    var q = String.UnicodeScalarView()
+    q.append(contentsOf: cps[(i + 1)..<caret])
+    return SuggestQuery(trigger: e.trigger, query: String(q), start: i)
+}
+
+/// A suggestion: the block id, its label, and the text a pick inserts (spec 6.5.2).
+public struct SuggestChoice: Codable, Equatable, Sendable {
+    public var value: String
+    public var label: String
+    public var insert: String
+}
+
+/// The choices of a suggestion page (spec 6.5.2): blocks whose props hold a
+/// string `insert`, without control characters, of 1 to 1024 code points.
+public func suggestChoices(_ page: Page) -> [SuggestChoice] {
+    page.blocks.compactMap { b in
+        guard case .string(let raw)? = b.props?["insert"] else { return nil }
+        var ins = String.UnicodeScalarView()
+        ins.append(contentsOf: raw.unicodeScalars.filter { !($0.value <= 0x1F || (0x7F...0x9F).contains($0.value)) })
+        guard !ins.isEmpty, ins.count <= maxSuggestInsert else { return nil }
+        return SuggestChoice(value: b.id.string, label: b.name, insert: String(ins))
+    }
+}
+
 /// The header an upload carries, with the value `1` (spec 11.1).
 public let uploadHeader = "Halyard-Upload"
 

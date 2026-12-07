@@ -23,6 +23,21 @@ export const manifest: Manifest = {
         }
       }
     },
+    "create": {
+      "doc": "A page that creates a new item for a relation input.",
+      "members": {
+        "label": {
+          "type": "string",
+          "role": "core",
+          "doc": "The text of the control."
+        },
+        "to": {
+          "type": "string",
+          "role": "core",
+          "doc": "The path of the create page, without q."
+        }
+      }
+    },
     "field": {
       "doc": "One labelled value of an entry.",
       "members": {
@@ -64,6 +79,21 @@ export const manifest: Manifest = {
           "doc": "The value for display."
         }
       }
+    },
+    "suggest": {
+      "doc": "A list of text to insert in a Markdown input after a trigger character.",
+      "members": {
+        "source": {
+          "type": "string",
+          "role": "core",
+          "doc": "The path of the page that lists the choices; each block's props hold insert."
+        },
+        "trigger": {
+          "type": "string",
+          "role": "core",
+          "doc": "One ASCII punctuation character, such as @."
+        }
+      }
     }
   },
   "blocks": {
@@ -89,6 +119,11 @@ export const manifest: Manifest = {
           "type": "list<choice>",
           "default": [],
           "doc": "For choice and multichoice: the options."
+        },
+        "create": {
+          "type": "list<create>",
+          "default": [],
+          "doc": "For relation: pages that create a new item, one control each."
         },
         "format": {
           "type": "string",
@@ -155,6 +190,11 @@ export const manifest: Manifest = {
           "default": "",
           "doc": "For number: the step, in number form, greater than 0. Empty: none."
         },
+        "suggest": {
+          "type": "list<suggest>",
+          "default": [],
+          "doc": "For longtext with format markdown: lists of text to insert after a trigger."
+        },
         "value": {
           "type": "string",
           "default": "",
@@ -194,6 +234,14 @@ export interface Choice {
   value: string;
 }
 
+/** Struct create. A page that creates a new item for a relation input. */
+export interface Create {
+  /** The text of the control. */
+  label: string;
+  /** The path of the create page, without q. */
+  to: string;
+}
+
 /** Struct field. One labelled value of an entry. */
 export interface Field {
   /** For kind money: the currency code, three letters A to Z, such as EUR. */
@@ -208,6 +256,14 @@ export interface Field {
   raw: string;
   /** The value for display. */
   value: string;
+}
+
+/** Struct suggest. A list of text to insert in a Markdown input after a trigger character. */
+export interface Suggest {
+  /** The path of the page that lists the choices; each block's props hold insert. */
+  source: string;
+  /** One ASCII punctuation character, such as @. */
+  trigger: string;
 }
 
 /** The props of block entry@1. A plain item: its label, optional text and fields. */
@@ -232,6 +288,8 @@ export function encodeEntryV1(v: EntryV1): Record<string, unknown> {
 export interface InputV1 {
   /** For choice and multichoice: the options. */
   choices: Choice[];
+  /** For relation: pages that create a new item, one control each. */
+  create: Create[];
   /** For longtext: the kind of text, such as markdown. */
   format: string;
   /** One line of help shown with the input. */
@@ -258,6 +316,8 @@ export interface InputV1 {
   source: string;
   /** For number: the step, in number form, greater than 0. Empty: none. */
   step: string;
+  /** For longtext with format markdown: lists of text to insert after a trigger. */
+  suggest: Suggest[];
   /** The initial value. For boolean, "true" is checked. Not used by multichoice. */
   value: string;
   /** For multichoice: the initial values. */

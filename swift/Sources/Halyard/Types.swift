@@ -199,6 +199,17 @@ public struct PrefetchLevel: RawRepresentable, Codable, Hashable, Sendable {
 public struct Choice: Codable, Equatable, Sendable {
     public var value: String
     public var label: String
+
+    public init(value: String, label: String) {
+        self.value = value
+        self.label = label
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        value = try c.decode(String.self, forKey: .value)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+    }
 }
 
 /// A shared set of capabilities (spec 6.3). The spec calls it a class.
@@ -269,6 +280,8 @@ public struct Outcome: Codable, Equatable, Sendable {
     public var until: String?
     /// A block or markup id to select after applying `frame`.
     public var focus: ID?
+    /// The item a create page made, for the relation input that opened it (spec 6.5.2).
+    public var choice: Choice?
 
     public init(outcome: String, refused: [Problem]? = nil, frame: Frame? = nil) {
         self.outcome = outcome

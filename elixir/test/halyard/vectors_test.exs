@@ -384,6 +384,21 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "relation_path"} = c),
     do: Halyard.Upload.relation_path(c["source"], c["text"])
 
+  defp run(%{"op" => "create_entries"} = c),
+    do: Halyard.Upload.create_entries(c["create"], c["text"])
+
+  defp run(%{"op" => "suggest_entries"} = c), do: Halyard.Upload.suggest_entries(c["suggest"])
+
+  defp run(%{"op" => "suggest_query"} = c),
+    do:
+      Halyard.Upload.suggest_query(
+        Halyard.Upload.suggest_entries(c["suggest"]),
+        c["text"],
+        c["caret"]
+      )
+
+  defp run(%{"op" => "suggest_choices"} = c), do: Halyard.Upload.suggest_choices(page(c))
+
   defp run(%{"op" => "search_path"} = c) do
     {:ok, shell} = Halyard.Shell.from_map(c["shell"])
     Halyard.Search.path(shell, c["text"])

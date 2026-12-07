@@ -27,6 +27,21 @@ const manifestJSON = `{
 				}
 			}
 		},
+		"create": {
+			"doc": "A page that creates a new item for a relation input.",
+			"members": {
+				"label": {
+					"type": "string",
+					"role": "core",
+					"doc": "The text of the control."
+				},
+				"to": {
+					"type": "string",
+					"role": "core",
+					"doc": "The path of the create page, without q."
+				}
+			}
+		},
 		"field": {
 			"doc": "One labelled value of an entry.",
 			"members": {
@@ -68,6 +83,21 @@ const manifestJSON = `{
 					"doc": "The value for display."
 				}
 			}
+		},
+		"suggest": {
+			"doc": "A list of text to insert in a Markdown input after a trigger character.",
+			"members": {
+				"source": {
+					"type": "string",
+					"role": "core",
+					"doc": "The path of the page that lists the choices; each block's props hold insert."
+				},
+				"trigger": {
+					"type": "string",
+					"role": "core",
+					"doc": "One ASCII punctuation character, such as @."
+				}
+			}
 		}
 	},
 	"blocks": {
@@ -93,6 +123,11 @@ const manifestJSON = `{
 					"type": "list<choice>",
 					"default": [],
 					"doc": "For choice and multichoice: the options."
+				},
+				"create": {
+					"type": "list<create>",
+					"default": [],
+					"doc": "For relation: pages that create a new item, one control each."
 				},
 				"format": {
 					"type": "string",
@@ -158,6 +193,11 @@ const manifestJSON = `{
 					"type": "string",
 					"default": "",
 					"doc": "For number: the step, in number form, greater than 0. Empty: none."
+				},
+				"suggest": {
+					"type": "list<suggest>",
+					"default": [],
+					"doc": "For longtext with format markdown: lists of text to insert after a trigger."
 				},
 				"value": {
 					"type": "string",
@@ -228,6 +268,32 @@ func (v Choice) Encode() map[string]any {
 	return m
 }
 
+// Create is struct create. A page that creates a new item for a relation input.
+type Create struct {
+	// The text of the control.
+	Label string `json:"label"`
+	// The path of the create page, without q.
+	To string `json:"to"`
+}
+
+// CreateFromValue converts a decoded create.
+func CreateFromValue(v any) Create {
+	m := manifest.Object(v)
+	return Create{
+		Label: manifest.String(m["label"]),
+		To:    manifest.String(m["to"]),
+	}
+}
+
+// Encode returns v as JSON values, writing every member.
+func (v Create) Encode() map[string]any {
+	m := map[string]any{
+		"label": v.Label,
+		"to":    v.To,
+	}
+	return m
+}
+
 // Field is struct field. One labelled value of an entry.
 type Field struct {
 	// For kind money: the currency code, three letters A to Z, such as EUR.
@@ -279,6 +345,32 @@ func (v Field) Encode() map[string]any {
 	return m
 }
 
+// Suggest is struct suggest. A list of text to insert in a Markdown input after a trigger character.
+type Suggest struct {
+	// The path of the page that lists the choices; each block's props hold insert.
+	Source string `json:"source"`
+	// One ASCII punctuation character, such as @.
+	Trigger string `json:"trigger"`
+}
+
+// SuggestFromValue converts a decoded suggest.
+func SuggestFromValue(v any) Suggest {
+	m := manifest.Object(v)
+	return Suggest{
+		Source:  manifest.String(m["source"]),
+		Trigger: manifest.String(m["trigger"]),
+	}
+}
+
+// Encode returns v as JSON values, writing every member.
+func (v Suggest) Encode() map[string]any {
+	m := map[string]any{
+		"source":  v.Source,
+		"trigger": v.Trigger,
+	}
+	return m
+}
+
 // EntryV1 holds the props of block entry@1. A plain item: its label, optional text and fields.
 type EntryV1 struct {
 	// Labelled values, in display order.
@@ -315,6 +407,8 @@ func (v EntryV1) Encode() map[string]any {
 type InputV1 struct {
 	// For choice and multichoice: the options.
 	Choices []Choice `json:"choices"`
+	// For relation: pages that create a new item, one control each.
+	Create []Create `json:"create"`
 	// For longtext: the kind of text, such as markdown.
 	Format string `json:"format"`
 	// One line of help shown with the input.
@@ -341,6 +435,8 @@ type InputV1 struct {
 	Source string `json:"source"`
 	// For number: the step, in number form, greater than 0. Empty: none.
 	Step string `json:"step"`
+	// For longtext with format markdown: lists of text to insert after a trigger.
+	Suggest []Suggest `json:"suggest"`
 	// The initial value. For boolean, "true" is checked. Not used by multichoice.
 	Value string `json:"value"`
 	// For multichoice: the initial values.
@@ -358,6 +454,7 @@ func inputV1FromValue(v any) InputV1 {
 	m := manifest.Object(v)
 	return InputV1{
 		Choices:   manifest.List(m["choices"], ChoiceFromValue),
+		Create:    manifest.List(m["create"], CreateFromValue),
 		Format:    manifest.String(m["format"]),
 		Help:      manifest.String(m["help"]),
 		Input:     manifest.String(m["input"]),
@@ -371,6 +468,7 @@ func inputV1FromValue(v any) InputV1 {
 		Required:  manifest.Bool(m["required"]),
 		Source:    manifest.String(m["source"]),
 		Step:      manifest.String(m["step"]),
+		Suggest:   manifest.List(m["suggest"], SuggestFromValue),
 		Value:     manifest.String(m["value"]),
 		Values:    manifest.List(m["values"], manifest.String),
 	}
@@ -380,6 +478,7 @@ func inputV1FromValue(v any) InputV1 {
 func (v InputV1) Encode() map[string]any {
 	m := map[string]any{
 		"choices":   manifest.ListValue(v.Choices, Choice.Encode),
+		"create":    manifest.ListValue(v.Create, Create.Encode),
 		"format":    v.Format,
 		"help":      v.Help,
 		"input":     v.Input,
@@ -393,6 +492,7 @@ func (v InputV1) Encode() map[string]any {
 		"required":  v.Required,
 		"source":    v.Source,
 		"step":      v.Step,
+		"suggest":   manifest.ListValue(v.Suggest, Suggest.Encode),
 		"value":     v.Value,
 		"values":    manifest.ListValue(v.Values, manifest.Self[string]),
 	}

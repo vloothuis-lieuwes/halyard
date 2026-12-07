@@ -1,0 +1,573 @@
+{
+  "name": "suggest",
+  "description": "Create entries of a relation input and suggestions of a Markdown input (spec 6.5.2).",
+  "cases": [
+    {
+      "name": "create entries take the search text as q",
+      "op": "create_entries",
+      "create": [
+        {
+          "label": "New person",
+          "to": "/person/new"
+        },
+        {
+          "label": "New team",
+          "to": "/team/new?kind=a"
+        }
+      ],
+      "text": "jan v",
+      "expect": [
+        {
+          "label": "New person",
+          "path": "/person/new?q=jan%20v"
+        },
+        {
+          "label": "New team",
+          "path": "/team/new?kind=a&q=jan%20v"
+        }
+      ]
+    },
+    {
+      "name": "create entries without text add no q",
+      "op": "create_entries",
+      "create": [
+        {
+          "label": "New person",
+          "to": "/person/new"
+        }
+      ],
+      "text": "",
+      "expect": [
+        {
+          "label": "New person",
+          "path": "/person/new"
+        }
+      ]
+    },
+    {
+      "name": "bad create entries are left out",
+      "op": "create_entries",
+      "create": [
+        {
+          "label": "",
+          "to": "/a"
+        },
+        {
+          "label": "Far",
+          "to": "//evil.example/new"
+        },
+        {
+          "label": "Hash",
+          "to": "/a#b"
+        },
+        {
+          "label": "Relative",
+          "to": "new"
+        },
+        {
+          "label": "Ok",
+          "to": "/ok"
+        }
+      ],
+      "text": "x",
+      "expect": [
+        {
+          "label": "Ok",
+          "path": "/ok?q=x"
+        }
+      ]
+    },
+    {
+      "name": "a create path over 2048 bytes is left out",
+      "op": "create_entries",
+      "create": [
+        {
+          "label": "Long",
+          "to": "/a"
+        }
+      ],
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expect": []
+    },
+    {
+      "name": "suggest entries keep good triggers once",
+      "op": "suggest_entries",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        },
+        {
+          "trigger": "#",
+          "source": "/t"
+        },
+        {
+          "trigger": "@",
+          "source": "/m2"
+        },
+        {
+          "trigger": "a",
+          "source": "/x"
+        },
+        {
+          "trigger": "@@",
+          "source": "/x"
+        },
+        {
+          "trigger": "",
+          "source": "/x"
+        },
+        {
+          "trigger": "＠",
+          "source": "/x"
+        },
+        {
+          "trigger": " ",
+          "source": "/x"
+        },
+        {
+          "trigger": "/",
+          "source": "//evil.example"
+        },
+        {
+          "trigger": "~",
+          "source": "/s?q=1"
+        },
+        {
+          "trigger": "!",
+          "source": "/b#x"
+        }
+      ],
+      "expect": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        },
+        {
+          "trigger": "#",
+          "source": "/t"
+        },
+        {
+          "trigger": "~",
+          "source": "/s?q=1"
+        }
+      ]
+    },
+    {
+      "name": "every ASCII punctuation range is a trigger",
+      "op": "suggest_entries",
+      "suggest": [
+        {
+          "trigger": "!",
+          "source": "/a"
+        },
+        {
+          "trigger": "/",
+          "source": "/a"
+        },
+        {
+          "trigger": ":",
+          "source": "/a"
+        },
+        {
+          "trigger": "@",
+          "source": "/a"
+        },
+        {
+          "trigger": "[",
+          "source": "/a"
+        },
+        {
+          "trigger": "`",
+          "source": "/a"
+        },
+        {
+          "trigger": "{",
+          "source": "/a"
+        },
+        {
+          "trigger": "~",
+          "source": "/a"
+        },
+        {
+          "trigger": "0",
+          "source": "/a"
+        },
+        {
+          "trigger": "",
+          "source": "/a"
+        }
+      ],
+      "expect": [
+        {
+          "trigger": "!",
+          "source": "/a"
+        },
+        {
+          "trigger": "/",
+          "source": "/a"
+        },
+        {
+          "trigger": ":",
+          "source": "/a"
+        },
+        {
+          "trigger": "@",
+          "source": "/a"
+        },
+        {
+          "trigger": "[",
+          "source": "/a"
+        },
+        {
+          "trigger": "`",
+          "source": "/a"
+        },
+        {
+          "trigger": "{",
+          "source": "/a"
+        },
+        {
+          "trigger": "~",
+          "source": "/a"
+        }
+      ]
+    },
+    {
+      "name": "a trigger at the start",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@tk",
+      "caret": 3,
+      "expect": {
+        "trigger": "@",
+        "query": "tk",
+        "start": 0
+      }
+    },
+    {
+      "name": "a bare trigger has an empty query",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "Fixed in @",
+      "caret": 10,
+      "expect": {
+        "trigger": "@",
+        "query": "",
+        "start": 9
+      }
+    },
+    {
+      "name": "the word ends at the caret",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "see @tkt later",
+      "caret": 7,
+      "expect": {
+        "trigger": "@",
+        "query": "tk",
+        "start": 4
+      }
+    },
+    {
+      "name": "after a line break",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "#",
+          "source": "/t"
+        }
+      ],
+      "text": "a\n#bu",
+      "caret": 5,
+      "expect": {
+        "trigger": "#",
+        "query": "bu",
+        "start": 2
+      }
+    },
+    {
+      "name": "after a tab or carriage return",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "#",
+          "source": "/t"
+        }
+      ],
+      "text": "a\r\t#x",
+      "caret": 5,
+      "expect": {
+        "trigger": "#",
+        "query": "x",
+        "start": 3
+      }
+    },
+    {
+      "name": "an email address is no trigger",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "mail a@b.nl",
+      "caret": 11,
+      "expect": null
+    },
+    {
+      "name": "whitespace after the trigger ends it",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@jan v",
+      "caret": 6,
+      "expect": null
+    },
+    {
+      "name": "a no-break space is not whitespace",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "x @a",
+      "caret": 4,
+      "expect": null
+    },
+    {
+      "name": "a later trigger in the word counts only at its start",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@a@b",
+      "caret": 4,
+      "expect": {
+        "trigger": "@",
+        "query": "a@b",
+        "start": 0
+      }
+    },
+    {
+      "name": "an unknown trigger",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "#a",
+      "caret": 2,
+      "expect": null
+    },
+    {
+      "name": "a bad entry offers nothing",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "//x"
+        }
+      ],
+      "text": "@a",
+      "caret": 2,
+      "expect": null
+    },
+    {
+      "name": "the caret before the trigger",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@a",
+      "caret": 0,
+      "expect": null
+    },
+    {
+      "name": "the caret counts code points",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "😀 @é😀x",
+      "caret": 6,
+      "expect": {
+        "trigger": "@",
+        "query": "é😀x",
+        "start": 2
+      }
+    },
+    {
+      "name": "a query of 64 characters",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "caret": 65,
+      "expect": {
+        "trigger": "@",
+        "query": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "start": 0
+      }
+    },
+    {
+      "name": "a query of 65 characters",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "caret": 66,
+      "expect": null
+    },
+    {
+      "name": "a caret past the end",
+      "op": "suggest_query",
+      "suggest": [
+        {
+          "trigger": "@",
+          "source": "/m"
+        }
+      ],
+      "text": "@a",
+      "caret": 9,
+      "expect": null
+    },
+    {
+      "name": "choices hold insert, whatever the block type",
+      "op": "suggest_choices",
+      "page": {
+        "blocks": [
+          {
+            "id": "TKT-1",
+            "type": "halyard.entry@1",
+            "label": "Login",
+            "props": {
+              "insert": "`TKT-1`"
+            }
+          },
+          {
+            "id": "TKT-2",
+            "type": "acme.card@1",
+            "props": {
+              "insert": "[Fix](/item/TKT-2)"
+            }
+          },
+          {
+            "id": "none",
+            "type": "halyard.entry@1",
+            "label": "No insert"
+          },
+          {
+            "id": "num",
+            "type": "halyard.entry@1",
+            "props": {
+              "insert": 7
+            }
+          },
+          {
+            "id": "empty",
+            "type": "halyard.entry@1",
+            "props": {
+              "insert": "\u0007\n"
+            }
+          },
+          {
+            "id": "ctl",
+            "type": "halyard.entry@1",
+            "label": "Ctl",
+            "props": {
+              "insert": "a\nbc\td"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "value": "TKT-1",
+          "label": "Login",
+          "insert": "`TKT-1`"
+        },
+        {
+          "value": "TKT-2",
+          "label": "TKT-2",
+          "insert": "[Fix](/item/TKT-2)"
+        },
+        {
+          "value": "ctl",
+          "label": "Ctl",
+          "insert": "abcd"
+        }
+      ]
+    },
+    {
+      "name": "an insert over 1024 characters is left out",
+      "op": "suggest_choices",
+      "page": {
+        "blocks": [
+          {
+            "id": "a",
+            "type": "halyard.entry@1",
+            "props": {
+              "insert": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+            }
+          },
+          {
+            "id": "b",
+            "type": "halyard.entry@1",
+            "props": {
+              "insert": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "value": "b",
+          "label": "b",
+          "insert": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+        }
+      ]
+    }
+  ]
+}

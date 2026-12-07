@@ -848,6 +848,14 @@
         "focus": {
           "type": "string"
         },
+        "choice": {
+          "type": "object",
+          "required": ["value"],
+          "properties": {
+            "value": {"type": "string"},
+            "label": {"type": "string"}
+          }
+        },
         "intent": {
           "description": "How to open `to` (10.1). Unknown values read as drill.",
           "type": "string",

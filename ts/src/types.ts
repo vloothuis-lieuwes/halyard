@@ -209,6 +209,8 @@ export interface Outcome {
   to?: string;
   /** A block or markup id to select after applying `frame`. */
   focus?: string;
+  /** The item a create page made, for the relation input that opened it (spec 6.5.2). */
+  choice?: Choice;
   /** How to open `to` (spec 10.1). */
   intent?: Intent;
   /** Dismiss the screen the submit came from (spec 10.1). */

@@ -244,6 +244,20 @@ defmodule Halyard.Problem do
         }
 end
 
+defmodule Halyard.Choice do
+  @moduledoc """
+  A value with its label. An outcome's `choice` names the item a create
+  page made, for the relation input that opened it (spec 6.5.2).
+  """
+  use Halyard.Wire,
+    fields: [
+      value: {"value", :string, :always},
+      label: {"label", :string, :omitempty}
+    ]
+
+  @type t :: %__MODULE__{value: String.t(), label: String.t()}
+end
+
 defmodule Halyard.Region do
   @moduledoc """
   One region entry (spec 10.2.1): a place beside the screen where the
@@ -448,6 +462,7 @@ defmodule Halyard.Outcome do
       frame: {"frame", {:struct, Halyard.Frame}, :omitempty},
       to: {"to", :string, :omitempty},
       focus: {"focus", :string, :omitempty},
+      choice: {"choice", {:struct, Halyard.Choice}, :omitempty},
       intent: {"intent", :string, :omitempty},
       dismiss: {"dismiss", :bool, :omitempty},
       until: {"until", :string, :omitempty},
@@ -461,6 +476,7 @@ defmodule Halyard.Outcome do
           frame: Halyard.Frame.t() | nil,
           to: String.t(),
           focus: String.t(),
+          choice: Halyard.Choice.t() | nil,
           intent: String.t(),
           dismiss: boolean(),
           until: String.t(),

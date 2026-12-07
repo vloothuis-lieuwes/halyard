@@ -32,6 +32,10 @@ import {
   bulkActions,
   dropZones,
   relationPath,
+  createEntries,
+  suggestEntries,
+  suggestQuery,
+  suggestChoices,
   searchPath,
   searchResults,
   regionKeep,
@@ -238,6 +242,14 @@ function run(c: VectorCase): unknown {
       return Object.fromEntries(navKeys(c.shell));
     case "relation_path":
       return relationPath(c.source, c.text!);
+    case "create_entries":
+      return createEntries(c.create!, c.text!);
+    case "suggest_entries":
+      return suggestEntries(c.suggest!);
+    case "suggest_query":
+      return suggestQuery(suggestEntries(c.suggest!), c.text!, c.caret!);
+    case "suggest_choices":
+      return suggestChoices(c.page);
     case "search_path":
       return searchPath(c.shell, c.text!);
     case "search_results":

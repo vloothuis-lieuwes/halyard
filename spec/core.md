@@ -614,7 +614,7 @@ An input block's `label` is the input's label. Its props (17):
 | `help` | One line of plain text that a client shows with the input. |
 | `readonly` | `true`: the client shows the value and does not let the user change it. |
 | hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
-| `source`, `format` | For `relation` and `longtext` (6.5.2). |
+| `source`, `format`, `create`, `suggest` | For `relation` and `longtext` (6.5.2). |
 
 **The form's inputs** are every input block in the form's subtree (4.3),
 including blocks under child markup, in block order. A **form action** is
@@ -749,8 +749,10 @@ logged (section 15).
 |---|---|
 | `input: "relation"` | The value is the id of a block on another page, such as the project a ticket belongs to. |
 | `source` | For `relation`: the path of the page that lists the choices. |
+| `create` | For `relation`: `{"label", "to"}` entries, each a page that creates a new item. |
 | `input: "file"` | The value is an upload id (11.1). |
 | `format` | For `longtext`: the kind of text. `markdown` is the only format the core defines; apps MAY define others. |
+| `suggest` | For `longtext` with `format: markdown`: `{"trigger", "source"}` entries, each a list of text to insert. |
 
 **Relation.** The client asks the user for some text and fetches the page
 at `source` with that text as query `q`. It builds the path as for a query
@@ -767,6 +769,52 @@ path is longer than 2048 bytes. A client that does not know `relation` uses
 The source page is an ordinary page. The server builds it for the user, so
 it lists only blocks the user may see. The server checks the submitted id
 like any other value (15).
+
+**Create.** `create` lets the user make a new item when the one they
+look for is missing:
+
+```json
+{"name": "project", "input": "relation", "source": "/pick/project",
+ "create": [{"label": "New project", "to": "/project/new"},
+            {"label": "New programme", "to": "/programme/new"}]}
+```
+
+The client shows a control per entry with the input's choices, labelled
+`label`, in list order. It builds the entry's path from `to` and the
+search text as it builds the path of `source`, so the create page can
+prefill a name. It leaves out an entry with an empty `label`, or whose
+path the rules of `source` refuse. It opens the path with intent `task`
+(10.1), after it closes any list or picker of the input. A server MUST
+NOT use a `to` that already has the query key `q`.
+
+A client offers `create` only when it follows 10.1, the input is drawn as
+`relation`, it is not `readonly`, it is on a screen of the stack and not
+on a region page (10.2), and its form is not a query form (6.5.1).
+
+The create page is an ordinary task page with a form. A stored outcome
+names the new item in `choice` (7.2), a `{"value", "label"}` entry:
+
+```json
+{"outcome": "stored", "dismiss": true, "choice": {"value": "PRJ-7", "label": "Website relaunch"}}
+```
+
+The client keeps one **pending create** per screen: the input that
+opened it and the stack entry it pushed, the **create entry**. A newer
+create from the same screen replaces it. It ends when the create entry
+leaves the stack. The client applies `choice` when all of these hold:
+
+- the outcome is `stored`, and its submit came from the create entry or
+  from an entry above it, such as a page that asks for input (7.2);
+- the client applied the outcome's navigation (10.1), which removed the
+  create entry and left the input's screen current;
+- `choice.value` is not empty, and the page on view still holds the
+  input, not `readonly`.
+
+It then sets the input to `choice.value`, shown as `choice.label`
+(default the value), as a value the user typed (6.5): it is kept when the
+page is fetched again. It ignores `choice` in every other case. In an
+autosave form (6.5.4), applying `choice` is a pick of a suggestion, and
+the draft started when the user opened the create entry.
 
 **File.** The client lets the user pick a file, uploads it (11.1) and sends
 the upload id as the value. A `file` input has no initial `value` and is
@@ -796,6 +844,64 @@ Markdown and drops links whose scheme is not `http`, `https`, `mailto` or
 a path on the server. A terminal client removes control characters from
 the text before it renders it, and writes no escape sequence but colour
 and style.
+
+**Suggestions.** `suggest` lets the user insert text the server offers
+while typing Markdown, such as a reference to an item after `@`:
+
+```json
+{"name": "body", "input": "longtext", "format": "markdown",
+ "suggest": [{"trigger": "@", "source": "/pick/mention"},
+             {"trigger": "#", "source": "/pick/tag"}]}
+```
+
+A client ignores `suggest` on any other input, and on a `readonly` one.
+`trigger` is one ASCII punctuation character: `!` to `/`, `:` to `@`, `[`
+to `` ` `` or `{` to `~`. The client leaves out an entry with another
+trigger, with a trigger that an earlier entry has, or whose `source` the
+rules for relation `source` refuse. In this section, **whitespace** is
+space, tab, line feed and carriage return, and lengths count Unicode code
+points.
+
+**The query.** The **word** before the caret is the longest run of
+characters that are not whitespace and that ends at the caret. When the
+word starts with the trigger of an entry and the rest of it is at most 64
+characters, the rest is the **query** of that entry. Otherwise there is
+none.
+
+**The list.** When the user types a character, with no selection and no
+text being composed, and the caret then has a query, the client opens a
+list for its entry. While the list is open, the client fetches the path
+built from `source` and the query, as for a relation input, after the
+same pause in typing. When the caret no longer has a query of that entry,
+the list closes. It also closes on Escape, a pick, or leaving the input.
+Pasted text, and a value from the server, open no list.
+
+While the list is open, the arrow keys move in it, Enter and Tab pick, and
+Escape closes it and does nothing else. Enter while text is being
+composed commits the text. Moving focus into the list is not leaving the
+input (6.5.4).
+
+**Choices.** Each block of the fetched page whose props hold a string
+`insert` is a choice, labelled as for a relation input, whatever the
+block's type. The client removes the control characters (U+0000 to
+U+001F and U+007F to U+009F) from `insert`. It leaves out a block whose
+`insert` is then empty or longer than 1024 characters.
+
+**Picking** replaces the trigger and the query with the `insert` of the
+choice, and puts the caret after it. Nothing else is added.
+
+The server builds each `insert` as the Markdown it wants in the text,
+such as `` `TKT-1` `` or `[Fix login](/item/TKT-1)`. It escapes the text
+for the place it goes: the client inserts it as is, also at the start of
+a line. A server MUST NOT use a `source` that already has the query key
+`q`. The query ends up in the URL of a GET request, as for a relation
+input. The server checks the text of the input like any other value
+(15): the inserted text is the user's to edit.
+
+A client that cannot read the caret MAY take the end of the text as the
+caret. A client MAY also offer each entry from a control, such as a
+toolbar button, that opens its list with an empty query and inserts the
+pick at the caret, without the trigger.
 
 ### 6.5.3 Hints
 
@@ -852,16 +958,17 @@ buttons that send the whole form.
 | `multichoice` | Each toggle of an item. |
 | `choice` | A pick in the open list. A change made with the list closed, such as by arrow keys, is kept on leaving. |
 | `relation` | A pick of a suggestion. Leaving with text that is not a pick keeps nothing. |
-| `longtext` | Leaving the input. Enter adds a line. |
+| `longtext` | Leaving the input. Enter adds a line, or picks while a list of suggestions is open (6.5.2). |
 | `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker, where the client can tell it from typing. |
 
 Enter while text is being composed, as with an input method, keeps
 nothing. Typing alone never sends. Leaving an input is a keep, even when
 focus moves for another reason. Escape in an input with a draft drops
-the draft and does nothing else; the next Escape does what it does
+the draft and does nothing else, unless it closes a list of the input; the next Escape does what it does
 elsewhere. Escape never cancels a change already kept. Only the user
 starts a send: a frame, patch or outcome that changes an input's value
-never does.
+never does. The one exception is the `choice` of a create the user opened
+(6.5.2), which is the user's pick.
 
 A keep sends a submit when the input was edited since its last keep, and
 its value differs from its **effective value**: the value of its last
@@ -1150,6 +1257,7 @@ and the page as it now is.
 | `frame` | A frame for the page the submit came from. |
 | `to` | A path to open next, such as a created item. |
 | `focus` | A block or markup id to select after applying `frame`, such as a created block. |
+| `choice` | `{"value", "label"}`: the item a create page made, for the relation input that opened it (6.5.2). |
 | `intent` | How to open `to`: `drill` (default), `task` or `replace` (10.1). |
 | `dismiss` | `true`: dismiss the screen the submit came from (10.1). |
 | `until` | With `dismiss`: the path to go back to (10.1). |
@@ -2202,6 +2310,8 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   see.
 - Query form values appear in URLs, so they reach access logs and proxies.
   Values that must not be logged belong in a submit.
+  The search text of a relation input, of its create paths and of
+  suggestions, up to 64 characters after a trigger, does too (6.5.2).
 - Halyard has no password input. A server MUST NOT ask for a password,
   key or other secret in an input block, and a client MUST NOT offer to
   save input values in a password manager.
@@ -2269,6 +2379,11 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   the submit, the server checks the id again: a missing, hidden or
   forbidden target gets the same `invalid` problem, so the input does not
   reveal which ids exist.
+- A client applies an outcome's `choice` only to the relation input whose
+  create the user opened, after the create screen closed (6.5.2), so a page
+  cannot set a value in another form. The server checks the id as for a
+  pick. A suggestion's `insert` is text the user can edit, and the display
+  rules of 6.5.2 apply to it like to any Markdown.
 - **Provider obligations.** A library that serves this binding knows the
   page and the submit, but not who may see or change a record. These
   checks are therefore the duty of the application code that builds pages
@@ -2355,7 +2470,7 @@ A server can therefore always fall back to it. Its manifest is
 | Name | Kind | Props |
 |---|---|---|
 | `halyard.entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
-| `halyard.input@1` | block | The input props of 6.5, `name`: string, core. All others optional: `input`, `value`, `help`, `source`, `format`, `pattern`, `min`, `max`, `step`: string, default `""` (`input` default `text`). `values`: list of string, default `[]`. `choices`: list of `choice`, default `[]`. `required`, `readonly`: boolean, default `false`. `minLength`, `maxLength`: integer, default `0`. |
+| `halyard.input@1` | block | The input props of 6.5, `name`: string, core. All others optional: `input`, `value`, `help`, `source`, `format`, `pattern`, `min`, `max`, `step`: string, default `""` (`input` default `text`). `values`: list of string, default `[]`. `choices`: list of `choice`, default `[]`. `create`: list of `create`, default `[]`. `suggest`: list of `suggest`, default `[]`. `required`, `readonly`: boolean, default `false`. `minLength`, `maxLength`: integer, default `0`. |
 | `halyard.section@1` | markup | none |
 | `halyard.form@1` | markup | none |
 | `halyard.related@1` | link | none |
@@ -2372,6 +2487,8 @@ The struct `field` has these members:
 | `currency` | string | optional, default `""` | For `money`: the currency code, such as `EUR`. |
 
 The struct `choice` has the members `value` and `label`, both strings.
+The struct `create` has the members `label` and `to`, both strings, both core.
+The struct `suggest` has the members `trigger` and `source`, both strings, both core.
 
 Other vocabularies refer to the struct as `halyard.field`. Changes to it
 follow `manifest.md` section 5.
