@@ -95,8 +95,9 @@ public final class Navigator {
     /// (spec 6.5.2).
     func apply(_ n: Nav, from index: Int, path: String, gone: Bool, choice: Choice? = nil) {
         guard index == stack.count - 1, stack[index].path == path else { return }
-        // The submit came from the create entry or a screen above it.
-        let create = choice == nil ? nil : creates.first { $0.value.entry <= index }
+        // The submit came from the create entry or a screen above it; a
+        // create page may open a create of its own, and the innermost wins.
+        let create = choice == nil ? nil : creates.filter { $0.value.entry <= index }.max { $0.value.entry < $1.value.entry }
         var n = n
         // A page that is gone leaves the history instead of staying under the next one.
         if gone, n.dismiss != true, n.intent == nil || n.intent == "drill" { n.intent = "replace" }

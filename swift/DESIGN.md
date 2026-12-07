@@ -109,6 +109,16 @@ HalyardApp(server: url, renderers: renderers)
 - Inputs: `relation` opens a searchable list over `source?q=`, `file`
   picks a file or photo and uploads it, `longtext` with `format:
   markdown` has a preview.
+- A `relation` input's `create` entries (spec 6.5.2) show under its list
+  on a screen of the stack. One closes the list and opens its path as a
+  task; the `Navigator` keeps one pending create per screen, and a stored
+  outcome with `choice` that dismisses the create entry back to that
+  screen sets the input, as a pick. A nested create hands its item to the
+  innermost input.
+- A Markdown input's `suggest` (spec 6.5.2): SwiftUI gives no caret on
+  iOS 17, so the end of the text is the caret. One character typed at the
+  end that ends a query opens a list under the field; a tap replaces the
+  trigger and the query with the block's `insert`; Escape closes it.
 - Submits go through one `SubmitQueue` per client (spec 7.3): queued
   submits are sent one at a time, preconditions are refreshed from the
   client's own answers, a refusal drops later submits on the same path and

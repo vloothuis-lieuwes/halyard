@@ -107,8 +107,8 @@ way to ask it:
 | An autosave form writes because of an outcome. | Only after the user picked create and submitted the create form: two gestures. The value then goes through the normal keep, preconditions and server checks. |
 | The server is handed an id the user may not see. | The server checks every submitted id (6.5.2, 15), whatever the client shows. |
 | An `insert` injects markup, a link or terminal escapes. | It comes from the server, which builds the page, and is no more trusted than the page. The client removes control characters; the display rules of 6.5.2 drop raw HTML, remote images and bad schemes; the text is the user's to edit before saving. |
-| Requests on every keystroke. | The same delay as a relation input; a trigger after a letter opens nothing; the list closes after 64 characters. |
-| Terminal escape sequences in labels. | The TUI removes control characters from labels, as for any text. |
+| Requests on every keystroke. | Lit and SwiftUI wait for the same pause as for a relation input; a trigger after a letter opens nothing; the list closes after 64 characters. Residual: the TUI fetches on every key, as it does for relation inputs. |
+| Terminal escape sequences or bidi overrides in labels or inserts. | The TUI cleans labels with `Line` and inserts with `Clean`, as any text it shows (tested with U+2028 and U+202E). |
 
 ## 5. Design review resolutions
 

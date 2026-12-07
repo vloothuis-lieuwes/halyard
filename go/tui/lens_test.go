@@ -889,7 +889,7 @@ func TestMarkdownSuggestions(t *testing.T) {
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
 	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
 	apollo := entry("PRJ-1", "Apollo"+evil)
-	apollo.Props = halyard.Props{"insert": "`PRJ-1`"}
+	apollo.Props = halyard.Props{"insert": "`PRJ-1`\u2028\u202e"}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_m": page("/_m", "M", apollo, entry("x", "No insert"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
@@ -912,13 +912,14 @@ func TestMarkdownSuggestions(t *testing.T) {
 		t.Fatal("a block without insert is offered")
 	}
 	h.key("enter") // pick
-	if got := h.m.form.fields[0].area.Value(); got != "Fix a@b `PRJ-1`" {
+	// U+2028 becomes a space and the bidi override is dropped, as in any text the terminal shows.
+	if got := h.m.form.fields[0].area.Value(); got != "Fix a@b `PRJ-1` " {
 		t.Fatalf("value %q", got)
 	}
 	h.key("enter") // a line break, the list is closed
 	h.send(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
 	h.until("Save: done.")
-	if got := s.lastSubmit(); got.Values["body"] != "Fix a@b `PRJ-1`\n" {
+	if got := s.lastSubmit(); got.Values["body"] != "Fix a@b `PRJ-1` \n" {
 		t.Fatalf("values %q", got.Values["body"])
 	}
 	found := false
@@ -928,4 +929,21 @@ func TestMarkdownSuggestions(t *testing.T) {
 	if !found {
 		t.Fatalf("queries %v", s.queries)
 	}
+}
+
+func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
+		"suggest": []any{map[string]any{"trigger": "@", "source": "/_missing"}}}))
+	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
+	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Body")
+	h.key("j")
+	h.key("j")
+	h.key("enter")
+	h.until("ctrl+s")
+	h.key("@")
+	h.until("The suggestions could not be loaded.")
 }

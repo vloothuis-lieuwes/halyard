@@ -584,6 +584,44 @@ describe("<halyard-app> shell", () => {
     expect(titles(app).at(-1)).toBe("/person/p9");
   });
 
+  it("hands a nested create's item to the inner input", async () => {
+    server.pages["/people"] = page("/people");
+    server.pages["/projects"] = page("/projects");
+    server.pages["/person/new"] = page("/person/new", form("New person", [{ label: "Name", props: { name: "name" } }], [{ id: "make-person", label: "Make person" }]));
+    server.pages["/project/new"] = page(
+      "/project/new",
+      form("New project", [{ label: "Lead", props: { name: "lead", input: "relation", source: "/people", create: [{ label: "New person", to: "/person/new" }] } }], [
+        { id: "make-project", label: "Make project" },
+      ]),
+    );
+    server.pages["/p"] = page("/p", form("Assign", [{ label: "Project", props: { name: "project", input: "relation", source: "/projects", create: [{ label: "New project", to: "/project/new" }] } }], [{ id: "assign", label: "Assign" }]));
+    server.answer = async (s) =>
+      s.action === "make-person"
+        ? { outcome: "stored", dismiss: true, choice: { value: "P-9", label: "Jan" } }
+        : { outcome: "stored", dismiss: true, choice: { value: "PRJ-1", label: "Apollo" } };
+    history.replaceState(null, "", "/p");
+    await mount();
+    const openCreate = async (): Promise<void> => {
+      const rel = [...app.querySelectorAll<HyRelationElement>("hy-relation")].at(-1)!;
+      rel.querySelector("input")!.dispatchEvent(new Event("focus"));
+      await settle(app);
+      rel.querySelector<HTMLElement>("li.hy-create")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      await settle(app);
+    };
+    await openCreate();
+    await openCreate();
+    expect(titles(app).at(-1)).toBe("/person/new");
+    formButton([...app.querySelectorAll("dialog")].at(-1) ?? app, "Make person").click();
+    await settle(app);
+    const lead = [...app.querySelectorAll<HyRelationElement>("hy-relation")].at(-1)!;
+    expect(lead.querySelector("input")!.value).toBe("Jan");
+    expect(app.querySelector<HyRelationElement>("hy-relation")!.querySelector("input")!.value).toBe("");
+    formButton([...app.querySelectorAll("dialog")].at(-1) ?? app, "Make project").click();
+    await settle(app);
+    expect(app.querySelector<HyRelationElement>("hy-relation")!.querySelector("input")!.value).toBe("Apollo");
+    expect(server.submits.find((s) => s.action === "make-project")).toMatchObject({ values: { lead: "P-9" } });
+  });
+
   it("inserts a suggestion after a trigger in a Markdown input", async () => {
     server.pages["/mention"] = page("/mention", {
       blocks: [

@@ -196,14 +196,15 @@ func (m *model) suggestDone(msg suggestMsg) {
 	}
 	fd.sug, fd.sugIns, fd.sugCur = nil, nil, 0
 	if msg.err != nil {
-		fd.err = errText(msg.err)
+		fd.err = T("The suggestions could not be loaded.")
 		return
 	}
 	fd.err = ""
 	for _, c := range msg.choices {
-		// The label is cleaned to be shown; the insert is clean already.
+		// The label and the insert reach the terminal: both are cleaned,
+		// the insert as the text area's own text is (spec 6.5.2).
 		fd.sug = append(fd.sug, choice{Value: c.Value, Label: Line(clip(c.Label, 256))})
-		fd.sugIns = append(fd.sugIns, c.Insert)
+		fd.sugIns = append(fd.sugIns, Clean(c.Insert))
 	}
 }
 

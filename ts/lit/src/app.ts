@@ -567,16 +567,23 @@ export class HalyardAppElement extends LitElement {
 
   /**
    * The pending create whose `choice` a stored outcome from screen from
-   * may apply (spec 6.5.2): from is its create entry or above it.
+   * may apply (spec 6.5.2): the innermost one whose create entry is from or
+   * below it.
    */
   private createFor(from: string): { opener: string; input: string; entry: string } | null {
     const stack = this.nav?.stack ?? [];
     const at = stack.findIndex((e) => e.key === from);
+    // A create page may open a create of its own: the innermost one wins.
+    let best: { opener: string; input: string; entry: string } | null = null;
+    let bestAt = -1;
     for (const [opener, c] of this.creates) {
       const i = stack.findIndex((e) => e.key === c.entry);
-      if (i >= 0 && at >= i) return { opener, ...c };
+      if (i >= 0 && at >= i && i > bestAt) {
+        best = { opener, ...c };
+        bestAt = i;
+      }
     }
-    return null;
+    return best;
   }
 
   private navigate(n: Nav, from: string, warnings?: Problem[], choice?: Choice): void {

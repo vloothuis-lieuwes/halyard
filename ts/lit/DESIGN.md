@@ -138,7 +138,16 @@ app.server = "/halyard";
   through the same transport, which saves the answer under a cleaned name.
 - **Relation inputs (spec 6.5.2).** The user types; after 200 ms the client
   fetches `source` with `q` and offers at most 50 blocks of that page.
-  Without a usable source the input is text.
+  Without a usable source the input is text. Its `create` entries follow
+  the choices on a screen of the stack. One opens its path as a task; the
+  app keeps one pending create per screen, and a stored outcome with
+  `choice` that dismisses the create entry back to the screen sets the
+  input, as a pick. A nested create hands its item to the innermost input.
+- **Markdown suggestions (spec 6.5.2).** `<hy-suggest>` draws the text area
+  of a Markdown input with `suggest`. A typed character (not a paste, a
+  drop or composing) that ends a query before the caret opens a list
+  under it, fetched after 200 ms; arrows move, Enter and Tab pick, Escape
+  closes the list only.
 - **Query forms (spec 6.5.1).** An open form action opens its path with
   the form's values. A path on the same page (only the query differs)
   replaces the screen in place (spec 10.1): the old page stays until the

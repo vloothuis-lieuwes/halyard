@@ -89,8 +89,15 @@ defmodule Halyard.Upload do
     if caret < 1 or caret > length(cps) do
       nil
     else
-      before = cps |> Enum.take(caret) |> Enum.reverse()
-      word = Enum.take_while(before, &(&1 not in [?\s, ?\t, ?\n, ?\r]))
+      # The word before the caret, scanned back at most one character past
+      # the longest query and its trigger.
+      word =
+        cps
+        |> Enum.take(caret)
+        |> Enum.reverse()
+        |> Enum.take(@max_query + 2)
+        |> Enum.take_while(&(&1 not in [?\s, ?\t, ?\n, ?\r]))
+
       n = length(word)
 
       with true <- n > 0 and n <= @max_query + 1,

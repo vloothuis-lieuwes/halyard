@@ -57,6 +57,18 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(n.creates.isEmpty)
     n.apply(Nav(to: "/x"), from: 0, path: "/home", gone: false, choice: jan)
     #expect(n.choices.isEmpty)
+
+    // A create page opens a create of its own: its item goes to the inner input.
+    n.reset("/home")
+    n.openCreate("/project/new", input: "in:project", from: 0, path: "/home")
+    n.openCreate("/person/new", input: "in:lead", from: 1, path: "/project/new")
+    n.apply(Nav(dismiss: true), from: 2, path: "/person/new", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home", "/project/new"])
+    #expect(n.choices[1]?.input == "in:lead" && n.choices[0] == nil)
+    let prj = Choice(value: "PRJ-1", label: "Apollo")
+    n.takeChoice(1)
+    n.apply(Nav(dismiss: true), from: 1, path: "/project/new", gone: false, choice: prj)
+    #expect(n.choices[0]?.input == "in:project" && n.choices[0]?.choice == prj)
 }
 
 @MainActor @Test func aResetAsksBeforeDiscardingEdits() {
