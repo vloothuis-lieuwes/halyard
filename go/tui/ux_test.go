@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -275,6 +276,16 @@ func TestReadEditedRefusesOtherFiles(t *testing.T) {
 	os.WriteFile(big, make([]byte, maxEdited+1), 0o600)
 	if _, err := readEdited(big); err == nil {
 		t.Error("a file over the limit was read")
+	}
+	many := filepath.Join(dir, "many")
+	os.WriteFile(many, []byte(strings.Repeat("x\n", maxEditedLines+1)), 0o600)
+	if _, err := readEdited(many); err == nil {
+		t.Error("a file over the line limit was read")
+	}
+	most := filepath.Join(dir, "most")
+	os.WriteFile(most, []byte(strings.Repeat("x\n", maxEditedLines)), 0o600)
+	if _, err := readEdited(most); err != nil {
+		t.Errorf("a file at the line limit: %v", err)
 	}
 	link := filepath.Join(dir, "link")
 	os.Symlink(big, link)
@@ -687,4 +698,55 @@ func (s *server) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.submits)
+}
+
+func TestExternalEditorKeepsLongText(t *testing.T) {
+	lines := make([]string, 500)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line %d", i)
+	}
+	want := strings.Join(lines, "\n")
+	fakeEditor(t, func(_ []string, p string) error {
+		return os.WriteFile(p, []byte(want+"\n"), 0o600)
+	})
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := openEditor(t, s)
+	h.ctrl('e')
+	h.wait(func() bool { return h.m.form == nil && len(h.m.stack) == 1 })
+	if v := s.lastSubmit().Values["content"]; v != want {
+		t.Fatalf("sent %d bytes, want %d", len(fmt.Sprint(v)), len(want))
+	}
+}
+
+func TestQuoteSelectionRefusesOverTheBound(t *testing.T) {
+	s := bodyServer(func(int) *halyard.Outcome { return stored() })
+	h := newMulti(t, s, nil)
+	h.until("Hello brave")
+	h.key("v")
+	sel := h.m.textSel
+	sel.text = []rune(strings.Repeat("q", maxText))
+	sel.lines = nil
+	sel.anchor, sel.cur = 0, maxText-1
+	start := time.Now()
+	out := h.m.selectLines(80, 40)
+	if d := time.Since(start); d > 200*time.Millisecond || len(out) != 40 {
+		t.Fatalf("worst case: %v, %d lines", d, len(out))
+	}
+	if f := h.m.selectHint(); !strings.Contains(f, fmt.Sprintf("%d/1000", maxText)) {
+		t.Fatalf("hint %q", f)
+	}
+	h.key("enter")
+	if s.count() != 0 || h.m.textSel == nil || !strings.Contains(h.m.status, "1 to 1000") {
+		t.Fatalf("over the bound: %d submits, status %q", s.count(), h.m.status)
+	}
+}
+
+func TestBoxTakesMoreThan99Lines(t *testing.T) {
+	h := openEditor(t, bodyServer(func(int) *halyard.Outcome { return stored() }))
+	for range 150 {
+		h.key("enter")
+	}
+	if n := strings.Count(h.m.form.editorField().area.Value(), "\n"); n != 150 {
+		t.Fatalf("%d line ends", n)
+	}
 }

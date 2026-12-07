@@ -209,6 +209,7 @@ func newField(in input, width int) *field {
 		fd.raw, fd.shown = initial, Clean(initial)
 		fd.area = textarea.New()
 		fd.area.ShowLineNumbers = false
+		fd.area.MaxHeight = 0 // the default stops new lines at 99
 		fd.area.SetWidth(max(20, width-8))
 		fd.area.SetHeight(4)
 		if in.Format == "markdown" {

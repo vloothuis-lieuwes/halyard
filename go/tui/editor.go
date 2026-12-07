@@ -24,6 +24,9 @@ import (
 // maxEdited is the most bytes read back from an external editor.
 const maxEdited = 1 << 20
 
+// maxEditedLines is the most lines the text box holds; it drops more.
+const maxEditedLines = 10000
+
 // editorField returns the only input of f when f is a full-screen editor:
 // a page form with one editable long text input.
 func (f *form) editorField() *field {
@@ -349,18 +352,18 @@ func writeTemp(text string) (dir, path string, err error) {
 // maxEdited bytes. Line ends become \n, the one final line end an editor
 // adds is dropped, and the text is cleaned as server text is.
 func readEdited(path string) (string, error) {
-	st, err := os.Lstat(path)
+	fh, err := os.OpenFile(path, os.O_RDONLY|noFollow, 0)
+	if err != nil {
+		return "", err
+	}
+	defer fh.Close()
+	st, err := fh.Stat()
 	if err != nil {
 		return "", err
 	}
 	if !st.Mode().IsRegular() {
 		return "", errors.New("not a regular file")
 	}
-	fh, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer fh.Close()
 	b, err := io.ReadAll(io.LimitReader(fh, maxEdited+1))
 	if err != nil {
 		return "", err
@@ -370,6 +373,9 @@ func readEdited(path string) (string, error) {
 	}
 	s := strings.ReplaceAll(string(b), "\r\n", "\n")
 	s = strings.TrimSuffix(s, "\n")
+	if strings.Count(s, "\n") >= maxEditedLines {
+		return "", errTooBig
+	}
 	return Clean(s), nil
 }
 
@@ -393,7 +399,7 @@ func (m *model) edited(msg editedMsg) tea.Cmd {
 	text, err := readEdited(filepath.Join(msg.dir, "text.md"))
 	switch {
 	case errors.Is(err, errTooBig):
-		m.setError(fmt.Sprintf(T("The text is over %d bytes; it is unchanged."), maxEdited))
+		m.setError(fmt.Sprintf(T("The text is over %d bytes or %d lines; it is unchanged."), maxEdited, maxEditedLines))
 		return nil
 	case err != nil:
 		m.setError(T("Could not read the editor's file; the text is unchanged."))

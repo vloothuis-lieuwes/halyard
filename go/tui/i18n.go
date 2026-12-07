@@ -231,7 +231,7 @@ var nl = map[string]string{
 	"The editor returned at once. An editor that opens a window must wait, for example code --wait.": "De editor kwam meteen terug. Een editor met een eigen venster moet wachten, bijvoorbeeld code --wait.",
 	"The form closed while you edited. Your text is in %s":                                           "Het formulier sloot terwijl je bewerkte. Je tekst staat in %s",
 	"The text changed; the selection was cleared.":                                                   "De tekst is veranderd; de selectie is gewist.",
-	"The text is over %d bytes; it is unchanged.":                                                    "De tekst is langer dan %d bytes; hij is niet veranderd.",
+	"The text is over %d bytes or %d lines; it is unchanged.":                                        "De tekst is langer dan %d bytes of %d regels; hij is niet veranderd.",
 	"This form has no action to save it.":                                                            "Dit formulier heeft geen actie om het op te slaan.",
 	"This passage cannot be sent.":                                                                   "Deze passage kan niet worden verstuurd.",
 	"This text cannot be selected here. a offers the action without a passage.":                      "Deze tekst kan hier niet worden geselecteerd. a biedt de actie zonder passage.",
