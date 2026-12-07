@@ -81,7 +81,7 @@ export interface Host {
   actionHref(action: Action, subject: string): string | null;
   /** The resolver of the shown page, for drop targets, fill and query. Null when the page is invalid. */
   resolver(): Resolver | null;
-  /** Submits an action and resolves to its outcome, or null when it could not be sent. */
+  /** Submits an action and resolves to its outcome. It asks the action's `confirm` question first. Null: the user cancelled, or it could not be sent. */
   submit(action: Action, perf: Performance): Promise<Outcome | null>;
   /** Whether a submit of the action, or for the subject ("" is the page), waits for its outcome. */
   running(actionId: string): boolean;

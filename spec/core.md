@@ -1117,7 +1117,7 @@ offers it for one block.
 | `subject` | no | Block or markup id, when the scope has one. |
 | `target` | no | Drop target markup id. |
 | `field` | no | For field actions. |
-| `values` | no | The values of a form action's form (6.5), one input for an autosave action (6.5.4), or the values a gesture fills (6.4). |
+| `values` | no | The values of a form action's form (6.5), one input for an autosave action (6.5.4), the values a gesture fills (6.4), or values a vocabulary defines for a submit through its `props` (6.1), such as an inline edit's `value`. A client sends them only for a vocabulary it knows. |
 | `preconditions` | no | For each field in the action's `touches`, the subject's `v` token: of the subject block, or of the form for a form action (6.5). |
 | `stack` | no | The client's screens, oldest first, as `{"path", "intent"}` entries (10.1). |
 | `subjects` | no | For a bulk action: the block ids, instead of `subject`. With `target` for a bulk drop (6.8). |

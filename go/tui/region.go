@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
 // focusNav is the focus value of the shell nav. It is not a region id.
@@ -357,8 +358,10 @@ func (m *model) reset(path string) tea.Cmd {
 // lens of its page when the page fits it, else none, and the list draws.
 func (m *model) setLens(pv *pageView) {
 	name, l, ok := m.r.lensFor(pv.snap.Page)
-	// A lens could hide an input whose value is sent (spec 6.5).
-	if !ok || pv.hasInputs {
+	pv.claimed = nil
+	// A lens could hide an input whose value is sent (spec 6.5), unless
+	// it draws every form with an input.
+	if !ok || pv.hasInputs && !m.claimsInputs(pv, name, l) {
 		pv.lens, pv.lensName = nil, ""
 		return
 	}
@@ -392,6 +395,40 @@ func (m *model) guard(pv *pageView, fn func()) (ok bool) {
 	return true
 }
 
+// claimsInputs reports whether lens l, named name, claims the form of
+// every input block of pv (spec 6.5). An input outside a form that offers
+// actions is never claimed.
+func (m *model) claimsInputs(pv *pageView, name string, l lensReg) bool {
+	if l.forms == nil {
+		return false
+	}
+	var forms []string
+	ok := func() (ok bool) {
+		defer func() {
+			if recover() != nil {
+				ok = false
+				m.r.log.Error("lens forms panicked", "lens", Line(name))
+			}
+		}()
+		forms = l.forms(pv.snap.Page)
+		return true
+	}()
+	if !ok {
+		return false
+	}
+	claimed := map[string]bool{}
+	for _, f := range forms {
+		claimed[f] = true
+	}
+	for _, b := range pv.snap.Page.Blocks {
+		if b.Type == baseline.TypeInputV1 && !claimed[pv.inputForm[b.ID]] {
+			return false
+		}
+	}
+	pv.claimed = claimed
+	return true
+}
+
 func (m *model) lensEnv(pv *pageView) LensEnv {
 	return LensEnv{
 		Renderers: m.r,
@@ -401,6 +438,13 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 		Save:      m.save,
 		OpenURL:   m.openURL,
 		Choose:    m.choose,
+		Submit: func(a *halyard.Action, subject string, values map[string]any, then func(*halyard.Outcome) tea.Cmd) tea.Cmd {
+			return m.lensSubmit(pv, a, subject, values, then)
+		},
+		Prompt: func(label, value string, then func(string) tea.Cmd) tea.Cmd {
+			return m.prompt(pv, label, value, then)
+		},
+		EditForm: func(form string) tea.Cmd { return m.lensEditForm(pv, form) },
 	}
 }
 

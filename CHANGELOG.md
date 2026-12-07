@@ -10,6 +10,18 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `Renderers.input` with `InputControl`, TUI `tui.Input` with
   `InputControl` (placeholder and colour swatch), `AppInputType` (Go),
   `appInputType` (TS, Swift).
+- Lens host APIs. A submit's `values` may hold values a vocabulary
+  defines through the action's `props` (core 7). TUI: `LensEnv.Submit`
+  sends a submit with values and gives the lens the outcome,
+  `LensEnv.Prompt` asks for one line, `LensForms` lets a lens claim the
+  page forms it draws (a page with unclaimed inputs stays a list) and
+  `LensEnv.EditForm` opens one. SwiftUI: `LensItem.submit` and
+  `BlockItem.submit` are `async` and return the outcome, `ServerImage`
+  draws a server path's image fetched with the user's credentials, and
+  `Renderers.lens(_:claims:_:)` leaves the claimed page actions out of
+  the toolbar. Lit: `submit` asks the action's `confirm` question first
+  and resolves null on cancel. In every client a confirm question that
+  another takes the place of counts as cancelled.
 - The shell may carry `search`, the path of a page that finds items by
   text (core 10.5). A client fetches it with the trimmed text as `q`
   after a 200 ms pause, cancels stale fetches, and offers each block's

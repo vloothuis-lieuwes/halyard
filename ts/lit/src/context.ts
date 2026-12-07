@@ -125,8 +125,8 @@ export class PageContext {
   auto = new Map<string, AutoState>();
   private ids = new Map<string, string>();
   targets: TargetRequest | null = null;
-  /** A submit action asking its `confirm` question; run sends it on yes (spec 6.1.5). */
-  confirming: { action: Action; run: () => void } | null = null;
+  /** A submit action asking its `confirm` question; run sends it on yes, cancel gives it up (spec 6.1.5). */
+  confirming: { action: Action; run: () => void; cancel?: () => void } | null = null;
   highlighted: string | null = null;
   /** The current step of a deck lens. */
   readonly deck = { id: "", at: 0 };
@@ -260,9 +260,20 @@ export class PageContext {
     void this.send(action, { subjects: ids });
   }
 
-  /** Submits action and resolves to its outcome, or null when it failed. Lenses use it for composers and quick add. */
+  /**
+   * Submits action and resolves to its outcome, or null when the user
+   * cancelled its `confirm` question or it failed. Lenses use it for
+   * composers, quick add, inline edits and ticks.
+   */
   submit(action: Action, perf: Performance): Promise<Outcome | null> {
-    return this.send(action, perf);
+    if (!action.confirm) return this.send(action, perf);
+    return new Promise((resolve) => {
+      this.askConfirm(
+        action,
+        () => resolve(this.send(action, perf)),
+        () => resolve(null),
+      );
+    });
   }
 
   /** Whether a submit of the action, or for the subject, waits for its outcome. */
@@ -300,10 +311,11 @@ export class PageContext {
 
   private confirmed = false;
 
-  /** Asks action's `confirm` question, if any, and runs run on yes. Returns whether it asked. */
-  private askConfirm(action: Action, run: () => void): boolean {
+  /** Asks action's `confirm` question, if any, and runs run on yes. A question that another takes the place of is cancelled. Returns whether it asked. */
+  private askConfirm(action: Action, run: () => void, cancel?: () => void): boolean {
     if (!action.confirm) return false;
-    this.confirming = { action, run };
+    this.confirming?.cancel?.();
+    this.confirming = { action, run, ...(cancel ? { cancel } : {}) };
     this.update();
     return true;
   }
