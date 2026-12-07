@@ -483,6 +483,8 @@ export class Renderers {
   readonly layouts: Layout[] = [];
   /** @internal Registered input controls, by {@link inputKey}. */
   readonly inputs = new Map<string, InputRenderer>();
+  /** @internal Colour hooks of decorations that colour a chosen value (spec 20.5), by decoration name. */
+  readonly choiceColors = new Map<string, (props: Props, value: string) => string | null>();
 
   /**
    * Registers a control for inputs of type (spec 6.5):
@@ -647,11 +649,53 @@ export class Renderers {
 
   /** Draws decoration name around the blocks and markup it applies to. */
   decoration<P>(name: string, decode: Decode<P>, wrap: (content: View, props: P) => View): this {
+    this.choiceColors.delete(name);
     this.views.decoration.set(this.need("decoration", name), (content, props) => {
       const r = decode(props);
       return r.ok ? wrap(content, r.value) : content;
     });
     return this;
+  }
+
+  /**
+   * Lets decoration name colour the chosen value of a `choice` input
+   * (spec 20.5). color returns a colour token for a value, or null for
+   * none. A token matches `[a-z][a-z0-9-]*`; the core sets
+   * `--hy-choice-bg: var(--<token>-bg)` and `--hy-choice-fg:
+   * var(--<token>-fg)` on the control, so the vocabulary's stylesheet
+   * defines those two properties per token, for light and dark. The label,
+   * the list and the keys stay the core control's. The decoration draws no
+   * box, and it is claimed in the caps.
+   */
+  choiceColor<P>(name: string, decode: Decode<P>, color: (props: P, value: string) => string | null): this {
+    const n = this.need("decoration", name);
+    this.views.decoration.set(n, (content) => content);
+    this.choiceColors.set(n, (props, value) => {
+      const r = decode(props);
+      return r.ok ? color(r.value, value) : null;
+    });
+    return this;
+  }
+
+  /**
+   * The colour token of the chosen value of choice input b: from the first
+   * decoration in its `decor` that colours a chosen value (spec 20.5), or
+   * null. A value that is not one of the choices has none.
+   */
+  choiceColorOf(b: Block, choices: readonly { value: string }[], value: string): string | null {
+    if (!choices.some((c) => c.value === value)) return null;
+    for (const d of decorFor(this.cat, (n) => this.draws("decoration", n), "block", b.type, b.decor)) {
+      const color = this.choiceColors.get(d.name);
+      if (!color) continue;
+      try {
+        const t = color(d.props, value);
+        return t !== null && COLOR_TOKEN.test(t) ? t : null;
+      } catch (e) {
+        console.warn(`halyard: decoration ${d.name} failed: ${e instanceof Error ? e.name : typeof e}`);
+        return null;
+      }
+    }
+    return null;
   }
 
   /**
@@ -693,6 +737,7 @@ export class Renderers {
   remove(name: string): this {
     const n = name;
     for (const m of Object.values(this.views)) m.delete(n);
+    this.choiceColors.delete(n);
     return this;
   }
 
@@ -724,6 +769,9 @@ export class Renderers {
     }, content);
   }
 }
+
+/** The form of a colour token (spec 20.5). */
+const COLOR_TOKEN = /^[a-z][a-z0-9-]*$/;
 
 /** Whether f names an app format of `longtext` (spec 6.5.2). */
 function appFormat(f: string | undefined): f is string {

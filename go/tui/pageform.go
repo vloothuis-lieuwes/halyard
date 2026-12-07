@@ -65,6 +65,9 @@ func (pv *pageView) blockInput(b *halyard.Block) (input, bool) {
 		return input{}, false
 	}
 	in := inputOf(b.Name(), props)
+	if in.Type == "choice" && pv.rs != nil {
+		in.Tags = pv.rs.choiceTags(b, in.Choices)
+	}
 	if pv.inputForm[b.ID] == "" && in.Type != "file" {
 		in.Readonly = true
 	}

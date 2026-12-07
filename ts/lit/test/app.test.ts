@@ -763,6 +763,76 @@ describe("<halyard-app>", () => {
     expect(app.querySelectorAll("form input, form textarea")).toHaveLength(3);
   });
 
+  it("colours the chosen value of a choice from a decoration, with checked tokens (spec 20.5)", async () => {
+    const ok = <P,>(p: P) => ({ value: p, problems: [], ok: true as const });
+    const r = new Renderers().vocabulary({
+      halyardManifest: 1,
+      vocabulary: "x",
+      decorations: {
+        "tint@1": { appliesTo: ["halyard.input@1"] },
+        "other@1": { appliesTo: ["halyard.input@1"] },
+        "boom@1": { appliesTo: ["halyard.input@1"], props: { tone: { type: "string", default: "" } } },
+      },
+    });
+    const tokens: Record<string, string> = { open: "x-blue", done: "Bad; color: red", wip: "x-red" };
+    r.choiceColor("x.tint@1", ok, (_p, v) => tokens[v] ?? null);
+    r.choiceColor("x.other@1", ok, () => "x-green");
+    r.choiceColor("x.boom@1", ok, () => {
+      throw new Error("boom");
+    });
+    expect(r.caps).toContain("x.tint@1");
+    const choices = [
+      { value: "open", label: "Open" },
+      { value: "done", label: "Done" },
+      { value: "wip", label: "In progress" },
+    ];
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Colours",
+      position: "1",
+      blocks: [
+        { id: "a", type: "halyard.input@1", label: "A", props: { name: "a", input: "choice", value: "open", choices }, decor: [{ name: "x.tint@1" }, { name: "x.other@1" }] },
+        { id: "b", type: "halyard.input@1", label: "B", props: { name: "b", input: "choice", value: "done", choices }, decor: [{ name: "x.tint@1" }] },
+        { id: "c", type: "halyard.input@1", label: "C", props: { name: "c", input: "choice", value: "gone", choices }, decor: [{ name: "x.tint@1" }] },
+        { id: "d", type: "halyard.input@1", label: "D", props: { name: "d", input: "choice", value: "open", choices } },
+        { id: "e", type: "halyard.input@1", label: "E", props: { name: "e", input: "choice", value: "open", choices }, decor: [{ name: "x.boom@1", props: { tone: 5 } }] },
+      ],
+      markup: [{ id: "f", kind: "halyard.form@1", label: "Edit", start: "a", end: "e" }],
+      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", scope: { level: "markup", target: "f" } }],
+    };
+    app.renderers = r;
+    await settle(app);
+    const sel = (id: string) => app.querySelector<HTMLSelectElement>(`select[data-hy-input="${id}"]`)!;
+    // The first colouring decoration counts; the label and the list stay the core control's.
+    expect(sel("a").classList.contains("hy-choice-colored")).toBe(true);
+    expect(sel("a").style.getPropertyValue("--hy-choice-bg")).toBe("var(--x-blue-bg)");
+    expect(sel("a").style.getPropertyValue("--hy-choice-fg")).toBe("var(--x-blue-fg)");
+    expect([...sel("a").options].map((o) => o.textContent)).toEqual(["None", "Open", "Done", "In progress"]);
+    // A token that is not [a-z][a-z0-9-]* is dropped.
+    expect(sel("b").classList.contains("hy-choice-colored")).toBe(false);
+    expect(sel("b").getAttribute("style") ?? "").not.toContain("color");
+    // A value that is not one of the choices has no colour, nor does an input without the decoration.
+    expect(sel("c").classList.contains("hy-choice-colored")).toBe(false);
+    expect(sel("d").classList.contains("hy-choice-colored")).toBe(false);
+    // A prop of the wrong type reads as its default; a hook that throws colours nothing.
+    expect(sel("e").classList.contains("hy-choice-colored")).toBe(false);
+    expect([...sel("e").options].map((o) => o.textContent)).toEqual(["None", "Open", "Done", "In progress"]);
+    // The colour follows the draft.
+    sel("a").value = "wip";
+    sel("a").dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(sel("a").style.getPropertyValue("--hy-choice-bg")).toBe("var(--x-red-bg)");
+    sel("a").value = "";
+    sel("a").dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(app);
+    expect(sel("a").classList.contains("hy-choice-colored")).toBe(false);
+    expect(sel("a").style.getPropertyValue("--hy-choice-bg")).toBe("");
+    // A removed decoration is no longer claimed and colours nothing.
+    r.remove("x.tint@1");
+    expect(r.caps).not.toContain("x.tint@1");
+  });
+
   it("draws placed markup deeper than the limit flat", async () => {
     const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", markup: { "grid@1": { props: {} } } });
     r.place("x.grid@1", (p) => ({ value: p, problems: [], ok: true as const }), () => ({ class: "x-grid" }));

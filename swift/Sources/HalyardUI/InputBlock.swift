@@ -30,7 +30,10 @@ struct InputBlock: View {
         VStack(alignment: .leading, spacing: 4) {
             if readonly {
                 LabeledContent {
-                    Text(verbatim: shown)
+                    HStack(spacing: 6) {
+                        if input.type == "choice", let c = choiceColor { ChoiceDot(color: c) }
+                        Text(verbatim: shown)
+                    }
                 } label: {
                     Text(verbatim: input.label)
                 }
@@ -77,6 +80,26 @@ struct InputBlock: View {
     }
 
     private var value: JSONValue { context.typed[block.id] ?? input.initial }
+
+    /// The core picker of a choice input.
+    private func choicePicker(_ label: Text) -> some View {
+        Picker(selection: Binding(get: { value.stringValue ?? "" }, set: { pick(.string($0)) })) {
+            // An empty value needs its own row, or the picker shows the first choice as chosen.
+            let choices = input.props.choices
+            if !choices.contains(where: { $0.value.isEmpty }), !input.required || (value.stringValue ?? "").isEmpty {
+                Text(verbatim: input.required ? s(.choose) : s(.none)).tag("")
+            }
+            ForEach(Array(choices.enumerated()), id: \.offset) { _, c in Text(verbatim: c.label).tag(c.value) }
+        } label: {
+            label
+        }
+    }
+
+    /// The colour a decoration gives the chosen value of a choice (spec 20.5), or nil.
+    private var choiceColor: Color? {
+        guard input.type == "choice" else { return nil }
+        return context.renderers.choiceColor(block, input.props.choices, value.stringValue ?? "")
+    }
 
     private func set(_ v: JSONValue?) { context.setTyped(block.id, v ?? .string("")) }
 
@@ -227,16 +250,15 @@ struct InputBlock: View {
                     .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
             }
         case "choice":
-            Picker(selection: Binding(get: { value.stringValue ?? "" }, set: { pick(.string($0)) })) {
-                // An empty value needs its own row, or the picker shows the first choice as chosen.
-                let choices = input.props.choices
-                if !choices.contains(where: { $0.value.isEmpty }), !input.required || (value.stringValue ?? "").isEmpty {
-                    Text(verbatim: input.required ? s(.choose) : s(.none)).tag("")
-                }
-                ForEach(Array(choices.enumerated()), id: \.offset) { _, c in Text(verbatim: c.label).tag(c.value) }
-            } label: {
-                label
+            // A decoration may colour the chosen value; the picker stays the core one (spec 20.5).
+            #if os(macOS)
+            HStack(spacing: 8) {
+                choicePicker(label)
+                if let c = choiceColor { ChoiceDot(color: c) }
             }
+            #else
+            choicePicker(label).tint(choiceColor)
+            #endif
         case "multichoice":
             VStack(alignment: .leading) {
                 label
@@ -646,5 +668,15 @@ struct FileInput: View {
                 failed = true
             }
         }
+    }
+}
+
+/// A dot in the colour of a chosen value (spec 20.5). The label beside it
+/// says the value, so assistive technology skips the dot.
+struct ChoiceDot: View {
+    let color: Color
+
+    var body: some View {
+        Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
     }
 }

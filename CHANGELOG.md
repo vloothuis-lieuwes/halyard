@@ -3,6 +3,15 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A decoration may colour the chosen value of a `choice` input (core
+  20.5). The control, its list, keys, keeping and label stay the core
+  ones. Register with `choiceColor(name, decode, (props, value) => token)`
+  (Lit: the token picks `--<token>-bg` and `--<token>-fg` from the
+  vocabulary's stylesheet), `choiceColor(P.self) { props, value in Color? }`
+  (SwiftUI: iOS tints the shown value, macOS and read-only inputs show a
+  dot) or `tui.ChoiceColor(r, name, func(props, value) (tui.TagColor,
+  bool))` (TUI: the bracketed label gets the colour). Each claims the
+  decoration in caps; the TUI now claims decorations too.
 - A vocabulary may place the children of markup of its kinds, such as a
   grid (core 4.6): `Renderers.place(kind, decode, it => ({ class, vars,
   cells }))` (Lit) gives class names and number variables for the list
