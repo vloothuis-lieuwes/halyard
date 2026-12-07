@@ -283,18 +283,26 @@ public final class Navigator {
 
     /// Opens shell entry item: in its region when the current screen has it
     /// and no task is on top, else as a new stack (spec 10.2.3, nav
-    /// entries). Choosing it again while its region shows it fetches the
-    /// page anew.
+    /// entries).
     public func openNav(_ item: NavItem) {
-        if let id = item.region, let next = navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") {
-            if next == regionStacks, regionStacks[id] == [item.path] {
-                regionReloads[id, default: 0] += 1
-            } else {
-                setStacks(next)
-            }
-            return
+        if !openEntry(item.path, region: item.region) { reset(item.path) }
+    }
+
+    /// Opens path in region id for a nav entry or a tab that names it (spec
+    /// 10.2.3, nav entries). False when the screen has no such region or a
+    /// task is on top: the caller then opens path as a new stack. Choosing
+    /// the page the region shows again draws it anew, which fetches it,
+    /// unless it holds unsaved edits.
+    func openEntry(_ path: String, region id: String?) -> Bool {
+        guard let id else { return false }
+        let item = NavItem(label: "", path: path, region: id)
+        guard let next = Halyard.navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") else { return false }
+        if next == regionStacks {
+            if !regionDirty.contains(id) { regionReloads[id, default: 0] += 1 }
+        } else {
+            setStacks(next)
         }
-        reset(item.path)
+        return true
     }
 
     /// Closes the top page of region id's stack, as its close control does.

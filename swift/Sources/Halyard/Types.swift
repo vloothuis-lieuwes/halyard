@@ -388,6 +388,15 @@ public struct NavItem: Codable, Equatable, Sendable {
     public var weight: String?
     /// Opens `path` in this region of the current screen, when it has one (spec 10.2.3).
     public var region: String?
+
+    public init(label: String, path: String, group: String? = nil, prefetch: PrefetchLevel? = nil, key: String? = nil, region: String? = nil) {
+        self.label = label
+        self.path = path
+        self.group = group
+        self.prefetch = prefetch
+        self.key = key
+        self.region = region
+    }
 }
 
 /// The label, or the id when the label is empty.
