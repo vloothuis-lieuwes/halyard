@@ -477,6 +477,10 @@
       "name": "choices hold insert, whatever the block type",
       "op": "suggest_choices",
       "page": {
+        "halyard": "2.1",
+        "path": "/m",
+        "title": "M",
+        "position": "1",
         "blocks": [
           {
             "id": "TKT-1",
@@ -544,6 +548,10 @@
       "name": "an insert over 1024 characters is left out",
       "op": "suggest_choices",
       "page": {
+        "halyard": "2.1",
+        "path": "/m",
+        "title": "M",
+        "position": "1",
         "blocks": [
           {
             "id": "a",
