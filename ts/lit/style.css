@@ -773,9 +773,17 @@ halyard-app a.hy-open {
   background: var(--hy-accent-soft);
 }
 
-hy-relation {
+hy-relation,
+hy-suggest {
   position: relative;
   display: block;
+}
+
+.hy-relation-list li.hy-create {
+  justify-content: flex-start;
+  gap: 0.3rem;
+  color: var(--hy-accent);
+  border-top: 1px solid var(--hy-border);
 }
 
 .hy-relation-list {

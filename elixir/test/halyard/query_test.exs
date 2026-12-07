@@ -99,4 +99,17 @@ defmodule Halyard.QueryTest do
              refused: [%{code: "needs_input"}]
            } = o
   end
+
+  test "created dismisses and names the new item" do
+    o = Halyard.Outcome.created("P-9", "Jan")
+
+    assert Halyard.Outcome.to_map(o) == %{
+             "outcome" => "stored",
+             "dismiss" => true,
+             "choice" => %{"value" => "P-9", "label" => "Jan"}
+           }
+
+    assert {:ok, %Halyard.Outcome{choice: %Halyard.Choice{value: "P-9"}}} =
+             Halyard.Outcome.from_map(%{"outcome" => "stored", "choice" => %{"value" => "P-9"}})
+  end
 end

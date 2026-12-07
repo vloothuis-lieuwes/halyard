@@ -31,6 +31,46 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     #expect(n.stack.map(\.path) == ["/home", "/list"])
 }
 
+@MainActor @Test func aCreateHandsItsNewItemToTheInput() {
+    let n = started()
+    let jan = Choice(value: "P-9", label: "Jan")
+    n.openCreate("/person/new?q=jan", input: "in:who", from: 0, path: "/home")
+    #expect(n.stack.last == Screen(path: "/person/new?q=jan", intent: "task"))
+    // A page that asks for input sits above the create entry; its outcome counts.
+    n.apply(Nav(to: "/ask", intent: "task"), from: 1, path: "/person/new?q=jan", gone: false)
+    n.apply(Nav(dismiss: true, until: "/home"), from: 2, path: "/ask", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home"])
+    #expect(n.choices[0] == DeliveredChoice(input: "in:who", choice: jan, token: 1))
+    n.takeChoice(0)
+    #expect(n.choices.isEmpty && n.creates.isEmpty)
+
+    // An outcome that opens another page instead hands nothing over.
+    n.openCreate("/person/new", input: "in:who", from: 0, path: "/home")
+    n.apply(Nav(to: "/person/P-9", dismiss: true), from: 1, path: "/person/new", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home", "/person/P-9"])
+    #expect(n.choices.isEmpty)
+
+    // Closing the create entry ends the pending create.
+    n.reset("/home")
+    n.openCreate("/person/new", input: "in:who", from: 0, path: "/home")
+    n.truncate(to: 1)
+    #expect(n.creates.isEmpty)
+    n.apply(Nav(to: "/x"), from: 0, path: "/home", gone: false, choice: jan)
+    #expect(n.choices.isEmpty)
+
+    // A create page opens a create of its own: its item goes to the inner input.
+    n.reset("/home")
+    n.openCreate("/project/new", input: "in:project", from: 0, path: "/home")
+    n.openCreate("/person/new", input: "in:lead", from: 1, path: "/project/new")
+    n.apply(Nav(dismiss: true), from: 2, path: "/person/new", gone: false, choice: jan)
+    #expect(n.stack.map(\.path) == ["/home", "/project/new"])
+    #expect(n.choices[1]?.input == "in:lead" && n.choices[0] == nil)
+    let prj = Choice(value: "PRJ-1", label: "Apollo")
+    n.takeChoice(1)
+    n.apply(Nav(dismiss: true), from: 1, path: "/project/new", gone: false, choice: prj)
+    #expect(n.choices[0]?.input == "in:project" && n.choices[0]?.choice == prj)
+}
+
 @MainActor @Test func aResetAsksBeforeDiscardingEdits() {
     let n = started()
     n.apply(Nav(to: "/form", intent: "task"), from: 0, path: "/home", gone: false)

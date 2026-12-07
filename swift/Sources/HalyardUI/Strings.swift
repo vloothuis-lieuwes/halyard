@@ -11,7 +11,7 @@ public enum Msg: String, CaseIterable, Sendable {
     case pageGone, cannotShow, links, yes, no, unsupported, loading
     case noLongerApplies, waitForUpload, fillRequired, searchTooLong, actionNotAvailable
     case earlierRefused, earlierFailed, noAnswer, notSent
-    case saving, saved, fillThisIn
+    case saving, saved, fillThisIn, nothingFound
 }
 
 /// The client's own texts in the shell's language, and the locale and time
@@ -86,7 +86,7 @@ private let tables: [String: [Msg: String]] = [
         .notSaved: "Not saved", .discardChanges: "Discard unsaved changes?", .discard: "Discard",
         .keepEditing: "Keep editing", .needsHTTPS: "The server address must use HTTPS",
         .choose: "Choose", .none: "None", .clear: "Clear", .add: "Add",
-        .choicesFailed: "The choices could not be loaded.", .remove: "Remove", .chooseFile: "Choose file",
+        .choicesFailed: "The choices could not be loaded.", .nothingFound: "Nothing found", .remove: "Remove", .chooseFile: "Choose file",
         .photo: "Photo", .uploadFailed: "The upload failed.", .preview: "Preview", .close: "Close",
         .notAvailable: "Not available", .cannotLoad: "Cannot load the page", .tryingAgain: "Trying again.",
         .notUpToDate: "Not up to date", .selectionChanged: "The selection changed. Run the action on these items?",
@@ -108,7 +108,7 @@ private let tables: [String: [Msg: String]] = [
         .notSaved: "Niet opgeslagen", .discardChanges: "Wijzigingen weggooien?", .discard: "Weggooien",
         .keepEditing: "Verder bewerken", .needsHTTPS: "Het serveradres moet HTTPS gebruiken",
         .choose: "Kies er een", .none: "Geen", .clear: "Wissen", .add: "Toevoegen",
-        .choicesFailed: "De keuzes konden niet worden geladen.", .remove: "Verwijderen",
+        .choicesFailed: "De keuzes konden niet worden geladen.", .nothingFound: "Niets gevonden", .remove: "Verwijderen",
         .chooseFile: "Kies bestand", .photo: "Foto", .uploadFailed: "Uploaden mislukt.", .preview: "Voorbeeld",
         .close: "Sluiten", .notAvailable: "Niet beschikbaar", .cannotLoad: "Pagina kan niet worden geladen",
         .tryingAgain: "Opnieuw proberen.", .notUpToDate: "Niet actueel",

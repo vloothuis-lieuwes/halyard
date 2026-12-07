@@ -23,6 +23,21 @@ public enum Baseline: Vocabulary {
                 }
               }
             },
+            "create": {
+              "doc": "A page that creates a new item for a relation input.",
+              "members": {
+                "label": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The text of the control."
+                },
+                "to": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The path of the create page, without q."
+                }
+              }
+            },
             "field": {
               "doc": "One labelled value of an entry.",
               "members": {
@@ -64,6 +79,21 @@ public enum Baseline: Vocabulary {
                   "doc": "The value for display."
                 }
               }
+            },
+            "suggest": {
+              "doc": "A list of text to insert in a Markdown input after a trigger character.",
+              "members": {
+                "source": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The path of the page that lists the choices; each block's props hold insert."
+                },
+                "trigger": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "One ASCII punctuation character, such as @."
+                }
+              }
             }
           },
           "blocks": {
@@ -89,6 +119,11 @@ public enum Baseline: Vocabulary {
                   "type": "list<choice>",
                   "default": [],
                   "doc": "For choice and multichoice: the options."
+                },
+                "create": {
+                  "type": "list<create>",
+                  "default": [],
+                  "doc": "For relation: pages that create a new item, one control each."
                 },
                 "format": {
                   "type": "string",
@@ -155,6 +190,11 @@ public enum Baseline: Vocabulary {
                   "default": "",
                   "doc": "For number: the step, in number form, greater than 0. Empty: none."
                 },
+                "suggest": {
+                  "type": "list<suggest>",
+                  "default": [],
+                  "doc": "For longtext with format markdown: lists of text to insert after a trigger."
+                },
                 "value": {
                   "type": "string",
                   "default": "",
@@ -198,6 +238,20 @@ public enum Baseline: Vocabulary {
         }
     }
 
+    /// Struct create. A page that creates a new item for a relation input.
+    public struct Create: Equatable, Sendable {
+        /// The text of the control.
+        public var label: String
+        /// The path of the create page, without q.
+        public var to: String
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.label = values["label"].string
+            self.to = values["to"].string
+        }
+    }
+
     /// Struct field. One labelled value of an entry.
     public struct Field: Equatable, Sendable {
         public enum KindValue: String, Sendable, CaseIterable {
@@ -231,6 +285,20 @@ public enum Baseline: Vocabulary {
         }
     }
 
+    /// Struct suggest. A list of text to insert in a Markdown input after a trigger character.
+    public struct Suggest: Equatable, Sendable {
+        /// The path of the page that lists the choices; each block's props hold insert.
+        public var source: String
+        /// One ASCII punctuation character, such as @.
+        public var trigger: String
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.source = values["source"].string
+            self.trigger = values["trigger"].string
+        }
+    }
+
     /// The props of block entry@1. A plain item: its label, optional text and fields.
     public struct EntryV1: BlockProps, Equatable {
         public static let typeName = "halyard.entry@1"
@@ -253,6 +321,8 @@ public enum Baseline: Vocabulary {
         public static var vocabulary: Manifest { Baseline.manifest }
         /// For choice and multichoice: the options.
         public var choices: [Baseline.Choice]
+        /// For relation: pages that create a new item, one control each.
+        public var create: [Baseline.Create]
         /// For longtext: the kind of text, such as markdown.
         public var format: String
         /// One line of help shown with the input.
@@ -279,6 +349,8 @@ public enum Baseline: Vocabulary {
         public var source: String
         /// For number: the step, in number form, greater than 0. Empty: none.
         public var step: String
+        /// For longtext with format markdown: lists of text to insert after a trigger.
+        public var suggest: [Baseline.Suggest]
         /// The initial value. For boolean, "true" is checked. Not used by multichoice.
         public var value: String
         /// For multichoice: the initial values.
@@ -287,6 +359,7 @@ public enum Baseline: Vocabulary {
         /// Takes decoded values, as `decodeProps` returns them.
         public init(_ values: Props) {
             self.choices = values["choices"].list.map { Baseline.Choice(Optional($0).object) }
+            self.create = values["create"].list.map { Baseline.Create(Optional($0).object) }
             self.format = values["format"].string
             self.help = values["help"].string
             self.input = values["input"].string
@@ -300,6 +373,7 @@ public enum Baseline: Vocabulary {
             self.required = values["required"].bool
             self.source = values["source"].string
             self.step = values["step"].string
+            self.suggest = values["suggest"].list.map { Baseline.Suggest(Optional($0).object) }
             self.value = values["value"].string
             self.values = values["values"].list.map { Optional($0).string }
         }

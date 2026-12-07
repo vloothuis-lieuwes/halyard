@@ -1,0 +1,15 @@
+{
+  "doc": "A page that creates a new item for a relation input.",
+  "members": {
+    "label": {
+      "type": "string",
+      "role": "core",
+      "doc": "The text of the control."
+    },
+    "to": {
+      "type": "string",
+      "role": "core",
+      "doc": "The path of the create page, without q."
+    }
+  }
+}

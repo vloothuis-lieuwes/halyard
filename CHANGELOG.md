@@ -3,6 +3,24 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A `relation` input may carry `create`, `{"label", "to"}` entries (core
+  6.5.2). A client that follows 10.1 shows one control per entry with the
+  choices and opens `to`, with the search text as `q`, as a task. A stored
+  outcome of that task with `choice` (`{"value", "label"}`, core 7.2) that
+  dismisses it back to the input sets the input, as a pick. Lit and
+  SwiftUI offer it; the TUI does not follow 10.1 and does not. Libraries:
+  `CreateEntries` and `Created` (Go), `createEntries` (TS, Swift),
+  `Halyard.Upload.create_entries/2` and `Halyard.Outcome.created/2`
+  (Elixir).
+- A Markdown `longtext` may carry `suggest`, `{"trigger", "source"}`
+  entries (core 6.5.2). Typing an ASCII punctuation trigger at the start
+  of a word opens a list from `source` with the rest of the word as `q`;
+  each block whose props hold a string `insert` is a choice, and a pick
+  replaces the trigger and the query with it. Lit, SwiftUI (at the end of
+  the text) and the TUI offer it. Libraries: `SuggestEntries`,
+  `QueryBefore` and `SuggestChoices` (Go), `suggestEntries`,
+  `suggestQuery` and `suggestChoices` (TS, Swift), `Halyard.Upload`
+  (Elixir).
 - Marks and the `quote` gesture (core 3.1, 6.2 to 6.4), for comments on
   part of a block. A block's `marks` point out passages of its `text` by
   code point offsets; actions of scope level `mark` act on one, with a

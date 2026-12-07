@@ -1,6 +1,9 @@
 package halyard
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 // A file input sends only what the user picked: never a server value,
 // readonly or not (spec 6.5.2).
@@ -35,6 +38,13 @@ func TestNeedsInput(t *testing.T) {
 		if _, ok := NeedsInput(o); ok {
 			t.Errorf("%+v read as needs_input", o)
 		}
+	}
+}
+
+func TestCreated(t *testing.T) {
+	b, err := json.Marshal(Created("P-9", "Jan"))
+	if err != nil || string(b) != `{"outcome":"stored","choice":{"value":"P-9","label":"Jan"},"dismiss":true}` {
+		t.Fatalf("%s %v", b, err)
 	}
 }
 

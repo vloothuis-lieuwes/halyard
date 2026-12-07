@@ -23,6 +23,7 @@ import {
   type Outcome,
   type Page,
   type Performance,
+  type Choice,
   type Problem,
   type QuoteValues,
   type ReadPoint,
@@ -39,7 +40,7 @@ export type OpenMode = "drill" | "replace" | "reset";
 /** What a page context needs from the app. */
 export interface ScreenHost {
   /** Applies navigation from the screen key. `warnings` go to the screen that becomes current when key leaves. */
-  navigate(n: Nav, from: string, warnings?: Problem[]): void;
+  navigate(n: Nav, from: string, warnings?: Problem[], choice?: Choice): void;
   isCurrent(key: string): boolean;
   stackFor(key: string): Screen[];
   /** Shows a notice outside the page, such as a refusal of a screen the user left. */
@@ -68,6 +69,12 @@ export interface ScreenHost {
   /** Whether the screen key is presented, or null when it cannot be. */
   presenting?(key: string): boolean | null;
   present?(key: string): void;
+  /**
+   * Opens path, a create entry of relation input id on the screen from, as
+   * a task, and remembers it as the screen's pending create (spec 6.5.2).
+   * Absent where a page offers no create, such as on a region page.
+   */
+  openCreate?(from: string, id: string, path: string): void;
   /** Called after any stored outcome, so pages no stream keeps fresh can be fetched again (spec 10.2.5). */
   stored?(): void;
   /**
@@ -120,6 +127,8 @@ export interface TargetRequest {
 
 /** What the views of one screen share: the session, the resolver, the registry and open requests. */
 export class PageContext {
+  /** The label of a relation input's value the user picked or created, per input block id (spec 6.5.2). */
+  relationLabels = new Map<string, string>();
   /** What the user typed, per input block id, until the form is submitted or the page closes (spec 6.5). */
   typed = new Map<string, unknown>();
   /** The state of each form, by form markup id. */
@@ -442,6 +451,37 @@ export class PageContext {
       }
       this.host.dirty(this.dirtyId(form), true);
     }
+  }
+
+  /** Whether this screen offers the create entries of relation inputs (spec 6.5.2). */
+  get canCreate(): boolean {
+    return !!this.host.openCreate;
+  }
+
+  /** Opens path, a create entry of relation input id, as a task (spec 6.5.2). In an autosave form the draft starts now (6.5.4). */
+  openCreate(id: string, path: string): void {
+    const form = this.resolver?.formOf(id);
+    if (form && this.resolver?.autosaveAction(form)) {
+      const st = this.autoState(id);
+      if (!st.edited) st.read = this.session.read();
+    }
+    this.host.openCreate?.(this.key, id, path);
+  }
+
+  /**
+   * Sets relation input id to the item a create page made (spec 6.5.2), as
+   * a pick: an autosave form keeps it. Nothing happens when the page on
+   * view no longer holds the input, or it is readonly.
+   */
+  applyChoice(id: string, choice: Choice): void {
+    const r = this.resolver;
+    const form = r?.formOf(id);
+    const input = form ? r!.formInputs(form)?.find((i) => i.block.id === id) : undefined;
+    if (!form || !input || input.props.input !== "relation" || input.props.readonly) return;
+    this.relationLabels.set(id, choice.label || choice.value);
+    this.setTyped(id, choice.value);
+    if (r!.autosaveAction(form)) this.keep(id, null);
+    this.update();
   }
 
   /** The key of form id in the app's set of forms with unsaved edits. */
@@ -780,7 +820,8 @@ export class PageContext {
     if (!current) return out;
     this.session.takeFocus();
     const leaves = n.dismiss === true || (n.intent === "replace" && !!n.to);
-    this.host.navigate(n, this.key, leaves ? warnings : undefined);
+    const choice = out.choice && typeof out.choice.value === "string" && out.choice.value !== "" ? out.choice : undefined;
+    this.host.navigate(n, this.key, leaves ? warnings : undefined, choice);
     return out;
   }
 

@@ -20,6 +20,7 @@ import {
   type Nav,
   type NavItem,
   type Page,
+  type Choice,
   type Problem,
   type Region,
   type SearchResult,
@@ -179,6 +180,8 @@ export class HalyardAppElement extends LitElement {
   private nav: Navigator | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly screens = new Map<string, ScreenState>();
+  /** Pending creates (spec 6.5.2), by the key of the screen whose relation input opened them: the input and the create entry. */
+  private readonly creates = new Map<string, { input: string; entry: string }>();
   /** The key of the screen a replace in progress takes the place of. */
   private replacing: string | null = null;
   private notes: Notice[] = [];
@@ -227,7 +230,8 @@ export class HalyardAppElement extends LitElement {
   };
   private readonly host: ScreenHost = this.withFiles({
     ...this.services,
-    navigate: (n, from, warnings) => this.navigate(n, from, warnings),
+    navigate: (n, from, warnings, choice) => this.navigate(n, from, warnings, choice),
+    openCreate: (from, id, path) => this.openCreate(from, id, path),
     isCurrent: (key) => this.nav?.isCurrent(key) ?? false,
     stackFor: (key) => this.nav?.stackFor(key) ?? [],
     openRegion: (a, to, from) => this.nav?.isCurrent(from) === true && this.openRegion(a, to, null),
@@ -432,6 +436,8 @@ export class HalyardAppElement extends LitElement {
     const nav = this.nav;
     if (!nav || !this.queue) return;
     const keys = new Set(nav.stack.map((e) => e.key));
+    // A pending create ends when its create entry, or its screen, leaves the stack (spec 6.5.2).
+    for (const [opener, c] of this.creates) if (!keys.has(opener) || !keys.has(c.entry)) this.creates.delete(opener);
     let held: ScreenState | undefined;
     for (const [key, s] of this.screens) {
       if (keys.has(key)) continue;
@@ -558,18 +564,53 @@ export class HalyardAppElement extends LitElement {
     }
   }
 
-  private navigate(n: Nav, from: string, warnings?: Problem[]): void {
+  /** Opens path, a create entry of relation input id on screen from, as a task, and remembers it (spec 6.5.2). */
+  private openCreate(from: string, id: string, path: string): void {
+    const nav = this.nav;
+    if (!nav?.isCurrent(from)) return;
+    if (nav.apply({ to: path, intent: "task" }) !== true || !nav.current || nav.current.key === from) return;
+    // One pending create per screen: a newer one replaces it.
+    this.creates.set(from, { input: id, entry: nav.current.key });
+  }
+
+  /**
+   * The pending create whose `choice` a stored outcome from screen from
+   * may apply (spec 6.5.2): the innermost one whose create entry is from or
+   * below it.
+   */
+  private createFor(from: string): { opener: string; input: string; entry: string } | null {
+    const stack = this.nav?.stack ?? [];
+    const at = stack.findIndex((e) => e.key === from);
+    // A create page may open a create of its own: the innermost one wins.
+    let best: { opener: string; input: string; entry: string } | null = null;
+    let bestAt = -1;
+    for (const [opener, c] of this.creates) {
+      const i = stack.findIndex((e) => e.key === c.entry);
+      if (i >= 0 && at >= i && i > bestAt) {
+        best = { opener, ...c };
+        bestAt = i;
+      }
+    }
+    return best;
+  }
+
+  private navigate(n: Nav, from: string, warnings?: Problem[], choice?: Choice): void {
     const nav = this.nav;
     if (!nav) return;
     // The replaced screen on view speaks for the screen that replaces it.
     for (const s of this.screens.values()) if (s.prev?.ctx.key === from) from = s.entry.key;
     if (!nav.isCurrent(from)) return;
+    const create = choice ? this.createFor(from) : null;
     this.replacing = n.intent === "replace" && n.dismiss !== true ? from : null;
     let res: ReturnType<Navigator["apply"]>;
     try {
       res = nav.apply(n);
     } finally {
       this.replacing = null;
+    }
+    // The create entry left and its opener is current again: the new item becomes the input's value (spec 6.5.2).
+    if (create && choice && res === true && !nav.stack.some((e) => e.key === create.entry) && nav.isCurrent(create.opener)) {
+      this.screens.get(create.opener)?.ctx.applyChoice(create.input, choice);
     }
     const cur = nav.current && this.screens.get(nav.current.key);
     if (!cur) return;

@@ -55,6 +55,16 @@ struct ScreenHooks {
     var stack: () -> [Screen]? = { nil }
     /// Follows the navigation of an action or outcome. The flag is true when the page is gone.
     var navigate: (Nav, Bool) -> Void
+    /// Follows the navigation of an outcome that names a created item
+    /// (spec 6.5.2); nil where a page offers no create.
+    var navigateChoice: ((Nav, Bool, Choice) -> Void)? = nil
+    /// Opens a create entry of a relation input as a task (spec 6.5.2); nil
+    /// where a page offers no create, such as a region page.
+    var openCreate: ((ID, String) -> Void)? = nil
+    /// The new item of a create waiting for this screen's input.
+    var choice: () -> DeliveredChoice? = { nil }
+    /// This screen took its waiting choice.
+    var tookChoice: () -> Void = {}
     /// Replaces the whole stack with path, as a shell `nav` entry does.
     var reset: (String) -> Void = { _ in }
     /// Called with every page the session shows.
@@ -613,7 +623,13 @@ public final class PageContext {
                     if selection.isEmpty { selecting = false }
                 }
                 let nav = outcomeNav(out)
-                if !(nav.to ?? "").isEmpty || nav.dismiss == true { hooks.navigate(nav, session.gone != nil) }
+                if !(nav.to ?? "").isEmpty || nav.dismiss == true {
+                    if let c = out.choice, !c.value.isEmpty, let go = hooks.navigateChoice {
+                        go(nav, session.gone != nil, c)
+                    } else {
+                        hooks.navigate(nav, session.gone != nil)
+                    }
+                }
             }
             return out
         } catch let dropped as SubmitDropped {
@@ -696,6 +712,34 @@ public final class PageContext {
     }
 
     /// The blocks of the page a relation input lists (spec 6.5.2).
+    /// Whether relation inputs on this page offer their create entries (spec 6.5.2).
+    var canCreate: Bool { hooks.openCreate != nil && region == nil }
+
+    /// Opens path, a create entry of relation input id, as a task (spec
+    /// 6.5.2). In an autosave form the draft starts now (spec 6.5.4).
+    func openCreate(_ id: ID, path: String) {
+        if autosaves(id) { auto.edit(id, read: session.read()) }
+        hooks.openCreate?(id, path)
+    }
+
+    /// Sets relation input id to the item a create page made (spec 6.5.2),
+    /// as a pick: an autosave form keeps it. Nothing happens when the page
+    /// on view no longer holds the input, or it is readonly.
+    func applyChoice(_ id: ID, _ c: Choice) {
+        guard let r = offering, let form = r.formOf(id), let input = r.form(form)?.first(where: { $0.id == id }),
+            input.type == "relation", !input.readonly
+        else { return }
+        relationLabels[id] = c.label.isEmpty ? c.value : c.label
+        setTyped(id, .string(c.value))
+        keep(id)
+    }
+
+    /// The suggestions of a Markdown input for query q (spec 6.5.2).
+    func suggestions(_ source: String, query: String) async throws -> [SuggestChoice] {
+        guard let client, let path = relationPath(source, query: query) else { return [] }
+        return suggestChoices(try await client.page(path))
+    }
+
     func relationChoices(_ source: String, query: String) async throws -> [(id: ID, label: String)] {
         guard let client, let path = relationPath(source, query: query) else { return [] }
         return try await client.page(path).blocks.map { ($0.id, $0.name) }

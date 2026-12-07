@@ -115,6 +115,12 @@ public struct PageView: View {
             if session.confirmed != nil, let page = session.page { context.hooks.shown(page) }
             context.pruneSelection()
         }
+        // The new item of a create the user opened from this page (spec 6.5.2).
+        .onChange(of: context.hooks.choice()?.token, initial: true) {
+            guard let c = context.hooks.choice() else { return }
+            context.hooks.tookChoice()
+            context.applyChoice(c.input, c.choice)
+        }
         .onAppear { context.strings = s }
         .onChange(of: s) { context.strings = s }
         .onChange(of: session.gone) {

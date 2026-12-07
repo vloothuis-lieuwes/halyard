@@ -142,6 +142,7 @@ var nl = map[string]string{
 	"Could not start the browser.":                                           "Kon de browser niet starten.",
 	"Opened in the browser.":                                                 "Geopend in de browser.",
 	"No matches.":                                                            "Niets gevonden.",
+	"The suggestions could not be loaded.":                                   "De suggesties konden niet worden geladen.",
 	"This app cannot upload files.":                                          "Deze app kan geen bestanden uploaden.",
 	"Uploading…":                                                             "Uploaden…",
 	"No bulk action applies to this item.":                                   "Geen bulkactie past bij dit item.",

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
 )
 
@@ -55,30 +56,33 @@ type vectorCase struct {
 	Item      json.RawMessage   `json:"item"`
 	Values    map[string]any    `json:"values"`
 	// Op commit: the kept input's name, its value and its effective value.
-	Input     string          `json:"input"`
-	Kept      any             `json:"kept"`
-	Effective any             `json:"effective"`
-	Path      string          `json:"path"`
-	Shell     *Shell          `json:"shell"`
-	Source    string          `json:"source"`
-	IDs       []string        `json:"ids"`
-	Text      string          `json:"text"`
-	Strict    bool            `json:"strict"`
-	ChunksB64 []string        `json:"chunks_b64"`
-	Gen       scaleGen        `json:"gen"`
-	Small     scaleGen        `json:"small"`
-	Run       []string        `json:"run"`
-	Ratio     float64         `json:"ratio"`
-	Regions   []Region        `json:"regions"`
-	Stacks    RegionStacks    `json:"stacks"`
-	From      *string         `json:"from"`
-	Open      *Action         `json:"open"`
-	Rule      *string         `json:"rule"`
-	Before    []Region        `json:"before"`
-	After     []Region        `json:"after"`
-	Profiles  [][]string      `json:"profiles"`
-	Posted    []string        `json:"posted"`
-	Expect    json.RawMessage `json:"expect"`
+	Input     string             `json:"input"`
+	Kept      any                `json:"kept"`
+	Effective any                `json:"effective"`
+	Path      string             `json:"path"`
+	Shell     *Shell             `json:"shell"`
+	Source    string             `json:"source"`
+	IDs       []string           `json:"ids"`
+	Text      string             `json:"text"`
+	Create    []baseline.Create  `json:"create"`
+	Suggest   []baseline.Suggest `json:"suggest"`
+	Caret     int                `json:"caret"`
+	Strict    bool               `json:"strict"`
+	ChunksB64 []string           `json:"chunks_b64"`
+	Gen       scaleGen           `json:"gen"`
+	Small     scaleGen           `json:"small"`
+	Run       []string           `json:"run"`
+	Ratio     float64            `json:"ratio"`
+	Regions   []Region           `json:"regions"`
+	Stacks    RegionStacks       `json:"stacks"`
+	From      *string            `json:"from"`
+	Open      *Action            `json:"open"`
+	Rule      *string            `json:"rule"`
+	Before    []Region           `json:"before"`
+	After     []Region           `json:"after"`
+	Profiles  [][]string         `json:"profiles"`
+	Posted    []string           `json:"posted"`
+	Expect    json.RawMessage    `json:"expect"`
 }
 
 func (c *vectorCase) catalog(t *testing.T) *manifest.Catalog {
@@ -383,6 +387,16 @@ func runCase(t *testing.T, c *vectorCase) {
 		if s, ok := RelationPath(c.Source, c.Text); ok {
 			got = s
 		}
+	case "create_entries":
+		got = CreateEntries(c.Create, c.Text)
+	case "suggest_entries":
+		got = SuggestEntries(c.Suggest)
+	case "suggest_query":
+		if q, ok := QueryBefore(SuggestEntries(c.Suggest), c.Text, c.Caret); ok {
+			got = q
+		}
+	case "suggest_choices":
+		got = SuggestChoices(c.Page)
 	case "search_path":
 		if s, ok := SearchPath(c.Shell, c.Text); ok {
 			got = s

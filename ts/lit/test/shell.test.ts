@@ -526,6 +526,140 @@ describe("<halyard-app> shell", () => {
     expect(server.submits[0]).toMatchObject({ action: "assign", values: { who: "p1" } });
   });
 
+  it("creates an item from a relation input and takes it as the value", async () => {
+    server.pages["/people"] = page("/people", { blocks: [{ id: "p1", type: "halyard.entry@1", label: "Ann" }] });
+    server.pages["/person/new"] = page("/person/new", form("New person", [{ label: "Name", props: { name: "name" } }], [{ id: "make", label: "Make", weight: "main" }]));
+    server.pages["/p"] = page(
+      "/p",
+      form(
+        "Assign",
+        [
+          { label: "Note", props: { name: "note" } },
+          { label: "Who", props: { name: "who", input: "relation", source: "/people", create: [{ label: "New person", to: "/person/new" }] } },
+        ],
+        [{ id: "assign", label: "Assign" }],
+      ),
+    );
+    server.answer = async (s) =>
+      s.action === "make" ? { outcome: "stored", dismiss: true, choice: { value: "p9", label: "Jan Vos" } } : { outcome: "stored" };
+    history.replaceState(null, "", "/p");
+    await mount();
+    type(app.querySelector<HTMLInputElement>('[data-hy-input="in:note"]')!, "kept");
+    const rel = app.querySelector<HyRelationElement>("hy-relation")!;
+    const input = rel.querySelector("input")!;
+    input.value = "jan";
+    input.dispatchEvent(new Event("input"));
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
+    const create = rel.querySelector<HTMLElement>("li.hy-create")!;
+    expect(create.textContent).toContain("New person");
+    create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await settle(app);
+    expect(server.fetched).toContain("/person/new?q=jan");
+    formButton(app.querySelector("dialog") ?? app, "Make").click();
+    await settle(app);
+    const back = app.querySelector<HyRelationElement>("hy-relation")!;
+    expect(back.querySelector("input")!.value).toBe("Jan Vos");
+    expect(app.querySelector<HTMLInputElement>('[data-hy-input="in:note"]')!.value).toBe("kept");
+    formButton(app, "Assign").click();
+    await settle(app);
+    expect(server.submits.at(-1)).toMatchObject({ action: "assign", values: { who: "p9", note: "kept" } });
+  });
+
+  it("ignores a choice when the create outcome opens another page", async () => {
+    server.pages["/people"] = page("/people");
+    server.pages["/person/new"] = page("/person/new", form("New person", [{ label: "Name", props: { name: "name" } }], [{ id: "make", label: "Make" }]));
+    server.pages["/person/p9"] = page("/person/p9");
+    server.pages["/p"] = page("/p", form("Assign", [{ label: "Who", props: { name: "who", input: "relation", source: "/people", create: [{ label: "New", to: "/person/new" }] } }], [{ id: "assign", label: "Assign" }]));
+    server.answer = async () => ({ outcome: "stored", dismiss: true, to: "/person/p9", choice: { value: "p9", label: "Jan" } });
+    history.replaceState(null, "", "/p");
+    await mount();
+    const rel = app.querySelector<HyRelationElement>("hy-relation")!;
+    rel.querySelector("input")!.dispatchEvent(new Event("focus"));
+    await settle(app);
+    rel.querySelector<HTMLElement>("li.hy-create")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await settle(app);
+    formButton(app.querySelector("dialog") ?? app, "Make").click();
+    await settle(app);
+    expect(titles(app).at(-1)).toBe("/person/p9");
+  });
+
+  it("hands a nested create's item to the inner input", async () => {
+    server.pages["/people"] = page("/people");
+    server.pages["/projects"] = page("/projects");
+    server.pages["/person/new"] = page("/person/new", form("New person", [{ label: "Name", props: { name: "name" } }], [{ id: "make-person", label: "Make person" }]));
+    server.pages["/project/new"] = page(
+      "/project/new",
+      form("New project", [{ label: "Lead", props: { name: "lead", input: "relation", source: "/people", create: [{ label: "New person", to: "/person/new" }] } }], [
+        { id: "make-project", label: "Make project" },
+      ]),
+    );
+    server.pages["/p"] = page("/p", form("Assign", [{ label: "Project", props: { name: "project", input: "relation", source: "/projects", create: [{ label: "New project", to: "/project/new" }] } }], [{ id: "assign", label: "Assign" }]));
+    server.answer = async (s) =>
+      s.action === "make-person"
+        ? { outcome: "stored", dismiss: true, choice: { value: "P-9", label: "Jan" } }
+        : { outcome: "stored", dismiss: true, choice: { value: "PRJ-1", label: "Apollo" } };
+    history.replaceState(null, "", "/p");
+    await mount();
+    const openCreate = async (): Promise<void> => {
+      const rel = [...app.querySelectorAll<HyRelationElement>("hy-relation")].at(-1)!;
+      rel.querySelector("input")!.dispatchEvent(new Event("focus"));
+      await settle(app);
+      rel.querySelector<HTMLElement>("li.hy-create")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      await settle(app);
+    };
+    await openCreate();
+    await openCreate();
+    expect(titles(app).at(-1)).toBe("/person/new");
+    formButton([...app.querySelectorAll("dialog")].at(-1) ?? app, "Make person").click();
+    await settle(app);
+    const lead = [...app.querySelectorAll<HyRelationElement>("hy-relation")].at(-1)!;
+    expect(lead.querySelector("input")!.value).toBe("Jan");
+    expect(app.querySelector<HyRelationElement>("hy-relation")!.querySelector("input")!.value).toBe("");
+    formButton([...app.querySelectorAll("dialog")].at(-1) ?? app, "Make project").click();
+    await settle(app);
+    expect(app.querySelector<HyRelationElement>("hy-relation")!.querySelector("input")!.value).toBe("Apollo");
+    expect(server.submits.find((s) => s.action === "make-project")).toMatchObject({ values: { lead: "P-9" } });
+  });
+
+  it("inserts a suggestion after a trigger in a Markdown input", async () => {
+    server.pages["/mention"] = page("/mention", {
+      blocks: [
+        { id: "TKT-1", type: "halyard.entry@1", label: "Login", props: { insert: "`TKT-1`" } },
+        { id: "x", type: "halyard.entry@1", label: "No insert" },
+      ],
+    });
+    server.pages["/p"] = page(
+      "/p",
+      form("Note", [{ label: "Body", props: { name: "body", input: "longtext", format: "markdown", suggest: [{ trigger: "@", source: "/mention" }] } }], [{ id: "save", label: "Save" }]),
+    );
+    history.replaceState(null, "", "/p");
+    await mount();
+    const area = app.querySelector<HTMLTextAreaElement>("hy-suggest textarea")!;
+    const typeChar = (text: string): void => {
+      area.value = text;
+      area.setSelectionRange(text.length, text.length);
+      area.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text.at(-1) }));
+    };
+    typeChar("mail a@");
+    await settle(app);
+    expect(app.querySelector("hy-suggest [role=listbox]")).toBeNull();
+    typeChar("Fixed in @");
+    typeChar("Fixed in @lo");
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
+    expect(server.fetched).toContain("/mention?q=lo");
+    const options = [...app.querySelectorAll<HTMLElement>("hy-suggest [role=option]")];
+    expect(options.map((o) => o.textContent?.trim())).toEqual(["Login"]);
+    area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settle(app);
+    expect(area.value).toBe("Fixed in `TKT-1`");
+    expect(app.querySelector("hy-suggest [role=listbox]")).toBeNull();
+    formButton(app, "Save").click();
+    await settle(app);
+    expect(server.submits[0]).toMatchObject({ values: { body: "Fixed in `TKT-1`" } });
+  });
+
   it("asks before a shell entry discards unsaved edits, and guards unload", async () => {
     await mount((a) => (a.routing = "memory"));
     type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "draft");

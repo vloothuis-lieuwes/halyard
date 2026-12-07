@@ -18,6 +18,21 @@
         }
       }
     },
+    "create": {
+      "doc": "A page that creates a new item for a relation input.",
+      "members": {
+        "label": {
+          "type": "string",
+          "role": "core",
+          "doc": "The text of the control."
+        },
+        "to": {
+          "type": "string",
+          "role": "core",
+          "doc": "The path of the create page, without q."
+        }
+      }
+    },
     "field": {
       "doc": "One labelled value of an entry.",
       "members": {
@@ -59,6 +74,21 @@
           "doc": "The value for display."
         }
       }
+    },
+    "suggest": {
+      "doc": "A list of text to insert in a Markdown input after a trigger character.",
+      "members": {
+        "source": {
+          "type": "string",
+          "role": "core",
+          "doc": "The path of the page that lists the choices; each block's props hold insert."
+        },
+        "trigger": {
+          "type": "string",
+          "role": "core",
+          "doc": "One ASCII punctuation character, such as @."
+        }
+      }
     }
   },
   "blocks": {
@@ -84,6 +114,11 @@
           "type": "list<choice>",
           "default": [],
           "doc": "For choice and multichoice: the options."
+        },
+        "create": {
+          "type": "list<create>",
+          "default": [],
+          "doc": "For relation: pages that create a new item, one control each."
         },
         "format": {
           "type": "string",
@@ -149,6 +184,11 @@
           "type": "string",
           "default": "",
           "doc": "For number: the step, in number form, greater than 0. Empty: none."
+        },
+        "suggest": {
+          "type": "list<suggest>",
+          "default": [],
+          "doc": "For longtext with format markdown: lists of text to insert after a trigger."
         },
         "value": {
           "type": "string",

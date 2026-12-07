@@ -1,6 +1,19 @@
 import { msg } from "./i18n.js";
-import { ProblemError, relationChoices, relationPath, type Choice, type Page } from "@sourcehaven/halyard";
+import {
+  ProblemError,
+  createEntries,
+  relationChoices,
+  relationPath,
+  suggestChoices,
+  suggestQuery,
+  type Choice,
+  type Page,
+  type SuggestChoice,
+  type SuggestEntry,
+  type SuggestQuery,
+} from "@sourcehaven/halyard";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import type { FileTransport } from "./files.js";
 
 /** The most choices a relation input offers (vocabulary 13). */
@@ -88,9 +101,16 @@ function uploadError(e: unknown): string {
  * chosen block id. Arrow keys move, Enter chooses, Escape closes.
  */
 export class HyRelationElement extends LitElement {
-  static override properties = { label: { type: String }, source: { type: String }, fetchPage: { attribute: false } };
+  static override properties = {
+    label: { type: String },
+    source: { type: String },
+    create: { attribute: false },
+    fetchPage: { attribute: false },
+  };
   label = "";
   source = "";
+  /** The input's `create` entries (spec 6.5.2). Picking one fires `hy-create` with the path, and the screen opens it as a task. */
+  create: readonly { label: string; to: string }[] = [];
   fetchPage: ((path: string, signal?: AbortSignal) => Promise<Page>) | null = null;
   /** The chosen block id, or "". */
   value = "";
@@ -138,6 +158,9 @@ export class HyRelationElement extends LitElement {
       if (ctl.signal.aborted) return;
       this.failed = true;
       this.choices = [];
+      // Create stays offered when the search fails.
+      this.open = this.creates().length > 0;
+      this.at = 0;
     }
     this.requestUpdate();
   }
@@ -155,15 +178,39 @@ export class HyRelationElement extends LitElement {
     this.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  /** The create controls for the text typed (spec 6.5.2). */
+  private creates(): { label: string; path: string }[] {
+    return createEntries(this.create, this.value ? "" : this.text);
+  }
+
+  /** Opens a create entry: closes the list, and asks the screen to open path as a task (spec 6.5.2). */
+  private startCreate(path: string): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.abort?.abort();
+    this.open = false;
+    this.requestUpdate();
+    this.dispatchEvent(new CustomEvent("hy-create", { detail: path, bubbles: true }));
+  }
+
+  private pick(i: number): void {
+    if (i < this.choices.length) this.choose(this.choices[i]);
+    else {
+      const c = this.creates()[i - this.choices.length];
+      if (c) this.startCreate(c.path);
+    }
+  }
+
   private key(e: KeyboardEvent): void {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!this.open) void this.search(this.text);
-      this.at = Math.max(0, Math.min(this.choices.length - 1, this.at + (e.key === "ArrowDown" ? 1 : -1)));
+      const n = this.choices.length + this.creates().length;
+      this.at = Math.max(0, Math.min(n - 1, this.at + (e.key === "ArrowDown" ? 1 : -1)));
       this.requestUpdate();
     } else if (e.key === "Enter" && this.open) {
       e.preventDefault();
-      this.choose(this.choices[this.at]);
+      this.pick(this.at);
     } else if (e.key === "Escape" && this.open) {
       e.preventDefault();
       e.stopPropagation();
@@ -192,6 +239,11 @@ export class HyRelationElement extends LitElement {
                 @mousedown=${(e: Event) => (e.preventDefault(), this.choose(c))}><bdi>${c.label}</bdi></li>`,
             )}
             ${this.choices.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
+            ${this.creates().map((c, j) => {
+              const i = this.choices.length + j;
+              return html`<li role="option" aria-selected=${i === this.at ? "true" : "false"} class="hy-create ${i === this.at ? "hy-active" : ""}"
+                @mousedown=${(e: Event) => (e.preventDefault(), this.startCreate(c.path))}>+ <bdi>${c.label}</bdi></li>`;
+            })}
           </ul>`
         : nothing}`;
   }
@@ -199,3 +251,177 @@ export class HyRelationElement extends LitElement {
 
 if (!customElements.get("hy-file")) customElements.define("hy-file", HyFileElement);
 if (!customElements.get("hy-relation")) customElements.define("hy-relation", HyRelationElement);
+
+/**
+ * A Markdown text area with suggestions (spec 6.5.2): typing a trigger of
+ * `entries` at the start of a word opens a list fetched from its source;
+ * a pick replaces the trigger and the query with the choice's `insert`.
+ * While the list is open, the arrow keys move, Enter and Tab pick, and
+ * Escape closes it only. The text area's own input events reach the form.
+ */
+export class HySuggestElement extends LitElement {
+  static override properties = {
+    inputId: { attribute: false },
+    block: { attribute: false },
+    format: { attribute: false },
+    required: { attribute: false },
+    value: { attribute: false },
+    entries: { attribute: false },
+    fetchPage: { attribute: false },
+  };
+  inputId = "";
+  block = "";
+  format = "";
+  required = false;
+  value = "";
+  /** The entries {@link suggestEntries} keeps. */
+  entries: readonly SuggestEntry[] = [];
+  fetchPage: ((path: string, signal?: AbortSignal) => Promise<Page>) | null = null;
+  private q: SuggestQuery | null = null;
+  private choices: SuggestChoice[] = [];
+  private at = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private abort: AbortController | null = null;
+  private listId = `hy-sug-${Math.random().toString(36).slice(2)}`;
+
+  protected override createRenderRoot(): HTMLElement {
+    return this;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.close();
+  }
+
+  private get area(): HTMLTextAreaElement | null {
+    return this.querySelector("textarea");
+  }
+
+  /** The query before the caret of the text area, or null. */
+  private query(): SuggestQuery | null {
+    const a = this.area;
+    if (!a || a.selectionStart !== a.selectionEnd) return null;
+    const caret = Array.from(a.value.slice(0, a.selectionStart)).length;
+    return suggestQuery(this.entries, a.value, caret);
+  }
+
+  private typed(e: Event): void {
+    // Keep the text the user typed, so a render of the list does not put back an older value.
+    this.value = (e.target as HTMLTextAreaElement).value;
+    if (this.q) {
+      this.follow();
+      return;
+    }
+    // Only a typed character opens the list: not a paste, a drop, composing, or text set by the page.
+    if (!(e instanceof InputEvent) || e.isComposing || e.inputType !== "insertText") return;
+    const q = this.query();
+    if (!q) return;
+    this.q = q;
+    this.choices = [];
+    this.at = 0;
+    this.schedule(q);
+  }
+
+  /** Follows the caret while the list is open: a new query fetches again; no query of the entry closes it. */
+  private follow(): void {
+    if (!this.q) return;
+    const q = this.query();
+    if (!q || q.trigger !== this.q.trigger || q.start !== this.q.start) {
+      this.close();
+      return;
+    }
+    if (q.query !== this.q.query) {
+      this.q = q;
+      this.schedule(q);
+    }
+  }
+
+  private schedule(q: SuggestQuery): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.search(q), q.query === "" ? 0 : RELATION_DEBOUNCE_MS);
+    this.requestUpdate();
+  }
+
+  private async search(q: SuggestQuery): Promise<void> {
+    const e = this.entries.find((x) => x.trigger === q.trigger);
+    const path = e ? relationPath(e.source, q.query) : null;
+    if (!path || !this.fetchPage) return;
+    this.abort?.abort();
+    const ctl = new AbortController();
+    this.abort = ctl;
+    try {
+      const page = await this.fetchPage(path, ctl.signal);
+      if (ctl.signal.aborted || this.q !== q) return;
+      this.choices = suggestChoices(page).slice(0, MAX_RELATION_CHOICES);
+      this.at = 0;
+    } catch {
+      if (ctl.signal.aborted) return;
+      this.choices = [];
+    }
+    this.requestUpdate();
+  }
+
+  private close(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.abort?.abort();
+    if (!this.q) return;
+    this.q = null;
+    this.choices = [];
+    this.requestUpdate();
+  }
+
+  private pick(c: SuggestChoice | undefined): void {
+    const a = this.area;
+    const q = this.q;
+    if (!c || !a || !q) return;
+    const cps = Array.from(a.value);
+    const head = cps.slice(0, q.start).join("");
+    const caret = Array.from(a.value.slice(0, a.selectionStart)).length;
+    const tail = cps.slice(caret).join("");
+    this.close();
+    a.value = this.value = head + c.insert + tail;
+    const at = head.length + c.insert.length;
+    a.setSelectionRange(at, at);
+    // The form records the new text as typed; a plain Event opens no list.
+    a.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (!this.q || e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      this.at = Math.max(0, Math.min(this.choices.length - 1, this.at + (e.key === "ArrowDown" ? 1 : -1)));
+      this.requestUpdate();
+    } else if ((e.key === "Enter" || e.key === "Tab") && this.choices.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.pick(this.choices[this.at]);
+    } else if (e.key === "Escape") {
+      // Closes the list and does nothing else, such as dropping a draft (spec 6.5.4).
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+    }
+  }
+
+  protected override render(): TemplateResult {
+    const active = this.q && this.choices[this.at] ? `${this.listId}-${this.at}` : nothing;
+    return html`<textarea id=${this.inputId} data-hy-input=${this.block} data-hy-format=${this.format || nothing} rows="4"
+        ?required=${this.required} .value=${live(this.value)} aria-autocomplete="list" aria-controls=${this.listId}
+        aria-expanded=${this.q ? "true" : "false"} aria-activedescendant=${active}
+        @input=${(e: Event) => this.typed(e)} @keydown=${(e: KeyboardEvent) => this.key(e)}
+        @keyup=${() => this.follow()} @click=${() => this.follow()} @blur=${() => this.close()}></textarea>
+      ${this.q
+        ? html`<ul class="hy-relation-list hy-suggest-list" role="listbox" id=${this.listId}>
+            ${this.choices.map(
+              (c, i) => html`<li role="option" id=${`${this.listId}-${i}`} aria-selected=${i === this.at ? "true" : "false"}
+                class=${i === this.at ? "hy-active" : ""} @mousedown=${(e: Event) => (e.preventDefault(), this.pick(c))}><bdi>${c.label}</bdi></li>`,
+            )}
+            ${this.choices.length === 0 ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
+          </ul>`
+        : nothing}`;
+  }
+}
+
+if (!customElements.get("hy-suggest")) customElements.define("hy-suggest", HySuggestElement);

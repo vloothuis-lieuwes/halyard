@@ -198,7 +198,11 @@ it while the page has the same lens.
   with `q` as the user types and offers its blocks; `longtext` with
   `format: markdown` gets a taller editor and, when not focused, a
   preview drawn with glamour (at most 10 lines); `file` takes a local path and
-  uploads it before the submit. Downloads ask for a local path and never
+  uploads it before the submit. A Markdown input's `suggest` (core 6.5.2)
+  opens a list under the editor when a typed character ends a query
+  before the cursor; up and down move, enter and tab pick, esc closes the
+  list only. The TUI does not follow core 10.1, so a relation input
+  offers no `create`. Downloads ask for a local path and never
   overwrite a file.
 
 ## 5. Threat model
@@ -220,7 +224,8 @@ where the token goes. The network is untrusted.
 | The token or pages are read on the network. | Plain `http` is refused except for loopback hosts, unless `-insecure` is given. |
 | The token leaks through the process list or shell history. | It is read from `HALYARD_TOKEN`, never from a flag. |
 | A lens prints server text it got another way, or builds a path from cleaned text. | Lenses get the cleaned page for drawing and the raw page only to build paths; `LensEnv` holds no session, client or token. Tests drive every vocabulary lens with hostile text in labels, text and values. |
-| A region page or relation source leads off-server. | Region paths, `to` values opened in a region, relation sources and download paths must pass `halyard.ValidPath` (relation sources and downloads also hold no `#`); downloads must stay on the base's origin (tested). |
+| A region page or relation source leads off-server. | Region paths, `to` values opened in a region, relation and suggestion sources and download paths must pass `halyard.ValidPath` (sources and downloads also hold no `#`); downloads must stay on the base's origin (tested). |
+| A suggestion writes escape sequences or bidi overrides to the terminal. | Labels go through `Line` and each `insert` through `Clean` before they are shown or inserted (tested with U+2028 and U+202E). A failed fetch shows a fixed text. Residual: relation and suggestion lists fetch on every key, with no delay. |
 | A download overwrites or plants a file, or never ends. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL`, at most 1 GiB, and removed when the limit is passed. A download that receives no bytes for a minute ends. All tested. Residual: a slow but steady download runs until it ends or the app quits; there is no cancel key. |
 | A server makes the app open a harmful address. | Only `http`, `https` or a server path open, at most 2048 bytes of printable ASCII without spaces or quotes, so no control, bidi or other non-ASCII character can make the shown address differ from the opened one. The user sees the whole address, wrapped, and confirms. The opener gets one argument; no shell. Tested. |
 | An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The size and regular-file checks are tested. |
