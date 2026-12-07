@@ -10,6 +10,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   shake) or the screen text (TUI: `ctrl+o`). Swift lenses tag their own
   block views with `reviewTarget(_:)`; TUI lenses may implement
   `LensLines`.
+  Swift apps also toggle inspect mode on the Darwin notification
+  `dev.halyard.review.toggle` (`xcrun simctl spawn <udid> notifyutil -p
+  dev.halyard.review.toggle`).
 - A `relation` input may carry `create`, `{"label", "to"}` entries (core
   6.5.2). A client that follows 10.1 shows one control per entry with the
   choices and opens `to`, with the search text as `q`, as a task. A stored

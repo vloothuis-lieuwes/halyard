@@ -97,6 +97,9 @@ enum Review {
 
     static var enabled: Bool { folder != nil }
 
+    /// The Darwin notification that toggles inspect mode.
+    static let toggleNotification = "dev.halyard.review.toggle"
+
     /// The target and ancestors of item id on page, with the actions the
     /// page offers on it. Nil id is the page itself.
     static func target(_ id: ID?, page: Page?, resolver: Resolver?, actions: (ID?) -> [Action])
@@ -352,6 +355,43 @@ final class ReviewInspector: NSObject {
     /// Windows with the three-finger press installed.
     private let pressed = NSHashTable<UIWindow>.weakObjects()
     #endif
+
+    /// How many toggle notifications arrived, for tests.
+    private(set) var notified = 0
+
+    private override init() {
+        super.init()
+        guard let folder = Review.folder else { return }
+        log.notice("review capture on, folder \(folder.path, privacy: .public)")
+        // `notifyutil -p dev.halyard.review.toggle` (on a simulator:
+        // `xcrun simctl spawn <udid> notifyutil -p ...`) toggles inspect
+        // mode in the key window, for hosts with no gesture to spare.
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { ReviewInspector.shared.toggleFromNotification() }
+                }
+            }, Review.toggleNotification as CFString, nil, .deliverImmediately)
+    }
+
+    /// Makes the inspector listen for the toggle notification.
+    static func start() { _ = shared }
+
+    private func toggleFromNotification() {
+        notified += 1
+        toggle(keyWindow)
+    }
+
+    /// The window that has the keyboard, else the first visible one.
+    private var keyWindow: PlatformWindow? {
+        #if os(macOS)
+        NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible }
+        #else
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.first { $0.isKeyWindow } ?? windows.first { !$0.isHidden }
+        #endif
+    }
 
     func add(_ v: ProbeView) { probes.add(v) }
 
@@ -669,6 +709,7 @@ struct ReviewShortcut: View {
             .frame(width: 0, height: 0)
             .opacity(0)
             .accessibilityHidden(true)
+            .onAppear { ReviewInspector.start() }
         }
     }
 }

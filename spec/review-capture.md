@@ -35,6 +35,18 @@ ends it without a capture. Inspect mode ends after each pick. A click
 outside any tagged view captures the page itself. The Simulator cannot
 make a three-finger touch, so use shake there.
 
+Swift apps also toggle inspect mode in their key window on the Darwin
+notification `dev.halyard.review.toggle`, for hosts with no gesture to
+spare. Name the device: with several simulators booted, `booted` may
+pick another one.
+
+    xcrun simctl spawn <udid> notifyutil -p dev.halyard.review.toggle   # iOS Simulator
+    xcrun simctl spawn <udid> notifyutil -p com.apple.UIKit.SimulatorShake   # shake
+    notifyutil -p dev.halyard.review.toggle   # macOS app
+
+A Swift app logs `review capture on, folder …` (subsystem `halyard`) when
+capture is on.
+
 ## Record
 
 One folder per capture, named by the UTC time of the pick,
