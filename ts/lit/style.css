@@ -961,3 +961,14 @@ halyard-app .hy-deck-exit {
   border-radius: 6px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
 }
+
+/* Placed markup (core 4.6): a vocabulary's stylesheet lays out the list. Cells that hold markup get the row's padding and separator. */
+.hy-placed > .hy-cell:not(.hy-row) {
+  padding: 0.65rem 0.8rem;
+  border-top: 1px solid var(--hy-border);
+  min-width: 0;
+}
+
+.hy-placed > .hy-cell:not(.hy-row):first-child {
+  border-top: 0;
+}

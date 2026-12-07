@@ -74,6 +74,20 @@ describe("Renderers", () => {
     expect(r.draws("block", "halyard.entry@1")).toBe(true);
   });
 
+  it("claims a placed kind once, removes it, and refuses form and section", () => {
+    const ok = (p: unknown) => ({ value: p, problems: [], ok: true as const });
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "lay", markup: { "grid@1": {} } });
+    r.markup("lay.grid@1", ok).place("lay.grid@1", ok, () => ({}));
+    expect(r.caps).toEqual(["lay.grid@1", EDIT_CAP, NAV_CAP]);
+    expect(r.draws("markup", "lay.grid@1")).toBe(true);
+    r.remove("lay.grid@1");
+    expect(r.caps).toEqual([EDIT_CAP, NAV_CAP]);
+    r.place("lay.grid@1", ok, () => ({}));
+    expect(r.draws("markup", "lay.grid@1")).toBe(true);
+    expect(() => r.place("halyard.form@1", ok, () => ({}))).toThrow(/no placement/);
+    expect(() => r.place("halyard.section@1", ok, () => ({}))).toThrow(/no placement/);
+  });
+
   it("refuses a type of no added vocabulary or of another kind", () => {
     const r = new Renderers();
     expect(() => r.block("tasks.task@1", baseline.decodeEntryV1, () => "x")).toThrow();

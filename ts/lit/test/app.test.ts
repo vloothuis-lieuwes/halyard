@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
+import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import { colorInput, Renderers } from "../src/index.js";
@@ -701,6 +702,119 @@ describe("<halyard-app>", () => {
     expect(app.querySelectorAll("section.hy-markup")).toHaveLength(1);
     expect(app.querySelectorAll(".hy-markup-header")).toHaveLength(1);
     expect(app.querySelector(".hy-unsupported")).toBeNull();
+  });
+
+  it("places the children of markup in block order, with safe classes and number variables", async () => {
+    const ok = <P,>(p: P) => ({ value: p, problems: [], ok: true as const });
+    const r = new Renderers().vocabulary({
+      halyardManifest: 1,
+      vocabulary: "x",
+      markup: { "grid@1": { props: {} }, "stack@1": { props: {} } },
+      decorations: { "span@1": {}, "glow@1": {} },
+    });
+    r.place("x.grid@1", ok, (it) => ({
+      class: "x-grid Bad x-two",
+      vars: { "--x-cols": 2, "bad": 3, "--x-inf": Infinity, "--x-text": "1; color: red" as unknown as number },
+      cells: it.children.map((c) => (c.block?.decor?.some((d) => d.name === "x.span@1") ? { class: "x-wide", vars: { "--x-span": 2 } } : undefined)),
+    }));
+    r.decoration("x.span@1", ok, (v) => v);
+    r.decoration("x.glow@1", ok, (v) => html`<div class="x-glow">${v}</div>`);
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Placed",
+      position: "1",
+      blocks: [
+        { id: "owner", type: "halyard.input@1", label: "Owner", props: { name: "owner" } },
+        { id: "due", type: "halyard.input@1", label: "Due", props: { name: "due", input: "date" }, decor: [{ name: "x.span@1" }] },
+        { id: "s1", type: "halyard.entry@1", label: "Stacked" },
+        { id: "s2", type: "halyard.entry@1", label: "Section item" },
+        { id: "desc", type: "halyard.input@1", label: "Description", props: { name: "desc", input: "longtext" } },
+      ],
+      markup: [
+        { id: "f", kind: "halyard.form@1", label: "Review", start: "owner", end: "desc" },
+        { id: "g", kind: "x.grid@1", start: "owner", end: "s2", parent: "f", decor: [{ name: "x.glow@1" }] },
+        { id: "st", kind: "x.stack@1", start: "s1", end: "s1", parent: "g" },
+        { id: "sec", kind: "halyard.section@1", label: "More", start: "s2", end: "s2", parent: "g" },
+      ],
+      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", scope: { level: "markup", target: "f" } }],
+    };
+    app.renderers = r;
+    await settle(app);
+    const grid = app.querySelector<HTMLElement>("ul.hy-placed")!;
+    expect(grid.closest(".x-glow")).not.toBeNull();
+    expect(grid.closest("form")).not.toBeNull();
+    expect([...grid.classList]).toEqual(["hy-blocks", "hy-placed", "x-grid", "x-two"]);
+    expect(grid.style.getPropertyValue("--x-cols")).toBe("2");
+    expect(grid.style.getPropertyValue("--x-inf")).toBe("");
+    expect(grid.style.getPropertyValue("--x-text")).toBe("");
+    expect(grid.getAttribute("style") ?? "").not.toContain("color");
+    const cells = [...grid.children] as HTMLElement[];
+    expect(cells.map((c) => c.tagName)).toEqual(["LI", "LI", "LI", "LI"]);
+    expect(cells[0]!.dataset["hyId"]).toBe("owner");
+    expect(cells[1]!.dataset["hyId"]).toBe("due");
+    expect(cells[1]!.classList.contains("x-wide")).toBe(true);
+    expect(cells[1]!.style.getPropertyValue("--x-span")).toBe("2");
+    expect(cells[2]!.textContent).toContain("Stacked");
+    expect(cells[3]!.querySelector("section.hy-markup")?.textContent).toContain("Section item");
+    // Reading and focus order stay block order (core 4.6).
+    const order = [...app.querySelectorAll<HTMLElement>("[data-hy-id][tabindex]")].map((el) => el.dataset["hyId"]);
+    expect(order).toEqual(["owner", "due", "s1", "s2", "desc"]);
+    expect(app.querySelectorAll("form input, form textarea")).toHaveLength(3);
+  });
+
+  it("draws placed markup deeper than the limit flat", async () => {
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", markup: { "grid@1": { props: {} } } });
+    r.place("x.grid@1", (p) => ({ value: p, problems: [], ok: true as const }), () => ({ class: "x-grid" }));
+    const markup = Array.from({ length: 300 }, (_, i) => ({ id: `g${i}`, kind: "x.grid@1", start: "b", end: "b", ...(i ? { parent: `g${i - 1}` } : {}) }));
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Deep",
+      position: "1",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "First" },
+        { id: "b", type: "halyard.entry@1", label: "Deep" },
+      ],
+      markup,
+    };
+    app.renderers = r;
+    await settle(app);
+    expect(app.querySelector('[data-hy-id="b"]')?.textContent).toContain("Deep");
+    expect(app.querySelectorAll("ul.hy-placed").length).toBeLessThanOrEqual(64);
+  });
+
+  it("draws children as a list when a placement throws or its props do not decode", async () => {
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", markup: { "grid@1": { props: {} } } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    r.place(
+      "x.grid@1",
+      (p: unknown) => ((p as { bad?: boolean }).bad ? { value: p, problems: [], ok: false as const } : { value: p, problems: [], ok: true as const }),
+      () => {
+        throw new Error("server text");
+      },
+    );
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Placed",
+      position: "1",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A" },
+        { id: "b", type: "halyard.entry@1", label: "B" },
+      ],
+      markup: [
+        { id: "g1", kind: "x.grid@1", start: "a", end: "a" },
+        { id: "g2", kind: "x.grid@1", start: "b", end: "b", props: { bad: true } },
+      ],
+    };
+    app.renderers = r;
+    await settle(app);
+    expect(app.querySelector(".hy-placed")).toBeNull();
+    expect(app.querySelector('[data-hy-id="a"]')?.textContent).toContain("A");
+    expect(app.querySelector('[data-hy-id="b"]')?.textContent).toContain("B");
+    expect(warn.mock.calls.flat().join(" ")).toContain("x.grid@1");
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("server text");
   });
 });
 
