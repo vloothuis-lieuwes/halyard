@@ -12,7 +12,7 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   opener. Other core types still refuse a control.
 - A shell `nav` entry may carry `region` (core 10.2.3). When the current
   screen has that region and no task is on top, choosing the entry (its
-  control, its key, the palette or a phone tab) replaces the region's stack with the
+  control, its key or the palette) replaces the region's stack with the
   entry's `path`; otherwise it opens as a screen. Lit, SwiftUI and the TUI
   follow it. Libraries: `NavOpen`, `NavRegionProblems`, `server.CheckShell`
   (Go), `navOpen` (TS, Swift), `Halyard.Regions.nav_open/4` and
