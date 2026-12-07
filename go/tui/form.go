@@ -38,6 +38,9 @@ type input struct {
 	MinLength, MaxLength int
 	Pattern              string
 	Source, Format       string
+	// Suggest holds the suggestion entries of a Markdown input that a
+	// client uses (spec 6.5.2).
+	Suggest []baseline.Suggest
 }
 
 // inputOf returns the input of an input block with label and props in.
@@ -46,6 +49,9 @@ func inputOf(label string, in baseline.InputV1) input {
 		Value: in.Value, Values: in.Values, MinLength: int(min(in.MinLength, 1<<20)), MaxLength: int(min(in.MaxLength, 1<<20)),
 		Pattern: in.Pattern, Source: in.Source, Format: in.Format,
 		Min: number(in.Min), Max: number(in.Max), Step: number(in.Step)}
+	if out.Type == "longtext" && out.Format == "markdown" && !out.Readonly {
+		out.Suggest = halyard.SuggestEntries(in.Suggest)
+	}
 	if out.Type == "file" {
 		// The app uploads only a file the user picked (spec 6.5.2).
 		out.Value, out.Readonly = "", false
@@ -98,6 +104,14 @@ type field struct {
 	relID    string
 	relLabel string
 	relQuery string
+	// Suggestions in a Markdown input (spec 6.5.2): the open query, or
+	// nil when the list is closed, its choices, the one under the cursor
+	// and the fetch sequence.
+	sugQ   *halyard.SuggestQuery
+	sug    []choice
+	sugIns []string
+	sugCur int
+	sugSeq int
 	// Autosave (spec 6.5.4): edited is set when the user changed the input
 	// since its last keep; unsent when a keep was not sent, for a problem
 	// or a dropped change; read is the read point taken when the draft
@@ -281,6 +295,8 @@ func (f *form) focusCmd() tea.Cmd {
 			if i == f.focus {
 				cmd = fd.area.Focus()
 			} else {
+				// Leaving the input closes its list of suggestions (spec 6.5.2).
+				fd.closeSuggest()
 				fd.area.Blur()
 			}
 		case "choice", "multichoice", "boolean":
@@ -313,6 +329,11 @@ func (f *form) autoUpdate(m *model, msg tea.Msg) (bool, tea.Cmd) {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		switch k.String() {
 		case "esc":
+			if fd.sugQ != nil {
+				// Esc closes the list and does nothing else (spec 6.5.4).
+				fd.closeSuggest()
+				return false, nil
+			}
 			if !fd.in.Readonly && pv.hasDraft(f.fid, fd) {
 				m.dropDraft(pv, fd)
 				return false, nil
@@ -356,6 +377,11 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 		return false, nil
 	}
 	fd := f.fields[f.focus]
+	if isKey && fd.sugQ != nil {
+		if done, cmd, ok := f.suggestKey(fd, k); ok {
+			return done, cmd
+		}
+	}
 	if isKey {
 		switch k.String() {
 		case "esc":
@@ -458,6 +484,9 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 	switch fd.in.Type {
 	case "longtext":
 		fd.area, cmd = fd.area.Update(msg)
+		if len(fd.in.Suggest) > 0 {
+			cmd = tea.Batch(cmd, m.followSuggest(fd, isKey && k.Text != ""))
+		}
 	case "choice", "multichoice", "boolean":
 	default:
 		fd.text, cmd = fd.text.Update(msg)
@@ -649,6 +678,18 @@ func (f *form) view(width, height int) string {
 				sb.WriteString(indent(fd.preview.render(fd.area.Value(), width-8), "  ") + "\n")
 			} else {
 				sb.WriteString(indent(fd.area.View(), "  ") + "\n")
+			}
+			if fd.sugQ != nil {
+				if len(fd.sug) == 0 {
+					sb.WriteString("    " + Styles.Dim.Render(T("No matches.")) + "\n")
+				}
+				for j, c := range fd.sug {
+					line := "    " + c.Label
+					if j == fd.sugCur {
+						line = Styles.Marker.Render("  › ") + Styles.Selected.Render(c.Label)
+					}
+					sb.WriteString(line + "\n")
+				}
 			}
 		case "choice":
 			var parts []string

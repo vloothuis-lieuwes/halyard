@@ -456,6 +456,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case relationMsg:
 		m.relationDone(msg)
 		return m, nil
+	case suggestMsg:
+		m.suggestDone(msg)
+		return m, nil
 	case uploadedMsg:
 		return m, m.uploaded(msg)
 	case transferMsg:
