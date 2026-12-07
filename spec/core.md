@@ -2173,6 +2173,16 @@ A client acts on the status of the stream request as follows:
 | 409 with `caps-unknown` | The client posts its caps (18.2.2), then reconnects at once with the new token. |
 | Other | Reconnects after a backoff. |
 
+A client does not show that a page is live: a live page is the normal
+state. It SHOULD show a quiet notice that the page may not be up to date
+when the stream of the screen's page failed with an error and has not
+opened again for a few seconds, and when it shows a page fetched early
+whose fetch failed (10.3). The notice offers to try again, which
+reconnects at once instead of after the backoff. A stream that ends
+normally and reconnects, a static page and a gone page show no notice.
+The spec has no heartbeat, so a stream that stalls without closing is not
+detected.
+
 A client parses the stream as follows, so that every client agrees:
 
 - Lines end with `\n`, `\r\n` or `\r`. The stream may arrive in chunks

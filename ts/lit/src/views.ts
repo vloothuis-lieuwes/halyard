@@ -619,20 +619,23 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
   return listLayout(ctx, page, r.root);
 }
 
-/** Shows whether the page is live. */
-export function streamBadge(ctx: PageContext): TemplateResult {
+/** Shows that a submit is on its way. A live page shows nothing (spec 11). */
+export function streamBadge(ctx: PageContext): TemplateResult | typeof nothing {
+  return ctx.session.pending.length > 0
+    ? html`<span class="hy-badge hy-sending" role="status">${msg("stateSending")}</span>`
+    : nothing;
+}
+
+/**
+ * Says that the screen's page may be out of date: its stream failed and has
+ * not opened again. The style keeps it hidden for its first seconds, so a
+ * quick reconnect shows nothing. Try again reconnects at once.
+ */
+export function connectionNotice(ctx: PageContext): TemplateResult | typeof nothing {
   const s = ctx.session;
-  const [cls, text] = s.gone
-    ? ["hy-gone", msg("stateGone")]
-    : s.pending.length > 0
-      ? ["hy-sending", msg("stateSending")]
-      : s.stream === "live"
-        ? ["hy-live", msg("stateLive")]
-        : s.stream === "reconnecting"
-          ? ["hy-connecting", msg("stateReconnecting")]
-          : s.stream === "connecting" || !s.page
-            ? // A stream opens on every navigation; hy-opening hides the badge while that is quick.
-              ["hy-connecting hy-opening", msg("stateConnecting")]
-            : ["hy-static", msg("stateStatic")];
-  return html`<span class="hy-badge ${cls}" role="status">${text}</span>`;
+  if (!s.connectionLost || !s.page || s.gone) return nothing;
+  const retry = (): void => {
+    if (!s.retry()) void s.load().catch(() => {});
+  };
+  return html`<div class="hy-lost" role="status"><span>${msg("notUpToDate")}</span><button type="button" @click=${retry}>${msg("tryAgain")}</button></div>`;
 }

@@ -51,6 +51,8 @@ class FakeServer {
   forbidden = new Set<string>();
   /** Page fetches wait for this, when set. */
   gate: Promise<void> | null = null;
+  /** The status of stream requests. */
+  streamStatus = 204;
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const u = new URL(String(input));
@@ -66,7 +68,7 @@ class FakeServer {
         return p ? json(p) : json({ code: "not_found" }, 404);
       }
       case "/h/stream":
-        return new Response(null, { status: 204 });
+        return new Response(null, { status: this.streamStatus });
       case "/h/submit": {
         const s = JSON.parse(String(init?.body)) as Submit;
         this.submits.push(s);
@@ -148,6 +150,18 @@ describe("<halyard-app>", () => {
     app.remove();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("shows no live state, and a notice once the stream fails", async () => {
+    expect(app.querySelector(".hy-badge")).toBeNull();
+    expect(app.querySelector(".hy-lost")).toBeNull();
+    server.streamStatus = 503;
+    await openNew(app);
+    await settle(app);
+    const notice = app.querySelector(".hy-lost");
+    expect(notice?.textContent).toContain("Not up to date");
+    expect(notice?.querySelector("button")?.textContent).toBe("Try again");
+    expect(app.textContent).not.toContain("Live");
   });
 
   it("shows server text as text only", () => {
