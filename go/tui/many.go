@@ -169,10 +169,11 @@ func (m *model) bulkSubmit(pv *pageView, a *halyard.Action, ids []string, target
 		return nil
 	}
 	m.setInfo(fmt.Sprintf("%s (%d)…", a.Label, len(ids)))
+	stack := m.stackOf(pv)
 	return func() tea.Msg {
 		// Through the page's session, so the bulk submit takes its turn in
 		// the client's queue (spec 7.3).
-		out, err := pv.sess.Submit(m.ctx, raw, session.Performance{Subjects: ids, Target: target, Values: values})
+		out, err := pv.sess.Submit(m.ctx, raw, session.Performance{Subjects: ids, Target: target, Values: values, Stack: stack})
 		return submittedMsg{pv: pv, action: raw, out: out, err: err, bulk: true, subjects: ids}
 	}
 }

@@ -83,6 +83,9 @@ type Performance struct {
 	// arrives meanwhile lends no token (spec 6.5.4, 7.3 rule 11). Nil: the
 	// confirmed page at submit.
 	Read *ReadPoint
+	// Stack is the client's screen stack to send with the submit, oldest
+	// first, the submit's screen last (spec 7, 10.1). Nil sends none.
+	Stack []halyard.Screen
 }
 
 // ReadPoint is a confirmed page and its read point (spec 7.3, rule 10).
@@ -691,6 +694,9 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 		return nil, ErrNoPage
 	}
 	sub := halyard.Submit{Path: from.Path, Position: from.Position, Action: a.ID, Values: perf.Values}
+	if n := len(perf.Stack); n > 0 {
+		sub.Stack = halyard.Stack(slices.Clone(perf.Stack[max(0, n-halyard.MaxStack):]))
+	}
 	if len(perf.Subjects) > 0 {
 		sub.Subjects, sub.Target = slices.Clone(perf.Subjects), perf.Target
 		if len(a.Touches) > 0 {

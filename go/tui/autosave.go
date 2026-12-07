@@ -225,7 +225,7 @@ func (m *model) keep(pv *pageView, fid string, fd *field) tea.Cmd {
 	fd.sentVal, fd.sent = values[fd.in.Name], fd.typedState()
 	fd.save = saveSaving
 	raw := rawAction(pv, a)
-	perf := session.Performance{Subject: fid, Values: values, Read: fd.read}
+	perf := session.Performance{Subject: fid, Values: values, Read: fd.read, Stack: m.stackOf(pv)}
 	sent := fd.sentVal
 	return func() tea.Msg {
 		out, err := pv.sess.Submit(m.ctx, raw, perf)

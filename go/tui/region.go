@@ -247,7 +247,7 @@ func (m *model) currentPath() string {
 func (m *model) screens() []halyard.Screen {
 	out := make([]halyard.Screen, len(m.stack))
 	for i, pv := range m.stack {
-		out[i] = halyard.Screen{Path: pv.sess.Path()}
+		out[i] = halyard.Screen{Path: pv.sess.Path(), Intent: pv.intent}
 	}
 	return out
 }
@@ -256,20 +256,26 @@ func (m *model) screens() []halyard.Screen {
 // page views.
 func (m *model) setScreens(sc []halyard.Screen) {
 	i := 0
-	for i < len(m.stack) && i < len(sc) && m.stack[i].sess.Path() == sc[i].Path {
+	for i < len(m.stack) && i < len(sc) && m.stack[i].sess.Path() == sc[i].Path && m.stack[i].intent == sc[i].Intent {
 		i++
 	}
+	revealed := i == len(sc) && i < len(m.stack)
 	for _, p := range m.stack[i:] {
 		p.close()
 	}
 	m.stack = m.stack[:i]
 	for _, s := range sc[i:] {
 		if halyard.ValidPath(s.Path) {
-			m.stack = append(m.stack, m.newPageView(s.Path, ""))
+			pv := m.newPageView(s.Path, "")
+			pv.intent = s.Intent
+			m.stack = append(m.stack, pv)
 		}
 	}
 	m.focus = ""
 	m.status = ""
+	if revealed {
+		m.reveal(m.top())
+	}
 }
 
 // goTo opens path from page view pv. in is the region the action names,

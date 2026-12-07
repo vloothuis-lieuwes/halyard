@@ -175,9 +175,9 @@ func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
 // Caps returns the registered types, lenses and region types, plus
 // [halyard.EditCap] (the session applies edit frames), and the core
-// features the app supports: bulk actions and uploads.
+// features the app supports: bulk actions, uploads and navigation.
 func (r *Renderers) Caps() manifest.Caps {
-	names := []string{halyard.EditCap, halyard.ManyCap, halyard.UploadCap}
+	names := []string{halyard.EditCap, halyard.ManyCap, halyard.UploadCap, halyard.NavCap}
 	for n := range r.lenses {
 		names = append(names, n)
 	}

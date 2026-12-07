@@ -260,7 +260,13 @@ func (m *model) footer() string {
 	case m.focus == focusNav:
 		hints = T("enter open · tab page · ? help · q quit")
 	default:
-		hints = T("enter open · a actions · e edit · p page")
+		// Enter says what it does on the selection (stops.go).
+		if focused != nil {
+			if l := focused.enterLabel(); l != "" {
+				hints = "enter " + l + " · "
+			}
+		}
+		hints += T("a actions · e edit · p page")
 		if focused != nil && focused.hasBulk() {
 			hints += T(" · space select")
 		}

@@ -516,9 +516,7 @@ func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 	h := newMulti(t, s, regionRenderers())
 	h.until("Board")
 	h.until("Text")
-	h.key("j") // the form
-	h.key("j") // its input
-	h.key("enter")
+	h.key("enter") // the input: the first stop
 	h.until("ctrl+s")
 	h.key("x")
 	// ctrl+b moves to the region with the form open.
@@ -621,8 +619,6 @@ func TestRelationInput(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Project")
-	h.key("j")
-	h.key("j")
 	h.key("enter")
 	h.until("ctrl+s")
 	h.key("g")
@@ -655,8 +651,6 @@ func TestFileInputUploads(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("File *")
-	h.key("j")
-	h.key("j")
 	h.key("enter")
 	h.until("ctrl+s")
 	for _, r := range path {
@@ -899,8 +893,6 @@ func TestMarkdownSuggestions(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Body")
-	h.key("j")
-	h.key("j")
 	h.key("enter")
 	h.until("ctrl+s")
 	for _, k := range []string{"F", "i", "x", "space", "a", "@", "b"} {
@@ -945,8 +937,6 @@ func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Body")
-	h.key("j")
-	h.key("j")
 	h.key("enter")
 	h.until("ctrl+s")
 	h.key("@")

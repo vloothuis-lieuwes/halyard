@@ -257,7 +257,7 @@ func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) 
 	if rg == nil && msg.pv != m.top() {
 		return nil, true
 	}
-	m.open(to, false)
+	m.push(to, halyard.IntentTask)
 	return nil, true
 }
 
@@ -301,8 +301,6 @@ func drawField(fd *field, selected bool) string {
 	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)
 	if in.Readonly {
 		s += Styles.Dim.Render(" (read-only)")
-	} else if selected {
-		s += Styles.Dim.Render("  enter to edit")
 	}
 	if in.Help != "" {
 		s += "\n  " + Styles.Dim.Render(Line(clip(in.Help, 512)))

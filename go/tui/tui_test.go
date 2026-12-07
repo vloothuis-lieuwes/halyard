@@ -334,8 +334,7 @@ func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
 	screens = append(screens, h.until("ctrl+s"))
 	h.key("enter")
 	screens = append(screens, h.until("✗"))
-	h.key("g")
-	h.key("j") // block b
+	h.key("g") // block b, the first stop
 	h.key("e")
 	screens = append(screens, h.until("Edit"))
 	h.key("enter")
