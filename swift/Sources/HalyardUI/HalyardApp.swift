@@ -356,25 +356,27 @@ private struct HalyardRoot: View {
     }
 
     @ViewBuilder
-    private func regionColumn(_ host: Host, _ list: [Region], wide: Bool = true) -> some View {
+    private func regionColumn(_ host: Host, _ list: [Region], wide: Bool = true, olderWidth: CGFloat? = nil) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
                 if i > 0 { Divider() }
-                RegionPane(host: host, region: r, wide: wide)
+                RegionPane(host: host, region: r, wide: wide, olderWidth: olderWidth)
             }
         }
     }
 
     /// The overlay regions of the top screen, beside the sidebar over the
-    /// screen, which does not move (spec 10.2). Each page is as wide as a
-    /// sidebar. Escape closes the top page of the last one (spec 10.2.3).
+    /// screen, which does not move (spec 10.2). A page is as wide as a
+    /// sidebar; the second of 2 pages shows an item, so it takes the free
+    /// width up to about a page. Escape closes the top page of the last one
+    /// (spec 10.2.3).
     @ViewBuilder
     private func overlay(_ host: Host) -> some View {
         let list = placed(.overlay)
         if !list.isEmpty {
             let pages = list.map { navigator.regionPages($0).count }.max() ?? 1
-            regionColumn(host, list)
-                .frame(width: CGFloat(pages) * 320)
+            regionColumn(host, list, olderWidth: 320)
+                .frame(maxWidth: pages > 1 ? 320 + 720 : 320)
                 .frame(maxHeight: .infinity)
                 .background(.background)
                 .overlay(alignment: .trailing) { Divider() }
