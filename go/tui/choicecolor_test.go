@@ -48,6 +48,18 @@ func TestChoiceColorTags(t *testing.T) {
 	if got := r.choiceTags(&halyard.Block{ID: "s", Type: "halyard.input@1"}, choices); got != nil {
 		t.Errorf("tags without the decoration: %v", got)
 	}
+	// A prop of the wrong type reads as its default; a hook that panics colours nothing.
+	wrong := &halyard.Block{ID: "s", Type: "halyard.input@1", Decor: []halyard.Decoration{{Name: "c.tint@1", Props: map[string]any{"tone": 5}}}}
+	if got := r.choiceTags(wrong, choices); got != nil {
+		t.Errorf("tags with a wrong prop type: %v", got)
+	}
+	ChoiceColor(r, "c.other@1", func(p map[string]any, _ string) (TagColor, bool) {
+		return TagColor{Foreground: p["tone"].(string)}, true
+	})
+	other := &halyard.Block{ID: "s", Type: "halyard.input@1", Decor: []halyard.Decoration{{Name: "c.other@1"}}}
+	if got := r.choiceTags(other, choices); got != nil {
+		t.Errorf("tags from a panicking hook: %v", got)
+	}
 	r.Remove("c.tint@1")
 	if r.Caps().Has("c.tint@1") || r.choiceTags(b, choices) != nil {
 		t.Error("removed decoration still colours")

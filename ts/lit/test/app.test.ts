@@ -768,11 +768,18 @@ describe("<halyard-app>", () => {
     const r = new Renderers().vocabulary({
       halyardManifest: 1,
       vocabulary: "x",
-      decorations: { "tint@1": { appliesTo: ["halyard.input@1"] }, "other@1": { appliesTo: ["halyard.input@1"] } },
+      decorations: {
+        "tint@1": { appliesTo: ["halyard.input@1"] },
+        "other@1": { appliesTo: ["halyard.input@1"] },
+        "boom@1": { appliesTo: ["halyard.input@1"], props: { tone: { type: "string", default: "" } } },
+      },
     });
     const tokens: Record<string, string> = { open: "x-blue", done: "Bad; color: red", wip: "x-red" };
     r.choiceColor("x.tint@1", ok, (_p, v) => tokens[v] ?? null);
     r.choiceColor("x.other@1", ok, () => "x-green");
+    r.choiceColor("x.boom@1", ok, () => {
+      throw new Error("boom");
+    });
     expect(r.caps).toContain("x.tint@1");
     const choices = [
       { value: "open", label: "Open" },
@@ -789,8 +796,9 @@ describe("<halyard-app>", () => {
         { id: "b", type: "halyard.input@1", label: "B", props: { name: "b", input: "choice", value: "done", choices }, decor: [{ name: "x.tint@1" }] },
         { id: "c", type: "halyard.input@1", label: "C", props: { name: "c", input: "choice", value: "gone", choices }, decor: [{ name: "x.tint@1" }] },
         { id: "d", type: "halyard.input@1", label: "D", props: { name: "d", input: "choice", value: "open", choices } },
+        { id: "e", type: "halyard.input@1", label: "E", props: { name: "e", input: "choice", value: "open", choices }, decor: [{ name: "x.boom@1", props: { tone: 5 } }] },
       ],
-      markup: [{ id: "f", kind: "halyard.form@1", label: "Edit", start: "a", end: "d" }],
+      markup: [{ id: "f", kind: "halyard.form@1", label: "Edit", start: "a", end: "e" }],
       actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", scope: { level: "markup", target: "f" } }],
     };
     app.renderers = r;
@@ -807,6 +815,9 @@ describe("<halyard-app>", () => {
     // A value that is not one of the choices has no colour, nor does an input without the decoration.
     expect(sel("c").classList.contains("hy-choice-colored")).toBe(false);
     expect(sel("d").classList.contains("hy-choice-colored")).toBe(false);
+    // A prop of the wrong type reads as its default; a hook that throws colours nothing.
+    expect(sel("e").classList.contains("hy-choice-colored")).toBe(false);
+    expect([...sel("e").options].map((o) => o.textContent)).toEqual(["None", "Open", "Done", "In progress"]);
     // The colour follows the draft.
     sel("a").value = "wip";
     sel("a").dispatchEvent(new Event("input", { bubbles: true }));

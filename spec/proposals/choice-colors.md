@@ -172,10 +172,10 @@ the page's CSS and the terminal.
 | # | Threat | Mitigation | Residual risk |
 |---|---|---|---|
 | T1 | A hostile server uses colour to mislead, such as a green "Delete all" choice. | Same trust as labels: the server writes every label. The label is always shown. | As for labels. |
-| T2 | A colour value injects CSS (`red; background:url(...)`). | `color` is a manifest enum; unknown names read as `gray` (core 19). The hook returns a token checked against `[a-z][a-z0-9-]*`; core builds the `var()` and sets it with `setProperty`. No server string reaches a style. | None known. |
-| T3 | Terminal escape injection through a colour. | The TUI hook returns a checked `tui.Color`, not a string. Labels go through `Line` as today. | None known. |
+| T2 | A colour value injects CSS (`red; background:url(...)`). | `color` is a manifest enum; unknown names read as `gray` (core 19). The hook returns a token checked against `[a-z][a-z0-9-]*`; core builds the `var()` and sets it with `setProperty`. Only a token of that form, which may come from a prop, reaches a style, and only as part of a property name inside `var()`. | None known. |
+| T3 | Terminal escape injection through a colour. | The TUI hook returns a `tui.TagColor`, two strings that must each match `^#[0-9a-fA-F]{6}$`, else the colour is dropped; lipgloss builds the escape from the parsed colour. Labels go through `Line` as today. A hook that panics colours nothing. | None known. |
 | T4 | A hook hides or changes the label, such as with a class that sets `display:none` or text the same colour as its background. | The hook returns a token only; core owns the class. Equal colours are caught by the contrast test. The hook is compiled-in, trusted code, as lenses are. | A buggy app palette until its test runs. |
-| T5 | A colour for a value not in `choices` adds an option. | The hook is asked about the chosen value only, and 20.5 ignores unknown values. | None. |
+| T5 | A colour for a value not in `choices` adds an option. | Lit and Swift ask the hook about the chosen value only, and only when it is one of the choices. The TUI asks it about each choice, so a pick redraws without a new page. The colours only style labels that are already drawn. | None. |
 | T6 | The colour shows a value other than the one that will be sent. | The colour is computed from the draft, the same value the control sends. | None known. |
 
 No new network, storage or authentication paths. The server still checks
@@ -230,17 +230,23 @@ changed:
 
 ## 10. Tests
 
-- Manifest check: the decoration applies to `halyard.input@1` only.
-- Caps include the decoration only when the hook is registered (Lit,
-  Swift, TUI).
-- The decoration on a non-`choice` input is ignored.
-- The colour follows a pick before any keep; a patch frame that changes
-  `decor` updates it; an unknown colour name decodes as `gray`; a value
-  not in `choices` gets no colour.
+Done in this change:
+
+- Caps include the decoration only when the hook is registered, and not
+  after it is removed (Lit, Swift, TUI).
+- The first colouring decoration counts; an input without it, or a value
+  not in `choices`, gets no colour (Lit, Swift, TUI).
+- The colour follows a pick before any keep (Lit).
+- A token or colour of the wrong form is dropped (Lit, TUI); a prop of the
+  wrong type reads as its default, and a hook that throws or panics
+  colours nothing (Lit, TUI).
+- The TUI keeps the brackets around the coloured label.
+
+Planned, with the components palette:
+
 - Contrast of every palette token, light and dark, in each client.
-- Lit: forced colours drop the colour; readonly keeps it.
-- TUI: golden output with and without `NO_COLOR`.
-- Swift: iOS and macOS checked on a build.
+- Lit forced colours and readonly; a patch frame that changes `decor`.
+- How iOS and macOS look, in the components gallery.
 
 ## 11. Decisions
 

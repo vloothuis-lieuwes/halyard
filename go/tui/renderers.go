@@ -169,20 +169,33 @@ func (r *Renderers) choiceTags(b *halyard.Block, choices []choice) map[string]Ta
 		return nil
 	}
 	for _, d := range halyard.DecorFor(r.cat, caps, manifest.KindBlock, b.Type, b.Decor) {
-		color := r.choiceColors[d.Name]
-		var out map[string]TagColor
-		for _, c := range choices {
-			t, ok := color(d.Props, c.Value)
-			if ok && swatchColor.MatchString(t.Foreground) && swatchColor.MatchString(t.Background) {
-				if out == nil {
-					out = map[string]TagColor{}
-				}
-				out[c.Value] = t
-			}
-		}
-		return out
+		return r.tagsOf(d, choices)
 	}
 	return nil
+}
+
+// tagsOf asks the colour hook of decoration d about each choice, so a pick
+// redraws without a new page. Colours that are not "#rrggbb" are dropped. A
+// hook that panics colours nothing: a decoration never carries information
+// (spec 20).
+func (r *Renderers) tagsOf(d halyard.Decorated, choices []choice) (out map[string]TagColor) {
+	defer func() {
+		if p := recover(); p != nil {
+			out = nil
+			r.log.Error("choice colour panicked", "type", Line(d.Name))
+		}
+	}()
+	color := r.choiceColors[d.Name]
+	for _, c := range choices {
+		t, ok := color(d.Props, c.Value)
+		if ok && swatchColor.MatchString(t.Foreground) && swatchColor.MatchString(t.Background) {
+			if out == nil {
+				out = map[string]TagColor{}
+			}
+			out[c.Value] = t
+		}
+	}
+	return out
 }
 
 // Placement is where a region type draws (spec 10.2).
