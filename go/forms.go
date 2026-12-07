@@ -2,6 +2,7 @@ package halyard
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
@@ -16,6 +17,14 @@ const (
 	// CommitChange is the Commit of an autosave action (spec 6.5.4).
 	CommitChange = "change"
 )
+
+// AppInputType reports whether typ is an app input type (spec 6.5):
+// `vocab.name`, where the vocabulary is not `halyard`. A client draws one
+// with an app control, or else as text.
+func AppInputType(typ string) bool {
+	vocab, name, ok := strings.Cut(typ, ".")
+	return ok && vocab != "halyard" && coreWordPattern.MatchString(vocab) && coreWordPattern.MatchString(name)
+}
 
 // FormInput is one input block of a form with its decoded props.
 type FormInput struct {

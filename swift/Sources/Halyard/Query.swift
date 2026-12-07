@@ -17,6 +17,18 @@ public let formType = "halyard.form@1"
 
 private let inputTypes: Set<String> = ["text", "longtext", "choice", "multichoice", "date", "number", "boolean", "relation", "file"]
 
+/// Whether type is an app input type (spec 6.5): `vocab.name`, where the
+/// vocabulary is not `halyard`. A client draws one with an app control, or
+/// else as `text`.
+public func appInputType(_ type: String) -> Bool {
+    let parts = type.split(separator: ".", omittingEmptySubsequences: false)
+    func name(_ s: Substring) -> Bool {
+        guard let first = s.unicodeScalars.first, ("a"..."z").contains(first) else { return false }
+        return s.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
+    }
+    return parts.count == 2 && name(parts[0]) && name(parts[1]) && parts[0] != "halyard"
+}
+
 /// One input block of a form (spec 6.5).
 public struct FormInput: Equatable, Sendable {
     /// The input block's id.

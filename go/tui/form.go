@@ -14,6 +14,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/session"
@@ -73,14 +74,18 @@ var numberForm = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
 // field is one input of a form.
 type field struct {
-	in     input
-	text   textinput.Model
-	area   textarea.Model
-	choice int          // choice: the chosen index, -1 for none
-	multi  map[int]bool // multichoice: the chosen indexes
-	cur    int          // multichoice: the option under the cursor
-	on     bool         // boolean
-	err    string
+	in input
+	// appType is the app input type the server sent (spec 6.5), and app
+	// its control when the app registered one.
+	appType string
+	app     *InputControl
+	text    textinput.Model
+	area    textarea.Model
+	choice  int          // choice: the chosen index, -1 for none
+	multi   map[int]bool // multichoice: the chosen indexes
+	cur     int          // multichoice: the option under the cursor
+	on      bool         // boolean
+	err     string
 	// raw is the initial text as the server sent it and shown its cleaned
 	// copy. A text left as shown is sent back as raw, so cleaning for the
 	// screen never changes a value.
@@ -159,8 +164,12 @@ func newForm(title string, inputs []input, width int, submit func(*model, map[st
 
 // newField returns a field for in, holding its initial value.
 func newField(in input, width int) *field {
+	appType := ""
+	if halyard.AppInputType(in.Type) {
+		appType = in.Type
+	}
 	in.Type = knownType(in)
-	fd := &field{in: in, choice: -1, multi: map[int]bool{}}
+	fd := &field{in: in, appType: appType, choice: -1, multi: map[int]bool{}}
 	initial := ""
 	switch in.Type {
 	case "boolean":
@@ -221,6 +230,40 @@ func newField(in input, width int) *field {
 	fd.initChoice, fd.initOn = fd.choice, fd.on
 	fd.initMulti = maps.Clone(fd.multi)
 	return fd
+}
+
+var swatchColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// setApp gives fd the control of its app input type from r, if any.
+func (fd *field) setApp(r *Renderers) *field {
+	if c, ok := r.inputs[fd.appType]; ok && fd.appType != "" {
+		fd.use(&c)
+	}
+	return fd
+}
+
+// use draws fd with app control c.
+func (fd *field) use(c *InputControl) {
+	fd.app = c
+	if c != nil && c.Placeholder != "" && fd.in.Type == "text" {
+		fd.text.Placeholder = Line(c.Placeholder)
+	}
+}
+
+// swatch draws the colour the app control gives for the value, or "".
+func (fd *field) swatch() string {
+	if fd.app == nil || fd.app.Swatch == nil || fd.in.Type != "text" {
+		return ""
+	}
+	v := fd.text.Value()
+	if v == fd.shown {
+		v = fd.raw
+	}
+	c, ok := fd.app.Swatch(v)
+	if !ok || !swatchColor.MatchString(c) {
+		return ""
+	}
+	return " " + lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render("██")
 }
 
 // dirty reports whether the user changed any input. In an autosave form,
@@ -692,7 +735,7 @@ func (f *form) view(width, height int) string {
 			}
 			sb.WriteString("  " + box + "\n")
 		default:
-			sb.WriteString("  " + fd.text.View() + "\n")
+			sb.WriteString("  " + fd.text.View() + fd.swatch() + "\n")
 		}
 		if fd.in.Help != "" {
 			sb.WriteString("  " + Styles.Dim.Render(Line(clip(fd.in.Help, 512))) + "\n")

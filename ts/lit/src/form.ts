@@ -1,5 +1,6 @@
 import { msg, formatNumber } from "./i18n.js";
 import {
+  appInputType,
   baseline,
   initialValue,
   QUERY_DEBOUNCE_MS,
@@ -95,7 +96,7 @@ export function checkInputs(
     }
     const text = typeof v === "string" ? v : "";
     if (p.required && text.trim() === "") errors[id] = p.input === "choice" ? msg("chooseOne") : msg("fillThisIn");
-    else if ((p.input === "text" || p.input === "longtext") && text !== "") {
+    else if ((p.input === "text" || p.input === "longtext" || appInputType(p.input)) && text !== "") {
       const n = codePoints(text);
       if (p.minLength > 0 && n < p.minLength) errors[id] = msg("atLeastChars", formatNumber(p.minLength));
       else if (p.maxLength > 0 && n > p.maxLength) errors[id] = msg("atMostChars", formatNumber(p.maxLength));
@@ -168,7 +169,12 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       break;
     default: {
       const custom = ctx.renderers.inputs.get(p.input);
-      if (custom && !readonly) return html`<div class="hy-custom-input" @input=${(e: Event) => set((e.target as HTMLInputElement).value)}>${custom({ id, label, props: p, value: text })}</div>`;
+      if (!custom || readonly) break;
+      // A pick in an app control keeps the input of an autosave form (spec 6.5.4).
+      const keep = (): void => {
+        if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id);
+      };
+      return html`<div class="hy-custom-input" data-hy-input=${b.id} @input=${(e: Event) => set((e.target as HTMLInputElement).value)}>${custom({ id, label, props: p, value: text, keep })}</div>`;
     }
   }
   return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;

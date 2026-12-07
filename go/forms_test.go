@@ -37,3 +37,16 @@ func TestNeedsInput(t *testing.T) {
 		}
 	}
 }
+
+func TestAppInputType(t *testing.T) {
+	for _, s := range []string{"acme.color", "halyard-components.datetime", "a1.b-2"} {
+		if !AppInputType(s) {
+			t.Errorf("%q: want app type", s)
+		}
+	}
+	for _, s := range []string{"", "text", "date", "halyard.color", "a.b.c", "Acme.color", "acme.", ".color", "1a.b", "acme.color@1"} {
+		if AppInputType(s) {
+			t.Errorf("%q: want no app type", s)
+		}
+	}
+}

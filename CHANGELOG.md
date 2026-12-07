@@ -3,6 +3,13 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A vocabulary may define app input types named `vocab.name`, such as
+  `acme.color` (core 6.5). A client without a control for one draws it as
+  `text`; the text hints apply. Lit `Renderers.input` now accepts only app
+  type names and gives the control `keep()`. New: SwiftUI
+  `Renderers.input` with `InputControl`, TUI `tui.Input` with
+  `InputControl` (placeholder and colour swatch), `AppInputType` (Go),
+  `appInputType` (TS, Swift).
 - The shell may carry `search`, the path of a page that finds items by
   text (core 10.5). A client fetches it with the trimmed text as `q`
   after a 200 ms pause, cancels stale fetches, and offers each block's

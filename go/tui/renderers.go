@@ -48,6 +48,7 @@ type Renderers struct {
 	links     map[string]func(LinkItem) string
 	lenses    map[string]lensReg
 	regions   map[string]regionReg
+	inputs    map[string]InputControl
 	log       *slog.Logger
 }
 
@@ -59,6 +60,7 @@ func NewRenderers() *Renderers {
 		links:   map[string]func(LinkItem) string{},
 		lenses:  map[string]lensReg{},
 		regions: map[string]regionReg{},
+		inputs:  map[string]InputControl{},
 		log:     slog.New(slog.DiscardHandler),
 	}
 	r.cat = manifest.MustCatalog()
@@ -107,6 +109,28 @@ func Markup(r *Renderers, kind string, view func(MarkupItem) string) {
 // Link draws links of kind kind with view.
 func Link(r *Renderers, kind string, view func(LinkItem) string) {
 	r.links[r.mustKnow(manifest.KindLink, kind)] = view
+}
+
+// InputControl is how the app draws an input of an app input type (spec
+// 6.5). The input stays a text field, and its hints are checked as for
+// text.
+type InputControl struct {
+	// Placeholder is shown in the empty field, such as "#rrggbb".
+	Placeholder string
+	// Swatch, when set, gives a colour to draw as a block after the field,
+	// as "#rrggbb", or false for none. The library builds the escape
+	// sequence from the parsed colour, so no text reaches the terminal.
+	Swatch func(value string) (color string, ok bool)
+}
+
+// Input draws inputs of app input type typ, such as "acme.color", with c.
+// Other app types are drawn as text. It panics for a name that is not an
+// app input type, so core types keep their own controls.
+func Input(r *Renderers, typ string, c InputControl) {
+	if !halyard.AppInputType(typ) {
+		panic(fmt.Sprintf("tui: %s is not an app input type", typ))
+	}
+	r.inputs[typ] = c
 }
 
 // Placement is where a region type draws (spec 10.2).

@@ -606,7 +606,7 @@ An input block's `label` is the input's label. Its props (17):
 | Prop | Meaning |
 |---|---|
 | `name` | The key of the value in the submit. |
-| `input` | `text`, `longtext`, `choice`, `multichoice`, `date`, `number`, `boolean`, `relation` or `file` (6.5.2). A client that does not know a type uses `text`. |
+| `input` | `text`, `longtext`, `choice`, `multichoice`, `date`, `number`, `boolean`, `relation` or `file` (6.5.2), or an app type (below). A client that does not know a type uses `text`. |
 | `required` | `true`: the client does not send the form while the input has no value. |
 | `value` | The initial value as a string. For `boolean`, `"true"` is checked and any other value unchecked. Not used by `multichoice`. |
 | `values` | For `multichoice`: the initial values, a list of strings. |
@@ -615,6 +615,21 @@ An input block's `label` is the input's label. Its props (17):
 | `readonly` | `true`: the client shows the value and does not let the user change it. |
 | hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
 | `source`, `format` | For `relation` and `longtext` (6.5.2). |
+
+**App input types.** A vocabulary MAY define its own input types, such
+as a colour picker. An **app type** is an `input` value of the form
+`vocab.name`: a vocabulary name, one `.`, and a name part, each matching
+`[a-z][a-z0-9-]*` as in 2.1, such as `halyard-components.color`. It is
+not a type name (2.1): it has no `@` and no version, and a new value form
+is a new name. A core input type never contains a `.`, and the vocabulary
+`halyard` defines no app type, so an app type never clashes with one the
+core adds later. The vocabulary defines the value: one string, in a form a
+user can type, because a client without a control for the type uses
+`text`. Values, query pairs and keeping (6.5.4) are as for `text`, and so
+are the hints `minLength`, `maxLength` and `pattern` (6.5.3). A client
+draws an app type with a control only when the app registers one for that
+name. An app control never replaces the control of a core type, and an
+`input` value that is neither a core type nor an app type reads as `text`.
 
 **The form's inputs** are every input block in the form's subtree (4.3),
 including blocks under child markup, in block order. A **form action** is
@@ -811,12 +826,14 @@ An input block MAY carry **hints** in its props: limits a client can check befor
 | `min` | `number` | The smallest value. |
 | `max` | `number` | The largest value. |
 | `step` | `number` | Values are `min` (or 0) plus a whole multiple of `step`. Greater than 0. |
-| `minLength` | `text`, `longtext` | The fewest characters (Unicode code points). 0: no limit. |
-| `maxLength` | `text`, `longtext` | The most characters (Unicode code points). 0: no limit. |
+| `minLength` | `text`, `longtext`, app types | The fewest characters (Unicode code points). 0: no limit. |
+| `maxLength` | `text`, `longtext`, app types | The most characters (Unicode code points). 0: no limit. |
+| `pattern` | `text`, `longtext`, app types | An I-Regexp (RFC 9485) the whole value matches. |
 
 `min`, `max` and `step` are strings in the `number` form of 17, such as
 `"-12.5"`. The empty string, or a string not in that form, sets no limit.
-| `pattern` | `text`, `longtext` | An I-Regexp (RFC 9485) the whole value matches. |
+
+Hints do not apply to the empty value; `required` covers it.
 
 Hints are advisory. The server still decides: it MUST check every value
 itself and refuse a bad one with `invalid` (section 8). A client MAY ignore
@@ -853,7 +870,7 @@ buttons that send the whole form.
 | `choice` | A pick in the open list. A change made with the list closed, such as by arrow keys, is kept on leaving. |
 | `relation` | A pick of a suggestion. Leaving with text that is not a pick keeps nothing. |
 | `longtext` | Leaving the input. Enter adds a line. |
-| `text`, `number`, `date` and unknown types | Enter, or leaving the input. A pick in a date picker, where the client can tell it from typing. |
+| `text`, `number`, `date`, app types and unknown types | Enter, or leaving the input. A pick in a picker, such as a date picker or an app type's control, where the client can tell it from typing. |
 
 Enter while text is being composed, as with an input method, keeps
 nothing. Typing alone never sends. Leaving an input is a keep, even when
