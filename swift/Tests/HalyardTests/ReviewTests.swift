@@ -101,6 +101,21 @@ private func reviewPage() -> Page {
     #expect((json["ancestors"] as? [[String: Any]])?.count == 2)
 }
 
+/// The Darwin toggle notification reaches the inspector.
+@MainActor
+@Test func reviewToggleNotificationArrives() async throws {
+    guard Review.enabled else { return }  // needs HALYARD_REVIEW_DIR
+    ReviewInspector.start()
+    let before = ReviewInspector.shared.notified
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        CFNotificationName(Review.toggleNotification as CFString), nil, nil, true)
+    for _ in 0..<50 where ReviewInspector.shared.notified == before {
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(ReviewInspector.shared.notified == before + 1)
+    #expect(!ReviewInspector.shared.inspecting)  // no window in a test run
+}
+
 #if os(macOS)
 import AppKit
 
