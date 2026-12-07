@@ -64,6 +64,13 @@ public struct UIStrings: Equatable, Sendable {
         lang == "nl" ? "Kies hoogstens \(n) items." : "Select at most \(n) items."
     }
 
+    /// The text of a field: an `instant` formatted in the user's time zone
+    /// (spec 17), else the server's `value`. Use it wherever a field shows.
+    public func shown(_ field: Baseline.Field) -> String {
+        if field.kind == .instant, let s = instant(field.raw) { return s }
+        return field.value
+    }
+
     /// Formats an `instant` raw value in the user's time zone (spec 17), or
     /// nil when raw is not an instant.
     public func instant(_ raw: String) -> String? {

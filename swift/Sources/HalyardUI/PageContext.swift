@@ -133,6 +133,9 @@ public final class PageContext {
     @ObservationIgnored var focusedInput: ID?
     /// Changes of autosave actions waiting for their answer.
     @ObservationIgnored private var changing = 0
+    /// Submits sent through perform whose outcome is not handled yet. A page
+    /// gone meanwhile is dismissed only once it is 0 (spec 10.1).
+    private(set) var delivering = 0
     /// How long a `saved` mark stays.
     @ObservationIgnored var savedFor: Duration = .milliseconds(1500)
 
@@ -570,7 +573,9 @@ public final class PageContext {
         guard to != nil || dismiss else { return }
         if !dismiss, let id = action.region, !id.isEmpty, let to, hooks.openRegion(id, to) { return }
         // Opening a path from an item with a match key zooms from that item.
-        if to != nil, !dismiss, action.intent != "replace",
+        // A page action has no item to zoom from, and a task opens in a sheet.
+        if to != nil, !dismiss, action.intent != "replace", action.intent != "task",
+            subject != resolver.page.subject,
             let key = keys.blocks[subject] ?? keys.markup[subject]
         {
             hooks.move(moveSourceID(path: session.path, key: key))
@@ -603,6 +608,8 @@ public final class PageContext {
     /// Sends a submit and handles its outcome as send does. It returns the
     /// outcome, or nil when nothing was answered.
     private func deliver(_ action: Action, _ perf: Performance, clear: [ID]) async -> Outcome? {
+        delivering += 1
+        defer { delivering -= 1 }
         var perf = perf
         if region == nil { perf.stack = hooks.stack() }
         do {
