@@ -19,7 +19,8 @@ import (
 // takes the whole page pane. ctrl+s sends the form's enter action and the
 // editor waits for the outcome: it closes on stored and stays, with the
 // problem, on a refusal. esc asks before it drops changes. ctrl+e opens
-// the text in the user's own editor ($VISUAL or $EDITOR).
+// the text in the user's own editor ($VISUAL or $EDITOR); when one is set,
+// the editor opens the text there at once (editDirect).
 
 // maxEdited is the most bytes read back from an external editor.
 const maxEdited = 1 << 20
@@ -160,7 +161,24 @@ func (m *model) autoEdit(pv *pageView) tea.Cmd {
 	}
 	f.auto = true
 	m.form = f
-	return f.focusCmd()
+	return tea.Batch(f.focusCmd(), m.editDirect(f))
+}
+
+// editDirect opens the text of full-screen editor f in the user's editor
+// ($VISUAL or $EDITOR) when one is set. The full-screen editor stays open
+// behind it: it shows the text again when the editor fails or returns at
+// once, and waits for the outcome of the save of a changed text.
+func (m *model) editDirect(f *form) tea.Cmd {
+	fd := f.editorField()
+	if fd == nil || f.autosave() {
+		return nil
+	}
+	if _, ok := editorCommand(os.Getenv); !ok {
+		return nil
+	}
+	cmd := m.externalEdit(f, fd)
+	f.direct = cmd != nil
+	return cmd
 }
 
 // editorView draws the full-screen editor in width by height cells.
@@ -392,6 +410,9 @@ func (m *model) edited(msg editedMsg) tea.Cmd {
 			m.removeTemp(msg.dir)
 		}
 	}()
+	// Whatever the editor did, the full-screen editor takes over from here.
+	direct := msg.f.direct
+	msg.f.direct = false
 	if msg.err != nil {
 		m.setError(T("The editor ended with an error; the text is unchanged."))
 		return nil
@@ -408,6 +429,12 @@ func (m *model) edited(msg editedMsg) tea.Cmd {
 	if text == msg.before {
 		if time.Since(msg.start) < time.Second {
 			m.setInfo(T("The editor returned at once. An editor that opens a window must wait, for example code --wait."))
+			return nil
+		}
+		if direct && m.form == msg.f {
+			// The user left their editor without a change: nothing to save.
+			m.form = nil
+			return msg.f.leave(m)
 		}
 		return nil
 	}
@@ -448,22 +475,33 @@ func (m *model) forgetTemp(dir string) {
 // editExternal opens the selected long text input in the user's editor,
 // for e on its row. ok is false when e means the field menu.
 func (m *model) editExternal(pv *pageView) (tea.Cmd, bool) {
+	fd, id := pv.externalField()
+	if fd == nil {
+		return nil, false
+	}
+	fields := pv.formFields(pv.inputForm[id])
+	at := max(0, slices.Index(fields, fd))
+	f := m.pageForm(pv, pv.inputForm[id], at)
+	m.form = f
+	return tea.Batch(f.focusCmd(), m.externalEdit(f, fd)), true
+}
+
+// externalField returns the selected input and its block id when e opens
+// it in the user's editor: an editable long text input, on a page without
+// a lens, while $VISUAL or $EDITOR is set.
+func (pv *pageView) externalField() (*field, string) {
 	r, ok := pv.selected()
 	if !ok || r.block == nil || pv.lens != nil {
-		return nil, false
+		return nil, ""
 	}
 	fd := pv.fields[r.block.ID]
 	if fd == nil || fd.in.Type != "longtext" || fd.in.Readonly || pv.inputForm[r.block.ID] == "" {
-		return nil, false
+		return nil, ""
 	}
 	if _, ok := editorCommand(os.Getenv); !ok {
-		return nil, false
+		return nil, ""
 	}
-	fields := pv.formFields(pv.inputForm[r.block.ID])
-	at := max(0, slices.Index(fields, fd))
-	f := m.pageForm(pv, pv.inputForm[r.block.ID], at)
-	m.form = f
-	return tea.Batch(f.focusCmd(), m.externalEdit(f, fd)), true
+	return fd, r.block.ID
 }
 
 // hasField reports whether fd is still one of pv's inputs.
