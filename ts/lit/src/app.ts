@@ -868,6 +868,11 @@ export class HalyardAppElement extends LitElement {
     const live = new Set<string>();
     for (const st of t.regions) {
       const id = st.region.id;
+      // An empty overlay keeps no page, so opening it again does not show the last one.
+      if (!st.session && this.renderers.regionOptions(st.region.type)?.placement === "overlay") {
+        this.heldRegions.delete(regionKey(id));
+        this.heldRegions.delete(regionKey(id, true));
+      }
       for (const [older, session] of [[false, st.session], [true, st.older?.session ?? null]] as const) {
         if (!session) continue;
         const key = regionKey(id, older);
@@ -978,6 +983,8 @@ export class HalyardAppElement extends LitElement {
     }
     const held = this.heldRegions.get(key);
     if (held && (!this.followed || (path !== null && samePage(held.ctx.session.path, path)))) return held.ctx;
+    // While a page the user opened in the region loads, the region keeps the page it showed (10.2.4).
+    if (held && !older && r.depth > 0) return held.ctx;
     return null;
   }
 
@@ -1008,7 +1015,8 @@ export class HalyardAppElement extends LitElement {
     if (!ctx) {
       return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${r.id} aria-busy="true"></section>`;
     }
-    const older = r.older ? this.paneContext(r, true) : null;
+    // A held top page that is now the older one is drawn alone until the new top page arrives.
+    const older = r.older && !samePage(ctx.session.path, r.older) ? this.paneContext(r, true) : null;
     if (!older) {
       const title = ctx.session.page?.title ?? "";
       return html`<section class="hy-region" data-hy-region=${r.id} data-hy-region-type=${r.type} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!this.liveView(r.id, false, ctx)}>

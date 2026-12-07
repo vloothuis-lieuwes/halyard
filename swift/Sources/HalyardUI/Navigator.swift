@@ -721,14 +721,19 @@ struct RegionPane: View {
     let region: Region
     /// Whether there is room for 2 pages side by side (spec 10.2.3).
     var wide = true
+    /// With 2 pages, the width of the older one; the newer takes the rest. Nil shares the width.
+    var olderWidth: CGFloat? = nil
 
     var body: some View {
         let pages = host.navigator.regionPages(region, wide: wide)
         HStack(spacing: 0) {
             ForEach(Array(pages.enumerated()), id: \.element.depth) { i, p in
                 if i > 0 { Divider() }
-                page(depth: p.depth, path: p.path)
-                    .frame(minWidth: 0, maxWidth: .infinity)
+                if let olderWidth, pages.count > 1, i == 0 {
+                    page(depth: p.depth, path: p.path).frame(width: olderWidth)
+                } else {
+                    page(depth: p.depth, path: p.path).frame(minWidth: 0, maxWidth: .infinity)
+                }
             }
         }
     }

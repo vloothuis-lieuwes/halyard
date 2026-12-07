@@ -136,7 +136,9 @@ app.server = "/halyard";
   a non-empty region stack has a close control. A region
   page's submits send no stack; its navigation follows the type's rule. A
   gone region page leaves the stack. Closing or replacing a region page
-  with unsaved edits asks first.
+  with unsaved edits asks first. While a page opened in an overlay
+  region loads, the region keeps the page it showed, so the overlay stays
+  on screen (spec 10.2.4).
 - **Bulk actions (spec 6.8).** The client lists `many@1`. A block with a
   bulk action gets a checkbox. A bar shows how many are chosen and the
   bulk actions that apply to all of them; it sends `subjects`, at most

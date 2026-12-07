@@ -487,6 +487,54 @@ describe("<halyard-app> shell", () => {
     expect(overlay()).toBeNull();
   });
 
+  it("keeps an overlay region and its pages on view while a page opened in it loads (spec 10.2.4)", async () => {
+    server.pages["/tasks"] = page("/tasks", {
+      title: "Tasks",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A" },
+        { id: "b", type: "halyard.entry@1", label: "B" },
+      ],
+      actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" }],
+    });
+    server.pages["/item/b"] = page("/item/b", { title: "Item B" });
+    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+    let release: () => void = () => {};
+    let gate: Promise<void> | null = null;
+    const inner = server.fetch;
+    server.fetch = async (input, init) => {
+      if (gate && String(input).includes("%2Fitem%2F")) await gate;
+      return inner(input, init);
+    };
+    await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
+    const overlay = (): Element | null => app.querySelector(".hy-regions-overlay");
+    const columns = (): string[] => [...overlay()!.querySelectorAll(".hy-region-column .hy-region-title")].map((x) => x.textContent!.trim());
+    [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Tasks")!.click();
+    await settle(app);
+    const drawn = overlay();
+    expect(drawn?.textContent).toContain("Tasks");
+    // The list stays alone until the page it opened arrives.
+    gate = new Promise((r) => (release = r));
+    drawn!.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    expect(overlay()).toBe(drawn);
+    expect(overlay()!.querySelector(".hy-region-column")).toBeNull();
+    expect(overlay()!.querySelector('[data-hy-region="peek"]')?.textContent).toContain("Tasks");
+    release();
+    await settle(app);
+    expect(overlay()).toBe(drawn);
+    expect(columns()).toEqual(["Tasks", "Item A"]);
+    // A second row keeps the first detail on view until its own arrives.
+    gate = new Promise((r) => (release = r));
+    overlay()!.querySelector<HTMLElement>('.hy-region-column [data-hy-id="b"] .hy-open')!.click();
+    await settle(app);
+    expect(overlay()).toBe(drawn);
+    expect(columns()).toEqual(["Tasks", "Item A"]);
+    release();
+    await settle(app);
+    expect(overlay()).toBe(drawn);
+    expect(columns()).toEqual(["Tasks", "Item B"]);
+  });
+
   it("opens a nav entry with region in that region, and as a screen without it (spec 10.2.3)", async () => {
     server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail", key: "m" }] };
     server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
