@@ -4,76 +4,108 @@ import Testing
 @testable import Halyard
 @testable import HalyardUI
 
-private func tab(_ id: String, _ prefix: String) -> PhoneTab {
-    PhoneTab(id: id, label: id, symbol: "circle", prefix: prefix, path: prefix)
+private func tab(_ path: String) -> PhoneTab {
+    PhoneTab(id: path, label: path, symbol: "circle", path: path)
 }
 
-private func item(_ label: String, _ path: String, _ group: String? = nil) -> NavItem {
-    NavItem(label: label, path: path, group: group)
+private func item(_ label: String, _ path: String, main: Bool = false) -> NavItem {
+    NavItem(label: label, path: path, weight: main ? "main" : nil)
 }
 
-@Test func fiveCandidatesAreAllTabs() {
-    let r = PhoneTabs.rule(primary: [1, 2], candidates: [1, 2, 3, 4, 5], total: 5)
-    #expect(r.tabs == [1, 2, 3, 4, 5])
-    #expect(!r.more)
+private let shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
+
+@Test func atMostThreeDistinctValidMainEntriesAreHonoured() {
+    let t = PhoneTabs(main: [tab("/a"), tab("nope"), tab("/a"), tab("//x"), tab("/b"), tab("/c"), tab("/d")]).honoured
+    #expect(t.main.map(\.path) == ["/a", "/b", "/c"])
 }
 
-@Test func moreThanFiveGivesFourPrimaryTabsAndMore() {
-    let r = PhoneTabs.rule(primary: [1, 2, 3, 4, 5], candidates: Array(1...9), total: 9)
-    #expect(r.tabs == [1, 2, 3, 4])
-    #expect(r.more)
+@Test func atMostThreeValidQuickActionsAreHonoured() {
+    let a = ["/1", "bad", "/2", "/3", "/4"].map { PhoneAction(id: $0, label: $0, path: $0) }
+    #expect(PhoneTabs(main: [], actions: a).honoured.actions.map(\.path) == ["/1", "/2", "/3"])
 }
 
-@Test func anEntryThatCannotBeATabNeedsMore() {
-    // Four candidates and one external link: the link stays reachable in More.
-    let r = PhoneTabs.rule(primary: [1, 2, 3, 4], candidates: [1, 2, 3, 4], total: 5)
-    #expect(r.tabs == [1, 2, 3, 4])
-    #expect(r.more)
+@Test func switcherOptionsAreCappedAndChecked() {
+    let o = (0..<60).map { PhoneOption(label: "\($0)", path: $0 == 1 ? "x" : "/s/\($0)", selected: false) }
+    let t = PhoneTabs(main: [], switcher: PhoneSwitcher(options: o)).honoured
+    #expect(t.switcher?.options.count == 49)
+    #expect(t.switcher?.options.contains { $0.path == "x" } == false)
 }
 
-@Test func noPrimaryEntriesGiveNoTabs() {
-    let r = PhoneTabs.rule(primary: [Int](), candidates: Array(1...8), total: 8)
-    #expect(r.tabs.isEmpty)
+@Test func shellMainsAreTheFirstThreeValidMainEntries() {
+    var s = shell
+    s.nav = [item("A", "/a", main: true), item("B", "/b"), item("C", "c", main: true),
+             item("D", "/d", main: true), item("E", "/e", main: true), item("F", "/f", main: true)]
+    #expect(shellMains(s).map(\.path) == ["/a", "/d", "/e"])
+    #expect(shellMains(s).map(\.label) == ["A", "D", "E"])
+    s.nav = [item("A", "/a")]
+    #expect(shellMains(s).isEmpty)
+    #expect(shellMains(nil).isEmpty)
 }
 
-@Test func theLongestPrefixOfTheBottomScreenSelects() {
-    let tabs = [tab("a", "/s/x"), tab("b", "/s/x/tasks"), tab("c", "/s/y")]
-    #expect(phoneSelection(tabs, bottom: "/s/x/tasks/7") == "b")
-    #expect(phoneSelection(tabs, bottom: "/s/x") == "a")
-    #expect(phoneSelection(tabs, bottom: "/s/xy") == nil)
-    #expect(phoneSelection(tabs, bottom: "/other") == nil)
+@Test func aNavEntryDecodesItsWeight() throws {
+    let n = try JSONDecoder().decode(NavItem.self, from: Data(#"{"label":"T","path":"/t","weight":"main"}"#.utf8))
+    #expect(n.weight == "main")
 }
 
-@Test func tabsDifferWhenTheirTargetDiffers() {
-    #expect(tab("a", "/a") == tab("a", "/a"))
-    #expect(tab("a", "/a") != tab("a", "/b"))
+@MainActor @Test func aTabStartsAtItsOwnHome() {
+    let n = Navigator()
+    n.start(shell, home: "/s/x/tasks")
+    #expect(n.stack == [Screen(path: "/s/x/tasks")])
+    let m = Navigator()
+    m.start(shell, home: "bad")
+    #expect(m.stack == [Screen(path: "/home")])
 }
 
-@MainActor @Test func shellNavGivesTabsFromItsFirstGroup() {
-    var shell = Shell(halyard: "2.1", title: "T", home: "/a", nav: [
-        item("A", "/a"), item("B", "/b"), item("C", "/c", "More"), item("D", "/d", "More"),
-    ])
-    var t = shellTabs(shell)
-    #expect(t?.tabs.map(\.path) == ["/a", "/b", "/c", "/d"])
-    #expect(t?.more == false)
-    shell.nav = (1...7).map { item("E\($0)", "/e\($0)", $0 > 2 ? "Rest" : nil) } + [item("bad", "nope")]
-    t = shellTabs(shell)
-    #expect(t?.tabs.map(\.path) == ["/e1", "/e2"])
-    #expect(t?.more == true)
-    shell.nav = []
-    #expect(shellTabs(shell) == nil)
+@MainActor @Test func aRootedStackOpensOverItsRootAndEmpties() {
+    let n = Navigator(rooted: true)
+    n.start(shell)
+    #expect(n.stack.isEmpty)
+    n.open("/a")
+    n.open("/b")
+    n.open("nope")
+    #expect(n.stack.map(\.path) == ["/a", "/b"])
+    n.truncate(to: 0)
+    #expect(n.stack.isEmpty)
 }
 
-@MainActor @Test func aShellTabOpensItsPathAndSelectsWithoutTheQuery() {
-    let shell = Shell(halyard: "2.1", title: "T", home: "/a", nav: [item("A", "/a?x=1")])
-    let t = shellTabs(shell)
-    #expect(t?.tabs.first?.path == "/a?x=1")
-    #expect(t?.tabs.first?.prefix == "/a")
+@MainActor @Test func popToRootKeepsTheBottomScreen() {
+    let n = Navigator()
+    n.start(shell)
+    n.open("/a")
+    n.open("/b")
+    n.popToRoot()
+    #expect(n.stack == [Screen(path: "/home")])
+}
+
+@MainActor @Test func popToRootAsksBeforeDroppingEdits() {
+    let n = Navigator(rooted: true)
+    n.start(shell)
+    n.open("/a")
+    n.setDirty(true, at: 0)
+    n.popToRoot()
+    #expect(n.pending == .root)
+    #expect(n.stack.count == 1)
+    n.confirmPending()
+    #expect(n.stack.isEmpty)
+    #expect(n.pending == nil)
+}
+
+@MainActor @Test func clearingTheStacksForgetsThemAndSelectsHome() {
+    let stacks = PhoneStacks { Navigator(rooted: $0) }
+    let a = stacks.navigator(PhoneStacks.mainKey("/a"), shell: shell, home: "/a")
+    #expect(a.stack == [Screen(path: "/a")])
+    #expect(stacks.navigator(PhoneStacks.mainKey("/a"), shell: shell, home: "/a") === a)
+    #expect(stacks.navigator(PhoneStacks.search, shell: shell, home: nil, rooted: true).stack.isEmpty)
+    stacks.selected = PhoneStacks.search
+    stacks.clear()
+    #expect(stacks.all.isEmpty)
+    #expect(stacks.existing(PhoneStacks.mainKey("/a")) == nil)
+    #expect(stacks.selected == PhoneStacks.home)
 }
 
 @MainActor @Test func forgettingEditsLetsAResetGoThrough() {
     let n = Navigator()
-    n.start(Shell(halyard: "2.1", title: "T", home: "/home", nav: nil))
+    n.start(shell)
     n.setDirty(true, at: 0)
     #expect(n.hasEdits)
     n.reset("/a")
@@ -83,4 +115,33 @@ private func item(_ label: String, _ path: String, _ group: String? = nil) -> Na
     #expect(!n.hasEdits)
     n.reset("/a")
     #expect(n.stack == [Screen(path: "/a")])
+}
+
+@MainActor @Test func keepingLiveTabsDropsTheOthersUnlessTheyHoldEdits() {
+    let stacks = PhoneStacks { Navigator(rooted: $0) }
+    let a = stacks.navigator(PhoneStacks.mainKey("/a"), shell: shell, home: "/a")
+    _ = stacks.navigator(PhoneStacks.mainKey("/b"), shell: shell, home: "/b")
+    let c = stacks.navigator(PhoneStacks.mainKey("/c"), shell: shell, home: "/c")
+    c.setDirty(true, at: 0)
+    stacks.keep([PhoneStacks.mainKey("/a")])
+    #expect(stacks.existing(PhoneStacks.mainKey("/a")) === a)
+    #expect(stacks.existing(PhoneStacks.mainKey("/b")) == nil)
+    #expect(stacks.existing(PhoneStacks.mainKey("/c")) === c)
+}
+
+@MainActor @Test func aSpaceSwitchStartsTheViewsAfresh() {
+    let stacks = PhoneStacks { Navigator(rooted: $0) }
+    let g = stacks.generation
+    stacks.clear()
+    #expect(stacks.generation == g + 1)
+}
+
+@MainActor @Test func startingAgainMovesTheRootToTheNewPlace() {
+    let n = Navigator()
+    n.start(shell)
+    n.reset("/s/b", force: true)
+    n.start(shell, home: "/s/b")
+    n.open("/s/b/x")
+    n.truncate(to: 0)
+    #expect(n.stack == [Screen(path: "/s/b")])
 }

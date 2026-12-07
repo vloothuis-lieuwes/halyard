@@ -1,8 +1,8 @@
 import Halyard
 import SwiftUI
 
-/// One tab of a phone's tab bar (spec 10). Choosing it replaces the whole
-/// stack with its path, as a shell `nav` entry or a reset region does.
+/// A main destination of a phone's tab bar (spec 10): a menu entry or a
+/// shell `nav` entry with weight `main`. Its tab starts a stack at its path.
 public struct PhoneTab: Identifiable, Hashable, Sendable {
     public var id: String
     public var label: String
@@ -10,19 +10,35 @@ public struct PhoneTab: Identifiable, Hashable, Sendable {
     public var symbol: String
     /// The badge text; nil draws none.
     public var badge: String?
-    /// The tab is selected while the path of the bottom screen, without its
-    /// query, equals prefix or starts with prefix and `/`.
-    public var prefix: String
-    /// The path choosing the tab opens.
+    /// The path the tab's stack starts at.
     public var path: String
 
-    public init(id: String, label: String, symbol: String, badge: String? = nil, prefix: String, path: String) {
+    public init(id: String, label: String, symbol: String, badge: String? = nil, path: String) {
         self.id = id
         self.label = label
         self.symbol = symbol
         self.badge = badge
-        self.prefix = prefix
         self.path = path
+    }
+}
+
+/// A quick action on the Home tab: an `open` action with weight `main` of
+/// the menu page. It opens its path with its intent over the Home stack.
+public struct PhoneAction: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var label: String
+    /// An SF Symbol name, or nil.
+    public var symbol: String?
+    public var path: String
+    /// The action's navigation intent (spec 10.1), such as `task`.
+    public var intent: String?
+
+    public init(id: String, label: String, symbol: String? = nil, path: String, intent: String? = nil) {
+        self.id = id
+        self.label = label
+        self.symbol = symbol
+        self.path = path
+        self.intent = intent
     }
 }
 
@@ -39,8 +55,8 @@ public struct PhoneOption: Hashable, Sendable {
     }
 }
 
-/// A choice between places, shown in the title menu of root screens.
-/// Choosing an option replaces the whole stack with its path.
+/// A choice between places, shown in the title menu of the Home and Menu
+/// tabs. Choosing an option starts every tab again in that place.
 public struct PhoneSwitcher: Hashable, Sendable {
     public var options: [PhoneOption]
 
@@ -49,55 +65,42 @@ public struct PhoneSwitcher: Hashable, Sendable {
     }
 }
 
-/// The tab bar a leading region's page gives a phone.
+/// What a menu page gives a phone's tab bar (spec 10, vocabulary 17.1).
 public struct PhoneTabs: Hashable, Sendable {
-    public var tabs: [PhoneTab]
-    /// A More tab shows the region's page, which lists the other entries.
-    public var more: Bool
+    /// The most main destinations a client honours.
+    public static let maxMain = 3
+    /// The most quick actions a client shows.
+    public static let maxActions = 3
+
+    public var main: [PhoneTab]
     public var switcher: PhoneSwitcher?
+    public var actions: [PhoneAction]
 
-    public init(tabs: [PhoneTab], more: Bool, switcher: PhoneSwitcher? = nil) {
-        self.tabs = tabs
-        self.more = more
+    public init(main: [PhoneTab], switcher: PhoneSwitcher? = nil, actions: [PhoneAction] = []) {
+        self.main = main
         self.switcher = switcher
+        self.actions = actions
     }
 
-    /// The tabs and whether a More tab is needed (spec 10): when every entry
-    /// is a candidate and there are at most 5, all are tabs. Otherwise the
-    /// first 4 primary entries are tabs and More lists the rest.
-    public static func rule<T>(primary: [T], candidates: [T], total: Int) -> (tabs: [T], more: Bool) {
-        if total <= 5, candidates.count == total { return (candidates, false) }
-        let tabs = Array(primary.prefix(4))
-        return (tabs, total > tabs.count)
+    /// The parts a client uses: at most `maxMain` main destinations and
+    /// `maxActions` quick actions with valid paths and distinct main paths,
+    /// in order, and at most 50 switcher options with valid paths.
+    var honoured: PhoneTabs {
+        var t = self
+        var seen: Set<String> = []
+        t.main = Array(main.filter { validPath($0.path) && seen.insert($0.path).inserted }.prefix(Self.maxMain))
+        t.actions = Array(actions.filter { validPath($0.path) }.prefix(Self.maxActions))
+        t.switcher = switcher.map { PhoneSwitcher(options: Array($0.options.prefix(50).filter { validPath($0.path) })) }
+        return t
     }
 }
 
-/// Whether path equals prefix or lies under it.
-func underPrefix(_ path: String, _ prefix: String) -> Bool {
-    !prefix.isEmpty && (path == prefix || path.hasPrefix(prefix.hasSuffix("/") ? prefix : prefix + "/"))
-}
-
-/// The tab the bottom screen's path selects: the longest matching prefix, then the first.
-func phoneSelection(_ tabs: [PhoneTab], bottom: String) -> String? {
-    var best: PhoneTab?
-    for t in tabs where underPrefix(bottom, t.prefix) {
-        if best == nil || t.prefix.count > best!.prefix.count { best = t }
+/// The shell `nav` entries with weight `main` as main destinations (spec 10).
+func shellMains(_ shell: Shell?) -> [PhoneTab] {
+    let items = (shell?.nav ?? []).filter { $0.weight == "main" && validPath($0.path) }
+    return items.prefix(PhoneTabs.maxMain).enumerated().map { i, item in
+        PhoneTab(id: item.path, label: item.label, symbol: "\(i + 1).circle", path: item.path)
     }
-    return best?.id
-}
-
-/// The shell `nav` as tabs (spec 10): the entries of the first group are
-/// the primary ones. Nil when there are none.
-@MainActor
-func shellTabs(_ shell: Shell?) -> PhoneTabs? {
-    let items = (shell?.nav ?? []).filter { validPath($0.path) }
-    guard let first = items.first else { return nil }
-    let primary = items.filter { $0.group == first.group }
-    let (chosen, more) = PhoneTabs.rule(primary: primary, candidates: items, total: items.count)
-    let tabs = chosen.enumerated().map { i, item in
-        PhoneTab(id: item.path, label: item.label, symbol: "\(i + 1).circle", prefix: base(item.path), path: item.path)
-    }
-    return PhoneTabs(tabs: tabs, more: more)
 }
 
 extension View {
@@ -122,42 +125,53 @@ struct PhoneTabsSink {
     let take: (PhoneTabs?) -> Void
 }
 
-/// The root chrome of a phone's tab bar: the switcher and the settings button.
+/// What the root screen of a phone's tab adds to its toolbar.
 struct PhoneRoot {
     var switcher: PhoneSwitcher?
-    /// Replaces the stack with a path.
-    var open: (String) -> Void
+    /// Starts every tab again at a switcher option's path.
+    var switchTo: (String) -> Void = { _ in }
+    var actions: [PhoneAction] = []
+    var act: (PhoneAction) -> Void = { _ in }
     var settings: (() -> Void)?
-    /// There is a More tab: its list holds the settings button, else root screens do.
-    var more: Bool
 }
 
 extension EnvironmentValues {
-    /// True on the page a phone's More tab shows: it leaves out the entries
-    /// that are tabs and the switcher, which the title menu holds.
+    /// True on the menu page a phone's Menu tab shows: it leaves out the
+    /// switcher, which the title menu holds, and folds headed sections.
     @Entry public var halyardTabbed: Bool = false
     /// Takes the tabs a region's page gives.
     @Entry var halyardPhoneTabs: PhoneTabsSink? = nil
-    /// The chrome a root screen of a phone's tab bar adds.
+    /// The chrome the root screen of a phone's tab adds.
     @Entry var halyardPhoneRoot: PhoneRoot? = nil
 }
 
-/// The title menu and settings button of a root screen on a phone.
+/// The title menu, quick actions and settings button of a tab's root screen on a phone.
 struct PhoneRootChrome: ViewModifier {
     @Environment(\.halyardPhoneRoot) private var root
     @Environment(\.halyardStrings) private var s
-    /// The chrome goes on the More list, not on a root screen.
-    var moreList = false
 
     func body(content: Content) -> some View {
         #if os(iOS)
         if let root {
             content
-                .modifier(TitleMenu(switcher: root.switcher, open: root.open))
+                .modifier(TitleMenu(switcher: root.switcher, open: root.switchTo))
                 .toolbar {
-                    if root.more == moreList, let open = root.settings {
+                    if let open = root.settings {
                         ToolbarItem(placement: .topBarLeading) {
                             Button(action: open) { Label(s(.settings), systemImage: "gearshape") }
+                        }
+                    }
+                    if !root.actions.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            Menu {
+                                ForEach(root.actions) { a in
+                                    Button { root.act(a) } label: {
+                                        if let sym = a.symbol { Label(a.label, systemImage: sym) } else { Text(verbatim: a.label) }
+                                    }
+                                }
+                            } label: {
+                                Label(s(.add), systemImage: "plus")
+                            }
                         }
                     }
                 }
@@ -170,93 +184,299 @@ struct PhoneRootChrome: ViewModifier {
     }
 }
 
-/// The switcher's options in the title menu.
+/// The switcher's options in the title menu. The title shows inline so the
+/// menu stays in reach.
 private struct TitleMenu: ViewModifier {
     let switcher: PhoneSwitcher?
     let open: (String) -> Void
 
     func body(content: Content) -> some View {
+        #if os(iOS)
         if let sw = switcher, !sw.options.isEmpty {
-            content.toolbarTitleMenu {
-                ForEach(sw.options, id: \.self) { o in
-                    Button { open(o.path) } label: {
-                        if o.selected { Label(o.label, systemImage: "checkmark") } else { Text(verbatim: o.label) }
+            content
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarTitleMenu {
+                    ForEach(sw.options, id: \.self) { o in
+                        Button { open(o.path) } label: {
+                            if o.selected { Label(o.label, systemImage: "checkmark") } else { Text(verbatim: o.label) }
+                        }
                     }
                 }
-            }
         } else {
             content
         }
+        #else
+        content
+        #endif
+    }
+}
+
+/// The stacks of a phone's tabs beside Home: one navigator per tab, made
+/// when the tab first shows (spec 10).
+@MainActor @Observable
+final class PhoneStacks {
+    /// The selected tab.
+    var selected = PhoneStacks.home
+    /// Counts the space switches, so a tab's views start afresh after one.
+    private(set) var generation = 0
+    @ObservationIgnored private var navigators: [String: Navigator] = [:]
+    @ObservationIgnored private let make: (Bool) -> Navigator
+
+    static let home = "home"
+    static let menu = "menu"
+    static let search = "search"
+    /// The key of a main destination's tab.
+    static func mainKey(_ path: String) -> String { "main:" + path }
+
+    init(make: @escaping (Bool) -> Navigator) { self.make = make }
+
+    /// The navigator of the tab with key: made on first use, started at
+    /// home (nil: the shell's home), or empty when rooted.
+    func navigator(_ key: String, shell: Shell?, home: String?, rooted: Bool = false) -> Navigator {
+        if let n = navigators[key] { return n }
+        let n = make(rooted)
+        if let shell { n.start(shell, home: home) }
+        navigators[key] = n
+        return n
+    }
+
+    /// The navigator of the tab with key, when it was made.
+    func existing(_ key: String) -> Navigator? { navigators[key] }
+
+    /// The navigators made so far.
+    var all: [Navigator] { Array(navigators.values) }
+
+    /// Forgets every tab's stack and selects Home, as a space switch does.
+    func clear() {
+        navigators = [:]
+        selected = Self.home
+        generation += 1
+    }
+
+    /// Forgets the stacks of tabs that went away. A stack with unsaved
+    /// edits stays, so the edits come back with its tab and a space switch
+    /// still asks about them.
+    func keep(_ live: Set<String>) {
+        navigators = navigators.filter { live.contains($0.key) || $0.value.hasEdits }
     }
 }
 
 #if os(iOS)
-/// A phone's layout: a tab bar whose selected tab shows the screen stack. The
-/// More tab shows the region's page; a page chosen there is pushed over it.
-@available(iOS 18, *)
-struct PhoneShell: View {
+/// One tab's screen stack with its regions and its unsaved-edits question.
+struct TabStack: View {
     @Environment(\.halyardStrings) private var s
     let host: Host
-    let tabs: PhoneTabs
-    let settings: (() -> Void)?
-    /// The More list.
-    let more: AnyView
-    /// Adds the regions that go with a screen stack.
-    let decorate: (AnyView) -> AnyView
-    /// The More list shows instead of the stack.
-    @State private var moreList = false
-    /// The user asked for the More list while edits are unsaved.
-    @State private var asking = false
-
-    private static let moreID = "\u{0}more"
+    /// The root view of a rooted stack.
+    var root: AnyView?
+    /// Adds the regions of the stack's top screen.
+    let decorate: (Host, AnyView) -> AnyView
 
     var body: some View {
         let nav = host.navigator
-        let found = phoneSelection(tabs.tabs, bottom: base(nav.stack.first?.path ?? ""))
-        let selected = moreList ? Self.moreID : found ?? (tabs.more ? Self.moreID : tabs.tabs.first?.id ?? Self.moreID)
-        TabView(selection: Binding(get: { selected }, set: { id in
-            if id == Self.moreID {
-                showMoreList()
-            } else if let t = tabs.tabs.first(where: { $0.id == id }) {
-                moreList = false
-                nav.reset(t.path)
+        decorate(host, AnyView(ScreenStack(host: host, start: 0, root: root)))
+            .confirmationDialog(s(.discardChanges),
+                isPresented: Binding(get: { nav.pending != nil }, set: { if !$0 { nav.pending = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button(s(.discard), role: .destructive) { nav.confirmPending() }
+                Button(s(.keepEditing), role: .cancel) { nav.pending = nil }
             }
-        })) {
-            ForEach(tabs.tabs) { t in
-                Tab(value: t.id) {
-                    if selected == t.id { decorate(AnyView(ScreenStack(host: host, start: 0))) }
+    }
+}
+
+/// The root of a phone's Search tab: results of the shell's search page
+/// for the typed text (spec 10.5). Choosing one opens it as a drill.
+struct SearchRoot: View {
+    let client: HalyardClient
+    let shell: Shell?
+    let text: String
+    let open: (String) -> Void
+    @State private var results: [SearchResult] = []
+
+    var body: some View {
+        List(Array(results.enumerated()), id: \.offset) { _, r in
+            Button { open(r.path) } label: {
+                VStack(alignment: .leading) {
+                    Text(verbatim: r.label)
+                    if let d = r.detail { Text(verbatim: d).font(.caption).foregroundStyle(.secondary) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .overlay {
+            if results.isEmpty, searchPath(shell, query: text) != nil { ContentUnavailableView.search }
+        }
+        .task(id: text) {
+            // Fetch the latest text after a pause of 200 ms; newer text cancels this fetch.
+            guard let path = searchPath(shell, query: text) else {
+                results = []
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            let page = try? await client.page(path)
+            guard !Task.isCancelled else { return }
+            results = page.flatMap { try? Resolver($0) }?.searchResults() ?? []
+        }
+    }
+}
+
+/// A phone's layout (spec 10): Home, the main destinations, Menu and
+/// Search, each with its own screen stack.
+@available(iOS 18, *)
+struct PhoneShell: View {
+    @Environment(\.halyardStrings) private var s
+    /// The Home tab's host, with the window's own navigator.
+    let home: Host
+    let shell: Shell?
+    let tabs: PhoneTabs
+    let stacks: PhoneStacks
+    /// The menu page's path, or nil: the Menu tab then lists the shell `nav`.
+    let menuPath: String?
+    let settings: (() -> Void)?
+    /// Called after a space switch reset the stacks.
+    var switched: () -> Void = {}
+    /// A host for another navigator.
+    let host: (Navigator) -> Host
+    let decorate: (Host, AnyView) -> AnyView
+    @State private var query = ""
+    /// A space switch that waits for the user to discard unsaved edits.
+    @State private var switching: String?
+
+    var body: some View {
+        TabView(selection: Binding(get: { stacks.selected }, set: { select($0) })) {
+            Tab(value: PhoneStacks.home) {
+                TabStack(host: home, decorate: decorate)
+                    .environment(\.halyardPhoneRoot, PhoneRoot(switcher: tabs.switcher, switchTo: switchSpace,
+                        actions: tabs.actions, act: act))
+            } label: {
+                Label(s(.home), systemImage: "house")
+            }
+            ForEach(tabs.main) { t in
+                Tab(value: PhoneStacks.mainKey(t.path)) {
+                    TabStack(host: host(navigator(of: PhoneStacks.mainKey(t.path))), decorate: decorate)
                 } label: {
                     Label { Text(verbatim: t.label) } icon: { Image(systemName: t.symbol) }
                 }
                 .badge(t.badge.map { Text(verbatim: $0) })
             }
-            if tabs.more {
-                Tab(value: Self.moreID) {
-                    if selected == Self.moreID {
-                        decorate(AnyView(ScreenStack(host: host, start: 0,
-                            root: AnyView(more.modifier(PhoneRootChrome(moreList: true)).navigationBarTitleDisplayMode(.inline)), rootShown: moreList, back: showMoreList)))
-                    }
-                } label: {
-                    Label(s(.more), systemImage: "ellipsis")
-                }
+            if hasMenu {
+                Tab(value: PhoneStacks.menu) { menuTab } label: { Label(s(.menu), systemImage: "list.bullet") }
+            }
+            if hasSearch {
+                Tab(value: PhoneStacks.search, role: .search) { searchTab }
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
-        .environment(\.halyardPhoneRoot, PhoneRoot(switcher: tabs.switcher, open: { nav.reset($0) }, settings: settings, more: tabs.more))
-        .onChange(of: nav.resets) { moreList = false }
-        .confirmationDialog(s(.discardChanges), isPresented: $asking, titleVisibility: .visible) {
+        .confirmationDialog(s(.discardChanges),
+            isPresented: Binding(get: { switching != nil }, set: { if !$0 { switching = nil } }),
+            titleVisibility: .visible
+        ) {
             Button(s(.discard), role: .destructive) {
-                nav.forgetEdits()
-                moreList = true
+                if let p = switching { switchSpace(p, force: true) }
             }
-            Button(s(.keepEditing), role: .cancel) {}
+            Button(s(.keepEditing), role: .cancel) { switching = nil }
+        }
+        .id(stacks.generation)
+        .onChange(of: liveKeys) { _, now in
+            // A tab that went away takes its stack with it.
+            stacks.keep(now)
+            if !now.contains(stacks.selected), stacks.selected != PhoneStacks.home {
+                stacks.selected = PhoneStacks.home
+            }
         }
     }
 
-    /// Shows the More list. The stack's pages leave the window, so unsaved
-    /// edits are lost: ask first.
-    private func showMoreList() {
-        if host.navigator.hasEdits { asking = true } else { moreList = true }
+    /// The navigator keys of the tabs beside Home.
+    private var liveKeys: Set<String> {
+        var keys = Set(tabs.main.map { PhoneStacks.mainKey($0.path) })
+        keys.insert(menuKey)
+        if hasSearch { keys.insert(PhoneStacks.search) }
+        return keys
+    }
+
+    private var menuKey: String { menuPath.map { PhoneStacks.menu + ":" + $0 } ?? PhoneStacks.menu }
+
+    private var hasMenu: Bool { menuPath != nil || !(shell?.nav ?? []).isEmpty }
+    private var hasSearch: Bool { searchPath(shell, query: "x") != nil }
+
+    @ViewBuilder
+    private var menuTab: some View {
+        let root = PhoneRoot(switcher: tabs.switcher, switchTo: switchSpace, settings: settings)
+        let nav = navigator(of: PhoneStacks.menu)
+        if menuPath != nil {
+            // The menu page is the stack's bottom screen; an entry opens over it.
+            TabStack(host: host(nav), decorate: decorate)
+                .environment(\.halyardTabbed, true)
+                .environment(\.halyardPhoneRoot, root)
+                // The menu marks the entry whose page shows above it.
+                .environment(\.halyardCurrentPath, nav.stack.count > 1 ? base(nav.stack[1].path) : "")
+        } else {
+            TabStack(host: host(nav), root: AnyView(
+                ShellNav(shell: shell, navigator: nav, prefetcher: home.prefetcher, open: { nav.open($0) })
+                    .modifier(PhoneRootChrome())
+                    .environment(\.halyardPhoneRoot, root)), decorate: decorate)
+        }
+    }
+
+    private var searchTab: some View {
+        let nav = navigator(of: PhoneStacks.search)
+        return TabStack(host: host(nav), root: AnyView(
+            SearchRoot(client: home.client, shell: shell, text: query, open: { nav.open($0) })
+                .navigationTitle(Text(verbatim: s(.search)))), decorate: decorate)
+            .searchable(text: $query)
+    }
+
+    /// Selects a tab. Choosing the selected tab again goes back to its root.
+    private func select(_ id: String) {
+        guard id == stacks.selected else {
+            stacks.selected = id
+            return
+        }
+        navigator(of: id).popToRoot()
+    }
+
+    /// The navigator of the tab with id.
+    private func navigator(of id: String) -> Navigator {
+        switch id {
+        case PhoneStacks.home:
+            return home.navigator
+        case PhoneStacks.menu:
+            if let menuPath { return stacks.navigator(menuKey, shell: shell, home: menuPath) }
+            return stacks.navigator(PhoneStacks.menu, shell: shell, home: nil, rooted: true)
+        case PhoneStacks.search:
+            return stacks.navigator(PhoneStacks.search, shell: shell, home: nil, rooted: true)
+        default:
+            return stacks.navigator(id, shell: shell, home: String(id.dropFirst(5)))
+        }
+    }
+
+    /// Opens a quick action over the Home stack.
+    private func act(_ a: PhoneAction) {
+        let nav = home.navigator
+        guard let top = nav.stack.last else { return }
+        nav.apply(Nav(to: a.path, intent: a.intent), from: nav.stack.count - 1, path: top.path, gone: false)
+    }
+
+    /// Starts every tab again in the place at path: Home there, the others
+    /// afresh. Asks first when a tab holds unsaved edits.
+    private func switchSpace(_ path: String) { switchSpace(path, force: false) }
+
+    private func switchSpace(_ path: String, force: Bool) {
+        guard validPath(path) else { return }
+        if !force, ([home.navigator] + stacks.all).contains(where: \.hasEdits) {
+            switching = path
+            return
+        }
+        switching = nil
+        query = ""
+        stacks.clear()
+        home.navigator.reset(path, force: true)
+        // Home's root is the new place too, so a dismiss of its bottom
+        // screen stays there.
+        if let shell { home.navigator.start(shell, home: path) }
+        switched()
     }
 }
 #endif

@@ -345,4 +345,6 @@ type NavItem struct {
 	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
 	// Key names the entry for the keyboard (spec 10.4).
 	Key string `json:"key,omitempty"`
+	// Weight "main" keeps the entry in reach on a small screen (spec 10).
+	Weight string `json:"weight,omitempty"`
 }

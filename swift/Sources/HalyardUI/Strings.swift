@@ -11,7 +11,7 @@ public enum Msg: String, CaseIterable, Sendable {
     case pageGone, cannotShow, links, yes, no, unsupported, loading
     case noLongerApplies, waitForUpload, fillRequired, searchTooLong, actionNotAvailable
     case earlierRefused, earlierFailed, noAnswer, notSent
-    case saving, saved, fillThisIn, nothingFound, more
+    case saving, saved, fillThisIn, nothingFound, home, menu, search
 }
 
 /// The client's own texts in the shell's language, and the locale and time
@@ -108,7 +108,7 @@ private let tables: [String: [Msg: String]] = [
         .earlierFailed: "Not sent: an earlier change failed. The page was reloaded.",
         .noAnswer: "No answer from the server. The change may or may not be saved; the page was reloaded.",
         .notSent: "The action could not be sent. Try again.",
-        .saving: "Saving", .saved: "Saved", .fillThisIn: "Fill this in.", .more: "More",
+        .saving: "Saving", .saved: "Saved", .fillThisIn: "Fill this in.", .home: "Home", .menu: "Menu", .search: "Search",
     ],
     "nl": [
         .settings: "Instellingen", .cannotReach: "Server niet bereikbaar", .tryAgain: "Opnieuw",
@@ -131,7 +131,7 @@ private let tables: [String: [Msg: String]] = [
         .earlierFailed: "Niet verstuurd: een eerdere wijziging is mislukt. De pagina is opnieuw geladen.",
         .noAnswer: "Geen antwoord van de server. De wijziging is misschien opgeslagen; de pagina is opnieuw geladen.",
         .notSent: "De actie kon niet worden verstuurd. Probeer het opnieuw.",
-        .saving: "Opslaan…", .saved: "Opgeslagen", .fillThisIn: "Vul dit in.", .more: "Meer",
+        .saving: "Opslaan…", .saved: "Opgeslagen", .fillThisIn: "Vul dit in.", .home: "Start", .menu: "Menu", .search: "Zoeken",
     ],
 ]
 
