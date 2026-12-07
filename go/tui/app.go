@@ -58,6 +58,8 @@ type submittedMsg struct {
 
 // pageView is one open page.
 type pageView struct {
+	// rs are the app's renderers.
+	rs *Renderers
 	// notified is set while a change notice is on its way to Update, so
 	// changes coalesce into one notice.
 	notified atomic.Bool
@@ -273,7 +275,7 @@ func (pv *pageView) close() {
 // newPageView starts a page view and its stream.
 func (m *model) newPageView(path, region string) *pageView {
 	ctx, cancel := context.WithCancel(m.ctx)
-	pv := &pageView{cancel: cancel, region: region}
+	pv := &pageView{cancel: cancel, region: region, rs: m.r}
 	pv.sess = session.New(m.queue(), path, session.Options{
 		Types: m.r.PropTypes,
 		// The session calls this from any goroutine, including Update's own

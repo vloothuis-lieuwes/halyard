@@ -518,6 +518,34 @@ halyard-app .hy-indent {
   }
 }
 
+/* The chosen value of a choice coloured by a decoration (spec 20.5), also in autosave forms.
+   The open list stays plain. Forced colours drop the colour. */
+.hy-input select.hy-choice-colored,
+.hy-input.hy-autosave select.hy-choice-colored {
+  background: var(--hy-choice-bg, var(--hy-bg));
+  color: var(--hy-choice-fg, var(--hy-text));
+  border-radius: 999px;
+}
+
+.hy-input:not(.hy-invalid) select.hy-choice-colored,
+.hy-input.hy-autosave:not(.hy-invalid) select.hy-choice-colored {
+  border-color: color-mix(in srgb, var(--hy-choice-fg, var(--hy-text)) 35%, transparent);
+}
+
+.hy-input select.hy-choice-colored option {
+  background: Canvas;
+  color: CanvasText;
+}
+
+@media (forced-colors: active) {
+  .hy-input select.hy-choice-colored,
+  .hy-input.hy-autosave select.hy-choice-colored {
+    background: Field;
+    color: FieldText;
+    border-color: CanvasText;
+  }
+}
+
 .hy-save-state {
   color: var(--hy-muted);
   font-size: 0.85rem;

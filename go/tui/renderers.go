@@ -49,7 +49,10 @@ type Renderers struct {
 	lenses    map[string]lensReg
 	regions   map[string]regionReg
 	inputs    map[string]InputControl
-	log       *slog.Logger
+	// choiceColors holds the colour hooks of decorations that colour the
+	// chosen value of a choice (spec 20.5), by decoration name.
+	choiceColors map[string]func(props map[string]any, value string) (TagColor, bool)
+	log          *slog.Logger
 }
 
 // NewRenderers returns renderers for the baseline.
@@ -62,6 +65,8 @@ func NewRenderers() *Renderers {
 		regions: map[string]regionReg{},
 		inputs:  map[string]InputControl{},
 		log:     slog.New(slog.DiscardHandler),
+
+		choiceColors: map[string]func(map[string]any, string) (TagColor, bool){},
 	}
 	r.cat = manifest.MustCatalog()
 	Block(r, baseline.TypeEntryV1, baseline.DecodeEntryV1, viewEntry)
@@ -133,6 +138,53 @@ func Input(r *Renderers, typ string, c InputControl) {
 	r.inputs[typ] = c
 }
 
+// TagColor is the colour of a chosen value drawn as a tag (spec 20.5): a
+// foreground and a background, each "#rrggbb".
+type TagColor struct{ Foreground, Background string }
+
+// ChoiceColor lets decoration name colour the chosen value of a choice
+// input (spec 20.5). color gets the decoration's decoded props and a value,
+// and returns its colour, or false for none. A colour that is not
+// "#rrggbb" is dropped, and the library builds the escape sequence from the
+// parsed colour, so no text reaches the terminal. The label stays in
+// brackets and bold, also where the terminal shows no colour. The
+// decoration draws no box, and it is claimed in caps.
+func ChoiceColor(r *Renderers, name string, color func(props map[string]any, value string) (TagColor, bool)) {
+	r.choiceColors[r.mustKnow(manifest.KindDecoration, name)] = color
+}
+
+// choiceTags returns the colours of the choices of input block b, from the
+// first decoration in its decor that colours a chosen value (spec 20.5), or
+// nil.
+func (r *Renderers) choiceTags(b *halyard.Block, choices []choice) map[string]TagColor {
+	if len(r.choiceColors) == 0 || len(b.Decor) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(r.choiceColors))
+	for n := range r.choiceColors {
+		names = append(names, n)
+	}
+	caps, err := manifest.NewCaps(names...)
+	if err != nil {
+		return nil
+	}
+	for _, d := range halyard.DecorFor(r.cat, caps, manifest.KindBlock, b.Type, b.Decor) {
+		color := r.choiceColors[d.Name]
+		var out map[string]TagColor
+		for _, c := range choices {
+			t, ok := color(d.Props, c.Value)
+			if ok && swatchColor.MatchString(t.Foreground) && swatchColor.MatchString(t.Background) {
+				if out == nil {
+					out = map[string]TagColor{}
+				}
+				out[c.Value] = t
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // Placement is where a region type draws (spec 10.2).
 type Placement string
 
@@ -196,6 +248,7 @@ func (r *Renderers) Remove(name string) {
 	delete(r.links, n)
 	delete(r.lenses, n)
 	delete(r.regions, n)
+	delete(r.choiceColors, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
@@ -220,6 +273,9 @@ func (r *Renderers) Caps() manifest.Caps {
 		names = append(names, n)
 	}
 	for n := range r.links {
+		names = append(names, n)
+	}
+	for n := range r.choiceColors {
 		names = append(names, n)
 	}
 	c, err := manifest.NewCaps(names...)

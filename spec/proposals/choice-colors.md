@@ -1,7 +1,12 @@
 # Proposal: coloured choice values
 
-Status: draft, for discussion with Jeroen. No code yet. A design review
-ran on the first draft; its findings are folded in (section 9).
+Status: accepted (Jeroen, 2026-12-07): option A, chosen value only. The
+palette scheme is left to halyard-components and discussed there: Jeroen
+wants the server to say how many colours a set needs without naming them,
+so a client can follow the user's preferences (colour blindness, high
+contrast). The core hook returns a token or colour whatever scheme
+components picks. A design review ran on the first draft; its findings
+are folded in (section 9).
 
 ## 1. Problem
 
@@ -94,7 +99,7 @@ it is an identity wrap, so it adds no box.
 
 ```ts
 renderers.choiceColor("halyard-components.choice-colors@1", decodeChoiceColors,
-  (props, value) => props.colors.get(value) ?? null);   // a token such as "hyc-green", or null
+  (props, value) => tokenOf(props, value));   // a token such as "hyc-green", or null
 ```
 
 - A token matches `[a-z][a-z0-9-]*`; others are dropped. Core sets, with
@@ -124,19 +129,20 @@ renderers.choiceColor(ChoiceColors.self) { props, value in props.color(for: valu
   The menu, its checkmark and VoiceOver's selected trait stay.
 - macOS: a filled circle in the colour before the pop-up button, as a
   view beside the `Picker`. It is hidden from VoiceOver.
-- Both claims are to be checked on a build before the code is merged.
+- Both build in CI; how they look is checked in the components gallery
+  when the palette lands.
 - The components package maps palette names to adaptive `Color`s.
 
 **TUI (Go).**
 
 ```go
-tui.ChoiceColor(r, "halyard-components.choice-colors@1", func(props any, value string) (tui.Color, bool) { ... })
+tui.ChoiceColor(r, "halyard-components.choice-colors@1", func(props map[string]any, value string) (tui.TagColor, bool) { ... })
 ```
 
 - The TUI draws a choice as one row of labels, the chosen one in brackets
   and bold (`go/tui/form.go`). The chosen label also gets the colour as a
   background, with a foreground the hook chooses for contrast.
-- `tui.Color` is checked like the swatch colour of app input types
+- Both colours of `tui.TagColor` are checked like the swatch colour of app input types
   (`swatchColor`); a string that fails the check is dropped. No raw escape
   reaches the terminal.
 - With `NO_COLOR` or a monochrome terminal the colour is dropped. Brackets
@@ -236,11 +242,9 @@ changed:
 - TUI: golden output with and without `NO_COLOR`.
 - Swift: iOS and macOS checked on a build.
 
-## 11. Open questions for Jeroen
+## 11. Decisions
 
-1. Option A (components decoration plus core hook) or B (`color` on the
-   core `choice` struct)?
-2. Colour only the chosen value now and defer coloured options in the
-   list? This keeps the native controls.
-3. On macOS, is a coloured dot beside the pop-up button enough, or should
-   the value text itself be coloured too?
+1. Option A: a components decoration and a core hook.
+2. Colour only the chosen value; coloured options in the list are
+   deferred (section 8).
+3. The palette scheme is a components question, settled later.

@@ -18,6 +18,7 @@ import {
 } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { ref } from "lit/directives/ref.js";
 import type { PageContext } from "./context.js";
 import "./controls.js";
@@ -134,7 +135,16 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
     }
     case "choice": {
       const none = !p.choices.some((c) => c.value === "");
-      return html`<select id=${id} data-hy-input=${b.id} ?required=${required} ?disabled=${readonly} .value=${live(text)} @input=${onText}>
+      // A decoration may colour the chosen value; the colour follows the draft (spec 20.5).
+      const color = ctx.renderers.choiceColorOf(b, p.choices, text);
+      const colored = (b.decor ?? []).some((d) => ctx.renderers.choiceColors.has(d.name));
+      const onChoice = (e: Event): void => {
+        onText(e);
+        if (colored) ctx.update();
+      };
+      const style = color === null ? {} : { "--hy-choice-bg": `var(--${color}-bg)`, "--hy-choice-fg": `var(--${color}-fg)` };
+      return html`<select id=${id} data-hy-input=${b.id} class=${color === null ? nothing : "hy-choice-colored"} style=${styleMap(style)}
+        ?required=${required} ?disabled=${readonly} .value=${live(text)} @input=${onChoice}>
         ${none ? html`<option value="" ?selected=${text === ""}>${required ? msg("choose") : msg("none")}</option>` : nothing}
         ${p.choices.map((c) => html`<option .value=${c.value} ?selected=${c.value === text}>${c.label}</option>`)}
       </select>`;

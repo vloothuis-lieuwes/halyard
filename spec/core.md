@@ -723,6 +723,8 @@ draws an app type with a control only when the app registers one for that
 name. An app control never replaces the control of a core type with a
 value form of its own, such as `choice`, `relation` or `file`, and an
 `input` value that is neither a core type nor an app type reads as `text`.
+A decoration that colours the chosen value of a `choice` (20.5) does not
+replace the control.
 
 **Replacing a text control.** A client library MAY let an app replace the
 control of `text`, of `longtext`, or of `longtext` with one `format`, such
@@ -3041,3 +3043,26 @@ A decoration covers what the lens draws for its item:
 
 Every lens MUST either apply decorations to the markup it draws or ignore
 them. Decorations are listed outermost first: the first wraps the others.
+
+### 20.5 Colours inside a control
+
+A decoration on an input block whose `input` is `choice` MAY give a
+colour to the chosen value. Its vocabulary says so in the decoration's
+documentation. A client that draws it shows the chosen value of the core
+control in that colour, such as a tag in the colour. Nothing else changes:
+
+- the label of the chosen choice is drawn as text, in full;
+- the control, its list, its keys, keeping (6.5.4), `required`,
+  `readonly`, problems and the accessible name stay those of the core
+  control;
+- a client that does not draw the decoration draws the control as without
+  it;
+- a colour for a value the choices do not have is ignored;
+- the colour follows the value the user chose, before any keep;
+- when several such decorations are on one input, the first in `decor`
+  that the client draws counts.
+
+Such a decoration has no box: 20.4 does not apply to it. Colour is never
+the only signal, and a client drops it where the user's settings ask for
+it, such as forced colours or `NO_COLOR`. The colour scheme is the
+vocabulary's, and the client maps it to its own colours.

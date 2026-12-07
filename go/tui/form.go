@@ -43,6 +43,9 @@ type input struct {
 	// Suggest holds the suggestion entries of a Markdown input that a
 	// client uses (spec 6.5.2).
 	Suggest []baseline.Suggest
+	// Tags holds the colours a decoration gives the values of a choice
+	// (spec 20.5), checked, by value.
+	Tags map[string]TagColor
 }
 
 // inputOf returns the input of an input block with label and props in.
@@ -763,7 +766,12 @@ func (f *form) view(width, height int) string {
 			var parts []string
 			for j, c := range fd.in.Choices {
 				if j == fd.choice {
-					parts = append(parts, Styles.Selected.Bold(true).Render("["+Line(c.Label)+"]"))
+					st := Styles.Selected.Bold(true)
+					// A decoration may colour the chosen value; brackets and bold stay (spec 20.5).
+					if t, ok := fd.in.Tags[c.Value]; ok {
+						st = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(t.Foreground)).Background(lipgloss.Color(t.Background))
+					}
+					parts = append(parts, st.Render("["+Line(c.Label)+"]"))
 				} else {
 					parts = append(parts, Styles.Dim.Render(Line(c.Label)))
 				}
