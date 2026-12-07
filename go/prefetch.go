@@ -61,7 +61,7 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			continue
 		}
 		switch a.Scope.Level {
-		case LevelPage, LevelMarkup, LevelBlock, LevelField:
+		case LevelPage, LevelMarkup, LevelBlock, LevelField, LevelMark:
 			counted++
 		default:
 			continue
@@ -87,6 +87,14 @@ func (r *Resolver) PrefetchPaths(shell *Shell) map[string]PrefetchLevel {
 			for _, e := range r.p.Blocks {
 				if id, b := e.ID, r.blocks[e.ID]; b != nil && r.matchBlock(a.Scope.Target, b) {
 					fill(id)
+				}
+			}
+		case LevelMark:
+			for _, e := range r.p.Blocks {
+				if b := r.blocks[e.ID]; b != nil && r.matchBlock(a.Scope.Target, b) {
+					for _, m := range Marks(b) {
+						fill(m.ID)
+					}
 				}
 			}
 		}

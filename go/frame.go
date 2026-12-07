@@ -310,13 +310,17 @@ var ErrGone = errors.New("halyard: page gone")
 // block's type is unknown to types, or the change does not apply to the page.
 // A nil types knows the baseline only. A bulk drop with optimistic move
 // moves each subject in order; any other bulk submit has no optimistic
-// change (spec 6.8).
+// change (spec 6.8). A quote action and a mark action have none (spec
+// 6.7).
 func Optimistic(p *Page, s *Submit, types PropTypes) (out *Page, ok bool) {
 	i := slices.IndexFunc(p.Actions, func(a Action) bool { return a.ID == s.Action && a.Kind == KindSubmit })
 	if i < 0 {
 		return nil, false
 	}
 	a := p.Actions[i]
+	if IsQuote(&a) || a.Scope.Level == LevelMark {
+		return nil, false
+	}
 	if len(s.Subjects) > 0 {
 		if !IsBulkDrop(&a) || a.Optimistic != "move" {
 			return nil, false

@@ -81,12 +81,21 @@ func (r *resolver) index() error {
 		}
 		r.blockAt[id] = i
 	}
+	marks := map[string]bool{}
+	for i := range r.p.Blocks {
+		for _, id := range markIDs(&r.p.Blocks[i]) {
+			if _, blk := r.blockAt[id]; blk || marks[id] {
+				return &InvalidPage{ErrDuplicateID, id}
+			}
+			marks[id] = true
+		}
+	}
 	for i := range r.p.Markup {
 		m := &r.p.Markup[i]
 		if _, dup := r.blockAt[m.ID]; dup {
 			return &InvalidPage{ErrDuplicateID, m.ID}
 		}
-		if _, dup := r.markup[m.ID]; dup {
+		if _, dup := r.markup[m.ID]; dup || marks[m.ID] {
 			return &InvalidPage{ErrDuplicateID, m.ID}
 		}
 		r.markup[m.ID] = m

@@ -608,6 +608,10 @@ func goneProblem(err error) *halyard.Problem {
 // present on a bulk action that is not a drop or absent on a bulk drop,
 // or naming the first subject the action does not apply to. Authorize
 // each subject in the data source as well.
+//
+// A subject may be a mark (spec 3.1); authorize what the mark stands for.
+// A quote submit (spec 6.4) with values outside the bounds is refused
+// as invalid; the server still has to find the quote in the block's text.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	r, err := halyard.NewResolver(p)
 	if err != nil {
@@ -633,7 +637,7 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	case s.Field != "":
 		candidates = r.FieldActions(s.Subject, s.Field)
 	default:
-		candidates = append(r.BlockActions(s.Subject), r.MarkupActions(s.Subject)...)
+		candidates = slices.Concat(r.BlockActions(s.Subject), r.MarkupActions(s.Subject), r.MarkActions(s.Subject))
 		if s.Subject == "" || s.Subject == p.Subject {
 			candidates = append(candidates, r.PageActions()...)
 		}
@@ -642,6 +646,11 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
 			if bad := checkChange(r, a, s); bad != nil {
 				return nil, bad
+			}
+			if halyard.IsQuote(a) {
+				if path := halyard.QuoteProblem(s.Values); path != "" {
+					return nil, &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "The quote is not valid."}
+				}
 			}
 			return a, nil
 		}
