@@ -105,6 +105,10 @@ private struct HalyardRoot: View {
     @State private var epoch = 0
     /// The user hid the trailing regions that show only their own path.
     @State private var trailingHidden = false
+    /// The last tabs the tab region's page gave a phone.
+    @State private var provided: PhoneTabs?
+    /// The tab region's page said what tabs it gives.
+    @State private var answered = false
     @Environment(\.scenePhase) private var phase
 
     init(server: URL, renderers: Renderers, allowInsecure: Bool, token: (@Sendable () async -> String?)?,
@@ -144,71 +148,42 @@ private struct HalyardRoot: View {
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
                 moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch)
-            NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
-                sidebar(host)
-                    #if os(macOS)
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
-                    #endif
-                    .toolbar {
-                        if let settings {
-                            ToolbarItem {
-                                Button(action: settings) { Label(s(.settings), systemImage: "gearshape") }
-                            }
-                        }
+            layout(host, client)
+                .background { NavKeyShortcuts(shell: shell, navigator: navigator) }
+                #if DEBUG
+                .background { ReviewShortcut() }
+                #endif
+                .environment(\.halyardMoves, moves)
+                .environment(\.halyardStrings, s)
+                .environment(\.locale, s.locale)
+                .environment(\.timeZone, s.timeZone)
+                .task {
+                    // Report results while this view lives; stop when it goes away,
+                    // so a view that appears again does not report twice.
+                    let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
+                    defer { unsubscribe() }
+                    await load(client)
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(3600))
                     }
-            } detail: {
-                if !navigator.stack.isEmpty {
-                    ScreenStack(host: host, start: 0)
-                        .inspector(isPresented: trailingShown) { trailing(host) }
-                        .onChange(of: navigator.regionStacks) { trailingHidden = false }
-                        .onChange(of: navigator.regions) { trailingHidden = false }
-                } else if failed {
-                    ContentUnavailableView {
-                        Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
-                    } actions: {
-                        Button(s(.tryAgain)) { Task { await load(client) } }
-                        if let settings { Button(s(.settings), action: settings) }
-                    }
-                } else {
-                    ProgressView().accessibilityLabel(s(.loading))
                 }
-            }
-            .navigationSplitViewStyle(.balanced)
-            .background { NavKeyShortcuts(shell: shell, navigator: navigator) }
-            #if DEBUG
-            .background { ReviewShortcut() }
-            #endif
-            .environment(\.halyardMoves, moves)
-            .environment(\.halyardStrings, s)
-            .environment(\.locale, s.locale)
-            .environment(\.timeZone, s.timeZone)
-            .task {
-                // Report results while this view lives; stop when it goes away,
-                // so a view that appears again does not report twice.
-                let unsubscribe = queue.subscribe { submit, result in report(submit, result) }
-                defer { unsubscribe() }
-                await load(client)
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(3600))
+                .alert(Text(verbatim: s(.notSaved)), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                } message: {
+                    Text(verbatim: notice ?? "")
                 }
-            }
-            .alert(Text(verbatim: s(.notSaved)), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            } message: {
-                Text(verbatim: notice ?? "")
-            }
-            .onChange(of: navigator.resets) { column = .detail }
-            .onChange(of: phase) { _, now in
-                // Streams close in the background; returning bumps the epoch so they reconnect.
-                if now == .active { epoch += 1 }
-            }
-            .environment(\.halyardActive, phase != .background)
-            .confirmationDialog(s(.discardChanges),
-                isPresented: Binding(get: { navigator.pending != nil }, set: { if !$0 { navigator.pending = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button(s(.discard), role: .destructive) { navigator.confirmPending() }
-                Button(s(.keepEditing), role: .cancel) { navigator.pending = nil }
-            }
+                .onChange(of: navigator.resets) { column = .detail }
+                .onChange(of: phase) { _, now in
+                    // Streams close in the background; returning bumps the epoch so they reconnect.
+                    if now == .active { epoch += 1 }
+                }
+                .environment(\.halyardActive, phase != .background)
+                .confirmationDialog(s(.discardChanges),
+                    isPresented: Binding(get: { navigator.pending != nil }, set: { if !$0 { navigator.pending = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button(s(.discard), role: .destructive) { navigator.confirmPending() }
+                    Button(s(.keepEditing), role: .cancel) { navigator.pending = nil }
+                }
         } else {
             ContentUnavailableView {
                 Label(s(.needsHTTPS), systemImage: "lock.slash")
@@ -216,6 +191,139 @@ private struct HalyardRoot: View {
                 if let settings { Button(s(.settings), action: settings) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func split(_ host: Host, _ client: HalyardClient) -> some View {
+        NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
+            sidebar(host)
+                #if os(macOS)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
+                #endif
+                .toolbar {
+                    if let settings {
+                        ToolbarItem {
+                            Button(action: settings) { Label(s(.settings), systemImage: "gearshape") }
+                        }
+                    }
+                }
+        } detail: {
+            if !navigator.stack.isEmpty {
+                ScreenStack(host: host, start: 0)
+                    .inspector(isPresented: trailingShown) { trailing(host) }
+                    .onChange(of: navigator.regionStacks) { trailingHidden = false }
+                    .onChange(of: navigator.regions) { trailingHidden = false }
+            } else if failed {
+                ContentUnavailableView {
+                    Label(s(.cannotReach), systemImage: "wifi.exclamationmark")
+                } actions: {
+                    Button(s(.tryAgain)) { Task { await load(client) } }
+                    if let settings { Button(s(.settings), action: settings) }
+                }
+            } else {
+                ProgressView().accessibilityLabel(s(.loading))
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    /// A phone shows a tab bar once a leading region's page or the shell
+    /// gives tabs (spec 10); otherwise the split view. iPad and macOS keep the split view.
+    @ViewBuilder
+    private func layout(_ host: Host, _ client: HalyardClient) -> some View {
+        #if os(iOS)
+        if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone, !navigator.stack.isEmpty,
+            let mode = phoneMode
+        {
+            Group {
+                if case .tabs(let t) = mode {
+                    PhoneShell(host: host, tabs: t, settings: settings, more: AnyView(moreList(host)),
+                        decorate: { phoneDecorated(host, $0) })
+                } else {
+                    phoneDecorated(host, AnyView(ScreenStack(host: host, start: 0)))
+                }
+            }
+            .background { tabSource(host) }
+        } else {
+            split(host, client)
+        }
+        #else
+        split(host, client)
+        #endif
+    }
+
+    private enum PhoneMode {
+        /// A leading region will give tabs; its page has not said which yet.
+        case waiting
+        case tabs(PhoneTabs)
+    }
+
+    /// The phone layout. Tabs stay once given, so the layout does not
+    /// change while the user moves between screens.
+    private var phoneMode: PhoneMode? {
+        if let provided { return .tabs(provided) }
+        if tabsRegion != nil { return answered ? nil : .waiting }
+        if placed(.leading).isEmpty, let t = shellTabs(shell), !t.tabs.isEmpty {
+            return .tabs(t)
+        }
+        return nil
+    }
+
+    /// The leading region whose page gives a phone's tabs. A tab replaces
+    /// the stack, so only a region with rule `reset` gives them.
+    private var tabsRegion: Region? {
+        placed(.leading).first {
+            let style = renderers.regionStyle($0.type)
+            return style?.tabs == true && style?.rule == regionReset
+        }
+    }
+
+    /// The tab region's page, out of sight, so its lens reports the tabs and
+    /// keeps their badges live.
+    @ViewBuilder
+    private func tabSource(_ host: Host) -> some View {
+        if let r = tabsRegion {
+            RegionPane(host: host, region: r)
+                .environment(\.halyardPhoneTabs, PhoneTabsSink { t in
+                    guard let t else { return }
+                    answered = true
+                    if !t.tabs.isEmpty { provided = t }
+                })
+                .frame(width: 0, height: 0)
+                .clipped()
+                .hidden()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The page of a phone's More tab: the tab region's page, else the shell `nav`.
+    @ViewBuilder
+    private func moreList(_ host: Host) -> some View {
+        Group {
+            if let r = tabsRegion {
+                RegionPane(host: host, region: r)
+            } else {
+                ShellNav(shell: shell, navigator: navigator, prefetcher: prefetcher)
+            }
+        }
+        .environment(\.halyardTabbed, true)
+    }
+
+    /// A phone's screen stack with the trailing regions in an inspector and
+    /// the other leading regions in a sheet while they show an opened page.
+    private func phoneDecorated(_ host: Host, _ stack: AnyView) -> AnyView {
+        let others = placed(.leading).filter { renderers.regionStyle($0.type)?.tabs != true }
+        return AnyView(stack
+            .inspector(isPresented: trailingShown) { trailing(host) }
+            .onChange(of: navigator.regionStacks) { trailingHidden = false }
+            .onChange(of: navigator.regions) { trailingHidden = false }
+            .sheet(isPresented: Binding(
+                get: { others.contains { navigator.regionDepth($0.id) >= 0 } },
+                set: { if !$0 { navigator.emptyRegions(others.map(\.id)) } }
+            )) {
+                NavigationStack { regionColumn(host, others) }
+            })
     }
 
     private func placed(_ p: RegionPlacement) -> [Region] {
@@ -317,6 +425,7 @@ struct NavKeyShortcuts: View {
 
 /// The shell's static navigation, when the screen has no leading regions.
 struct ShellNav: View {
+    @Environment(\.halyardTabbed) private var tabbed
     let shell: Shell?
     let navigator: Navigator
     var prefetcher: Prefetcher?
@@ -351,7 +460,9 @@ struct ShellNav: View {
 
     private var groups: [(name: String, items: [NavItem])] {
         var out: [(name: String, items: [NavItem])] = []
-        for item in shell?.nav ?? [] where validPath(item.path) {
+        // A phone's More tab leaves out the entries that are tabs.
+        let tabs = tabbed ? Set(shellTabs(shell)?.tabs.map(\.path) ?? []) : []
+        for item in shell?.nav ?? [] where validPath(item.path) && !tabs.contains(item.path) {
             let name = item.group ?? ""
             if let i = out.firstIndex(where: { $0.name == name }) {
                 out[i].items.append(item)

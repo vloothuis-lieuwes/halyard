@@ -356,6 +356,12 @@ public final class Navigator {
         (prefetched[index]?.spent ?? 0) < PrefetchBudget.visible
     }
 
+    /// Whether a screen holds unsaved edits.
+    var hasEdits: Bool { !dirty.isEmpty }
+
+    /// Forgets the unsaved edits of the screens, whose pages left the window.
+    func forgetEdits() { dirty = [] }
+
     func setDirty(_ on: Bool, at index: Int) {
         if on { dirty.insert(index) } else { dirty.remove(index) }
     }
@@ -440,19 +446,33 @@ struct Host {
 
 /// The entries from start up to the next `task`, as a navigation stack. The
 /// next `task` and what follows it show in a sheet, recursively.
+///
+/// With root, the stack's root is that view and the entry at start is
+/// pushed over it, unless rootShown. The entry at start then has no back
+/// button: back calls back, which may ask about unsaved edits first.
 struct ScreenStack: View {
     let host: Host
     let start: Int
+    var root: AnyView?
+    var rootShown = false
+    var back: () -> Void = {}
 
     var body: some View {
         let nav = host.navigator
         let end = nav.sheetStart(after: start)
+        let first = root == nil ? start + 1 : start
         NavigationStack(path: Binding(
-            get: { (start + 1..<max(start + 1, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) } },
-            set: { nav.truncate(to: start + 1 + $0.count) }
+            get: {
+                rootShown ? [] : (first..<max(first, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) }
+            },
+            set: { refs in
+                if refs.isEmpty, root != nil { back() } else { nav.truncate(to: first + refs.count) }
+            }
         )) {
-            screen(start, end: end)
-                .navigationDestination(for: ScreenRef.self) { screen($0.index, end: end) }
+            Group {
+                if let root { root } else { screen(start, end: end) }
+            }
+            .navigationDestination(for: ScreenRef.self) { screen($0.index, end: end) }
         }
     }
 
@@ -467,11 +487,42 @@ struct ScreenStack: View {
             ScreenPage(host: host, index: index, path: path)
                 .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewals[index] ?? 0))
                 .modifier(TaskSheet(host: host, end: end, on: index == ScreenStack.top(start: start, end: end)))
+                .modifier(RootChrome(index: index, start: start, overList: root != nil, back: back))
         }
     }
 
     /// The index of the top screen of the stack that starts at start and ends before end.
     static func top(start: Int, end: Int) -> Int { max(start, end - 1) }
+}
+
+/// On a phone's tab bar: the title menu on the bottom screen, or over the
+/// More list a back button that may ask first.
+private struct RootChrome: ViewModifier {
+    @Environment(\.halyardStrings) private var s
+    let index: Int
+    let start: Int
+    let overList: Bool
+    let back: () -> Void
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if index == 0, start == 0, overList {
+            content
+                .navigationBarBackButtonHidden(true)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: back) { Label(s(.more), systemImage: "chevron.backward") }
+                    }
+                }
+        } else if index == 0, start == 0 {
+            content.modifier(PhoneRootChrome())
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
 }
 
 /// Shows the entries from end on in a sheet, on the screen that presents it.

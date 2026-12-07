@@ -1657,6 +1657,26 @@ screens whose page declares none (10.2). A `nav` entry MAY carry
 (10.3), and a `key` (10.4). The shell MAY carry `search`, the path of a
 page that finds items by text (10.5).
 
+**On a phone.** A client on a phone MAY show the shell `nav` as a tab bar
+instead of a list. This rule needs no server hints:
+
+- The primary entries are the entries of the first group: those with the
+  same `group` as the first entry, in order.
+- When the `nav` has at most 5 entries, every entry is a tab.
+- Otherwise the first 4 primary entries are tabs. A More tab lists the
+  other entries, by group with its heading.
+- Choosing a tab replaces the whole stack with its `path`, as choosing a
+  `nav` entry does. It asks first when a screen holds unsaved edits.
+- The selected tab is the one whose `path`, without its query, equals the
+  path of the bottom screen or is a prefix of it followed by `/`. The longest
+  such path wins. With no such tab, More is selected. The client judges by
+  the bottom screen, so a drill keeps its tab.
+
+A leading region type MAY give the tabs instead, from its page. Its
+vocabulary says which entries become tabs. While the screen has such a
+region, the client uses its tabs, not the shell `nav`. Once a phone shows a
+tab bar, it keeps it while the user moves between screens.
+
 **Language and time zone.** The shell MAY carry `lang` and `timeZone`:
 
 ```json

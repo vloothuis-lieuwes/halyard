@@ -118,9 +118,12 @@ public struct Renderers {
     /// Draws regions of type (spec 10.2) at placement, with navigation rule
     /// `push` or `reset` for navigation from their pages (spec 10.2.5). The
     /// type must be a region type of a registered vocabulary; only then is it
-    /// in caps.
-    public mutating func region(_ type: String, placement: RegionPlacement, rule: String = regionReset) {
-        regionTypes[type] = RegionStyle(placement: placement, rule: rule)
+    /// in caps. With tabs, a leading region of the type gives the tabs of a
+    /// phone: the lens of its page calls `phoneTabs(_:)`.
+    public mutating func region(_ type: String, placement: RegionPlacement, rule: String = regionReset,
+        tabs: Bool = false)
+    {
+        regionTypes[type] = RegionStyle(placement: placement, rule: rule, tabs: tabs)
     }
 
     /// How a region type is drawn, or nil when it is not drawn.
@@ -183,6 +186,7 @@ public enum RegionPlacement: Sendable {
 struct RegionStyle {
     let placement: RegionPlacement
     let rule: String
+    var tabs = false
 }
 
 /// A block as a renderer sees it.
