@@ -3,7 +3,7 @@ import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, problemList
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { styleMap, type StyleInfo } from "lit/directives/style-map.js";
+import { ref } from "lit/directives/ref.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
 import { formElement, inputBlock } from "./form.js";
@@ -303,7 +303,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
 }
 
 /** One block: its view inside its decorations, with its actions. */
-export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; style: StyleInfo }): TemplateResult {
+export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; style: Vars }): TemplateResult {
   const actions = ctx.blockActions(b.id);
   const primary = actions.find((a) => a.kind === "open" && !!a.to);
   const drag = actions.some((a) => isDrop(a));
@@ -329,7 +329,7 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
   const chosen = ctx.chosen.includes(b.id);
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   const name = b.label || b.id;
-  return html`<li class=${classes.filter(Boolean).join(" ")} style=${cell ? styleMap(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
+  return html`<li class=${classes.filter(Boolean).join(" ")} ${cell ? cssVars(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
     aria-busy=${busy ? "true" : nothing}
     draggable=${drag ? "true" : "false"}
     @focus=${() => {
@@ -500,16 +500,32 @@ function placeClass(s: PlaceStyle | undefined): string {
   return typeof s?.class === "string" ? s.class.split(/\s+/).filter((c) => CLASS_NAME.test(c)).join(" ") : "";
 }
 
-/**
- * The number variables of a placement; other names and values are dropped.
- * They are set through the CSSOM (styleMap), which a policy of
- * `style-src 'self'` allows, unlike a style attribute.
- */
-function placeVars(s: PlaceStyle | undefined): StyleInfo {
-  const out: StyleInfo = {};
+/** CSS variables by name. */
+type Vars = Record<string, string>;
+
+/** The number variables of a placement; other names and values are dropped. */
+function placeVars(s: PlaceStyle | undefined): Vars {
+  const out: Vars = {};
   if (!s?.vars || typeof s.vars !== "object") return out;
   for (const [k, v] of Object.entries(s.vars)) if (VAR_NAME.test(k) && typeof v === "number" && Number.isFinite(v)) out[k] = String(v);
   return out;
+}
+
+/** The variables last set on each element, so a redraw removes the ones that are gone. */
+const varsSet = new WeakMap<Element, string[]>();
+
+/**
+ * Sets vars on the element with `style.setProperty`. The CSSOM is allowed
+ * under `style-src 'self'`, unlike a style attribute, which a template
+ * binding would write on the first render.
+ */
+function cssVars(vars: Vars): unknown {
+  return ref((el) => {
+    if (!(el instanceof HTMLElement)) return;
+    for (const k of varsSet.get(el) ?? []) if (!(k in vars)) el.style.removeProperty(k);
+    for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+    varsSet.set(el, Object.keys(vars));
+  });
 }
 
 /** The placement of markup m's children, or null to draw them as a plain list. */
@@ -536,14 +552,14 @@ function children(ctx: PageContext, m: Markup, list: TreeNode[], depth: number, 
   const p = placementOf(ctx, m, list);
   if (!p) return nodes(ctx, list, depth, nest);
   const cells = Array.isArray(p.cells) ? p.cells : [];
-  return html`<ul class="hy-blocks hy-placed ${placeClass(p)}" style=${styleMap(placeVars(p))}>
+  return html`<ul class="hy-blocks hy-placed ${placeClass(p)}" ${cssVars(placeVars(p))}>
     ${repeat(
       list,
       (c) => c.block?.id ?? c.markup?.id ?? "",
       (c, i) => {
         const cell = { class: `hy-cell ${placeClass(cells[i])}`, style: placeVars(cells[i]) };
         if (c.block) return blockRow(ctx, c.block, cell);
-        return html`<li class=${cell.class} style=${styleMap(cell.style)}>${c.markup ? markupNode(ctx, c, depth, nest) : nothing}</li>`;
+        return html`<li class=${cell.class} ${cssVars(cell.style)}>${c.markup ? markupNode(ctx, c, depth, nest) : nothing}</li>`;
       },
     )}
   </ul>`;

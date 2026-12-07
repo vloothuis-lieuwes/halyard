@@ -37,7 +37,8 @@ halyard-components is building the wide form of `grid@1`, `stack@1` and
    - **Lit:** the placement returns a class and number variables for the
      container, and a class and number variables for each cell. The
      vocabulary's stylesheet does the rest with CSS grid or flex and
-     container queries.
+     container queries. The library sets the variables with
+     `style.setProperty`, which a policy of `style-src 'self'` allows.
    - **Swift:** the placement returns a SwiftUI `Layout`. The library
      wraps the cells in it.
 2. **What the placement sees.** The markup, its decoded props, and each
@@ -75,8 +76,9 @@ halyard-components is building the wide form of `grid@1`, `stack@1` and
     item per row (`stops.go`). Side-by-side cells break that. Layout
     markup keeps drawing its children in block order. The Go
     `GridColumns` resolver for terminal columns stays unused for now.
-11. **Caps.** A placement claims its kind, as a markup view does. `remove`
-    removes both.
+11. **Caps.** In Lit a placement claims its kind, as a markup view does,
+    and `remove` removes both. Swift already claims every markup kind of
+    its catalog.
 12. **Spec.** Core 4.6 gets, after "Reading and focus order is block
     order":
 
@@ -140,7 +142,7 @@ code and is trusted, but may be buggy.
 | # | Threat | Impact | Mitigation | Residual |
 |---|---|---|---|---|
 | T1 | A placement reorders, drops or doubles children. | Reading and focus order differ (WCAG 1.3.2, 2.4.3); content hidden. | The library draws every child once, in block order; the placement never gets the views. Lit DOM order is block order. | A stylesheet using `order` or a Swift `Layout` that places out of order. Forbidden by decision 4; covered by vocabulary tests. |
-| T2 | Huge or odd props, such as `cols: 1000000`. | Allocation or layout math blows up. | Only numbers reach CSS variables, and the library drops non-finite ones. The components resolvers bound counts to 1..12 (`isCount`). Decoding is tolerant: a wrong type reads as the default. | A vocabulary that forgets its bounds; CSS clamps grid tracks itself. |
+| T2 | Huge or odd props, such as `cols: 1000000`. | Allocation or layout math blows up. | Only numbers reach CSS variables, and the library drops non-finite ones. Bounds are the vocabulary's job: halyard-components bounds counts to 1..12 (`isCount`), and its decoding is tolerant. | A vocabulary that forgets its bounds; CSS clamps grid tracks itself. |
 | T3 | CSS injection through placement output. | Style or script injection on the web. | Only class names matching `[a-z][a-z0-9-]*` and `--` variables with number values reach the DOM, through Lit bindings. No server string reaches a style. | None known. |
 | T4 | A placement throws. | Broken screen. | Lit catches it, logs the kind (not the error text, which may hold server text), and draws children as today. | Swift `Layout` code cannot throw but can crash; as for any view. |
 | T5 | A frame changes one child of placed markup. | Focus or typed text jumps to another input. | Typed values stay per block id (6.5). Lit renders cells with `repeat` keyed by id; Swift by `keys.identity`. | A reflow while the user types, as with any inserted block. |

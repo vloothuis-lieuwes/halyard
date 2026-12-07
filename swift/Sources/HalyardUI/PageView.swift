@@ -471,6 +471,7 @@ struct PlacedCell: View {
     }
 }
 
+/// The header of a markup entry: the registered view, or its label, with its actions.
 struct MarkupHeader: View {
     let markup: Markup
     @Environment(PageContext.self) private var context
