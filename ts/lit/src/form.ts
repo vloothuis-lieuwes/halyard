@@ -5,7 +5,12 @@ import {
   initialValue,
   QUERY_DEBOUNCE_MS,
   relationPath,
+  suggestChoices,
   suggestEntries,
+  suggestQuery,
+  type SuggestChoice,
+  type SuggestEntry,
+  type SuggestQuery,
   type Action,
   type Block,
   type FormInput,
@@ -13,9 +18,11 @@ import {
 } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { ref } from "lit/directives/ref.js";
 import type { PageContext } from "./context.js";
 import "./controls.js";
-import type { HyFileElement, HyRelationElement } from "./controls.js";
+import { MAX_RELATION_CHOICES, type HyFileElement, type HyRelationElement } from "./controls.js";
+import type { InputControl, InputRenderer, InputSuggest } from "./renderers.js";
 import { t, unsupported, weightClass } from "./views.js";
 
 /** Today as `YYYY-MM-DD` in the user's time zone. */
@@ -113,6 +120,8 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   const text = typeof value === "string" ? value : "";
   const onText = (e: Event): void => set((e.target as HTMLInputElement).value);
   const label = b.label || b.id;
+  const custom = readonly ? undefined : ctx.renderers.inputFor(p);
+  if (custom) return customControl(ctx, b, p, id, text, form, custom);
   switch (p.input) {
     case "longtext": {
       // Suggestions in a Markdown input that can be edited (spec 6.5.2).
@@ -176,19 +185,91 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
           } else e.stopPropagation();
         }}></hy-relation>`;
     }
-    case "text":
-      break;
-    default: {
-      const custom = ctx.renderers.inputs.get(p.input);
-      if (!custom || readonly) break;
-      // A pick in an app control keeps the input of an autosave form (spec 6.5.4).
-      const keep = (): void => {
-        if (form && ctx.resolver?.autosaveAction(form)) ctx.keep(b.id);
-      };
-      return html`<div class="hy-custom-input" data-hy-input=${b.id} @input=${(e: Event) => set((e.target as HTMLInputElement).value)}>${custom({ id, label, props: p, value: text, keep })}</div>`;
-    }
   }
   return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;
+}
+
+/** The pause before a registered control's suggestions are fetched, as for the core list (spec 6.5.2). */
+export const SUGGEST_PAUSE_MS = 200;
+
+/** Fetches the suggestions of one input for a registered control: after a pause, newest call only. */
+class Suggester {
+  private seq = 0;
+  private abort: AbortController | null = null;
+
+  async choices(ctx: PageContext, entries: readonly SuggestEntry[], q: SuggestQuery, signal?: AbortSignal): Promise<SuggestChoice[] | null> {
+    const n = ++this.seq;
+    this.abort?.abort();
+    const ctl = new AbortController();
+    this.abort = ctl;
+    if (signal?.aborted) ctl.abort();
+    signal?.addEventListener("abort", () => ctl.abort(), { once: true });
+    if (q.query !== "") {
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, SUGGEST_PAUSE_MS);
+        ctl.signal.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
+      });
+    }
+    if (n !== this.seq || ctl.signal.aborted) return null;
+    const e = entries.find((x) => x.trigger === q.trigger);
+    const path = e ? relationPath(e.source, q.query) : null;
+    if (!path) return [];
+    try {
+      const page = await ctx.fetchPage(path, ctl.signal);
+      return n === this.seq && !ctl.signal.aborted ? suggestChoices(page).slice(0, MAX_RELATION_CHOICES) : null;
+    } catch {
+      return n === this.seq && !ctl.signal.aborted ? [] : null;
+    }
+  }
+}
+
+const suggesters = new WeakMap<PageContext, Map<string, Suggester>>();
+
+function suggester(ctx: PageContext, id: string): Suggester {
+  let m = suggesters.get(ctx);
+  if (!m) suggesters.set(ctx, (m = new Map()));
+  let s = m.get(id);
+  if (!s) m.set(id, (s = new Suggester()));
+  return s;
+}
+
+/** A registered control of input block b (spec 6.5), in a wrapper that carries the input's id for the form's keys and focus. */
+function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, text: string, form: string | null, render: InputRenderer): TemplateResult {
+  let wrapper: Element | undefined;
+  const auto = (): boolean => !!form && !!ctx.resolver?.autosaveAction(form);
+  const entries = p.input === "longtext" && p.format === "markdown" ? suggestEntries(p.suggest) : [];
+  const suggest: InputSuggest | null = entries.length
+    ? {
+        entries,
+        query: (before) => suggestQuery(entries, before, codePoints(before)),
+        choices: (q, signal) => suggester(ctx, b.id).choices(ctx, entries, q, signal),
+      }
+    : null;
+  const control: InputControl = {
+    id,
+    labelId: `${id}-label`,
+    part: b.id,
+    label: b.label || b.id,
+    props: p,
+    value: text,
+    set: (v) => {
+      // Loading or reformatting the shown text is not an edit.
+      if (!ctx.typed.has(b.id) && v === text) return;
+      ctx.setTyped(b.id, v);
+    },
+    // A pick keeps the input of an autosave form (spec 6.5.4).
+    keep: () => {
+      if (auto()) ctx.keep(b.id, wrapper?.closest("form"));
+    },
+    enter: () => wrapper?.dispatchEvent(new CustomEvent("hy-enter", { bubbles: true })),
+    suggest,
+  };
+  // A one-line <input> inside sets the draft with its input events; other elements fire input without a value.
+  const onInput = (e: Event): void => {
+    const v = (e.target as { value?: unknown }).value;
+    if (typeof v === "string") control.set(v);
+  };
+  return html`<div class="hy-custom-input" data-hy-input=${b.id} ${ref((el) => (wrapper = el))} @input=${onInput}>${render(control)}</div>`;
 }
 
 /**
@@ -206,7 +287,7 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const id = ctx.elementId(b.id);
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
   const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
-  const label = p.input === "multichoice" ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label for=${id}>${text}</label>`;
+  const label = p.input === "multichoice" ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label id=${`${id}-label`} for=${id}>${text}</label>`;
   const c = control(ctx, b, p, id, value, readonly, form);
   const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
   const state =
@@ -231,7 +312,13 @@ export function formActions(ctx: PageContext, id: string): Action[] {
 
 /** The input block id a form event came from, or null. */
 function inputOf(e: Event): string | null {
-  return (e.target as Element | null)?.closest?.("[data-hy-input]")?.getAttribute("data-hy-input") ?? null;
+  return partOf(e.target as Element | null);
+}
+
+/** The input block id an element belongs to: its own input, or the input a part drawn elsewhere names. */
+function partOf(el: Element | null): string | null {
+  const at = el?.closest?.("[data-hy-input],[data-hy-input-part]");
+  return at?.getAttribute("data-hy-input") ?? at?.getAttribute("data-hy-input-part") ?? null;
 }
 
 /**
@@ -282,7 +369,7 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
     }}
     @focusout=${(e: FocusEvent) => {
       // Moving inside one input, such as between the items of a multichoice, is not leaving it.
-      const to = (e.relatedTarget as Element | null)?.closest?.("[data-hy-input]")?.getAttribute("data-hy-input");
+      const to = partOf(e.relatedTarget as Element | null);
       if (auto && to !== inputOf(e)) keep(e);
     }}
     @input=${(e: Event) => {
@@ -292,11 +379,21 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       // The timer lives on the form state, so a redraw between keys does not lose it.
       if (st.timer) clearTimeout(st.timer);
       st.timer = undefined;
-      const typing = (el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement;
+      const typing = (el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement || !!el.closest(".hy-custom-input");
       if (typing) st.timer = setTimeout(() => run(query, form), QUERY_DEBOUNCE_MS);
       else run(query, form);
     }}
+    @hy-enter=${(e: Event) => {
+      // Enter from a registered control (spec 6.5.4): keep in an autosave form, else the main action.
+      if (auto) keep(e);
+      else {
+        const main = actions.filter((a) => a.weight === "main");
+        if (main.length === 1) run(main[0]!, e.currentTarget as HTMLFormElement);
+      }
+    }}
     @keydown=${(e: KeyboardEvent) => {
+      // A control that handled the key itself, such as Escape closing its list, prevented it.
+      if (e.defaultPrevented) return;
       if (auto && e.target instanceof HTMLSelectElement && e.key !== "Enter" && e.key !== "Tab" && e.key !== "Escape") {
         e.target.dataset.hyKeyed = "";
       }

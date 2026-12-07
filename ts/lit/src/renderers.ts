@@ -2,6 +2,9 @@ import {
   baseline,
   Catalog,
   decorFor,
+  type SuggestChoice,
+  type SuggestEntry,
+  type SuggestQuery,
   EDIT_CAP,
   NAV_CAP,
   parseTypeName,
@@ -36,26 +39,88 @@ export type View = TemplateResult | string | typeof import("lit").nothing;
 /** Decodes the props of one type, as `halyard gen -ts` writes. */
 export type Decode<P> = (props: unknown) => DecodeResult<P>;
 
-/** What an opt-in control for an unknown input type gets (spec 6.5). */
+/**
+ * What a registered input control gets (spec 6.5): a control for an app
+ * input type, or one that replaces the core control of `text` or
+ * `longtext` with a format (see {@link Renderers.input}).
+ */
 export interface InputControl {
-  /** The id the control's text input carries, so the label names it. */
+  /** The id for the control's focusable element, so the label names it and core can focus it. */
   id: string;
+  /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>` sets `aria-labelledby` to it. */
+  labelId: string;
+  /** The value of `data-hy-input-part` for a part of the control drawn outside its template. */
+  part: string;
   /** The input block's label. */
   label: string;
   /** The decoded props of the input block. */
   props: baseline.InputV1;
-  /** The text to show: what the user typed, or the initial value. */
+  /**
+   * The text to show: the draft, or the server value. It changes when the
+   * draft is dropped (Escape), cleared after a save, or the page changes.
+   * Replace the editor's content only when it differs from the text you
+   * last passed to {@link set}, so the caret and undo history survive.
+   */
   value: string;
   /**
-   * Keeps the input in an autosave form, as a pick does (spec 6.5.4). Call it
-   * after the input event of a pick. Typing is kept on Enter or leaving.
+   * Records the draft. Call it only for changes the user made, never when
+   * the editor loads or reformats the text: a call with the shown text and
+   * no draft does nothing. Call it before {@link keep}, {@link enter} or
+   * focus leaving, so the last edit is in the draft.
    */
-  keep: () => void;
+  set(value: string): void;
+  /** Keeps the input in an autosave form, as a pick does (spec 6.5.4). */
+  keep(): void;
+  /**
+   * What Enter does in a one-line input (spec 6.5.4): keeps the input in an
+   * autosave form, else runs the form's main action. Call it on Enter for
+   * `text`, and on Cmd or Ctrl Enter for `longtext`, then prevent the key's
+   * default.
+   */
+  enter(): void;
+  /** The suggestions of a Markdown input (spec 6.5.2), or null when it has none. */
+  suggest: InputSuggest | null;
 }
 
 /**
- * An opt-in unknown-type control. Render the authoritative text input with
- * the supplied id; its bubbling `input` events carry what the user typed.
+ * The suggestions of a Markdown input (spec 6.5.2), for a control that
+ * replaces the core one. The control draws the list and inserts the pick.
+ */
+export interface InputSuggest {
+  /** The usable entries, in order (spec 6.5.2). */
+  readonly entries: readonly SuggestEntry[];
+  /**
+   * The query at the caret: `before` is the text from the start of the
+   * caret's text block (a paragraph, or the whole text in a plain editor)
+   * up to the caret. Null when there is none. `start` counts code points in
+   * `before`: replace from there to the caret with the pick's `insert`,
+   * parsed as inline Markdown.
+   */
+  query(before: string): SuggestQuery | null;
+  /**
+   * The choices for q, after the core pause in typing (none for an empty
+   * query). Resolves null when a newer call, or signal, replaced it; else
+   * at most 50 choices, `[]` when the fetch failed.
+   */
+  choices(q: SuggestQuery, signal?: AbortSignal): Promise<SuggestChoice[] | null>;
+}
+
+/** Where a registered control applies (see {@link Renderers.input}). */
+export interface InputOptions {
+  /** For `longtext`: `markdown` or an app format (`x-...`). Absent: plain `longtext`. */
+  format?: string;
+}
+
+/**
+ * A registered input control. Draw the focusable element with
+ * {@link InputControl.id}. A one-line control may use an `<input>`: its
+ * bubbling `input` events set the draft. Any other control calls
+ * {@link InputControl.set}. Keys the control handles itself, such as Enter
+ * or Escape while its own list is open, must call `preventDefault`. Keep
+ * every focusable part inside the drawn template, or mark a part drawn
+ * elsewhere, such as a list attached to the body, with the attribute
+ * `data-hy-input-part` set to {@link InputControl.part}, so moving into it
+ * is not leaving the input; return focus to the editor when it closes.
  */
 export type InputRenderer = (c: InputControl) => TemplateResult;
 
@@ -376,18 +441,38 @@ export class Renderers {
   readonly claims = new Map<string, (page: Page) => ReadonlySet<string>>();
   /** @internal Layouts tried, in order, for a page no lens draws. */
   readonly layouts: Layout[] = [];
-  /** @internal Controls registered for unknown input types. */
+  /** @internal Registered input controls, by {@link inputKey}. */
   readonly inputs = new Map<string, InputRenderer>();
 
   /**
-   * Registers a control for an app input type (spec 6.5), such as
-   * `acme.color`. It throws for any other name, so a core type always keeps
-   * its own control.
+   * Registers a control for inputs of type (spec 6.5):
+   *
+   * - an app input type, such as `acme.color`;
+   * - `text`, or `longtext` with no format, or with `opts.format`
+   *   `markdown` or an app format (`x-...`), such as
+   *   `input("longtext", render, { format: "markdown" })`.
+   *
+   * Other core types keep their own controls: it throws for them. A
+   * `longtext` with a format that has no control of its own uses the plain
+   * `longtext` control, except `markdown`, which keeps the core one. A
+   * read-only input keeps the core display.
    */
-  input(type: string, render: InputRenderer): this {
-    if (!appInputType(type)) throw new Error(`halyard: ${type} is not an app input type`);
-    this.inputs.set(type, render);
+  input(type: string, render: InputRenderer, opts: InputOptions = {}): this {
+    this.inputs.set(inputKey(type, opts.format), render);
     return this;
+  }
+
+  /** @internal The registered control for an input with props p, if any. */
+  inputFor(p: baseline.InputV1): InputRenderer | undefined {
+    if (p.input === "longtext") {
+      const f = p.format;
+      if (f === "markdown" || appFormat(f)) {
+        const own = this.inputs.get(`longtext/${f}`);
+        if (own || f === "markdown") return own;
+      }
+      return this.inputs.get("longtext");
+    }
+    return p.input === "text" || appInputType(p.input) ? this.inputs.get(p.input) : undefined;
   }
 
   constructor(opts: RenderersOptions = {}) {
@@ -572,4 +657,20 @@ export class Renderers {
       }
     }, content);
   }
+}
+
+/** Whether f names an app format of `longtext` (spec 6.5.2). */
+function appFormat(f: string | undefined): f is string {
+  return !!f && f.length > 2 && f.startsWith("x-");
+}
+
+/** The registry key of a control for type and format; throws for a type or format no control may take. */
+function inputKey(type: string, format: string | undefined): string {
+  if (appInputType(type) && format === undefined) return type;
+  if (type === "text" && format === undefined) return type;
+  if (type === "longtext") {
+    if (format === undefined) return type;
+    if (format === "markdown" || appFormat(format)) return `longtext/${format}`;
+  }
+  throw new Error(`halyard: no control may replace input ${type}${format === undefined ? "" : ` with format ${format}`}`);
 }

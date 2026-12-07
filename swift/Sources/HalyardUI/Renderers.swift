@@ -101,13 +101,36 @@ public struct Renderers {
         decorations[P.typeName] = { content, props in AnyView(view(content, P(props))) }
     }
 
-    /// Draws inputs of app input type `type` (spec 6.5), such as
-    /// `acme.color`, with view. Other app types are drawn as text. It
-    /// traps for a name that is not an app type, so core types keep their
-    /// own controls.
-    public mutating func input<V: View>(_ type: String, @ViewBuilder _ view: @escaping (InputControl) -> V) {
-        precondition(appInputType(type), "halyard: \(type) is not an app input type")
-        inputs[type] = { AnyView(view($0)) }
+    /// Draws inputs of `type` with view (spec 6.5):
+    ///
+    /// - an app input type, such as `acme.color`; other app types are drawn
+    ///   as text;
+    /// - `text`, or `longtext` with no format, or with `format` `markdown`
+    ///   or an app format (`x-...`), such as
+    ///   `input("longtext", format: "markdown") { ... }`.
+    ///
+    /// It traps for any other core type, which keeps its own control. A
+    /// `longtext` with a format that has no control of its own uses the plain
+    /// `longtext` control, except `markdown`, which keeps the core one. A
+    /// read-only input keeps the core display.
+    public mutating func input<V: View>(_ type: String, format: String? = nil, @ViewBuilder _ view: @escaping (InputControl) -> V) {
+        guard let key = inputKey(type, format) else {
+            preconditionFailure("halyard: no control may replace input \(type)\(format.map { " with format \($0)" } ?? "")")
+        }
+        inputs[key] = { AnyView(view($0)) }
+    }
+
+    /// The registered control for an input with props p, if any.
+    func inputFor(_ p: Baseline.InputV1) -> ((InputControl) -> AnyView)? {
+        if p.input == "longtext" {
+            let f = p.format
+            if f == "markdown" || appFormat(f) {
+                if let own = inputs["longtext/" + f] { return own }
+                if f == "markdown" { return nil }
+            }
+            return inputs["longtext"]
+        }
+        return p.input == "text" || appInputType(p.input) ? inputs[p.input] : nil
     }
 
     /// Adds an optimistic kind beyond `move` and `set` (spec 6.7).
@@ -461,4 +484,19 @@ public struct LensItem<P> {
     public func canSelect(_ id: ID) -> Bool { context.canSelect(id) }
     /// The block the last outcome selected, highlighted for a moment.
     public var highlighted: ID? { context.highlighted }
+}
+
+/// Whether f names an app format of `longtext` (spec 6.5.2).
+func appFormat(_ f: String?) -> Bool {
+    guard let f else { return false }
+    return f.count > 2 && f.hasPrefix("x-")
+}
+
+/// The registry key of a control for type and format; nil for a type or
+/// format no control may take.
+func inputKey(_ type: String, _ format: String?) -> String? {
+    if appInputType(type) || type == "text" { return format == nil ? type : nil }
+    guard type == "longtext" else { return nil }
+    guard let format else { return type }
+    return format == "markdown" || appFormat(format) ? "longtext/" + format : nil
 }

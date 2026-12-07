@@ -3,6 +3,13 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A library may replace the control of `text`, `longtext` or `longtext`
+  with a format (core 6.5), such as a Markdown editor:
+  `Renderers.input("longtext", render, { format: "markdown" })` (Lit) and
+  `Renderers.input("longtext", format: "markdown") { ... }` (SwiftUI). The
+  control gets the draft, keep, Enter, focus and Escape hooks, the
+  suggestions of 6.5.2 and, in SwiftUI, the Preview toggle and a link
+  opener. Other core types still refuse a control.
 - Review capture, a debugging aid (`spec/review-capture.md`). With
   `HALYARD_REVIEW_DIR` set, a reviewer points at a block and saves a
   record (`halyard.review@1`: the block, its ancestors, page, client,
