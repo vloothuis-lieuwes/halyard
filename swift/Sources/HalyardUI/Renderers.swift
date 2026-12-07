@@ -142,11 +142,14 @@ public struct Renderers {
     /// `push` or `reset` for navigation from their pages (spec 10.2.5). The
     /// type must be a region type of a registered vocabulary; only then is it
     /// in caps. With tabs, a leading region of the type gives the tabs of a
-    /// phone: the lens of its page calls `phoneTabs(_:)`.
+    /// phone: the lens of its page calls `phoneTabs(_:)`. pages is how many
+    /// top pages of the region stack it shows side by side, 1 or 2 (spec
+    /// 10.2.3). A transient region closes when the screen changes (spec 10.2.4).
     public mutating func region(_ type: String, placement: RegionPlacement, rule: String = regionReset,
-        tabs: Bool = false)
+        tabs: Bool = false, pages: Int = 1, transient: Bool = false)
     {
-        regionTypes[type] = RegionStyle(placement: placement, rule: rule, tabs: tabs)
+        precondition(pages == 1 || pages == 2, "region \(type): pages must be 1 or 2")
+        regionTypes[type] = RegionStyle(placement: placement, rule: rule, tabs: tabs, pages: pages, transient: transient)
     }
 
     /// How a region type is drawn, or nil when it is not drawn.
@@ -157,8 +160,13 @@ public struct Renderers {
     /// Whether the client draws region entry r: its type is drawn and its
     /// props decode (spec 10.2.1, 10.2.2). Reports entries it drops.
     func accepts(_ r: Region) -> Bool {
-        guard regionStyle(r.type) != nil else {
+        guard let style = regionStyle(r.type) else {
             log.error("region type not drawn")
+            return false
+        }
+        // An overlay shows only what the user opened (spec 10.2.1).
+        guard style.placement != .overlay || (r.path ?? "").isEmpty else {
+            log.error("overlay region has a path")
             return false
         }
         guard catalog.decode(.region, r.type, r.props.map(JSONValue.object))?.ok == true else {
@@ -201,15 +209,18 @@ public struct Renderers {
     }
 }
 
-/// Where a region type is drawn: before the screen (where a sidebar goes) or after it.
+/// Where a region type is drawn: before the screen (where a sidebar goes),
+/// after it, or over it beside the sidebar while it holds a page (spec 10.2).
 public enum RegionPlacement: Sendable {
-    case leading, trailing
+    case leading, trailing, overlay
 }
 
 struct RegionStyle {
     let placement: RegionPlacement
     let rule: String
     var tabs = false
+    var pages = 1
+    var transient = false
 }
 
 /// A block as a renderer sees it.

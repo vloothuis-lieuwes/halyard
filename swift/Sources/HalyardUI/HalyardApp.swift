@@ -126,11 +126,15 @@ private struct HalyardRoot: View {
         let navigator = Navigator()
         navigator.accepts = { renderers.accepts($0) }
         navigator.rule = { renderers.regionStyle($0)?.rule }
+        navigator.pages = { renderers.regionStyle($0)?.pages ?? 1 }
+        navigator.transient = { renderers.regionStyle($0)?.transient ?? false }
         _navigator = State(initialValue: navigator)
         _stacks = State(initialValue: PhoneStacks { rooted in
             let n = Navigator(rooted: rooted)
             n.accepts = { renderers.accepts($0) }
             n.rule = { renderers.regionStyle($0)?.rule }
+            n.pages = { renderers.regionStyle($0)?.pages ?? 1 }
+            n.transient = { renderers.regionStyle($0)?.transient ?? false }
             return n
         })
         let tokens = TokenSource()
@@ -211,6 +215,7 @@ private struct HalyardRoot: View {
         } detail: {
             if !navigator.stack.isEmpty {
                 ScreenStack(host: host, start: 0)
+                    .overlay(alignment: .leading) { overlay(host) }
                     .inspector(isPresented: trailingShown(navigator)) { trailing(host) }
                     .onChange(of: navigator.regionStacks) { trailingHidden = false }
                     .onChange(of: navigator.regions) { trailingHidden = false }
@@ -320,7 +325,8 @@ private struct HalyardRoot: View {
     /// they show an opened page.
     private func phoneDecorated(_ host: Host, _ stack: AnyView) -> AnyView {
         let nav = host.navigator
-        let others = placed(.leading, nav).filter { renderers.regionStyle($0.type)?.tabs != true }
+        // A phone shows overlay regions in the sheet too: it has no room beside the screen.
+        let others = placed(.leading, nav).filter { renderers.regionStyle($0.type)?.tabs != true } + placed(.overlay, nav)
         return AnyView(stack
             .inspector(isPresented: trailingShown(nav)) { trailing(host) }
             .onChange(of: nav.regionStacks) { trailingHidden = false }
@@ -329,7 +335,7 @@ private struct HalyardRoot: View {
                 get: { others.contains { nav.regionDepth($0.id) >= 0 } },
                 set: { if !$0 { nav.emptyRegions(others.map(\.id)) } }
             )) {
-                NavigationStack { regionColumn(host, others) }
+                NavigationStack { regionColumn(host, others, wide: false) }
             })
     }
 
@@ -350,12 +356,36 @@ private struct HalyardRoot: View {
     }
 
     @ViewBuilder
-    private func regionColumn(_ host: Host, _ list: [Region]) -> some View {
+    private func regionColumn(_ host: Host, _ list: [Region], wide: Bool = true) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
                 if i > 0 { Divider() }
-                RegionPane(host: host, region: r)
+                RegionPane(host: host, region: r, wide: wide)
             }
+        }
+    }
+
+    /// The overlay regions of the top screen, beside the sidebar over the
+    /// screen, which does not move (spec 10.2). Each page is as wide as a
+    /// sidebar. Escape closes the top page of the last one (spec 10.2.3).
+    @ViewBuilder
+    private func overlay(_ host: Host) -> some View {
+        let list = placed(.overlay)
+        if !list.isEmpty {
+            let pages = list.map { navigator.regionPages($0).count }.max() ?? 1
+            regionColumn(host, list)
+                .frame(width: CGFloat(pages) * 320)
+                .frame(maxHeight: .infinity)
+                .background(.background)
+                .overlay(alignment: .trailing) { Divider() }
+                .shadow(color: .black.opacity(0.12), radius: 12, x: 4)
+                .background {
+                    Button(s(.close)) { navigator.closeOverlay { renderers.regionStyle($0)?.placement == .overlay } }
+                        .keyboardShortcut(.cancelAction)
+                        .frame(width: 0, height: 0)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
         }
     }
 

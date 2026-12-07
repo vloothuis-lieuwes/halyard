@@ -76,6 +76,10 @@ struct ScreenHooks {
     /// Opens path in the region with id (spec 10.2.3). False when the screen
     /// has no such region; the page then opens path by intent.
     var openRegion: (_ id: String, _ path: String) -> Bool = { _, _ in false }
+    /// Updates this region page in place with path, the same page with
+    /// another query (spec 10.2.3). False when it is not in place, or this
+    /// is not a region page.
+    var inPlace: (_ path: String) -> Bool = { _ in false }
     /// The shell, whose nav entries may allow a prefetch.
     var shell: () -> Shell? = { nil }
     /// Whether the screen has a region with this id.
@@ -582,6 +586,7 @@ public final class PageContext {
         }
         guard to != nil || dismiss else { return }
         if !dismiss, let id = action.region, !id.isEmpty, let to, hooks.openRegion(id, to) { return }
+        if !dismiss, action.region?.isEmpty ?? true, let to, hooks.inPlace(to) { return }
         // Opening a path from an item with a match key zooms from that item.
         // A page action has no item to zoom from, and a task opens in a sheet.
         if to != nil, !dismiss, action.intent != "replace", action.intent != "task",
@@ -601,6 +606,8 @@ public final class PageContext {
         case .success(let path):
             // A query form with `region` opens its path in the region (spec 10.2.3).
             if let id = action.region, !id.isEmpty, hooks.openRegion(id, path) { return }
+            // On a region page, a same-page query updates that page in place.
+            if action.region?.isEmpty ?? true, hooks.inPlace(path) { return }
             let samePage = base(path) == base(resolver.page.path)
             hooks.navigate(Nav(to: path, intent: samePage ? "replace" : action.intent), false)
         case .failure(.required): error = strings(.fillRequired)
