@@ -3,6 +3,16 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- A vocabulary may place the children of markup of its kinds, such as a
+  grid (core 4.6): `Renderers.place(kind, decode, it => ({ class, vars,
+  cells }))` (Lit) gives class names and number variables for the list
+  and each cell, and `Renderers.place(P.self) { item in SomeLayout() }`
+  (SwiftUI) gives a `Layout`. The library still draws every child in
+  block order. A placed row must fill in block order and the reading
+  direction. Both libraries now draw decorations of placed layout markup
+  (Lit also of unplaced layout markup). SwiftUI draws root blocks and
+  markup in tree order, and draws markup deeper than 64 levels flat, as
+  Lit does. The TUI keeps one row per item.
 - A region type may say more about its regions (core 10.2): placement
   `overlay` (beside the sidebar, over the screen, only while it holds a
   page; its entry carries no `path`), `pages: 2` (the two top pages side by

@@ -354,7 +354,8 @@ Empty layout markup is valid and draws nothing.
 
 Reading and focus order is block order. Every page MUST make sense in
 block order, as the outline. No layout markup, prop or decoration may
-reorder or hide content.
+reorder or hide content. A renderer that places the children of markup
+side by side MUST fill each row in block order, in the reading direction.
 
 ## 5. Link
 
