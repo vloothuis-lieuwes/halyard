@@ -1674,7 +1674,7 @@ choice, not a user setting. Any other value, or none, is an ordinary entry.
 A client that always shows the whole `nav` MAY ignore `weight`. A client
 with little room keeps main entries in reach. It honours at most 3 main
 entries, in `nav` order, and ignores the rest. It does not honour an entry
-whose `path` fails the path check (10.1).
+whose `path` fails the path check (10.1) or that has a `region` (10.2.3).
 
 A leading region type MAY give the main entries instead, from its page.
 Its vocabulary says how. While the screen has such a region, the client

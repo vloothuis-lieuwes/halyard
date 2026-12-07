@@ -96,8 +96,9 @@ public struct PhoneTabs: Hashable, Sendable {
 }
 
 /// The shell `nav` entries with weight `main` as main destinations (spec 10).
+/// An entry that opens in a region is no destination of its own.
 func shellMains(_ shell: Shell?) -> [PhoneTab] {
-    let items = (shell?.nav ?? []).filter { $0.weight == "main" && validPath($0.path) }
+    let items = (shell?.nav ?? []).filter { $0.weight == "main" && $0.region == nil && validPath($0.path) }
     return items.prefix(PhoneTabs.maxMain).enumerated().map { i, item in
         PhoneTab(id: item.path, label: item.label, symbol: "\(i + 1).circle", path: item.path)
     }
