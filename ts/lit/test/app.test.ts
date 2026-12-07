@@ -763,6 +763,27 @@ describe("<halyard-app>", () => {
     expect(app.querySelectorAll("form input, form textarea")).toHaveLength(3);
   });
 
+  it("draws placed markup deeper than the limit flat", async () => {
+    const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", markup: { "grid@1": { props: {} } } });
+    r.place("x.grid@1", (p) => ({ value: p, problems: [], ok: true as const }), () => ({ class: "x-grid" }));
+    const markup = Array.from({ length: 300 }, (_, i) => ({ id: `g${i}`, kind: "x.grid@1", start: "b", end: "b", ...(i ? { parent: `g${i - 1}` } : {}) }));
+    server.pages["/list"] = {
+      halyard: "2.1",
+      path: "/list",
+      title: "Deep",
+      position: "1",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "First" },
+        { id: "b", type: "halyard.entry@1", label: "Deep" },
+      ],
+      markup,
+    };
+    app.renderers = r;
+    await settle(app);
+    expect(app.querySelector('[data-hy-id="b"]')?.textContent).toContain("Deep");
+    expect(app.querySelectorAll("ul.hy-placed").length).toBeLessThanOrEqual(64);
+  });
+
   it("draws children as a list when a placement throws or its props do not decode", async () => {
     const r = new Renderers().vocabulary({ halyardManifest: 1, vocabulary: "x", markup: { "grid@1": { props: {} } } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

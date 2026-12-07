@@ -61,15 +61,16 @@ halyard-components is building the wide form of `grid@1`, `stack@1` and
    `halyard.form@1` and `halyard.section@1` take no placement; the
    library refuses to register one.
 7. **Decorations on layout markup.** The library now draws them around
-   the container, placed or not (core 20.4). Today both libraries skip
-   them.
+   the container (core 20.4); today both libraries skip them. Lit draws
+   them placed or not. Swift draws them on placed markup only: unplaced
+   children are separate `List` rows, with no container to wrap.
 8. **Fallbacks.** The library draws the children as today, one row each,
    when the kind has no placement, its props do not decode, the
    placement throws (Lit), the markup is past the depth limit, or, in
    Swift, while the page is selecting for a bulk action (6.8), because
    `List` selects whole rows.
-9. **Lenses.** `host.tree` in Lit and the Swift tree views use the same
-   code, so lenses that draw subtrees get placement too.
+9. **Lenses.** `host.tree` in Lit uses the same code, so lenses that
+   draw subtrees get placement too. Swift lenses have no tree helper.
 10. **TUI: no placement.** The terminal list moves the cursor by row, one
     item per row (`stops.go`). Side-by-side cells break that. Layout
     markup keeps drawing its children in block order. The Go
@@ -147,7 +148,7 @@ code and is trusted, but may be buggy.
 | T7 | Deep nesting of placed markup. | Stack depth and layout cost. | Depth limit 64 in Lit and now in Swift; deeper markup is drawn flat. Servers SHOULD NOT nest layout more than 4 deep (layout-control T2). | Large pages stay as costly as today. |
 | T8 | Cells too narrow to read. | Cut labels; reflow fails at 400% zoom or large text. | Web: container width shrinks with zoom. Swift: the `Layout` gets the width; the vocabulary must scale its minimum cell width with Dynamic Type. | Depends on each vocabulary. |
 | T9 | A server learns the client's width or placement. | Fingerprinting. | Nothing new is sent. | None new. |
-| T10 | Decorations now drawn on layout markup. | A hostile decoration adds chrome around a group. | Decorations follow core 20: they may not change actions or hide content; only registered ones draw. | As for decorations on any markup today. |
+| T10 | Decorations now drawn on layout markup (Lit always, Swift when placed). | A hostile decoration adds chrome around a group. | Decorations follow core 20: they may not change actions or hide content; only registered ones draw. | As for decorations on any markup today. |
 
 ## 5. Clients
 
