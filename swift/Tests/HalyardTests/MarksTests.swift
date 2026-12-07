@@ -83,6 +83,50 @@ private func doc() -> Page {
     #expect(await client.submits.last?.subject == "c1")
 }
 
+@MainActor @Test func markedTextStaysLinearAndBounded() throws {
+    let n = 65_536
+    let text = String(repeating: "a", count: n)
+    // 256 marks over the whole text: one piece, covered by all of them.
+    let whole = (0..<256).map { Mark(id: ID("w\($0)"), start: 0, end: n, label: "Label \($0)") }
+    let clock = ContinuousClock.now
+    let one = MarkedText(text: text, marks: whole)
+    let s1 = one.segments
+    #expect(s1.count == 1)
+    #expect(s1[0].covering.count == 256)
+    #expect(one.runLabel(s1[0].covering) == "Label 0 +255 more")
+    // 256 separate runs: 513 pieces at most, and the text kept whole.
+    let runs = (0..<256).map { Mark(id: ID("r\($0)"), start: $0 * 256, end: $0 * 256 + 128, label: "R") }
+    let many = MarkedText(text: text, marks: runs)
+    let s2 = many.segments
+    #expect(s2.count <= 513)
+    #expect(s2.map(\.text.unicodeScalars.count).reduce(0, +) == n)
+    #expect(s2.allSatisfy { $0.covering.count <= 1 })
+    // Staggered overlaps: every piece covered by many marks.
+    let stagger = (0..<256).map { Mark(id: ID("s\($0)"), start: $0, end: n - $0, label: "S") }
+    let s3 = MarkedText(text: text, marks: stagger).segments
+    #expect(s3.count <= 513)
+    #expect(ContinuousClock.now - clock < .seconds(1))
+}
+
+@MainActor @Test func hostileTextStaysPlain() throws {
+    let odd = "a\u{2028}b\u{0085}c\u{1B}[31m **bold** [x](javascript:alert(1))"
+    var p = doc()
+    p.blocks[0].props?["text"] = .string(odd)
+    p.blocks[0].marks = .array([
+        .object(["id": .string("h"), "start": .number(0), "end": .number(5), "label": .string(odd)])
+    ])
+    let kept = marks(p.blocks[0])
+    #expect(kept.map(\.label) == [odd])
+    let t = MarkedText(text: odd, marks: kept)
+    // The label is used as it is, never parsed.
+    #expect(t.runLabel(t.segments[0].covering) == odd)
+    #expect(t.segments.map(\.text).joined() == odd)
+    let v = try #require(quoteValues("\u{1B}[31m **bold**", before: "a\u{2028}b\u{0085}", after: " [x](javascript:)"))
+    #expect(quoteProblem(v) == nil)
+    #expect(v["quote"] == .string("\u{1B}[31m **bold**"))
+    #expect(quoteProblem(["quote": .string("\u{2028}x\u{0085}"), "prefix": .string("\u{1B}")]) == nil)
+}
+
 @MainActor private func until(_ condition: () async -> Bool) async throws {
     for _ in 0..<2500 {
         if await condition() { return }

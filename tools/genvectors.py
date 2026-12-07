@@ -2241,6 +2241,12 @@ def marks_vectors():
     case("a prefix of 33 code points", "check", {"code": "invalid", "subject": "A", "path": "/values/prefix"}, page=main, submit=sub("comment", "A", values={"quote": "x", "prefix": "y" * 33}))
     case("a suffix that is not a string", "check", {"code": "invalid", "subject": "A", "path": "/values/suffix"}, page=main, submit=sub("comment", "A", values={"quote": "x", "suffix": None}))
     case("other values are the type's", "check", {"action": "comment"}, page=main, submit=sub("comment", "A", values={"quote": "x", "part": "2"}))
+    # hostile text is data: marks and quotes keep it as sent
+    odd = "a\u2028b\u0085c\u001b[31m**d**<b>e</b>"
+    oddp = page([blk("A", [M("o", 0, 3, odd)], text=odd)])
+    case("odd characters in a label and text stay as sent", "marks", [{"id": "o", "start": 0, "end": 3, "label": odd}], page=oddp, id="A")
+    case("odd characters in a quote", "check", {"action": "comment"}, page=main,
+         submit=sub("comment", "A", values={"quote": odd, "prefix": "\u2028\u0085", "suffix": "\u001b"}))
     # optimistic
     qset = copy.deepcopy(main)
     qset["actions"][4]["optimistic"] = "set"

@@ -50,9 +50,9 @@ threads; the user's intent (what they meant to comment on).
 | Threat | Mitigation |
 |---|---|
 | A client leaks text the user did not choose to send. | The client fills `quote` values only from the one block the selection lies in, and only when the user activates the action's control. Selecting alone sends nothing. |
-| A hostile or buggy quote, prefix or suffix (huge, control characters, Markdown, U+2028). | The core bounds them: quote 1 to 1000 code points, prefix and suffix at most 32. The server treats them as untrusted input like any value (15) and checks the quote is in the block's text. |
+| A hostile or buggy quote, prefix or suffix (huge, control characters, Markdown, U+2028). | The core bounds them: quote 1 to 1000 code points, prefix and suffix at most 32. The server treats them as untrusted input like any value (15). The library check (`Check` in Go, the same in the other libraries) refuses values out of bounds or of the wrong type; finding the quote in the block's text is the application server's own work. Vectors cover U+2028, U+0085, ESC and Markdown in quotes. |
 | A mark with a bad range (negative, past the end, reversed, not an integer) crashes a client or splits a surrogate pair. | A client ignores such a mark. Offsets are code points, so no client can split a UTF-16 pair or a UTF-8 sequence when it converts. Tests cover each case. |
-| Many marks or many overlaps slow a client down. | A client draws at most 256 marks per block and ignores the rest. Drawing is linear in text length plus marks. |
+| Many marks or many overlaps slow a client down. | A client draws at most 256 marks per block and ignores the rest. Every client splits the text in one sweep over the mark ends, so drawing is linear in text length plus marks, with at most 513 runs; a run's title names only its first mark. Worst-case tests in Go, TS and Swift check time and output size. |
 | A mark id equal to a block or markup id redirects an action to another subject. | Ids are unique among blocks, markup and marks; a duplicate makes the page invalid (`duplicate_id`). |
 | A mark label carries markup or terminal escapes, or leaks hidden source. | `label` is required plain text of 1 to 256 code points; it never defaults to the covered source. The terminal cleans it and moves offsets for the characters cleaning removes (tested). |
 | A mark hides text or a link, or steals its click. | A mark only adds a background or underline. A link inside a mark keeps its own click. |
@@ -60,6 +60,12 @@ threads; the user's intent (what they meant to comment on).
 
 Residual risks: the server decides what the quote anchors to; a server
 bug can attach a comment to the wrong passage. A client cannot detect it.
+The library check bounds a quote but does not find it: an application
+that stores a quote without finding it in text the user may read breaks
+6.4. On the web, the twin sends the text selection kept from before its
+menu opened; if the text changes while the menu is open, the server's
+`touches` precondition refuses it as `stale`, but only when the server
+set `touches`.
 
 ## 4. Per client
 
@@ -87,7 +93,8 @@ One design review found these, now in the spec:
   every comment. A mark has its own `class`.
 - Counting rules: code points, a lone surrogate counts as one, the first
   256 entries, non-list `marks` reads as absent, malformed entries. All
-  have vectors.
+  have vectors except the lone surrogate, which some JSON decoders refuse;
+  Go and TS unit tests cover it.
 - The quote may be matched against changed text. A server gives the
   action `touches` so a stale text is refused; finding the passage is
   the server's own logic and tolerates white space.

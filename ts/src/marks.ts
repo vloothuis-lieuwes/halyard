@@ -134,23 +134,37 @@ export interface MarkSegment {
 
 /**
  * Splits text at every boundary of the kept marks, so a renderer can draw
- * each run with the marks that cover it. The text of the runs joins back
- * to text.
+ * each run with the marks that cover it, in mark order. The text of the
+ * runs joins back to text. One sweep over the sorted boundaries: the work
+ * grows with the text plus the runs times the marks that cover each.
  */
 export function markSegments(text: string, kept: readonly Mark[]): MarkSegment[] {
   const cps = Array.from(text);
-  const cuts = new Set<number>([0, cps.length]);
-  for (const m of kept) {
-    cuts.add(Math.min(m.start, cps.length));
-    cuts.add(Math.min(m.end, cps.length));
-  }
-  const at = [...cuts].sort((x, y) => x - y);
+  const n = cps.length;
+  // Events at each offset: marks that start and marks that end there.
+  const starts = new Map<number, number[]>();
+  const ends = new Map<number, number[]>();
+  const push = (m: Map<number, number[]>, at: number, i: number): void => {
+    const list = m.get(at);
+    if (list) list.push(i);
+    else m.set(at, [i]);
+  };
+  kept.forEach((m, i) => {
+    const s = Math.min(m.start, n);
+    const e = Math.min(m.end, n);
+    if (e <= s) return;
+    push(starts, s, i);
+    push(ends, e, i);
+  });
+  const cuts = [...new Set([0, n, ...starts.keys(), ...ends.keys()])].sort((x, y) => x - y);
+  const active = new Set<number>();
   const out: MarkSegment[] = [];
-  for (let i = 0; i + 1 < at.length; i++) {
-    const s = at[i]!;
-    const e = at[i + 1]!;
-    if (e <= s) continue;
-    out.push({ text: cps.slice(s, e).join(""), marks: kept.filter((m) => m.start <= s && m.end >= e) });
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const at = cuts[c]!;
+    for (const i of ends.get(at) ?? []) active.delete(i);
+    for (const i of starts.get(at) ?? []) active.add(i);
+    const next = cuts[c + 1]!;
+    out.push({ text: cps.slice(at, next).join(""), marks: [...active].sort((x, y) => x - y).map((i) => kept[i]!) });
   }
   return out;
 }

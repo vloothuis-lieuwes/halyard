@@ -206,8 +206,9 @@ export function markedText(ctx: PageContext, b: Block): View {
   const marks = ctx.resolver?.marksOf(b.id) ?? [];
   const runs = markSegments(text, marks).map((s) => {
     if (s.marks.length === 0) return html`${s.text}`;
-    const labels = s.marks.map((m) => m.label).join("; ");
-    return html`<mark class="hy-mark" title=${labels} @click=${(e: Event) => {
+    // The title names the first mark only, so the output stays bounded.
+    const title = s.marks.length > 1 ? msg("markMore", s.marks[0]!.label, formatNumber(s.marks.length - 1)) : s.marks[0]!.label;
+    return html`<mark class="hy-mark" title=${title} @click=${(e: Event) => {
       e.stopPropagation();
       // A click that ends a text selection does not activate the marks.
       if (!document.getSelection()?.isCollapsed) return;

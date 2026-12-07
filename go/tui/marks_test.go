@@ -25,11 +25,11 @@ func TestCleanMarksRemapsOffsets(t *testing.T) {
 	p := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "T", Position: "1",
 		Blocks: []halyard.Block{{ID: "b", Type: baseline.TypeEntryV1,
 			Props: halyard.Props{"text": "a‮b token"},
-			Marks: markList(t, `[{"id":"m","start":4,"end":9,"label":"x\u001b[31m"},
+			Marks: markList(t, `[{"id":"m","start":4,"end":9,"label":"x\u001b[31m\u2028\u0085"},
 				{"id":"gone","start":1,"end":2,"label":"only the control"},
 				{"id":"bad","start":9,"end":4,"label":"reversed"}]`)}}}
 	got := halyard.Marks(&cleanPage(p).Blocks[0])
-	if len(got) != 1 || got[0].ID != "m" || got[0].Start != 3 || got[0].End != 8 || got[0].Label != "x�[31m" {
+	if len(got) != 1 || got[0].ID != "m" || got[0].Start != 3 || got[0].End != 8 || got[0].Label != "x\ufffd[31m \ufffd" {
 		t.Fatalf("marks %+v", got)
 	}
 	text := cleanPage(p).Blocks[0].Props["text"].(string)

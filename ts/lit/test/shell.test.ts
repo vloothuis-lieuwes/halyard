@@ -1029,6 +1029,39 @@ describe("<halyard-app> shell", () => {
       }));
     });
 
+    it("draws 256 marks over a long text quickly, with bounded output", async () => {
+      const n = 65536;
+      const long = "x".repeat(n);
+      const shapes = [
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: 0, end: n, label: "Comment" })),
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: i * 2, end: i * 2 + 1, label: "Comment" })),
+        Array.from({ length: 256 }, (_, i) => ({ id: `m${i}`, start: i, end: n - i, label: "Comment" })),
+      ];
+      server.shell = { ...shell, home: "/doc" };
+      for (const [k, list] of shapes.entries()) {
+        server.pages["/doc"] = page("/doc", { position: String(k), blocks: [{ id: "d", type: "halyard.entry@1", label: "Doc", props: { text: long }, marks: list }] });
+        const t0 = performance.now();
+        await mount((a) => (a.routing = "memory"));
+        expect(performance.now() - t0).toBeLessThan(1000);
+        const p = app.querySelector<HTMLElement>("[data-hy-text]")!;
+        expect(p.textContent).toBe(long);
+        expect(p.querySelectorAll("mark").length).toBeLessThanOrEqual(513);
+        expect(p.outerHTML.length).toBeLessThan(n + 513 * 200);
+        app.remove();
+      }
+    });
+
+    it("shows mark labels with line separators, control characters and Markdown as text only", async () => {
+      const odd = "a\u2028b\u0085c\u001b[31m**d**<b>e</b>";
+      server.pages["/doc"]!.blocks[0]!.marks = [{ id: "m1", start: 4, end: 9, label: odd }];
+      server.shell = { ...shell, home: "/doc" };
+      await mount((a) => (a.routing = "memory"));
+      const heading = app.querySelector(".hy-mark-heading")!;
+      expect(heading.textContent?.trim()).toBe(odd);
+      expect(heading.querySelector("b")).toBeNull();
+      expect(app.querySelector("[data-hy-text] mark")!.getAttribute("title")).toBe(odd);
+    });
+
     it("sends the quote twin without values when nothing is selected", async () => {
       server.shell = { ...shell, home: "/doc" };
       await mount((a) => (a.routing = "memory"));

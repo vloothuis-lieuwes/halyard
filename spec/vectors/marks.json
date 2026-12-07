@@ -8363,6 +8363,213 @@
       }
     },
     {
+      "name": "odd characters in a label and text stay as sent",
+      "op": "marks",
+      "page": {
+        "halyard": "2.0",
+        "path": "/doc",
+        "title": "Doc",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "A",
+            "props": {
+              "text": "a bc\u001b[31m**d**<b>e</b>"
+            },
+            "marks": [
+              {
+                "id": "o",
+                "start": 0,
+                "end": 3,
+                "label": "a bc\u001b[31m**d**<b>e</b>"
+              }
+            ]
+          }
+        ],
+        "actions": [],
+        "classes": {}
+      },
+      "id": "A",
+      "expect": [
+        {
+          "id": "o",
+          "start": 0,
+          "end": 3,
+          "label": "a bc\u001b[31m**d**<b>e</b>"
+        }
+      ]
+    },
+    {
+      "name": "odd characters in a quote",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/doc",
+        "title": "Doc",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "A",
+            "props": {
+              "text": "The token expires after one hour. The token is signed."
+            },
+            "marks": [
+              {
+                "id": "c1",
+                "start": 4,
+                "end": 9,
+                "label": "Ann: which token?",
+                "class": "own"
+              },
+              {
+                "id": "c2",
+                "start": 0,
+                "end": 33,
+                "label": "Bob"
+              },
+              {
+                "id": "c3",
+                "start": 4,
+                "end": 9,
+                "label": "No class"
+              }
+            ],
+            "class": "blk"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "B",
+            "props": {
+              "text": "The token expires after one hour. The token is signed."
+            },
+            "marks": [
+              {
+                "id": "c4",
+                "start": 34,
+                "end": 54,
+                "label": "Cy",
+                "class": "own"
+              }
+            ],
+            "class": "blk"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "C",
+            "props": {
+              "text": "The token expires after one hour. The token is signed."
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "open-thread",
+            "kind": "open",
+            "label": "Open thread",
+            "scope": {
+              "level": "mark"
+            },
+            "to": "/threads/{id}",
+            "prefetch": "intent"
+          },
+          {
+            "id": "open-prop",
+            "kind": "open",
+            "label": "Open by prop",
+            "scope": {
+              "level": "mark"
+            },
+            "to": "/x/{props.text}"
+          },
+          {
+            "id": "resolve",
+            "kind": "submit",
+            "label": "Resolve",
+            "scope": {
+              "level": "mark"
+            },
+            "submit": true
+          },
+          {
+            "id": "resolve-b",
+            "kind": "submit",
+            "label": "Resolve B only",
+            "scope": {
+              "level": "mark",
+              "target": "B"
+            },
+            "submit": true
+          },
+          {
+            "id": "comment",
+            "kind": "submit",
+            "label": "Comment",
+            "scope": {
+              "level": "gesture",
+              "gesture": "quote"
+            },
+            "submit": true
+          },
+          {
+            "id": "comment-open",
+            "kind": "open",
+            "label": "Comment (open)",
+            "scope": {
+              "level": "gesture",
+              "gesture": "quote"
+            },
+            "to": "/new"
+          },
+          {
+            "id": "close",
+            "kind": "submit",
+            "label": "Close",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true,
+            "optimistic": "set"
+          }
+        ],
+        "classes": {
+          "blk": {
+            "actions": [
+              "comment",
+              "comment-open",
+              "resolve",
+              "close"
+            ]
+          },
+          "own": {
+            "actions": [
+              "resolve",
+              "resolve-b"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/doc",
+        "position": "p1",
+        "action": "comment",
+        "subject": "A",
+        "values": {
+          "quote": "a bc\u001b[31m**d**<b>e</b>",
+          "prefix": " ",
+          "suffix": "\u001b"
+        }
+      },
+      "expect": {
+        "action": "comment"
+      }
+    },
+    {
       "name": "a quote has no optimistic change",
       "op": "optimistic",
       "page": {
