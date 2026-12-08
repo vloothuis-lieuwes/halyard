@@ -27,6 +27,7 @@ jobs:
       - run: go run ./cmd/halyard bundle -check ../spec/manifests/halyard ../spec/manifests/halyard.json
       - run: go test -run 'TestVectors/scale' ./vectors
       - run: go test -run 'TestParseFSWorstCase' ./domain/manifest
+      - run: go test -run 'TestPostCapsWorstCase' ./server
 
   tui:
     runs-on: ubuntu-latest

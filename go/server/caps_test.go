@@ -187,7 +187,8 @@ func TestPostCapsRefusals(t *testing.T) {
 }
 
 // TestPostCapsWorstCase fills the open LRU with the largest posts the
-// endpoint accepts and checks time and stored size stay bounded.
+// endpoint accepts and checks time and stored size stay bounded. CI checks
+// the time in a run without the race detector.
 func TestPostCapsWorstCase(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
@@ -215,7 +216,7 @@ func TestPostCapsWorstCase(t *testing.T) {
 			t.Fatalf("post %d: %d", i, rec.Code)
 		}
 	}
-	if d := time.Since(start); d > 5*time.Second {
+	if d := time.Since(start); !raceEnabled && d > 5*time.Second {
 		t.Fatalf("128 worst-case posts took %v", d)
 	}
 	s := hh.capsStore
