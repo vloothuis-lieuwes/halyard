@@ -328,3 +328,124 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     n.openNav(NavItem(label: "Mine", path: "/mine", region: "detail"))
     #expect(n.stack.map(\.path) == ["/mine"])
 }
+
+/// A loading delay that passes when the test says so.
+@MainActor private final class Delay {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func attach(_ n: Navigator) {
+        n.sleep = { _ in await withCheckedContinuation { self.waiting.append($0) } }
+    }
+
+    func pass() async {
+        // The timer task starts on a later turn.
+        for _ in 0..<100 where waiting.isEmpty { await Task.yield() }
+        let w = waiting
+        waiting = []
+        for c in w { c.resume() }
+        for _ in 0..<20 { await Task.yield() }
+    }
+}
+
+@MainActor private func loading() -> (Navigator, Delay, () -> [String]) {
+    let n = started(regions: nil)
+    let delay = Delay()
+    delay.attach(n)
+    var loads: [String] = []
+    n.preload = { _, path in loads.append(path) }
+    return (n, delay, { loads })
+}
+
+@MainActor @Test func aQuickLoadKeepsThePageAndShowsNoSign() async {
+    let (n, delay, loads) = loading()
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    // The page on view stays, inert, while the next one loads.
+    #expect(n.stack.map(\.path) == ["/home", "/a"])
+    #expect(n.onView.map(\.path) == ["/home"])
+    #expect(loads() == ["/a"])
+    #expect(n.isHeld(0))
+    // It arrives before the delay: the screen shows, and no sign ever does.
+    n.arrived(1, path: "/a")
+    #expect(n.onView == n.stack)
+    #expect(n.arriving == nil)
+    #expect(!n.isHeld(1))
+    await delay.pass()
+    #expect(n.arriving == nil)
+    #expect(n.onView == n.stack)
+}
+
+@MainActor @Test func aSlowPushShowsItsScreenAfterTheDelay() async {
+    let (n, delay, _) = loading()
+    n.apply(Nav(to: "/a", intent: "task"), from: 0, path: "/home", gone: false)
+    #expect(n.onView.count == 1)
+    #expect(n.sheetStart(after: 0) == 1)
+    await delay.pass()
+    // The sheet opens and its page shows a placeholder until it arrives.
+    #expect(n.onView == n.stack)
+    #expect(n.sheetStart(after: 0) == 1)
+    #expect(n.arriving == nil)
+    // A late arrival changes nothing.
+    n.arrived(1, path: "/a")
+    #expect(n.onView == n.stack)
+}
+
+@MainActor @Test func aSlowSwitchKeepsThePageWithAProgressBar() async {
+    let (n, delay, _) = loading()
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    n.arrived(1, path: "/a")
+    n.reset("/other")
+    #expect(n.onView.map(\.path) == ["/home", "/a"])
+    #expect(n.isHeld(1))
+    #expect(n.arriving?.slow == false)
+    await delay.pass()
+    // The page stays until the new one arrives; the bar shows.
+    #expect(n.onView.map(\.path) == ["/home", "/a"])
+    #expect(n.arriving?.slow == true)
+    // A page of a screen that is only kept on view chooses nothing.
+    n.shown(Page(path: "/a", title: "A", position: "1"), at: 0, path: "/home")
+    n.arrived(0, path: "/other")
+    #expect(n.onView.map(\.path) == ["/other"])
+    #expect(n.arriving == nil)
+}
+
+@MainActor @Test func backAndNewerChangesTakeOverAChangeOnHold() async {
+    let (n, delay, loads) = loading()
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    n.arrived(1, path: "/a")
+    n.apply(Nav(to: "/b"), from: 1, path: "/a", gone: false)
+    // Back from the screen on view shows the screen under it at once.
+    n.truncate(to: 1)
+    #expect(n.onView.map(\.path) == ["/home"])
+    #expect(n.arriving == nil)
+    // A newer change replaces the one on hold; the old page's arrival does nothing.
+    n.apply(Nav(to: "/c"), from: 0, path: "/home", gone: false)
+    n.apply(Nav(to: "/d", intent: "replace"), from: 1, path: "/c", gone: false)
+    #expect(loads() == ["/a", "/b", "/c", "/d"])
+    n.arrived(1, path: "/c")
+    #expect(n.onView.map(\.path) == ["/home"])
+    // On view, the change still only adds a screen: it shows after the delay.
+    await delay.pass()
+    #expect(n.onView.map(\.path) == ["/home", "/d"])
+    n.arrived(1, path: "/d")
+    // A replace of a screen on view is no push: after the delay the page still stays.
+    n.apply(Nav(to: "/e", intent: "replace"), from: 1, path: "/d", gone: false)
+    await delay.pass()
+    #expect(n.onView.map(\.path) == ["/home", "/d"])
+    #expect(n.arriving?.slow == true)
+    n.arrived(1, path: "/e")
+    #expect(n.onView.map(\.path) == ["/home", "/e"])
+}
+
+@MainActor @Test func withoutPreloadScreensShowAtOnce() {
+    let n = started(regions: nil)
+    n.apply(Nav(to: "/a"), from: 0, path: "/home", gone: false)
+    #expect(n.onView == n.stack)
+    #expect(n.arriving == nil)
+}
+
+@Test func theLoadingSignWaitsTheRestOfTheDelay() {
+    let start = ContinuousClock.now
+    #expect(LoadingSign.wait(since: start, now: start) == .milliseconds(200))
+    #expect(LoadingSign.wait(since: start, now: start.advanced(by: .milliseconds(150))) == .milliseconds(50))
+    #expect(LoadingSign.wait(since: start, now: start.advanced(by: .milliseconds(500))) == .zero)
+}

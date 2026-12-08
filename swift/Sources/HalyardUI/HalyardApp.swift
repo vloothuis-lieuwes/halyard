@@ -86,6 +86,8 @@ private struct HalyardRoot: View {
     @State private var queue: SubmitQueue?
     /// Pages fetched early (spec 10.3).
     @State private var prefetcher: Prefetcher?
+    /// Pages of screens about to show, loaded while the screens on view stay (spec 10.1).
+    @State private var early: EarlyPages?
     /// A result of a submit whose page is no longer the top screen (spec 7.3: never lost silently).
     @State private var notice: String?
     private let renderers: Renderers
@@ -123,20 +125,6 @@ private struct HalyardRoot: View {
         self.settings = settings
         self.start = start
         self.visiblePrefetch = visiblePrefetch
-        let navigator = Navigator()
-        navigator.accepts = { renderers.accepts($0) }
-        navigator.rule = { renderers.regionStyle($0)?.rule }
-        navigator.pages = { renderers.regionStyle($0)?.pages ?? 1 }
-        navigator.transient = { renderers.regionStyle($0)?.transient ?? false }
-        _navigator = State(initialValue: navigator)
-        _stacks = State(initialValue: PhoneStacks { rooted in
-            let n = Navigator(rooted: rooted)
-            n.accepts = { renderers.accepts($0) }
-            n.rule = { renderers.regionStyle($0)?.rule }
-            n.pages = { renderers.regionStyle($0)?.pages ?? 1 }
-            n.transient = { renderers.regionStyle($0)?.transient ?? false }
-            return n
-        })
         let tokens = TokenSource()
         tokens.set(token)
         _tokens = State(initialValue: tokens)
@@ -148,9 +136,31 @@ private struct HalyardRoot: View {
         let queue = client.map { SubmitQueue(client: $0) }
         _queue = State(initialValue: queue)
         // Only iOS prefetches: a small screen on a slower network gains from it.
+        var prefetcher: Prefetcher?
         #if os(iOS)
-        _prefetcher = State(initialValue: client.flatMap { c in queue.map { Prefetcher(queue: $0, client: c) } })
+        prefetcher = client.flatMap { c in queue.map { Prefetcher(queue: $0, client: c) } }
         #endif
+        _prefetcher = State(initialValue: prefetcher)
+        let early = client.flatMap { c in
+            queue.map { EarlyPages(client: c, queue: $0, renderers: renderers, prefetcher: prefetcher) }
+        }
+        _early = State(initialValue: early)
+        let navigator = Navigator()
+        navigator.accepts = { renderers.accepts($0) }
+        navigator.rule = { renderers.regionStyle($0)?.rule }
+        navigator.pages = { renderers.regionStyle($0)?.pages ?? 1 }
+        navigator.transient = { renderers.regionStyle($0)?.transient ?? false }
+        early?.attach(navigator)
+        _navigator = State(initialValue: navigator)
+        _stacks = State(initialValue: PhoneStacks { rooted in
+            let n = Navigator(rooted: rooted)
+            n.accepts = { renderers.accepts($0) }
+            n.rule = { renderers.regionStyle($0)?.rule }
+            n.pages = { renderers.regionStyle($0)?.pages ?? 1 }
+            n.transient = { renderers.regionStyle($0)?.transient ?? false }
+            early?.attach(n)
+            return n
+        })
     }
 
     var body: some View {
@@ -159,7 +169,7 @@ private struct HalyardRoot: View {
         let _ = tokens.set(token)
         if let client, let queue {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
-                moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch)
+                moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch, early: early)
             layout(host, client)
                 .background { NavKeyShortcuts(shell: shell, navigator: navigator, open: keyOpen) }
                 #if DEBUG
@@ -227,7 +237,7 @@ private struct HalyardRoot: View {
                     if let settings { Button(s(.settings), action: settings) }
                 }
             } else {
-                ProgressView().accessibilityLabel(s(.loading))
+                LoadingPlaceholder()
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -433,9 +443,12 @@ private struct HalyardRoot: View {
         do {
             let s = try await client.shell()
             shell = s
+            // A restored first screen opens at once: home was never on view.
+            let first = navigator.stack.isEmpty
             navigator.start(s)
             if let start, validPath(start), navigator.stack == [Screen(path: navigator.home)] {
                 navigator.reset(start, force: true)
+                if first { navigator.showNow() }
             }
         } catch {
             failed = true

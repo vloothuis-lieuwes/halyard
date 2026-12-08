@@ -8,6 +8,9 @@ public struct PageView: View {
     @State private var context: PageContext
     private let epoch: Int
     private let prefetcher: Prefetcher?
+    private let early: EarlyPage?
+    /// Kept on view while the next screen's page loads: it takes no input.
+    private let held: Bool
     private let onGone: (Problem) -> Void
     @Environment(\.halyardActive) private var active
     @Environment(\.openURL) private var systemOpen
@@ -24,14 +27,18 @@ public struct PageView: View {
 
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, region: String? = nil,
-        queue: SubmitQueue? = nil, prefetcher: Prefetcher? = nil, hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
+        queue: SubmitQueue? = nil, prefetcher: Prefetcher? = nil, early: EarlyPage? = nil, held: Bool = false,
+        hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
         // All pages of one client share its submit queue (spec 7.3).
-        let session = PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
+        let session = early?.session
+            ?? PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             region: region, hooks: hooks))
         self.epoch = epoch
         self.prefetcher = prefetcher
+        self.early = early
+        self.held = held
         self.onGone = onGone
     }
 
@@ -58,8 +65,12 @@ public struct PageView: View {
                 } description: {
                     Text(verbatim: s(.tryingAgain))
                 }
+            } else if context.region != nil {
+                // A region with no page yet shows an empty frame (spec 10.2.4).
+                Color.clear
             } else {
-                ProgressView()
+                // No page to keep: a placeholder, once the load is slow.
+                LoadingPlaceholder(since: early?.since)
             }
         }
     }
@@ -69,6 +80,9 @@ public struct PageView: View {
         @Bindable var context = context
         let session = context.session
         content
+        // A page kept while the next one loads takes no input, nor do its
+        // toolbar actions; back still works (spec 10.1).
+        .disabled(held)
         #if DEBUG
         // A review capture outside any tagged view names the page.
         .modifier(ReviewTag(id: nil, page: context))
@@ -81,9 +95,12 @@ public struct PageView: View {
         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
         #endif
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
-        .toolbar { if context.region == nil { PageToolbar() } }
+        .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
+            // A page loaded before this screen showed is not fetched again.
+            await early?.settled()
+            if Task.isCancelled { return }
             // A newly opened page may start from the one fetched early (spec 10.3).
             // A request still in flight for it is waited for, not sent again.
             if session.confirmed == nil, session.held == nil, let prefetcher {
@@ -181,11 +198,17 @@ private struct TaskKey: Hashable {
 struct PageToolbar: ToolbarContent {
     @Environment(\.halyardStrings) private var s
     @Environment(PageContext.self) private var context
+    /// The page is kept on view while the next one loads: its actions are off.
+    var held = false
 
     var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) { items.disabled(held) }
+    }
+
+    @ViewBuilder private var items: some View {
         let session = context.session
         let actions = context.toolbarActions
-        ToolbarItemGroup(placement: .primaryAction) {
+        Group {
             if !session.pending.isEmpty { ProgressView().accessibilityLabel(s(.sending)) }
             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
                 if let menu = g.menu {

@@ -86,6 +86,21 @@ HalyardApp(server: url, renderers: renderers)
   and what follows it show in a sheet, `dismiss` and `until` pop. Only the
   top screen's navigation acts. A revealed screen that answers 404 is
   dismissed. Submits send the stack.
+- Loading (spec 10.1, 10.2.4): when a drill, task, replace or reset puts a
+  new screen on top, the `Navigator` keeps the stack on view (`onView`) as
+  it was, and the app loads the new screen's page before the screen has a
+  view. The screen on view stays, its page disabled for input; back still
+  works. A drill or task pushes or opens its sheet when
+  the page arrives or after 200 ms, whichever is first, so a quick load
+  never shows an empty pushed screen and a slow one still answers the tap.
+  A replace or reset keeps the old page until the new one arrives; after
+  200 ms a thin bar at the top of the page fades in (it does not move with
+  Reduce Motion). The bar is a VoiceOver element labelled Loading and
+  posts no announcement. Back shows the screen under it at once. A
+  placeholder shows only where there is no page to keep (app start, a
+  new tab, a pushed screen whose page is slow), and only once the load
+  has taken 200 ms. A region with no page yet is an empty frame. A phone's
+  space switch rebuilds every tab, so it keeps no page.
 - Regions (spec 10.2): an app registers each region type it draws with
   `Renderers.region(_:placement:rule:)`, as `leading` or `trailing` and with
   rule `push` or `reset`. Only registered types of a registered vocabulary
