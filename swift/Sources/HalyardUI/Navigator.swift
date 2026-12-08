@@ -357,12 +357,10 @@ public final class Navigator {
     /// opener pushed a page that is still in region id's stack, closes that
     /// page and the pages above it. The second activation of a double click
     /// does nothing. Nil when the activation opens its page as usual.
-    private func toggled(_ id: String, _ opener: RegionOpener, shows: Bool) -> Bool? {
+    private func toggled(_ id: String, _ opener: RegionOpener) -> Bool? {
         guard isOverlay(id) else { return nil }
         if let last = lastOpen, last.opener == opener, last.at.duration(to: now()) < doubleClick { return true }
-        // A nav entry also closes a region that shows its path, however it got there.
-        let at = regionOpeners[id]?.firstIndex { $0?.matches(opener) == true } ?? (shows ? 0 : nil)
-        guard let at else { return nil }
+        guard let at = regionOpeners[id]?.firstIndex(where: { $0?.matches(opener) == true }) else { return nil }
         lastOpen = nil
         closeRegion(id, from: at, returnFocus: true)
         return true
@@ -377,7 +375,7 @@ public final class Navigator {
         var a = Action(id: "open", kind: "open", label: "", scope: Scope(level: "page"), to: path)
         a.region = id
         guard let next = regionOpen(regions, regionStacks, from: from, a, depth: depth) else { return false }
-        if let opener, let done = toggled(id, opener, shows: false) { return done }
+        if let opener, let done = toggled(id, opener) { return done }
         lastOpen = opener.map { ($0, now()) }
         if next != regionStacks { setStacks(next, openers: openersAfterOpen(id, path, from: from, depth: depth, opener)) }
         return true
@@ -466,7 +464,7 @@ public final class Navigator {
         let item = NavItem(label: "", path: path, region: id)
         guard let next = Halyard.navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") else { return false }
         let opener = RegionOpener.nav(path: path)
-        if let done = toggled(id, opener, shows: next == regionStacks) { return done }
+        if let done = toggled(id, opener) { return done }
         lastOpen = (opener, now())
         if next == regionStacks {
             if !regionDirty.contains(id) { regionReloads[id, default: 0] += 1 }

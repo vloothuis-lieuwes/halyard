@@ -48,7 +48,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   and the floating panel on iPadOS and macOS). Activating the same `open`
   action or `nav` entry again closes the page it opened (web, SwiftUI,
   TUI). After a close, focus goes back to the control that opened the
-  page (web, SwiftUI), or the cursor to its row (TUI). Esc in a TUI
+  page (web), VoiceOver goes to its row (SwiftUI), or the cursor goes to
+  its row (TUI). Esc in a TUI
   region now asks before it drops unsaved edits.
 - A library may replace the control of `text`, of `longtext`, or of
   `longtext` with one format (core 6.5), such as a Markdown editor:

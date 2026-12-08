@@ -287,10 +287,11 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
     #expect(n.openEntry("/x", region: "detail"))
     #expect(n.regionStacks["detail"] == ["/x"])
     #expect(n.regionReloads["detail"] == 1)
-    // An overlay that shows the entry's path, however it got there, closes.
+    // An overlay that shows the entry's path opened by another opener fetches it again.
     _ = n.openRegion("peek", "/tasks", from: nil, opener: row("b1", on: "/home", region: nil))
     #expect(n.openEntry("/tasks", region: "peek"))
-    #expect(n.regionStacks["peek"] == [])
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    #expect(n.regionReloads["peek"] == 1)
 }
 
 @MainActor @Test func regionChangesAskBeforeDiscardingEdits() {

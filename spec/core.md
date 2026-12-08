@@ -2024,8 +2024,9 @@ sidebar, a tab bar, its `key`), follows these rules:
 - When the current screen has a region with that id, and the current entry
   of the screen stack is not a task, the client replaces that region's
   stack with `{path}`, as an `open` action from the screen does. When the
-  region already shows `path`, the client fetches it again, except in an
-  `overlay` region, where the toggle rule above closes it. The screen
+  region already shows `path`, the client fetches it again. In an
+  `overlay` region where this entry opened that page, the toggle rule
+  above closes it instead. The screen
   stack does not change.
 - Otherwise the client ignores `region` and resets the screen stack to
   `{path}`, as for any `nav` entry. This includes a client that draws no

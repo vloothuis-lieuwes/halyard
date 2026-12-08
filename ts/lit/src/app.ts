@@ -114,6 +114,9 @@ interface Opener {
 /** The events the app watches, in the capture phase, for outside clicks and openers. */
 const POINTER_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "pointercancel", "click", "keydown"] as const;
 
+/** How far a press may move and still be a click, in CSS pixels. */
+const DRAG_PX = 5;
+
 /** Elements that can take focus, to find the control of a block. */
 const FOCUSABLE = "button,a[href],input,select,textarea,summary,[tabindex]";
 
@@ -290,7 +293,7 @@ export class HalyardAppElement extends LitElement {
   /** The control and click count of the click or key being handled, to record an opener. */
   private activation: { el: HTMLElement | null; detail: number } | null = null;
   /** A press of the primary button on the screen an overlay covers (spec 10.2.3, outside click), and whether it was released there. */
-  private outside: { pointer: number; up: boolean } | null = null;
+  private outside: { pointer: number; x: number; y: number; up: boolean } | null = null;
   /** Until when a click is the end of an outside click, and goes nowhere. */
   private swallowClick = 0;
   private readonly onPointer = (e: Event): void => this.pointer(e as PointerEvent | MouseEvent);
@@ -1396,14 +1399,15 @@ export class HalyardAppElement extends LitElement {
     const m = e as MouseEvent;
     switch (e.type) {
       case "pointerdown":
-        this.outside = this.outsidePress(m) ? { pointer: (e as PointerEvent).pointerId ?? 0, up: false } : null;
+        this.outside = this.outsidePress(m) ? { pointer: (e as PointerEvent).pointerId ?? 0, x: m.clientX, y: m.clientY, up: false } : null;
         break;
       case "pointercancel":
         this.outside = null;
         return;
       case "pointerup":
         if (!this.outside || this.outside.pointer !== ((e as PointerEvent).pointerId ?? 0)) return;
-        if (!this.outsidePress(m)) {
+        // A drag is not a click: it moved more than a few pixels.
+        if (!this.outsidePress(m) || Math.hypot(m.clientX - this.outside.x, m.clientY - this.outside.y) > DRAG_PX) {
           this.outside = null;
           return;
         }

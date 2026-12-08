@@ -123,8 +123,7 @@ HalyardApp(server: url, renderers: renderers)
   `nav` entry's path. A close or cut drops openers with their pages; an
   update in place keeps them. In an overlay region, activating a page's
   opener again closes that page and the pages above it, and asks first
-  about unsaved edits. A nav entry whose path the overlay shows closes it
-  instead of fetching it again. A second activation within the double
+  about unsaved edits, instead of fetching it again. A second activation within the double
   click interval does nothing. A query form keeps no opener, so sending it
   again shows new results. After Escape, the close button, an outside
   click or a toggle, the opener's block gets focus back: its page scrolls
@@ -133,11 +132,13 @@ HalyardApp(server: url, renderers: renderers)
   that held keyboard focus, so keyboard focus is left to the system, as it
   is when the opener's block or page is no longer on screen. On the
   floating panel, a clear layer under the panel covers the detail column
-  while an overlay holds a page and no discard question is open. A click
-  on it without a modifier key closes the top overlay page; no click or
-  drag on it reaches the screen beneath, and on macOS it also swallows
-  scroll wheel events over the covered screen. A drag that starts in the
-  panel never reaches the layer. The phone's sheet follows the system's
+  while an overlay holds a page and no discard question is open. A tap
+  on it closes the top overlay page; no tap or drag on it reaches the
+  screen beneath. On macOS a click with a modifier key closes nothing;
+  on iPadOS SwiftUI's tap gesture does not report modifier keys, so a
+  modified tap also closes. The layer may also take scroll wheel events
+  over the covered screen on macOS (not checked by hand). A drag that
+  starts in the panel never reaches the layer. The phone's sheet follows the system's
   sheet rules.
 - An open form action is a query form. A query on the same page replaces
   the screen, so filters do not grow the history.

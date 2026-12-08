@@ -666,6 +666,58 @@ describe("<halyard-app> shell", () => {
     expect(titles(app)).toEqual(["Item A"]);
   });
 
+  it("does not take a drag on the screen, or a click while a dialog is open, as an outside click (spec 10.2.3)", async () => {
+    await mountFlyout();
+    tasksEntry().click();
+    await settle(app);
+    const row = app.querySelector<HTMLElement>('.hy-main-area [data-hy-id="a"]')!;
+    press(row, row, { clientX: 10, clientY: 10 });
+    const opts = { bubbles: true, cancelable: true, button: 0, pointerId: 1 };
+    row.dispatchEvent(new PointerEvent("pointerdown", { ...opts, clientX: 10, clientY: 10 }));
+    row.dispatchEvent(new PointerEvent("pointerup", { ...opts, clientX: 80, clientY: 10 }));
+    row.dispatchEvent(new MouseEvent("click", { ...opts, detail: 1 }));
+    await settle(app);
+    expect(flyout()).toBeNull();
+    tasksEntry().click();
+    await settle(app);
+    row.dispatchEvent(new PointerEvent("pointerdown", { ...opts, clientX: 10, clientY: 10 }));
+    row.dispatchEvent(new PointerEvent("pointerup", { ...opts, clientX: 80, clientY: 10 }));
+    await settle(app);
+    expect(flyout()?.textContent).toContain("Tasks");
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    app.append(dialog);
+    press(row);
+    await settle(app);
+    expect(flyout()?.textContent).toContain("Tasks");
+    dialog.remove();
+  });
+
+  it("asks before an outside click or a toggle drops unsaved edits in the overlay (spec 10.2.5)", async () => {
+    await mountFlyout();
+    server.pages["/tasks"] = page("/tasks", { title: "Tasks", ...form("Edit", [{ label: "Name", props: { name: "n" } }], [{ id: "save", label: "Save" }]) });
+    tasksEntry().click();
+    await settle(app);
+    type(flyout()!.querySelector<HTMLInputElement>('input[data-hy-input="in:n"]')!, "draft");
+    await settle(app);
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    press(app.querySelector('.hy-main-area [data-hy-id="a"]')!);
+    await settle(app);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(flyout()?.textContent).toContain("Tasks");
+    expect(titles(app)).toEqual(["/list"]);
+    tasksEntry().click();
+    await settle(app);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(flyout()?.textContent).toContain("Tasks");
+    ask.mockReturnValue(true);
+    tasksEntry().click();
+    await settle(app);
+    expect(flyout()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps the overlay when a click on the screen closes an open menu first (spec 10.2.3)", async () => {
     await mountFlyout();
     tasksEntry().click();
