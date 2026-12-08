@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/manifest"
@@ -34,7 +35,15 @@ type LinkItem struct {
 	Link     *halyard.Link
 	From, To string
 	Width    int
+	// OnBlock is set when the link is drawn on its `to` block (see
+	// [LinkEnter]): the renderer returns a short mark that ends the
+	// block's first line, such as "⤓".
+	OnBlock bool
 }
+
+// LinkEnterFunc returns what enter does on link l, as the server sent it,
+// so a path in its props is not cleaned; nil when l offers nothing.
+type LinkEnterFunc func(l *halyard.Link) func(LensEnv) tea.Cmd
 
 type blockView func(b *halyard.Block, width int, selected bool) (string, bool)
 
@@ -46,6 +55,7 @@ type Renderers struct {
 	blocks    map[string]blockView
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
+	enters    map[string]LinkEnterFunc
 	lenses    map[string]lensReg
 	regions   map[string]regionReg
 	inputs    map[string]InputControl
@@ -61,6 +71,7 @@ func NewRenderers() *Renderers {
 		blocks:  map[string]blockView{},
 		markup:  map[string]func(MarkupItem) string{},
 		links:   map[string]func(LinkItem) string{},
+		enters:  map[string]LinkEnterFunc{},
 		lenses:  map[string]lensReg{},
 		regions: map[string]regionReg{},
 		inputs:  map[string]InputControl{},
@@ -114,6 +125,30 @@ func Markup(r *Renderers, kind string, view func(MarkupItem) string) {
 // Link draws links of kind kind with view.
 func Link(r *Renderers, kind string, view func(LinkItem) string) {
 	r.links[r.mustKnow(manifest.KindLink, kind)] = view
+}
+
+// LinkEnter makes links of kind kind a control that enter runs, such as a
+// download that saves a file. In the page list the cursor stops on it:
+// on its `to` block when that block is a row inside markup, so the block
+// is not drawn twice, else on the link's own row after the page.
+func LinkEnter(r *Renderers, kind string, enter LinkEnterFunc) {
+	r.enters[r.mustKnow(manifest.KindLink, kind)] = enter
+}
+
+// linkEnter returns what enter does on raw link l, or nil. A hook that
+// panics offers nothing.
+func (r *Renderers) linkEnter(l *halyard.Link) (fn func(LensEnv) tea.Cmd) {
+	enter, ok := r.enters[l.Kind]
+	if !ok {
+		return nil
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			fn = nil
+			r.log.Error("link enter panicked", "kind", Line(l.Kind))
+		}
+	}()
+	return enter(l)
 }
 
 // InputControl is how the app draws an input of an app input type (spec
@@ -259,6 +294,7 @@ func (r *Renderers) Remove(name string) {
 	delete(r.blocks, n)
 	delete(r.markup, n)
 	delete(r.links, n)
+	delete(r.enters, n)
 	delete(r.lenses, n)
 	delete(r.regions, n)
 	delete(r.choiceColors, n)
@@ -341,8 +377,16 @@ func (r *Renderers) markupHeader(m *halyard.Markup, width, depth int) string {
 }
 
 func (r *Renderers) link(l *halyard.Link, from, to string, width int) string {
+	return r.linkItem(LinkItem{Link: l, From: from, To: to, Width: width})
+}
+
+func (r *Renderers) linkItem(it LinkItem) string {
+	l, from, to := it.Link, it.From, it.To
 	if view, ok := r.links[l.Kind]; ok {
-		return view(LinkItem{Link: l, From: from, To: to, Width: width})
+		return view(it)
+	}
+	if it.OnBlock {
+		return ""
 	}
 	if l.Kind == baseline.TypeRelatedV1 {
 		return Styles.Dim.Render(l.Name()+": ") + from + " → " + to
