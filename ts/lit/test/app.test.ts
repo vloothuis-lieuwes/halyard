@@ -569,6 +569,62 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-screen")).toBe(screen);
   });
 
+  it("shows nothing new for a quick drill: no bar, no placeholder", async () => {
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item"]);
+    expect(app.querySelector(".hy-loading")).toBeNull();
+    expect(app.querySelector(".hy-progress-bar")!.hasAttribute("data-on")).toBe(false);
+    expect(app.querySelector(".hy-page")!.hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("keeps the current page on view, inert and busy, while a drill loads, and shows the bar once it is slow", async () => {
+    const screen = app.querySelector(".hy-screen")!;
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    // The current page stays, not a placeholder.
+    expect(titles(app)).toEqual(["List"]);
+    expect(app.querySelector(".hy-screen")).toBe(screen);
+    expect(app.querySelector(".hy-loading")).toBeNull();
+    const page = app.querySelector(".hy-page")!;
+    expect(page.getAttribute("aria-busy")).toBe("true");
+    expect(page.hasAttribute("inert")).toBe(true);
+    const bar = app.querySelector(".hy-progress-bar")!;
+    expect(bar.getAttribute("aria-hidden")).toBe("true");
+    expect(bar.hasAttribute("data-on")).toBe(false);
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
+    // Slow: the bar shows, the page stays.
+    expect(bar.hasAttribute("data-on")).toBe(true);
+    expect(titles(app)).toEqual(["List"]);
+    expect(app.querySelector(".hy-loading")).toBeNull();
+    open();
+    server.gate = null;
+    await settle(app);
+    expect(titles(app)).toEqual(["Item"]);
+    expect(bar.hasAttribute("data-on")).toBe(false);
+    expect(app.querySelector(".hy-page")!.hasAttribute("aria-busy")).toBe(false);
+    expect(app.querySelector(".hy-page")!.hasAttribute("inert")).toBe(false);
+  });
+
+  it("opens a task once its page arrives, or with a placeholder once it is slow", async () => {
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task")).toBeNull();
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task .hy-loading")).not.toBeNull();
+    open();
+    server.gate = null;
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task .hy-loading")).toBeNull();
+    expect(titles(app)).toEqual(["List", "New item"]);
+  });
+
   it("shows a refusal that names an input next to it, and keeps the values", async () => {
     const form = await openNew(app);
     type(form.querySelector<HTMLInputElement>("input")!, "A");
