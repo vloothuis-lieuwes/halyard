@@ -455,6 +455,33 @@ func TestScrollBetweenFarStops(t *testing.T) {
 	}
 }
 
+// A stop taller than the screen, such as a long description below its
+// heading, is reached with j and k.
+func TestTallStopIsReached(t *testing.T) {
+	var long []string
+	for i := range 120 {
+		long = append(long, fmt.Sprintf("Description line %d", i))
+	}
+	body := entry("body", "Body")
+	body.Props = map[string]any{"text": strings.Join(long, "\n")}
+	p := page("/l", "Long", entry("first", "First"), entry("head", "Description"), body, entry("foot", "Comments"), entry("last", "Last"))
+	for i, id := range []string{"first", "body", "last"} {
+		p.Actions = append(p.Actions, halyard.Action{ID: fmt.Sprintf("o%d", i), Label: "Open", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: id}}})
+	}
+	s := &server{pages: map[string]*halyard.Page{"/l": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/l"}
+	h := newMulti(t, s, nil)
+	h.until("Description line 3")
+	pv := h.m.top()
+	for _, c := range []struct{ key, id string }{{"j", "body"}, {"j", "last"}, {"k", "body"}, {"k", "first"}} {
+		h.key(c.key)
+		h.m.render()
+		if pv.selectedID() != c.id {
+			t.Fatalf("%s selected %q, want %q", c.key, pv.selectedID(), c.id)
+		}
+	}
+}
+
 func TestPageWithoutStopsHasNoSelection(t *testing.T) {
 	s := &server{pages: map[string]*halyard.Page{"/n": page("/n", "N", entry("a", "Alpha"), entry("b", "Beta"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/n"}
