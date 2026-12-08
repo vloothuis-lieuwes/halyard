@@ -131,7 +131,7 @@ public struct PageView: View {
         }
         // Focus comes back to the block whose action opened an overlay page
         // the user closed (spec 10.2.3).
-        .onChange(of: context.hooks.focusReturn()?.token) { context.returnFocus(context.hooks.focusReturn()) }
+        .modifier(ReturnsFocus(context: context))
         .onAppear { context.strings = s }
         .onChange(of: s) { context.strings = s }
         // A page gone while its own submit awaits an outcome waits for it,
@@ -288,6 +288,17 @@ struct PageContent: View {
 }
 
 /// The default layout: the outline of the page as a list (spec 13).
+/// Gives focus back to the block whose action opened an overlay page the
+/// user closed (spec 10.2.3). A modifier of its own keeps the page's body
+/// quick to type-check.
+private struct ReturnsFocus: ViewModifier {
+    let context: PageContext
+
+    func body(content: Content) -> some View {
+        content.onChange(of: context.hooks.focusReturn()?.token) { context.returnFocus(context.hooks.focusReturn()) }
+    }
+}
+
 struct ListLayout: View {
     let page: Page
     let root: TreeNode
