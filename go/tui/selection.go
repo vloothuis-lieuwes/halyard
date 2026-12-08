@@ -589,22 +589,43 @@ func (m *model) selectView(width, height int) (string, int, int) {
 		}
 		var b strings.Builder
 		b.WriteString(Styles.Dim.Render(pre))
-		for j := r.start; j < r.end; j++ {
+		// Cells of one look are drawn in one piece: kind 0 plain, 1 the
+		// cursor, 2 selected, 3 Extra; +4 under a mark.
+		kind := func(j int) int {
 			c := s.cells[j]
-			st := lipgloss.NewStyle()
+			k := 0
 			switch {
 			case j == s.cur:
-				st = cur
-				curRow, curCol = len(out), lipgloss.Width(pre)+s.colOf(r, j)
+				k = 1
 			case has && j >= lo && j <= hi && !c.extra:
-				st = sel
+				k = 2
 			case c.extra:
-				st = Styles.Dim
+				k = 3
 			}
 			if c.mark {
-				st = st.Underline(true)
+				k += 4
 			}
-			b.WriteString(st.Render(c.s))
+			return k
+		}
+		styles := [8]lipgloss.Style{lipgloss.NewStyle(), cur, sel, Styles.Dim}
+		for k := range 4 {
+			styles[k+4] = styles[k].Underline(true)
+		}
+		var piece strings.Builder
+		for j := r.start; j < r.end; {
+			k := kind(j)
+			if j == s.cur {
+				curRow, curCol = len(out), lipgloss.Width(pre)+s.colOf(r, j)
+			}
+			piece.Reset()
+			for ; j < r.end && kind(j) == k; j++ {
+				piece.WriteString(s.cells[j].s)
+			}
+			if k == 0 {
+				b.WriteString(piece.String())
+			} else {
+				b.WriteString(styles[k].Render(piece.String()))
+			}
 		}
 		out = append(out, b.String())
 	}
