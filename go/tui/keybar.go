@@ -1,0 +1,491 @@
+package tui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/session"
+)
+
+// KeyHint is a key a lens handles now, for the key bar. Keys are Bubble
+// Tea key names, such as "h" or "left"; the bar draws them joined by "/".
+// Label is the text the bar shows, in the user's language (see [Lang]);
+// "" takes the keys without showing them. A label may hold server text:
+// the app cleans and cuts it.
+type KeyHint struct {
+	Keys  []string
+	Label string
+}
+
+// moveKeys reach a lens without being listed: they move its selection.
+var moveKeys = []string{"up", "down", "left", "right", "j", "k", "g", "G", "home", "end", "pgup", "pgdown", "ctrl+d", "ctrl+u"}
+
+// earlyKeys are handled before a lens sees a key.
+var earlyKeys = append([]string{"q", "?", "tab", "shift+tab", "ctrl+b", "ctrl+c"}, appKeys...)
+
+// Limits on the key bar.
+const (
+	maxLensHints = 4
+	maxHintLabel = 24
+)
+
+// dangerDelay is how long a danger action ignores its key after it
+// appears under it (core 6.1.4 rule 4 does the same for vocabulary kinds).
+var dangerDelay = 500 * time.Millisecond
+
+// namedKeys are the key names Bubble Tea sends, besides one character
+// and f1 to f12.
+var namedKeys = []string{"enter", "tab", "backspace", "esc", "space", "up", "down", "left", "right", "home", "end", "pgup", "pgdown", "delete", "insert"}
+
+// sendable reports whether Bubble Tea can send key k: one character, a
+// named key, or f1 to f12, after ctrl+, alt+ or shift+ in that order.
+func sendable(k string) bool {
+	parts := strings.Split(k, "+")
+	if len(parts) > 1 && parts[len(parts)-1] == "" {
+		parts = append(parts[:len(parts)-2], "+")
+	}
+	last := parts[len(parts)-1]
+	order := map[string]int{"ctrl": 1, "alt": 2, "shift": 3}
+	prev := 0
+	for _, m := range parts[:len(parts)-1] {
+		o := order[m]
+		if o <= prev {
+			return false
+		}
+		prev = o
+	}
+	switch {
+	case len([]rune(last)) == 1:
+		r := []rune(last)[0]
+		return r > ' ' && r != 0x7f
+	case slices.Contains(namedKeys, last):
+		return true
+	case len(last) >= 2 && last[0] == 'f':
+		n := 0
+		for _, c := range last[1:] {
+			if c < '0' || c > '9' {
+				return false
+			}
+			n = n*10 + int(c-'0')
+		}
+		return n >= 1 && n <= 12 && last[1] != '0'
+	}
+	return false
+}
+
+// lensKeys returns the labelled keys of pv's lens, the keys it takes, and
+// the label it gives enter, if any.
+func (m *model) lensKeys(pv *pageView) (hints []KeyHint, taken map[string]bool, enter string) {
+	if pv.lens == nil {
+		return nil, nil, ""
+	}
+	var list []KeyHint
+	if !m.guard(pv, func() { list = pv.lens.Keys() }) {
+		return nil, nil, ""
+	}
+	taken = map[string]bool{}
+	for _, k := range moveKeys {
+		taken[k] = true
+	}
+	for _, h := range list {
+		var keys []string
+		for _, k := range h.Keys {
+			if k == "enter" && enter == "" && h.Label != "" {
+				enter = barLabel(h.Label)
+				continue
+			}
+			if !sendable(k) || slices.Contains(earlyKeys, k) {
+				continue
+			}
+			if !taken[k] || slices.Contains(moveKeys, k) {
+				keys = append(keys, k)
+			}
+			taken[k] = true
+		}
+		if len(keys) > 0 && h.Label != "" {
+			hints = append(hints, KeyHint{Keys: keys, Label: barLabel(h.Label)})
+		}
+	}
+	return hints, taken, enter
+}
+
+// lensTakes reports whether the lens of pv gets key s.
+func (m *model) lensTakes(pv *pageView, s string) bool {
+	if slices.Contains(moveKeys, s) {
+		return true
+	}
+	_, taken, _ := m.lensKeys(pv)
+	return taken[s]
+}
+
+// binding is an action a key runs on the focused page.
+type binding struct {
+	key     string
+	action  *halyard.Action
+	subject string
+	page    bool
+}
+
+// bindings returns the actions the keys of pv run, in the order the key
+// handler tries them: the selection's, then the page's. A key the lens
+// takes, a reserved key and a key of a vocabulary kind (spec 6.1.4) bind
+// nothing; the first action with a key wins.
+func (m *model) bindings(pv *pageView) []binding {
+	if pv.res == nil || pv.page == nil {
+		return nil
+	}
+	_, taken, _ := m.lensKeys(pv)
+	used := map[string]bool{}
+	var out []binding
+	add := func(a *halyard.Action, subject string, page bool) {
+		k := a.Key
+		if k == "" || used[k] || taken[k] || slices.Contains(reserved, k) || halyard.IsVocabularyKind(a.Kind) || !sendable(k) {
+			return
+		}
+		used[k] = true
+		out = append(out, binding{key: k, action: a, subject: subject, page: page})
+	}
+	if r, ok := pv.selected(); ok {
+		for _, a := range pv.actionsOf(r) {
+			add(a, r.id(), false)
+		}
+	}
+	for _, a := range pv.res.PageActions() {
+		add(a, pv.page.Subject, true)
+	}
+	return out
+}
+
+// dangerKey returns the identity of a danger binding, for the delay
+// after it appears.
+func dangerKey(b binding) string {
+	return b.subject + "\x00" + b.action.ID + "\x00" + b.key
+}
+
+// noteDanger records when each danger binding of pv was first drawn.
+func noteDanger(pv *pageView, binds []binding, now time.Time) {
+	seen := map[string]time.Time{}
+	for _, b := range binds {
+		if !isDanger(b.action) {
+			continue
+		}
+		k := dangerKey(b)
+		if t, ok := pv.dangerSeen[k]; ok {
+			seen[k] = t
+		} else {
+			seen[k] = now
+		}
+	}
+	pv.dangerSeen = seen
+}
+
+// tooSoon reports whether danger binding b appeared too recently for its
+// key to run it: a live update may have just put it under the key.
+func tooSoon(pv *pageView, b binding, now time.Time) bool {
+	if !isDanger(b.action) {
+		return false
+	}
+	t, ok := pv.dangerSeen[dangerKey(b)]
+	if !ok {
+		if pv.dangerSeen == nil {
+			pv.dangerSeen = map[string]time.Time{}
+		}
+		pv.dangerSeen[dangerKey(b)] = now
+		return true
+	}
+	return now.Sub(t) < dangerDelay
+}
+
+// barLabel cleans and cuts a label for the key bar: one line, no "·" so
+// it cannot look like several hints, at most maxHintLabel cells.
+func barLabel(s string) string {
+	s = strings.ReplaceAll(Line(s), "·", " ")
+	return ansi.Truncate(s, maxHintLabel, "…")
+}
+
+// keyGlyph draws a key name for the bar.
+func keyGlyph(k string) string {
+	switch k {
+	case "left":
+		return "←"
+	case "right":
+		return "→"
+	case "up":
+		return "↑"
+	case "down":
+		return "↓"
+	case "space":
+		return T("space")
+	}
+	return k
+}
+
+// hint is one entry of the key bar.
+type hint struct {
+	key, label string
+	danger     bool
+	// menu draws the label first: "Name ▸ x/y".
+	menu bool
+}
+
+func (h hint) String() string {
+	label := Styles.Dim.Render(h.label)
+	if h.danger {
+		label = Styles.Problem.Render(h.label)
+	}
+	switch {
+	case h.key == "":
+		return label
+	case h.menu:
+		return label + " " + Styles.Key.Render(h.key)
+	case h.label == "":
+		return Styles.Key.Render(h.key)
+	}
+	return Styles.Key.Render(h.key) + " " + label
+}
+
+var hintSep = " · "
+
+// fit draws left, then as many hints as fit in width in their order,
+// then pin at the right end when pin is set. The first hint that does
+// not fit ends the list. When even pin does not fit, left is cut.
+func fit(width int, left string, hints []hint, pin *hint) string {
+	sep := Styles.Dim.Render(hintSep)
+	pinS := ""
+	if pin != nil {
+		pinS = pin.String()
+	}
+	room := width - lipgloss.Width(left) - 2
+	if pinS != "" {
+		room -= lipgloss.Width(pinS)
+	}
+	var parts []string
+	used := 0
+	for _, h := range hints {
+		s := h.String()
+		w := lipgloss.Width(s)
+		if len(parts) > 0 || pinS != "" {
+			w += lipgloss.Width(hintSep)
+		}
+		if used+w > room {
+			break
+		}
+		parts = append(parts, s)
+		used += w
+	}
+	body := strings.Join(parts, sep)
+	if pinS != "" {
+		if body != "" {
+			body += sep
+		}
+		body += pinS
+	}
+	if room < 0 && pinS != "" {
+		left = ansi.Truncate(left, max(0, width-lipgloss.Width(pinS)-2), "…")
+	}
+	return lipgloss.NewStyle().MaxWidth(width).Render(left + "  " + body)
+}
+
+// helpHint is the hint that is always visible where ? opens the help.
+func helpHint() *hint { return &hint{key: "?", label: T("help")} }
+
+// footer is the bottom line: the stream state, the status message, and
+// the keys that work now (proposal context-key-bar).
+func (m *model) footer() string {
+	if m.note != nil {
+		return lipgloss.NewStyle().MaxWidth(m.width).Render(m.note.in.View() + Styles.Dim.Render("  "+T("enter save · esc cancel")))
+	}
+	left := m.footerState() + m.footerStatus()
+	switch {
+	case m.help:
+		return fit(m.width, left, []hint{{label: T("any key closes")}}, nil)
+	case m.menu != nil:
+		// The menu draws its own keys.
+		return fit(m.width, left, nil, nil)
+	case m.form != nil && m.focusedRegion() == nil:
+		return fit(m.width, left, []hint{{label: m.form.hint()}}, nil)
+	case m.textSel != nil:
+		return fit(m.width, left, []hint{{label: m.selectHint()}}, nil)
+	}
+	return fit(m.width, left, m.keyHints(), helpHint())
+}
+
+// footerState is the stream state of the focused page.
+func (m *model) footerState() string {
+	pv := m.focusedPV()
+	if pv == nil {
+		pv = m.top()
+	}
+	if pv == nil {
+		return ""
+	}
+	var state string
+	switch {
+	case pv.snap.Gone != nil:
+		state = Styles.Problem.Render(T("● gone"))
+	case pv.snap.Stream == session.Live:
+		state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render(T("● live"))
+	case pv.snap.Stream == session.Static:
+		state = Styles.Dim.Render(T("● static"))
+	case pv.snap.Stream == session.Reconnecting:
+		state = Styles.Warning.Render(T("● reconnecting"))
+	default:
+		state = Styles.Dim.Render(T("● connecting"))
+	}
+	if pv.snap.Pending > 0 {
+		state += Styles.Dim.Render(fmt.Sprintf(T(" · %d pending"), pv.snap.Pending))
+	}
+	return state
+}
+
+func (m *model) footerStatus() string {
+	if m.status == "" {
+		return ""
+	}
+	if m.isError {
+		return " · " + Styles.Problem.Render(m.status)
+	}
+	return " · " + m.status
+}
+
+// keyHints are the hints for the focused pane, most useful first.
+func (m *model) keyHints() []hint {
+	tail := []hint{{key: "tab", label: T("pane")}, {key: "q", label: T("quit")}}
+	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second && m.shell != nil {
+		var hs []hint
+		keys := halyard.NavKeys(m.shell)
+		for _, n := range m.shell.Nav {
+			if n.Key != "" && keys[n.Key] == n.Path {
+				hs = append(hs, hint{key: n.Key, label: barLabel(n.Label)})
+				delete(keys, n.Key)
+			}
+		}
+		if len(hs) > 0 {
+			return hs
+		}
+	}
+	if m.focus == focusNav {
+		hs := []hint{{key: "enter", label: T("open")}}
+		if m.shell != nil && len(halyard.NavKeys(m.shell)) > 0 {
+			hs = append(hs, hint{key: "g…", label: T("go to")})
+		}
+		if len(m.stack) > 0 {
+			hs = append(hs, hint{key: "esc", label: T("page")})
+		}
+		return append(hs, tail...)
+	}
+	pv := m.focusedPV()
+	if pv == nil || pv.res == nil || pv.page == nil {
+		return tail
+	}
+	if len(pv.marked) > 0 {
+		return append([]hint{
+			{label: fmt.Sprintf(T("%d selected"), len(pv.marked))},
+			{key: T("space"), label: T("mark")},
+			{key: "a", label: T("bulk actions")},
+			{key: "esc", label: T("clear")},
+		}, tail...)
+	}
+	var hs []hint
+	if pv.snap.Gone != nil || pv.snap.Stream == session.Static || pv.snap.Stream == session.Reconnecting {
+		hs = append(hs, hint{key: "r", label: T("reload")})
+	}
+	lensHints, _, lensEnter := m.lensKeys(pv)
+	enter := pv.enterLabel()
+	if lensEnter != "" {
+		enter = lensEnter
+	}
+	enterAt := len(hs)
+	if enter != "" {
+		hs = append(hs, hint{key: "enter", label: barLabel(enter)})
+	}
+	for i, h := range lensHints {
+		if i == maxLensHints {
+			break
+		}
+		keys := make([]string, len(h.Keys))
+		for j, k := range h.Keys {
+			keys[j] = keyGlyph(k)
+		}
+		hs = append(hs, hint{key: strings.Join(keys, "/"), label: h.Label})
+	}
+	binds := m.bindings(pv)
+	noteDanger(pv, binds, time.Now())
+	var main, other, danger []binding
+	nSel, nPage := 0, 0
+	for _, b := range binds {
+		if b.page {
+			nPage++
+		} else {
+			nSel++
+		}
+		switch {
+		case !b.page && enter != "" && barLabel(b.action.Label) == barLabel(enter):
+			// Enter already names it; show its key there.
+			hs[enterAt].key += "/" + keyGlyph(b.key)
+		case b.page && b.action.Weight == "main":
+			// Shown in the header (spec 6.1.5).
+		case isDanger(b.action):
+			danger = append(danger, b)
+		case b.action.Weight == "main":
+			main = append(main, b)
+		default:
+			other = append(other, b)
+		}
+	}
+	hs = append(hs, actionHints(main)...)
+	hs = append(hs, actionHints(other)...)
+	hs = append(hs, actionHints(danger)...)
+	if pv.canEdit() {
+		hs = append(hs, hint{key: "e", label: T("edit")})
+	}
+	if r, ok := pv.selected(); ok && len(pv.actionsOf(r)) > nSel {
+		hs = append(hs, hint{key: "a", label: T("actions")})
+	}
+	if len(pv.res.PageActions()) > nPage {
+		hs = append(hs, hint{key: "p", label: T("page")})
+	}
+	if pv.hasBulk() {
+		hs = append(hs, hint{key: T("space"), label: T("select")})
+	}
+	if pv.queryAction() != nil {
+		hs = append(hs, hint{key: "/", label: T("filter")})
+	}
+	switch rg := m.focusedRegion(); {
+	case rg != nil && len(rg.paths) > 0:
+		hs = append(hs, hint{key: "esc", label: T("close")})
+	case rg != nil:
+		hs = append(hs, hint{key: "esc", label: T("main")})
+	default:
+		hs = append(hs, hint{key: "esc", label: T("back")})
+	}
+	if m.form != nil && m.focusedRegion() != nil {
+		hs = append(hs, hint{key: "ctrl+b", label: T("form")})
+	}
+	return append(hs, tail...)
+}
+
+// actionHints draws bindings as hints. Actions that share a menu prop
+// are one hint at the place of the first: "Name ▸ x/y".
+func actionHints(bs []binding) []hint {
+	var out []hint
+	menus := map[string]int{}
+	for _, b := range bs {
+		if name := menuOf(b.action); name != "" {
+			if i, ok := menus[name]; ok {
+				out[i].key += "/" + b.key
+				continue
+			}
+			menus[name] = len(out)
+			out = append(out, hint{key: b.key, label: barLabel(name) + " ▸", menu: true})
+			continue
+		}
+		out = append(out, hint{key: keyGlyph(b.key), label: barLabel(b.action.Label), danger: isDanger(b.action)})
+	}
+	return out
+}

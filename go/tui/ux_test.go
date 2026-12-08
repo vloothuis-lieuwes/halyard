@@ -33,7 +33,7 @@ func (h *harness) press(code rune, mod tea.KeyMod) {
 // footer returns the status line as drawn.
 func (h *harness) footer() string {
 	s := h.m.render()
-	return s[strings.LastIndex(s, "\n")+1:]
+	return plain(s[strings.LastIndex(s, "\n")+1:])
 }
 
 // bodyPages is a task page whose body block has an edit action that asks
@@ -82,7 +82,7 @@ func openEditor(t *testing.T, s *server) *harness {
 	t.Helper()
 	h := newMulti(t, s, nil)
 	h.until("Hello brave")
-	if f := h.footer(); !strings.Contains(f, "enter Edit description") {
+	if f := h.footer(); !strings.Contains(f, "enter/b Edit description") {
 		t.Fatalf("footer does not say what enter does: %q", f)
 	}
 	h.key("enter")
@@ -153,7 +153,7 @@ func TestBodyEditorKeysWhileSaving(t *testing.T) {
 	if f.fields[0].area.Value() != before || h.m.form != f || h.m.menu != nil {
 		t.Fatal("keys changed the editor while it saves")
 	}
-	if !strings.Contains(f.view(100, 20), T("Saving…")) {
+	if !strings.Contains(f.hint(), T("Saving…")) {
 		t.Fatal("no saving hint")
 	}
 }
@@ -224,7 +224,7 @@ func TestExternalEditorSendsTheChange(t *testing.T) {
 		}
 		return os.WriteFile(p, []byte("new\r\ntext‮\n"), 0o600)
 	})
-	if !strings.Contains(h.m.form.view(100, 20), "ctrl+e") {
+	if !strings.Contains(h.m.form.hint(), "ctrl+e") {
 		t.Fatal("hint has no ctrl+e")
 	}
 	h.ctrl('e')

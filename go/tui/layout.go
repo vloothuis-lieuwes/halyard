@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
 // The layout follows the web shell: the leading regions (or the shell nav)
@@ -148,29 +147,39 @@ func (m *model) header(width int) string {
 	return lipgloss.NewStyle().MaxWidth(width).Render(h)
 }
 
-// toolbar lists the page actions that have a key, as key hints.
+// toolbar lists the page actions of weight main, with their keys (spec
+// 6.1.5). Other keyed page actions are in the key bar.
 func toolbar(pv *pageView) string {
 	var parts []string
 	menus := map[string]int{} // menu name → index in parts
 	for _, a := range pv.res.PageActions() {
-		if a.Key == "" || (a.Key != "enter" && slices.Contains(reserved, a.Key)) {
+		if a.Weight != "main" {
 			continue
 		}
+		key := a.Key
+		if key != "enter" && slices.Contains(reserved, key) || halyard.IsVocabularyKind(a.Kind) {
+			key = ""
+		}
 		if name := menuOf(a); name != "" {
-			// One hint per menu: its name and its members' keys.
+			// One entry per menu: its name and its members' keys.
 			if i, ok := menus[name]; ok {
-				parts[i] += Styles.Dim.Render("/") + Styles.Key.Render(a.Key)
+				if key != "" {
+					parts[i] += Styles.Dim.Render("/") + Styles.Key.Render(key)
+				}
 				continue
 			}
 			menus[name] = len(parts)
-			parts = append(parts, name+" ▸ "+Styles.Key.Render(a.Key))
+			parts = append(parts, barLabel(name)+" ▸ "+Styles.Key.Render(key))
 			continue
 		}
-		label := Line(clip(a.Label, 40))
+		label := barLabel(a.Label)
 		if isDanger(a) {
 			label = Styles.Problem.Render(label)
 		}
-		parts = append(parts, Styles.Key.Render(a.Key)+" "+label)
+		if key != "" {
+			label = Styles.Key.Render(keyGlyph(key)) + " " + label
+		}
+		parts = append(parts, label)
 		if len(parts) == 6 {
 			break
 		}
@@ -236,76 +245,6 @@ func (m *model) filter(pv *pageView) tea.Cmd {
 		return nil
 	}
 	return m.editForm(pv, pv.queryForm, 0)
-}
-
-func (m *model) footer() string {
-	var state string
-	pv := m.top()
-	if pv != nil {
-		switch {
-		case pv.snap.Gone != nil:
-			state = Styles.Problem.Render(T("● gone"))
-		case pv.snap.Stream == session.Live:
-			state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render(T("● live"))
-		case pv.snap.Stream == session.Static:
-			state = Styles.Dim.Render(T("● static"))
-		case pv.snap.Stream == session.Reconnecting:
-			state = Styles.Warning.Render(T("● reconnecting"))
-		default:
-			state = Styles.Dim.Render(T("● connecting"))
-		}
-		if pv.snap.Pending > 0 {
-			state += Styles.Dim.Render(fmt.Sprintf(T(" · %d pending"), pv.snap.Pending))
-		}
-	}
-	status := m.status
-	if status != "" {
-		if m.isError {
-			status = Styles.Problem.Render(status)
-		}
-		status = " · " + status
-	}
-	focused := m.focusedPV()
-	var hints string
-	switch {
-	case m.textSel != nil:
-		hints = m.selectHint()
-	case focused != nil && len(focused.marked) > 0:
-		hints = fmt.Sprintf(T("%d selected · space mark · a bulk actions · esc clear"), len(focused.marked))
-	case m.focus == focusNav:
-		hints = T("enter open · tab page · ? help · q quit")
-	default:
-		// Enter says what it does on the selection (stops.go).
-		if focused != nil {
-			if l := focused.enterLabel(); l != "" {
-				hints = "enter " + l + " · "
-			}
-		}
-		hints += T("a actions")
-		if focused != nil && focused.canEdit() {
-			hints += T(" · e edit")
-		}
-		hints += T(" · p page")
-		if focused != nil && focused.hasBulk() {
-			hints += T(" · space select")
-		}
-		if focused != nil && focused.queryAction() != nil {
-			hints += T(" · / filter")
-		}
-		switch rg := m.focusedRegion(); {
-		case rg != nil && len(rg.paths) > 0:
-			hints += T(" · esc close")
-		case rg != nil:
-			hints += T(" · esc main")
-		default:
-			hints += T(" · esc back")
-		}
-		hints += T(" · tab pane · ? help · q quit")
-	}
-	if m.note != nil {
-		return lipgloss.NewStyle().MaxWidth(m.width).Render(m.note.in.View() + Styles.Dim.Render("  "+T("enter save · esc cancel")))
-	}
-	return lipgloss.NewStyle().MaxWidth(m.width).Render(state + status + Styles.Dim.Render("  "+hints))
 }
 
 // renderRegions draws regions rs one above the other in width by height

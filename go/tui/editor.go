@@ -216,19 +216,12 @@ func (f *form) editorView(width, height int) string {
 	if f.problem != "" {
 		below = append(below, Styles.Problem.Render("✗ "+f.problem))
 	}
-	hint := T("ctrl+s save · esc close")
-	if f.saving {
-		hint = T("Saving…")
-	} else if _, ok := editorCommand(os.Getenv); ok {
-		hint += T(" · ctrl+e editor")
-	}
 	fd.area.SetWidth(max(20, width-2))
-	fd.area.SetHeight(max(3, height-3-len(below)))
+	fd.area.SetHeight(max(3, height-2-len(below)))
 	sb.WriteString(fd.area.View())
 	for _, l := range below {
 		sb.WriteString("\n" + l)
 	}
-	sb.WriteString("\n" + Styles.Dim.Render(hint))
 	return sb.String()
 }
 

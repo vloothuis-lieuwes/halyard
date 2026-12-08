@@ -291,7 +291,7 @@ func (h *harness) until(want string) string {
 	deadline := time.After(60 * time.Second)
 	for {
 		screen := h.m.render()
-		if strings.Contains(screen, want) {
+		if strings.Contains(screen, want) || strings.Contains(plain(screen), want) {
 			return screen
 		}
 		select {
@@ -370,7 +370,7 @@ func TestAppSubmitAndFocus(t *testing.T) {
 	})
 	h.until("Alpha")
 	h.key("m") // the action's own key opens the drop twin
-	h.until("Move to")
+	h.until("enter choose")
 	h.key("j")
 	h.key("enter")
 	h.until("done.")
