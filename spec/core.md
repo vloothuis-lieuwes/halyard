@@ -1971,8 +1971,40 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
   `overlay` region in display order that holds a page, when nothing else
   uses the key first: an open dialog or menu, an input that drops a draft
   (6.5.4), or a page's own use such as clearing a bulk choice (6.8). It
-  asks first as 10.2.5 says. Focus then moves to the page that remains in
-  the region, else to the current screen.
+  asks first as 10.2.5 says. Focus then moves as "Focus after a close"
+  below says.
+- **Outside click.** On a client with a pointer that draws an `overlay`
+  region over the screen, a click on the screen it covers closes the top
+  page of the last `overlay` region in display order that holds a page, as
+  Escape does. Such a click is a press and a release of the primary button,
+  without a modifier key, both on the covered screen and outside every
+  region. A press that starts in a region and ends outside it is not one,
+  nor is a drag or a scroll. While a dialog, a menu or a command palette is
+  open, a click is not an outside click; a click outside an open menu
+  closes only that menu. The outside click only closes: the control under
+  it gets no press, focus or activation, also when the user keeps a draft
+  (10.2.5). So a click behind the overlay never runs an action. A click on
+  another part of the window, such as a sidebar or the shell `nav`, acts as
+  usual. Where the client draws the region as a sheet, the platform's
+  rules for sheets apply instead.
+- **Toggle.** Each page of an `overlay` region's stack keeps its opener: the
+  `open` action that pushed it, by the action's `id`, the block it acts on
+  and the page it is on, or the shell `nav` entry. When the user activates
+  that opener again, with any control or key, while the page it pushed is
+  still in the region stack, the client closes that page and the pages
+  above it instead of opening the page again. It asks first as 10.2.5 says.
+  An update in place keeps the opener of the page. A query form (6.5.1) is
+  no opener: sending it again shows its new results. For an `overlay` region
+  this replaces the rule below that a `nav` entry fetches the page again.
+  The second click of a double click is not a new activation.
+- **Focus after a close.** When the user closes a page of an `overlay`
+  region with Escape, a close control, an outside click or a toggle, focus
+  moves to the control the user activated to open that page, or, when they
+  used a key, to the element that had focus then. When that element is no
+  longer on screen, focus moves to the block the opener acts on. When that
+  is gone too, focus moves to the page that remains in the region, else to
+  the current screen. A client with a cursor instead of focus, such as a
+  terminal, moves its cursor the same way.
 - An outcome cannot name a region. Only the user's activation of an `open`
   action or a shell `nav` entry (below), with its own control or its
   `key`, fills a region.
@@ -1992,7 +2024,9 @@ sidebar, a tab bar, its `key`), follows these rules:
 - When the current screen has a region with that id, and the current entry
   of the screen stack is not a task, the client replaces that region's
   stack with `{path}`, as an `open` action from the screen does. When the
-  region already shows `path`, the client fetches it again. The screen
+  region already shows `path`, the client fetches it again. In an
+  `overlay` region where this entry opened that page, the toggle rule
+  above closes it instead. The screen
   stack does not change.
 - Otherwise the client ignores `region` and resets the screen stack to
   `{path}`, as for any `nav` entry. This includes a client that draws no

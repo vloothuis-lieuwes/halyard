@@ -233,7 +233,8 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 			// A query on its own page replaces the screen in place (spec 6.5.1).
 			m.open(to, true)
 		default:
-			return m.goTo(pv, to, raw.Region)
+			// A query form has no opener: sending it again shows new results (spec 10.2.3).
+			return m.goTo(pv, to, raw.Region, nil)
 		}
 		return nil
 	}

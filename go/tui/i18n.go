@@ -186,6 +186,7 @@ var nl = map[string]string{
 	"Discard unsaved edits?":                                                 "Niet-opgeslagen wijzigingen weggooien?",
 	"Keep editing":                                                           "Verder bewerken",
 	"Discard and open":                                                       "Weggooien en openen",
+	"Discard and close":                                                      "Weggooien en sluiten",
 	"Discard and go back":                                                    "Weggooien en teruggaan",
 	"saving…":                                                                "opslaan…",
 	"saved":                                                                  "opgeslagen",

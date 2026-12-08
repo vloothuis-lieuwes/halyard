@@ -92,6 +92,34 @@ interface RegionView {
   opened?: boolean;
 }
 
+/**
+ * What pushed a page of an overlay region (spec 10.2.3, toggle): an `open`
+ * action on a page, or a shell `nav` entry, and where focus was then.
+ */
+interface Opener {
+  /**
+   * Where the page the action is on is: the key of its screen, or a region
+   * id and the page's index in that region's stack as `id#index`. "" for a
+   * shell `nav` entry. An update in place keeps it.
+   */
+  place: string;
+  /** The action's id, or the `nav` entry's path. */
+  id: string;
+  /** The block the action acts on, or "". */
+  subject: string;
+  /** The control the user activated, or for a key the element that had focus, when the user opened the page. */
+  el: HTMLElement | null;
+}
+
+/** The events the app watches, in the capture phase, for outside clicks and openers. */
+const POINTER_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "pointercancel", "click", "keydown"] as const;
+
+/** How far a press may move and still be a click, in CSS pixels. */
+const DRAG_PX = 5;
+
+/** Elements that can take focus, to find the control of a block. */
+const FOCUSABLE = "button,a[href],input,select,textarea,summary,[tabindex]";
+
 /** A region the sidebar, overlay or trailing area draws: its id, the depth of its region stack and the paths it shows. */
 interface PaneRegion {
   id: string;
@@ -247,7 +275,8 @@ export class HalyardAppElement extends LitElement {
     openCreate: (from, id, path) => this.openCreate(from, id, path),
     isCurrent: (key) => this.nav?.isCurrent(key) ?? false,
     stackFor: (key) => this.nav?.stackFor(key) ?? [],
-    openRegion: (a, to, from) => this.nav?.isCurrent(from) === true && this.openRegion(a, to, null),
+    openRegion: (a, to, from, subject) =>
+      this.nav?.isCurrent(from) === true && this.openRegion(a, to, null, undefined, subject === null ? undefined : this.opener(from, a.id, subject)),
     // A task is drawn in a modal dialog, which would cover the exit control.
     presenting: (key) => (this.screens.get(key)?.entry.intent === "task" ? null : this.presenting === key),
     present: (key) => this.present(key),
@@ -259,6 +288,15 @@ export class HalyardAppElement extends LitElement {
     e.returnValue = "";
   };
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
+  /** The openers of the pages of each overlay region's stack, by region id and stack index (spec 10.2.3). */
+  private readonly openers = new Map<string, (Opener | null)[]>();
+  /** The control and click count of the click or key being handled, to record an opener. */
+  private activation: { el: HTMLElement | null; detail: number } | null = null;
+  /** A press of the primary button on the screen an overlay covers (spec 10.2.3, outside click), and whether it was released there. */
+  private outside: { pointer: number; x: number; y: number; up: boolean } | null = null;
+  /** Until when a click is the end of an outside click, and goes nowhere. */
+  private swallowClick = 0;
+  private readonly onPointer = (e: Event): void => this.pointer(e as PointerEvent | MouseEvent);
   private readonly closeMenus = (e: Event): void => {
     const keep = e.type === "click" ? (e.target as Element | null)?.closest?.("details.hy-menu") : null;
     if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
@@ -280,6 +318,7 @@ export class HalyardAppElement extends LitElement {
     document.addEventListener("click", this.closeMenus);
     document.addEventListener("keydown", this.closeMenus);
     document.addEventListener("keydown", this.onKey);
+    for (const t of POINTER_EVENTS) document.addEventListener(t, this.onPointer, true);
     document.addEventListener("visibilitychange", this.onVisibility);
     window.addEventListener("beforeunload", this.onBeforeUnload);
     quotes.connect();
@@ -296,6 +335,7 @@ export class HalyardAppElement extends LitElement {
     document.removeEventListener("click", this.closeMenus);
     document.removeEventListener("keydown", this.closeMenus);
     document.removeEventListener("keydown", this.onKey);
+    for (const t of POINTER_EVENTS) document.removeEventListener(t, this.onPointer, true);
     document.removeEventListener("visibilitychange", this.onVisibility);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.stop();
@@ -713,15 +753,32 @@ export class HalyardAppElement extends LitElement {
     return true;
   }
 
+  /** The opener of a page the user opens now with action id (or a `nav` entry's path) on the page at place, about block subject. */
+  private opener(place: string, id: string, subject: string): Opener {
+    const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body && this.contains(document.activeElement) ? document.activeElement : null;
+    return { place, id, subject, el: this.activation?.el ?? active };
+  }
+
   /**
    * Opens to in a region of the current screen (spec 10.2.3), from region
    * from (null for the screen) at depth in its stack. Returns false when
-   * there is no such region.
+   * there is no such region. In an overlay region, an opener that pushed a
+   * page still in its stack closes that page instead (toggle).
    */
-  private openRegion(a: Action, to: string, from: string | null, depth?: number): boolean {
+  private openRegion(a: Action, to: string, from: string | null, depth?: number, opener?: Opener): boolean {
     const t = this.tracker;
     if (!t || !a.region || !t.get(a.region)) return false;
     const st = t.get(a.region)!;
+    const overlay = this.renderers.regionOptions(st.region.type)?.placement === "overlay";
+    if (overlay && opener) {
+      const ops = this.openers.get(a.region) ?? [];
+      const at = ops.findIndex((o, i) => i < st.stack.length && !!o && o.place === opener.place && o.id === opener.id && o.subject === opener.subject);
+      if (at >= 0) {
+        // The second click of a double click is not a new activation.
+        if ((this.activation?.detail ?? 0) < 2) this.closeByUser(a.region, at);
+        return true;
+      }
+    }
     // From the region, the pages above the page it comes from go. An update in place drops nothing: typing carries over (spec 10.1).
     let drop: number | null = -1;
     if (from === a.region) {
@@ -731,6 +788,13 @@ export class HalyardAppElement extends LitElement {
     }
     if (validPath(to) && st.shown !== to && drop !== null && !this.mayDropRegion(a.region, drop)) return true;
     t.open({ ...a, to }, from, depth);
+    // An update in place keeps the opener of the page.
+    if (overlay && drop !== null) {
+      const top = t.get(a.region)!.stack.length - 1;
+      const ops = (this.openers.get(a.region) ?? []).slice(0, Math.max(top, 0));
+      if (top >= 0) ops[top] = opener ?? null;
+      this.openers.set(a.region, ops);
+    }
     this.syncRegions();
     return true;
   }
@@ -791,7 +855,7 @@ export class HalyardAppElement extends LitElement {
       // An outcome moves the user only while its page is still shown in the region.
       isCurrent: shown,
       stackFor: () => [],
-      openRegion: (a, to) => shown() && this.openRegion(a, to, id, this.tracker!.depthOf(id, session)!),
+      openRegion: (a, to, _from, subject) => shown() && this.openRegion(a, to, id, this.tracker!.depthOf(id, session)!, subject === null ? undefined : this.opener(`${id}#${String(this.tracker!.depthOf(id, session))}`, a.id, subject)),
       inPlace: (to) => shown() && this.regionInPlace(id, session, to),
     });
   }
@@ -804,13 +868,15 @@ export class HalyardAppElement extends LitElement {
     const t = this.tracker;
     const st = item.region ? t?.get(item.region) : undefined;
     if (t && st && this.nav?.current?.intent !== "task" && validPath(item.path)) {
-      // Choosing the page the region already shows fetches it again.
-      if (st.stack.length === 1 && st.shown === item.path) {
+      const overlay = this.renderers.regionOptions(st.region.type)?.placement === "overlay";
+      // Choosing the page the region already shows fetches it again; in an overlay it closes it (toggle).
+      if (!overlay && st.stack.length === 1 && st.shown === item.path) {
         const v = this.regionViews.get(regionKey(item.region!));
         if (v && !v.ctx.session.gone) void v.ctx.session.load().catch(() => {});
         return;
       }
-      if (this.openRegion({ id: "", kind: "open", label: item.label, scope: { level: "page" }, to: item.path, region: item.region }, item.path, null)) return;
+      const a: Action = { id: "", kind: "open", label: item.label, scope: { level: "page" }, to: item.path, region: item.region };
+      if (this.openRegion(a, item.path, null, undefined, this.opener("", item.path, ""))) return;
     }
     this.resetTo(item.path);
   }
@@ -1097,7 +1163,7 @@ export class HalyardAppElement extends LitElement {
     return html`${depth >= 0
         ? html`<header class="hy-region-header">
             <span class="hy-region-title">${t(title)}</span>
-            <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeRegionAt(r.id, depth)}>✕</button>
+            <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeByUser(r.id, depth)}>✕</button>
           </header>`
         : nothing}
       ${keyed(
@@ -1299,9 +1365,8 @@ export class HalyardAppElement extends LitElement {
   /**
    * Closes the top page of the last overlay region that holds a page, when
    * nothing else takes Escape first: a dialog, the palette or a bulk choice
-   * where the key was pressed (spec 10.2.3). Focus moves to the page that
-   * remains in the region, else to the current screen. Returns whether it
-   * used the key.
+   * where the key was pressed (spec 10.2.3). Focus moves as after any
+   * close by the user. Returns whether it used the key.
    */
   private escapeOverlay(target: HTMLElement | null): boolean {
     if (this.palette || this.shortcuts || this.querySelector("dialog[open]")) return false;
@@ -1310,19 +1375,128 @@ export class HalyardAppElement extends LitElement {
     if (own?.chosen.length || own?.targets || own?.confirming || own?.markChoice) return false;
     const last = this.placed("overlay").at(-1);
     if (!last) return false;
-    const id = last.r.id;
-    const before = this.tracker?.get(id)?.stack.length ?? 0;
-    this.closeRegionTop(id);
-    if ((this.tracker?.get(id)?.stack.length ?? 0) === before) return true;
+    this.closeByUser(last.r.id);
+    return true;
+  }
+
+  /**
+   * Watches presses and clicks in the capture phase (spec 10.2.3): an
+   * outside click closes the top page of the last overlay region that holds
+   * a page, and nothing under it gets the press, focus or click. Otherwise
+   * it notes the control of a click or key, for the opener of a page.
+   */
+  private pointer(e: PointerEvent | MouseEvent | KeyboardEvent): void {
+    if (e.type === "keydown" || (e.type === "click" && Date.now() >= this.swallowClick && !this.outside?.up)) {
+      const target = e.target instanceof Element ? e.target : null;
+      const control = e.type === "click" ? target?.closest<HTMLElement>(FOCUSABLE) ?? null : null;
+      this.activation = { el: control, detail: e instanceof MouseEvent ? e.detail : 0 };
+      const at = this.activation;
+      setTimeout(() => {
+        if (this.activation === at) this.activation = null;
+      });
+      return;
+    }
+    const m = e as MouseEvent;
+    switch (e.type) {
+      case "pointerdown":
+        this.outside = this.outsidePress(m) ? { pointer: (e as PointerEvent).pointerId ?? 0, x: m.clientX, y: m.clientY, up: false } : null;
+        break;
+      case "pointercancel":
+        this.outside = null;
+        return;
+      case "pointerup":
+        if (!this.outside || this.outside.pointer !== ((e as PointerEvent).pointerId ?? 0)) return;
+        // A drag is not a click: it moved more than a few pixels.
+        if (!this.outsidePress(m) || Math.hypot(m.clientX - this.outside.x, m.clientY - this.outside.y) > DRAG_PX) {
+          this.outside = null;
+          return;
+        }
+        this.outside.up = true;
+        this.swallowClick = Date.now() + 500;
+        // It closes after the click went nowhere, so a question about a draft comes after the event.
+        setTimeout(() => this.closeOutside());
+        break;
+      case "click":
+        this.outside = null;
+        this.swallowClick = 0;
+        break;
+    }
+    if (!this.outside && e.type !== "click") return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  /**
+   * Whether press e counts toward an outside click (spec 10.2.3): the
+   * primary button without a modifier key, on the screen an overlay region
+   * that holds a page covers, outside every region and scroll bar, with no
+   * dialog or palette open and nothing presented.
+   */
+  private outsidePress(e: MouseEvent): boolean {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false;
+    if (this.presenting || this.palette || this.shortcuts || this.querySelector("dialog[open]")) return false;
+    const target = e.target instanceof Element ? e.target : null;
+    const main = this.querySelector(":scope > .hy-app > .hy-main-area");
+    if (!target || !main?.contains(target) || target.closest("details.hy-menu[open]")) return false;
+    if (e.offsetX > target.clientWidth && target.clientWidth > 0) return false;
+    if (e.offsetY > target.clientHeight && target.clientHeight > 0) return false;
+    return this.placed("overlay").length > 0;
+  }
+
+  /** Ends an outside click: an open menu closes first; else the top page of the last overlay region that holds a page closes. */
+  private closeOutside(): void {
+    this.outside = null;
+    const menus = this.querySelectorAll("details.hy-menu[open]");
+    if (menus.length) {
+      for (const d of menus) d.removeAttribute("open");
+      return;
+    }
+    const last = this.placed("overlay").at(-1);
+    if (last) this.closeByUser(last.r.id);
+  }
+
+  /**
+   * Closes the page at depth of region id's stack (default the top) and the
+   * pages above it, as the user asked, after asking about unsaved edits.
+   * Focus then moves to the element that had focus when its opener was
+   * activated, else to the opener's block, else to the page that remains in
+   * the region, else to the current screen (spec 10.2.3).
+   */
+  private closeByUser(id: string, depth?: number): void {
+    const n = this.tracker?.get(id)?.stack.length ?? 0;
+    const d = depth ?? n - 1;
+    if (d < 0 || d >= n) return;
+    const op = this.openers.get(id)?.[d] ?? null;
+    this.closeRegionAt(id, d);
+    if ((this.tracker?.get(id)?.stack.length ?? 0) > d) return;
     void this.updateComplete.then(() => {
-      const rest = this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(regionKey(id))}"]`);
-      const main = this.nav?.current && this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(this.nav.current.key)}"]`);
-      const to = rest ?? main;
+      const root = op ? this.placeKey(op.place) : null;
+      const usable = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.isConnected && !el.closest("[inert],[hidden],.hy-leaving");
+      let to: HTMLElement | null = null;
+      if (usable(op?.el)) to = op.el;
+      else if (op?.subject) {
+        const sel = root ? `[data-hy-screen="${CSS.escape(root)}"] [data-hy-id="${CSS.escape(op.subject)}"]` : "";
+        const block = sel ? this.querySelector<HTMLElement>(sel) : null;
+        if (usable(block)) to = block.matches(FOCUSABLE) ? block : (block.querySelector<HTMLElement>(FOCUSABLE) ?? block);
+      }
+      to ??= this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(regionKey(id))}"]`);
+      to ??= this.nav?.current ? this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(this.nav.current.key)}"]`) : null;
       if (!to) return;
-      if (!to.hasAttribute("tabindex")) to.setAttribute("tabindex", "-1");
+      if (!to.matches(FOCUSABLE)) to.setAttribute("tabindex", "-1");
       to.focus({ preventScroll: true });
     });
-    return true;
+  }
+
+  /** The `data-hy-screen` key of the view that shows the page at place of an {@link Opener} now, or null. */
+  private placeKey(place: string): string | null {
+    const hash = place.lastIndexOf("#");
+    if (hash < 0) return place && this.screens.has(place) ? place : null;
+    const st = this.tracker?.get(place.slice(0, hash));
+    const depth = Number(place.slice(hash + 1));
+    if (!st) return null;
+    if (st.stack.length - 1 === depth) return regionKey(st.region.id);
+    if (st.older?.depth === depth) return regionKey(st.region.id, true);
+    return null;
   }
 
   private key(e: KeyboardEvent): void {

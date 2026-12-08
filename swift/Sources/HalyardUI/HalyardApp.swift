@@ -150,6 +150,7 @@ private struct HalyardRoot: View {
         navigator.rule = { renderers.regionStyle($0)?.rule }
         navigator.pages = { renderers.regionStyle($0)?.pages ?? 1 }
         navigator.transient = { renderers.regionStyle($0)?.transient ?? false }
+        navigator.overlay = { renderers.regionStyle($0)?.placement == .overlay }
         early?.attach(navigator)
         _navigator = State(initialValue: navigator)
         _stacks = State(initialValue: PhoneStacks { rooted in
@@ -158,6 +159,7 @@ private struct HalyardRoot: View {
             n.rule = { renderers.regionStyle($0)?.rule }
             n.pages = { renderers.regionStyle($0)?.pages ?? 1 }
             n.transient = { renderers.regionStyle($0)?.transient ?? false }
+            n.overlay = { renderers.regionStyle($0)?.placement == .overlay }
             early?.attach(n)
             return n
         })
@@ -378,26 +380,29 @@ private struct HalyardRoot: View {
     /// The overlay regions of the top screen, beside the sidebar over the
     /// screen, which does not move (spec 10.2). A page is as wide as a
     /// sidebar; the second of 2 pages shows an item, so it takes the free
-    /// width up to about a page. Escape closes the top page of the last one
-    /// (spec 10.2.3).
+    /// width up to about a page. Escape, or a click on the screen it
+    /// covers, closes the top page of the last one (spec 10.2.3).
     @ViewBuilder
     private func overlay(_ host: Host) -> some View {
         let list = placed(.overlay)
         if !list.isEmpty {
             let pages = list.map { navigator.regionPages($0).count }.max() ?? 1
-            regionColumn(host, list, olderWidth: 320)
-                .frame(maxWidth: pages > 1 ? 320 + 720 : 320)
-                .frame(maxHeight: .infinity)
-                .background(.background)
-                .overlay(alignment: .trailing) { Divider() }
-                .shadow(color: .black.opacity(0.12), radius: 12, x: 4)
-                .background {
-                    Button(s(.close)) { navigator.closeOverlay { renderers.regionStyle($0)?.placement == .overlay } }
-                        .keyboardShortcut(.cancelAction)
-                        .frame(width: 0, height: 0)
-                        .opacity(0)
-                        .accessibilityHidden(true)
-                }
+            ZStack(alignment: .leading) {
+                if navigator.overlayHoldsPage, navigator.pending == nil { OutsideClick { navigator.closeOverlay() } }
+                regionColumn(host, list, olderWidth: 320)
+                    .frame(maxWidth: pages > 1 ? 320 + 720 : 320)
+                    .frame(maxHeight: .infinity)
+                    .background(.background)
+                    .overlay(alignment: .trailing) { Divider() }
+                    .shadow(color: .black.opacity(0.12), radius: 12, x: 4)
+                    .background {
+                        Button(s(.close)) { navigator.closeOverlay() }
+                            .keyboardShortcut(.cancelAction)
+                            .frame(width: 0, height: 0)
+                            .opacity(0)
+                            .accessibilityHidden(true)
+                    }
+            }
         }
     }
 
@@ -456,6 +461,26 @@ private struct HalyardRoot: View {
     }
 }
 
+/// Takes every click on the screen an overlay covers (spec 10.2.3): a click
+/// without a modifier key closes the top overlay page, and none reaches the
+/// control under it. A drag or a scroll closes nothing, and a press that
+/// starts in the overlay panel never reaches this layer.
+private struct OutsideClick: View {
+    let close: () -> Void
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture {
+                #if os(macOS)
+                guard NSEvent.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty else { return }
+                #endif
+                close()
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// Command-Shift and a navigation key opens that shell entry (spec 10.4).
 /// The buttons draw nothing; macOS and iPadOS list their shortcuts.
 struct NavKeyShortcuts: View {
@@ -486,6 +511,8 @@ struct ShellNav: View {
     var prefetcher: Prefetcher?
     /// Opens an entry; nil replaces the stack, as a `nav` entry does (spec 10.1).
     var open: ((String) -> Void)?
+    /// VoiceOver focus, which comes back to an entry after the overlay page it opened closed (spec 10.2.3).
+    @AccessibilityFocusState private var spoken: String?
 
     /// The path of item when it may be prefetched and is not the one shown.
     private func early(_ item: NavItem) -> String? {
@@ -507,6 +534,7 @@ struct ShellNav: View {
                         .buttonStyle(.plain)
                         // An entry that opens in a region is never the current screen (spec 10.2.3).
                         .listRowBackground(item.region == nil && base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
+                        .accessibilityFocused($spoken, equals: item.path)
                     }
                 } header: {
                     if !group.name.isEmpty { Text(verbatim: group.name) }
@@ -514,6 +542,9 @@ struct ShellNav: View {
             }
         }
         .navigationTitle(Text(verbatim: shell?.title ?? ""))
+        .onChange(of: navigator.focusReturn) { _, now in
+            if case .nav(let path)? = now?.opener { spoken = path }
+        }
     }
 
     private var groups: [(name: String, items: [NavItem])] {
