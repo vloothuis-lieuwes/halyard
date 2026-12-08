@@ -122,8 +122,17 @@ app.server = "/halyard";
   another type, or an overlay entry with a `path`, is ignored and logged.
   Leading regions show in the sidebar instead of the shell's `nav`;
   trailing regions show after the main screen; overlay regions show over
-  the main screen beside the sidebar while they hold a page, and Escape
-  closes their top page. A `RegionTracker` keeps each region's stack and
+  the main screen beside the sidebar while they hold a page. Escape, or a
+  primary click on `.hy-main-area` outside every region, closes the top
+  page of the last one. The click is caught in the capture phase from
+  `pointerdown` to `click`, so the control under it gets no press, focus
+  or click; an open menu takes it first and closes. The app keeps the
+  opener of each overlay page (the screen or region page, action id and
+  block, or the `nav` entry) and the control used. Activating that opener
+  again closes the page and those above it; the second click of a double
+  click does not. After a close by the user, focus goes to that control,
+  else the block, else the region page left, else the screen. A
+  `RegionTracker` keeps each region's stack and
   one session and stream per shown page (the top one, and the one below
   it for a type that shows 2), and closes the stream of a page it no
   longer shows. A push moves the top session to the older place. A region

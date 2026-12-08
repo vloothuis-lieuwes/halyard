@@ -64,9 +64,10 @@ export interface ScreenHost {
    * Opens to, the filled `to` of an action of kind `open` with `region`, in
    * that region (spec 10.2.3). Returns false when the current screen has no
    * such region; the action then opens to as a screen. subject is the
-   * block the action acts on, or "".
+   * block the action acts on, or "", and null for a query form, which
+   * has no opener to toggle (spec 10.2.3).
    */
-  openRegion?(action: Action, to: string, from: string, subject: string): boolean;
+  openRegion?(action: Action, to: string, from: string, subject: string | null): boolean;
   /**
    * Updates the region page this context shows in place with to, the same
    * page with another query (spec 10.2.3). Returns false when to is not in
@@ -717,11 +718,11 @@ export class PageContext {
   }
 
   /** Follows an action of kind `open` or `dismiss`, with its `to`, intent and until (spec 6.1, 10.1). */
-  private go(action: Action, to: string | undefined, subject: string, target: string | undefined, intent = action.intent): void {
+  private go(action: Action, to: string | undefined, subject: string, target: string | undefined, intent = action.intent, query = false): void {
     const dismiss = action.kind === "dismiss";
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
-    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key, subject)) return;
+    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key, query ? null : subject)) return;
     if (!dismiss && !action.region && to && this.host.inPlace?.(to)) return;
     const n: Nav = {};
     if (to) n.to = to;
@@ -744,7 +745,7 @@ export class PageContext {
     if (!r) return;
     const q = r.query(action, form, "", values);
     // A query form on its own page replaces the screen in place (spec 6.5.1).
-    if (q.ok) this.go(action, q.path, form, undefined, queryIntent(action, this.session.page?.path ?? "", q.path));
+    if (q.ok) this.go(action, q.path, form, undefined, queryIntent(action, this.session.page?.path ?? "", q.path), true);
     else this.fail(q.reason === "required" ? msg("fillRequired") : q.reason === "too_long" ? msg("tooLong") : msg("notAvailableAction"));
   }
 

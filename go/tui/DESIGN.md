@@ -309,6 +309,20 @@ on the view's cursor. A change of the passage closes the view.
   was the region's `path`, the region stays empty until the regions
   change. Before navigation or opening in a region drops a form with
   unsaved edits, the app asks.
+- Overlay toggle and focus (core 10.2.3): each page of an overlay's stack
+  keeps its opener, aligned with the stack of paths: the `open` action
+  (id, the block or form it acts on, the pane and page it is on) or the
+  shell nav entry, with the pane and row that had the cursor. Running the
+  same opener again, by its key, enter on the same row or `g` and the
+  entry's key, closes that page and the pages above it, after asking
+  about unsaved edits, instead of opening it again or fetching it anew.
+  An update in place keeps the opener. The find box offers no nav
+  entries, so it cannot toggle. After `esc`, a dismiss or a toggle closes
+  an overlay page, the focus moves to the opener's pane and the cursor to
+  its row, while that page and row are still shown (the cursor waits for
+  a page that still loads); else the focus moves to the page left in the
+  overlay, else to the main screen. The terminal reads no mouse input, so
+  the outside click rule does not apply.
 - Bulk actions (core 6.8, `many@1`): when the page has bulk actions, space
   marks blocks, `a` offers the bulk actions that apply to every marked
   block, and the submit sends `subjects`. No optimistic change.

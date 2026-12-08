@@ -1993,13 +1993,14 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
   that opener again, with any control or key, while the page it pushed is
   still in the region stack, the client closes that page and the pages
   above it instead of opening the page again. It asks first as 10.2.5 says.
-  An update in place keeps the opener of the page. For an `overlay` region
+  An update in place keeps the opener of the page. A query form (6.5.1) is
+  no opener: sending it again shows its new results. For an `overlay` region
   this replaces the rule below that a `nav` entry fetches the page again.
   The second click of a double click is not a new activation.
 - **Focus after a close.** When the user closes a page of an `overlay`
   region with Escape, a close control, an outside click or a toggle, focus
-  moves to the element that had focus when the user activated the page's
-  opener, or else to the control they activated. When that element is no
+  moves to the control the user activated to open that page, or, when they
+  used a key, to the element that had focus then. When that element is no
   longer on screen, focus moves to the block the opener acts on. When that
   is gone too, focus moves to the page that remains in the region, else to
   the current screen. A client with a cursor instead of focus, such as a

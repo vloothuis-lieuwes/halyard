@@ -6,6 +6,8 @@ import SwiftUI
 struct BlockRow: View {
     let block: Block
     @Environment(PageContext.self) private var context
+    /// VoiceOver focus, which comes back to the row after an overlay page its action opened closed.
+    @AccessibilityFocusState private var spoken: Bool
 
     var body: some View {
         let actions = context.blockActions(block.id)
@@ -25,6 +27,9 @@ struct BlockRow: View {
         .contextMenu { ActionButtons(actions: actions, subject: block.id, marks: marks) }
         .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
         .selectionDisabled(!context.canSelect(block.id))
+        .accessibilityFocused($spoken)
+        // A row drawn only after the list scrolled to it takes focus as it appears.
+        .onChange(of: context.returning, initial: true) { _, now in if now?.block == block.id { spoken = true } }
         .id(block.id)
     }
 

@@ -25,11 +25,182 @@ type region struct {
 	transient bool
 	// paths is the region stack, oldest first, without entry.Path.
 	paths []string
+	// openers holds what opened each page of paths, or nil (spec 10.2.3,
+	// Toggle). It has the length of paths.
+	openers []*opener
 	// pv shows the top of paths, or entry.Path when paths is empty.
 	pv *pageView
 	// baseFailed is set when entry.Path answered gone: the region stays
 	// empty until the regions of the screen change (spec 10.2.6).
 	baseFailed bool
+}
+
+// opener is what the user activated to open a page in a region: an open
+// action on a page, or a shell nav entry (spec 10.2.3, Toggle).
+type opener struct {
+	// action and subject are the open action's id and the block or form it
+	// acts on. nav is the path of a nav entry. One of action and nav is
+	// set.
+	action, subject, nav string
+	// pane had the focus: "" for the main screen, a region id, or
+	// focusNav. page is the path of the page in pane, and row the id of
+	// its selected row, or the nav entry's path in the nav.
+	pane, page, row string
+}
+
+// same reports whether o and p are the same opener. An action is the same
+// on the same page with another query.
+func (o *opener) same(p *opener) bool {
+	if o.nav != "" || p.nav != "" {
+		return o.nav == p.nav
+	}
+	return o.action == p.action && o.subject == p.subject && o.pane == p.pane && halyard.SamePage(o.page, p.page)
+}
+
+// actionOpener is the opener of action id on subject, run from page view
+// pv.
+func actionOpener(pv *pageView, id, subject string) *opener {
+	row := pv.selectedID()
+	if row == "" {
+		row = subject
+	}
+	return &opener{action: id, subject: subject, pane: pv.region, page: pv.sess.Path(), row: row}
+}
+
+// navOpener is the opener of nav entry path, activated with the focus
+// where it is now.
+func (m *model) navOpener(path string) *opener {
+	op := &opener{nav: path, pane: m.focus}
+	switch {
+	case m.focus == focusNav:
+		op.row = path
+	default:
+		if pv := m.focusedPV(); pv != nil {
+			op.page, op.row = pv.sess.Path(), pv.selectedID()
+		}
+	}
+	return op
+}
+
+// alignOpeners returns the openers for region stack next, which was old
+// with openers ops. A page at the same place that is the same page keeps
+// its opener, also after an update in place (spec 10.2.3).
+func alignOpeners(old []string, ops []*opener, next []string) []*opener {
+	out := make([]*opener, len(next))
+	for i := range next {
+		if i < len(old) && i < len(ops) && halyard.SamePage(old[i], next[i]) {
+			out[i] = ops[i]
+		}
+	}
+	return out
+}
+
+// setOpener records op as the opener of the top page of region id.
+func (m *model) setOpener(id string, op *opener) {
+	if rg := m.regionByID(id); rg != nil && op != nil && len(rg.openers) > 0 {
+		rg.openers[len(rg.openers)-1] = op
+	}
+}
+
+// toggle closes the page of overlay region id that op opened, and the
+// pages above it, when that page is still in the region stack (spec
+// 10.2.3, Toggle). It reports whether it did.
+func (m *model) toggle(id string, op *opener) (tea.Cmd, bool) {
+	rg := m.regionByID(id)
+	if rg == nil || rg.place != Overlay || op == nil {
+		return nil, false
+	}
+	i := slices.IndexFunc(rg.openers, func(o *opener) bool { return o != nil && o.same(op) })
+	if i < 0 {
+		return nil, false
+	}
+	return m.closeFrom(rg, i), true
+}
+
+// closeFrom closes page i of the region stack of rg and the pages above
+// it, after asking about unsaved edits.
+func (m *model) closeFrom(rg *region, i int) tea.Cmd {
+	return m.askLeave([]*pageView{rg.pv}, T("Discard and close"), func(m *model) {
+		if i >= len(rg.paths) || m.regionByID(rg.entry.ID) != rg {
+			return
+		}
+		op := rg.openers[i]
+		rg.paths, rg.openers = rg.paths[:i], rg.openers[:i]
+		m.show(rg)
+		if rg.place == Overlay {
+			m.returnFocus(rg, op)
+		}
+	})
+}
+
+// returnFocus moves the focus after the user closed a page of overlay
+// region rg that op opened (spec 10.2.3, Focus after a close): to the row
+// that had it when op was activated, else to the block op acts on, else to
+// the page left in rg, else to the main screen.
+func (m *model) returnFocus(rg *region, op *opener) {
+	if op != nil && m.focusOpener(op) {
+		return
+	}
+	if rg.pv != nil {
+		m.focus = rg.entry.ID
+		return
+	}
+	m.focus = ""
+	m.fixFocus()
+}
+
+// focusOpener moves the focus and the cursor to where op was activated,
+// when that page is still shown. It reports whether it did.
+func (m *model) focusOpener(op *opener) bool {
+	if op.pane == focusNav {
+		if !m.hasNav() {
+			return false
+		}
+		if j := slices.IndexFunc(m.shell.Nav, func(n halyard.NavItem) bool { return n.Path == op.row }); j >= 0 {
+			m.navSel = j
+		}
+		m.focus = focusNav
+		return true
+	}
+	var pv *pageView
+	if op.pane == "" {
+		pv = m.top()
+	} else if rg := m.regionByID(op.pane); rg != nil {
+		pv = rg.pv
+	}
+	if pv == nil || !halyard.SamePage(pv.sess.Path(), op.page) {
+		return false
+	}
+	if pv.page == nil {
+		// The page loads: select the row once it is there.
+		pv.pendingSel = op.row
+		m.focus = op.pane
+		return true
+	}
+	for _, id := range []string{op.row, op.subject} {
+		if id != "" && m.selectID(pv, id) {
+			m.focus = op.pane
+			return true
+		}
+	}
+	return false
+}
+
+// selectID moves the cursor of pv to the row of block or markup id. It
+// reports whether the row is there.
+func (m *model) selectID(pv *pageView, id string) bool {
+	if pv.lens != nil {
+		var ok bool
+		m.guard(pv, func() { ok = pv.lens.Select(id) })
+		return ok
+	}
+	for i, r := range pv.rows {
+		if pv.stop(i) && r.id() == id {
+			pv.sel = i
+			return true
+		}
+	}
+	return false
 }
 
 // show closes the page view of rg and starts one for the page it shows now.
@@ -65,21 +236,27 @@ func (m *model) show(rg *region) {
 	m.fixFocus()
 }
 
-// closeTop closes the top page of the region stack of rg.
+// closeTop closes the top page of the region stack of rg. On an overlay
+// the focus then returns to the page's opener.
 func (m *model) closeTop(rg *region) {
-	if len(rg.paths) == 0 {
+	n := len(rg.paths)
+	if n == 0 {
 		return
 	}
-	rg.paths = rg.paths[:len(rg.paths)-1]
+	op := rg.openers[n-1]
+	rg.paths, rg.openers = rg.paths[:n-1], rg.openers[:n-1]
 	m.show(rg)
+	if rg.place == Overlay {
+		m.returnFocus(rg, op)
+	}
 }
 
 // failed removes the page rg shows after it answered gone (spec 10.2.6).
 func (m *model) failed(rg *region) {
-	if len(rg.paths) == 0 {
+	if n := len(rg.paths); n == 0 {
 		rg.baseFailed = true
 	} else {
-		rg.paths = rg.paths[:len(rg.paths)-1]
+		rg.paths, rg.openers = rg.paths[:n-1], rg.openers[:n-1]
 	}
 	m.show(rg)
 }
@@ -162,6 +339,7 @@ func (m *model) syncRegions() {
 		}
 		reg := m.r.regions[e.Type]
 		rg := &region{entry: e, place: reg.place, rule: reg.rule, transient: reg.transient, paths: kept[e.ID]}
+		rg.openers = make([]*opener, len(rg.paths))
 		next = append(next, rg)
 		m.regions = append(m.regions, rg) // so show sees it while focus is fixed
 		m.show(rg)
@@ -313,9 +491,11 @@ func (m *model) setScreens(sc []halyard.Screen) {
 func (m *model) setStacks(st halyard.RegionStacks, again string) {
 	for _, rg := range m.regions {
 		if !slices.Equal(rg.paths, st[rg.entry.ID]) || rg.entry.ID == again {
-			rg.paths = st[rg.entry.ID]
-			if len(rg.paths) > maxRegionStack {
-				rg.paths = rg.paths[len(rg.paths)-maxRegionStack:]
+			next := st[rg.entry.ID]
+			rg.openers = alignOpeners(rg.paths, rg.openers, next)
+			rg.paths = next
+			if n := len(rg.paths); n > maxRegionStack {
+				rg.paths, rg.openers = rg.paths[n-maxRegionStack:], rg.openers[n-maxRegionStack:]
 			}
 			m.show(rg)
 		}
@@ -325,12 +505,17 @@ func (m *model) setStacks(st halyard.RegionStacks, again string) {
 // openEntry opens shell entry n: in its region when the current screen has
 // it and no task is on top, else as a new stack, after asking about unsaved
 // edits (spec 10.2.3, nav entries). Choosing it again fetches the region
-// page anew.
+// page anew, except in an overlay, where it closes the page it opened.
 func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
 	task := m.top() != nil && m.top().intent == halyard.IntentTask
 	if st, ok := halyard.NavOpen(m.entries(), m.stacks(), n, task); ok {
+		op := m.navOpener(n.Path)
+		if cmd, ok := m.toggle(n.Region, op); ok {
+			return cmd
+		}
 		return m.askDirty(func(m *model) {
 			m.setStacks(st, n.Region)
+			m.setOpener(n.Region, op)
 			m.focus = ""
 		})
 	}
@@ -341,17 +526,25 @@ func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
 }
 
 // goTo opens path from page view pv. in is the region the action names,
-// or "". On the main page it pushes a screen; on a region page it follows
-// the region's rule (spec 10.2.5).
-func (m *model) goTo(pv *pageView, path, in string) tea.Cmd {
+// or "", and op what the user activated, or nil. On the main page it
+// pushes a screen; on a region page it follows the region's rule (spec
+// 10.2.5). Activating the opener of a page of an overlay again closes that
+// page (spec 10.2.3).
+func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 	if in != "" {
+		if cmd, ok := m.toggle(in, op); ok {
+			return cmd
+		}
 		if st, ok := halyard.RegionOpen(m.entries(), m.stacks(), pv.region, &halyard.Action{Kind: halyard.KindOpen, To: path, Region: in}); ok {
 			// An update in place drops nothing (spec 10.2.3).
 			if in == pv.region && halyard.SamePage(pv.sess.Path(), path) {
 				m.setStacks(st, "")
 				return nil
 			}
-			return m.askDirty(func(m *model) { m.setStacks(st, "") })
+			return m.askDirty(func(m *model) {
+				m.setStacks(st, "")
+				m.setOpener(in, op)
+			})
 		}
 	}
 	if rg := m.regionOf(pv); rg != nil {
@@ -509,7 +702,7 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 	return LensEnv{
 		Renderers: m.r,
 		Perform:   func(a *halyard.Action, subject string) tea.Cmd { return m.perform(pv, a, subject) },
-		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "") },
+		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "", nil) },
 		Reset: func(path string) tea.Cmd {
 			// A region page that resets the stack keeps the keyboard, so a
 			// switcher can be used again at once.
@@ -573,7 +766,7 @@ func (m *model) followAnchor() {
 	}
 	for _, rg := range m.regions {
 		if rg.transient && (len(rg.paths) > 0 || rg.baseFailed) {
-			rg.paths = nil
+			rg.paths, rg.openers = nil, nil
 			rg.baseFailed = false
 			m.show(rg)
 		}

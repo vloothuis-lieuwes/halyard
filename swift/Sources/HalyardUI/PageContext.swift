@@ -49,6 +49,12 @@ struct ActionConfirm: Identifiable {
     }
 }
 
+/// A block that gets focus back after an overlay page closed (spec 10.2.3).
+struct ReturnFocus: Equatable {
+    let block: ID
+    let token: Int
+}
+
 /// What a page needs from the screen that shows it.
 struct ScreenHooks {
     /// The stack to send with a submit, oldest first; nil for a region page (spec 10.2.5).
@@ -73,9 +79,13 @@ struct ScreenHooks {
     var dirty: (Bool) -> Void = { _ in }
     /// Names the zoom source of the navigation that follows (spec 4.5).
     var move: (MoveID) -> Void = { _ in }
-    /// Opens path in the region with id (spec 10.2.3). False when the screen
+    /// Opens path in the region with id (spec 10.2.3), by the action with
+    /// that id on that block, or nil for a query form. False when the screen
     /// has no such region; the page then opens path by intent.
-    var openRegion: (_ id: String, _ path: String) -> Bool = { _, _ in false }
+    var openRegion: (_ id: String, _ path: String, _ by: (action: ID, block: ID)?) -> Bool = { _, _, _ in false }
+    /// The opener whose control gets focus back after the user closed an
+    /// overlay page (spec 10.2.3).
+    var focusReturn: () -> FocusReturn? = { nil }
     /// Updates this region page in place with path, the same page with
     /// another query (spec 10.2.3). False when it is not in place, or this
     /// is not a region page.
@@ -117,6 +127,9 @@ public final class PageContext {
     var targets: TargetRequest?
     var error: String?
     var highlighted: ID?
+    /// The block that gets focus back after an overlay page it opened closed
+    /// (spec 10.2.3). The list scrolls to it and VoiceOver moves to it.
+    private(set) var returning: ReturnFocus?
     /// An external link waiting for the user to confirm it.
     var external: URL?
     /// Bulk selection (spec 6.8).
@@ -300,6 +313,23 @@ public final class PageContext {
         let before = selection
         selection = []
         setSelection(before)
+    }
+
+    /// Gives focus back to the block of f's opener when that opener is an
+    /// action on this page and the block is still on it (spec 10.2.3, focus
+    /// after a close). It is highlighted for a moment, as an outcome's focus is.
+    func returnFocus(_ f: FocusReturn?) {
+        guard let f, case .action(_, let block, let page) = f.opener, page.region == region,
+            samePage(page.path, session.path), let shown = session.page,
+            shown.blocks.contains(where: { $0.id == block }) || shown.markup?.contains(where: { $0.id == block }) == true
+        else { return }
+        returning = ReturnFocus(block: block, token: f.token)
+        highlighted = block
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            if self?.returning?.token == f.token { self?.returning = nil }
+            if self?.highlighted == block { self?.highlighted = nil }
+        }
     }
 
     /// The bulk actions with at least one applicable selected block, with those blocks (spec 6.8).
@@ -585,7 +615,10 @@ public final class PageContext {
             until = filled
         }
         guard to != nil || dismiss else { return }
-        if !dismiss, let id = action.region, !id.isEmpty, let to, hooks.openRegion(id, to) { return }
+        if !dismiss, let id = action.region, !id.isEmpty, let to {
+            let by: (action: ID, block: ID)? = (action.id, subject)
+            if hooks.openRegion(id, to, by) { return }
+        }
         if !dismiss, action.region?.isEmpty ?? true, let to, hooks.inPlace(to) { return }
         // Opening a path from an item with a match key zooms from that item.
         // A page action has no item to zoom from, and a task opens in a sheet.
@@ -605,7 +638,8 @@ public final class PageContext {
         switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
         case .success(let path):
             // A query form with `region` opens its path in the region (spec 10.2.3).
-            if let id = action.region, !id.isEmpty, hooks.openRegion(id, path) { return }
+            // A query form is no toggle: sending it again shows new results.
+            if let id = action.region, !id.isEmpty, hooks.openRegion(id, path, nil) { return }
             // On a region page, a same-page query updates that page in place.
             if action.region?.isEmpty ?? true, hooks.inPlace(path) { return }
             let samePage = base(path) == base(resolver.page.path)

@@ -47,7 +47,26 @@ public final class Navigator {
     /// The regions of the top screen that the client draws, kept while the top screen loads.
     public private(set) var regions: [Region] = []
     /// The region stack of each region in `regions` (spec 10.2.3).
-    public private(set) var regionStacks: RegionStacks = [:]
+    public private(set) var regionStacks: RegionStacks = [:] {
+        didSet { alignOpeners() }
+    }
+    /// The opener of each page of each region stack, by the same index
+    /// (spec 10.2.3, toggle). Nil for a page without one. A change of the
+    /// stacks that names no openers keeps those of the pages that stay at
+    /// their index, which covers closes, cuts and updates in place.
+    @ObservationIgnored private(set) var regionOpeners: [String: [RegionOpener?]] = [:]
+    /// The openers and focus of a region change that waits for the user to
+    /// confirm discarding edits.
+    @ObservationIgnored private var pendingRegion: (openers: [String: [RegionOpener?]]?, focus: RegionOpener?)?
+    /// The opener whose control gets focus back after the user closed an
+    /// overlay page (spec 10.2.3, focus after a close). The token tells two
+    /// returns apart.
+    private(set) var focusReturn: FocusReturn?
+    /// The last opener that opened a page, and when, so the second click of
+    /// a double click does not close it again (spec 10.2.3, toggle).
+    @ObservationIgnored private var lastOpen: (opener: RegionOpener, at: ContinuousClock.Instant)?
+    /// The clock of `lastOpen`. Tests replace it.
+    @ObservationIgnored var now: () -> ContinuousClock.Instant = { .now }
     /// Regions whose own path the server refused (spec 10.2.6); empty until the regions change.
     private(set) var regionGone: Set<String> = []
     /// Regions whose shown page holds unsaved edits.
@@ -67,6 +86,9 @@ public final class Navigator {
     @ObservationIgnored var pages: (String) -> Int = { _ in 1 }
     /// Whether a region type is transient (spec 10.2.4).
     @ObservationIgnored var transient: (String) -> Bool = { _ in false }
+    /// Whether a region type is an `overlay` (spec 10.2): its pages toggle
+    /// with their opener and give focus back when the user closes them.
+    @ObservationIgnored var overlay: (String) -> Bool = { _ in false }
     /// Set while a navigation with intent `replace` changes the stack, which
     /// may be an update in place that keeps transient regions (spec 10.2.4).
     @ObservationIgnored private var replacing = false
@@ -220,7 +242,9 @@ public final class Navigator {
     func confirmPending() {
         switch pending {
         case .reset(let p)?: reset(p, force: true)
-        case .regions(let s)?: setStacks(s, force: true)
+        case .regions(let s)?:
+            let extra = pendingRegion
+            setStacks(s, openers: extra?.openers, focus: extra?.focus, force: true)
         case .root?:
             pending = nil
             truncate(to: rooted ? 0 : 1)
@@ -292,28 +316,91 @@ public final class Navigator {
         regionStacks = stacks
     }
 
-    /// Replaces the region stacks. Asks first when a region whose shown page
-    /// holds unsaved edits would show another page (spec 10.2.5).
-    private func setStacks(_ next: RegionStacks, force: Bool = false) {
+    /// Replaces the region stacks, with the openers of their pages when
+    /// given. Asks first when a region whose shown page holds unsaved edits
+    /// would show another page (spec 10.2.5). With focus, the control of
+    /// that opener gets focus back once the change applies.
+    private func setStacks(_ next: RegionStacks, openers: [String: [RegionOpener?]]? = nil,
+        focus: RegionOpener? = nil, force: Bool = false)
+    {
         let changed = regions.filter { regionStacks[$0.id] != next[$0.id] }.map(\.id)
         if !force, changed.contains(where: regionDirty.contains) {
             pending = .regions(next)
+            pendingRegion = (openers, focus)
             return
         }
         if case .regions? = pending { pending = nil }
+        pendingRegion = nil
         regionDirty.subtract(changed)
+        if let openers { regionOpeners = openers }
         regionStacks = next
+        if let focus { focusReturn = FocusReturn(opener: focus, token: (focusReturn?.token ?? 0) + 1) }
     }
 
-    /// Opens path in region id after the user's activation, from region from
-    /// (nil: a screen) at depth in its stack (nil: the top). False when the
-    /// screen has no such region (spec 10.2.3).
-    func openRegion(_ id: String, _ path: String, from: String?, depth: Int? = nil) -> Bool {
+    /// Keeps one opener per page of each region stack: the openers of pages
+    /// that left go, and a page without a known opener has none.
+    private func alignOpeners() {
+        var out: [String: [RegionOpener?]] = [:]
+        for (id, st) in regionStacks {
+            let o = Array((regionOpeners[id] ?? []).prefix(st.count))
+            out[id] = o + Array(repeating: nil, count: st.count - o.count)
+        }
+        regionOpeners = out
+    }
+
+    /// Whether region id is drawn as an overlay.
+    private func isOverlay(_ id: String) -> Bool {
+        regions.first { $0.id == id }.map { overlay($0.type) } ?? false
+    }
+
+    /// Applies the toggle rule of an overlay region (spec 10.2.3): when
+    /// opener pushed a page that is still in region id's stack, closes that
+    /// page and the pages above it. The second activation of a double click
+    /// does nothing. Nil when the activation opens its page as usual.
+    private func toggled(_ id: String, _ opener: RegionOpener, shows: Bool) -> Bool? {
+        guard isOverlay(id) else { return nil }
+        if let last = lastOpen, last.opener == opener, last.at.duration(to: now()) < doubleClick { return true }
+        // A nav entry also closes a region that shows its path, however it got there.
+        let at = regionOpeners[id]?.firstIndex { $0?.matches(opener) == true } ?? (shows ? 0 : nil)
+        guard let at else { return nil }
+        lastOpen = nil
+        closeRegion(id, from: at, returnFocus: true)
+        return true
+    }
+
+    /// Opens path in region id after the user's activation of opener, from
+    /// region from (nil: a screen) at depth in its stack (nil: the top).
+    /// False when the screen has no such region (spec 10.2.3). In an overlay
+    /// region, activating the opener of a page in its stack again closes
+    /// that page instead.
+    func openRegion(_ id: String, _ path: String, from: String?, depth: Int? = nil, opener: RegionOpener? = nil) -> Bool {
         var a = Action(id: "open", kind: "open", label: "", scope: Scope(level: "page"), to: path)
         a.region = id
         guard let next = regionOpen(regions, regionStacks, from: from, a, depth: depth) else { return false }
-        if next != regionStacks { setStacks(next) }
+        if let opener, let done = toggled(id, opener, shows: false) { return done }
+        lastOpen = opener.map { ($0, now()) }
+        if next != regionStacks { setStacks(next, openers: openersAfterOpen(id, path, from: from, depth: depth, opener)) }
         return true
+    }
+
+    /// The openers after opening path in region id, as `regionOpen` changes
+    /// its stack: a push takes opener, an update in place keeps the page's own.
+    private func openersAfterOpen(_ id: String, _ path: String, from: String?, depth: Int?, _ opener: RegionOpener?) -> [String: [RegionOpener?]] {
+        var out = regionOpeners
+        guard from == id else {
+            out[id] = [opener]
+            return out
+        }
+        let st = regionStacks[id] ?? []
+        let at = min(depth ?? st.count - 1, st.count - 1)
+        let shown = at >= 0 ? st[at] : regions.first { $0.id == id }?.path
+        if let shown, samePage(shown, path) {
+            // The region's own path has no opener, so its update has none either.
+            if at < 0 { out[id] = [nil] }
+        } else {
+            out[id] = Array((out[id] ?? []).prefix(at + 1)) + [opener]
+        }
+        return out
     }
 
     /// Updates the page at depth of region id in place with to, the same
@@ -372,37 +459,52 @@ public final class Navigator {
     /// 10.2.3, nav entries). False when the screen has no such region or a
     /// task is on top: the caller then opens path as a new stack. Choosing
     /// the page the region shows again draws it anew, which fetches it,
-    /// unless it holds unsaved edits.
+    /// unless it holds unsaved edits. In an overlay region it closes the
+    /// entry's page instead (spec 10.2.3, toggle).
     func openEntry(_ path: String, region id: String?) -> Bool {
         guard let id else { return false }
         let item = NavItem(label: "", path: path, region: id)
         guard let next = Halyard.navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") else { return false }
+        let opener = RegionOpener.nav(path: path)
+        if let done = toggled(id, opener, shows: next == regionStacks) { return done }
+        lastOpen = (opener, now())
         if next == regionStacks {
             if !regionDirty.contains(id) { regionReloads[id, default: 0] += 1 }
         } else {
-            setStacks(next)
+            var openers = regionOpeners
+            openers[id] = [opener]
+            setStacks(next, openers: openers)
         }
         return true
     }
 
     /// Closes the top page of region id's stack, as its close control does.
-    /// With depth, closes the page at depth and the pages above it.
-    public func closeRegion(_ id: String, from depth: Int? = nil) {
+    /// With depth, closes the page at depth and the pages above it. With
+    /// returnFocus, a close by the user, the opener of the page at depth of
+    /// an overlay region gets focus back (spec 10.2.3).
+    public func closeRegion(_ id: String, from depth: Int? = nil, returnFocus: Bool = false) {
         guard let s = regionStacks[id], !s.isEmpty else { return }
         let at = depth ?? s.count - 1
         guard at >= 0, at < s.count else { return }
         var next = regionStacks
         next[id] = Array(s.prefix(at))
-        setStacks(next)
+        let focus = returnFocus && isOverlay(id) ? regionOpeners[id]?[safe: at] ?? nil : nil
+        setStacks(next, focus: focus)
     }
 
     /// Closes the top page of the last overlay region that holds a page, as
-    /// Escape does (spec 10.2.3). False when there is none.
+    /// Escape and a click outside it do (spec 10.2.3), and gives focus back
+    /// to its opener. False when there is none.
     @discardableResult
-    func closeOverlay(_ overlay: (String) -> Bool) -> Bool {
+    func closeOverlay() -> Bool {
         guard let r = regions.last(where: { overlay($0.type) && regionStacks[$0.id]?.isEmpty == false }) else { return false }
-        closeRegion(r.id)
+        closeRegion(r.id, returnFocus: true)
         return true
+    }
+
+    /// Whether an overlay region holds a page, which a click outside it closes.
+    var overlayHoldsPage: Bool {
+        regions.contains { overlay($0.type) && regionStacks[$0.id]?.isEmpty == false }
     }
 
     /// Empties the region stacks of ids, as hiding their column does. Asks first for unsaved edits.
@@ -687,6 +789,7 @@ struct Host {
             }
         }
         h.leave = { prefetcher?.cancel($0) }
+        h.focusReturn = { navigator.focusReturn }
         return h
     }
 }
@@ -791,7 +894,9 @@ struct ScreenPage: View {
             shown: { nav.shown($0, at: index, path: path) },
             dirty: { nav.setDirty($0, at: index) },
             move: { source in nav.nextMove = source },
-            openRegion: { id, to in nav.openRegion(id, to, from: nil) }
+            openRegion: { id, to, by in
+                nav.openRegion(id, to, from: nil, opener: by.map { .action(id: $0.action, block: $0.block, page: OpenerPage(region: nil, path: path)) })
+            }
         ), screen: index), onGone: { problem in
             nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
@@ -821,6 +926,47 @@ enum PendingChange: Equatable {
     /// Back to the stack's root.
     case root
 }
+
+/// What opened a page of a region stack (spec 10.2.3, toggle).
+enum RegionOpener: Hashable {
+    /// An `open` action: its id, the block it acts on and the page it is on.
+    case action(id: ID, block: ID, page: OpenerPage)
+    /// A shell `nav` entry, by its path.
+    case nav(path: String)
+
+    /// Whether o is the same opener. The page it is on may have been
+    /// updated in place since, so only the part before `?` counts.
+    func matches(_ o: RegionOpener) -> Bool {
+        switch (self, o) {
+        case let (.action(a, b, p), .action(a2, b2, p2)):
+            a == a2 && b == b2 && p.region == p2.region && samePage(p.path, p2.path)
+        case let (.nav(x), .nav(y)): x == y
+        default: false
+        }
+    }
+}
+
+/// The page an `open` action is on: a screen (region nil) or a region page.
+struct OpenerPage: Hashable {
+    var region: String?
+    var path: String
+}
+
+/// The opener whose control gets focus back after a close (spec 10.2.3).
+struct FocusReturn: Equatable {
+    let opener: RegionOpener
+    let token: Int
+}
+
+/// Two activations closer together than this are a double click: the
+/// second is not a new activation (spec 10.2.3, toggle).
+let doubleClick: Duration = {
+    #if os(macOS)
+    .milliseconds(Int(NSEvent.doubleClickInterval * 1000))
+    #else
+    .milliseconds(350)
+    #endif
+}()
 
 /// The shown page of one region, with a close control while its region stack is not empty.
 struct RegionPane: View {
@@ -855,7 +1001,10 @@ struct RegionPane: View {
                 navigate: { n, _ in nav.applyRegion(n, region: id, depth: depth, path: path) },
                 reset: { nav.reset($0) },
                 dirty: { nav.setRegionDirty($0, region: id) },
-                openRegion: { target, to in nav.openRegion(target, to, from: id, depth: depth) },
+                openRegion: { target, to, by in
+                    nav.openRegion(target, to, from: id, depth: depth,
+                        opener: by.map { .action(id: $0.action, block: $0.block, page: OpenerPage(region: id, path: path)) })
+                },
                 inPlace: { to in nav.inPlace(id, to, depth: depth) }
             )), onGone: { _ in nav.regionPageGone(id, depth: depth, path: path) })
         .id("\(id)/\(depth)/\(path)/\(nav.regionReloads[id] ?? 0)")
@@ -864,7 +1013,7 @@ struct RegionPane: View {
             if depth >= 0 {
                 HStack {
                     Spacer()
-                    Button { nav.closeRegion(id, from: depth) } label: { Label(s(.close), systemImage: "xmark") }
+                    Button { nav.closeRegion(id, from: depth, returnFocus: true) } label: { Label(s(.close), systemImage: "xmark") }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                 }

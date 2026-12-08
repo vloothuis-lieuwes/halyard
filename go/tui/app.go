@@ -769,13 +769,12 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			clear(pv.marked)
 			pv.drawn = map[drawKey][]string{}
 		case pv.region != "":
-			// esc closes the top page of the region stack, or leaves the
-			// region.
+			// esc closes the top page of the region stack, asking first
+			// about unsaved edits, or leaves the region.
 			if rg := m.regionOf(pv); rg != nil && len(rg.paths) > 0 {
-				m.closeTop(rg)
-			} else {
-				m.focus = ""
+				return m.closeFrom(rg, len(rg.paths)-1)
 			}
+			m.focus = ""
 		case len(m.stack) <= 1:
 			m.back()
 		default:
@@ -1300,7 +1299,7 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 		m.follow(halyard.Nav{To: to, Intent: raw.Intent})
 		return nil
 	}
-	return m.goTo(pv, to, raw.Region)
+	return m.goTo(pv, to, raw.Region, actionOpener(pv, a.ID, subject))
 }
 
 // rawAction returns the action as the server sent it.

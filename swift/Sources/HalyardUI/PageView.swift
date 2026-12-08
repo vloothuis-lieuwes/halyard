@@ -129,6 +129,9 @@ public struct PageView: View {
             context.hooks.tookChoice()
             context.applyChoice(c.input, c.choice)
         }
+        // Focus comes back to the block whose action opened an overlay page
+        // the user closed (spec 10.2.3).
+        .onChange(of: context.hooks.focusReturn()?.token) { context.returnFocus(context.hooks.focusReturn()) }
         .onAppear { context.strings = s }
         .onChange(of: s) { context.strings = s }
         // A page gone while its own submit awaits an outcome waits for it,
@@ -330,6 +333,10 @@ struct ListLayout: View {
             // Rows keep their identity across frames (match key, else id), so a
             // live insert, move or removal animates in place (spec 4.5).
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: page)
+            .onChange(of: context.returning?.token) {
+                guard let id = context.returning?.block else { return }
+                withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(id, anchor: .center) }
+            }
             .onChange(of: session.focus) {
                 guard let id = context.session.takeFocus(), !context.ignoresFocus else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }

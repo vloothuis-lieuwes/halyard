@@ -43,6 +43,13 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `Halyard.Regions.open/5`, `in_place/5` (Elixir). The `RegionTracker`
   (TS) keeps a session per shown page (`older`, `depthOf`, `closeFrom`,
   `inPlace`, `restart`).
+- Overlay regions close more easily (core 10.2.3). A click on the screen
+  an overlay covers closes its top page and reaches nothing under it (web,
+  and the floating panel on iPadOS and macOS). Activating the same `open`
+  action or `nav` entry again closes the page it opened (web, SwiftUI,
+  TUI). After a close, focus goes back to the control that opened the
+  page (web, SwiftUI), or the cursor to its row (TUI). Esc in a TUI
+  region now asks before it drops unsaved edits.
 - A library may replace the control of `text`, of `longtext`, or of
   `longtext` with one format (core 6.5), such as a Markdown editor:
   `Renderers.input("longtext", render, { format: "markdown" })` (Lit) and

@@ -518,7 +518,8 @@ describe("<halyard-app> shell", () => {
       expect(page2[0].inert).toBe(true);
       expect(page2[0].getAttribute("aria-hidden")).toBe("true");
       expect(page2[0].querySelector("[data-hy-screen]")).toBeNull();
-      expect(document.activeElement?.getAttribute("data-hy-screen")).toBe("hy-region-peek");
+      // Focus goes back to the row that opened the page (spec 10.2.3).
+      expect(document.activeElement?.closest('[data-hy-screen="hy-region-peek"] [data-hy-id="a"]')).not.toBeNull();
       page2[0].dispatchEvent(new Event("animationend"));
       expect(leaving()).toHaveLength(0);
       // Closing the overlay leaves the whole overlay; opening it again drops the leaving one at once.
@@ -537,9 +538,147 @@ describe("<halyard-app> shell", () => {
       expect(leaving()).toHaveLength(1);
       await new Promise((r) => setTimeout(r, 200));
       expect(leaving()).toHaveLength(0);
+      // An outside click leaves with the same animation.
+      entry("Tasks").click();
+      await settle(app);
+      press(app.querySelector('.hy-main-area [data-hy-id="a"]')!);
+      await settle(app);
+      expect(leaving().map((x) => x.className)).toEqual(["hy-regions-overlay hy-leaving"]);
     } finally {
       style.remove();
     }
+  });
+
+  /** A flyout over /list: shell entry Tasks opens /tasks in region peek, whose rows open /item/{id} beside it. */
+  async function mountFlyout(): Promise<void> {
+    server.pages["/tasks"] = page("/tasks", {
+      title: "Tasks",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A" },
+        { id: "b", type: "halyard.entry@1", label: "B" },
+        { id: "in:q", type: "halyard.input@1", label: "Search", props: { name: "q" } },
+      ],
+      actions: [
+        { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" },
+        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
+      ],
+      markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
+    });
+    server.pages["/item/b"] = page("/item/b", { title: "Item B" });
+    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+    await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
+  }
+  const tasksEntry = (): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Tasks")!;
+  const flyout = (): Element | null => app.querySelector('.hy-regions-overlay:not(.hy-leaving) [data-hy-region="peek"]');
+  const flyoutColumns = (): string[] => [...(flyout()?.querySelectorAll(".hy-region-column .hy-region-title") ?? [])].map((x) => x.textContent!.trim());
+  /** Presses the primary button on down and releases it on up, with the click that follows, as a pointer does. */
+  function press(down: Element, up: Element = down, init: MouseEventInit = {}): void {
+    const opts = { bubbles: true, cancelable: true, composed: true, button: 0, ...init };
+    down.dispatchEvent(new PointerEvent("pointerdown", { ...opts, pointerId: 1 }));
+    down.dispatchEvent(new MouseEvent("mousedown", opts));
+    up.dispatchEvent(new PointerEvent("pointerup", { ...opts, pointerId: 1 }));
+    up.dispatchEvent(new MouseEvent("mouseup", opts));
+    const common = down === up ? down : app;
+    common.dispatchEvent(new MouseEvent("click", { ...opts, detail: 1 }));
+  }
+
+  it("closes an overlay page when its opener is activated again, and focus goes back to it (spec 10.2.3)", async () => {
+    await mountFlyout();
+    tasksEntry().click();
+    await settle(app);
+    expect(flyout()?.textContent).toContain("Tasks");
+    // The same nav entry closes what it opened, and focus returns to it.
+    tasksEntry().click();
+    await settle(app);
+    expect(flyout()).toBeNull();
+    expect(document.activeElement).toBe(tasksEntry());
+    tasksEntry().click();
+    await settle(app);
+    const row = (id: string): HTMLElement => flyout()!.querySelector<HTMLElement>(`[data-hy-id="${id}"] .hy-open`)!;
+    row("a").click();
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item A"]);
+    // The same row closes the page beside the list; focus goes to that row.
+    row("a").click();
+    await settle(app);
+    expect(flyoutColumns()).toEqual([]);
+    expect(flyout()?.textContent).toContain("Tasks");
+    expect(document.activeElement?.closest('[data-hy-region="peek"] [data-hy-id="a"]')).not.toBeNull();
+    // Another row opens; the second click of a double click does not close it.
+    row("b").click();
+    await settle(app);
+    row("b").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 2 }));
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item B"]);
+    // An update in place of the list keeps the opener of the page beside it.
+    const input = flyout()!.querySelector<HTMLInputElement>('.hy-region-column input[data-hy-input="in:q"]')!;
+    type(input, "x");
+    formButton(flyout()!, "Find").click();
+    await settle(app);
+    expect(server.fetched).toContain("/tasks?q=x");
+    expect(flyoutColumns()).toEqual(["Tasks", "Item B"]);
+    flyout()!.querySelector<HTMLElement>('.hy-region-column [data-hy-id="b"] .hy-open')!.click();
+    await settle(app);
+    expect(flyoutColumns()).toEqual([]);
+    // The nav entry pushed the bottom page: it closes the whole stack.
+    row("a").click();
+    await settle(app);
+    tasksEntry().click();
+    await settle(app);
+    expect(flyout()).toBeNull();
+    expect(titles(app)).toEqual(["/list"]);
+  });
+
+  it("closes the top overlay page on a click on the screen it covers, which reaches nothing there (spec 10.2.3)", async () => {
+    await mountFlyout();
+    tasksEntry().click();
+    await settle(app);
+    flyout()!.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item A"]);
+    const screenRow = (): HTMLElement => app.querySelector<HTMLElement>('.hy-main-area [data-hy-id="a"] .hy-open')!;
+    // A drag from the overlay to the screen closes nothing.
+    press(flyout()!.querySelector(".hy-region-title")!, screenRow());
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item A"]);
+    // Another button, or a modifier key, is not an outside click.
+    press(screenRow(), screenRow(), { button: 2 });
+    press(screenRow(), screenRow(), { shiftKey: true });
+    await settle(app);
+    expect(flyoutColumns()).toEqual(["Tasks", "Item A"]);
+    // A click on a row behind the overlay only closes the top page; the row's action does not run.
+    const before = server.fetched.length;
+    press(screenRow());
+    await settle(app);
+    expect(flyoutColumns()).toEqual([]);
+    expect(flyout()?.textContent).toContain("Tasks");
+    expect(titles(app)).toEqual(["/list"]);
+    expect(server.fetched.length).toBe(before);
+    expect(document.activeElement?.closest('[data-hy-region="peek"] [data-hy-id="a"]')).not.toBeNull();
+    press(screenRow());
+    await settle(app);
+    expect(flyout()).toBeNull();
+    expect(titles(app)).toEqual(["/list"]);
+    expect(document.activeElement).toBe(tasksEntry());
+    // With no overlay, the same click acts as usual.
+    press(screenRow());
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+  });
+
+  it("keeps the overlay when a click on the screen closes an open menu first (spec 10.2.3)", async () => {
+    await mountFlyout();
+    tasksEntry().click();
+    await settle(app);
+    const menu = document.createElement("details");
+    menu.className = "hy-menu";
+    menu.open = true;
+    app.querySelector(".hy-main-area")!.append(menu);
+    press(app.querySelector('.hy-main-area [data-hy-id="b"]')!);
+    await settle(app);
+    expect(menu.open).toBe(false);
+    expect(flyout()?.textContent).toContain("Tasks");
+    menu.remove();
   });
 
   it("keeps an overlay region and its pages on view while a page opened in it loads (spec 10.2.4)", async () => {

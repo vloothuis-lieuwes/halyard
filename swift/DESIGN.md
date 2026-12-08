@@ -116,6 +116,29 @@ HalyardApp(server: url, renderers: renderers)
   sends no stack; its navigation goes through `regionNavigate`, and only
   while it is the top of its region stack. A page that is gone leaves its
   region stack. Replacing a region page with unsaved edits asks first.
+  Overlay regions (spec 10.2.3) float beside the sidebar over the detail
+  column on iPad and macOS, and show in a sheet on a phone. The `Navigator`
+  keeps the opener of each page of a region stack beside it: the `open`
+  action's id, the block it acts on and the page it is on, or the shell
+  `nav` entry's path. A close or cut drops openers with their pages; an
+  update in place keeps them. In an overlay region, activating a page's
+  opener again closes that page and the pages above it, and asks first
+  about unsaved edits. A nav entry whose path the overlay shows closes it
+  instead of fetching it again. A second activation within the double
+  click interval does nothing. A query form keeps no opener, so sending it
+  again shows new results. After Escape, the close button, an outside
+  click or a toggle, the opener's block gets focus back: its page scrolls
+  to it, highlights it for a moment and moves VoiceOver to it; a nav entry
+  in the sidebar gets VoiceOver focus. SwiftUI has no way to name the view
+  that held keyboard focus, so keyboard focus is left to the system, as it
+  is when the opener's block or page is no longer on screen. On the
+  floating panel, a clear layer under the panel covers the detail column
+  while an overlay holds a page and no discard question is open. A click
+  on it without a modifier key closes the top overlay page; no click or
+  drag on it reaches the screen beneath, and on macOS it also swallows
+  scroll wheel events over the covered screen. A drag that starts in the
+  panel never reaches the layer. The phone's sheet follows the system's
+  sheet rules.
 - An open form action is a query form. A query on the same page replaces
   the screen, so filters do not grow the history.
 - Bulk actions (spec 6.8) add a Select button; the list takes a multiple

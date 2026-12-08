@@ -155,7 +155,8 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     // Escape closes the top page of the last overlay.
     _ = n.openRegion("peek", "/tasks", from: nil)
     _ = n.openRegion("peek", "/e/1", from: "peek")
-    #expect(n.closeOverlay { $0 == "x.flyout@1" })
+    n.overlay = { $0 == "x.flyout@1" }
+    #expect(n.closeOverlay())
     #expect(n.regionStacks["peek"] == ["/tasks"])
     // A same-page replace keeps the region; a drill and a task do not, and do.
     n.apply(Nav(to: "/home?q=1", intent: "replace"), from: 0, path: "/home", gone: false)
@@ -165,6 +166,130 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     n.truncate(to: 1)
     #expect(n.regionStacks["peek"] == ["/tasks"])
     n.apply(Nav(to: "/a"), from: 0, path: "/home?q=1", gone: false)
+    #expect(n.regionStacks["peek"] == [])
+}
+
+/// A navigator with an overlay region "peek" that shows 2 pages, and a
+/// clock the test moves.
+@MainActor private func overlaid() -> (Navigator, () -> Void) {
+    let n = started(regions: [Region(id: "peek", type: "x.flyout@1"), Region(id: "detail", type: "halyard-ui.inspector@1")])
+    n.pages = { $0 == "x.flyout@1" ? 2 : 1 }
+    n.overlay = { $0 == "x.flyout@1" }
+    var t = ContinuousClock.now
+    n.now = { t }
+    return (n, { t = t.advanced(by: .seconds(1)) })
+}
+
+private let tasks = RegionOpener.nav(path: "/tasks")
+private func row(_ block: ID, on path: String = "/tasks", region: String? = "peek") -> RegionOpener {
+    .action(id: "show", block: block, page: OpenerPage(region: region, path: path))
+}
+
+@MainActor @Test func overlayPagesKeepTheirOpeners() {
+    let (n, later) = overlaid()
+    #expect(n.openEntry("/tasks", region: "peek"))
+    later()
+    #expect(n.openRegion("peek", "/e/1", from: "peek", depth: 0, opener: row("b1")))
+    #expect(n.regionOpeners["peek"] == [tasks, row("b1")])
+    // An update in place keeps the page's opener, as do the pages above it.
+    later()
+    #expect(n.inPlace("peek", "/tasks?page=2", depth: 0))
+    #expect(n.regionStacks["peek"] == ["/tasks?page=2", "/e/1"])
+    #expect(n.regionOpeners["peek"] == [tasks, row("b1")])
+    // Another row of the older page replaces the newer page and its opener.
+    #expect(n.openRegion("peek", "/e/2", from: "peek", depth: 0, opener: row("b2", on: "/tasks?page=2")))
+    #expect(n.regionOpeners["peek"] == [tasks, row("b2", on: "/tasks?page=2")])
+    // An open from the screen replaces the whole stack.
+    later()
+    #expect(n.openRegion("peek", "/e/3", from: nil, opener: row("b3", on: "/home", region: nil)))
+    #expect(n.regionOpeners["peek"] == [row("b3", on: "/home", region: nil)])
+    // A close drops the openers with their pages.
+    n.closeRegion("peek")
+    #expect(n.regionOpeners["peek"] == [])
+}
+
+@MainActor @Test func anOverlayOpenerTogglesItsPage() {
+    let (n, later) = overlaid()
+    _ = n.openEntry("/tasks", region: "peek")
+    later()
+    _ = n.openRegion("peek", "/e/1", from: "peek", depth: 0, opener: row("b1"))
+    later()
+    // The row's action again, from the page it is on after a paging update,
+    // closes its page and gives focus back to it.
+    _ = n.inPlace("peek", "/tasks?page=2", depth: 0)
+    #expect(n.openRegion("peek", "/e/1", from: "peek", depth: 0, opener: row("b1", on: "/tasks?page=2")))
+    #expect(n.regionStacks["peek"] == ["/tasks?page=2"])
+    #expect(n.focusReturn?.opener == row("b1"))
+    // Another block's action opens as usual.
+    later()
+    _ = n.openRegion("peek", "/e/2", from: "peek", depth: 0, opener: row("b2"))
+    #expect(n.regionStacks["peek"] == ["/tasks?page=2", "/e/2"])
+    // The nav entry closes its page and the pages above it.
+    later()
+    #expect(n.openEntry("/tasks", region: "peek"))
+    #expect(n.regionStacks["peek"] == [])
+    #expect(n.focusReturn?.opener == tasks)
+    #expect(n.regionReloads["peek"] == nil)
+    // It opens again on the next activation.
+    later()
+    _ = n.openEntry("/tasks", region: "peek")
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+}
+
+@MainActor @Test func theSecondClickOfADoubleClickIsNoToggle() {
+    let (n, later) = overlaid()
+    _ = n.openRegion("peek", "/e/1", from: nil, opener: row("b1", on: "/home", region: nil))
+    #expect(n.openRegion("peek", "/e/1", from: nil, opener: row("b1", on: "/home", region: nil)))
+    #expect(n.regionStacks["peek"] == ["/e/1"])
+    later()
+    _ = n.openRegion("peek", "/e/1", from: nil, opener: row("b1", on: "/home", region: nil))
+    #expect(n.regionStacks["peek"] == [])
+}
+
+@MainActor @Test func aToggleAsksBeforeDiscardingEdits() {
+    let (n, later) = overlaid()
+    _ = n.openEntry("/tasks", region: "peek")
+    later()
+    _ = n.openRegion("peek", "/e/1/edit", from: "peek", depth: 0, opener: row("b1"))
+    n.setRegionDirty(true, region: "peek")
+    later()
+    _ = n.openRegion("peek", "/e/1/edit", from: "peek", depth: 0, opener: row("b1"))
+    #expect(n.regionStacks["peek"] == ["/tasks", "/e/1/edit"])
+    #expect(n.focusReturn == nil)
+    n.confirmPending()
+    #expect(n.regionStacks["peek"] == ["/tasks"])
+    #expect(n.focusReturn?.opener == row("b1"))
+}
+
+@MainActor @Test func focusReturnsOnlyAfterTheUserClosesAnOverlayPage() {
+    let (n, later) = overlaid()
+    _ = n.openEntry("/tasks", region: "peek")
+    later()
+    _ = n.openRegion("peek", "/e/1", from: "peek", depth: 0, opener: row("b1"))
+    // A dismiss by the page itself is no close by the user.
+    n.applyRegion(Nav(dismiss: true), region: "peek", depth: 1, path: "/e/1")
+    #expect(n.focusReturn == nil)
+    // Escape and a click outside close the top page of the last overlay.
+    #expect(n.overlayHoldsPage)
+    #expect(n.closeOverlay())
+    #expect(n.focusReturn == FocusReturn(opener: tasks, token: 1))
+    #expect(!n.overlayHoldsPage)
+    #expect(!n.closeOverlay())
+    // A close control of a region that is no overlay gives no focus back.
+    _ = n.openRegion("detail", "/e/9", from: nil, opener: row("b9", on: "/home", region: nil))
+    n.closeRegion("detail", returnFocus: true)
+    #expect(n.focusReturn?.token == 1)
+}
+
+@MainActor @Test func aNavEntryReloadsItsPageOutsideAnOverlay() {
+    let (n, _) = overlaid()
+    #expect(n.openEntry("/x", region: "detail"))
+    #expect(n.openEntry("/x", region: "detail"))
+    #expect(n.regionStacks["detail"] == ["/x"])
+    #expect(n.regionReloads["detail"] == 1)
+    // An overlay that shows the entry's path, however it got there, closes.
+    _ = n.openRegion("peek", "/tasks", from: nil, opener: row("b1", on: "/home", region: nil))
+    #expect(n.openEntry("/tasks", region: "peek"))
     #expect(n.regionStacks["peek"] == [])
 }
 
