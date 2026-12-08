@@ -115,6 +115,34 @@ func TestRenderersCaps(t *testing.T) {
 	Markup(r, "x.nope@1", func(MarkupItem) string { return "" })
 }
 
+func TestDecorationCaps(t *testing.T) {
+	r := NewRenderers()
+	r.Vocabulary(manifest.MustParse([]byte(`{"halyardManifest":1,"vocabulary":"d",
+		"blocks":{"card@1":{}},
+		"decorations":{"tone@1":{"doc":"Tone.","appliesTo":["halyard.entry@1"]}}}`)))
+	if r.Caps().Has("d.tone@1") {
+		t.Fatal("decoration claimed before registration")
+	}
+	Decoration(r, "d.tone@1")
+	if !r.Caps().Has("d.tone@1") {
+		t.Fatalf("caps %q", r.Caps().String())
+	}
+	r.Remove("d.tone@1")
+	if r.Caps().Has("d.tone@1") {
+		t.Fatal("removed decoration still claimed")
+	}
+	for _, name := range []string{"d.nope@1", "d.card@1"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("claiming %s as a decoration must panic", name)
+				}
+			}()
+			Decoration(r, name)
+		}()
+	}
+}
+
 func TestFormHints(t *testing.T) {
 	one, ten, two := 1.0, 10.0, 2.0
 	cases := []struct {
