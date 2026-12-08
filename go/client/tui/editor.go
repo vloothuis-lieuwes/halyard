@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // The full-screen editor is the box of a form with one long text input. It
@@ -122,7 +123,7 @@ func (m *model) editorOutcome(msg submittedMsg) bool {
 		m.form = nil
 		return false
 	default:
-		if _, ok := halyard.NeedsInput(msg.out); ok {
+		if _, ok := action.NeedsInput(msg.out); ok {
 			m.form = nil
 			return false
 		}

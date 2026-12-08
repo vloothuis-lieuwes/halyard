@@ -52,7 +52,7 @@ func TestLinkControl(t *testing.T) {
 	file := func(id, from, to, path string) halyard.Link {
 		return halyard.Link{ID: id, Kind: "lk.file@1", From: from, To: to, Props: halyard.Props{"path": path}}
 	}
-	p := page("/p", "P", entry("s", "Subject"), entry("x1", "Export A"), entry("x2", "Export B"), entry("top", "Top file"))
+	p := testPage("/p", "P", entry("s", "Subject"), entry("x1", "Export A"), entry("x2", "Export B"), entry("top", "Top file"))
 	p.Markup = []halyard.Markup{{ID: "sec", Kind: baseline.TypeSectionV1, Label: "Exports", Start: "x1", End: "x2"}}
 	p.Links = []halyard.Link{
 		file("l1", "s", "x1", "/a"),

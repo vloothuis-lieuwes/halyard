@@ -9,6 +9,7 @@ import (
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/server/fit"
 )
 
 const fbVocab = `{"halyardManifest": 1, "vocabulary": "fb", "blocks": {
@@ -66,8 +67,8 @@ func TestServerDropsUnrenderablePatch(t *testing.T) {
 func TestServerRejectsUndeclaredCodeFallback(t *testing.T) {
 	_, err := Handler(fbProvider{}, Options{
 		Catalog: manifest.MustCatalog(manifest.MustParse([]byte(fbVocab))),
-		Fallbacks: []halyard.CodeFallback{{From: "fb.card@2", To: "halyard.entry@1",
-			Map: func(context.Context, halyard.FallbackItem) (string, halyard.Props, error) { return "", nil, nil }}},
+		Fallbacks: []fit.CodeFallback{{From: "fb.card@2", To: "halyard.entry@1",
+			Map: func(context.Context, fit.FallbackItem) (string, halyard.Props, error) { return "", nil, nil }}},
 	})
 	if err == nil {
 		t.Fatal("no error")

@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // Review capture (spec/review-capture.md): with HALYARD_REVIEW_DIR set,
@@ -255,9 +256,9 @@ func rawLabel(p *halyard.Page, id string) string {
 
 // ancestors lists the markup that holds id in the tree under n, outermost
 // first.
-func ancestors(n *halyard.Node, id string) []reviewRef {
-	var walk func(n *halyard.Node, path []reviewRef) []reviewRef
-	walk = func(n *halyard.Node, path []reviewRef) []reviewRef {
+func ancestors(n *page.Node, id string) []reviewRef {
+	var walk func(n *page.Node, path []reviewRef) []reviewRef
+	walk = func(n *page.Node, path []reviewRef) []reviewRef {
 		if n.Block != nil && n.Block.ID == id || n.Markup != nil && n.Markup.ID == id {
 			return path
 		}

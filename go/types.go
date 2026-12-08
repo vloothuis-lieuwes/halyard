@@ -1,5 +1,7 @@
-// Package halyard implements the Halyard core: page types, the markup tree,
-// action resolution, frames, optimistic changes and the outline.
+// Package halyard defines the Halyard protocol: the wire types of pages,
+// frames, submits, outcomes and the shell, their JSON encoding, limits and
+// syntax checks. The rules over these types live in domain, client and
+// server.
 package halyard
 
 import (
@@ -350,4 +352,11 @@ type NavItem struct {
 	// Region is the id of a region of the current screen to open Path in
 	// (spec 10.2.3). Without that region the entry opens as a screen.
 	Region string `json:"region,omitempty"`
+}
+
+func orID(label, id string) string {
+	if label != "" {
+		return label
+	}
+	return id
 }

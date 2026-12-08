@@ -7,7 +7,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // The find box: ":" or ctrl+k opens a type-ahead box that searches items
@@ -36,13 +37,13 @@ type findTickMsg struct {
 
 type findMsg struct {
 	seq     int
-	results []halyard.SearchResult
+	results []action.SearchResult
 	err     error
 }
 
 // openFind opens the find box, when the shell has a search page.
 func (m *model) openFind() tea.Cmd {
-	if _, ok := halyard.SearchPath(m.shell, "x"); !ok {
+	if _, ok := shell.SearchPath(m.shell, "x"); !ok {
 		m.setInfo(T("This app has no search."))
 		return nil
 	}
@@ -75,7 +76,7 @@ func (m *model) findQuery(f *finder, q string) tea.Cmd {
 		f.cancel()
 		f.cancel = nil
 	}
-	path, ok := halyard.SearchPath(m.shell, q)
+	path, ok := shell.SearchPath(m.shell, q)
 	if !ok {
 		f.menu.items, f.menu.status = nil, T("Type to search items.")
 		if strings.TrimSpace(q) != "" {
@@ -114,7 +115,7 @@ func (m *model) findTick(msg findTickMsg) tea.Cmd {
 		if err != nil {
 			return findMsg{seq: msg.seq, err: err}
 		}
-		r, err := halyard.NewResolver(p)
+		r, err := action.NewResolver(p)
 		if err != nil {
 			return findMsg{seq: msg.seq, err: err}
 		}

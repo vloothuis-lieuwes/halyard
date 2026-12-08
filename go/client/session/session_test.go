@@ -11,6 +11,7 @@ import (
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 type fake struct {
@@ -47,7 +48,7 @@ func (f *fake) Page(ctx context.Context, _ string) (*halyard.Page, error) {
 	if len(f.pages) > 1 {
 		f.pages = f.pages[1:]
 	}
-	return halyard.Clone(p), nil
+	return page.Clone(p), nil
 }
 
 func (f *fake) Submit(_ context.Context, s *halyard.Submit) (*halyard.Outcome, error) {

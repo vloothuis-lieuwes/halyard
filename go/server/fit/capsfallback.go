@@ -1,0 +1,100 @@
+package fit
+
+import (
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+)
+
+// CapsFallbackPage returns p as a server sends it for caps. Without
+// NavCap it applies NavFallbackPage (spec 10.1). It removes region entries
+// whose type is not in caps (spec 10.2.2); a list that becomes empty stays
+// empty, so the page still declares no regions. Without ManyCap it removes many from actions, which
+// stay single-block actions (spec 6.8). Without UploadCap it leaves out the form actions of forms that hold a file input (spec
+// 6.5.2). It returns p itself when nothing changes; otherwise a shallow
+// copy. p is not changed.
+func CapsFallbackPage(p *halyard.Page, caps manifest.Caps) *halyard.Page {
+	if p == nil {
+		return p
+	}
+	if !caps.Has(halyard.NavCap) {
+		p = NavFallbackPage(p)
+	}
+	many, upload := caps.Has(halyard.ManyCap), caps.Has(halyard.UploadCap)
+	var fileForms *action.Resolver
+	if !upload {
+		fileForms, _ = action.NewResolver(p)
+	}
+	drop := func(a *halyard.Action) bool { return fileForms != nil && fileForms.OnFileForm(a) }
+	regions, cut := capsRegions(p.Regions, caps)
+	changed := cut
+	for i := range p.Actions {
+		changed = changed || drop(&p.Actions[i]) || !many && p.Actions[i].Many
+	}
+	if !changed {
+		return p
+	}
+	c := *p
+	c.Regions = regions
+	c.Actions = nil
+	for i := range p.Actions {
+		if !drop(&p.Actions[i]) {
+			a := p.Actions[i]
+			if !many {
+				a.Many = false
+			}
+			c.Actions = append(c.Actions, a)
+		}
+	}
+	return &c
+}
+
+// CapsFallbackShell returns s as a server sends it for caps: region
+// entries whose type is not in caps are removed (spec 10.2.2). s is not
+// changed.
+func CapsFallbackShell(s *halyard.Shell, caps manifest.Caps) *halyard.Shell {
+	if s == nil {
+		return s
+	}
+	regions, cut := capsRegions(s.Regions, caps)
+	if !cut {
+		return s
+	}
+	c := *s
+	c.Regions = regions
+	return &c
+}
+
+// capsRegions returns the entries of rs whose type is in caps, and whether
+// any was removed. A nil list stays nil.
+func capsRegions(rs []halyard.Region, caps manifest.Caps) ([]halyard.Region, bool) {
+	keep := true
+	for _, r := range rs {
+		keep = keep && caps.Has(r.Type)
+	}
+	if keep {
+		return rs, false
+	}
+	out := []halyard.Region{}
+	for _, r := range rs {
+		if caps.Has(r.Type) {
+			out = append(out, r)
+		}
+	}
+	return out, true
+}
+
+// CapsFallbackFrame applies CapsFallbackPage to a page frame. f is not
+// changed.
+func CapsFallbackFrame(f *halyard.Frame, caps manifest.Caps) *halyard.Frame {
+	if f == nil || f.Page == nil {
+		return f
+	}
+	p := CapsFallbackPage(f.Page, caps)
+	if p == f.Page {
+		return f
+	}
+	c := *f
+	c.Page = p
+	return &c
+}

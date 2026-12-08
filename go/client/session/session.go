@@ -17,6 +17,9 @@ import (
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // Client is what a queue and its sessions need from the server.
@@ -54,7 +57,7 @@ var (
 type Options struct {
 	// Types gives the prop types of block types, for optimistic set
 	// (spec 6.7). Nil knows the baseline only.
-	Types halyard.PropTypes
+	Types PropTypes
 	// Backoff returns the wait before reconnect attempt n, from 0. The
 	// default doubles from 500ms up to 30s.
 	Backoff func(n int) time.Duration
@@ -229,10 +232,10 @@ func (s *Session) Snapshot() Snapshot {
 		Focus: s.focus, Stream: s.state, Err: s.err,
 	}
 	if s.page != nil {
-		out.Page = halyard.Clone(s.page)
+		out.Page = page.Clone(s.page)
 	}
 	if s.confirmed != nil {
-		out.Confirmed = halyard.Clone(s.confirmed)
+		out.Confirmed = page.Clone(s.confirmed)
 	}
 	if s.gone != nil {
 		g := *s.gone
@@ -261,7 +264,7 @@ func (s *Session) update(fn func()) {
 		for i, e := range s.entries {
 			subs[i] = e.Submit()
 		}
-		s.page = halyard.Display(s.confirmed, subs, s.opts.Types)
+		s.page = Display(s.confirmed, subs, s.opts.Types)
 	}
 	s.mu.Unlock()
 	if s.opts.OnChange != nil {
@@ -392,7 +395,7 @@ func (s *Session) fetch(ctx context.Context) (*halyard.Page, error) {
 		}
 		return nil, err
 	}
-	if err := halyard.Validate(p); err != nil {
+	if err := page.Validate(p); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -401,7 +404,7 @@ func (s *Session) fetch(ctx context.Context) (*halyard.Page, error) {
 // goneProblem returns the problem of an answer that makes the page gone.
 func goneProblem(err error) *halyard.Problem {
 	pe, ok := errors.AsType[*client.ProblemError](err)
-	if !ok || halyard.StreamStatus(pe.Status) != halyard.StreamGone {
+	if !ok || client.StreamStatus(pe.Status) != client.StreamGone {
 		return nil
 	}
 	p := pe.Problem
@@ -511,8 +514,8 @@ func (s *Session) Apply(ctx context.Context, f *halyard.Frame) error {
 
 // take applies frame f to conf, or fetches when it does not apply.
 func (s *Session) take(conf *halyard.Page, f *halyard.Frame, settle []*Entry, from *Entry) *fetchWait {
-	next, err := halyard.ApplyFrame(conf, f)
-	if errors.Is(err, halyard.ErrGone) {
+	next, err := frame.ApplyFrame(conf, f)
+	if errors.Is(err, frame.ErrGone) {
 		s.update(func() { s.remove(settle) })
 		g := halyard.Problem{Code: halyard.CodeNotFound}
 		if f.Gone != nil {
@@ -522,7 +525,7 @@ func (s *Session) take(conf *halyard.Page, f *halyard.Frame, settle []*Entry, fr
 		return nil
 	}
 	if err == nil {
-		err = halyard.Validate(next)
+		err = page.Validate(next)
 	}
 	if err != nil {
 		// A frame the page cannot take, or one that makes it invalid, fetches.
@@ -700,7 +703,7 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	if len(perf.Subjects) > 0 {
 		sub.Subjects, sub.Target = slices.Clone(perf.Subjects), perf.Target
 		if len(a.Touches) > 0 {
-			if r, err := halyard.NewResolver(from); err == nil {
+			if r, err := action.NewResolver(from); err == nil {
 				for _, id := range perf.Subjects {
 					if pre := r.Preconditions(a, id); len(pre) > 0 {
 						if sub.SubjectPreconditions == nil {
@@ -717,7 +720,7 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 	var changed []string
 	touches := a.Touches
 	if len(perf.Subjects) == 0 && perf.Subject != "" {
-		if r, err := halyard.NewResolver(from); err == nil {
+		if r, err := action.NewResolver(from); err == nil {
 			if auto := r.AutosaveAction(perf.Subject); auto != nil && auto.ID == a.ID {
 				changed = slices.Sorted(maps.Keys(perf.Values))
 				touches = slices.DeleteFunc(slices.Clone(a.Touches), func(f string) bool { return !slices.Contains(changed, f) })
@@ -731,7 +734,7 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 			pageFrom, readSeq = perf.Read.Page, min(readSeq, perf.Read.Seq)
 		}
 		if perf.Subject != "" && len(a.Touches) > 0 {
-			if r, err := halyard.NewResolver(pageFrom); err == nil {
+			if r, err := action.NewResolver(pageFrom); err == nil {
 				if pre := r.PreconditionsFor(a, perf.Subject, changed); len(pre) > 0 {
 					sub.Preconditions = pre
 				}
@@ -813,7 +816,7 @@ func (s *Session) handle(ctx context.Context, e *Entry, r Result, subject string
 			if len(warnings) > 0 {
 				s.warnings.set(subject, warnings)
 			}
-		} else if _, ask := halyard.NeedsInput(out); !ask && len(refused) > 0 {
+		} else if _, ask := action.NeedsInput(out); !ask && len(refused) > 0 {
 			// A needs_input refusal is not an error: the caller opens its
 			// to as a task (spec 7.2).
 			s.problems.set(subject, refused)

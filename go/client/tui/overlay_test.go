@@ -5,24 +5,25 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 )
 
 // overlayServer has a main page /p with rows a, b and c. Its action show
 // (key s, enter) opens /e/{id} in the overlay region fly. The page /e/c
 // has a row c1 whose action more opens /f/{id} in fly too.
 func overlayServer() *server {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
 	show := nav("show", "/e/{id}")
 	show.Region, show.Key = "fly", "s"
 	p.Actions = []halyard.Action{show}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	for _, id := range []string{"a", "b", "c"} {
-		s.pages["/e/"+id] = page("/e/"+id, "Detail "+id, entry(id+"1", "Row "+id+"1"))
+		s.pages["/e/"+id] = testPage("/e/"+id, "Detail "+id, entry(id+"1", "Row "+id+"1"))
 	}
 	more := nav("more", "/f/{id}")
 	more.Region = "fly"
 	s.pages["/e/c"].Actions = []halyard.Action{more}
-	s.pages["/f/c1"] = page("/f/c1", "Further", entry("f", "Further row"))
+	s.pages["/f/c1"] = testPage("/f/c1", "Further", entry("f", "Further row"))
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "fly", Type: "t.fly@1"}}}
 	return s
@@ -30,7 +31,7 @@ func overlayServer() *server {
 
 func overlayRenderers() *Renderers {
 	r := regionRenderers()
-	Region(r, "t.fly@1", Overlay, halyard.RegionPush, Transient())
+	Region(r, "t.fly@1", Overlay, shell.RegionPush, Transient())
 	return r
 }
 
@@ -108,11 +109,11 @@ func TestOverlayToggleClosesPagesAbove(t *testing.T) {
 
 func TestOverlayToggleByNavKey(t *testing.T) {
 	r := regionRenderers()
-	Region(r, "t.fly@1", Overlay, halyard.RegionReset, Transient())
-	tasks := page("/tasks", "Tasks", entry("t1", "Task one"))
+	Region(r, "t.fly@1", Overlay, shell.RegionReset, Transient())
+	tasks := testPage("/tasks", "Tasks", entry("t1", "Task one"))
 	next := halyard.Action{ID: "next", Kind: halyard.KindOpen, Label: "Next", To: "/tasks?page=2", Key: "N", Scope: halyard.Scope{Level: halyard.LevelPage}}
 	tasks.Actions = []halyard.Action{next}
-	s := &server{pages: map[string]*halyard.Page{"/p": page("/p", "P", entry("a", "Alpha")), "/tasks": tasks}}
+	s := &server{pages: map[string]*halyard.Page{"/p": testPage("/p", "P", entry("a", "Alpha")), "/tasks": tasks}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}},
 		Nav:     []halyard.NavItem{{Label: "Home", Path: "/p"}, {Label: "Tasks", Path: "/tasks", Region: "peek", Key: "t"}}}

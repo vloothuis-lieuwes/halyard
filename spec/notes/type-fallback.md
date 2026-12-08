@@ -268,7 +268,7 @@ type CodeFallback struct {
 	From, To string
 	Map      func(ctx context.Context, it FallbackItem) (label string, props halyard.Props, err error)
 }
-// server.Options.Fallbacks []halyard.CodeFallback
+// server.Options.Fallbacks []fit.CodeFallback
 ```
 
 Elixir:

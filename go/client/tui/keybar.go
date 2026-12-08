@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 )
 
 // KeyHint is a key a lens handles now, for the key bar. Keys are Bubble
@@ -373,7 +374,7 @@ func (m *model) keyHints() []hint {
 	tail := []hint{{key: "tab", label: T("pane")}, {key: "q", label: T("quit")}}
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second && m.shell != nil {
 		var hs []hint
-		keys := halyard.NavKeys(m.shell)
+		keys := shell.NavKeys(m.shell)
 		for _, n := range m.shell.Nav {
 			if n.Key != "" && keys[n.Key] == n.Path {
 				hs = append(hs, hint{key: n.Key, label: barLabel(n.Label)})
@@ -386,7 +387,7 @@ func (m *model) keyHints() []hint {
 	}
 	if m.focus == focusNav {
 		hs := []hint{{key: "enter", label: T("open")}}
-		if m.shell != nil && len(halyard.NavKeys(m.shell)) > 0 {
+		if m.shell != nil && len(shell.NavKeys(m.shell)) > 0 {
 			hs = append(hs, hint{key: "g…", label: T("go to")})
 		}
 		if len(m.stack) > 0 {
@@ -478,7 +479,7 @@ func (m *model) keyHints() []hint {
 	if pv.queryAction() != nil {
 		hs = append(hs, hint{key: "/", label: T("filter")})
 	}
-	if _, ok := halyard.SearchPath(m.shell, "x"); ok {
+	if _, ok := shell.SearchPath(m.shell, "x"); ok {
 		hs = append(hs, hint{key: ":", label: T("search")})
 	}
 	switch rg := m.focusedRegion(); {

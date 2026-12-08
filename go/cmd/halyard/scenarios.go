@@ -22,7 +22,10 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/outline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // The scenarios are copies of spec/scenarios; TestScenarioCopies keeps them
@@ -206,7 +209,7 @@ func (sc *scenario) check() error {
 		return errors.New("pages and steps are required")
 	}
 	for k, p := range sc.Pages {
-		if err := halyard.Validate(p); err != nil {
+		if err := page.Validate(p); err != nil {
 			return fmt.Errorf("page %s: %w", k, err)
 		}
 	}
@@ -356,10 +359,10 @@ func (sc *scenario) frame(e frameEntry) (*halyard.Frame, error) {
 	if err != nil {
 		return nil, err
 	}
-	got, err := halyard.ApplyFrame(from, e.Frame)
+	got, err := frame.ApplyFrame(from, e.Frame)
 	switch {
 	case e.Reload:
-		if !errors.Is(err, halyard.ErrReload) {
+		if !errors.Is(err, frame.ErrReload) {
 			return nil, fmt.Errorf("applied to %s it must reload, got %v", e.From, err)
 		}
 	case e.Gives != "":
@@ -1161,7 +1164,7 @@ func (rn *playRun) playCheckpoint(i int, st step) bool {
 	exp := map[string]any{}
 	var outlines []string
 	for _, k := range st.Display {
-		o, err := halyard.Outline(rn.sc.Pages[k])
+		o, err := outline.Outline(rn.sc.Pages[k])
 		if err != nil {
 			o = ""
 		}

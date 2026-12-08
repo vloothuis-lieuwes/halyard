@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 )
 
 // TestMain runs the tests without the user's own editor: with $VISUAL or
@@ -41,14 +42,14 @@ func bodyPages() (*halyard.Page, *halyard.Page) {
 	body := entry("body", "Description")
 	body.Class = "body"
 	body.Props = halyard.Props{"text": "Hello brave new world"}
-	t := page("/t", "Task", entry("head", "Header"), body)
+	t := testPage("/t", "Task", entry("head", "Header"), body)
 	t.Actions = []halyard.Action{
 		{ID: "edit", Label: "Edit description", Kind: halyard.KindSubmit, Key: "b", Touches: []string{"text"}, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "body"}}},
 		{ID: "quote", Label: "Comment on the passage", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureQuote, Target: &halyard.Target{ID: "body"}}},
 	}
 	t.Classes = map[string]halyard.Class{"body": {Actions: []string{"edit", "quote"}}}
-	act := page("/act", "Edit description", inputBlock("content", "Description", halyard.Props{"name": "content", "input": "longtext", "format": "markdown", "value": "old"}))
+	act := testPage("/act", "Edit description", inputBlock("content", "Description", halyard.Props{"name": "content", "input": "longtext", "format": "markdown", "value": "old"}))
 	act.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Edit description", Start: "content", End: "content"}}
 	act.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Weight: "main", Key: "Enter", Scope: formScope("form")}}
 	return t, act
@@ -326,7 +327,7 @@ func TestBoxHintListsOnlyKeysThatWork(t *testing.T) {
 // stopsPage has display-only rows, a row that opens, a header with its
 // own action, and a form whose header has only the form's action.
 func stopsPage() *halyard.Page {
-	p := page("/s", "Stops", entry("note", "Just text"), entry("go", "Opens"), entry("hist1", "Changed title"),
+	p := testPage("/s", "Stops", entry("note", "Just text"), entry("go", "Opens"), entry("hist1", "Changed title"),
 		entry("hist2", "Changed status"), inputBlock("in", "Name", halyard.Props{"name": "n"}))
 	p.Markup = []halyard.Markup{
 		{ID: "sec", Kind: "halyard.section@1", Label: "Comments", Start: "go", End: "go"},
@@ -398,7 +399,7 @@ func TestScrollBetweenFarStops(t *testing.T) {
 		blocks = append(blocks, entry(fmt.Sprintf("h%d", i), fmt.Sprintf("History line %d", i)))
 	}
 	blocks = append(blocks, entry("last", "Last"))
-	p := page("/l", "Long", blocks...)
+	p := testPage("/l", "Long", blocks...)
 	p.Actions = []halyard.Action{
 		{ID: "o1", Label: "Open", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "first"}}},
 		{ID: "o2", Label: "Open", Kind: halyard.KindOpen, To: "/y", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "last"}}},
@@ -464,7 +465,7 @@ func TestTallStopIsReached(t *testing.T) {
 	}
 	body := entry("body", "Body")
 	body.Props = map[string]any{"text": strings.Join(long, "\n")}
-	p := page("/l", "Long", entry("first", "First"), entry("head", "Description"), body, entry("foot", "Comments"), entry("last", "Last"))
+	p := testPage("/l", "Long", entry("first", "First"), entry("head", "Description"), body, entry("foot", "Comments"), entry("last", "Last"))
 	for i, id := range []string{"first", "body", "last"} {
 		p.Actions = append(p.Actions, halyard.Action{ID: fmt.Sprintf("o%d", i), Label: "Open", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: id}}})
 	}
@@ -483,7 +484,7 @@ func TestTallStopIsReached(t *testing.T) {
 }
 
 func TestPageWithoutStopsHasNoSelection(t *testing.T) {
-	s := &server{pages: map[string]*halyard.Page{"/n": page("/n", "N", entry("a", "Alpha"), entry("b", "Beta"))}}
+	s := &server{pages: map[string]*halyard.Page{"/n": testPage("/n", "N", entry("a", "Alpha"), entry("b", "Beta"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/n"}
 	h := newMulti(t, s, nil)
 	h.until("Beta")
@@ -499,7 +500,7 @@ func TestPageWithoutStopsHasNoSelection(t *testing.T) {
 func navServer() *server {
 	s := &server{pages: map[string]*halyard.Page{}}
 	for _, p := range []string{"/a", "/b", "/c", "/d"} {
-		s.pages[p] = page(p, "Page "+p[1:], entry("x"+p[1:], "Body "+p[1:]))
+		s.pages[p] = testPage(p, "Page "+p[1:], entry("x"+p[1:], "Body "+p[1:]))
 	}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/a"}
 	return s
@@ -615,9 +616,9 @@ func TestRegionResetKeepsFocus(t *testing.T) {
 	r := hostRenderers(&views, func(l *testLens) map[string]func() tea.Cmd {
 		return map[string]func() tea.Cmd{"x": func() tea.Cmd { return l.env.Reset("/b") }}
 	}, nil)
-	Region(r, "t.pane@1", Leading, halyard.RegionReset)
+	Region(r, "t.pane@1", Leading, shell.RegionReset)
 	s := navServer()
-	side := page("/_side", "Side", entry("sw", "Switch"), entry("e", "Entry"))
+	side := testPage("/_side", "Side", entry("sw", "Switch"), entry("e", "Entry"))
 	side.Lens = "t.strip@1"
 	s.pages["/_side"] = side
 	s.shell.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}
@@ -674,7 +675,7 @@ func TestBoxTakesMoreThan99Lines(t *testing.T) {
 // block.
 func TestRegionTaskReturnsFocus(t *testing.T) {
 	s := bodyServer(func(int) *halyard.Outcome { return stored() })
-	l := page("/l", "List", entry("i1", "Item one"))
+	l := testPage("/l", "List", entry("i1", "Item one"))
 	l.Actions = []halyard.Action{{ID: "open", Kind: halyard.KindOpen, Label: "Open", To: "/t", Region: "insp", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "i1"}}}}
 	l.Regions = []halyard.Region{{ID: "insp", Type: "t.peek@1"}}
 	s.pages["/l"] = l

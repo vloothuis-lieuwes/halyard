@@ -289,17 +289,17 @@ on the view's cursor. A change of the passage closes the view.
   except for a same-page replace. Overlay regions draw in a column after
   the left pane while they hold a page; the shell nav stays. A same-page
   `open` or query from a region page updates it in place
-  (`halyard.RegionInPlace`). Only registered
+  (`shell.RegionInPlace`). Only registered
   types go into caps; none is registered by default. Region entries of
   other types are dropped and logged. Each region keeps its region stack
   of paths, and only the page it shows has a page view and a stream: the
   top of the stack, or the region's `path` when the stack is empty.
   Regions with the same id, type and path keep their stack when the
-  screen changes (`halyard.RegionKeep`); while the top page loads, the
+  screen changes (`shell.RegionKeep`); while the top page loads, the
   regions stay. Leading regions draw in the left pane, trailing regions
   in a right column, several on one side one above the other. An `open`
-  action with `region` uses `halyard.RegionOpen`. Navigation and outcomes
-  from a region page use `halyard.RegionNavigate` with the region's rule;
+  action with `region` uses `shell.RegionOpen`. Navigation and outcomes
+  from a region page use `shell.RegionNavigate` with the region's rule;
   a dismiss closes the top page. An outcome applies only while its page
   is still the top of its region stack. Region submits send no stack. `esc` in
   a focused region closes its top page; `tab`, `shift+tab` and `ctrl+b`
@@ -407,14 +407,14 @@ where the token goes. The network is untrusted.
 | Server text in the file attacks the editor (modelines, Emacs file variables, escape sequences). | The file holds the cleaned text: no control or bidi characters. Residual: server text can hold a vim modeline or Emacs local variables, which an editor that reads them would act on. Use an editor with modelines off. |
 | The terminal stays in raw or alt-screen mode after the editor. | Bubble Tea releases the terminal before the editor and restores it after, whatever the exit status. A failed editor changes nothing (tested). Residual: `ctrl+c` in an editor that leaves the terminal in cooked mode also reaches the app, which then quits; its deferred cleanup removes the directory. |
 | A late external edit overwrites a newer value or a new page. | The save carries the page's preconditions; `stale` keeps the editor open. When the box closed meanwhile, nothing is sent and the file is kept (tested). |
-| Quote values exceed the bounds or take text from another block. | Values come from one block's displayed text; the quote is trimmed and 1 to 1000 code points, prefix and suffix at most 32, checked with `halyard.QuoteProblem` before sending (tested). |
+| Quote values exceed the bounds or take text from another block. | Values come from one block's displayed text; the quote is trimmed and 1 to 1000 code points, prefix and suffix at most 32, checked with `action.QuoteProblem` before sending (tested). |
 | Navigation (`nav@1`) moves the user somewhere unexpected. | Only paths `halyard.ValidPath` accepts; applied only while the submit's screen is current; a dismiss never leaves the app: an empty stack opens the shell's home (tested). |
 | Find sends typed text away. | Only when the shell has a valid `search`, to the same server as every request, only the trimmed text as `q`, only after a 200 ms pause; never logged by the app. Residual: the text is in a GET URL, which a proxy may log; core 10.5 asks the server not to log it. A review capture taken while the box is open writes the screen and path, with the text, to the chosen review folder. |
 | A search result spoofs a client row or leads elsewhere. | Labels and details go through `Line`, then are cut to 128 bytes; only `open` actions whose filled `to` passes `ValidPath` give results (`Resolver.SearchResults`), at most 20; an answer for an older query number is dropped (tested). |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
 | A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn, and each drawn row is kept until the page changes, so a costly row is decoded once per change, width and selection. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test loads a page of 60 000 blocks, 2 000 actions and 2 000 warnings, and a page with one block of 5 MB of text and 20 000 fields. It moves through each page and opens the page menu, and asserts that every frame takes under 200 ms and fits the screen; measured frames take under 3 ms. Residual: each change of a page costs time that grows with its size, about 1 s for these pages (the test asserts under 20 s, for slow runners with the race detector), and the screen does not respond during it. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |
-| Malformed data crashes the app. | Data is checked with `halyard.Validate` before it is drawn. A renderer panic is recovered and the block shows as unsupported (tested). A panic in the stream goroutine is recovered and reported; no test covers this, as the session has no way to make it panic. Bubble Tea recovers panics in `Update`, `View` and commands, and restores the terminal. |
+| Malformed data crashes the app. | Data is checked with `page.Validate` before it is drawn. A renderer panic is recovered and the block shows as unsupported (tested). A panic in the stream goroutine is recovered and reported; no test covers this, as the session has no way to make it panic. Bubble Tea recovers panics in `Update`, `View` and commands, and restores the terminal. |
 | A pattern hangs the interface. | RE2 runs in linear time. |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 replaces the content with the problem. |
@@ -437,7 +437,7 @@ supplies a bearer token.
   `touches` is sent at once and holds nothing up.
 - **Tokens.** Just before a queued submit is sent, its preconditions are
   refreshed from the queue's own stored answers received after the read
-  point of the page it was made on, with `halyard.RefreshPreconditions`.
+  point of the page it was made on, with `session.RefreshPreconditions`.
   Tokens never come from a stream frame or a fetch.
 - **Answers.** A refusal drops the unsent submits on the same path and
   subject. A timeout, network failure or server error is an unknown result:

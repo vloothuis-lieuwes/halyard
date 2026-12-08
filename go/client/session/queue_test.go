@@ -74,7 +74,7 @@ func queuePage(pos string) *halyard.Page {
 	return p
 }
 
-func action(p *halyard.Page, id string) *halyard.Action {
+func actionByID(p *halyard.Page, id string) *halyard.Action {
 	for i := range p.Actions {
 		if p.Actions[i].ID == id {
 			return &p.Actions[i]
@@ -111,9 +111,9 @@ func TestQueueSendsInOrder(t *testing.T) {
 	first := g.hold("note/a")
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	time.Sleep(20 * time.Millisecond)
 	if got := g.sentKeys(); len(got) != 1 {
@@ -137,8 +137,8 @@ func TestAnySubmitDoesNotWait(t *testing.T) {
 	defer close(first)
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
-	c := submitAsync(s, ctx, action(p, "ping"), Performance{Subject: "b"})
+	submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
+	c := submitAsync(s, ctx, actionByID(p, "ping"), Performance{Subject: "b"})
 	select {
 	case r := <-c:
 		if r.err != nil {
@@ -157,10 +157,10 @@ func TestRefusalDropsLaterSubmitsOnTheSameSubject(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
-	c3 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
+	c3 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 3 })
 	close(first)
 	if r := <-c1; r.err != nil || r.out.Outcome != halyard.Refused {
@@ -190,9 +190,9 @@ func TestQueueTimeoutBoundsTheWait(t *testing.T) {
 	ctx := context.Background()
 	_ = s.Load(ctx)
 	p := s.Snapshot().Page
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 1 })
-	c2 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	start := time.Now()
 	r1 := <-c1
 	if _, ok := errors.AsType[*Unknown](r1.err); !ok {
@@ -242,11 +242,11 @@ func TestQueueLimitRefusesAtOnce(t *testing.T) {
 	defer close(first)
 	s, p := loaded(t, g, QueueOptions{Limit: 1})
 	ctx := context.Background()
-	submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
-	if _, err := s.Submit(ctx, action(p, "note"), Performance{Subject: "page"}); !errors.Is(err, ErrQueueFull) {
+	if _, err := s.Submit(ctx, actionByID(p, "note"), Performance{Subject: "page"}); !errors.Is(err, ErrQueueFull) {
 		t.Fatalf("want ErrQueueFull, got %v", err)
 	}
 	if n := s.Snapshot().Pending; n != 2 {
@@ -269,12 +269,12 @@ func TestCancelDropsUnsentSubmitsOnTheSameSubject(t *testing.T) {
 	first := g.hold("note/a")
 	s, p := loaded(t, g, QueueOptions{})
 	bg := context.Background()
-	c1 := submitAsync(s, bg, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, bg, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
 	ctx, cancel := context.WithCancel(bg)
-	c2 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
-	c3 := submitAsync(s, bg, action(p, "owner"), Performance{Subject: "b", Values: map[string]any{"value": "Bo"}})
+	c3 := submitAsync(s, bg, actionByID(p, "owner"), Performance{Subject: "b", Values: map[string]any{"value": "Bo"}})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 3 })
 	cancel()
 	if r := <-c2; !errors.Is(r.err, context.Canceled) {
@@ -306,9 +306,9 @@ func TestPreconditionsComeFromOwnAnswers(t *testing.T) {
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
 	// Both are made on the page at position 1, with token "1".
-	c1 := submitAsync(s, ctx, action(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
+	c1 := submitAsync(s, ctx, actionByID(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	touching := *action(p, "note")
+	touching := *actionByID(p, "note")
 	touching.Touches = []string{"owner"}
 	c2 := submitAsync(s, ctx, &touching, Performance{Subject: "a"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
@@ -334,9 +334,9 @@ func TestStreamTokenIsNeverUsed(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
+	c2 := submitAsync(s, ctx, actionByID(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	// Another user's change arrives on the stream with token "9".
 	b := queuePage("5").Blocks[0]
@@ -362,7 +362,7 @@ func TestOutcomeFrameOlderThanThePageFetches(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
 	// A stream frame after the submit was sent: the outcome frame may be
 	// older than the page.
@@ -395,9 +395,9 @@ func TestGoneAnswerDropsThePage(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	close(first)
 	if r := <-c1; func() bool { pe, ok := errors.AsType[*client.ProblemError](r.err); return !ok || pe.Status != 410 }() {
@@ -417,7 +417,7 @@ func TestOther4xxIsARefusal(t *testing.T) {
 		return nil, &client.ProblemError{Status: 422}
 	})
 	s, p := loaded(t, g, QueueOptions{})
-	out, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"})
+	out, err := s.Submit(context.Background(), actionByID(p, "note"), Performance{Subject: "a"})
 	if err != nil || out.Outcome != halyard.Refused || out.Refused[0].Code != halyard.CodeInvalid {
 		t.Fatalf("out %+v err %v", out, err)
 	}
@@ -434,7 +434,7 @@ func TestClosedPageSubmitsAreStillSentButNotApplied(t *testing.T) {
 	ctx := context.Background()
 	_ = s.Load(ctx)
 	p := s.Snapshot().Page
-	c := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
 	s.Close()
 	g.mu.Lock()
@@ -466,9 +466,9 @@ func TestFocusOnlyForTheLatestSubmit(t *testing.T) {
 	second := g.hold("note/b")
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c2 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	close(first)
 	<-c1
@@ -487,7 +487,7 @@ func TestBulkSubmitUsesTheQueue(t *testing.T) {
 		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Base: "1", Patch: &halyard.Patch{}}}, nil
 	})
 	s, p := loaded(t, g, QueueOptions{})
-	touching := *action(p, "note")
+	touching := *actionByID(p, "note")
 	touching.Touches = []string{"owner"}
 	if _, err := s.Submit(context.Background(), &touching, Performance{Subjects: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
@@ -510,7 +510,7 @@ func TestEveryGoneStatusDropsThePage(t *testing.T) {
 			return nil, &client.ProblemError{Status: status}
 		})
 		s, p := loaded(t, g, QueueOptions{})
-		if _, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"}); err == nil {
+		if _, err := s.Submit(context.Background(), actionByID(p, "note"), Performance{Subject: "a"}); err == nil {
 			t.Fatalf("%d: no error", status)
 		}
 		if g := s.Snapshot().Gone; g == nil || g.Code != halyard.CodeNotFound {
@@ -525,9 +525,9 @@ func TestGoneFrameDropsUnsentSubmits(t *testing.T) {
 	defer close(first)
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "b"})
+	c := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	if err := s.Apply(ctx, &halyard.Frame{Position: "2", Gone: &halyard.Problem{Code: "gone_away"}}); err != nil {
 		t.Fatal(err)
@@ -543,7 +543,7 @@ func TestMalformedOutcomeIsUnknown(t *testing.T) {
 		return &halyard.Outcome{Outcome: "maybe"}, nil
 	})
 	s, p := loaded(t, g, QueueOptions{})
-	if _, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"}); func() bool { _, ok := errors.AsType[*Unknown](err); return !ok }() {
+	if _, err := s.Submit(context.Background(), actionByID(p, "note"), Performance{Subject: "a"}); func() bool { _, ok := errors.AsType[*Unknown](err); return !ok }() {
 		t.Fatalf("want *Unknown, got %v", err)
 	}
 }
@@ -558,11 +558,11 @@ func TestCodelessProblemsAreLeftOut(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	_, _ = s.Submit(ctx, action(p, "note"), Performance{Subject: "a"})
+	_, _ = s.Submit(ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	if ps := s.Snapshot().Problems; len(ps) != 0 {
 		t.Fatalf("codeless problem shown: %+v", ps)
 	}
-	out, err := s.Submit(ctx, action(p, "note"), Performance{Subject: "b"})
+	out, err := s.Submit(ctx, actionByID(p, "note"), Performance{Subject: "b"})
 	if err != nil || out.Refused[0].Code != halyard.CodeInvalid || out.Refused[0].Detail != "kept" {
 		t.Fatalf("4xx without a code: %+v %v", out, err)
 	}
@@ -581,9 +581,9 @@ func TestFetchTokenIsNeverUsed(t *testing.T) {
 	})
 	s, p := loaded(t, g, QueueOptions{})
 	ctx := context.Background()
-	c1 := submitAsync(s, ctx, action(p, "note"), Performance{Subject: "a"})
+	c1 := submitAsync(s, ctx, actionByID(p, "note"), Performance{Subject: "a"})
 	waitFor(t, func() bool { return len(g.sentKeys()) == 1 })
-	c2 := submitAsync(s, ctx, action(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
+	c2 := submitAsync(s, ctx, actionByID(p, "owner"), Performance{Subject: "a", Values: map[string]any{"value": "Bo"}})
 	waitFor(t, func() bool { return s.Snapshot().Pending == 2 })
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -641,7 +641,7 @@ func TestFetchAfterAnOutcomeIsBounded(t *testing.T) {
 	})
 	done := make(chan error, 1)
 	go func() {
-		_, err := s.Submit(context.Background(), action(p, "note"), Performance{Subject: "a"})
+		_, err := s.Submit(context.Background(), actionByID(p, "note"), Performance{Subject: "a"})
 		done <- err
 	}()
 	select {
@@ -675,7 +675,7 @@ func TestClosedSessionTakesNothing(t *testing.T) {
 	s, p := loaded(t, g, QueueOptions{})
 	s.Close()
 	ctx := context.Background()
-	if _, err := s.Submit(ctx, action(p, "note"), Performance{Subject: "a"}); !errors.Is(err, ErrClosed) {
+	if _, err := s.Submit(ctx, actionByID(p, "note"), Performance{Subject: "a"}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Submit: %v", err)
 	}
 	if err := s.Load(ctx); !errors.Is(err, ErrClosed) {

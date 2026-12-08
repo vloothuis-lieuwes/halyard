@@ -32,7 +32,11 @@ never carry information.
 | `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell, manifests and scenarios. |
 | `spec/vectors/` | Test vectors every implementation runs. |
 | `spec/scenarios/` | Client scenarios that `halyard scenarios` plays. |
-| `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, bundle, diff, conform, scenarios). |
+| `go/` | Go runtime. The module root holds the protocol types; `spec/design/code-layout.md` describes the layout. |
+| `go/domain/` | Rules both sides run: pages, actions and forms, frames, manifests, the baseline types. |
+| `go/client/` | HTTP client, page session, navigation and regions, inputs, the outline. |
+| `go/server/` | HTTP server helpers, and fitting responses to a client's caps. |
+| `go/cmd/`, `go/gen/`, `go/vectors/` | The `halyard` tool (gen, bundle, diff, conform, scenarios), code generation, the shared vectors. |
 | `go/client/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. A Git install of this repository exports it as `@sourcehaven/halyard/lit`, `@sourcehaven/halyard/lit/app` and `@sourcehaven/halyard/lit/style.css`; install `lit` alongside. |

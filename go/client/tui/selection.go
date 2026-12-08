@@ -10,6 +10,7 @@ import (
 	"github.com/rivo/uniseg"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // Passage selection for a quote gesture (spec 6.4, proposal
@@ -82,7 +83,7 @@ func (pv *pageView) quoteActions(id string) []*halyard.Action {
 	}
 	var out []*halyard.Action
 	for _, a := range pv.res.BlockActions(id) {
-		if halyard.IsQuote(a) && a.Kind == halyard.KindSubmit {
+		if action.IsQuote(a) && a.Kind == halyard.KindSubmit {
 			out = append(out, a)
 		}
 	}
@@ -652,7 +653,7 @@ func (m *model) runQuote() tea.Cmd {
 	case values == nil:
 		m.setError(fmt.Sprintf(T("Select 1 to %d characters."), halyard.MaxQuote))
 		return nil
-	case halyard.QuoteProblem(values) != "" || n == 0:
+	case action.QuoteProblem(values) != "" || n == 0:
 		m.setError(T("This passage cannot be sent."))
 		return nil
 	}
@@ -752,7 +753,7 @@ func (m *model) quoteHint(pv *pageView) (hint, bool) {
 // quoteTwin reports whether a is a quote action whose block has a
 // passage, and opens the view on it.
 func (m *model) quoteTwin(pv *pageView, a *halyard.Action, subject string) bool {
-	if !halyard.IsQuote(a) || a.Kind != halyard.KindSubmit ||
+	if !action.IsQuote(a) || a.Kind != halyard.KindSubmit ||
 		!slices.ContainsFunc(pv.quoteActions(subject), func(q *halyard.Action) bool { return q.ID == a.ID }) {
 		return false
 	}

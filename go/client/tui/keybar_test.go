@@ -68,7 +68,7 @@ func keyPage() *halyard.Page {
 	a.Class = "c"
 	b := entry("b", "Beta")
 	b.Class = "c2"
-	p := page("/p", "P", a, b)
+	p := testPage("/p", "P", a, b)
 	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"sel"}}, "c2": {Actions: []string{"bact"}}}
 	block := halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "a"}}
 	pg := halyard.Scope{Level: halyard.LevelPage}
@@ -132,7 +132,7 @@ func waitSubmit(t *testing.T, s *server, action, subject string) {
 }
 
 func TestBarFitsManyActions(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	for i := range 200 {
 		p.Actions = append(p.Actions, halyard.Action{ID: "p" + string(rune('a'+i%26)) + strings.Repeat("x", i/26), Label: strings.Repeat("Long label ", 10), Kind: halyard.KindSubmit, Key: string(rune('A' + i%26)), Scope: halyard.Scope{Level: halyard.LevelPage}})
 	}
@@ -147,7 +147,7 @@ func TestBarFitsManyActions(t *testing.T) {
 }
 
 func TestDangerKeyWaitsAfterItAppears(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Actions = []halyard.Action{{ID: "del", Label: "Delete", Kind: halyard.KindSubmit, Key: "d", Weight: "danger", Scope: halyard.Scope{Level: halyard.LevelPage}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -167,7 +167,7 @@ func TestDangerKeyWaitsAfterItAppears(t *testing.T) {
 }
 
 func TestLensGetsOnlyItsKeys(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
 	p.Lens = "t.strip@1"
 	p.Actions = []halyard.Action{
 		{ID: "hact", Label: "Server h", Kind: halyard.KindSubmit, Key: "h", Scope: halyard.Scope{Level: halyard.LevelPage}},
@@ -202,7 +202,7 @@ func TestLensGetsOnlyItsKeys(t *testing.T) {
 }
 
 func TestLensKeysPanic(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -271,7 +271,7 @@ func TestBarPerFocus(t *testing.T) {
 func TestEnterMergesOnlyItsOwnAction(t *testing.T) {
 	a := entry("a", "Alpha")
 	a.Class = "c"
-	p := page("/p", "P", a)
+	p := testPage("/p", "P", a)
 	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"sel", "del"}}}
 	block := halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "a"}}
 	p.Actions = []halyard.Action{
@@ -289,7 +289,7 @@ func TestEnterMergesOnlyItsOwnAction(t *testing.T) {
 }
 
 func TestAtMostFourLensHints(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -330,7 +330,7 @@ func TestDangerKeyWaitsAfterItChanges(t *testing.T) {
 func TestBarWorstCaseTime(t *testing.T) {
 	a := entry("a", "Alpha")
 	a.Class = "c"
-	p := page("/p", "P", a)
+	p := testPage("/p", "P", a)
 	var cls []string
 	keys := []rune("abcdefhilmnostuwxyzABCDEFHIJKLMNOPQRSTUVWXYZ0123456789")
 	for i := range 2000 {

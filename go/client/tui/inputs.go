@@ -6,7 +6,8 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	hinput "github.com/vloothuis-lieuwes/halyard/go/client/input"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
@@ -22,7 +23,7 @@ type relationMsg struct {
 
 // fetchRelation fetches the choices of relation input fd for the text q.
 func (m *model) fetchRelation(fd *field, q string, seq int) tea.Cmd {
-	path, ok := halyard.RelationPath(fd.in.Source, q)
+	path, ok := action.RelationPath(fd.in.Source, q)
 	if !ok {
 		return nil
 	}
@@ -124,7 +125,7 @@ func (m *model) uploaded(msg uploadedMsg) tea.Cmd {
 type suggestMsg struct {
 	fd      *field
 	seq     int
-	choices []halyard.SuggestChoice
+	choices []hinput.SuggestChoice
 	err     error
 }
 
@@ -148,7 +149,7 @@ func (fd *field) closeSuggest() {
 // Markdown input fd after an edit (spec 6.5.2). Only a typed character
 // opens it; while it is open, a new query fetches again.
 func (m *model) followSuggest(fd *field, typed bool) tea.Cmd {
-	q, ok := halyard.QueryBefore(fd.in.Suggest, fd.area.Value(), fd.caret())
+	q, ok := hinput.QueryBefore(fd.in.Suggest, fd.area.Value(), fd.caret())
 	if fd.sugQ == nil {
 		if !ok || !typed {
 			return nil
@@ -165,12 +166,12 @@ func (m *model) followSuggest(fd *field, typed bool) tea.Cmd {
 }
 
 // fetchSuggest fetches the choices of the open query q of fd.
-func (m *model) fetchSuggest(fd *field, q halyard.SuggestQuery, seq int) tea.Cmd {
+func (m *model) fetchSuggest(fd *field, q hinput.SuggestQuery, seq int) tea.Cmd {
 	i := slices.IndexFunc(fd.in.Suggest, func(e baseline.Suggest) bool { return e.Trigger == q.Trigger })
 	if i < 0 {
 		return nil
 	}
-	path, ok := halyard.RelationPath(fd.in.Suggest[i].Source, q.Query)
+	path, ok := action.RelationPath(fd.in.Suggest[i].Source, q.Query)
 	if !ok {
 		return nil
 	}
@@ -179,7 +180,7 @@ func (m *model) fetchSuggest(fd *field, q halyard.SuggestQuery, seq int) tea.Cmd
 		if err != nil {
 			return suggestMsg{fd: fd, seq: seq, err: err}
 		}
-		cs := halyard.SuggestChoices(p)
+		cs := hinput.SuggestChoices(p)
 		if len(cs) > maxRelationChoices {
 			cs = cs[:maxRelationChoices]
 		}

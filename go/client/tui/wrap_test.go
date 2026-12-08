@@ -39,7 +39,7 @@ func TestWrapRowHangsUnderTheLine(t *testing.T) {
 func TestListFieldWrapsUnderItsLabel(t *testing.T) {
 	e := entry("e", "Access point")
 	e.Props = halyard.Props{"fields": []any{map[string]any{"label": "Login", "value": strings.Repeat("password and code ", 8)}}}
-	h := newHarness(t, page("/p", "P", e), nil)
+	h := newHarness(t, testPage("/p", "P", e), nil)
 	screen := ansi.Strip(h.until("Login:"))
 	lines := strings.Split(screen, "\n")
 	body := func(l string) string { // the page pane, right of the sidebar

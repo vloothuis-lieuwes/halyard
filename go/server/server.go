@@ -17,7 +17,10 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/server/fit"
 )
 
 // ErrNotFound makes the page endpoint answer 404 and ends a stream with a
@@ -80,7 +83,7 @@ type Options struct {
 	Validate bool
 	// Fallbacks replace the expressions of declared fallback steps
 	// (spec/manifest.md 6.6). Handler fails when a step is not declared.
-	Fallbacks []halyard.CodeFallback
+	Fallbacks []fit.CodeFallback
 	// CapsMode says which caps lists the server stores for tokens (spec
 	// 18.2.3). Zero: CapsOpen.
 	CapsMode CapsMode
@@ -142,8 +145,8 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 	if h.capsStore, err = newCapsStore(o); err != nil {
 		return nil, err
 	}
-	h.fb = &halyard.Fallback{Catalog: o.Catalog, Code: o.Fallbacks, Strict: o.Validate,
-		Report: func(fp halyard.FallbackProblem) {
+	h.fb = &fit.Fallback{Catalog: o.Catalog, Code: o.Fallbacks, Strict: o.Validate,
+		Report: func(fp fit.FallbackProblem) {
 			o.Logger.Warn("halyard server: fallback", "id", fp.ID, "from", fp.From, "to", fp.To, "reason", fp.Reason)
 		}}
 	if err := h.fb.Check(); err != nil {
@@ -176,7 +179,7 @@ func Handler(p Provider, o Options) (http.Handler, error) {
 type handler struct {
 	p         Provider
 	o         Options
-	fb        *halyard.Fallback
+	fb        *fit.Fallback
 	catalog   []byte
 	manifests []byte
 	capsStore *capsStore
@@ -285,7 +288,7 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 	// Nav regions are checked against the shell's own regions, before the
 	// caps remove any: a client without the region opens a screen.
 	nav := halyard.NavRegionProblems(s)
-	s = halyard.CapsFallbackShell(s, caps)
+	s = fit.CapsFallbackShell(s, caps)
 	if h.o.Validate && h.invalid(append(CheckShell(h.o.Catalog, caps, s), nav...)) {
 		h.failInvalid(w)
 		return
@@ -352,11 +355,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	out.Frame = halyard.FitFrame(out.Frame, caps)
+	out.Frame = fit.FitFrame(out.Frame, caps)
 	if !caps.Has(halyard.NavCap) {
-		out = halyard.NavFallbackOutcome(out)
+		out = fit.NavFallbackOutcome(out)
 	}
-	out.Frame = halyard.CapsFallbackFrame(out.Frame, caps)
+	out.Frame = fit.CapsFallbackFrame(out.Frame, caps)
 	if out.Frame == nil && out.Outcome == halyard.Stored {
 		out.Frame = h.frameAfter(r.Context(), s.Path, caps)
 	}
@@ -382,8 +385,8 @@ func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*
 	if p, err = h.fb.Page(ctx, caps, p); err != nil {
 		return p, err
 	}
-	p = halyard.FitKinds(p, caps)
-	return halyard.CapsFallbackPage(p, caps), nil
+	p = fit.FitKinds(p, caps)
+	return fit.CapsFallbackPage(p, caps), nil
 }
 
 func (h *handler) frameAfter(ctx context.Context, path string, caps manifest.Caps) *halyard.Frame {
@@ -523,9 +526,9 @@ func (s *streamer) wake() bool {
 	if next.Position == s.last.Position {
 		return true
 	}
-	diff := halyard.Diff
+	diff := frame.Diff
 	if s.caps.Has(halyard.EditCap) {
-		diff = halyard.DiffEdit
+		diff = frame.DiffEdit
 	}
 	if !s.send(diff(s.last, next)) {
 		return false
@@ -621,7 +624,7 @@ func goneProblem(err error) *halyard.Problem {
 // A quote submit (spec 6.4) with values outside the bounds is refused
 // as invalid; the server still has to find the quote in the block's text.
 func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
-	r, err := halyard.NewResolver(p)
+	r, err := action.NewResolver(p)
 	if err != nil {
 		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: "The page is invalid."}
 	}
@@ -655,8 +658,8 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 			if bad := checkChange(r, a, s); bad != nil {
 				return nil, bad
 			}
-			if halyard.IsQuote(a) {
-				if path := halyard.QuoteProblem(s.Values); path != "" {
+			if action.IsQuote(a) {
+				if path := action.QuoteProblem(s.Values); path != "" {
 					return nil, &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "The quote is not valid."}
 				}
 			}
@@ -672,7 +675,7 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 // sends the whole form, so several inputs and readonly inputs pass; the
 // data source never writes a readonly input. It returns nil for any other
 // submit.
-func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
+func checkChange(r *action.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
 	auto := r.AutosaveAction(s.Subject)
 	if auto == nil || auto.ID != a.ID {
 		return nil
@@ -682,7 +685,7 @@ func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *hal
 	}
 	inputs, _ := r.Form(s.Subject)
 	for _, name := range slices.Sorted(maps.Keys(s.Values)) {
-		if !slices.ContainsFunc(inputs, func(fi halyard.FormInput) bool { return fi.In.Name == name }) {
+		if !slices.ContainsFunc(inputs, func(fi action.FormInput) bool { return fi.In.Name == name }) {
 			path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
 			return &halyard.Problem{Code: halyard.CodeInvalid, Path: path, Subject: s.Subject, Detail: "This form has no such input."}
 		}
@@ -690,28 +693,28 @@ func checkChange(r *halyard.Resolver, a *halyard.Action, s *halyard.Submit) *hal
 	return nil
 }
 
-func checkBulk(r *halyard.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
+func checkBulk(r *action.Resolver, p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Problem) {
 	if bad := bulkShape(s); bad != "" {
 		return nil, &halyard.Problem{Code: halyard.CodeInvalid, Detail: bad}
 	}
 	unknown := func(id string) *halyard.Problem {
 		return &halyard.Problem{Code: halyard.CodeUnknownAction, Subject: id, Detail: "This action is not available."}
 	}
-	var action *halyard.Action
+	var act *halyard.Action
 	for i := range p.Actions {
-		if p.Actions[i].ID == s.Action && halyard.IsBulk(&p.Actions[i]) {
-			action = &p.Actions[i]
+		if p.Actions[i].ID == s.Action && action.IsBulk(&p.Actions[i]) {
+			act = &p.Actions[i]
 		}
 	}
-	if action == nil || halyard.IsBulkDrop(action) != (s.Target != "") {
+	if act == nil || action.IsBulkDrop(act) != (s.Target != "") {
 		return nil, unknown(s.Subjects[0])
 	}
 	for _, id := range s.Subjects {
-		if len(r.ApplicableSubjects(action, []string{id}, s.Target)) == 0 {
+		if len(r.ApplicableSubjects(act, []string{id}, s.Target)) == 0 {
 			return nil, unknown(id)
 		}
 	}
-	return action, nil
+	return act, nil
 }
 
 // bulkShape returns why the subjects of s break the rules of spec 6.8, or

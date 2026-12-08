@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // saveState is what an input of an autosave form shows (spec 6.5.4).
@@ -110,10 +111,10 @@ func (fd *field) rebase(in input, width int) {
 
 // autosave returns the resolver of the confirmed page and the autosave
 // action of form fid on it (spec 6.5.4), or a nil action.
-func (pv *pageView) autosave(fid string) (*halyard.Resolver, *halyard.Action) {
+func (pv *pageView) autosave(fid string) (*action.Resolver, *halyard.Action) {
 	r := pv.raw
 	if c := pv.snap.Confirmed; c != nil {
-		if cr, err := halyard.NewResolver(c); err == nil {
+		if cr, err := action.NewResolver(c); err == nil {
 			r = cr
 		}
 	}
@@ -133,7 +134,7 @@ func (pv *pageView) isAutosave(fid string) bool {
 func (pv *pageView) change(fid string, fd *field) (a *halyard.Action, values map[string]any, problem string, err error) {
 	r, a := pv.autosave(fid)
 	if a == nil || fd.in.Readonly {
-		return nil, nil, "", halyard.ErrNotOffered
+		return nil, nil, "", action.ErrNotOffered
 	}
 	v, problem := fd.value(true)
 	if problem != "" {
@@ -147,7 +148,7 @@ func (pv *pageView) change(fid string, fd *field) (a *halyard.Action, values map
 		eff = fd.sentVal
 	}
 	values, _, err = r.ChangeSubmit(a, fid, fd.in.Name, v, eff)
-	if errors.Is(err, halyard.ErrRequired) {
+	if errors.Is(err, action.ErrRequired) {
 		return a, nil, T("Required."), nil
 	}
 	return a, values, "", err
@@ -211,7 +212,7 @@ func (m *model) keep(pv *pageView, fid string, fd *field) tea.Cmd {
 		// Not sent: the draft stays with the problem.
 		fd.err, fd.unsent = problem, true
 		return nil
-	case errors.Is(err, halyard.ErrUnchanged):
+	case errors.Is(err, action.ErrUnchanged):
 		fd.err, fd.unsent = "", false
 		if fd.pending == 0 {
 			fd.read = nil
@@ -340,8 +341,8 @@ func atInput(path, name string) bool {
 // sameValue reports whether two values of an input of type typ give the
 // same pairs (spec 6.5.1).
 func sameValue(typ string, a, b any) bool {
-	pa, ok1 := halyard.QueryValues(typ, a)
-	pb, ok2 := halyard.QueryValues(typ, b)
+	pa, ok1 := action.QueryValues(typ, a)
+	pb, ok2 := action.QueryValues(typ, b)
 	return ok1 && ok2 && slices.Equal(pa, pb)
 }
 

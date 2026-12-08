@@ -4,7 +4,7 @@ import Testing
 
 @testable import Halyard
 
-// The scale vectors (spec/vectors/README.md, "Scale"). Mirrors go/scale_test.go.
+// The scale vectors (spec/vectors/README.md, "Scale"). Mirrors go/vectors/scale_test.go.
 
 private struct ScaleGen {
     let kind: String

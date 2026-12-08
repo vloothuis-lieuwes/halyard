@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 type weirdLabel struct {
@@ -166,11 +168,11 @@ func applyTo(p *halyard.Page, f *halyard.Frame) (*halyard.Page, error) {
 	if f.Reload {
 		return nil, nil
 	}
-	next, err := halyard.ApplyFrame(p, f)
+	next, err := frame.ApplyFrame(p, f)
 	if err != nil {
 		return nil, fmt.Errorf("frame on position %q does not apply: %v", p.Position, err)
 	}
-	if err := halyard.Validate(next); err != nil {
+	if err := page.Validate(next); err != nil {
 		return nil, fmt.Errorf("the page after the frame is invalid: %v", err)
 	}
 	return next, nil
@@ -545,7 +547,7 @@ func (r *conformer) checkBig() error {
 	if len(p.Blocks) != 10000 || len(p.Markup) != 100 {
 		return fmt.Errorf("%d blocks and %d markup, want 10000 and 100", len(p.Blocks), len(p.Markup))
 	}
-	if err := halyard.Validate(p); err != nil {
+	if err := page.Validate(p); err != nil {
 		return err
 	}
 	if err := r.sameOnStream(fixtureBig, p); err != nil {

@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
@@ -334,7 +335,7 @@ func TestQuoteValuesBounds(t *testing.T) {
 	if v == nil || n != 1000 {
 		t.Fatalf("1000 code points refused: %d", n)
 	}
-	if p := halyard.QuoteProblem(v); p != "" {
+	if p := action.QuoteProblem(v); p != "" {
 		t.Fatalf("values break the bounds at %s", p)
 	}
 	if v["prefix"] != strings.Repeat("x", 30)+"  " || v["suffix"] != " "+strings.Repeat("y", 31) {

@@ -9,6 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // The layout follows the web shell: the leading regions (or the shell nav)
@@ -249,7 +251,7 @@ func (m *model) filterLine(width int) string {
 		return ""
 	}
 	var pairs []string
-	for _, kv := range halyard.ParseQuery(pv.sess.Path()) {
+	for _, kv := range action.ParseQuery(pv.sess.Path()) {
 		if kv[1] == "" {
 			continue
 		}
@@ -298,7 +300,7 @@ func (m *model) navKeysHelp() string {
 	if m.shell == nil {
 		return ""
 	}
-	keys := halyard.NavKeys(m.shell)
+	keys := shell.NavKeys(m.shell)
 	var b strings.Builder
 	for _, n := range m.shell.Nav {
 		if keys[n.Key] == n.Path && n.Key != "" {

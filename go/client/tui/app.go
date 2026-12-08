@@ -14,9 +14,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // maxDepth is the deepest markup level drawn with its own indent.
@@ -66,10 +69,10 @@ type pageView struct {
 	sess     *session.Session
 	snap     session.Snapshot
 	page     *halyard.Page // cleaned
-	res      *halyard.Resolver
+	res      *action.Resolver
 	// raw resolves the page as the server sent it. Paths are built from it,
 	// so cleaning text for display never changes where the app goes.
-	raw  *halyard.Resolver
+	raw  *action.Resolver
 	rows []row
 	// stops marks the rows the cursor stops on (stops.go); sel is the
 	// selected row, or -1.
@@ -410,12 +413,12 @@ func (m *model) refresh(pv *pageView) {
 		return
 	}
 	p := cleanPage(pv.snap.Page)
-	res, err := halyard.NewResolver(p)
+	res, err := action.NewResolver(p)
 	if err != nil {
 		m.setError(T("The server sent a page that is not valid."))
 		return
 	}
-	raw, err := halyard.NewResolver(pv.snap.Page)
+	raw, err := action.NewResolver(pv.snap.Page)
 	if err != nil {
 		m.setError(T("The server sent a page that is not valid."))
 		return
@@ -440,8 +443,8 @@ func (m *model) refresh(pv *pageView) {
 	for _, pr := range pv.snap.Problems {
 		pv.problemIDs[pr.Subject] = true
 	}
-	var walk func(n *halyard.Node, depth int)
-	walk = func(n *halyard.Node, depth int) {
+	var walk func(n *page.Node, depth int)
+	walk = func(n *page.Node, depth int) {
 		for _, c := range n.Children {
 			if c.Block != nil {
 				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
@@ -464,7 +467,7 @@ func (m *model) refresh(pv *pageView) {
 				inner = min(depth+1, maxDepth)
 			}
 			walk(c, inner)
-			if halyard.IsForm(c.Markup) {
+			if action.IsForm(c.Markup) {
 				// Form actions come after the form's last block (spec 6.5).
 				for _, a := range pv.formActions(c.Markup.ID) {
 					pv.rows = append(pv.rows, row{action: a, form: c.Markup.ID, depth: inner})
@@ -721,7 +724,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	s := k.String()
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
 		m.gAt = time.Time{}
-		if path, ok := halyard.NavKeys(m.shell)[s]; ok {
+		if path, ok := shell.NavKeys(m.shell)[s]; ok {
 			for _, n := range m.shell.Nav {
 				if n.Key == s && n.Path == path {
 					return m.openEntry(n)
@@ -904,7 +907,7 @@ func (pv *pageView) selected() (row, bool) {
 // shows the text, so the form gets no header row.
 func (pv *pageView) repeatsTitle(mk, parent *halyard.Markup) bool {
 	label := strings.TrimSpace(mk.Label)
-	if !halyard.IsForm(mk) || label == "" || len(pv.actionsOf(row{markup: mk})) > 0 {
+	if !action.IsForm(mk) || label == "" || len(pv.actionsOf(row{markup: mk})) > 0 {
 		return false
 	}
 	return label == strings.TrimSpace(pv.page.Title) ||
@@ -1754,7 +1757,7 @@ var _ tea.Model = (*model)(nil)
 func (m *model) leftSubmit(msg submittedMsg) {
 	switch {
 	case msg.err != nil:
-		if pe, ok := errors.AsType[*client.ProblemError](msg.err); ok && halyard.StreamStatus(pe.Status) == halyard.StreamGone {
+		if pe, ok := errors.AsType[*client.ProblemError](msg.err); ok && client.StreamStatus(pe.Status) == client.StreamGone {
 			m.setError(T("A change on a page you left was not saved: the page is gone."))
 		} else if _, ok := errors.AsType[*session.Unknown](msg.err); ok {
 			m.setError(T("A change on a page you left got no answer: it may or may not be saved."))

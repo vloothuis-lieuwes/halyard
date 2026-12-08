@@ -314,12 +314,12 @@ func (c *Client) stream(ctx context.Context, path, position string, opened func(
 		return err
 	}
 	defer res.Body.Close()
-	switch halyard.StreamStatus(res.StatusCode) {
-	case halyard.StreamFrames:
+	switch StreamStatus(res.StatusCode) {
+	case StreamFrames:
 		if opened != nil {
 			opened()
 		}
-	case halyard.StreamStatic:
+	case StreamStatic:
 		return ErrStatic
 	default:
 		pe := &ProblemError{Status: res.StatusCode}
@@ -328,7 +328,7 @@ func (c *Client) stream(ctx context.Context, path, position string, opened func(
 		}
 		return pe
 	}
-	dec := halyard.NewSSEDecoder(res.Body)
+	dec := NewSSEDecoder(res.Body)
 	for {
 		f, err := dec.Next()
 		if err != nil {

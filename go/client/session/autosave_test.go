@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 func detail(title, status string) *halyard.Page {
@@ -18,7 +19,7 @@ func detail(title, status string) *halyard.Page {
 		Blocks: []halyard.Block{in("title"), in("status")},
 		Markup: []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Task", Start: "in:title", End: "in:status",
 			V: map[string]string{"title": title, "status": status}}},
-		Actions: []halyard.Action{{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Commit: halyard.CommitChange,
+		Actions: []halyard.Action{{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Commit: action.CommitChange,
 			Touches: []string{"title", "status"}, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}}},
 	}
 }

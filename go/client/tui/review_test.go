@@ -59,7 +59,7 @@ func readCapture(t *testing.T, folder string) (map[string]any, []string) {
 }
 
 func capturePage() *halyard.Page {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
 	p.Markup = []halyard.Markup{{ID: "s", Kind: "halyard.section@1", Label: "Today", Start: "a", End: "b"}}
 	p.Actions = []halyard.Action{nav("open", "/other?id={id}")}
 	return p
@@ -177,7 +177,7 @@ func (l *linesLens) SelectedLines() (int, int, bool) { return l.sel, 1, true }
 
 func TestReviewCaptureInALens(t *testing.T) {
 	for _, reports := range []bool{true, false} {
-		p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+		p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
 		p.Lens = "t.strip@1"
 		s := &server{pages: map[string]*halyard.Page{"/p": p}}
 		s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}

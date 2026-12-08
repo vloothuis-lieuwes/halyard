@@ -6,12 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // findBulk reports whether the page has a bulk action (spec 6.8).
 func findBulk(pv *pageView) bool {
 	for i := range pv.page.Actions {
-		if halyard.IsBulk(&pv.page.Actions[i]) {
+		if action.IsBulk(&pv.page.Actions[i]) {
 			return true
 		}
 	}
@@ -62,7 +63,7 @@ func (m *model) toggleMark(pv *pageView) {
 
 // pruneMarks removes from the selection the blocks that left the page,
 // are no longer selectable, or have another group key (spec 6.8).
-func (pv *pageView) pruneMarks(res *halyard.Resolver) {
+func (pv *pageView) pruneMarks(res *action.Resolver) {
 	for id := range pv.marked {
 		if key, ok := res.SelectKey(id); !ok || key != pv.markKey {
 			delete(pv.marked, id)
@@ -109,7 +110,7 @@ func (m *model) bulkMenu(pv *pageView) {
 		a, subs := ap.Action, ap.Subjects
 		it := m.itemFor(pv, a, "")
 		it.label = bulkLabel(a.Label, len(subs), len(ids))
-		if halyard.IsDrop(a) {
+		if action.IsDrop(a) {
 			it.run = func(m *model) tea.Cmd { return m.zoneMenu(pv, a, ids) }
 		} else {
 			it.run = func(m *model) tea.Cmd { return m.askBulk(pv, a, subs, "") }

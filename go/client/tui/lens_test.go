@@ -18,9 +18,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // server is a test server with several pages.
@@ -53,7 +55,7 @@ func (s *server) handler(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(halyard.Problem{Code: "not_found"})
 			return
 		}
-		c := halyard.Clone(pg)
+		c := page.Clone(pg)
 		c.Path = full
 		json.NewEncoder(w).Encode(c)
 	case "/stream":
@@ -118,7 +120,7 @@ func newMulti(t *testing.T, s *server, r *Renderers) *harness {
 	return h
 }
 
-func page(path, title string, blocks ...halyard.Block) *halyard.Page {
+func testPage(path, title string, blocks ...halyard.Block) *halyard.Page {
 	return &halyard.Page{Halyard: halyard.Version, Path: path, Title: title, Position: "1", Blocks: blocks}
 }
 
@@ -230,10 +232,10 @@ func lensRenderers(views *[]*testLens, fits func(*halyard.Page) bool) *Renderers
 }
 
 func TestLensHook(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
 	p.Lens = "t.strip@1"
 	p.Actions = []halyard.Action{nav("open", "/other?id={id}")}
-	s := &server{pages: map[string]*halyard.Page{"/p": p, "/other": page("/other", "Other", entry("x", "X"))}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/other": testPage("/other", "Other", entry("x", "X"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	var views []*testLens
 	r := lensRenderers(&views, func(*halyard.Page) bool { return true })
@@ -261,7 +263,7 @@ func TestLensHook(t *testing.T) {
 }
 
 func TestLensShapeFallback(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -272,7 +274,7 @@ func TestLensShapeFallback(t *testing.T) {
 		t.Fatal("lens drawn for a page that fails its shape check")
 	}
 	// An unknown lens draws the list too.
-	p2 := page("/q", "Q", entry("a", "Alpha"))
+	p2 := testPage("/q", "Q", entry("a", "Alpha"))
 	p2.Lens = "t.nope@1"
 	s.pages["/q"] = p2
 	h.m.open("/q", false)
@@ -280,7 +282,7 @@ func TestLensShapeFallback(t *testing.T) {
 }
 
 func TestLensPanicFallsBackToList(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -316,13 +318,13 @@ func TestRelationSourceMustBeAServerPath(t *testing.T) {
 func regionRenderers() *Renderers {
 	r := NewRenderers()
 	r.Vocabulary(testManifest)
-	Region(r, "t.pane@1", Leading, halyard.RegionReset)
-	Region(r, "t.peek@1", Trailing, halyard.RegionPush)
+	Region(r, "t.pane@1", Leading, shell.RegionReset)
+	Region(r, "t.peek@1", Trailing, shell.RegionPush)
 	return r
 }
 
 func sidePage() *halyard.Page {
-	sp := page("/_side", "Side", entry("s1", "Bugs"+evil), entry("s2", "Board"))
+	sp := testPage("/_side", "Side", entry("s1", "Bugs"+evil), entry("s2", "Board"))
 	sp.Actions = []halyard.Action{nav("go", "/{id}")}
 	return sp
 }
@@ -357,11 +359,11 @@ func TestRegionCapsOnlyRegistered(t *testing.T) {
 }
 
 func TestLeadingResetRegion(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Actions = []halyard.Action{nav("open", "/deep")}
 	s := &server{pages: map[string]*halyard.Page{
-		"/p": p, "/_side": sidePage(), "/deep": page("/deep", "Deep", entry("d", "D")),
-		"/s1": page("/s1", "Bugs page", entry("x", "X")), "/s2": page("/s2", "Board page", entry("y", "Y")),
+		"/p": p, "/_side": sidePage(), "/deep": testPage("/deep", "Deep", entry("d", "D")),
+		"/s1": testPage("/s1", "Bugs page", entry("x", "X")), "/s2": testPage("/s2", "Board page", entry("y", "Y")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
@@ -391,16 +393,16 @@ func TestLeadingResetRegion(t *testing.T) {
 		t.Fatal("hostile region text reached the screen")
 	}
 	// A page naming another region path swaps the region page.
-	other := page("/_side2", "Side 2", entry("z", "Zeta space"))
+	other := testPage("/_side2", "Side 2", entry("z", "Zeta space"))
 	s.mu.Lock()
 	s.pages["/_side2"] = other
-	sp := page("/s3", "Space page", entry("q", "Q"))
+	sp := testPage("/s3", "Space page", entry("q", "Q"))
 	sp.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side2"}}
 	s.pages["/s3"] = sp
-	bad := page("/s4", "Bad side", entry("q", "Q"))
+	bad := testPage("/s4", "Bad side", entry("q", "Q"))
 	bad.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "//evil.example/x"}, {ID: "x", Type: "t.nope@1", Path: "/_side"}}
 	s.pages["/s4"] = bad
-	none := page("/s5", "No regions", entry("q", "Q"))
+	none := testPage("/s5", "No regions", entry("q", "Q"))
 	none.Regions = []halyard.Region{}
 	s.pages["/s5"] = none
 	s.mu.Unlock()
@@ -424,12 +426,12 @@ func TestLeadingResetRegion(t *testing.T) {
 }
 
 func TestTrailingPushRegion(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"))
 	show := nav("show", "/e/{id}")
 	show.Region = "peek"
 	p.Actions = []halyard.Action{show}
 	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1"}}
-	ea := page("/e/a", "Detail A", entry("a1", "More of A"))
+	ea := testPage("/e/a", "Detail A", entry("a1", "More of A"))
 	more := nav("more", "/f/{id}")
 	more.Region = "peek"
 	jump := halyard.Action{ID: "jump", Kind: halyard.KindOpen, Label: "Jump", To: "/deep", Key: "J", Scope: halyard.Scope{Level: halyard.LevelPage}}
@@ -437,8 +439,8 @@ func TestTrailingPushRegion(t *testing.T) {
 	ea.Actions = []halyard.Action{more, jump, gone}
 	ea.Regions = []halyard.Region{}
 	s := &server{pages: map[string]*halyard.Page{
-		"/p": p, "/e/a": ea, "/f/a1": page("/f/a1", "Further", entry("f", "Further row")),
-		"/deep": page("/deep", "Deep", entry("d", "D")),
+		"/p": p, "/e/a": ea, "/f/a1": testPage("/f/a1", "Further", entry("f", "Further row")),
+		"/deep": testPage("/deep", "Deep", entry("d", "D")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, regionRenderers())
@@ -489,13 +491,13 @@ func TestTrailingPushRegion(t *testing.T) {
 }
 
 func TestRegionOutcomes(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1", Path: "/_peek"}}
-	pk := page("/_peek", "Peek", entry("k", "Kappa"))
+	pk := testPage("/_peek", "Peek", entry("k", "Kappa"))
 	pk.Actions = []halyard.Action{
 		{ID: "go", Label: "Go", Kind: halyard.KindSubmit, Key: "y", Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
-	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_peek": pk, "/next": page("/next", "Next", entry("n", "N"))}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_peek": pk, "/next": testPage("/next", "Next", entry("n", "N"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	s.outcome = func(*halyard.Submit) *halyard.Outcome {
 		return &halyard.Outcome{Outcome: halyard.Stored, To: "/next"}
@@ -521,10 +523,10 @@ func TestRegionOutcomes(t *testing.T) {
 }
 
 func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), inputBlock("t", "Text", halyard.Props{"name": "t"}))
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("t", "Text", halyard.Props{"name": "t"}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "t", End: "t"}}
 	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: formScope("f")}}
-	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": page("/s1", "Bugs page")}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": testPage("/s1", "Bugs page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
 	h := newMulti(t, s, regionRenderers())
@@ -555,7 +557,7 @@ func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 }
 
 func TestBulkSelection(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("c", "Gamma"))
 	for i := range p.Blocks {
 		p.Blocks[i].Class = "c"
 	}
@@ -585,7 +587,7 @@ func TestBulkSelection(t *testing.T) {
 }
 
 func TestBulkKeysCountsAndDrop(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("f", "File"))
+	p := testPage("/p", "P", entry("a", "Alpha"), entry("b", "Beta"), entry("f", "File"))
 	p.Blocks[0].Class, p.Blocks[1].Class, p.Blocks[2].Class = "t1", "t2", "f"
 	p.Markup = []halyard.Markup{{ID: "lane:open", Kind: "halyard.section@1", Label: "Open", Start: "a", End: "f"},
 		{ID: "lane:done", Kind: "halyard.section@1", Label: "Done"}}
@@ -625,11 +627,11 @@ func TestBulkKeysCountsAndDrop(t *testing.T) {
 }
 
 func TestRelationInput(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), inputBlock("to", "Project", halyard.Props{"name": "to", "input": "relation", "source": "/_choices/project"}))
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("to", "Project", halyard.Props{"name": "to", "input": "relation", "source": "/_choices/project"}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Link", Start: "to", End: "to"}}
 	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p,
-		"/_choices/project": page("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
+		"/_choices/project": testPage("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Project")
@@ -658,7 +660,7 @@ func TestFileInputUploads(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "a.txt")
 	os.WriteFile(path, []byte("hello"), 0o600)
-	p := page("/p", "P", entry("a", "Alpha"), inputBlock("f", "File", halyard.Props{"name": "f", "input": "file", "required": true}))
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("f", "File", halyard.Props{"name": "f", "input": "file", "required": true}))
 	p.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Attach", Start: "f", End: "f"}}
 	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: formScope("form")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
@@ -679,7 +681,7 @@ func TestFileInputUploads(t *testing.T) {
 
 func TestSaveDownload(t *testing.T) {
 	dir := t.TempDir()
-	s := &server{pages: map[string]*halyard.Page{"/p": page("/p", "P", entry("a", "Alpha"))},
+	s := &server{pages: map[string]*halyard.Page{"/p": testPage("/p", "P", entry("a", "Alpha"))},
 		files: map[string]string{"/files/x": "data"}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
@@ -746,7 +748,7 @@ func TestTransferLimits(t *testing.T) {
 // TestLensWorstCaseFrame checks that the app adds no per-frame cost that
 // grows with the page around a lens.
 func TestLensWorstCaseFrame(t *testing.T) {
-	p := page("/p", "P")
+	p := testPage("/p", "P")
 	p.Lens = "t.strip@1"
 	for i := range 60000 {
 		p.Blocks = append(p.Blocks, entry(fmt.Sprintf("b%d", i), "B"))
@@ -798,7 +800,7 @@ func TestKeyName(t *testing.T) {
 }
 
 func TestEnterRunsEnterKeyedPageAction(t *testing.T) {
-	p := page("/p", "P")
+	p := testPage("/p", "P")
 	p.Actions = []halyard.Action{{ID: "save", Label: "Create", Key: "Enter", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -815,12 +817,12 @@ func TestEnterRunsEnterKeyedPageAction(t *testing.T) {
 }
 
 func TestActionMenus(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	mk := func(id, label, key string) halyard.Action {
 		return halyard.Action{ID: id, Kind: halyard.KindOpen, Label: label, Key: key, To: "/" + id, Scope: halyard.Scope{Level: halyard.LevelPage}, Props: map[string]any{"menu": "Create" + evil}}
 	}
 	p.Actions = []halyard.Action{mk("ticket", "Ticket", "t"), {ID: "x", Kind: halyard.KindOpen, Label: "Export", To: "/x", Scope: halyard.Scope{Level: halyard.LevelPage}}, mk("bug", "Bug", "b")}
-	s := &server{pages: map[string]*halyard.Page{"/p": p, "/bug": page("/bug", "Bug page")}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/bug": testPage("/bug", "Bug page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
@@ -848,7 +850,7 @@ func TestOpenURLAsksAndRefuses(t *testing.T) {
 	old := openBrowser
 	openBrowser = func(u string) error { opened = append(opened, u); return nil }
 	t.Cleanup(func() { openBrowser = old })
-	s := &server{pages: map[string]*halyard.Page{"/p": page("/p", "P", entry("a", "Alpha"))}}
+	s := &server{pages: map[string]*halyard.Page{"/p": testPage("/p", "P", entry("a", "Alpha"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
@@ -882,8 +884,8 @@ func TestOpenURLAsksAndRefuses(t *testing.T) {
 
 func TestNavKeys(t *testing.T) {
 	s := &server{pages: map[string]*halyard.Page{
-		"/p": page("/p", "Home", entry("a", "Alpha")),
-		"/s": page("/s", "Search", entry("b", "Beta")),
+		"/p": testPage("/p", "Home", entry("a", "Alpha")),
+		"/s": testPage("/s", "Search", entry("b", "Beta")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
 		{Label: "Home", Path: "/p"}, {Label: "Search", Path: "/s", Key: "s"}}}
@@ -898,13 +900,13 @@ func TestNavKeys(t *testing.T) {
 }
 
 func TestMarkdownSuggestions(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
 		"suggest": []any{map[string]any{"trigger": "@", "source": "/_m"}}}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
 	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
 	apollo := entry("PRJ-1", "Apollo"+evil)
 	apollo.Props = halyard.Props{"insert": "`PRJ-1`\u2028\u202e"}
-	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_m": page("/_m", "M", apollo, entry("x", "No insert"))}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_m": testPage("/_m", "M", apollo, entry("x", "No insert"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
 	h.until("Body")
@@ -944,7 +946,7 @@ func TestMarkdownSuggestions(t *testing.T) {
 }
 
 func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
+	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
 		"suggest": []any{map[string]any{"trigger": "@", "source": "/_missing"}}}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
 	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
@@ -959,11 +961,11 @@ func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
 }
 
 func TestNavEntryOpensInRegion(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Regions = []halyard.Region{{ID: "peek", Type: "t.peek@1"}}
 	s := &server{pages: map[string]*halyard.Page{
-		"/p": p, "/mine": page("/mine", "Mine page", entry("m", "My task")),
-		"/q": page("/q", "Q page", entry("q", "Quiet")),
+		"/p": p, "/mine": testPage("/mine", "Mine page", entry("m", "My task")),
+		"/q": testPage("/q", "Q page", entry("q", "Quiet")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
 		{Label: "Home", Path: "/p"}, {Label: "Mine", Path: "/mine", Region: "peek", Key: "m"},
@@ -991,14 +993,14 @@ func TestNavEntryOpensInRegion(t *testing.T) {
 
 func TestOverlayTransientRegion(t *testing.T) {
 	r := regionRenderers()
-	Region(r, "t.fly@1", Overlay, halyard.RegionReset, RegionPages(2), Transient())
-	p := page("/p", "P", entry("a", "Alpha"))
+	Region(r, "t.fly@1", Overlay, shell.RegionReset, RegionPages(2), Transient())
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Actions = []halyard.Action{nav("open", "/deep")}
-	tasks := page("/tasks", "Tasks", entry("t1", "Task one"))
+	tasks := testPage("/tasks", "Tasks", entry("t1", "Task one"))
 	next := halyard.Action{ID: "next", Kind: halyard.KindOpen, Label: "Next", To: "/tasks?page=2", Key: "N", Scope: halyard.Scope{Level: halyard.LevelPage}}
 	tasks.Actions = []halyard.Action{next}
 	s := &server{pages: map[string]*halyard.Page{
-		"/p": p, "/tasks": tasks, "/deep": page("/deep", "Deep", entry("d", "D")),
+		"/p": p, "/tasks": tasks, "/deep": testPage("/deep", "Deep", entry("d", "D")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}},

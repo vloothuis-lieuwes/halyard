@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // searchServer serves /p, a search page at /search with one result that
@@ -16,14 +17,14 @@ func searchServer() *server {
 	res := entry("r1", "Alpha item\x1b[31m\u2028\u202e\u0085")
 	res.Props = halyard.Props{"text": "In project X"}
 	res.Class = "hit"
-	search := page("/search", "Search", res)
+	search := testPage("/search", "Search", res)
 	search.Classes = map[string]halyard.Class{"hit": {Actions: []string{"go"}}}
 	search.Actions = []halyard.Action{{ID: "go", Label: "Open", Kind: halyard.KindOpen, To: "/item",
 		Scope: halyard.Scope{Level: halyard.LevelBlock}}}
 	s := &server{pages: map[string]*halyard.Page{
 		"/p":      keyPage(),
 		"/search": search,
-		"/item":   page("/item", "Item page", entry("i", "Item body")),
+		"/item":   testPage("/item", "Item page", entry("i", "Item body")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Search: "/search"}
 	return s
@@ -98,7 +99,7 @@ func TestFindDropsStaleAnswer(t *testing.T) {
 	f := h.m.find
 	h.m.findQuery(f, "a")
 	h.m.findQuery(f, "ab")
-	h.m.findDone(findMsg{seq: f.seq - 1, results: []halyard.SearchResult{{Path: "/item", Label: "Old"}}})
+	h.m.findDone(findMsg{seq: f.seq - 1, results: []action.SearchResult{{Path: "/item", Label: "Old"}}})
 	if strings.Contains(plain(h.m.render()), "Old") {
 		t.Fatal("an answer for older text was shown")
 	}
@@ -236,8 +237,8 @@ func TestFindBoundsResults(t *testing.T) {
 	h.typeText("x")
 	h.wait(func() bool { return h.m.menu != nil && len(h.m.menu.items) > 1 })
 	items := h.m.menu.items
-	if len(items) != halyard.MaxSearchResults+1 {
-		t.Fatalf("%d rows, want %d results and the search page row", len(items), halyard.MaxSearchResults)
+	if len(items) != action.MaxSearchResults+1 {
+		t.Fatalf("%d rows, want %d results and the search page row", len(items), action.MaxSearchResults)
 	}
 	for _, it := range items[:len(items)-1] {
 		if len(it.label) > 128+len("…") || len(it.detail) > 128+len("…") {

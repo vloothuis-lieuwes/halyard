@@ -24,6 +24,8 @@ import (
 	"unicode/utf8"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 )
@@ -501,12 +503,12 @@ func (r *conformer) checkSearch() error {
 	if !halyard.ValidPath(r.shell.Search) || strings.Contains(r.shell.Search, "#") {
 		return fmt.Errorf("search %q breaks the path rules of 10.1 or holds #", r.shell.Search)
 	}
-	for _, kv := range halyard.ParseQuery(r.shell.Search) {
+	for _, kv := range action.ParseQuery(r.shell.Search) {
 		if kv[0] == "q" {
 			return fmt.Errorf("search %q already has the query key q", r.shell.Search)
 		}
 	}
-	path, ok := halyard.SearchPath(r.shell, "a")
+	path, ok := shell.SearchPath(r.shell, "a")
 	if !ok {
 		return fmt.Errorf("search %q gives no path a client may fetch", r.shell.Search)
 	}

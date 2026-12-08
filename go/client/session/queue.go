@@ -155,7 +155,7 @@ func (e *Entry) Wait() Result {
 }
 
 type ownAnswer struct {
-	answer halyard.OwnAnswer
+	answer OwnAnswer
 	seq    uint64
 }
 
@@ -352,17 +352,17 @@ func (q *Queue) next() *Entry {
 	e := q.waiting[0]
 	q.waiting = q.waiting[1:]
 	q.inFlight = e
-	var own []halyard.OwnAnswer
+	var own []OwnAnswer
 	for _, a := range q.answers {
 		if a.seq > e.req.ReadSeq {
 			own = append(own, a.answer)
 		}
 	}
 	if len(e.req.Submit.Preconditions) > 0 {
-		e.req.Submit.Preconditions = halyard.RefreshPreconditions(&e.req.Submit, own)
+		e.req.Submit.Preconditions = RefreshPreconditions(&e.req.Submit, own)
 	}
 	if len(e.req.Submit.SubjectPreconditions) > 0 {
-		e.req.Submit.SubjectPreconditions = halyard.RefreshSubjectPreconditions(&e.req.Submit, own)
+		e.req.Submit.SubjectPreconditions = RefreshSubjectPreconditions(&e.req.Submit, own)
 	}
 	q.markSent(e)
 	return e
@@ -389,7 +389,7 @@ func (q *Queue) send(e *Entry) {
 			q.inFlight = nil
 		}
 		if r.Kind == ResultOutcome && r.Outcome.Outcome == halyard.Stored {
-			q.answers = append(q.answers, ownAnswer{halyard.OwnAnswer{Submit: s, Touches: e.req.Touches, Outcome: *r.Outcome}, e.answerSeq})
+			q.answers = append(q.answers, ownAnswer{OwnAnswer{Submit: s, Touches: e.req.Touches, Outcome: *r.Outcome}, e.answerSeq})
 			if len(q.answers) > q.limit {
 				q.answers = q.answers[1:]
 			}
@@ -435,7 +435,7 @@ func (q *Queue) request(s halyard.Submit) Result {
 		return Result{Kind: ResultOutcome, Outcome: out}
 	}
 	if pe, ok := errors.AsType[*client.ProblemError](err); ok && pe.Status >= 400 && pe.Status < 500 {
-		if halyard.StreamStatus(pe.Status) == halyard.StreamGone {
+		if client.StreamStatus(pe.Status) == client.StreamGone {
 			return Result{Kind: ResultGone, Status: pe.Status, Problem: pe.Problem}
 		}
 		p := pe.Problem

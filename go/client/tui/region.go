@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
@@ -54,7 +55,7 @@ func (o *opener) same(p *opener) bool {
 	if o.nav != "" || p.nav != "" {
 		return o.nav == p.nav
 	}
-	return o.action == p.action && o.subject == p.subject && o.pane == p.pane && halyard.SamePage(o.page, p.page)
+	return o.action == p.action && o.subject == p.subject && o.pane == p.pane && shell.SamePage(o.page, p.page)
 }
 
 // actionOpener is the opener of action id on subject, run from page view
@@ -88,7 +89,7 @@ func (m *model) navOpener(path string) *opener {
 func alignOpeners(old []string, ops []*opener, next []string) []*opener {
 	out := make([]*opener, len(next))
 	for i := range next {
-		if i < len(old) && i < len(ops) && halyard.SamePage(old[i], next[i]) {
+		if i < len(old) && i < len(ops) && shell.SamePage(old[i], next[i]) {
 			out[i] = ops[i]
 		}
 	}
@@ -168,7 +169,7 @@ func (m *model) focusOpener(op *opener) bool {
 	} else if rg := m.regionByID(op.pane); rg != nil {
 		pv = rg.pv
 	}
-	if pv == nil || !halyard.SamePage(pv.sess.Path(), op.page) {
+	if pv == nil || !shell.SamePage(pv.sess.Path(), op.page) {
 		return false
 	}
 	if pv.page == nil {
@@ -290,8 +291,8 @@ func (m *model) entries() []halyard.Region {
 }
 
 // stacks returns the region stacks of the current regions.
-func (m *model) stacks() halyard.RegionStacks {
-	out := halyard.RegionStacks{}
+func (m *model) stacks() shell.RegionStacks {
+	out := shell.RegionStacks{}
 	for _, rg := range m.regions {
 		out[rg.entry.ID] = rg.paths
 	}
@@ -311,7 +312,7 @@ func (m *model) syncRegions() {
 		return
 	}
 	var after []halyard.Region
-	for _, e := range halyard.RegionsOf(top.snap.Page, m.shell) {
+	for _, e := range shell.RegionsOf(top.snap.Page, m.shell) {
 		reg, ok := m.r.regions[e.Type]
 		if !ok {
 			m.r.log.Warn("unsupported region", "type", Line(e.Type))
@@ -324,7 +325,7 @@ func (m *model) syncRegions() {
 		}
 		after = append(after, e)
 	}
-	kept := halyard.RegionKeep(m.entries(), after, m.stacks())
+	kept := shell.RegionKeep(m.entries(), after, m.stacks())
 	old := map[string]*region{}
 	for _, rg := range m.regions {
 		old[rg.entry.ID] = rg
@@ -488,7 +489,7 @@ func (m *model) setScreens(sc []halyard.Screen) {
 
 // setStacks shows the region stacks st. A region whose stack changed, or
 // region again, shows its page anew.
-func (m *model) setStacks(st halyard.RegionStacks, again string) {
+func (m *model) setStacks(st shell.RegionStacks, again string) {
 	for _, rg := range m.regions {
 		if !slices.Equal(rg.paths, st[rg.entry.ID]) || rg.entry.ID == again {
 			next := st[rg.entry.ID]
@@ -508,7 +509,7 @@ func (m *model) setStacks(st halyard.RegionStacks, again string) {
 // page anew, except in an overlay, where it closes the page it opened.
 func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
 	task := m.top() != nil && m.top().intent == halyard.IntentTask
-	if st, ok := halyard.NavOpen(m.entries(), m.stacks(), n, task); ok {
+	if st, ok := shell.NavOpen(m.entries(), m.stacks(), n, task); ok {
 		op := m.navOpener(n.Path)
 		if cmd, ok := m.toggle(n.Region, op); ok {
 			return cmd
@@ -535,9 +536,9 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 		if cmd, ok := m.toggle(in, op); ok {
 			return cmd
 		}
-		if st, ok := halyard.RegionOpen(m.entries(), m.stacks(), pv.region, &halyard.Action{Kind: halyard.KindOpen, To: path, Region: in}); ok {
+		if st, ok := shell.RegionOpen(m.entries(), m.stacks(), pv.region, &halyard.Action{Kind: halyard.KindOpen, To: path, Region: in}); ok {
 			// An update in place drops nothing (spec 10.2.3).
-			if in == pv.region && halyard.SamePage(pv.sess.Path(), path) {
+			if in == pv.region && shell.SamePage(pv.sess.Path(), path) {
 				m.setStacks(st, "")
 				return nil
 			}
@@ -550,7 +551,7 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 	if rg := m.regionOf(pv); rg != nil {
 		// The same page with another query updates the region page in place (spec 10.2.3).
 		if in == "" {
-			if st, ok := halyard.RegionInPlace(m.entries(), m.stacks(), rg.entry.ID, len(rg.paths)-1, path); ok {
+			if st, ok := shell.RegionInPlace(m.entries(), m.stacks(), rg.entry.ID, len(rg.paths)-1, path); ok {
 				m.setStacks(st, "")
 				return nil
 			}
@@ -567,7 +568,7 @@ func (m *model) regionNav(rg *region, n halyard.Nav) tea.Cmd {
 		m.setError(T("The server sent a path the app cannot open."))
 		return nil
 	}
-	sc, closeTop := halyard.RegionNavigate(rg.rule, m.screens(), n)
+	sc, closeTop := shell.RegionNavigate(rg.rule, m.screens(), n)
 	if closeTop {
 		m.closeTop(rg)
 	}
@@ -761,7 +762,7 @@ func (m *model) followAnchor() {
 	if before == nil || pv == before {
 		return
 	}
-	if pv != nil && at == i && !slices.Contains(m.stack, before) && halyard.SamePage(before.sess.Path(), pv.sess.Path()) {
+	if pv != nil && at == i && !slices.Contains(m.stack, before) && shell.SamePage(before.sess.Path(), pv.sess.Path()) {
 		return
 	}
 	for _, rg := range m.regions {

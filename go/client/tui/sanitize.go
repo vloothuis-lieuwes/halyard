@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // Clean makes server text safe to print in a terminal. Control characters
@@ -93,7 +94,7 @@ func cleanProps(p halyard.Props) halyard.Props {
 // and paths are left as they are, because they go back to the server; the
 // app cleans them when it shows them.
 func cleanPage(p *halyard.Page) *halyard.Page {
-	out := halyard.Clone(p)
+	out := page.Clone(p)
 	out.Title = Line(out.Title)
 	out.Props = cleanProps(out.Props)
 	for i := range out.Blocks {

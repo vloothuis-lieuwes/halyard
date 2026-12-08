@@ -6,8 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 // syncFields builds the fields of the page's input blocks (spec 6.5) from
@@ -223,9 +224,9 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 	if raw.Kind == halyard.KindOpen {
 		to, err := pv.raw.Query(raw, form, typed)
 		switch {
-		case errors.Is(err, halyard.ErrTooLong):
+		case errors.Is(err, action.ErrTooLong):
 			m.setError(T("The input is too long."))
-		case errors.Is(err, halyard.ErrRequired):
+		case errors.Is(err, action.ErrRequired):
 			m.setError(T("Fill in the required inputs."))
 		case err != nil:
 			m.setError(T("This search cannot be opened."))
@@ -241,7 +242,7 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 	return m.confirmFirst(a, a.Confirm, func(m *model) tea.Cmd {
 		values, err := pv.raw.FormValues(form, typed)
 		switch {
-		case errors.Is(err, halyard.ErrRequired):
+		case errors.Is(err, action.ErrRequired):
 			m.setError(T("Fill in the required inputs."))
 			return nil
 		case err != nil:
@@ -264,7 +265,7 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 // task screen when the submit's screen is still current. ok is false when
 // the outcome is an ordinary refusal.
 func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) {
-	to, ok := halyard.NeedsInput(msg.out)
+	to, ok := action.NeedsInput(msg.out)
 	if !ok {
 		return nil, false
 	}

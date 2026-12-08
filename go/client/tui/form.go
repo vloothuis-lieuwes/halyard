@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"regexp"
@@ -10,15 +11,16 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"maps"
+	hinput "github.com/vloothuis-lieuwes/halyard/go/client/input"
 
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 // choice is one option of a choice input.
@@ -55,7 +57,7 @@ func inputOf(label string, in baseline.InputV1) input {
 		Pattern: in.Pattern, Source: in.Source, Format: in.Format,
 		Min: number(in.Min), Max: number(in.Max), Step: number(in.Step)}
 	if out.Type == "longtext" && out.Format == "markdown" && !out.Readonly {
-		out.Suggest = halyard.SuggestEntries(in.Suggest)
+		out.Suggest = hinput.SuggestEntries(in.Suggest)
 	}
 	if out.Type == "file" {
 		// The app uploads only a file the user picked (spec 6.5.2).
@@ -116,7 +118,7 @@ type field struct {
 	// Suggestions in a Markdown input (spec 6.5.2): the open query, or
 	// nil when the list is closed, its choices, the one under the cursor
 	// and the fetch sequence.
-	sugQ   *halyard.SuggestQuery
+	sugQ   *hinput.SuggestQuery
 	sug    []choice
 	sugIns []string
 	sugCur int
@@ -191,7 +193,7 @@ func newForm(title string, inputs []input, width int, submit func(*model, map[st
 // newField returns a field for in, holding its initial value.
 func newField(in input, width int) *field {
 	appType := ""
-	if halyard.AppInputType(in.Type) {
+	if action.AppInputType(in.Type) {
 		appType = in.Type
 	}
 	in.Type = knownType(in)

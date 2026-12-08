@@ -3,6 +3,7 @@ package tui
 import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
@@ -13,7 +14,7 @@ type LensPage struct {
 	Page *halyard.Page
 	// Res resolves Page: its tree and the actions of each item. Pass these
 	// actions to [LensEnv.Perform].
-	Res *halyard.Resolver
+	Res *action.Resolver
 	// Raw is the page as the server sent it. Build paths from it, never
 	// print from it.
 	Raw *halyard.Page

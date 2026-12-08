@@ -6,8 +6,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // Item is what a block renderer gets: the block with its text cleaned, its
@@ -177,7 +180,7 @@ type InputControl struct {
 // Other app types are drawn as text. It panics for a name that is not an
 // app input type, so core types keep their own controls.
 func Input(r *Renderers, typ string, c InputControl) {
-	if !halyard.AppInputType(typ) {
+	if !action.AppInputType(typ) {
 		panic(fmt.Sprintf("tui: %s is not an app input type", typ))
 	}
 	r.inputs[typ] = c
@@ -213,7 +216,7 @@ func (r *Renderers) choiceTags(b *halyard.Block, choices []choice) map[string]Ta
 	if err != nil {
 		return nil
 	}
-	for _, d := range halyard.DecorFor(r.cat, caps, manifest.KindBlock, b.Type, b.Decor) {
+	for _, d := range page.DecorFor(r.cat, caps, manifest.KindBlock, b.Type, b.Decor) {
 		return r.tagsOf(d, choices)
 	}
 	return nil
@@ -223,7 +226,7 @@ func (r *Renderers) choiceTags(b *halyard.Block, choices []choice) map[string]Ta
 // redraws without a new page. Colours that are not "#rrggbb" are dropped. A
 // hook that panics colours nothing: a decoration never carries information
 // (spec 20).
-func (r *Renderers) tagsOf(d halyard.Decorated, choices []choice) (out map[string]TagColor) {
+func (r *Renderers) tagsOf(d page.Decorated, choices []choice) (out map[string]TagColor) {
 	defer func() {
 		if p := recover(); p != nil {
 			out = nil
@@ -287,7 +290,7 @@ func Transient() RegionOption {
 // registered region types are listed in caps; none is registered by
 // default. It panics on an unknown place or rule.
 func Region(r *Renderers, name string, place Placement, rule string, opts ...RegionOption) {
-	if place != Leading && place != Trailing && place != Overlay || rule != halyard.RegionPush && rule != halyard.RegionReset {
+	if place != Leading && place != Trailing && place != Overlay || rule != shell.RegionPush && rule != shell.RegionReset {
 		panic(fmt.Sprintf("tui: region %s: bad placement or rule", name))
 	}
 	reg := regionReg{place: place, rule: rule, pages: 1}

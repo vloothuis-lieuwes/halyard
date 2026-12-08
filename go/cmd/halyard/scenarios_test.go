@@ -17,6 +17,8 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/client"
+	"github.com/vloothuis-lieuwes/halyard/go/client/outline"
 )
 
 func TestScenarioCopies(t *testing.T) {
@@ -185,7 +187,7 @@ func (c *scenarioClient) verdict() runReport {
 
 func outlineOf(t *testing.T, p *halyard.Page) string {
 	t.Helper()
-	o, err := halyard.Outline(p)
+	o, err := outline.Outline(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +227,7 @@ func TestScenarioStreamClose(t *testing.T) {
 	c := startScenarios(t, "stream-close", "r1", "")
 	p := c.page("/board")
 	res := c.stream("/board", p.Position)
-	dec := halyard.NewSSEDecoder(res.Body)
+	dec := client.NewSSEDecoder(res.Body)
 	f, err := dec.Next()
 	if err != nil || f.Page == nil {
 		t.Fatalf("frame: %v %v", f, err)
@@ -268,7 +270,7 @@ func TestScenarioPatchWrongBase(t *testing.T) {
 		c := startScenarios(t, "patch-wrong-base", "r1", "")
 		p := c.page("/board")
 		res := c.stream("/board", p.Position)
-		if _, err := halyard.NewSSEDecoder(res.Body).Next(); err != nil {
+		if _, err := client.NewSSEDecoder(res.Body).Next(); err != nil {
 			t.Fatal(err)
 		}
 		if !broken {

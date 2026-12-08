@@ -14,6 +14,7 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
@@ -30,7 +31,7 @@ func (sideProvider) Page(_ context.Context, path string, _ manifest.Caps) (*haly
 	block := halyard.Scope{Level: halyard.LevelBlock}
 	return &halyard.Page{Halyard: "2.1", Path: path, Position: "1", Regions: []halyard.Region{{ID: "nav", Type: "x.panel@1", Path: "/s/x/_side"}},
 		Blocks: []halyard.Block{{ID: "A", Type: "halyard.entry@1", Class: "c"},
-			{ID: "in:f", Type: "halyard.input@1", Label: "File", Props: halyard.Props{"name": "f", "input": halyard.InputFile}}},
+			{ID: "in:f", Type: "halyard.input@1", Label: "File", Props: halyard.Props{"name": "f", "input": action.InputFile}}},
 		Markup:  []halyard.Markup{{ID: "f:attach", Kind: "halyard.form@1", Label: "Attach", Start: "in:f", End: "in:f"}},
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close"}}},
 		Actions: []halyard.Action{

@@ -29,7 +29,7 @@ func hostRenderers(views *[]*testLens, keys func(l *testLens) map[string]func() 
 func tickPage(confirm string, blocks ...halyard.Block) *halyard.Page {
 	a := entry("a", "Alpha")
 	a.Class = "c"
-	p := page("/p", "P", append([]halyard.Block{a}, blocks...)...)
+	p := testPage("/p", "P", append([]halyard.Block{a}, blocks...)...)
 	p.Lens = "t.strip@1"
 	p.Actions = []halyard.Action{tickAction(confirm)}
 	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"tick"}}}
@@ -123,7 +123,7 @@ func TestLensSubmitRefusesActionNotOffered(t *testing.T) {
 }
 
 func TestLensPrompt(t *testing.T) {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -155,7 +155,7 @@ func TestLensPrompt(t *testing.T) {
 
 // laneFormPage is a page with one form per lane, as a board's quick add.
 func laneFormPage(forms ...string) *halyard.Page {
-	p := page("/p", "P", entry("a", "Alpha"))
+	p := testPage("/p", "P", entry("a", "Alpha"))
 	p.Lens = "t.strip@1"
 	for _, f := range forms {
 		in := "in-" + f

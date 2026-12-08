@@ -10,9 +10,9 @@ import (
 
 // loadingServer serves /a, whose page action J opens /b.
 func loadingServer() *server {
-	a := page("/a", "Page A", entry("one", "Alpha entry"))
+	a := testPage("/a", "Page A", entry("one", "Alpha entry"))
 	a.Actions = []halyard.Action{{ID: "jump", Kind: halyard.KindOpen, Label: "Jump", To: "/b", Key: "J", Scope: halyard.Scope{Level: halyard.LevelPage}}}
-	b := page("/b", "Page B", entry("two", "Beta entry"))
+	b := testPage("/b", "Page B", entry("two", "Beta entry"))
 	s := &server{pages: map[string]*halyard.Page{"/a": a, "/b": b}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/a"}
 	return s

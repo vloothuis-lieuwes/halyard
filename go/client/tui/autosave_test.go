@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
@@ -23,7 +24,7 @@ func autosavePage() *halyard.Page {
 		Markup: []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Details", Start: "t", End: "d",
 			V: map[string]string{"t": "7a", "n": "3c", "d": "9"}}},
 		Actions: []halyard.Action{
-			{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Commit: halyard.CommitChange,
+			{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Commit: action.CommitChange,
 				Touches: []string{"t", "n", "d"}, Scope: formScope("f")},
 			{ID: "archive", Label: "Archive", Kind: halyard.KindSubmit, Scope: formScope("f")},
 		},
