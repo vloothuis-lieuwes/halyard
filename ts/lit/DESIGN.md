@@ -190,8 +190,14 @@ app.server = "/halyard";
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
   menu, and in the shell's `nav`. A plain click opens it in place; a click
   with a modifier is left to the browser, so it can open a new tab.
-- **Feedback.** A progress bar shows when a page or submit takes more than
-  250 ms. A form's button says "Saving…" after 400 ms.
+- **Feedback.** A progress bar fades in at the top when a page or submit
+  takes more than 200 ms, and fades out when it ends. It is decorative
+  (`aria-hidden`); the page that loads carries `aria-busy`. While a new
+  screen loads, the screen it takes the place of stays on view, inert. A
+  "Loading" placeholder shows only where there is no page to keep, and only
+  after the same 200 ms. A task dialog opens when its page arrives or the
+  load is slow. A region with no page yet is an empty frame (spec 10.2.4).
+  A form's button says "Saving…" after 400 ms.
 - **Newer pages.** A page with a higher major version is drawn as its
   outline, with a notice (spec 14).
 

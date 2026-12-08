@@ -66,8 +66,8 @@ const NOTICE_MS = 8000;
 /** Screens kept with their session, from the top of the stack. Deeper screens fetch their page again when revealed. */
 const KEEP_SCREENS = 8;
 
-/** Milliseconds before the progress bar shows, so quick loads do not flash it. */
-const PROGRESS_MS = 250;
+/** Milliseconds before the progress bar and a loading placeholder show, so quick loads show nothing. */
+const PROGRESS_MS = 200;
 
 /** Whether a screen has something of its own to show: its page or a problem. */
 const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.gone || ctx.session.streamError);
@@ -216,7 +216,15 @@ export class HalyardAppElement extends LitElement {
   private readonly reported = new Set<string>();
   /** Forms with unsaved edits. */
   private readonly dirtyForms = new Set<string>();
+  /** A page or submit has taken longer than {@link PROGRESS_MS}: the progress bar shows. */
   private progress = false;
+  /**
+   * The screens last drawn with something of their own to show, in the main
+   * area and as a task. They stay on view, inert, while the screen that
+   * takes their place loads (spec 10.1, 10.2.4).
+   */
+  private lastBase: ScreenState | null = null;
+  private lastTask: ScreenState | null = null;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: Palette | null = null;
   private shortcuts = false;
@@ -360,6 +368,8 @@ export class HalyardAppElement extends LitElement {
     if (this.progressTimer) clearTimeout(this.progressTimer);
     this.progressTimer = null;
     this.progress = false;
+    this.lastBase = null;
+    this.lastTask = null;
     this.closePalette();
     this.shortcuts = false;
     this.presenting = null;
@@ -1051,7 +1061,11 @@ export class HalyardAppElement extends LitElement {
             <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeRegionAt(r.id, depth)}>✕</button>
           </header>`
         : nothing}
-      ${keyed(regionKey(r.id, older) + ctx.session.path.split("?")[0], html`<div class="hy-region-page">${pageBody(ctx)}</div>`)}`;
+      ${keyed(
+        regionKey(r.id, older) + ctx.session.path.split("?")[0],
+        // A region with no page yet shows an empty frame (spec 10.2.4).
+        html`<div class="hy-region-page" aria-busy=${ready(ctx) ? nothing : "true"}>${ready(ctx) ? pageBody(ctx) : nothing}</div>`,
+      )}`;
   }
 
   /** Shows the progress bar when a page or submit takes longer than {@link PROGRESS_MS}. */
@@ -1079,7 +1093,11 @@ export class HalyardAppElement extends LitElement {
     if (shown && (this.visible()[0] !== shown || !this.querySelector(`[data-hy-screen="${CSS.escape(shown)}"] .hy-deck`))) this.stopPresenting();
     const cur = this.nav?.current;
     const s = cur && this.screens.get(cur.key);
-    if (!s) return;
+    if (!s) {
+      // The app itself is loading.
+      this.trackProgress(!!this.client && !this.failure);
+      return;
+    }
     this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
     if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
     if (this.routing !== "memory" && s.ctx.session.page) {
@@ -1534,14 +1552,24 @@ export class HalyardAppElement extends LitElement {
         ? html`<button type="button" class="hy-icon-button hy-back" aria-label=${msg("back")} @click=${() => nav.back()}>‹</button>`
         : nothing;
     // Until its page arrives, a screen that replaced another shows the old one (spec 10.1).
-    const on = s.prev && !ready(s.ctx) ? s.prev : s;
+    const own = s.prev && !ready(s.ctx) ? s.prev : s;
+    // Any other screen keeps the last screen drawn in its place on view, inert, until it has something to show.
+    const last = task ? this.heldTask() : this.lastBase;
+    const held = !ready(own.ctx) && last && last !== own ? last : null;
+    const on = held ?? own;
+    if (ready(on.ctx) && !held) {
+      if (task) this.lastTask = on;
+      else this.lastBase = on;
+    }
+    // With nothing to show, the placeholder waits as long as the progress bar, so a quick load shows nothing.
+    const body = ready(on.ctx) || this.progress ? pageBody(on.ctx) : nothing;
     // Keyed by screen, so elements that hold state never carry it from one screen to another.
     // A screen that replaced another in place keeps its elements, and with them focus, caret and scroll.
     return keyed(
-      s.view,
-      html`<div class="hy-screen" data-hy-screen=${s.entry.key}>
+      on === held ? held.view : s.view,
+      html`<div class="hy-screen" data-hy-screen=${on.entry.key}>
         ${this.header(on, leave)}
-        <div class="hy-page">${pageBody(on.ctx)}</div>
+        <div class="hy-page" aria-busy=${ready(s.ctx) ? nothing : "true"} ?inert=${!!held}>${body}</div>
       </div>`,
     );
   }
@@ -1618,7 +1646,11 @@ export class HalyardAppElement extends LitElement {
         <button type="button" @click=${() => this.retry()}>${msg("tryAgain")}</button>
       </div></div>`;
     }
-    if (!this.shell || !this.nav) return html`<div class="hy-app"><div class="hy-loading" role="status">${msg("loading")}</div></div>`;
+    if (!this.shell || !this.nav) {
+      return html`<div class="hy-app" aria-busy="true">
+        ${this.progressBar()}${this.progress ? html`<div class="hy-loading" role="status">${msg("loading")}</div>` : nothing}
+      </div>`;
+    }
     const [baseKey, taskKey] = this.visible();
     const base = baseKey ? this.screens.get(baseKey) : undefined;
     const task = taskKey ? this.screens.get(taskKey) : undefined;
@@ -1626,7 +1658,7 @@ export class HalyardAppElement extends LitElement {
     const trailing = this.placed("trailing");
     const overlay = this.placed("overlay");
     return html`<div class=${trailing.length ? "hy-app hy-has-trailing" : "hy-app"}>
-      ${this.progress ? html`<div class="hy-progress" role="progressbar" aria-label=${msg("loading")}></div>` : nothing}
+      ${this.progressBar()}
       ${this.palette ? this.paletteDialog() : nothing}
       ${this.shortcuts ? this.shortcutsDialog() : nothing}
       ${this.presenting
@@ -1636,8 +1668,8 @@ export class HalyardAppElement extends LitElement {
       ${overlay.length ? html`<div class="hy-regions-overlay" ?inert=${!!this.presenting}>${overlay.map(({ r, ctx }) => this.regionPane(r, ctx))}</div>` : nothing}
       <main class="hy-main-area">
         ${base && !baseIsTask ? this.screen(base, false) : nothing}
-        ${base && baseIsTask ? this.taskDialog(base) : nothing}
-        ${task ? this.taskDialog(task) : nothing}
+        ${base && baseIsTask ? this.taskSlot(base) : nothing}
+        ${task ? this.taskSlot(task) : nothing}
       </main>
       ${trailing.length ? html`<aside class="hy-regions-trailing" ?inert=${!!this.presenting}>${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
       ${base ? this.dialogs(base.ctx) : nothing}
@@ -1654,6 +1686,26 @@ export class HalyardAppElement extends LitElement {
         )}
       </div>
     </div>`;
+  }
+
+  /**
+   * The bar at the top that shows a slow load. It fades in and out, and is
+   * decorative: the page that loads carries `aria-busy`.
+   */
+  private progressBar(): TemplateResult {
+    return html`<div class="hy-progress-bar" aria-hidden="true" ?data-on=${this.progress}><div class="hy-progress"></div></div>`;
+  }
+
+  /** A task as a dialog. A task with nothing to show yet, and no task on view before it, opens once the load is slow. */
+  private taskSlot(s: ScreenState): TemplateResult | typeof nothing {
+    const shown = ready(s.ctx) || (s.prev && ready(s.prev.ctx)) || this.progress || this.heldTask();
+    return shown ? this.taskDialog(s) : nothing;
+  }
+
+  /** The task last drawn, while it is still on the stack, to keep on view while the task over it loads. */
+  private heldTask(): ScreenState | null {
+    const last = this.lastTask;
+    return last && this.nav?.stack.some((e) => e.key === last.entry.key) ? last : null;
   }
 
   private taskDialog(s: ScreenState): TemplateResult {

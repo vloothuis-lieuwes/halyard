@@ -102,6 +102,10 @@ describe("<halyard-app> before the shell", () => {
     vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
     const app = mount("nl");
     await settle(app);
+    // A quick start shows nothing; a slow one shows the placeholder.
+    expect(app.textContent).not.toContain("Laden…");
+    await new Promise((r) => setTimeout(r, 250));
+    await settle(app);
     expect(app.textContent).toContain("Laden…");
     expect(app.getAttribute("lang")).toBe("nl");
     app.remove();
