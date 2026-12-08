@@ -69,7 +69,7 @@ recent pages, and fuzziness belongs to the server's search.
 | Threat | Effect | Mitigation |
 |---|---|---|
 | Typed text leaves the client | Private text reaches the server, and may land in a proxy's URL log | Only with a valid `search`; only to the same server as every request; only the trimmed text as `q`; only after a 200 ms pause. The app never logs or keeps it. Residual: a GET URL may be logged by a proxy; core 10.5 asks the server not to log it. Same as the web client. |
-| A result label mimics a client row or holds escape codes | The user misreads a row | Labels and details go through `Line` (no control, ANSI or bidi characters) and are cut to 128 cells. Client rows carry no server text. |
+| A result label mimics a client row or holds escape codes | The user misreads a row | Labels and details go through `Line` (no control, ANSI or bidi characters) and are cut to 128 bytes. Client rows carry no server text. |
 | A result leads somewhere unexpected | Opens a path the user did not mean | Only `open` actions whose filled `to` passes `ValidPath` give results (`Resolver.SearchResults`); at most 20; same server. |
 | A slow answer arrives for older text | Old results shown for new text | Cancelled request plus query number (tested). |
 | A very long result list | Slow frame, broken layout | At most 20 results; the menu draws 15 rows around the cursor. |

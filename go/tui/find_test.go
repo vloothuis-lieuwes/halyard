@@ -12,7 +12,7 @@ import (
 // searchServer serves /p, a search page at /search with one result that
 // opens /item, and /item.
 func searchServer() *server {
-	res := entry("r1", "Alpha item\x1b[31m")
+	res := entry("r1", "Alpha item\x1b[31m\u2028\u202e\u0085")
 	res.Props = halyard.Props{"text": "In project X"}
 	res.Class = "hit"
 	search := page("/search", "Search", res)
@@ -55,8 +55,10 @@ func TestFindSearchesAfterPauseAndOpens(t *testing.T) {
 	if !strings.Contains(plain(screen), "In project X") || !strings.Contains(plain(screen), `Search for "alp"`) {
 		t.Fatalf("results:\n%s", screen)
 	}
-	if strings.Contains(screen, "\x1b[31m") {
-		t.Error("a result label kept an escape code")
+	for _, bad := range []string{"\x1b[31m", "\u2028", "\u202e", "\u0085"} {
+		if strings.Contains(screen, bad) {
+			t.Errorf("a result label kept %q", bad)
+		}
 	}
 	if got := s.searches(); len(got) != 1 || got[0] != "/search?q=alp" {
 		t.Errorf("searches %q, want one for the last text", got)
@@ -128,20 +130,21 @@ func TestFindWithoutSearch(t *testing.T) {
 
 func TestFindKeysReserved(t *testing.T) {
 	p := keyPage()
-	p.Actions = append(p.Actions, halyard.Action{ID: "colon", Label: "Colon", Kind: halyard.KindSubmit, Key: ":",
-		Scope: halyard.Scope{Level: halyard.LevelPage}})
+	p.Actions = append(p.Actions,
+		halyard.Action{ID: "colon", Label: "Colon", Kind: halyard.KindSubmit, Key: ":", Scope: halyard.Scope{Level: halyard.LevelPage}},
+		halyard.Action{ID: "modk", Label: "Mod k", Kind: halyard.KindSubmit, Key: "Mod+k", Scope: halyard.Scope{Level: halyard.LevelPage}})
 	s := searchServer()
 	s.pages["/p"] = p
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
 	for _, b := range h.m.bindings(h.m.top()) {
-		if b.key == ":" {
-			t.Fatal("a server action took :")
+		if b.key == ":" || b.key == "ctrl+k" {
+			t.Fatalf("a server action took %s", b.key)
 		}
 	}
-	h.key(":")
+	h.press('k', tea.ModCtrl)
 	if h.m.find == nil {
-		t.Fatal(": did not open find")
+		t.Fatal("ctrl+k did not open find")
 	}
 }
 
