@@ -63,9 +63,10 @@ export interface ScreenHost {
   /**
    * Opens to, the filled `to` of an action of kind `open` with `region`, in
    * that region (spec 10.2.3). Returns false when the current screen has no
-   * such region; the action then opens to as a screen.
+   * such region; the action then opens to as a screen. subject is the
+   * block the action acts on, or "".
    */
-  openRegion?(action: Action, to: string, from: string): boolean;
+  openRegion?(action: Action, to: string, from: string, subject: string): boolean;
   /**
    * Updates the region page this context shows in place with to, the same
    * page with another query (spec 10.2.3). Returns false when to is not in
@@ -720,7 +721,7 @@ export class PageContext {
     const dismiss = action.kind === "dismiss";
     const until = dismiss && action.until ? this.resolver?.fillUntil(action, subject, target ?? "") : undefined;
     if (until === null) return;
-    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key)) return;
+    if (!dismiss && action.region && to && this.host.openRegion?.(action, to, this.key, subject)) return;
     if (!dismiss && !action.region && to && this.host.inPlace?.(to)) return;
     const n: Nav = {};
     if (to) n.to = to;
