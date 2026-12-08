@@ -11,6 +11,7 @@ import (
 var tables = map[string]map[string]string{"nl": nl}
 
 var (
+	curLang  atomic.Pointer[string]
 	curTable atomic.Pointer[map[string]string]
 	curZone  atomic.Pointer[time.Location]
 )
@@ -64,7 +65,9 @@ func envLang(getenv func(string) string) string {
 
 // setLocale applies the shell's lang and timeZone.
 func setLocale(lang, zone string) {
-	t := tables[pickLang(lang)]
+	l := pickLang(lang)
+	t := tables[l]
+	curLang.Store(&l)
 	curTable.Store(&t)
 	curZone.Store(pickZone(zone))
 }
@@ -77,6 +80,16 @@ func T(id string) string {
 		}
 	}
 	return id
+}
+
+// Lang answers the language the app writes its own text in: "en", or a
+// language it has a table for, such as "nl". Lenses use it to pick the
+// language of their key bar labels ([KeyHint]).
+func Lang() string {
+	if l := curLang.Load(); l != nil {
+		return *l
+	}
+	return "en"
 }
 
 // formatInstant formats an instant raw value (spec 17) in the current time
@@ -202,19 +215,38 @@ var nl = map[string]string{
 	"no":          "nee",
 	"and %d more": "en nog %d",
 
+	// Key bar.
+	"help":           "hulp",
+	"any key closes": "elke toets sluit",
+	"pane":           "venster",
+	"quit":           "stoppen",
+	"go to":          "ga naar",
+	"page":           "pagina",
+	"%d selected":    "%d gekozen",
+	"space":          "spatie",
+	"mark":           "markeren",
+	"bulk actions":   "bulkacties",
+	"clear":          "wissen",
+	"reload":         "herladen",
+	"select":         "kiezen",
+	"filter":         "filteren",
+	"close":          "sluiten",
+	"main":           "hoofdvenster",
+	"back":           "terug",
+	"form":           "formulier",
+	"%s just appeared under this key; press it again to run it.": "%s staat net onder deze toets; druk nog eens om het uit te voeren.",
+
 	// Menus, status bar and keys help.
-	"enter choose · esc cancel": "enter kiezen · esc annuleren",
-	"  ↑ more":                  "  ↑ meer",
-	"  ↓ more":                  "  ↓ meer",
-	"  (none)":                  "  (geen)",
-	"● gone":                    "● weg",
-	"● live":                    "● live",
-	"● static":                  "● statisch",
-	"● reconnecting":            "● opnieuw verbinden",
-	"● connecting":              "● verbinden",
-	" · %d pending":             " · %d wachtend",
-	"%d selected · space mark · a bulk actions · esc clear": "%d gekozen · spatie markeren · a bulkacties · esc wissen",
-	"enter open · tab page · ? help · q quit":               "enter openen · tab pagina · ? hulp · q stoppen",
+	"enter choose · esc cancel":             "enter kiezen · esc annuleren",
+	"  ↑ more":                              "  ↑ meer",
+	"  ↓ more":                              "  ↓ meer",
+	"  (none)":                              "  (geen)",
+	"● gone":                                "● weg",
+	"● live":                                "● live",
+	"● static":                              "● statisch",
+	"● reconnecting":                        "● opnieuw verbinden",
+	"● connecting":                          "● verbinden",
+	" · %d pending":                         " · %d wachtend",
 	"  No matches.":                         "  Geen resultaten.",
 	" · ctrl+e editor":                      " · ctrl+e editor",
 	"Could not make a file for the editor.": "Kon geen bestand maken voor de editor.",
@@ -250,21 +282,12 @@ var nl = map[string]string{
 	"space toggle":            "spatie aan/uit",
 	"tab next":                "tab volgende",
 	"type to filter · ↑/↓ move · enter choose · esc cancel": "typ om te filteren · ↑/↓ verplaatsen · enter kiezen · esc annuleren",
-	"←/→ choose":                    "←/→ kiezen",
-	"a actions":                     "a acties",
-	" · e edit":                     " · e bewerken",
-	" · p page":                     " · p pagina",
-	"open":                          "openen",
-	"edit":                          "bewerken",
-	"actions":                       "acties",
-	" · space select":               " · spatie kiezen",
-	" · / filter":                   " · / filteren",
-	" · esc close":                  " · esc sluiten",
-	" · esc main":                   " · esc hoofdvenster",
-	" · esc back":                   " · esc terug",
-	" · tab pane · ? help · q quit": " · tab venster · ? hulp · q stoppen",
-	"\n\nGo to":                     "\n\nGa naar",
-	"Any key closes this help.":     "Elke toets sluit deze hulp.",
+	"←/→ choose":                "←/→ kiezen",
+	"open":                      "openen",
+	"edit":                      "bewerken",
+	"actions":                   "acties",
+	"\n\nGo to":                 "\n\nGa naar",
+	"Any key closes this help.": "Elke toets sluit deze hulp.",
 	helpText: `Sneltoetsen
 
   j/k, ↑/↓     volgend item met een actie; scrollt langs tekst

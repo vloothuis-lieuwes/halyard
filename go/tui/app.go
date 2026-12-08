@@ -119,10 +119,12 @@ type pageView struct {
 	returnFocus string
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
-	tools     string
-	query     *halyard.Action
-	queryForm string
-	bulk      bool
+	tools string
+	// dangerSeen is when each danger key binding was first drawn.
+	dangerSeen map[string]time.Time
+	query      *halyard.Action
+	queryForm  string
+	bulk       bool
 	// fields hold the inputs of the page's input blocks by block id, with
 	// what the user typed (spec 6.5); inputForm maps an input block to its
 	// form, for inputs of forms that offer actions. hasInputs is set when
@@ -655,7 +657,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	if pv == nil {
 		return nil
 	}
-	if pv.lens != nil && !slices.Contains(appKeys, s) {
+	if pv.lens != nil && !slices.Contains(appKeys, s) && m.lensTakes(pv, s) {
 		var ok bool
 		var cmd tea.Cmd
 		if m.guard(pv, func() { ok, cmd = pv.lens.Key(s) }) && ok {
@@ -866,22 +868,15 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 }
 
 func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
-	if slices.Contains(reserved, s) {
-		return nil
-	}
-	if r, ok := pv.selected(); ok {
-		for _, a := range pv.actionsOf(r) {
-			if a.Key == s {
-				return m.perform(pv, a, r.id())
-			}
+	for _, b := range m.bindings(pv) {
+		if b.key != s {
+			continue
 		}
-	}
-	if pv.res != nil {
-		for _, a := range pv.res.PageActions() {
-			if a.Key == s {
-				return m.perform(pv, a, pv.page.Subject)
-			}
+		if tooSoon(pv, b, time.Now()) {
+			m.setInfo(fmt.Sprintf(T("%s just appeared under this key; press it again to run it."), b.action.Label))
+			return nil
 		}
+		return m.perform(pv, b.action, b.subject)
 	}
 	return nil
 }

@@ -94,6 +94,13 @@ type LensView interface {
 	// Select selects the block or markup id, and reports whether it is
 	// on the page.
 	Select(id string) bool
+	// Keys lists the keys the lens handles for its current selection,
+	// most useful first, for the key bar. The app passes the lens only
+	// these keys and the movement keys (arrows, j/k, g/G, home/end and
+	// the page keys); keys the app handles first, such as q, tab and the
+	// app keys, are dropped. A hint for "enter" names what enter does. A
+	// lens that wraps another lens includes the inner lens's keys.
+	Keys() []KeyHint
 }
 
 type lensReg struct {

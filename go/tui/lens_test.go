@@ -138,6 +138,8 @@ type testLens struct {
 	sets int
 	// keys run for keys the lens does not use itself.
 	keys map[string]func() tea.Cmd
+	// hints, when set, are what Keys answers.
+	hints []KeyHint
 }
 
 func (l *testLens) SetPage(p *LensPage) {
@@ -176,6 +178,17 @@ func (l *testLens) Key(k string) (bool, tea.Cmd) {
 		return false, nil
 	}
 	return true, nil
+}
+
+func (l *testLens) Keys() []KeyHint {
+	if l.hints != nil {
+		return l.hints
+	}
+	out := []KeyHint{{Keys: []string{"o"}, Label: "other"}}
+	for k := range l.keys {
+		out = append(out, KeyHint{Keys: []string{k}})
+	}
+	return out
 }
 
 func (l *testLens) Selected() string {
@@ -285,6 +298,7 @@ func (panicLens) View(int, int, LensState) string { panic("boom") }
 func (panicLens) Key(string) (bool, tea.Cmd)      { panic("boom") }
 func (panicLens) Selected() string                { return "" }
 func (panicLens) Select(string) bool              { return false }
+func (panicLens) Keys() []KeyHint                 { panic("boom") }
 
 func TestRelationSourceMustBeAServerPath(t *testing.T) {
 	for _, src := range []string{"", "//evil.example/x", "/\\evil.example", "x", "/a#b", "/a\x01", "/" + strings.Repeat("a", halyard.MaxPath)} {
@@ -764,6 +778,7 @@ func (l *cheapLens) View(int, int, LensState) string { return "CHEAP" }
 func (l *cheapLens) Key(string) (bool, tea.Cmd)      { return false, nil }
 func (l *cheapLens) Selected() string                { return l.p.Page.Blocks[0].ID }
 func (l *cheapLens) Select(string) bool              { return false }
+func (l *cheapLens) Keys() []KeyHint                 { return nil }
 
 var sgr = regexp.MustCompile("\x1b\\[[0-9;]*m")
 

@@ -120,6 +120,9 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 			a.Key = ""
 		}
 		a.Key = keyName(a.Key)
+		if a.Key != "" && !sendable(a.Key) {
+			a.Key = ""
+		}
 	}
 	out.Warnings = cleanProblems(out.Warnings)
 	return out

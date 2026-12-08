@@ -56,8 +56,8 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   whose shape passes the lens's check is drawn by the lens instead
   (section 4.1). An unknown lens or a failed check draws the list.
 - Layout: the leading regions (or the shell nav) on the left; in the
-  middle the screens of the stack, the key hints of page actions that have a key
-  (the toolbar), the filter line (the first query form of the page,
+  middle the screens of the stack, the page actions of weight `main` with
+  their keys (the toolbar, core 6.1.5), the filter line (the first query form of the page,
   with the page's current query; `/` opens its inputs), then the page;
   the trailing regions on the right.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
@@ -118,8 +118,20 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject
   block marked. Warnings show the same way, dimmed.
-- A status line shows the stream state: live, connecting, reconnecting,
-  static or gone.
+- A status line shows the stream state of the focused page: live,
+  connecting, reconnecting, static or gone.
+- The key bar (`keybar.go`, `spec/proposals/context-key-bar.md`) follows
+  the status line with the keys that work now for what has focus, most
+  useful first: enter, the lens's keys, the selection's and the page's
+  keyed actions (`main` first, `danger` last), then `e`, `a`, `p`,
+  `space`, `/`, `esc`, `tab` and `q` when they do something. It cuts to
+  the width without reordering; `? help` stays at the right end wherever
+  `?` opens the help. A form, the editor and a text selection show their
+  own keys there. The bar and the key handler share one binding table
+  (`bindings`): the first action with a key wins, selection before page;
+  reserved keys, keys Bubble Tea cannot send and vocabulary kinds bind
+  nothing. A lens gets only the keys its `Keys` lists, plus the movement
+  keys. A `danger` key does nothing for 500 ms after its binding appears.
 - Navigation (core 10.1): the app lists `nav@1`. Each screen keeps its
   intent (`task` for a page opened for `needs_input`), and screens are
   page views, so two screens with the same path stay two. An outcome's
@@ -214,8 +226,8 @@ do not offer it.
   shown, not bound, except that enter runs a page action keyed `enter`
   when the selection has no navigation action (a form page's Create).
 - Actions that share `props.menu` (vocabulary 15) show as one menu item
-  that opens a menu of them; the toolbar shows the menu name once with the
-  members' keys.
+  that opens a menu of them; the toolbar and the key bar show the menu
+  name once with the members' keys.
 - `LensEnv.OpenURL` opens an `http` or `https` address, or an absolute
   path under the server's origin, in the system browser (`open`,
   `xdg-open`), after showing the full address and asking. The address is

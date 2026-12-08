@@ -820,10 +820,9 @@ func (f *form) view(width, height int) string {
 			sb.WriteString("  " + Styles.Problem.Render(fd.err) + "\n")
 		}
 	}
-	hint := Styles.Dim.Render(f.hint())
 	lines := strings.Split(strings.TrimSuffix(sb.String(), "\n"), "\n")
-	// The box takes 2 lines, the hint 2.
-	if room := max(3, height-4); len(lines) > room {
+	// The box takes 2 lines.
+	if room := max(3, height-2); len(lines) > room {
 		top := min(max(0, focusLine-room/3), len(lines)-room)
 		lines = lines[top : top+room]
 		if top > 0 {
@@ -833,11 +832,21 @@ func (f *form) view(width, height int) string {
 			lines[len(lines)-1] = Styles.Dim.Render(T("  ↓ more"))
 		}
 	}
-	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n") + "\n\n" + hint)
+	return Styles.Box.Width(min(width, max(50, width*2/3))).Render(strings.Join(lines, "\n"))
 }
 
 // hint lists the keys that work in the box for the focused input.
 func (f *form) hint() string {
+	if f.editorField() != nil && !f.autosave() {
+		if f.saving {
+			return T("Saving…")
+		}
+		hint := T("ctrl+s save · esc close")
+		if _, ok := editorCommand(os.Getenv); ok {
+			hint += T(" · ctrl+e editor")
+		}
+		return hint
+	}
 	var parts []string
 	if len(f.fields) > 1 {
 		parts = append(parts, T("tab next"))
