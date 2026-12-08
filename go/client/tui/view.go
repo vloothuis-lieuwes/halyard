@@ -31,6 +31,26 @@ var Styles = struct {
 	Box:       lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(0, 1),
 }
 
+// adaptStyles fits the colours of [Styles] to the terminal: darker ANSI
+// colours on a light background, where the bright ones are faint, and
+// faint text for Dim when the terminal draws no colour, so secondary text
+// still stands apart. The app calls it from Update, before it draws.
+func adaptStyles(light, noColor bool) {
+	accent, warn := "14", "11"
+	title, section := "12", "13"
+	if light {
+		accent, warn, title, section = "6", "3", "4", "5"
+	}
+	Styles.Title = Styles.Title.Foreground(lipgloss.Color(title))
+	Styles.Section = Styles.Section.Foreground(lipgloss.Color(section))
+	Styles.Selected = Styles.Selected.Foreground(lipgloss.Color(accent))
+	Styles.Marker = Styles.Marker.Foreground(lipgloss.Color(accent))
+	Styles.Key = Styles.Key.Foreground(lipgloss.Color(accent))
+	Styles.NavActive = Styles.NavActive.Foreground(lipgloss.Color(accent))
+	Styles.Warning = Styles.Warning.Foreground(lipgloss.Color(warn))
+	Styles.Dim = Styles.Dim.Faint(noColor)
+}
+
 // maxFields is the most fields a card draws.
 const maxFields = 50
 

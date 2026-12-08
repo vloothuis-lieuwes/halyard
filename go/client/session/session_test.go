@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -234,6 +235,32 @@ func TestWatchReconnectsThenGoneOn404(t *testing.T) {
 	s.Watch(ctx)
 	if calls != 2 || s.Snapshot().Gone == nil {
 		t.Fatalf("calls %d gone %+v", calls, s.Snapshot().Gone)
+	}
+}
+
+func TestRetryEndsBackoff(t *testing.T) {
+	f := &fake{pages: []*halyard.Page{board("1", "Ann")}}
+	var calls atomic.Int32
+	f.stream = func(context.Context, func(*halyard.Frame) error) error {
+		if calls.Add(1) == 1 {
+			return &client.ProblemError{Status: 503}
+		}
+		return &client.ProblemError{Status: 404}
+	}
+	s := New(NewQueue(f, QueueOptions{}), "/board", Options{Backoff: func(int) time.Duration { return time.Hour }})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan struct{})
+	go func() { s.Watch(ctx); close(done) }()
+	waitFor(t, func() bool { return s.Snapshot().Stream == Reconnecting })
+	s.Retry()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal("retry did not end the backoff")
+	}
+	if calls.Load() != 2 || s.Snapshot().Gone == nil {
+		t.Fatalf("calls %d gone %+v", calls.Load(), s.Snapshot().Gone)
 	}
 }
 

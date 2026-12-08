@@ -207,6 +207,8 @@ type Session struct {
 	made               int
 	madeOf             map[*Entry]int
 	closed             bool
+	// retry wakes a stream that waits in its reconnect backoff.
+	retry chan struct{}
 }
 
 // New returns a session for the page at path, sending submits through q.
@@ -217,7 +219,7 @@ func New(q *Queue, path string, opts Options) *Session {
 		}
 	}
 	life, end := context.WithCancel(context.Background())
-	return &Session{q: q, c: q.Client(), path: path, opts: opts, state: Idle, madeOf: map[*Entry]int{}, life: life, end: end}
+	return &Session{q: q, c: q.Client(), path: path, opts: opts, state: Idle, madeOf: map[*Entry]int{}, life: life, end: end, retry: make(chan struct{}, 1)}
 }
 
 // Path returns the page path.
@@ -597,12 +599,28 @@ func (s *Session) Watch(ctx context.Context) {
 		}
 		s.setState(Reconnecting, err, false)
 		select {
+		case <-s.retry:
+		default:
+		}
+		select {
 		case <-ctx.Done():
+		case <-s.retry:
 		case <-time.After(s.opts.Backoff(attempt)):
 		}
 		attempt++
 	}
 	s.setState(Idle, nil, false)
+}
+
+// Retry ends the wait of a stream that waits to reconnect, so it
+// reconnects at once (spec 11, stream status). It does nothing when the
+// stream does not wait. The backoff counter is kept: a stream that fails
+// again waits longer, unless it opened in between.
+func (s *Session) Retry() {
+	select {
+	case s.retry <- struct{}{}:
+	default:
+	}
 }
 
 func (s *Session) follow(ctx context.Context, opened func()) error {

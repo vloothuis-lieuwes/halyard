@@ -377,7 +377,7 @@ func (m *model) selectKey(k tea.KeyPressMsg) tea.Cmd {
 	s := m.textSel
 	key := k.String()
 	if m.help {
-		m.help = false
+		m.helpKey(key)
 		return nil
 	}
 	if s.gWait {
@@ -405,7 +405,7 @@ func (m *model) selectKey(k tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		return m.runQuote()
 	case "?":
-		m.help = true
+		m.openHelp()
 		return nil
 	case "v", "V":
 		lines := key == "V"

@@ -65,8 +65,8 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   a gesture when that is a core `open` or `submit` and not of weight
   `danger`, else opens the action menu. `a` opens the action menu of the
   selection, `p` the page actions, `e` the field actions, `v` a text
-  selection (4.1.2), `esc` or `backspace` goes back, `r` reloads, `q`
-  quits. An action's `key` hint runs it directly on the selection, unless
+  selection (4.1.2), `esc` or `backspace` goes back, `r` reloads (and ends a reconnect
+  wait), `q` quits, after asking first when an edit is unsaved. An action's `key` hint runs it directly on the selection, unless
   it clashes with one of these.
 - Cursor stops. The cursor of a list stops only on rows the user can act
   on: form buttons, editable inputs, blocks with an action (a gesture
@@ -127,15 +127,18 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   errors show a fixed text, never Go error text.
 - Problems of a refused submit show under the page, with the subject
   block marked. Warnings show the same way, dimmed.
-- A status line shows the stream state of the focused page: live,
-  connecting, reconnecting, static or gone.
+- A status line shows the stream state of the focused page only when it
+  needs attention: "✗ gone", "▲ not up to date · r try again" after 3
+  seconds of failure, and the count of pending changes. A working or
+  static stream shows nothing (spec 11).
 - The key bar (`keybar.go`, `spec/proposals/context-key-bar.md`) follows
   the status line with the keys that work now for what has focus, most
   useful first: enter, the lens's keys, the selection's and the page's
   keyed actions (`main` first, `danger` last), then `e`, `a`, `p`,
   `space`, `/`, `esc`, `tab` and `q` when they do something. It cuts to
   the width without reordering; `? help` stays at the right end wherever
-  `?` opens the help. A form, the editor and a text selection show their
+  `?` opens the help, which scrolls with `j`/`k` and closes on any other
+  key; it starts with the keys of the focused pane. A form, the editor and a text selection show their
   own keys there. The bar and the key handler share one binding table
   (`bindings`): the first action with a key wins, selection before page;
   reserved keys, keys Bubble Tea cannot send and vocabulary kinds bind
@@ -230,7 +233,7 @@ passage lines joined with `\n` and wraps with nothing, and `prefix` and
 `suffix`, up to 32 code points around it cut to whole clusters. A quote of
 0 or over 1000 code points is not sent. From the menu, `enter` without a
 selection sends no values. `esc` drops the selection, then closes the
-view; tab and `ctrl+b` close it and move focus. The terminal cursor sits
+view; tab, `ctrl+b` and `f6` close it and move focus. The terminal cursor sits
 on the view's cursor. A change of the passage closes the view.
 
 ### 4.2 Key hints, menus and addresses
@@ -302,8 +305,8 @@ on the view's cursor. A change of the passage closes the view.
   from a region page use `shell.RegionNavigate` with the region's rule;
   a dismiss closes the top page. An outcome applies only while its page
   is still the top of its region stack. Region submits send no stack. `esc` in
-  a focused region closes its top page; `tab`, `shift+tab` and `ctrl+b`
-  (also from a form) cycle the focus through the nav or leading regions,
+  a focused region closes its top page; `tab`, `shift+tab`, `ctrl+b` and
+  `f6` (also from a form) cycle the focus through the nav or leading regions,
   the main screen and the trailing regions. A region page that is gone
   (403, 404, 410 or a `gone` frame) is removed from its stack; when it
   was the region's `path`, the region stays empty until the regions

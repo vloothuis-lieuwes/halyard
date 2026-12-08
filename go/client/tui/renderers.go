@@ -23,6 +23,10 @@ type Item[P any] struct {
 	Props    P
 	Width    int
 	Selected bool
+	// Titled is set when the block's name is already on screen just above
+	// it: the header of a section that holds only this block and has the
+	// same name. A view may then leave its own title out.
+	Titled bool
 }
 
 // MarkupItem is what a markup renderer gets. It draws the header only; the
@@ -48,7 +52,7 @@ type LinkItem struct {
 // so a path in its props is not cleaned; nil when l offers nothing.
 type LinkEnterFunc func(l *halyard.Link) func(LensEnv) tea.Cmd
 
-type blockView func(b *halyard.Block, width int, selected bool) (string, bool)
+type blockView func(b *halyard.Block, width int, selected, titled bool) (string, bool)
 
 // Renderers is the set of types the client draws and how. Caps come from
 // here, so the client never claims a type it cannot draw.
@@ -125,12 +129,12 @@ func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []ma
 	if o.passage != nil {
 		r.passages[name] = passageOpt(decode, o.passage)
 	}
-	r.blocks[name] = func(b *halyard.Block, width int, selected bool) (string, bool) {
+	r.blocks[name] = func(b *halyard.Block, width int, selected, titled bool) (string, bool) {
 		p, _, ok := decode(b.Props)
 		if !ok {
 			return "", false
 		}
-		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected}), true
+		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled}), true
 	}
 }
 
@@ -376,7 +380,12 @@ func (r *Renderers) Catalog() *manifest.Catalog { return r.cat }
 
 // block draws b. A panic in a renderer is recovered and the block shows as
 // unsupported.
-func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out string) {
+func (r *Renderers) block(b *halyard.Block, width int, selected bool) string {
+	return r.blockTitled(b, width, selected, false)
+}
+
+// blockTitled draws b; titled is [Item.Titled].
+func (r *Renderers) blockTitled(b *halyard.Block, width int, selected, titled bool) (out string) {
 	view, ok := r.blocks[b.Type]
 	if ok {
 		func() {
@@ -386,7 +395,7 @@ func (r *Renderers) block(b *halyard.Block, width int, selected bool) (out strin
 					r.log.Error("renderer panicked", "type", Line(b.Type))
 				}
 			}()
-			out, ok = view(b, width, selected)
+			out, ok = view(b, width, selected, titled)
 		}()
 	}
 	if !ok {

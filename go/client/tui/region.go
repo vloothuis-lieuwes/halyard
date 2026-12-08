@@ -545,6 +545,7 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 			return m.askDirty(func(m *model) {
 				m.setStacks(st, "")
 				m.setOpener(in, op)
+				m.narrowFocus(in)
 			})
 		}
 	}
@@ -560,6 +561,19 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 	}
 	m.open(path, false)
 	return nil
+}
+
+// narrowFocus gives the keyboard to region id when it is a side region
+// and the screen is too narrow to draw it beside the main column
+// (layout.go): there it is drawn only while it has the keyboard, so a
+// page the user opened in it would not show otherwise.
+func (m *model) narrowFocus(id string) {
+	if m.width >= narrowWidth {
+		return
+	}
+	if rg := m.regionByID(id); rg != nil && rg.place != Leading {
+		m.focus = id
+	}
 }
 
 // regionNav applies navigation n from the page region rg shows.
@@ -606,6 +620,25 @@ func (m *model) askLeave(pvs []*pageView, yes string, do func(*model)) tea.Cmd {
 	m.form = nil
 	do(m)
 	return nil
+}
+
+// quit ends the app, asking first when a form or any open page, on the
+// stack or in a region, has unsaved edits. ctrl+c never asks.
+func (m *model) quit() tea.Cmd {
+	pvs := slices.Clone(m.stack)
+	for _, rg := range m.regions {
+		if rg.pv != nil {
+			pvs = append(pvs, rg.pv)
+		}
+	}
+	if !(m.form != nil && m.form.dirty() || slices.ContainsFunc(pvs, (*pageView).hasUnsaved)) {
+		return tea.Quit
+	}
+	mn := &menu{title: T("Discard unsaved edits?"), items: []menuItem{
+		{label: T("Keep editing"), run: func(*model) tea.Cmd { return nil }},
+		{label: T("Discard and quit"), decline: true, run: func(*model) tea.Cmd { return tea.Quit }},
+	}}
+	return func() tea.Msg { return openMenuMsg{mn} }
 }
 
 // resetFrom replaces the whole stack with path, as a shell nav entry does,

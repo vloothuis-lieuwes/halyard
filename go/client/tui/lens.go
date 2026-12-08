@@ -163,6 +163,14 @@ func (r *Renderers) DrawBlock(b *halyard.Block, width int, selected bool) string
 	return r.block(b, width, selected)
 }
 
+// DrawBlockTitled draws block b like [Renderers.DrawBlock]; titled tells
+// the view that the block's name is already on screen just above it (see
+// [Item.Titled]), as when a section holds only this block and has its
+// name.
+func (r *Renderers) DrawBlockTitled(b *halyard.Block, width int, selected, titled bool) string {
+	return r.blockTitled(b, width, selected, titled)
+}
+
 // DrawMarkup draws the header of markup m of a cleaned page.
 func (r *Renderers) DrawMarkup(m *halyard.Markup, width, depth int) string {
 	return r.markupHeader(m, width, depth)

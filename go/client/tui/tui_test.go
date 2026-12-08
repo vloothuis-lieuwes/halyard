@@ -332,6 +332,26 @@ func (h *harness) until(want string) string {
 	}
 }
 
+// untilStatic runs the app until the top page loaded and its stream
+// ended as static, and returns the screen.
+func (h *harness) untilStatic() string {
+	h.t.Helper()
+	deadline := time.After(60 * time.Second)
+	for {
+		screen := h.m.render()
+		if top := h.m.top(); top != nil && top.snap.Stream == session.Static && top.page != nil {
+			return screen
+		}
+		select {
+		case msg := <-h.msgs:
+			_, cmd := h.m.Update(msg)
+			h.run(cmd)
+		case <-deadline:
+			h.t.Fatalf("page never loaded:\n%s", screen)
+		}
+	}
+}
+
 func (h *harness) key(k string) {
 	var msg tea.KeyPressMsg
 	switch k {
@@ -354,7 +374,7 @@ func TestAppHostileTextNeverReachesTerminal(t *testing.T) {
 	h := newHarness(t, evilPage(), func(*halyard.Submit) *halyard.Outcome {
 		return &halyard.Outcome{Outcome: halyard.Refused, Refused: []halyard.Problem{{Code: "invalid", Subject: "b", Detail: "P" + evil}}}
 	})
-	screens := []string{h.until("● static")}
+	screens := []string{h.untilStatic()}
 	h.key("G") // the form's button
 	h.key("k") // its input
 	screens = append(screens, h.until("N"))
@@ -454,7 +474,7 @@ func TestAppFieldSubmitSendsNoValues(t *testing.T) {
 		got = *s
 		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
 	})
-	h.until("● static")
+	h.untilStatic()
 	h.key("e")
 	h.until("Edit")
 	h.key("enter")
@@ -467,7 +487,7 @@ func TestAppFieldSubmitSendsNoValues(t *testing.T) {
 func TestAppGone(t *testing.T) {
 	for _, status := range []int{403, 404, 410} {
 		h := newHarnessStatus(t, evilPage(), nil, status, &halyard.Problem{Code: "gone" + evil, Detail: "Away" + evil})
-		s := h.until("● gone")
+		s := h.until("✗ gone")
 		if !strings.Contains(s, "Away") || strings.Contains(s, "\x1b]52") || strings.ContainsAny(s, "\a\u009b\u202e") {
 			t.Fatalf("%d: %q", status, s)
 		}
@@ -484,7 +504,7 @@ func TestDepthCap(t *testing.T) {
 		parent = id
 	}
 	h := newHarness(t, p, nil)
-	h.until("● static")
+	h.untilStatic()
 	most := 0
 	for _, r := range h.m.top().rows {
 		most = max(most, r.depth)
@@ -512,7 +532,7 @@ func TestFormLabelRepeatingTitle(t *testing.T) {
 			Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: tc.label, Start: "n", End: "n"}},
 			Actions: append([]halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}, tc.extra...)}
 		h := newHarness(t, p, nil)
-		h.until("● static")
+		h.untilStatic()
 		var row bool
 		var kinds []string
 		for _, r := range h.m.top().rows {
@@ -554,7 +574,7 @@ func TestFormLabelRepeatingSection(t *testing.T) {
 			},
 			Actions: []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}}
 		h := newHarness(t, p, nil)
-		h.until("● static")
+		h.untilStatic()
 		var kinds []string
 		for _, r := range h.m.top().rows {
 			switch {
@@ -596,7 +616,7 @@ func TestWorstCaseRender(t *testing.T) {
 	for _, p := range []*halyard.Page{many, long} {
 		start := time.Now()
 		h := newHarness(t, p, nil)
-		h.until("● static")
+		h.untilStatic()
 		// Loading is per change, not per frame; its bound is loose so that
 		// the race detector on a slow runner stays under it.
 		if d := time.Since(start); d > 20*time.Second {
@@ -753,7 +773,7 @@ func TestBackReloadsStaticPage(t *testing.T) {
 	page := &halyard.Page{Halyard: halyard.Version, Path: "/p", Title: "P", Position: "1",
 		Blocks: []halyard.Block{{ID: "a", Type: baseline.TypeEntryV1, Label: "Alpha"}}}
 	h := newHarness(t, page, nil)
-	h.until("● static")
+	h.untilStatic()
 	h.m.open("/q", false)
 	h.feedUntil(func() bool { return len(h.m.stack) == 2 && h.m.top().snap.Stream == session.Static })
 	count := func() int { return len(slices.DeleteFunc(h.pagePaths(), func(p string) bool { return p != "/p" })) }
