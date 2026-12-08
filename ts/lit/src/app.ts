@@ -1,4 +1,5 @@
 import { localeOf, msg, setLocale, startLocale, type Locale } from "./i18n.js";
+import { leave } from "./leaving.js";
 import {
   HalyardClient,
   navKeys,
@@ -299,6 +300,52 @@ export class HalyardAppElement extends LitElement {
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.stop();
     this.heldRegions.clear();
+    for (const l of this.leaving) l.done();
+    this.leaving = [];
+  }
+
+  /** The overlay and the second page of each overlay region the last update drew, with the region's depth. */
+  private drawnOverlay: { box: HTMLElement | null; tops: Map<string, { el: HTMLElement; depth: number }> } = { box: null, tops: new Map() };
+  /** Closed overlays and second pages that stay on view while their exit animation runs; region is null for a whole overlay. */
+  private leaving: { region: string | null; el: HTMLElement; done: () => void }[] = [];
+
+  protected override update(changed: PropertyValues<this>): void {
+    super.update(changed);
+    this.animateOverlayExit();
+  }
+
+  /**
+   * Puts back what this update removed of the overlay, to leave with the
+   * theme's exit animation: the whole overlay when it closed, else the second
+   * page of a region whose stack got shorter. A new overlay or second page
+   * drops the leaving one at once.
+   */
+  private animateOverlayExit(): void {
+    const app = this.querySelector<HTMLElement>(":scope > .hy-app");
+    const box = app?.querySelector<HTMLElement>(":scope > .hy-regions-overlay:not(.hy-leaving)") ?? null;
+    const drawn = this.drawnOverlay;
+    const depths = new Map(this.paneRegions().map((r) => [r.id, r.depth]));
+    this.leaving = this.leaving.filter((l) => {
+      if (!l.el.isConnected) return false;
+      const back = l.region === null ? !!box : !!box?.querySelector(`.hy-region-pages[data-hy-region="${CSS.escape(l.region)}"]`);
+      if (back) l.done();
+      return !back;
+    });
+    if (drawn.box && !drawn.box.isConnected && !box && app) {
+      this.leaving.push({ region: null, el: drawn.box, done: leave(drawn.box, app, app.querySelector(":scope > .hy-main-area")) });
+    } else if (box) {
+      for (const [id, top] of drawn.tops) {
+        if (top.el.isConnected || (depths.get(id) ?? 0) >= top.depth) continue;
+        this.leaving.push({ region: id, el: top.el, done: leave(top.el, box, null) });
+      }
+    }
+    const tops = new Map<string, { el: HTMLElement; depth: number }>();
+    for (const el of box?.querySelectorAll<HTMLElement>(":scope > .hy-region-pages") ?? []) {
+      const id = el.getAttribute("data-hy-region");
+      const top = el.querySelector<HTMLElement>(":scope > .hy-region-column:last-child");
+      if (id && top && depths.has(id)) tops.set(id, { el: top, depth: depths.get(id)! });
+    }
+    this.drawnOverlay = { box, tops };
   }
 
   /** A host whose files are this app's transport, read when used. */

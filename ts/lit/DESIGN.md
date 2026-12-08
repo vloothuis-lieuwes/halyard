@@ -138,7 +138,10 @@ app.server = "/halyard";
   gone region page leaves the stack. Closing or replacing a region page
   with unsaved edits asks first. While a page opened in an overlay
   region loads, the region keeps the page it showed, so the overlay stays
-  on screen (spec 10.2.4).
+  on screen (spec 10.2.4). A closed overlay, or the second page of a
+  region whose stack got shorter, is put back as an inert `.hy-leaving`
+  element until its CSS animation ends (with a timeout fallback), so a
+  theme can animate the close; focus moves on at once.
 - **Bulk actions (spec 6.8).** The client lists `many@1`. A block with a
   bulk action gets a checkbox. A bar shows how many are chosen and the
   bulk actions that apply to all of them; it sends `subjects`, at most

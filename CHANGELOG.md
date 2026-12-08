@@ -35,7 +35,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   pages: 2, transient: true)` (SwiftUI) or `tui.Region(r, type,
   tui.Overlay, rule, tui.RegionPages(2), tui.Transient())`. Lit renderers
   get `Host.openQuery(action, form, values)`, and every region section
-  carries `data-hy-region-type`. Libraries: `regionOpen` takes the depth of
+  carries `data-hy-region-type`. A closed overlay or second page stays as
+  an inert `.hy-leaving` element while the theme's CSS animation runs
+  (Lit). Libraries: `regionOpen` takes the depth of
   the page the action is on, and `regionInPlace`, `samePage` (TS, Swift),
   `RegionOpenAt`, `RegionInPlace`, `SamePage` (Go),
   `Halyard.Regions.open/5`, `in_place/5` (Elixir). The `RegionTracker`
