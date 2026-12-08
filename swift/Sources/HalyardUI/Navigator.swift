@@ -12,8 +12,27 @@ public final class Navigator {
         didSet {
             pruneCreates()
             followAnchor(oldValue)
+            follow()
         }
     }
+    /// The stack on view. It is `stack`, except while the page of a new top
+    /// screen loads: the screens on view before stay, inert, so a quick load
+    /// shows no loading state (spec 10.1, 10.2.4). A change that only adds
+    /// screens, a drill or a task, waits at most `LoadingSign.delay` and then
+    /// shows its screen as it loads. Any other change waits for the page,
+    /// with a progress bar after the delay.
+    public private(set) var onView: [Screen] = []
+    /// The change of the stack that waits for its top screen's page, if any.
+    private(set) var arriving: Arriving?
+    /// Starts loading the page of the screen about to show at index with
+    /// path, and calls `arrived` when it has something to show. Nil shows
+    /// every screen at once. Set by the app.
+    @ObservationIgnored var preload: ((_ index: Int, _ path: String) -> Void)?
+    /// Waits for the loading delay. Tests replace it.
+    @ObservationIgnored var sleep: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    @ObservationIgnored private var arrivals = 0
+    /// The renewals of the screens on view, while a change waits.
+    @ObservationIgnored private var renewalsOnView: [Int: Int] = [:]
     /// Pending creates (spec 6.5.2), by the stack index of the screen whose
     /// relation input opened them.
     private(set) var creates: [Int: PendingCreate] = [:]
@@ -63,7 +82,9 @@ public final class Navigator {
     private var goneCovered: [Int: Screen] = [:]
     /// How often the screen at each stack index was loaded anew in place, as
     /// when an outcome replaces a gone page with itself. Part of its view identity.
-    private(set) var renewals: [Int: Int] = [:]
+    private(set) var renewals: [Int: Int] = [:] {
+        didSet { if arriving == nil { renewalsOnView = renewals } }
+    }
     /// The top screen whose page went away, which leaves the way back does:
     /// its view dismisses itself. A path change made from outside does not
     /// pop a screen in a collapsed split view, whose stack root is out of the window.
@@ -189,9 +210,9 @@ public final class Navigator {
         declared = [:]
         prefetched = [:]
         goneCovered = [:]
-        renewals = [:]
         leaving = nil
         stack = [Screen(path: path)]
+        renewals = [:]
         resets += 1
     }
 
@@ -465,9 +486,11 @@ public final class Navigator {
         leaving = top
     }
 
-    /// Records the page shown at index; the top screen's page chooses the regions.
-    func shown(_ page: Page, at index: Int) {
-        guard index < stack.count else { return }
+    /// Records the page shown at index; the top screen's page chooses the
+    /// regions. With path, only while the screen at index has that path: a
+    /// screen kept on view while another loads chooses nothing.
+    func shown(_ page: Page, at index: Int, path: String? = nil) {
+        guard index < stack.count, path == nil || stack[index].path == path else { return }
         let next = regionsOf(page, shell)
         if next.count < (page.regions ?? shell?.regions ?? []).count { log.error("region entries dropped") }
         declared[index] = next
@@ -505,11 +528,87 @@ public final class Navigator {
         if on { dirty.insert(index) } else { dirty.remove(index) }
     }
 
-    /// The index of the first `task` entry after start, or the stack size.
+    /// The index of the first `task` entry on view after start, or the size of the stack on view.
     func sheetStart(after start: Int) -> Int {
         var i = start + 1
-        while i < stack.count, stack[i].intent != "task" { i += 1 }
+        while i < onView.count, onView[i].intent != "task" { i += 1 }
         return i
+    }
+
+    // MARK: Loading (spec 10.1)
+
+    /// The renewal count of the screen on view at index.
+    func renewal(_ index: Int) -> Int { renewalsOnView[index] ?? 0 }
+
+    /// Whether the screen on view at index is kept while another loads: it
+    /// takes no input.
+    func isHeld(_ index: Int) -> Bool { arriving != nil && index == onView.count - 1 }
+
+    /// Shows the new stack, or keeps the screens on view while the new top
+    /// screen's page loads. A screen that was on view shows at once, as on
+    /// back. With nothing on view there is nothing to keep.
+    private func follow() {
+        let top = stack.count - 1
+        guard let preload, top >= 0, !onView.isEmpty || rooted, onView[safe: top] != stack[top] else {
+            return showStack()
+        }
+        arrivals += 1
+        let id = arrivals
+        let push = stack.count > onView.count && Array(stack.prefix(onView.count)) == onView
+        arriving = Arriving(index: top, path: stack[top].path, push: push, id: id)
+        preload(top, stack[top].path)
+        guard arriving?.id == id else { return }
+        Task { [weak self] in
+            await self?.sleep(LoadingSign.delay)
+            self?.delayPassed(id)
+        }
+    }
+
+    private func showStack() {
+        arriving = nil
+        renewalsOnView = renewals
+        if onView != stack { onView = stack }
+    }
+
+    /// The page of the screen at index with path has something to show: its
+    /// page or a problem.
+    func arrived(_ index: Int, path: String) {
+        guard let a = arriving, a.index == index, a.path == path else { return }
+        showStack()
+    }
+
+    /// The loading delay passed: a push shows its screen, any other change
+    /// shows the progress bar.
+    private func delayPassed(_ id: Int) {
+        guard let a = arriving, a.id == id else { return }
+        if a.push { showStack() } else { arriving?.slow = true }
+    }
+
+    /// Shows the stack at once, as when the views around it start afresh.
+    func showNow() {
+        if arriving != nil { showStack() }
+    }
+}
+
+/// A change of the stack that waits for the page of its new top screen.
+struct Arriving: Equatable {
+    let index: Int
+    let path: String
+    /// The change only adds screens.
+    let push: Bool
+    let id: Int
+    /// The loading delay passed: the progress bar shows.
+    var slow = false
+}
+
+/// When a loading sign shows (spec 10.1): only once a load takes longer
+/// than `delay`, so a quick one shows nothing.
+enum LoadingSign {
+    static let delay: Duration = .milliseconds(200)
+
+    /// How long a load that started at since waits before it shows a sign.
+    static func wait(since: ContinuousClock.Instant, now: ContinuousClock.Instant = .now) -> Duration {
+        max(.zero, delay - since.duration(to: now))
     }
 }
 
@@ -560,6 +659,8 @@ struct Host {
     var moves: Namespace.ID?
     var prefetcher: Prefetcher?
     var visiblePrefetch = false
+    /// Pages of screens about to show (spec 10.1).
+    var early: EarlyPages?
 
     /// The same host for another navigator, as a phone's tab has.
     func with(_ navigator: Navigator) -> Host {
@@ -604,9 +705,12 @@ struct ScreenStack: View {
         let nav = host.navigator
         let end = nav.sheetStart(after: start)
         let first = root == nil ? start + 1 : start
+        // The stack on view, which keeps its screens while the next page loads.
+        let shown = nav.onView
         NavigationStack(path: Binding(
-            get: { (first..<max(first, end)).filter { $0 < nav.stack.count }.map { ScreenRef(index: $0, path: nav.stack[$0].path) } },
-            set: { nav.truncate(to: first + $0.count) }
+            get: { (first..<max(first, end)).filter { $0 < shown.count }.map { ScreenRef(index: $0, path: shown[$0].path) } },
+            // Only a change by the user, such as back, cuts the stack: a push on hold is not undone.
+            set: { if first + $0.count < min(end, nav.onView.count) { nav.truncate(to: first + $0.count) } }
         )) {
             Group {
                 if let root { root } else { screen(start, end: end) }
@@ -621,10 +725,10 @@ struct ScreenStack: View {
     @ViewBuilder
     private func screen(_ index: Int, end: Int) -> some View {
         let nav = host.navigator
-        if index < nav.stack.count {
-            let path = nav.stack[index].path
+        if index < nav.onView.count {
+            let path = nav.onView[index].path
             ScreenPage(host: host, index: index, path: path)
-                .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewals[index] ?? 0))
+                .id(ScreenKey(ref: ScreenRef(index: index, path: path), renewal: nav.renewal(index)))
                 .modifier(TaskSheet(host: host, end: end, on: index == ScreenStack.top(start: start, end: end)))
                 // A phone's tab adds its chrome to the bottom screen of a stack without a root view.
                 .modifier(BottomChrome(on: index == 0 && root == nil))
@@ -652,7 +756,7 @@ private struct TaskSheet: ViewModifier {
     func body(content: Content) -> some View {
         let nav = host.navigator
         content.sheet(
-            isPresented: Binding(get: { on && end < nav.stack.count }, set: { if !$0, on { nav.truncate(to: end) } }),
+            isPresented: Binding(get: { on && end < nav.onView.count }, set: { if !$0, on { nav.truncate(to: end) } }),
             onDismiss: { if on { nav.settleGone() } }
         ) {
             ScreenStack(host: host, start: end)
@@ -673,8 +777,10 @@ struct ScreenPage: View {
 
     var body: some View {
         let nav = host.navigator
+        let held = nav.isHeld(index)
         PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, queue: host.queue,
-            prefetcher: host.prefetcher, hooks: host.prefetching(ScreenHooks(
+            prefetcher: host.prefetcher, early: host.early?.entry(nav, index: index, path: path), held: held,
+            hooks: host.prefetching(ScreenHooks(
             stack: { Array(nav.stack.prefix(index + 1)) },
             navigate: { n, gone in nav.apply(n, from: index, path: path, gone: gone) },
             navigateChoice: { n, gone, c in nav.apply(n, from: index, path: path, gone: gone, choice: c) },
@@ -682,7 +788,7 @@ struct ScreenPage: View {
             choice: { nav.choices[index] },
             tookChoice: { nav.takeChoice(index) },
             reset: { nav.reset($0) },
-            shown: { nav.shown($0, at: index) },
+            shown: { nav.shown($0, at: index, path: path) },
             dirty: { nav.setDirty($0, at: index) },
             move: { source in nav.nextMove = source },
             openRegion: { id, to in nav.openRegion(id, to, from: nil) }
@@ -690,10 +796,12 @@ struct ScreenPage: View {
             nav.dropMove(index)
             if problem.code == "not_found" { nav.revealedGone(index, path: path) }
         })
+        // The next page is slow to arrive.
+        .overlay(alignment: .top) { LoadingBar(on: held && nav.arriving?.slow == true) }
         .modifier(MoveDestination(source: nav.moves[index], namespace: host.moves))
         .onChange(of: nav.leaving == index, initial: true) { _, now in if now { dismiss() } }
         .toolbar {
-            if index > 0, nav.stack[safe: index]?.intent == "task" {
+            if index > 0, nav.onView[safe: index]?.intent == "task" {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(s(.close)) { nav.truncate(to: index) }
                 }

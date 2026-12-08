@@ -474,6 +474,8 @@ struct PhoneShell: View {
         query = ""
         stacks.clear()
         home.navigator.reset(path, force: true)
+        // Every tab's views start afresh, so no page stays on view.
+        home.navigator.showNow()
         // Home's root is the new place too, so a dismiss of its bottom
         // screen stays there.
         if let shell { home.navigator.start(shell, home: path) }
