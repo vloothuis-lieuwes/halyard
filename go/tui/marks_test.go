@@ -86,9 +86,14 @@ func TestAppMarkMenu(t *testing.T) {
 	if len(got) != 1 || got[0].Action != "resolve" || got[0].Subject != "c1" || got[0].Values != nil {
 		t.Fatalf("submits %+v", got)
 	}
-	// The twin sends no values: the terminal has no text selection.
+	// The twin opens the passage view; enter without a selection sends
+	// no values (spec 6.4).
 	h.key("a")
 	h.until("Bob notes")
+	h.key("enter")
+	if h.m.textSel == nil || !h.m.textSel.twin {
+		t.Fatal("the twin did not open the passage view")
+	}
 	h.key("enter")
 	h.until("done.")
 	if len(got) != 2 || got[1].Action != "comment" || got[1].Subject != "a" || got[1].Values != nil {

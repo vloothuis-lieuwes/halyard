@@ -53,6 +53,7 @@ type Renderers struct {
 	manifests []*manifest.Manifest
 	cat       *manifest.Catalog
 	blocks    map[string]blockView
+	passages  map[string]func(*halyard.Block) ([]PassageLine, bool)
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
 	enters    map[string]LinkEnterFunc
@@ -68,19 +69,20 @@ type Renderers struct {
 // NewRenderers returns renderers for the baseline.
 func NewRenderers() *Renderers {
 	r := &Renderers{
-		blocks:  map[string]blockView{},
-		markup:  map[string]func(MarkupItem) string{},
-		links:   map[string]func(LinkItem) string{},
-		enters:  map[string]LinkEnterFunc{},
-		lenses:  map[string]lensReg{},
-		regions: map[string]regionReg{},
-		inputs:  map[string]InputControl{},
-		log:     slog.New(slog.DiscardHandler),
+		blocks:   map[string]blockView{},
+		passages: map[string]func(*halyard.Block) ([]PassageLine, bool){},
+		markup:   map[string]func(MarkupItem) string{},
+		links:    map[string]func(LinkItem) string{},
+		enters:   map[string]LinkEnterFunc{},
+		lenses:   map[string]lensReg{},
+		regions:  map[string]regionReg{},
+		inputs:   map[string]InputControl{},
+		log:      slog.New(slog.DiscardHandler),
 
 		choiceColors: map[string]func(map[string]any, string) (TagColor, bool){},
 	}
 	r.cat = manifest.MustCatalog()
-	Block(r, baseline.TypeEntryV1, baseline.DecodeEntryV1, viewEntry)
+	Block(r, baseline.TypeEntryV1, baseline.DecodeEntryV1, viewEntry, WithPassage(entryPassage))
 	return r
 }
 
@@ -106,8 +108,16 @@ func (r *Renderers) mustKnow(k manifest.Kind, name string) string {
 
 // Block draws blocks of type typ with view. decode is the generated decoder
 // of the type. A block whose props fail to decode shows as unsupported.
-func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []manifest.Problem, bool), view func(Item[P]) string) {
+func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []manifest.Problem, bool), view func(Item[P]) string, opts ...BlockOption[P]) {
 	name := r.mustKnow(manifest.KindBlock, typ)
+	var o blockOpts[P]
+	for _, opt := range opts {
+		opt(&o)
+	}
+	delete(r.passages, name)
+	if o.passage != nil {
+		r.passages[name] = passageOpt(decode, o.passage)
+	}
 	r.blocks[name] = func(b *halyard.Block, width int, selected bool) (string, bool) {
 		p, _, ok := decode(b.Props)
 		if !ok {
@@ -292,6 +302,7 @@ func Region(r *Renderers, name string, place Placement, rule string, opts ...Reg
 func (r *Renderers) Remove(name string) {
 	n := name
 	delete(r.blocks, n)
+	delete(r.passages, n)
 	delete(r.markup, n)
 	delete(r.links, n)
 	delete(r.enters, n)

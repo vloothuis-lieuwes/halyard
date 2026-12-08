@@ -186,10 +186,10 @@ it while the page has the same lens.
   with `Marked` or `MarkedText`. The block menu lists every mark by
   label; choosing one opens its actions from `Res.MarkActions`.
   `Perform` and `Submit` take a mark id as subject. A `quote` action is
-  reached with `v` (4.1.2) in the list; from the menu it is the twin and
-  sends no values.
-- The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, esc, tab
-  and `q`, and the selection's actions. The lens gets the other keys
+  reached with `v` (4.1.2); from the menu it is the twin, which opens the
+  same view.
+- The app owns the keys enter, `a`, `e`, `p`, `r`, space, `/`, `v`, esc,
+  tab and `q`, and the selection's actions. The lens gets the other keys
   first, such as arrows, and reports the selected block or markup id.
   Optional `LensActivator` handles enter on a row that is not a block or
   markup, such as a download.
@@ -210,23 +210,28 @@ with a zero-width APC escape before the selection's first line, then
 removes it. A lens reports its selection's lines with the optional
 `LensLines`. Without the variable the key does nothing.
 
-### 4.1.2 Text selection for a quote
+### 4.1.2 Passage selection for a quote
 
-The terminal has no text selection of its own, so the list gives one
-(spec 6.4). `v` on a `halyard.entry@1` block with a `quote` action shows
-its text with a cursor. The arrows (or `h`/`j`/`k`/`l`) move it; `v` drops
-an anchor, after which the arrows extend the selection; the shift arrows
-extend it at once. `o` moves to the other end, `w`/`b` by word,
-`home`/`end` to the ends of the drawn line. The status line counts the
-code points. `enter` runs the block's quote action (a menu when it has
-several) with `quote`, the passage without white space at either end, and
-`prefix` and `suffix`, up to 32 code points of the text before and after
-it. A passage of 0 or over 1000 code points is not sent. `esc` cancels.
-The text is the block's `text` prop as the list draws it: cleaned,
-paragraphs split at `\n`, wrapped without breaks. Blocks of other types
-draw their text their own way, so they offer no selection; `a` still
-offers the twin. A change of the text clears the selection. Lens pages
-do not offer it.
+The terminal has no text selection of its own, so the app gives one (spec
+6.4, proposal `tui-quote-selection`). `v` on a block with a `quote`
+action, on a list or a lens page (`LensView.Selected`), or the action in
+the `a` menu, opens a view of the block's passage in place of the page
+body. A renderer gives the passage with `WithPassage` on `Block`: lines of
+runs, with a `Lead` and `Hang` the cursor skips, `Extra` runs that are
+drawn but never sent (a link target), and `Src` offsets that place marks.
+`halyard.entry@1` has one; a type without one offers only the plain twin.
+
+Keys are vim's: `h`/`l`, `j`/`k`, `w`/`b`/`e`, `0`/`$`, `{`/`}`, `gg`/`G`
+move by grapheme cluster; `v` selects characters and `V` whole passage
+lines; `o` goes to the other end; shift arrows extend at once. `enter`
+runs the quote action (a menu when there are several) with `quote`, the
+displayed text without Extra and without JavaScript `\s` at either end,
+passage lines joined with `\n` and wraps with nothing, and `prefix` and
+`suffix`, up to 32 code points around it cut to whole clusters. A quote of
+0 or over 1000 code points is not sent. From the menu, `enter` without a
+selection sends no values. `esc` drops the selection, then closes the
+view; tab and `ctrl+b` close it and move focus. The terminal cursor sits
+on the view's cursor. A change of the passage closes the view.
 
 ### 4.2 Key hints, menus and addresses
 

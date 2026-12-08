@@ -1,6 +1,7 @@
 # Proposal: selecting a passage in the terminal
 
-Status: draft for Jeroen. Reviewed once; findings folded in (section 6).
+Status: accepted by Jeroen on 2026-12-08 (goldmark rewrite in v1). Reviewed
+once; findings folded in (section 6).
 Client change in `go/tui` and halyard-components `go/tuilens`, one
 sentence in the components vocabulary (12.2), one fix in rela. No core
 change.
