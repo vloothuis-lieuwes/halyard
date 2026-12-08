@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -62,7 +63,7 @@ func sendable(k string) bool {
 	switch {
 	case len([]rune(last)) == 1:
 		r := []rune(last)[0]
-		return r > ' ' && r != 0x7f
+		return r != ' ' && unicode.IsGraphic(r) && !unicode.In(r, unicode.Cf)
 	case slices.Contains(namedKeys, last):
 		return true
 	case len(last) >= 2 && last[0] == 'f':
@@ -400,6 +401,10 @@ func (m *model) keyHints() []hint {
 	if lensEnter != "" {
 		enter = lensEnter
 	}
+	var enterAct *halyard.Action
+	if lensEnter == "" {
+		enterAct = pv.enterRuns()
+	}
 	enterAt := len(hs)
 	if enter != "" {
 		hs = append(hs, hint{key: "enter", label: barLabel(enter)})
@@ -425,7 +430,7 @@ func (m *model) keyHints() []hint {
 			nSel++
 		}
 		switch {
-		case !b.page && enter != "" && barLabel(b.action.Label) == barLabel(enter):
+		case !b.page && b.action == enterAct:
 			// Enter already names it; show its key there.
 			hs[enterAt].key += "/" + keyGlyph(b.key)
 		case b.page && b.action.Weight == "main":
@@ -468,6 +473,26 @@ func (m *model) keyHints() []hint {
 		hs = append(hs, hint{key: "ctrl+b", label: T("form")})
 	}
 	return append(hs, tail...)
+}
+
+// enterRuns is the action enter runs on the selection of a list page,
+// as enterLabel names it, or nil when enter opens, edits or shows a menu.
+func (pv *pageView) enterRuns() *halyard.Action {
+	if pv.lens != nil || pv.res == nil {
+		return nil
+	}
+	r, ok := pv.selected()
+	switch {
+	case !ok:
+		return nil
+	case r.action != nil:
+		return r.action
+	case r.block != nil && pv.fields[r.block.ID] != nil:
+		return nil
+	case pv.openAction(r) != nil:
+		return nil
+	}
+	return pv.soleAction(r)
 }
 
 // actionHints draws bindings as hints. Actions that share a menu prop

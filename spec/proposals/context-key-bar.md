@@ -127,10 +127,12 @@ lens may take any of them silently. So the bar cannot know which keys a
 lens takes. The hook makes the lens's key list binding:
 
 ```go
-// KeyHint is one key a lens handles now. Label is the text the key bar
-// shows, in the user's language; "" takes the key without showing it.
+// KeyHint is keys a lens handles now. The bar draws Keys joined by
+// "/". Label is the text the bar shows, in the user's language; "" takes
+// the keys without showing them.
 type KeyHint struct {
-	Key, Label string
+	Keys  []string
+	Label string
 }
 
 type LensView interface {
@@ -184,7 +186,16 @@ on server text.
 | A destructive action with a harmless label | One key press destroys data | Unchanged from today: `confirm` asks first, `danger` is red and ranked last. The bar shows keys that already work; it adds none. |
 | A very long label | The bar wraps and breaks the layout | Labels cut to 24 cells; the bar is cut by cells (wide characters count two) and is always one line. |
 | Many actions (hundreds on a page) | A slow frame | The binding table is linear in the actions, as `hotkey` is today. The bar stops drawing once the width is full. |
-| A lens panics or lists many keys | Crash, or a bar full of lens keys | Guarded call; at most four lens labels drawn. |
+| A lens panics or lists many keys | Crash, or a bar full of lens keys | Guarded call; at most four lens labels drawn. Lens keys pass the same `sendable` check as server keys, which refuses control, format and bidi characters. |
+
+Residual risks:
+
+- A live update can rebind a key of a non-`danger` action just before
+  a press; only `danger` keys wait. `confirm` still asks for submits
+  that set it.
+- A lens can take a key with an empty label, which hides a server
+  action on that key from the bar. The action stays in `a` or `p`. A
+  lens is trusted code compiled into the client.
 
 Single-key shortcuts (core 10.4 SHOULD let the user turn them off): the
 terminal client has no such setting yet, and this proposal does not add
@@ -200,18 +211,28 @@ client, 6.1.5 asks for `main` page actions to be visible with their key
 
 ## 5. Tests
 
-- Per focus: the bar lists the expected hints in order, in Dutch and
-  English.
-- Width: at 40, 80 and 160 columns `? hulp` is present where it applies,
-  and the hints are a prefix of the full order.
-- Every key the bar shows, pressed, runs the action whose label it shows,
-  including clashes, a lens that takes `h`, and a page with more than 64
-  actions.
-- A lens no longer receives a key it does not list.
-- Spoof cases: control codes, `·`, a 500-character label, a reserved
-  key, a key `stop`, a vocabulary kind with a key.
-- A danger key pressed within 500 ms of appearing does nothing.
-- A lens whose `Keys` panics.
+In `go/tui/keybar_test.go`:
+
+- `sendable` accepts named keys, single characters and modifier forms,
+  and refuses text, control, format and bidi characters.
+- Labels: control codes, U+2028, U+0085, bidi overrides and `·` are
+  removed; a 500-character label is cut to 24 cells.
+- Fitting: at 20, 40, 80 and 160 columns `? help` is present and the
+  hints are a prefix of the full order; a long status is cut.
+- The bar shows, and the key runs, the selection's action before the
+  page's; `main` page actions are in the header; vocabulary kinds and
+  unsendable keys are not shown.
+- Enter takes a key only from the action it runs, not from another
+  action with the same label.
+- A lens gets only the keys it lists; early keys in its list are
+  dropped; at most four lens labels; a panicking `Keys`.
+- A danger key waits after it appears, and after a new action takes the
+  key.
+- 200 and 2000 actions: one line, `? help` present, a frame under 50 ms.
+- Dutch labels; help, `g` prefix, nav and menu footers.
+
+halyard-components tests that each lens takes no key beyond the
+movement keys that its `Keys` does not list, on every fixture.
 
 ## 6. Delivery
 

@@ -14,7 +14,7 @@ func TestSendable(t *testing.T) {
 	for k, want := range map[string]bool{
 		"x": true, "X": true, "+": true, "ctrl++": true, "ctrl+x": true, "alt+shift+x": true,
 		"delete": true, "f1": true, "f12": true, "ctrl+f5": true, "é": true,
-		"stop": false, "x/y": false, "f13": false, "f0": false, "f01": false,
+		"stop": false, "x/y": false, "\u0085": false, "\u2028": false, "\u2029": false, "\u202e": false, "\u200b": false, "\x1b": false, "f13": false, "f0": false, "f01": false,
 		"shift+ctrl+x": false, "ctrl+ctrl+x": false, "hyper+x": false, "": false, " ": false,
 	} {
 		if got := sendable(k); got != want {
@@ -265,5 +265,96 @@ func TestBarPerFocus(t *testing.T) {
 	h.key("p")
 	if f := h.footer(); strings.Contains(f, "? help") {
 		t.Fatalf("menu footer %q", f)
+	}
+}
+
+func TestEnterMergesOnlyItsOwnAction(t *testing.T) {
+	a := entry("a", "Alpha")
+	a.Class = "c"
+	p := page("/p", "P", a)
+	p.Classes = map[string]halyard.Class{"c": {Actions: []string{"sel", "del"}}}
+	block := halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "a"}}
+	p.Actions = []halyard.Action{
+		{ID: "sel", Label: "Close", Kind: halyard.KindSubmit, Key: "c", Scope: block},
+		{ID: "del", Label: "Close", Kind: halyard.KindSubmit, Key: "d", Weight: "danger", Scope: block},
+	}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	// Two actions: enter shows a menu, and neither key joins it.
+	if f := h.footer(); strings.Contains(f, "enter/") || !strings.Contains(f, "c Close") || !strings.Contains(f, "d Close") {
+		t.Fatalf("footer %q", f)
+	}
+}
+
+func TestAtMostFourLensHints(t *testing.T) {
+	p := page("/p", "P", entry("a", "Alpha"))
+	p.Lens = "t.strip@1"
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	var views []*testLens
+	r := hostRenderers(&views, func(l *testLens) map[string]func() tea.Cmd {
+		for _, k := range []string{"1", "2", "3", "4", "5", "6"} {
+			l.hints = append(l.hints, KeyHint{Keys: []string{k}, Label: "lens" + k})
+		}
+		return nil
+	}, nil)
+	h := newMulti(t, s, r)
+	h.until("LENS")
+	f := h.footer()
+	if !strings.Contains(f, "4 lens4") || strings.Contains(f, "lens5") {
+		t.Fatalf("footer %q", f)
+	}
+}
+
+func TestDangerKeyWaitsAfterItChanges(t *testing.T) {
+	pv := &pageView{}
+	now := time.Now()
+	del := &halyard.Action{ID: "del", Weight: "danger"}
+	b := binding{key: "d", action: del, subject: "a"}
+	noteDanger(pv, []binding{b}, now.Add(-time.Hour))
+	if tooSoon(pv, b, now) {
+		t.Fatal("an old binding waits")
+	}
+	other := binding{key: "d", action: &halyard.Action{ID: "purge", Weight: "danger"}, subject: "a"}
+	noteDanger(pv, []binding{other}, now)
+	if !tooSoon(pv, other, now.Add(100*time.Millisecond)) {
+		t.Fatal("a new action under the same key does not wait")
+	}
+	if _, ok := pv.dangerSeen[dangerKey(b)]; ok {
+		t.Fatal("the old binding is kept")
+	}
+}
+
+func TestBarWorstCaseTime(t *testing.T) {
+	a := entry("a", "Alpha")
+	a.Class = "c"
+	p := page("/p", "P", a)
+	var cls []string
+	keys := []rune("abcdefhilmnostuwxyzABCDEFHIJKLMNOPQRSTUVWXYZ0123456789")
+	for i := range 2000 {
+		id := "x" + strings.Repeat("y", i%7) + string(rune('a'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676))
+		sc := halyard.Scope{Level: halyard.LevelPage}
+		if i%2 == 0 {
+			sc = halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "a"}}
+			cls = append(cls, id)
+		}
+		p.Actions = append(p.Actions, halyard.Action{ID: id, Label: strings.Repeat("Label ", 20), Kind: halyard.KindSubmit, Key: string(keys[i%len(keys)]), Scope: sc})
+	}
+	p.Classes = map[string]halyard.Class{"c": {Actions: cls}}
+	s := &server{pages: map[string]*halyard.Page{"/p": p}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	start := time.Now()
+	for range 20 {
+		h.footer()
+	}
+	if d := time.Since(start) / 20; d > 50*time.Millisecond {
+		t.Fatalf("a frame took %v", d)
+	}
+	if f := h.footer(); lipgloss.Width(f) > 120 || !strings.HasSuffix(f, "? help") {
+		t.Fatalf("footer %q", f)
 	}
 }
