@@ -14,7 +14,9 @@ func menuOf(a *halyard.Action) string {
 
 // grouped makes menu items of actions on subject. Actions that share a
 // menu become one item, at the place of the first, that opens a menu of
-// them in page order. Their keys still run them directly.
+// them in page order. Their keys still run them directly. The group's
+// actions follow it as nested items, "Name › Label", which a menu shows
+// only while it filters.
 func (m *model) grouped(pv *pageView, actions []*halyard.Action, subject string) []menuItem {
 	var items []menuItem
 	done := map[string]bool{}
@@ -38,6 +40,10 @@ func (m *model) grouped(pv *pageView, actions []*halyard.Action, subject string)
 		items = append(items, menuItem{label: name + " ▸", run: func(*model) tea.Cmd {
 			return func() tea.Msg { return openMenuMsg{mn} }
 		}})
+		for _, it := range sub {
+			it.label, it.nested = name+" › "+it.label, true
+			items = append(items, it)
+		}
 	}
 	return items
 }

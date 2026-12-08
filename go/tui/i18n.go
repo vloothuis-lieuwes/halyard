@@ -230,10 +230,20 @@ var nl = map[string]string{
 	"reload":         "herladen",
 	"select":         "kiezen",
 	"filter":         "filteren",
+	"search":         "zoeken",
+	"Search":         "Zoeken",
 	"close":          "sluiten",
 	"main":           "hoofdvenster",
 	"back":           "terug",
 	"form":           "formulier",
+	"%s just came under the cursor; press enter again to run it.": "%s staat net onder de cursor; druk nog eens op enter om het uit te voeren.",
+	"enter choose · / filter · esc cancel":                        "enter kiezen · / filteren · esc annuleren",
+	"This app has no search.":                                     "Deze app heeft geen zoekfunctie.",
+	"Type to search items.":                                       "Typ om items te zoeken.",
+	"Searching…":                                                  "Zoeken…",
+	"Search failed.":                                              "Zoeken mislukt.",
+	"Nothing found.":                                              "Niets gevonden.",
+	"Search for \"%s\"":                                           "Zoeken naar \"%s\"",
 	"%s just appeared under this key; press it again to run it.": "%s staat net onder deze toets; druk nog eens om het uit te voeren.",
 
 	// Menus, status bar and keys help.
@@ -306,6 +316,7 @@ var nl = map[string]string{
   p            paginaacties
   spatie       kiezen voor een bulkactie
   /            filteren
+  : of ctrl+k  items zoeken
   r            herladen
   esc          terug, of de selectie wissen; in een regio
                de bovenste pagina sluiten
