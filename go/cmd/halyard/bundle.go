@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 func runBundle(args []string, stderr io.Writer) int {

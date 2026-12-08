@@ -7,7 +7,7 @@ package app
 
 import (
 	demo "example.com/app/demo"
-	"github.com/vloothuis-lieuwes/halyard/go/tui"
+	"github.com/vloothuis-lieuwes/halyard/go/client/tui"
 )
 
 // RegisterDemo adds vocabulary demo to r. A vocabulary for the vectors.

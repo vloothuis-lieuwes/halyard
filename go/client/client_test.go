@@ -15,7 +15,8 @@ import (
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/frame"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/server"
 )
 
@@ -153,7 +154,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	select {
 	case fr := <-frames:
-		np, err := halyard.ApplyFrame(p, fr)
+		np, err := frame.ApplyFrame(p, fr)
 		if err != nil || np.Blocks[0].Label != "two" {
 			t.Fatalf("frame: %v %+v", err, fr)
 		}
@@ -374,7 +375,7 @@ func TestStreamSendsChangeBeforeSubscribe(t *testing.T) {
 	frames, _ := collect(ctx, c, first.Position)
 	select {
 	case fr := <-frames:
-		np, err := halyard.ApplyFrame(first, fr)
+		np, err := frame.ApplyFrame(first, fr)
 		if err != nil || np.Blocks[0].Label != "two" {
 			t.Fatalf("frame: %v %+v", err, fr)
 		}
@@ -411,7 +412,7 @@ func TestStreamSendsEditsOnlyWithEditCap(t *testing.T) {
 			if (fr.Edit != nil) != edits || (fr.Page != nil) == edits {
 				t.Fatalf("edits %v: got frame %+v", edits, fr)
 			}
-			np, err := halyard.ApplyFrame(first, fr)
+			np, err := frame.ApplyFrame(first, fr)
 			if err != nil || len(np.Blocks) != 2 {
 				t.Fatalf("edits %v: %v %+v", edits, err, np)
 			}

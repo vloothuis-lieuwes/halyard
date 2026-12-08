@@ -2,7 +2,7 @@
 
 This document describes the web client of Halyard, built with Lit. It
 follows `spec/core.md` 2.1 and `spec/manifest.md` 1. The Swift client
-(`swift/DESIGN.md`) and the terminal client (`go/tui/DESIGN.md`) are the
+(`swift/DESIGN.md`) and the terminal client (`go/client/tui/DESIGN.md`) are the
 models for the API shape. The TypeScript runtime in `ts/` does the protocol
 work: the client, the page session, frames, the resolver and navigation.
 

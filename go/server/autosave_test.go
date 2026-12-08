@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 func autosavePage() *halyard.Page {
@@ -16,7 +17,7 @@ func autosavePage() *halyard.Page {
 		Blocks: []halyard.Block{in("title", false), in("status", false), in("id", true)},
 		Markup: []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Task", Start: "in:title", End: "in:id",
 			V: map[string]string{"title": "t1", "status": "s1"}}},
-		Actions: []halyard.Action{{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Commit: halyard.CommitChange,
+		Actions: []halyard.Action{{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Commit: action.CommitChange,
 			Touches: []string{"title", "status"}, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}}},
 	}
 }

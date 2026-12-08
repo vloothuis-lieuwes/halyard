@@ -1,11 +1,11 @@
 # Proposal: context key bar (terminal client)
 
-Status: accepted and built in `go/tui` (`keybar.go`). Client-only; no
+Status: accepted and built in `go/client/tui` (`keybar.go`). Client-only; no
 spec text changes. Reviewed once; the findings are folded in.
 
 ## 1. Problem
 
-The bottom bar of the terminal client (`go/tui`) is mostly fixed text:
+The bottom bar of the terminal client (`go/client/tui`) is mostly fixed text:
 
 ```
 ● live  enter Beschrijving bewerken · a acties · e bewerken · p pagina · esc terug · tab venster · ? hulp · q stoppen
@@ -211,7 +211,7 @@ client, 6.1.5 asks for `main` page actions to be visible with their key
 
 ## 5. Tests
 
-In `go/tui/keybar_test.go`:
+In `go/client/tui/keybar_test.go`:
 
 - `sendable` accepts named keys, single characters and modifier forms,
   and refuses text, control, format and bidi characters.

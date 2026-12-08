@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // CheckPreconditions compares the submit's preconditions with the version
@@ -39,7 +40,7 @@ func checkSubject(p *halyard.Page, subject string, pre map[string]string) []haly
 	var v map[string]string
 	if i := slices.IndexFunc(p.Blocks, func(b halyard.Block) bool { return b.ID == subject }); i >= 0 {
 		v = p.Blocks[i].V
-	} else if i := slices.IndexFunc(p.Markup, func(m halyard.Markup) bool { return m.ID == subject && halyard.IsForm(&m) }); i >= 0 {
+	} else if i := slices.IndexFunc(p.Markup, func(m halyard.Markup) bool { return m.ID == subject && action.IsForm(&m) }); i >= 0 {
 		// A form action's subject is the form markup (spec 6.5).
 		v = p.Markup[i].V
 	} else {
@@ -62,7 +63,7 @@ func checkSubject(p *halyard.Page, subject string, pre map[string]string) []haly
 // is opt-in. It does not compare tokens; use CheckPreconditions for that.
 // For a bulk submit it requires SubjectPreconditions for each subject.
 func RequirePreconditions(p *halyard.Page, a *halyard.Action, s *halyard.Submit) []halyard.Problem {
-	r, err := halyard.NewResolver(p)
+	r, err := action.NewResolver(p)
 	if err != nil {
 		return []halyard.Problem{{Code: halyard.CodeInvalid, Detail: "The page is invalid."}}
 	}
@@ -76,7 +77,7 @@ func RequirePreconditions(p *halyard.Page, a *halyard.Action, s *halyard.Submit)
 	return requireSubject(r, a, s.Subject, s.Preconditions, s.Values)
 }
 
-func requireSubject(r *halyard.Resolver, a *halyard.Action, subject string, pre map[string]string, values map[string]any) []halyard.Problem {
+func requireSubject(r *action.Resolver, a *halyard.Action, subject string, pre map[string]string, values map[string]any) []halyard.Problem {
 	var out []halyard.Problem
 	var fields []string
 	if auto := r.AutosaveAction(subject); auto != nil && a != nil && auto.ID == a.ID {

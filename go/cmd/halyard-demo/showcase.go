@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // The showcase pages are static: posters move into a hero picture, and

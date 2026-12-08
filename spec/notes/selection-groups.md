@@ -209,7 +209,7 @@ classes).
 - **Go.** `Class.Select`; `Resolver.Selectable(id)`,
   `Resolver.SelectKey(id)`; `BulkActions` returns each action with the
   subjects it applies to; `checkBulk` accepts `target` for a drop action
-  and checks `DropTargets` per subject. `go/tui`: mark only selectable
+  and checks `DropTargets` per subject. `go/client/tui`: mark only selectable
   blocks of the current key; "7/10" in the menu; keep warned subjects
   marked.
 - **TypeScript.** The same resolver changes; `PageSession.submit` with

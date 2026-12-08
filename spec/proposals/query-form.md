@@ -200,7 +200,7 @@ Each library gets two functions:
 - `query`, next to `fill`: Go `Resolver.Query`, TS `Resolver.query`,
   Elixir `Halyard.Resolver.query/5`.
 - `parse_query(path)`, which returns ordered pairs and keeps repeated
-  names. Go `halyard.ParseQuery`, TS `parseQuery`, Elixir
+  names. Go `action.ParseQuery`, TS `parseQuery`, Elixir
   `Halyard.parse_query/1`, written by hand so that the three agree on
   `+`, bad escapes and invalid UTF-8 (core 6.5.1). Providers
   should use it. `Plug.Conn.Query.decode/1` keeps only the last

@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 func serve(t *testing.T) (*httptest.Server, *store) {
@@ -70,7 +71,7 @@ func TestPagesPassStrictChecks(t *testing.T) {
 			if code != http.StatusOK {
 				t.Fatalf("%s with caps %q: status %d", path, caps, code)
 			}
-			if err := halyard.Validate(p); err != nil {
+			if err := page.Validate(p); err != nil {
 				t.Fatalf("%s: %v", path, err)
 			}
 			want := "halyard.entry@1"
@@ -241,7 +242,7 @@ func TestRemove(t *testing.T) {
 	if code, _ := getPage(t, srv, "/task/T-4", ""); code != http.StatusNotFound {
 		t.Fatalf("removed task: status %d", code)
 	}
-	if err := halyard.Validate(getBoard(t, srv)); err != nil {
+	if err := page.Validate(getBoard(t, srv)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -277,7 +278,7 @@ func TestDeck(t *testing.T) {
 	if p.Lens != "tasks.deck@1" {
 		t.Fatalf("lens %q", p.Lens)
 	}
-	if err := halyard.Validate(p); err != nil {
+	if err := page.Validate(p); err != nil {
 		t.Fatal(err)
 	}
 	answer := func(text string) *halyard.Outcome {

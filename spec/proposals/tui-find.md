@@ -1,6 +1,6 @@
 # Proposal: find and filterable menus in the terminal client
 
-Status: agreed with Jeroen and built in `go/tui` (`find.go`, `menu.go`).
+Status: agreed with Jeroen and built in `go/client/tui` (`find.go`, `menu.go`).
 Client-only; no spec text changes.
 
 ## 1. Problem

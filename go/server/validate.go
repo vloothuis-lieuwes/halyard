@@ -6,8 +6,10 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
 // CheckPage checks a page against the catalog and the caps
@@ -23,7 +25,7 @@ import (
 // bulk action (6.8) and a relation input with a bad source (6.5.2).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
-	if err := halyard.Validate(p); err != nil {
+	if err := page.Validate(p); err != nil {
 		out = append(out, err.Error())
 	}
 	if p.Lens != "" {
@@ -44,7 +46,7 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	}
 	for i := range p.Actions {
 		a := &p.Actions[i]
-		out = append(out, halyard.KindProblems(a)...)
+		out = append(out, action.KindProblems(a)...)
 		if halyard.IsVocabularyKind(a.Kind) {
 			out = append(out, checkItem(cat, caps, manifest.KindAction, "action "+a.ID, a.Kind, a.Props)...)
 		}
@@ -72,7 +74,7 @@ func CheckShell(cat *manifest.Catalog, caps manifest.Caps, s *halyard.Shell) []s
 // checkMany reports a bulk flag on an action that cannot be a bulk action
 // (spec 6.8).
 func checkMany(a *halyard.Action) []string {
-	if a.Many && !halyard.IsBulk(a) {
+	if a.Many && !action.IsBulk(a) {
 		return []string{"action " + a.ID + ": many on an action that is not a block-level submit"}
 	}
 	return nil
@@ -88,17 +90,17 @@ func checkInputs(blocks []halyard.Block) []string {
 			continue
 		}
 		in, _, _ := baseline.DecodeInputV1(b.Props)
-		if in.Input == halyard.InputFile && (in.Value != "" || in.Readonly) {
+		if in.Input == action.InputFile && (in.Value != "" || in.Readonly) {
 			out = append(out, "block "+b.ID+": a file input with a value or readonly")
 		}
-		if in.Input != halyard.InputRelation {
+		if in.Input != action.InputRelation {
 			continue
 		}
 		at := "block " + b.ID + ": "
-		if _, ok := halyard.RelationPath(in.Source, ""); !ok {
+		if _, ok := action.RelationPath(in.Source, ""); !ok {
 			out = append(out, at+"a relation input with a source a client ignores")
 		}
-		for _, kv := range halyard.ParseQuery(in.Source) {
+		for _, kv := range action.ParseQuery(in.Source) {
 			if kv[0] == "q" {
 				out = append(out, at+"a relation input with a source with the query key q")
 			}
@@ -112,14 +114,14 @@ func checkInputs(blocks []halyard.Block) []string {
 // twice. For a query form it also reports `#` in to and an input name that
 // is already a query key in to (spec 6.5.1).
 func checkForms(p *halyard.Page) []string {
-	r, err := halyard.NewResolver(p)
+	r, err := action.NewResolver(p)
 	if err != nil {
 		return nil
 	}
 	var out []string
 	for i := range p.Markup {
 		m := &p.Markup[i]
-		if !halyard.IsForm(m) {
+		if !action.IsForm(m) {
 			continue
 		}
 		at := "markup " + m.ID + ": "
@@ -141,7 +143,7 @@ func checkForms(p *halyard.Page) []string {
 			if pm == nil {
 				break
 			}
-			if halyard.IsForm(pm) {
+			if action.IsForm(pm) {
 				out = append(out, at+"a form inside form "+pm.ID)
 				break
 			}
@@ -171,7 +173,7 @@ func checkForms(p *halyard.Page) []string {
 			if strings.Contains(a.To, "#") {
 				out = append(out, aat+"a query form with # in to")
 			}
-			for _, kv := range halyard.ParseQuery(a.To) {
+			for _, kv := range action.ParseQuery(a.To) {
 				if slices.Contains(names, kv[0]) {
 					out = append(out, fmt.Sprintf("%sinput %q is already a query key in to", aat, kv[0]))
 				}

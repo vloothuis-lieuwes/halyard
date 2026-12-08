@@ -12,13 +12,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // Import paths used by generated Go code.
 const (
-	ManifestImport = "github.com/vloothuis-lieuwes/halyard/go/manifest"
-	BaselineImport = "github.com/vloothuis-lieuwes/halyard/go/baseline"
+	ManifestImport = "github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
+	BaselineImport = "github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 type model struct {

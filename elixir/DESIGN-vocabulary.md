@@ -180,7 +180,7 @@ end
 
 `elixir/priv/halyard.json` is a copy of `spec/manifests/halyard.json`, because
 a Hex package cannot hold files from outside `elixir/`. A test fails when the
-two differ, as the Go test does for `go/manifest/halyard.json`.
+two differ, as the Go test does for `go/domain/manifest/halyard.json`.
 
 ## 9. Editor support
 

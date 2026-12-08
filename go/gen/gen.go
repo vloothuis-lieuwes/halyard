@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // Go returns the Go code for manifest m in package pkg.

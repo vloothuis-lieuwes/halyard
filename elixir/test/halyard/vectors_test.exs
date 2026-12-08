@@ -508,7 +508,7 @@ defmodule Halyard.VectorsTest do
 end
 
 defmodule Halyard.ScaleVectorsTest do
-  # The scale vectors (spec/vectors/README.md, "Scale"), as go/scale_test.go
+  # The scale vectors (spec/vectors/README.md, "Scale"), as go/vectors/scale_test.go
   # runs them. Not async, so other tests do not skew the timings.
   use ExUnit.Case, async: false
 
