@@ -89,8 +89,8 @@ HalyardApp(server: url, renderers: renderers)
 - Loading (spec 10.1, 10.2.4): when a drill, task, replace or reset puts a
   new screen on top, the `Navigator` keeps the stack on view (`onView`) as
   it was, and the app loads the new screen's page before the screen has a
-  view. The screen on view stays, disabled for input; back, the title and
-  the toolbar still work. A drill or task pushes or opens its sheet when
+  view. The screen on view stays, its page disabled for input; back still
+  works. A drill or task pushes or opens its sheet when
   the page arrives or after 200 ms, whichever is first, so a quick load
   never shows an empty pushed screen and a slow one still answers the tap.
   A replace or reset keeps the old page until the new one arrives; after
