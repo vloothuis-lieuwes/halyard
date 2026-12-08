@@ -63,14 +63,7 @@ opens. It fetches nothing except search (3.5). Live updates while it is
 open do not change the rows; enter checks the row again (3.7). Groups,
 in this order when the query is empty:
 
-1. **Recent** (`Recent`). The last 8 screens the user opened on the main
-   stack this session, newest first, without the current one and without
-   duplicates. Kept in memory only, never on disk. A screen with intent
-   `task` (from needs_input or an `intent: task` action) is not kept, so
-   a task page is never reopened without its flow. The label is the page
-   title as last shown. Opens as a drill (pushes onto the stack), like a
-   search result, so esc comes back.
-2. **This page** (`Deze pagina`). For the focused page (main or region):
+1. **This page** (`Deze pagina`). For the focused page (main or region):
    - the lens's labelled keys from `Keys()` (key bar 2.7), except move
      keys; run by passing the first listed key to `lens.Key`;
    - the selection's actions, as the `a` menu lists them;
@@ -81,18 +74,22 @@ in this order when the query is empty:
      when bulk actions exist.
    Block actions of rows other than the selection are not listed: a list
    page has dozens of identical `Openen` actions.
-3. **Go to** (`Ga naar`). Shell `nav` entries in shell order, with the
+2. **Go to** (`Ga naar`). Shell `nav` entries in shell order, with the
    entry's `group` as detail. Then, for each leading region page, the
    blocks with an `open` action (as the web client does; in rela these
    are the sidebar's menu items, including generated ones such as recent
    initiatives). Then the lens's entries (3.6). Nav entries open with
    `openEntry`, so the region rules of core 10.2.3 apply; region blocks
    run their open action as enter on that block would.
-4. **Found** (`Gevonden`). Search results, after the user types (3.5),
+3. **Found** (`Gevonden`). Search results, after the user types (3.5),
    then the row `Zoeken naar "<tekst>"`.
 
 Duplicates: a region block whose filled `to` (`Resolver.Fill`) equals a
 nav entry's path is dropped.
+
+Recent pages are not listed. No client has them, and the browser's
+history covers the web. If they prove useful they are proposed for all
+clients together.
 
 ### 3.3 Each row
 
@@ -131,7 +128,7 @@ nav entry's path is dropped.
   gets a class, best first: label starts with the query, a word in the
   label starts with it, label contains it, subsequence only.
 - With a query, local rows are sorted by class, then non-`danger` before
-  `danger`, then group order (Recent, This page, Go to), then their order
+  `danger`, then group order (This page, Go to), then their order
   in the group. Found rows follow in server order, as core 10.5 asks.
 - At most 50 local rows, then at most 20 found rows (10.5). The box
   shows as many as fit the terminal and scrolls.
@@ -230,12 +227,12 @@ in this change, after the bar is merged.
 ### 3.9 Text and language
 
 Every label and detail the palette draws, whatever its source (server
-action, nav entry and group, page title for Recent, region block, search
+action, nav entry and group, region block, search
 result, lens entry or lens key label), goes through `Line` and is cut to
 64 cells by the app. Lenses may pass on server text, so the app does not
 trust them to clean it.
 
-Client text is message ids in `i18n.go` with Dutch entries: `Recent`,
+Client text is message ids in `i18n.go` with Dutch entries:
 `Deze pagina` / `This page`, `Ga naar` / `Go to`, `Gevonden` / `Found`,
 `Zoeken…`, `Zoeken mislukt`, `Niets gevonden`, `Zoeken naar "%s"`,
 `Deze opdracht is veranderd`, `opdrachten` / `commands`, and the
@@ -250,20 +247,19 @@ is trusted code compiled into the client, but may pass on server text.
 |---|---|---|
 | A label mimics a key or a client command, such as `Opslaan    q` | The user thinks an entry does something else | The key column is drawn from client tables (3.3), in the key style, never from text. All text is cleaned and cut (3.9). Client commands carry no server text. Residual: a server can label an action misleadingly, as in every menu. |
 | A very long label, title or search result | Layout breaks | Cut to 64 cells, then to the row; rows are one line; wide characters count two. |
-| Very long lists: hundreds of nav entries, thousands of actions, many lens entries | Slow open or slow keystrokes | Inputs capped at open: 500 nav entries, 500 region blocks, 500 actions, 100 lens entries, 8 recent. Matching is linear in rows times query length (at most 64). Shown rows capped at 50 local plus 20 found. A benchmark covers 2000 rows. |
-| Typed text leaves the client | Private text reaches the server and may land in logs or a proxy's URL log | Only when the shell has `search`; only to the same server as every other request; only the trimmed text as `q`; only after a 200 ms pause. The client never logs it and never keeps it (Recent keeps screens, not queries). The placeholder says it searches. Core 10.5 asks the server not to log it. Residual: the query is in a GET URL, which a reverse proxy may log. Same as the web client. |
+| Very long lists: hundreds of nav entries, thousands of actions, many lens entries | Slow open or slow keystrokes | Inputs capped at open: 500 nav entries, 500 region blocks, 500 actions, 100 lens entries. Matching is linear in rows times query length (at most 64). Shown rows capped at 50 local plus 20 found. A benchmark covers 2000 rows. |
+| Typed text leaves the client | Private text reaches the server and may land in logs or a proxy's URL log | Only when the shell has `search`; only to the same server as every other request; only the trimmed text as `q`; only after a 200 ms pause. The client never logs it and never keeps it. The placeholder says it searches. Core 10.5 asks the server not to log it. Residual: the query is in a GET URL, which a reverse proxy may log. Same as the web client. |
 | A search result or lens entry points somewhere unexpected | Opens a path the user did not mean | Only `open` actions whose filled `to` passes `ValidPath` (done by `SearchResults`); lens paths checked with `ValidPath`; all on the same server. |
 | A slow or hostile search answer arrives late | Old results for new text, or rows shift under the cursor | Cancelled context plus generation number (3.5). Found rows and the `Zoeken naar` row come after local rows; the cursor keeps its row. |
 | The page changes while the palette is open | Enter runs a changed or removed action | Snapshot at open, full check on enter (3.7). |
 | Enter right after typing runs a destructive action | Data loss | The cursor never starts on, or falls back to, a `danger` row; `danger` rows rank after others of the same class; 500 ms delay on `danger` and vocabulary-kind rows (3.4); `confirm` still asks. |
 | A lens panics in `Entries` or `Keys` | Crash | Same panic guard as other lens calls; on a panic the lens adds nothing. |
 | A lens or server action takes `:` or Ctrl-K | The palette cannot open, or a press runs something else | Handled before lenses; in `appKeys` and `reserved` (3.1). |
-| Recent pages show where the user was | Another person at the terminal sees history | Memory only, this process only, gone on quit. Same as the stack. |
 
 ## 5. Spec
 
 No spec text is needed. Core 10.5 already describes the palette's search
-and core 10.2.3 the nav entry rules. Keys, ranking, recent pages and key
+and core 10.2.3 the nav entry rules. Keys, ranking and key
 hints are client choices.
 
 Optional, for Jeroen: core 10.4 could recommend one palette key for all
@@ -273,7 +269,7 @@ the terminal needs `:` anyway.
 ## 6. Web and Swift
 
 - **Web** already has a palette. To match, it would gain key hints,
-  recent screens, the This page group with selection actions, diacritic
+  the This page group with selection actions, diacritic
   folding, the match classes, the `Zoeken naar` row, the danger delay
   and the lens hook. Worth doing; separate change.
 - **Swift macOS and iPadOS**: no palette. The same design fits as a
@@ -290,8 +286,7 @@ In `go/tui/palette_test.go`:
   would take `:`), a region, the sidebar and from help; neither opens it
   with a form waiting, the editor, a menu or `v`. Ctrl-K in a form box
   still deletes to end of line.
-- Groups and order with an empty query; Recent drops the current screen,
-  task screens and duplicates, keeps 8.
+- Groups and order with an empty query.
 - Match classes, diacritics, case; danger after non-danger.
 - Key column equals the key bar's binding for the same action; an action
   whose key is taken by a lens or an earlier action shows no key; only
@@ -319,17 +314,14 @@ switch, with the switch name as detail.
 
 1. Wait for the key bar to merge; rebase.
 2. halyard: `palette.go`, `commands(pv)` shared with the bar,
-   `PaletteSource`, recent screens, i18n, help text, tests. One PR.
+   `PaletteSource`, i18n, help text, tests. One PR.
 3. halyard-components: `Entries` on the menu lens, bump halyard. One PR,
    after 2 (the interface is optional, so its CI is not blocked).
 4. Bump pins in rela's `halyard-ui` worktree locally (never pushed).
 
 ## 9. Questions for Jeroen
 
-1. Recent pages and fuzzy matching are new compared with the web
-   client. Keep them in the terminal now (and port later), or start with
-   the web's substring match and no Recent, and add both to both
-   clients together?
-2. Recent pages open as a drill (esc returns), or reset the stack like a
-   nav entry?
-3. Port to web and Swift now, later, or not?
+1. Fuzzy matching (match classes, diacritic folding) is new compared
+   with the web client's substring match. Keep it in the terminal now
+   and port it later, or use substring match in both for now?
+2. Port to web and Swift now, later, or not?
