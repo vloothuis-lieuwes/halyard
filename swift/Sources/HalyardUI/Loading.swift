@@ -79,7 +79,8 @@ final class EarlyPages {
 }
 
 /// A thin bar at the top of a page that stays on view while the next page
-/// is slow to load. It fades in and out. With Reduce Motion it does not move.
+/// is slow to load. It fades in, and goes with the page. With Reduce Motion
+/// it does not move.
 struct LoadingBar: View {
     let on: Bool
     @Environment(\.halyardStrings) private var s

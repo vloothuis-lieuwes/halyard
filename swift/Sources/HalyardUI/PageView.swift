@@ -80,8 +80,8 @@ public struct PageView: View {
         @Bindable var context = context
         let session = context.session
         content
-        // A page kept while the next one loads takes no input; back and the
-        // header still work (spec 10.1).
+        // A page kept while the next one loads takes no input, nor do its
+        // toolbar actions; back still works (spec 10.1).
         .disabled(held)
         #if DEBUG
         // A review capture outside any tagged view names the page.
@@ -95,7 +95,7 @@ public struct PageView: View {
         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
         #endif
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
-        .toolbar { if context.region == nil { PageToolbar() } }
+        .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active else { return }
             // A page loaded before this screen showed is not fetched again.
@@ -198,11 +198,17 @@ private struct TaskKey: Hashable {
 struct PageToolbar: ToolbarContent {
     @Environment(\.halyardStrings) private var s
     @Environment(PageContext.self) private var context
+    /// The page is kept on view while the next one loads: its actions are off.
+    var held = false
 
     var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) { items.disabled(held) }
+    }
+
+    @ViewBuilder private var items: some View {
         let session = context.session
         let actions = context.toolbarActions
-        ToolbarItemGroup(placement: .primaryAction) {
+        Group {
             if !session.pending.isEmpty { ProgressView().accessibilityLabel(s(.sending)) }
             ForEach(actionGroups(actions.filter { $0.weight == "main" || $0.props?["menu"]?.stringValue != nil })) { g in
                 if let menu = g.menu {
