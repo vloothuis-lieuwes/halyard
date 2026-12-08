@@ -482,3 +482,27 @@ func TestQuoteOnALensPage(t *testing.T) {
 		t.Fatal("v did not open the view on the lens's block")
 	}
 }
+
+// Server text in runs, leads, hangs and the block name reaches the screen
+// cleaned: no escapes, C1 controls, line separators or bidi overrides.
+func TestQuoteViewCleansServerText(t *testing.T) {
+	evil := "x\x1b[31m\u0085 ‮\x07y"
+	b := &halyard.Block{ID: "b", Type: baseline.TypeEntryV1, Label: "T" + evil, Props: halyard.Props{"text": "abc"}}
+	s := newTextSel(b, []PassageLine{{Lead: "• " + evil, Hang: evil, Runs: []PassageRun{
+		{Text: "abc " + evil, Src: 0}, {Text: evil, Src: -1, Extra: true}, {Text: strings.Repeat("w ", 60) + evil, Src: -1}}}})
+	m := modelWith(s)
+	out, _, _ := m.selectView(30, 20)
+	stripped := plain(out)
+	for _, bad := range []string{"\x1b", "\u0085", " ", "‮", "\x07"} {
+		if strings.Contains(stripped, bad) {
+			t.Fatalf("%q drawn:\n%q", bad, stripped)
+		}
+	}
+	if strings.Count(out, "\n") != strings.Count(stripped, "\n") {
+		t.Fatal("a line separator split a row")
+	}
+	keys(m, "v", "G")
+	if v, _ := s.values(); strings.ContainsAny(v["quote"].(string), "\x1b\u0085 ‮\x07") {
+		t.Fatalf("quote %q", v["quote"])
+	}
+}
