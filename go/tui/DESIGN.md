@@ -71,9 +71,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
 - Cursor stops. The cursor of a list stops only on rows the user can act
   on: form buttons, editable inputs, blocks with an action (a gesture
   included), a field action, a mark with actions or a bulk action that
-  selects them, and headers with actions of their own. Display-only rows,
-  such as entries of a change history, read-only inputs and links, are
-  skipped. A header's actions show on its line, dim, with their keys
+  selects them, link controls, and headers with actions of their own.
+  Display-only rows, such as entries of a change history, read-only
+  inputs and other links, are skipped. A header's actions show on its line, dim, with their keys
   (`Comments · Add comment c`). A form header whose actions are its
   form's, or those of its only block, is no stop. When the next stop is
   more than a screen away, or there is none, `j`/`k` scroll half a screen
@@ -82,8 +82,17 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   stop on screen. `pgdown`/`pgup` scroll a screen, `ctrl+d`/`ctrl+u` half
   a screen, `g`/`G` go to the first and last stop. A page without stops
   has no selection.
+- Link controls. `tui.LinkEnter` makes a link kind a control that `enter`
+  runs, such as a download that saves its file; the hook gets the link as
+  the server sent it. The control is drawn on its `to` block, with the
+  link view's mark (`LinkItem.OnBlock`) at the end of the block's first
+  line, when that block is a row inside markup; the link then gets no row
+  of its own, so the block's name shows once. Otherwise the link's own
+  row after the page is the control. Only the first control on a block is
+  drawn there; a block's navigation action comes before its control.
 - The status line starts with what `enter` does on the selection: `enter
-  open`, `enter edit`, `enter <action label>` or `enter actions`, in the
+  open`, `enter edit`, `enter <action label>`, `enter <link label>` (else
+  the name of its `to` block) or `enter actions`, in the
   app's language, or nothing. A row whose `enter` opens a page ends its
   first line with a dim `›`.
 - A `drop` gesture's twin is a menu of its targets, by label. A `drag`

@@ -9,14 +9,17 @@ import (
 
 // The cursor of a list stops only on rows the user can act on: form
 // buttons, editable inputs, blocks with an action, a field action, a mark
-// with actions or a bulk action that selects them, and headers with
-// actions of their own. Other rows are read by scrolling.
+// with actions, a link control or a bulk action that selects them, link
+// rows that are controls ([LinkEnter]), and headers with actions of their
+// own. Other rows are read by scrolling.
 
 // isStop reports whether row r is a cursor stop.
 func (pv *pageView) isStop(r row) bool {
 	switch {
 	case r.action != nil:
 		return true
+	case r.link != nil:
+		return r.ctl != nil
 	case r.block != nil:
 		b := r.block
 		if fd := pv.fields[b.ID]; fd != nil {
@@ -24,6 +27,9 @@ func (pv *pageView) isStop(r row) bool {
 		}
 		if b.Type == baseline.TypeInputV1 {
 			return false
+		}
+		if pv.onBlock[b.ID] != nil {
+			return true
 		}
 		if len(pv.actionsOf(r)) > 0 || pv.hasFieldActions(b) {
 			return true
@@ -133,8 +139,12 @@ func (pv *pageView) enterLabel() string {
 		return Line(clip(r.action.Label, 40))
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return T("edit")
+	case ok && r.ctl != nil:
+		return r.ctl.label
 	case ok && pv.openAction(r) != nil:
 		return T("open")
+	case ok && r.block != nil && pv.onBlock[r.block.ID] != nil:
+		return pv.onBlock[r.block.ID].label
 	case ok && pv.soleAction(r) != nil:
 		return Line(clip(pv.soleAction(r).Label, 40))
 	}

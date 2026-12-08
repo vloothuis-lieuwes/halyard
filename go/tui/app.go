@@ -81,6 +81,9 @@ type pageView struct {
 	// childBlocks holds the ids of the blocks directly in each markup
 	// entry, per change.
 	childBlocks map[string][]string
+	// onBlock holds, per block id, the link control drawn on that block
+	// ([LinkEnter]), per change.
+	onBlock map[string]*linkControl
 	// names maps block ids to cleaned names; problemIDs holds the subjects
 	// of the last refused submit. Both are built once per change.
 	names      map[string]string
@@ -144,14 +147,24 @@ type drawKey struct {
 }
 
 // row is one drawn item of a page. A row with action is a form action,
-// drawn after the last block of its form.
+// drawn after the last block of its form. A link row with ctl is a link
+// control ([LinkEnter]).
 type row struct {
 	block  *halyard.Block
 	markup *halyard.Markup
 	link   *halyard.Link
+	ctl    *linkControl
 	action *halyard.Action
 	form   string
 	depth  int
+}
+
+// linkControl is a link that enter runs ([LinkEnter]). label names it in
+// the footer.
+type linkControl struct {
+	link  *halyard.Link
+	enter func(LensEnv) tea.Cmd
+	label string
 }
 
 func (r row) id() string {
@@ -163,6 +176,8 @@ func (r row) id() string {
 	case r.action != nil:
 		// Not an id on the page: it only keeps the selection.
 		return "\x00" + r.form + "\x00" + r.action.ID
+	case r.link != nil:
+		return "\x00link\x00" + r.link.ID
 	}
 	return ""
 }
@@ -379,6 +394,8 @@ func (m *model) refresh(pv *pageView) {
 	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
 	pv.childBlocks = map[string][]string{}
+	pv.onBlock = map[string]*linkControl{}
+	inMarkup := map[string]bool{}
 	for _, pr := range pv.snap.Problems {
 		pv.problemIDs[pr.Subject] = true
 	}
@@ -387,6 +404,7 @@ func (m *model) refresh(pv *pageView) {
 		for _, c := range n.Children {
 			if c.Block != nil {
 				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
+				inMarkup[c.Block.ID] = n.Markup != nil
 				continue
 			}
 			if c.Markup.Layout() {
@@ -416,7 +434,28 @@ func (m *model) refresh(pv *pageView) {
 	m.syncFields(pv)
 	walk(res.Root(), 0)
 	for i := range p.Links {
-		pv.rows = append(pv.rows, row{link: &p.Links[i]})
+		l := &p.Links[i]
+		var ctl *linkControl
+		if pv.blockByID[l.From] != nil && pv.blockByID[l.To] != nil {
+			// Raw and cleaned links share their order.
+			raw := &pv.snap.Page.Links[i]
+			if enter := m.r.linkEnter(raw); enter != nil {
+				// Cleaning fills an empty label; the footer then names
+				// the `to` block instead.
+				label := l.Label
+				if strings.TrimSpace(raw.Label) == "" {
+					label = pv.names[l.To]
+				}
+				ctl = &linkControl{link: l, enter: enter, label: Line(clip(label, 40))}
+			}
+		}
+		if ctl != nil && inMarkup[l.To] && pv.onBlock[l.To] == nil {
+			// The block names the control: drawing both would show it
+			// twice.
+			pv.onBlock[l.To] = ctl
+			continue
+		}
+		pv.rows = append(pv.rows, row{link: l, ctl: ctl})
 	}
 	pv.stops = make([]bool, len(pv.rows))
 	for i, r := range pv.rows {
@@ -836,8 +875,9 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 }
 
 // activate runs the first navigation action of the selection, else its
-// sole action (soleAction). Without one, a page action whose key is enter
-// runs, such as a form's Create; else the action menu opens.
+// link control, else its sole action (soleAction). Without one, a page
+// action whose key is enter runs, such as a form's Create; else the action
+// menu opens.
 func (m *model) activate(pv *pageView) tea.Cmd {
 	r, ok := pv.selected()
 	switch {
@@ -845,10 +885,17 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 		return m.formAction(pv, r.action, r.form)
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return m.editInput(pv, r.block.ID)
+	case ok && r.ctl != nil:
+		return m.linkEnter(pv, r.ctl.enter)
 	}
 	if ok {
 		if a := pv.openAction(r); a != nil {
 			return m.perform(pv, a, r.id())
+		}
+		if r.block != nil {
+			if c := pv.onBlock[r.block.ID]; c != nil {
+				return m.linkEnter(pv, c.enter)
+			}
 		}
 		if a := pv.soleAction(r); a != nil {
 			return m.perform(pv, a, r.id())
@@ -865,6 +912,31 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 		m.actionMenu(pv)
 	}
 	return nil
+}
+
+// linkEnter runs the enter of a link control. One that panics does
+// nothing.
+func (m *model) linkEnter(pv *pageView, enter func(LensEnv) tea.Cmd) (cmd tea.Cmd) {
+	defer func() {
+		if recover() != nil {
+			cmd = nil
+			m.r.log.Error("link enter panicked")
+		}
+	}()
+	return enter(m.lensEnv(pv))
+}
+
+// withMark ends the first line of s with mark, after a space.
+func withMark(s, mark string) string {
+	if mark == "" {
+		return s
+	}
+	first, rest, cut := strings.Cut(s, "\n")
+	first += " " + mark
+	if cut {
+		first += "\n" + rest
+	}
+	return first
 }
 
 func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
@@ -1472,6 +1544,9 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		}
 	case r.block != nil:
 		s = m.r.block(r.block, w, i == pv.sel)
+		if c := pv.onBlock[r.block.ID]; c != nil {
+			s = withMark(s, m.r.linkItem(LinkItem{Link: c.link, From: pv.names[c.link.From], To: pv.names[c.link.To], Width: w, OnBlock: true}))
+		}
 		if pv.problemIDs[r.block.ID] {
 			s += "\n" + Styles.Problem.Render("  ⚠ see below")
 		}
