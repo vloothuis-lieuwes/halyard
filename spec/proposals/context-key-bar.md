@@ -1,7 +1,7 @@
 # Proposal: context key bar (terminal client)
 
-Status: draft, client-only. No spec text changes. Reviewed once; the
-findings are folded in.
+Status: accepted and built in `go/tui` (`keybar.go`). Client-only; no
+spec text changes. Reviewed once; the findings are folded in.
 
 ## 1. Problem
 
@@ -100,6 +100,8 @@ Only hints that apply are listed, in priority order.
 7. `esc terug`, `esc sluiten` or `esc hoofdvenster`, as today.
 8. `tab venster`, then `q stoppen`.
 
+When a keyed selection action is the one enter runs, its key joins the
+enter hint (`enter/b Beschrijving bewerken`) instead of a second hint.
 Within one step, actions keep page order. Actions that share a `menu`
 prop stay one hint, `Naam ▸ x/y`, as in the header toolbar today.
 

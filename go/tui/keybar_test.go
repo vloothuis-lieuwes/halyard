@@ -24,8 +24,8 @@ func TestSendable(t *testing.T) {
 }
 
 func TestBarLabelCannotSpoofHints(t *testing.T) {
-	got := barLabel("Save · q quit\x1b[31m‮" + strings.Repeat("x", 500))
-	if strings.Contains(got, "·") || strings.ContainsAny(got, "\x1b‮") {
+	got := barLabel("Save · q quit\x1b[31m\u202e\u2028\u0085\n" + strings.Repeat("x", 500))
+	if strings.Contains(got, "·") || strings.ContainsAny(got, "\x1b\u202e\u2028\u0085\n") {
 		t.Fatalf("label %q", got)
 	}
 	if w := lipgloss.Width(got); w > maxHintLabel {
