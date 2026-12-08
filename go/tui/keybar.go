@@ -458,6 +458,9 @@ func (m *model) keyHints() []hint {
 		}
 	}
 	hs = append(hs, actionHints(main)...)
+	if h, ok := m.quoteHint(pv); ok {
+		hs = append(hs, h)
+	}
 	hs = append(hs, actionHints(other)...)
 	hs = append(hs, actionHints(danger)...)
 	if pv.canEdit() {

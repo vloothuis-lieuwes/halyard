@@ -189,10 +189,11 @@ func (pv *pageView) nextStop(i, d int) int {
 }
 
 // move moves the selection to the next stop in direction d (1 or -1).
-// When that stop is more than a screen away, or there is none, it scrolls
-// half a screen instead, so text between stops stays readable; a
-// selection that leaves the screen clears. With no selection on screen it
-// takes the first stop on screen going down, the last going up.
+// When the rows before that stop fill more than a screen, or there is no
+// stop, it scrolls half a screen instead, so text between stops stays
+// readable; a selection that leaves the screen clears. With no selection
+// on screen it takes the first stop on screen going down, the last going
+// up.
 func (m *model) move(pv *pageView, d int) {
 	if len(pv.rows) == 0 {
 		return
@@ -213,7 +214,10 @@ func (m *model) move(pv *pageView, d int) {
 		return
 	}
 	j := pv.nextStop(pv.sel, d)
-	if j >= first && j <= last || j >= 0 && m.linesBetween(pv, pv.sel, j) <= pv.viewH {
+	// The rows up to the next stop, not the stop itself, must fit: a stop
+	// taller than the screen, such as a long description, is still
+	// reached.
+	if j >= first && j <= last || j >= 0 && m.linesBetween(pv, pv.sel, j-d) <= pv.viewH {
 		pv.sel = j
 		return
 	}

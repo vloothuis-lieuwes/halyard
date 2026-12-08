@@ -420,6 +420,9 @@ func TestQuoteViewClosesWhenTheTextChanges(t *testing.T) {
 func TestQuoteViewKeys(t *testing.T) {
 	h := newMulti(t, bodyServer(func(int) *halyard.Outcome { return stored() }), nil)
 	h.until("Hello brave")
+	if f := hintText(h.m.keyHints()); !strings.Contains(f, "v Comment on the passage") {
+		t.Fatalf("no v hint on the row: %s", f)
+	}
 	h.key("v")
 	h.key("space")
 	if len(h.m.top().marked) != 0 || h.m.textSel == nil {
