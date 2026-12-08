@@ -126,7 +126,11 @@ r.region("halyard-components.flyout@1", { placement: "overlay", rule: "reset", p
 
 Each region section carries `data-hy-region` (its id) and
 `data-hy-region-type`; with 2 pages each page is a `.hy-region-column`.
-`--hy-overlay` sets the width of one overlay page. A renderer that draws
+`--hy-overlay` sets the width of one overlay page. A closed overlay, or a
+closed second page, stays on view with the class `hy-leaving` while the
+theme's CSS animation on it runs; it is inert and hidden from assistive
+technology, and goes at once when the theme gives it no animation. A
+renderer that draws
 its own query form calls `host.openQuery(action, form, values)` on the
 user's input, so a same-page query updates the page in place, also in a
 region.

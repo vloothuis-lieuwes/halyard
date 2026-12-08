@@ -485,6 +485,61 @@ describe("<halyard-app> shell", () => {
     await settle(app);
     expect(titles(app)).toEqual(["Other"]);
     expect(overlay()).toBeNull();
+    // Without an exit animation in the theme, nothing stays behind.
+    expect(app.querySelector(".hy-leaving")).toBeNull();
+  });
+
+  it("keeps a closed overlay and a closed second page on view, inert, while the theme animates them out", async () => {
+    const style = document.createElement("style");
+    style.textContent = "@keyframes hy-test-leave { to { opacity: 0; } } .hy-leaving { animation-name: hy-test-leave; animation-duration: 50ms; }";
+    document.head.append(style);
+    try {
+      server.pages["/tasks"] = page("/tasks", {
+        title: "Tasks",
+        blocks: [{ id: "a", type: "halyard.entry@1", label: "A" }],
+        actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" }],
+      });
+      server.shell = { ...shell, nav: [...shell.nav, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+      await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
+      const entry = (label: string): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === label)!;
+      const escape = (): boolean => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      const leaving = (): HTMLElement[] => [...app.querySelectorAll<HTMLElement>(".hy-leaving")];
+      entry("Tasks").click();
+      await settle(app);
+      app.querySelector<HTMLElement>('[data-hy-region="peek"] [data-hy-id="a"] .hy-open')!.click();
+      await settle(app);
+      // Closing the second page leaves it beside the list until its animation ends.
+      escape();
+      await settle(app);
+      const page2 = leaving() as [HTMLElement];
+      expect(page2).toHaveLength(1);
+      expect(page2[0].matches(".hy-regions-overlay:not(.hy-leaving) > .hy-region-column")).toBe(true);
+      expect(page2[0].textContent).toContain("Item A");
+      expect(page2[0].inert).toBe(true);
+      expect(page2[0].getAttribute("aria-hidden")).toBe("true");
+      expect(page2[0].querySelector("[data-hy-screen]")).toBeNull();
+      expect(document.activeElement?.getAttribute("data-hy-screen")).toBe("hy-region-peek");
+      page2[0].dispatchEvent(new Event("animationend"));
+      expect(leaving()).toHaveLength(0);
+      // Closing the overlay leaves the whole overlay; opening it again drops the leaving one at once.
+      escape();
+      await settle(app);
+      expect(app.querySelector(".hy-regions-overlay:not(.hy-leaving)")).toBeNull();
+      expect(leaving().map((x) => x.className)).toEqual(["hy-regions-overlay hy-leaving"]);
+      expect(leaving()[0]!.querySelector("[data-hy-region]")).toBeNull();
+      entry("Tasks").click();
+      await settle(app);
+      expect(leaving()).toHaveLength(0);
+      expect(app.querySelectorAll(".hy-regions-overlay")).toHaveLength(1);
+      // Without animationend, the element goes after its animation time.
+      escape();
+      await settle(app);
+      expect(leaving()).toHaveLength(1);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(leaving()).toHaveLength(0);
+    } finally {
+      style.remove();
+    }
   });
 
   it("keeps an overlay region and its pages on view while a page opened in it loads (spec 10.2.4)", async () => {
