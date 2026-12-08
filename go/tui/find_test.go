@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -214,5 +215,33 @@ func TestMenuDangerWaits(t *testing.T) {
 	ran = ""
 	if done, _ := mn.update(m, tea.KeyPressMsg{Code: tea.KeyEnter}); !done || ran != "Delete" {
 		t.Fatal("enter after the delay did not run it")
+	}
+}
+
+func TestFindBoundsResults(t *testing.T) {
+	s := searchServer()
+	search := s.pages["/search"]
+	hit := search.Blocks[0]
+	search.Blocks = nil
+	for i := range 30 {
+		b := hit
+		b.ID = fmt.Sprintf("r%d", i)
+		b.Label = strings.Repeat("\x01", 500) + "Tail"
+		b.Props = halyard.Props{"text": strings.Repeat("\u202e", 500)}
+		search.Blocks = append(search.Blocks, b)
+	}
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.key(":")
+	h.typeText("x")
+	h.wait(func() bool { return h.m.menu != nil && len(h.m.menu.items) > 1 })
+	items := h.m.menu.items
+	if len(items) != halyard.MaxSearchResults+1 {
+		t.Fatalf("%d rows, want %d results and the search page row", len(items), halyard.MaxSearchResults)
+	}
+	for _, it := range items[:len(items)-1] {
+		if len(it.label) > 128+len("…") || len(it.detail) > 128+len("…") {
+			t.Fatalf("row of %d and %d bytes", len(it.label), len(it.detail))
+		}
 	}
 }

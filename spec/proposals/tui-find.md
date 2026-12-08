@@ -61,20 +61,20 @@ recent pages, and fuzziness belongs to the server's search.
   Initiatief`. Without a filter the group stays one item.
 - The cursor starts on the first item that is not `danger`, and moves
   there after each change of the filter. Enter on a `danger` item within
-  500 ms of such a move is ignored with a message (core 6.1.4), as the
+  500 ms of such a change is ignored with a message (core 6.1.4), as the
   key bar does for keys. `confirm` still asks.
 
 ## 4. Threat model
 
 | Threat | Effect | Mitigation |
 |---|---|---|
-| Typed text leaves the client | Private text reaches the server, and may land in a proxy's URL log | Only with a valid `search`; only to the same server as every request; only the trimmed text as `q`; only after a 200 ms pause. The app never logs or keeps it. Residual: a GET URL may be logged by a proxy; core 10.5 asks the server not to log it. Same as the web client. |
-| A result label mimics a client row or holds escape codes | The user misreads a row | Labels and details go through `Line` (no control, ANSI or bidi characters) and are cut to 128 bytes. Client rows carry no server text. |
+| Typed text leaves the client | Private text reaches the server, and may land in a proxy's URL log | Only with a valid `search`; only to the same server as every request; only the trimmed text as `q`; only after a 200 ms pause. The app never logs it. Residual: a GET URL may be logged by a proxy; core 10.5 asks the server not to log it. A review capture taken while the box is open (only with review capture turned on) writes the screen and the page path, which hold the text, to the review folder the user chose. |
+| A result label mimics a client row or holds escape codes | The user misreads a row | Labels and details go through `Line` (no control, ANSI or bidi characters) and are cut to 128 bytes after cleaning (tested). Client rows carry no server text. |
 | A result leads somewhere unexpected | Opens a path the user did not mean | Only `open` actions whose filled `to` passes `ValidPath` give results (`Resolver.SearchResults`); at most 20; same server. |
-| A slow answer arrives for older text | Old results shown for new text | Cancelled request plus query number (tested). |
-| A very long result list | Slow frame, broken layout | At most 20 results; the menu draws 15 rows around the cursor. |
-| A lens or server action takes `:` or Ctrl-K | Find cannot open, or a press runs something else | Handled before lenses; reserved for server actions (`Mod+k` maps to `ctrl+k` and is not bound) (tested). |
-| Typing a filter puts a destructive action under the cursor | One enter destroys data | The cursor avoids `danger` items; 500 ms delay on `danger` after a move; `confirm` still asks (tested). |
+| A slow answer arrives for older text | Old results shown for new text | The request is cancelled, and each query has a number; an answer for an older number is dropped (the number is tested). |
+| A very long result list | Slow frame, broken layout | At most 20 results (tested); the menu draws 15 rows around the cursor. |
+| A lens or server action takes `:` or Ctrl-K | Find cannot open, or a press runs something else | Handled in `Update` before any lens sees a key, and left out of a lens's keys (`earlyKeys`); reserved for server actions, where `Mod+k` maps to `ctrl+k` and is not bound (the server side is tested). |
+| Typing a filter puts a destructive action under the cursor | One enter destroys data | The cursor avoids `danger` items; 500 ms delay on `danger` after a change of the filter; `confirm` still asks (tested). The delay does not apply after the user moves the cursor (arrows, `j`/`k`) or to an item run by its own key: those are deliberate. |
 
 ## 5. Spec
 

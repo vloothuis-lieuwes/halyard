@@ -95,7 +95,7 @@ func (m *model) findQuery(f *finder, q string) tea.Cmd {
 // results the box shows are not enough.
 func (m *model) searchPageItem(q, path string) menuItem {
 	return menuItem{
-		label: fmt.Sprintf(T("Search for \"%s\""), Line(clip(strings.TrimSpace(q), 64))),
+		label: fmt.Sprintf(T("Search for \"%s\""), clip(Line(strings.TrimSpace(q)), 64)),
 		run:   func(m *model) tea.Cmd { m.stopFind(); m.push(path, ""); return nil },
 	}
 }
@@ -135,8 +135,8 @@ func (m *model) findDone(msg findMsg) {
 	for _, r := range msg.results {
 		path := r.Path
 		items = append(items, menuItem{
-			label:  Line(clip(r.Label, 128)),
-			detail: Line(clip(r.Detail, 128)),
+			label:  clip(Line(r.Label), 128),
+			detail: clip(Line(r.Detail), 128),
 			run:    func(m *model) tea.Cmd { m.stopFind(); m.push(path, ""); return nil },
 		})
 	}
