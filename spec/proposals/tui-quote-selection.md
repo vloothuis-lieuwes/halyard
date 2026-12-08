@@ -3,7 +3,7 @@
 Status: accepted by Jeroen on 2026-12-08 (goldmark rewrite in v1). Reviewed
 once; findings folded in (section 6).
 Client change in `go/tui` and halyard-components `go/tuilens`, one
-sentence in the components vocabulary (12.2), one fix in rela. No core
+sentence in the components vocabulary (12.2). No core
 change.
 
 ## 1. Problem
@@ -21,9 +21,9 @@ passage" on the description, a `text@1` block with Markdown in the
 
 - It works only on `halyard.entry@1` blocks on list pages, so `v` does
   nothing on a rela description.
-- The `a` menu sends the quote twin without values, as core 6.4 says. Rela
-  then answers `invalid` ("Select a passage of the description") instead
-  of `needs_input` with its form. That is a rela bug (5).
+- The `a` menu sends the quote twin without values, as core 6.4 says.
+  Rela then answers `needs_input` with a form that asks for the passage
+  as typed text, so the user cannot point at it.
 - Movement is partial, steps split emoji and accented letters, and the
   view shows no marks.
 
@@ -238,7 +238,6 @@ Residual risks:
   lists, task items, quotations, links, server and other images, code
   fences, escapes, entities and a table; drawn text and passage agree;
   marks from `Src` on the existing mark fixtures.
-- rela: the twin without values answers `needs_input` with the form.
 - Demo: comment on a passage of a rela description in the terminal.
 
 ## 5. Delivery
@@ -249,17 +248,16 @@ Residual risks:
 2. halyard-components: `text@1` on goldmark with one AST for the drawn
    lines, the marks and the passage; marker code removed; vocabulary
    12.2; pin bump.
-3. rela (local worktree, not pushed): the quote twin without values
-   answers `needs_input` with the form.
-4. Pin bumps where the demo client is built.
+3. Pin bumps where the demo client is built.
 
 ## 6. Review
 
 A fresh reviewer read the first draft against core, the code, rela and
 the key bar proposal. Changed after it:
 
-- The twin keeps core 6.4: without a selection it sends no values. Rela's
-  `invalid` answer is a rela bug, now in the delivery.
+- The twin keeps core 6.4: without a selection it sends no values. (The
+  reviewer read rela's code as answering `invalid` there; its test shows
+  `needs_input`, so rela needs no change.)
 - The passage comes from goldmark, as rela's matcher does, instead of the
   line scanner, which splits reflowed paragraphs and eats `_` in words.
   The list view uses the same runs, and the marker code goes.
