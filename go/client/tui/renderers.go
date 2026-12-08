@@ -66,7 +66,10 @@ type Renderers struct {
 	// choiceColors holds the colour hooks of decorations that colour the
 	// chosen value of a choice (spec 20.5), by decoration name.
 	choiceColors map[string]func(props map[string]any, value string) (TagColor, bool)
-	log          *slog.Logger
+	// decorations holds decorations that block views read from
+	// [halyard.Block.Decor] themselves, by name.
+	decorations map[string]bool
+	log         *slog.Logger
 }
 
 // NewRenderers returns renderers for the baseline.
@@ -83,6 +86,7 @@ func NewRenderers() *Renderers {
 		log:      slog.New(slog.DiscardHandler),
 
 		choiceColors: map[string]func(map[string]any, string) (TagColor, bool){},
+		decorations:  map[string]bool{},
 	}
 	r.cat = manifest.MustCatalog()
 	Block(r, baseline.TypeEntryV1, baseline.DecodeEntryV1, viewEntry, WithPassage(entryPassage))
@@ -201,6 +205,15 @@ func ChoiceColor(r *Renderers, name string, color func(props map[string]any, val
 	r.choiceColors[r.mustKnow(manifest.KindDecoration, name)] = color
 }
 
+// Decoration claims decoration name in caps, for block views that read it
+// from [halyard.Block.Decor] themselves, such as a tone or an icon. A view
+// must treat it as a hint: a decoration never carries information (spec
+// 20). It panics for a name that is not a decoration of a registered
+// vocabulary.
+func Decoration(r *Renderers, name string) {
+	r.decorations[r.mustKnow(manifest.KindDecoration, name)] = true
+}
+
 // choiceTags returns the colours of the choices of input block b, from the
 // first decoration in its decor that colours a chosen value (spec 20.5), or
 // nil.
@@ -312,13 +325,14 @@ func (r *Renderers) Remove(name string) {
 	delete(r.lenses, n)
 	delete(r.regions, n)
 	delete(r.choiceColors, n)
+	delete(r.decorations, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Caps returns the registered types, lenses and region types, plus
+// Caps returns the registered types, decorations, lenses and region types, plus
 // [halyard.EditCap] (the session applies edit frames), and the core
 // features the app supports: bulk actions, uploads and navigation.
 func (r *Renderers) Caps() manifest.Caps {
@@ -339,6 +353,9 @@ func (r *Renderers) Caps() manifest.Caps {
 		names = append(names, n)
 	}
 	for n := range r.choiceColors {
+		names = append(names, n)
+	}
+	for n := range r.decorations {
 		names = append(names, n)
 	}
 	c, err := manifest.NewCaps(names...)
