@@ -79,12 +79,12 @@ recent pages, and fuzziness belongs to the server's search.
 ## 5. Spec
 
 No spec text is needed: core 10.5 covers search from a quick-access
-dialog. A separate question for core: 10.5 says such a dialog finds
-items "as well as shell entries", and the web palette lists nav and
-sidebar entries. By the reasoning in 2.1 that wording, and those groups,
-may go. Not part of this change.
+dialog. Core 10.5 then also said such a dialog finds shell entries; that
+wording and the web palette's nav groups were dropped later
+(`palette-items-only.md`).
 
 ## 6. Web and Swift
 
-Not changed. The web palette already searches. Swift macOS and iPadOS
+Not changed. The web palette already searches, and now finds items only
+(`palette-items-only.md`). Swift macOS and iPadOS
 have no find dialog; the same design (Cmd-K, search only) would fit.

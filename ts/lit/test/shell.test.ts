@@ -898,20 +898,16 @@ describe("<halyard-app> shell", () => {
     expect(titles(app)).toEqual(["Item A"]);
   });
 
-  it("finds and opens a shell entry from the command palette", async () => {
+  it("leaves Ctrl-K to the browser without a usable search", async () => {
     await mount((a) => (a.routing = "memory"));
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    const e = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
     await settle(app);
-    const input = app.querySelector<HTMLInputElement>(".hy-palette-input")!;
-    input.value = "oth";
-    input.dispatchEvent(new Event("input"));
-    await settle(app);
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await settle(app);
-    expect(titles(app)).toEqual(["Other"]);
+    expect(e.defaultPrevented).toBe(false);
+    expect(app.querySelector(".hy-palette")).toBeNull();
   });
 
-  describe("item search in the command palette (spec 10.5)", () => {
+  describe("item search in the find dialog (spec 10.5)", () => {
     const found = page("/search", {
       blocks: [
         { id: "T1", type: "halyard.entry@1", label: "Fix login", props: { text: "TKT-1" } },
@@ -930,7 +926,7 @@ describe("<halyard-app> shell", () => {
     };
     const rows = (): string[] => [...app.querySelectorAll(".hy-palette-list li[role=option]")].map((li) => [...li.querySelectorAll("bdi")].map((b) => b.textContent).join(" "));
 
-    it("lists found items after the matching entries and opens one as a drill", async () => {
+    it("lists only found items and opens one as a drill", async () => {
       server.shell = { ...shell, search: "/search" };
       server.pages["/search"] = found;
       server.pages["/tickets/T1"] = page("/tickets/T1", { title: "Ticket 1" });
@@ -941,7 +937,7 @@ describe("<halyard-app> shell", () => {
       expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Searching");
       await pause();
       expect(server.fetched).toContain("/search?q=fix");
-      expect(rows()).toEqual(["Fix login TKT-1 Items", "<img src=x onerror=alert(1)> Items"]);
+      expect(rows()).toEqual(["Fix login TKT-1", "<img src=x onerror=alert(1)>"]);
       expect(app.querySelector(".hy-palette-list img")).toBeNull();
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       await settle(app);
@@ -958,13 +954,15 @@ describe("<halyard-app> shell", () => {
       type(input, "   ");
       await pause();
       expect(server.fetched.filter((p) => p.startsWith("/search"))).toEqual([]);
-      expect(rows().filter((r) => r.endsWith(" Items"))).toEqual([]);
+      expect(rows()).toEqual([]);
+      // An empty query shows the hint, not "Nothing found".
+      expect(app.querySelector(".hy-palette-list")!.textContent).not.toContain("Nothing found");
       type(input, "o");
       type(input, "ot");
       await pause();
       expect(server.fetched.filter((p) => p.startsWith("/search"))).toEqual(["/search?q=ot"]);
-      // The shell entry matches first; found items follow.
-      expect(rows()[0]).toBe("Other Go to");
+      // Shell entries are not listed, only found items (spec 10.5).
+      expect(rows()).toEqual(["Fix login TKT-1", "<img src=x onerror=alert(1)>"]);
     });
 
     it("cancels a search the user typed past and ignores its late answer", async () => {
@@ -993,26 +991,23 @@ describe("<halyard-app> shell", () => {
       await pause();
       release();
       await pause();
-      expect(rows()).toEqual(["Fix login TKT-1 Items", "<img src=x onerror=alert(1)> Items"]);
+      expect(rows()).toEqual(["Fix login TKT-1", "<img src=x onerror=alert(1)>"]);
     });
 
     it("ignores a search path that breaks the path rules", async () => {
       server.shell = { ...shell, search: "//evil.example/s" };
       await mount((a) => (a.routing = "memory"));
-      const input = await openPalette();
-      type(input, "fix");
-      await pause();
+      expect(await openPalette()).toBeNull();
       expect(server.urls.some((u) => u.includes("evil"))).toBe(false);
-      expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Nothing found");
     });
 
-    it("shows a failed search without blocking the entries", async () => {
+    it("shows a failed search", async () => {
       server.shell = { ...shell, search: "/missing" };
       await mount((a) => (a.routing = "memory"));
       const input = await openPalette();
       type(input, "oth");
       await pause();
-      expect(rows()).toEqual(["Other Go to"]);
+      expect(rows()).toEqual([]);
       expect(app.querySelector(".hy-palette-list")!.textContent).toContain("Search failed.");
     });
   });
