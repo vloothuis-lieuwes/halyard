@@ -136,6 +136,12 @@ type pageView struct {
 	// claimed holds the forms the page's lens draws, set when it claims
 	// every form with an input (spec 6.5).
 	claimed map[string]bool
+	// opened is when the page view started. held is the page drawn in its
+	// place until it answers, and crumbs the screen titles shown with it
+	// (loading.go).
+	opened time.Time
+	held   *pageView
+	crumbs []string
 }
 
 type drawKey struct {
@@ -223,17 +229,21 @@ type model struct {
 	// textSel is the open text selection for a quote, or nil
 	// (selection.go).
 	textSel *textSel
+	// started is when the app asked for the shell.
+	started time.Time
 }
 
 func (m *model) Init() tea.Cmd {
+	m.started = time.Now()
 	shell := func() tea.Msg {
 		s, err := m.c.Shell(m.ctx)
 		return shellMsg{s, err}
 	}
+	tick := tea.Tick(loadDelay, func(time.Time) tea.Msg { return loadTickMsg{} })
 	if m.reviewDir != "" {
-		return tea.Batch(shell, tea.RequestBackgroundColor)
+		return tea.Batch(shell, tick, tea.RequestBackgroundColor)
 	}
-	return shell
+	return tea.Batch(shell, tick)
 }
 
 func (m *model) top() *pageView {
@@ -250,7 +260,9 @@ func (m *model) open(path string, replace bool) {
 		m.setError(T("The server sent a path the app cannot open."))
 		return
 	}
+	prev, crumbs := m.top(), m.crumbs()
 	pv := m.newPageView(path, "")
+	m.hold(pv, prev, crumbs)
 	if replace && len(m.stack) > 0 {
 		m.top().close()
 		m.stack[len(m.stack)-1] = pv
@@ -280,7 +292,13 @@ func (pv *pageView) close() {
 // newPageView starts a page view and its stream.
 func (m *model) newPageView(path, region string) *pageView {
 	ctx, cancel := context.WithCancel(m.ctx)
-	pv := &pageView{cancel: cancel, region: region, rs: m.r}
+	pv := &pageView{cancel: cancel, region: region, rs: m.r, opened: time.Now()}
+	// Draw again once the page is slow, to show that it loads.
+	time.AfterFunc(loadDelay, func() {
+		if ctx.Err() == nil {
+			m.send(loadTickMsg{})
+		}
+	})
 	pv.sess = session.New(m.queue(), path, session.Options{
 		Types: m.r.PropTypes,
 		// The session calls this from any goroutine, including Update's own
@@ -307,11 +325,24 @@ func (m *model) newPageView(path, region string) *pageView {
 
 // openNav opens a navigation entry as a new history.
 func (m *model) openNav(path string) {
+	prev, crumbs := m.top(), m.crumbs()
 	for _, pv := range m.stack {
 		pv.close()
 	}
 	m.stack = nil
 	m.open(path, false)
+	if top := m.top(); top != nil {
+		m.hold(top, prev, crumbs)
+	}
+}
+
+// hold keeps the screen drawn for prev, with its titles crumbs, on view
+// while pv loads.
+func (m *model) hold(pv, prev *pageView, crumbs []string) {
+	hold(pv, prev)
+	if pv.held != nil {
+		pv.crumbs = crumbs
+	}
 }
 
 func (m *model) back() {
@@ -349,6 +380,11 @@ func (m *model) refresh(pv *pageView) {
 		prev = pv.rows[pv.sel].id()
 	}
 	pv.snap = pv.sess.Snapshot()
+	defer func() {
+		if pv.answered() {
+			pv.held, pv.crumbs = nil, nil
+		}
+	}()
 	pv.page, pv.res, pv.rows, pv.stops = nil, nil, nil, nil
 	if pv.snap.Page == nil {
 		return
@@ -527,6 +563,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.autoEdit(msg.pv)
 			}
 		}
+		return m, nil
+	case loadTickMsg:
 		return m, nil
 	case submittedMsg:
 		return m, m.submitted(msg)
@@ -1362,7 +1400,12 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 		if pv.snap.Err != nil {
 			return Styles.Problem.Render(errText(pv.snap.Err))
 		}
-		return Styles.Dim.Render(T("Loading…"))
+		// Nothing was on view before this page: a placeholder, only once
+		// it is slow.
+		if pv.slow() {
+			return Styles.Dim.Render(T("Loading…"))
+		}
+		return ""
 	}
 	problems := m.renderProblems(pv, width)
 	listH := height

@@ -316,11 +316,25 @@ func (m *model) footer() string {
 	return fit(m.width, left, m.keyHints(), helpHint())
 }
 
-// footerState is the stream state of the focused page.
+// footerState is the stream state of the focused page, then a loading
+// sign while a page is slow (loading.go).
 func (m *model) footerState() string {
-	pv := m.focusedPV()
+	state := m.streamState()
+	if m.loading() {
+		if state != "" {
+			state += Styles.Dim.Render(" · ")
+		}
+		state += Styles.Dim.Render(T("Loading…"))
+	}
+	return state
+}
+
+// streamState is the stream state of the focused page, or of the page
+// drawn in its place while it loads.
+func (m *model) streamState() string {
+	pv := drawn(m.focusedPV())
 	if pv == nil {
-		pv = m.top()
+		pv = drawn(m.top())
 	}
 	if pv == nil {
 		return ""

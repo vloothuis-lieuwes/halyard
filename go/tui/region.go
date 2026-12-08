@@ -45,6 +45,7 @@ func (m *model) show(rg *region) {
 			}
 		}()
 	}
+	prev := rg.pv
 	if rg.pv != nil {
 		rg.pv.close()
 		rg.pv = nil
@@ -57,6 +58,9 @@ func (m *model) show(rg *region) {
 	}
 	if path != "" {
 		rg.pv = m.newPageView(path, rg.entry.ID)
+		// The region keeps its last page on view until the new one
+		// answers (spec 10.2.4).
+		hold(rg.pv, prev)
 	}
 	m.fixFocus()
 }
@@ -282,6 +286,7 @@ func (m *model) setScreens(sc []halyard.Screen) {
 		i++
 	}
 	revealed := i == len(sc) && i < len(m.stack)
+	prev, crumbs := m.top(), m.crumbs()
 	for _, p := range m.stack[i:] {
 		p.close()
 	}
@@ -292,6 +297,9 @@ func (m *model) setScreens(sc []halyard.Screen) {
 			pv.intent = s.Intent
 			m.stack = append(m.stack, pv)
 		}
+	}
+	if top := m.top(); top != nil && top != prev {
+		m.hold(top, prev, crumbs)
 	}
 	m.focus = ""
 	m.status = ""
@@ -522,7 +530,7 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 
 // lensView draws pv with its lens.
 func (m *model) lensView(pv *pageView, width, height int) string {
-	focused := m.focusedPV() == pv
+	focused := drawn(m.focusedPV()) == pv
 	st := LensState{Focused: focused, Marked: pv.marked, Current: m.currentPath()}
 	var out string
 	if !m.guard(pv, func() { out = pv.lens.View(width, height, st) }) {
