@@ -2,59 +2,84 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/rivo/uniseg"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/session"
 )
 
-// Text selection for a quote gesture (spec 6.4). v on a block with a quote
-// action shows the block's text with a cursor. The arrows move it; v drops
-// an anchor, after which the arrows extend the selection, and the shift
-// arrows extend it at once. o moves to the other end, w and b move by
-// word, home and end to the ends of the line. enter runs the quote action
-// with the passage; esc cancels.
+// Passage selection for a quote gesture (spec 6.4, proposal
+// tui-quote-selection). v on a block with a quote action, or the action
+// in the a menu, opens a view of the block's displayed text (its
+// passage, [WithPassage]) in place of the page body. Keys move a cursor
+// by grapheme cluster as in vim; v and V start a selection; enter sends
+// the quote action with the passage; esc drops the selection, then
+// closes the view.
 
-// textSel is a text selection in one block of a list page.
+// textSel is the open selection view on one block.
 type textSel struct {
-	pv   *pageView
-	id   string // the block
-	text []rune // its displayed text
-	cur  int    // the cursor, a code point offset
-	// anchor is the other end of the selection, or -1 before there is one.
-	anchor int
-	// lines is the text laid out at width, as last drawn; col the column
-	// up and down keep.
-	lines []span
+	pv    *pageView
+	id    string // the block
+	label string // its name, cleaned
+	key   string // the passage as built, to see it change
+	// twin is set when the view opened from the action menu: enter
+	// without a selection then sends the action without values.
+	twin bool
+
+	cells     []gcell
+	leads     []string // per passage line: drawn before its first part
+	hangs     []string // per passage line: drawn before its wrapped parts
+	lineStart []int    // first cell of each passage line, and len(cells)
+	disp      []rune   // the displayed text: no Extra, "\n" between lines
+	bound     []bool   // cluster boundaries of disp
+
+	cur    int // the cursor, a cell
+	anchor int // the other end, or -1 before there is a selection
+	lines  bool
+	gWait  bool // g pressed; gg goes to the start
+
+	rows  []srow
 	width int
-	col   int
+	col   int // the column j and k keep, or -1
 }
 
-// span is one drawn line of the text: code points [start, end).
-type span struct{ start, end int }
+// gcell is one grapheme cluster of the passage.
+type gcell struct {
+	s     string
+	w     int // terminal cells
+	src   int // offset in the block's text, or -1
+	extra bool
+	line  int // passage line
+	off   int // offset in disp, or -1 for Extra
+	mark  bool
+	space bool
+}
 
-// selText returns the displayed text of block b that a selection may take,
-// or false: the text of a halyard.entry@1, which the app draws as it is.
-func selText(b *halyard.Block) ([]rune, bool) {
-	if b.Type != baseline.TypeEntryV1 {
-		return nil, false
+// srow is one drawn row: cells [start, end) of passage line line.
+type srow struct {
+	line, start, end int
+	first            bool
+}
+
+// isQuoteSpace reports whether r is white space as JavaScript's \s
+// matches it, so that every client trims a quote alike.
+func isQuoteSpace(r rune) bool {
+	switch r {
+	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+		return true
 	}
-	s, _ := b.Props["text"].(string)
-	if s == "" {
-		return nil, false
-	}
-	if len(s) > maxText {
-		s = strings.TrimSuffix(clip(s, maxText), "…")
-	}
-	return []rune(s), true
+	return r >= 0x2000 && r <= 0x200a
 }
 
 // quoteActions returns the quote gesture actions of block id.
 func (pv *pageView) quoteActions(id string) []*halyard.Action {
+	if pv.res == nil {
+		return nil
+	}
 	var out []*halyard.Action
 	for _, a := range pv.res.BlockActions(id) {
 		if halyard.IsQuote(a) && a.Kind == halyard.KindSubmit {
@@ -64,261 +89,570 @@ func (pv *pageView) quoteActions(id string) []*halyard.Action {
 	return out
 }
 
-// startSelect starts a selection on the selected block.
-func (m *model) startSelect(pv *pageView) {
-	r, ok := pv.selected()
-	if !ok || r.block == nil || pv.lens != nil {
-		return
+// selectedBlock returns the block selected on pv: the cursor row of a
+// list, or the lens's selection when it is a block.
+func (m *model) selectedBlock(pv *pageView) *halyard.Block {
+	if pv.lens != nil {
+		var id string
+		if !m.guard(pv, func() { id = pv.lens.Selected() }) {
+			return nil
+		}
+		return pv.blockByID[id]
 	}
-	if len(pv.quoteActions(r.block.ID)) == 0 {
-		m.setInfo(T("Nothing here takes a passage."))
-		return
+	if r, ok := pv.selected(); ok {
+		return r.block
 	}
-	text, ok := selText(r.block)
-	if !ok {
-		m.setInfo(T("This text cannot be selected here. a offers the action without a passage."))
-		return
-	}
-	m.textSel = &textSel{pv: pv, id: r.block.ID, text: text, anchor: -1}
-	pv.drawn = map[drawKey][]string{}
-	m.setInfo("")
+	return nil
 }
 
-// bounds returns the selection's first and last code point, inclusive.
+// buildSel lays out the passage of block b, or returns nil when it has
+// no text to select.
+func (m *model) buildSel(pv *pageView, b *halyard.Block) *textSel {
+	plines, ok := m.r.passage(b)
+	if !ok {
+		return nil
+	}
+	s := newTextSel(b, plines)
+	if s != nil {
+		s.pv = pv
+	}
+	return s
+}
+
+// newTextSel lays out passage plines of block b, or returns nil when
+// nothing in it can be selected.
+func newTextSel(b *halyard.Block, plines []PassageLine) *textSel {
+	text, _ := b.Props["text"].(string)
+	textLen := len([]rune(text))
+	covered := markCover(halyard.Marks(b), textLen)
+	s := &textSel{id: b.ID, label: Line(clip(b.Name(), 200)), anchor: -1, col: -1}
+	var key strings.Builder
+	for _, pl := range plines {
+		start := len(s.cells)
+		line := len(s.leads)
+		for _, run := range pl.Runs {
+			t := Line(run.Text)
+			src := run.Src
+			if t != run.Text || src < 0 || src+len([]rune(t)) > textLen {
+				src = -1
+			}
+			key.WriteString(t)
+			key.WriteByte(0)
+			s.addRun(t, src, run.Extra, line, covered)
+		}
+		if len(s.cells) == start {
+			continue
+		}
+		key.WriteString(pl.Lead + "\x00" + pl.Hang + "\n")
+		s.leads = append(s.leads, Line(pl.Lead))
+		s.hangs = append(s.hangs, Line(pl.Hang))
+		s.lineStart = append(s.lineStart, start)
+	}
+	s.lineStart = append(s.lineStart, len(s.cells))
+	s.key = key.String()
+	// The displayed text and its cluster boundaries.
+	s.bound = []bool{true}
+	for i := range s.cells {
+		c := &s.cells[i]
+		if c.extra {
+			c.off = -1
+			continue
+		}
+		if len(s.disp) > 0 && i > 0 && s.cells[i-1].line != c.line {
+			s.disp = append(s.disp, '\n')
+			s.bound = append(s.bound, true)
+		}
+		c.off = len(s.disp)
+		for range []rune(c.s) {
+			s.disp = append(s.disp, 0)
+			s.bound = append(s.bound, false)
+		}
+		copy(s.disp[c.off:], []rune(c.s))
+		s.bound[len(s.disp)] = true
+	}
+	first := s.step(-1, 1)
+	if first < 0 {
+		return nil
+	}
+	s.cur = first
+	return s
+}
+
+// markCover returns for each code point of a text of n code points
+// whether a mark covers it: one sweep over the mark ends.
+func markCover(marks []halyard.Mark, n int) []bool {
+	if len(marks) == 0 {
+		return nil
+	}
+	depth := make([]int, n+1)
+	for _, mk := range marks {
+		if from, to := max(mk.Start, 0), min(mk.End, n); from < to {
+			depth[from]++
+			depth[to]--
+		}
+	}
+	out := make([]bool, n)
+	for i, d := 0, 0; i < n; i++ {
+		d += depth[i]
+		out[i] = d > 0
+	}
+	return out
+}
+
+// addRun splits t into grapheme clusters. A cluster that takes no cells
+// joins the one before it, so the cursor never rests where nothing shows.
+func (s *textSel) addRun(t string, src int, extra bool, line int, covered []bool) {
+	state := -1
+	at := src
+	for t != "" {
+		var c string
+		var w int
+		c, t, w, state = uniseg.FirstGraphemeClusterInString(t, state)
+		n := len([]rune(c))
+		if c == "\t" {
+			c, w = " ", 1
+		}
+		if w == 0 && len(s.cells) > 0 {
+			last := &s.cells[len(s.cells)-1]
+			if last.line == line && last.extra == extra {
+				last.s += c
+				if src >= 0 {
+					at += n
+				}
+				continue
+			}
+		}
+		cell := gcell{s: c, w: w, src: -1, extra: extra, line: line}
+		if src >= 0 {
+			cell.src = at
+			if covered != nil && at < len(covered) {
+				cell.mark = covered[at]
+			}
+			at += n
+		}
+		r := []rune(c)
+		cell.space = len(r) == 1 && isQuoteSpace(r[0])
+		s.cells = append(s.cells, cell)
+	}
+}
+
+// step returns the next cell the cursor can rest on from i in direction
+// d (Extra is skipped), or -1.
+func (s *textSel) step(i, d int) int {
+	for i += d; i >= 0 && i < len(s.cells); i += d {
+		if !s.cells[i].extra {
+			return i
+		}
+	}
+	return -1
+}
+
+// move returns the cell d steps from the cursor, staying at the ends.
+func (s *textSel) move(d int) int {
+	if n := s.step(s.cur, d); n >= 0 {
+		return n
+	}
+	return s.cur
+}
+
+// wordAt reports whether cell i is part of a word.
+func (s *textSel) wordAt(i int) bool { return i >= 0 && !s.cells[i].space }
+
+// wordStart reports whether movable cell i starts a word.
+func (s *textSel) wordStart(i int) bool {
+	p := s.step(i, -1)
+	return s.wordAt(i) && (p < 0 || !s.wordAt(p) || s.cells[p].line != s.cells[i].line)
+}
+
+// wordEnd reports whether movable cell i ends a word.
+func (s *textSel) wordEnd(i int) bool {
+	n := s.step(i, 1)
+	return s.wordAt(i) && (n < 0 || !s.wordAt(n) || s.cells[n].line != s.cells[i].line)
+}
+
+// find returns the first movable cell from the cursor in direction d for
+// which ok holds, or the last one in that direction.
+func (s *textSel) find(d int, ok func(int) bool) int {
+	last := s.cur
+	for i := s.step(s.cur, d); i >= 0; i = s.step(i, d) {
+		if ok(i) {
+			return i
+		}
+		last = i
+	}
+	return last
+}
+
+// lineEdge returns the first (d < 0) or last movable cell of passage
+// line l, or -1.
+func (s *textSel) lineEdge(l, d int) int {
+	if d < 0 {
+		return s.step(s.lineStart[l]-1, 1)
+	}
+	return s.step(s.lineStart[l+1], -1)
+}
+
+// bounds returns the first and last selected cell, whole lines in line
+// mode.
 func (s *textSel) bounds() (lo, hi int, ok bool) {
-	if s.anchor < 0 || len(s.text) == 0 {
+	if s.anchor < 0 {
 		return 0, 0, false
 	}
-	return min(s.anchor, s.cur), max(s.anchor, s.cur), true
+	lo, hi = min(s.anchor, s.cur), max(s.anchor, s.cur)
+	if s.lines {
+		lo = s.lineEdge(s.cells[lo].line, -1)
+		hi = s.lineEdge(s.cells[hi].line, 1)
+	}
+	return lo, hi, true
 }
 
-// values returns the submit values of the selection (spec 6.4): the
-// passage without white space at either end, and up to 32 code points of
-// the text before and after it.
+// values returns the submit values of the selection (spec 6.4) and the
+// quote's length in code points. They are nil without a selection or
+// when the length is out of bounds.
 func (s *textSel) values() (map[string]any, int) {
 	lo, hi, ok := s.bounds()
 	if !ok {
 		return nil, 0
 	}
-	for lo <= hi && unicode.IsSpace(s.text[lo]) {
-		lo++
+	// The selected displayed text: from the first movable cell to the
+	// end of the last.
+	start := s.cells[lo].off
+	end := s.cells[hi].off + len([]rune(s.cells[hi].s))
+	for start < end && isQuoteSpace(s.disp[start]) {
+		start++
 	}
-	for hi >= lo && unicode.IsSpace(s.text[hi]) {
-		hi--
+	for end > start && isQuoteSpace(s.disp[end-1]) {
+		end--
 	}
-	n := hi - lo + 1
+	n := end - start
 	if n < 1 || n > halyard.MaxQuote {
-		return nil, max(n, 0)
+		return nil, n
+	}
+	pre := max(0, start-halyard.MaxContext)
+	for pre < start && !s.bound[pre] {
+		pre++
+	}
+	post := min(len(s.disp), end+halyard.MaxContext)
+	for post > end && !s.bound[post] {
+		post--
 	}
 	return map[string]any{
-		"quote":  string(s.text[lo : hi+1]),
-		"prefix": string(s.text[max(0, lo-halyard.MaxContext):lo]),
-		"suffix": string(s.text[hi+1 : min(len(s.text), hi+1+halyard.MaxContext)]),
+		"quote":  string(s.disp[start:end]),
+		"prefix": string(s.disp[pre:start]),
+		"suffix": string(s.disp[end:post]),
 	}, n
 }
 
-// selectKey handles a key while a selection is open.
+// startSelect opens the view on the selected block of pv, from v.
+func (m *model) startSelect(pv *pageView) {
+	b := m.selectedBlock(pv)
+	if b == nil {
+		return
+	}
+	if len(pv.quoteActions(b.ID)) == 0 {
+		m.setInfo(T("Nothing here takes a passage."))
+		return
+	}
+	if !m.openSelect(pv, b, false) {
+		m.setInfo(T("This text cannot be selected here. a offers the action without a passage."))
+	}
+}
+
+// openSelect opens the view on block b, and reports whether b has a
+// passage.
+func (m *model) openSelect(pv *pageView, b *halyard.Block, twin bool) bool {
+	s := m.buildSel(pv, b)
+	if s == nil {
+		return false
+	}
+	s.twin = twin
+	m.textSel = s
+	m.setInfo(fmt.Sprintf(T("Choose a passage in %s."), s.label))
+	return true
+}
+
+// selectKey handles a key while the view is open.
 func (m *model) selectKey(k tea.KeyPressMsg) tea.Cmd {
 	s := m.textSel
 	key := k.String()
-	extend := strings.HasPrefix(key, "shift+")
-	if extend && s.anchor < 0 {
+	if m.help {
+		m.help = false
+		return nil
+	}
+	if s.gWait {
+		s.gWait = false
+		if key == "g" {
+			s.cur = s.step(-1, 1)
+			s.col = -1
+		}
+		return nil
+	}
+	if strings.HasPrefix(key, "shift+") && s.anchor < 0 {
 		s.anchor = s.cur
 	}
+	keepCol := false
 	switch strings.TrimPrefix(key, "shift+") {
 	case "esc":
+		if s.anchor >= 0 {
+			s.anchor, s.lines = -1, false
+			m.setInfo(T("Selection cleared."))
+			return nil
+		}
 		m.endSelect()
+		m.setInfo(T("Cancelled."))
 		return nil
 	case "enter":
 		return m.runQuote()
-	case "v":
-		if s.anchor < 0 {
+	case "?":
+		m.help = true
+		return nil
+	case "v", "V":
+		lines := key == "V"
+		switch {
+		case s.anchor >= 0 && s.lines == lines:
+			s.anchor, s.lines = -1, false
+			m.setInfo(T("Selection cleared."))
+			return nil
+		case s.anchor < 0:
 			s.anchor = s.cur
-		} else {
-			s.anchor = -1
 		}
+		s.lines = lines
+		if lines {
+			m.setInfo(T("Selecting whole lines."))
+		} else {
+			m.setInfo(T("Selection starts here."))
+		}
+		return nil
 	case "o":
 		if s.anchor >= 0 {
 			s.anchor, s.cur = s.cur, s.anchor
 		}
 	case "left", "h":
-		s.cur = max(0, s.cur-1)
+		s.cur = s.move(-1)
 	case "right", "l":
-		s.cur = min(len(s.text)-1, s.cur+1)
+		s.cur = s.move(1)
 	case "w":
-		s.cur = s.word(1)
+		s.cur = s.find(1, s.wordStart)
 	case "b":
-		s.cur = s.word(-1)
+		s.cur = s.find(-1, s.wordStart)
+	case "e":
+		s.cur = s.find(1, s.wordEnd)
 	case "up", "k":
 		s.vertical(-1)
-		return nil
+		keepCol = true
 	case "down", "j":
 		s.vertical(1)
-		return nil
+		keepCol = true
 	case "home", "0":
-		if l, ok := s.line(); ok {
-			s.cur = s.lines[l].start
+		if r, ok := s.row(); ok {
+			if c := s.step(s.rows[r].start-1, 1); c >= 0 && c < s.rows[r].end {
+				s.cur = c
+			}
 		}
 	case "end", "$":
-		if l, ok := s.line(); ok {
-			s.cur = max(s.lines[l].start, s.lines[l].end-1)
+		if r, ok := s.row(); ok {
+			if c := s.step(s.rows[r].end, -1); c >= s.rows[r].start {
+				s.cur = c
+			}
 		}
+	case "}":
+		if l := s.cells[s.cur].line + 1; l < len(s.leads) {
+			s.cur = s.lineEdge(l, -1)
+		} else {
+			s.cur = s.lineEdge(len(s.leads)-1, 1)
+		}
+	case "{":
+		l := s.cells[s.cur].line
+		if first := s.lineEdge(l, -1); first != s.cur || l == 0 {
+			s.cur = first
+		} else {
+			s.cur = s.lineEdge(l-1, -1)
+		}
+	case "g":
+		s.gWait = true
+	case "G":
+		s.cur = s.step(len(s.cells), -1)
 	default:
 		return nil
 	}
-	s.col = -1
+	if !keepCol {
+		s.col = -1
+	}
 	return nil
 }
 
-// word returns the start of the next word (d > 0) or of this or the
-// previous word (d < 0).
-func (s *textSel) word(d int) int {
-	i := s.cur
-	space := func(i int) bool { return unicode.IsSpace(s.text[i]) }
-	if d > 0 {
-		for i < len(s.text)-1 && !space(i) {
-			i++
+// layout wraps the passage at width: between words where a row is full,
+// a word longer than a row cut at a cluster. Leads and hangs take their
+// own width.
+func (s *textSel) layout(width int) {
+	if s.rows != nil && s.width == width {
+		return
+	}
+	s.rows, s.width = nil, width
+	for l := range s.leads {
+		start, end := s.lineStart[l], s.lineStart[l+1]
+		first := true
+		for start < end {
+			pre := s.hangs[l]
+			if first {
+				pre = s.leads[l]
+			}
+			room := max(1, width-lipgloss.Width(pre))
+			w, j, lastSpace := 0, start, -1
+			for j < end {
+				if w+s.cells[j].w > room {
+					break
+				}
+				if s.cells[j].space {
+					lastSpace = j
+				}
+				w += s.cells[j].w
+				j++
+			}
+			if j < end && lastSpace >= start && lastSpace+1 > start {
+				j = lastSpace + 1
+			}
+			if j == start {
+				j++
+			}
+			s.rows = append(s.rows, srow{line: l, start: start, end: j, first: first})
+			start, first = j, false
 		}
-		for i < len(s.text)-1 && space(i) {
-			i++
-		}
-		return i
 	}
-	if i > 0 {
-		i--
-	}
-	for i > 0 && space(i) {
-		i--
-	}
-	for i > 0 && !space(i-1) {
-		i--
-	}
-	return i
 }
 
-// line returns the drawn line that holds the cursor.
-func (s *textSel) line() (int, bool) {
-	for i, l := range s.lines {
-		if s.cur >= l.start && (s.cur < l.end || i == len(s.lines)-1 || s.cur == l.end && s.lines[i+1].start > l.end) {
+// row returns the drawn row that holds the cursor.
+func (s *textSel) row() (int, bool) {
+	for i, r := range s.rows {
+		if s.cur >= r.start && s.cur < r.end {
 			return i, true
 		}
 	}
 	return 0, false
 }
 
-// vertical moves the cursor d drawn lines, keeping its column.
+// colOf returns the column of cell i in row r, after the lead.
+func (s *textSel) colOf(r srow, i int) int {
+	c := 0
+	for j := r.start; j < i; j++ {
+		c += s.cells[j].w
+	}
+	return c
+}
+
+// vertical moves the cursor d drawn rows, keeping its column.
 func (s *textSel) vertical(d int) {
-	l, ok := s.line()
+	r, ok := s.row()
 	if !ok {
 		return
 	}
 	if s.col < 0 {
-		s.col = s.cur - s.lines[l].start
+		s.col = s.colOf(s.rows[r], s.cur)
 	}
-	n := l + d
-	if n < 0 || n >= len(s.lines) {
-		return
+	for n := r + d; n >= 0 && n < len(s.rows); n += d {
+		t := s.rows[n]
+		best, c := -1, 0
+		for j := t.start; j < t.end; j++ {
+			if !s.cells[j].extra && (best < 0 || c <= s.col) {
+				best = j
+			}
+			c += s.cells[j].w
+		}
+		if best >= 0 {
+			s.cur = best
+			return
+		}
 	}
-	t := s.lines[n]
-	s.cur = min(t.start+s.col, max(t.start, t.end-1))
 }
 
-// layout splits the text into drawn lines of at most width cells: at
-// each \n, and between words where a line is full. A word longer than a
-// line is cut.
-func layout(text []rune, width int) []span {
-	width = max(1, width)
-	var out []span
-	start := 0
-	for start <= len(text) {
-		end := start
-		for end < len(text) && text[end] != '\n' {
-			end++
-		}
-		// One paragraph: [start, end).
-		i := start
-		for {
-			w, j, lastSpace := 0, i, -1
-			for j < end {
-				cw := max(1, lipgloss.Width(string(text[j])))
-				if w+cw > width {
-					break
-				}
-				if text[j] == ' ' {
-					lastSpace = j
-				}
-				w += cw
-				j++
-			}
-			if j < end && lastSpace > i {
-				j = lastSpace + 1
-			}
-			if j == i && j < end {
-				j++
-			}
-			out = append(out, span{i, j})
-			if j >= end {
-				break
-			}
-			i = j
-		}
-		start = end + 1
-	}
-	return out
-}
-
-// selectLines draws the selection's block in width by height cells, around
-// the cursor.
-func (m *model) selectLines(width, height int) []string {
+// selectView draws the view in width by height cells, and returns where
+// the cursor is: its row and column in the view.
+func (m *model) selectView(width, height int) (string, int, int) {
 	s := m.textSel
-	if s.width != width || s.lines == nil {
-		s.lines, s.width = layout(s.text, width), width
-	}
+	s.layout(max(1, width))
 	lo, hi, has := s.bounds()
-	hl := lipgloss.NewStyle().Reverse(true)
-	cursor := lipgloss.NewStyle().Underline(true).Bold(true)
-	var out []string
-	for _, l := range s.lines {
-		var b strings.Builder
-		for i := l.start; i < l.end; i++ {
-			c := string(s.text[i])
-			switch {
-			case i == s.cur:
-				b.WriteString(cursor.Inherit(hl).Render(c))
-			case has && i >= lo && i <= hi:
-				b.WriteString(hl.Render(c))
-			default:
-				b.WriteString(c)
-			}
+	sel := lipgloss.NewStyle().Reverse(true)
+	cur := lipgloss.NewStyle().Reverse(true).Bold(true)
+	bodyH := max(1, height-2)
+	at, _ := s.row()
+	top := 0
+	if len(s.rows) > bodyH {
+		top = min(max(0, at-bodyH/2), len(s.rows)-bodyH)
+	}
+	out := []string{Styles.Title.Render(ansiCut(s.label, width)), ""}
+	curRow, curCol := 0, 0
+	for i := top; i < len(s.rows) && i < top+bodyH; i++ {
+		r := s.rows[i]
+		pre := s.hangs[r.line]
+		if r.first {
+			pre = s.leads[r.line]
 		}
-		if s.cur == l.end && l.end < len(s.text) && s.text[l.end] == '\n' {
-			// The cursor on a line break.
-			b.WriteString(cursor.Render(" "))
+		var b strings.Builder
+		b.WriteString(Styles.Dim.Render(pre))
+		// Cells of one look are drawn in one piece: kind 0 plain, 1 the
+		// cursor, 2 selected, 3 Extra; +4 under a mark.
+		kind := func(j int) int {
+			c := s.cells[j]
+			k := 0
+			switch {
+			case j == s.cur:
+				k = 1
+			case has && j >= lo && j <= hi && !c.extra:
+				k = 2
+			case c.extra:
+				k = 3
+			}
+			if c.mark {
+				k += 4
+			}
+			return k
+		}
+		styles := [8]lipgloss.Style{lipgloss.NewStyle(), cur, sel, Styles.Dim}
+		for k := range 4 {
+			styles[k+4] = styles[k].Underline(true)
+		}
+		var piece strings.Builder
+		for j := r.start; j < r.end; {
+			k := kind(j)
+			if j == s.cur {
+				curRow, curCol = len(out), lipgloss.Width(pre)+s.colOf(r, j)
+			}
+			piece.Reset()
+			for ; j < r.end && kind(j) == k; j++ {
+				piece.WriteString(s.cells[j].s)
+			}
+			if k == 0 {
+				b.WriteString(piece.String())
+			} else {
+				b.WriteString(styles[k].Render(piece.String()))
+			}
 		}
 		out = append(out, b.String())
 	}
-	if len(out) > height {
-		at, _ := s.line()
-		top := min(max(0, at-height/2), len(out)-height)
-		out = out[top : top+height]
-	}
-	return out
+	return strings.Join(out, "\n"), curRow, curCol
+}
+
+// ansiCut cuts plain s to width cells.
+func ansiCut(s string, width int) string {
+	return lipgloss.NewStyle().MaxWidth(max(1, width)).Render(s)
 }
 
 // runQuote runs the block's quote action with the selected passage. With
-// several quote actions a menu picks one.
+// several quote actions a menu picks one. In a view opened from the
+// action menu, enter without a selection sends no values (spec 6.4).
 func (m *model) runQuote() tea.Cmd {
 	s := m.textSel
 	values, n := s.values()
-	if values == nil {
-		if s.anchor < 0 {
-			m.setError(T("Select a passage first: v, then the arrows."))
-		} else {
-			m.setError(fmt.Sprintf(T("Select 1 to %d characters."), halyard.MaxQuote))
-		}
+	switch {
+	case s.anchor < 0 && s.twin:
+		values = nil
+	case s.anchor < 0:
+		m.setError(T("Select a passage first: v, then move."))
 		return nil
-	}
-	if p := halyard.QuoteProblem(values); p != "" || n == 0 {
+	case values == nil:
+		m.setError(fmt.Sprintf(T("Select 1 to %d characters."), halyard.MaxQuote))
+		return nil
+	case halyard.QuoteProblem(values) != "" || n == 0:
 		m.setError(T("This passage cannot be sent."))
 		return nil
 	}
@@ -342,53 +676,68 @@ func (m *model) runQuote() tea.Cmd {
 	return func() tea.Msg { return openMenuMsg{mn} }
 }
 
-// endSelect closes the selection.
+// endSelect closes the view.
 func (m *model) endSelect() {
-	if m.textSel != nil {
-		m.textSel.pv.drawn = map[drawKey][]string{}
-	}
 	m.textSel = nil
 }
 
-// keepSelect follows a change of pv: a selection whose block left, or
-// whose text changed, closes.
+// keepSelect follows a change of pv: the view closes when its block
+// left or its passage changed.
 func (m *model) keepSelect(pv *pageView) {
 	s := m.textSel
 	if s == nil || s.pv != pv {
 		return
 	}
 	b := pv.blockByID[s.id]
-	if b == nil {
-		m.endSelect()
-		return
+	if b != nil && len(pv.quoteActions(s.id)) > 0 {
+		if n := m.buildSel(pv, b); n != nil && n.key == s.key {
+			return
+		}
 	}
-	text, ok := selText(b)
-	if !ok || string(text) != string(s.text) {
-		m.endSelect()
-		m.setInfo(T("The text changed; the selection was cleared."))
-	}
+	m.endSelect()
+	m.setInfo(T("The text changed; the selection was cleared."))
 }
 
-// selectHint is the footer while a selection is open.
-func (m *model) selectHint() string {
+// selectHints are the key bar's hints while the view is open, most
+// needed first so a narrow bar keeps enter and esc.
+func (m *model) selectHints() []hint {
 	s := m.textSel
-	values, n := s.values()
-	var count string
-	switch {
-	case s.anchor < 0:
-		return T("arrows move · v or shift+arrows select · esc cancel")
-	case values == nil && n > halyard.MaxQuote:
-		count = Styles.Problem.Render(fmt.Sprintf("%d/%d", n, halyard.MaxQuote))
-	default:
-		count = fmt.Sprintf("%d/%d", n, halyard.MaxQuote)
-	}
-	hint := count + " · " + T("arrows extend · o other end · w/b word")
-	if values != nil {
-		label := T("quote")
-		if acts := s.pv.quoteActions(s.id); len(acts) == 1 {
-			label = Line(clip(acts[0].Label, 40))
+	if s.anchor < 0 {
+		hs := []hint{{key: "v", label: T("select")}, {key: "V", label: T("lines")}}
+		if s.twin {
+			hs = append([]hint{{key: "enter", label: m.quoteLabel()}}, hs...)
 		}
-		hint += " · enter " + label
+		return append(hs, hint{key: "esc", label: T("close")}, hint{key: "w/b", label: T("word")})
 	}
-	return hint + " · " + T("esc cancel")
+	values, n := s.values()
+	count := fmt.Sprintf("%d/%d", n, halyard.MaxQuote)
+	if values == nil && n > halyard.MaxQuote {
+		count = Styles.Problem.Render(count)
+	}
+	hs := []hint{{label: count}}
+	if values != nil {
+		hs = append(hs, hint{key: "enter", label: m.quoteLabel()})
+	}
+	return append(hs, hint{key: "esc", label: T("clear")}, hint{key: "o", label: T("other end")}, hint{key: "w/b", label: T("word")})
+}
+
+// quoteLabel is what enter does in the view: the action's label when the
+// block has one quote action.
+func (m *model) quoteLabel() string {
+	s := m.textSel
+	if acts := s.pv.quoteActions(s.id); len(acts) == 1 {
+		return barLabel(acts[0].Label)
+	}
+	return T("quote")
+}
+
+// quoteTwin reports whether a is a quote action whose block has a
+// passage, and opens the view on it.
+func (m *model) quoteTwin(pv *pageView, a *halyard.Action, subject string) bool {
+	if !halyard.IsQuote(a) || a.Kind != halyard.KindSubmit ||
+		!slices.ContainsFunc(pv.quoteActions(subject), func(q *halyard.Action) bool { return q.ID == a.ID }) {
+		return false
+	}
+	b := pv.blockByID[subject]
+	return b != nil && m.openSelect(pv, b, true)
 }

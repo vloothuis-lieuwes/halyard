@@ -251,13 +251,20 @@ var nl = map[string]string{
 	" · ctrl+e editor":                      " · ctrl+e editor",
 	"Could not make a file for the editor.": "Kon geen bestand maken voor de editor.",
 	"Could not read the editor's file; the text is unchanged.": "Kon het bestand van de editor niet lezen; de tekst is niet veranderd.",
-	"Discard":                       "Weggooien",
-	"Discard changes?":              "Wijzigingen weggooien?",
-	"Nothing here takes a passage.": "Hier kan geen passage worden gekozen.",
-	"Passage":                       "Passage",
-	"Saving…":                       "Opslaan…",
-	"Select 1 to %d characters.":    "Kies 1 tot %d tekens.",
-	"Select a passage first: v, then the arrows.":                                                    "Kies eerst een passage: v, dan de pijltjes.",
+	"Discard":                               "Weggooien",
+	"Discard changes?":                      "Wijzigingen weggooien?",
+	"Nothing here takes a passage.":         "Hier kan geen passage worden gekozen.",
+	"Passage":                               "Passage",
+	"Saving…":                               "Opslaan…",
+	"Select 1 to %d characters.":            "Kies 1 tot %d tekens.",
+	"Select a passage first: v, then move.": "Kies eerst een passage: v, dan verplaatsen.",
+	"Choose a passage in %s.":               "Kies een passage in %s.",
+	"Selection cleared.":                    "Selectie gewist.",
+	"Selecting whole lines.":                "Hele regels selecteren.",
+	"Selection starts here.":                "De selectie begint hier.",
+	"lines":                                 "regels",
+	"other end":                             "andere kant",
+	"word":                                  "woord",
 	"Set $EDITOR to edit in your own editor.":                                                        "Stel $EDITOR in om in je eigen editor te bewerken.",
 	"The editor ended with an error; the text is unchanged.":                                         "De editor stopte met een fout; de tekst is niet veranderd.",
 	"The editor returned at once. An editor that opens a window must wait, for example code --wait.": "De editor kwam meteen terug. Een editor met een eigen venster moet wachten, bijvoorbeeld code --wait.",
@@ -267,8 +274,6 @@ var nl = map[string]string{
 	"This form has no action to save it.":                                                            "Dit formulier heeft geen actie om het op te slaan.",
 	"This passage cannot be sent.":                                                                   "Deze passage kan niet worden verstuurd.",
 	"This text cannot be selected here. a offers the action without a passage.":                      "Deze tekst kan hier niet worden geselecteerd. a biedt de actie zonder passage.",
-	"arrows extend · o other end · w/b word":                                                         "pijltjes uitbreiden · o andere kant · w/b woord",
-	"arrows move · v or shift+arrows select · esc cancel":                                            "pijltjes verplaatsen · v of shift+pijltjes selecteren · esc annuleren",
 	"ctrl+e editor":           "ctrl+e editor",
 	"ctrl+s save":             "ctrl+s opslaan",
 	"ctrl+s save · esc close": "ctrl+s opslaan · esc sluiten",
@@ -297,7 +302,7 @@ var nl = map[string]string{
   a            acties van de selectie
   e            de selectie bewerken: een veld of de bewerkactie;
                een lange tekst opent in $EDITOR
-  v            tekst kiezen om te citeren (pijltjes, v, o, enter)
+  v            passage kiezen om te citeren (vim-toetsen, v, enter)
   p            paginaacties
   spatie       kiezen voor een bulkactie
   /            filteren

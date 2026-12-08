@@ -27,7 +27,7 @@ const maxDepth = 64
 var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end"}
 
 // appKeys are the keys the app handles before a lens sees them.
-var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/"}
+var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v"}
 
 type shellMsg struct {
 	shell *halyard.Shell
@@ -246,6 +246,9 @@ type model struct {
 	textSel *textSel
 	// started is when the app asked for the shell.
 	started time.Time
+	// cursor is where the terminal shows its cursor, or nil: on the
+	// cursor of the selection view, for screen readers and magnifiers.
+	cursor *tea.Cursor
 }
 
 func (m *model) Init() tea.Cmd {
@@ -667,10 +670,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		if m.textSel != nil {
-			if m.form == nil && m.focusedPV() == m.textSel.pv {
+			switch k := msg.String(); {
+			case m.form != nil || m.focusedPV() != m.textSel.pv,
+				k == "tab" || k == "shift+tab" || k == "ctrl+b":
+				// The view closes; the key does what it does elsewhere.
+				m.endSelect()
+			default:
 				return m, m.selectKey(msg)
 			}
-			m.endSelect()
 		}
 		if msg.String() == "ctrl+b" {
 			m.cycleFocus(1)
@@ -764,9 +771,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "space":
 		m.toggleMark(pv)
 	case "v":
-		if list {
-			m.startSelect(pv)
-		}
+		m.startSelect(pv)
 	case "/":
 		return m.filter(pv)
 	case "up", "k":
@@ -1179,6 +1184,9 @@ func fieldLabel(b *halyard.Block, key string) string {
 // perform runs action a on subject: it opens a path, asks for a drop
 // target or form values, or submits.
 func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd {
+	if m.quoteTwin(pv, a, subject) {
+		return nil
+	}
 	if a.Scope.Level == halyard.LevelField {
 		return m.performField(pv, a, subject, a.Scope.Field)
 	}
@@ -1421,6 +1429,7 @@ func errText(err error) string {
 func (m *model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
+	v.Cursor = m.cursor
 	if m.shell != nil {
 		v.WindowTitle = m.shell.Title
 	}
@@ -1553,10 +1562,6 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
-	if s := m.textSel; s != nil && s.pv == pv && pv.rows[i].block != nil && pv.rows[i].block.ID == s.id {
-		// The block under selection changes with each key: not cached.
-		return m.drawSelect(pv, i, width, height)
-	}
 	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
 	if out, ok := pv.drawn[key]; ok {
 		return out
@@ -1638,18 +1643,6 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	return out
 }
 
-// drawSelect draws row i, the block of the open text selection.
-func (m *model) drawSelect(pv *pageView, i, width, height int) []string {
-	ind := strings.Repeat("  ", pv.rows[i].depth)
-	w := max(10, width-len(ind)-2)
-	marker := Styles.Marker.Render("▌ ")
-	var out []string
-	for _, l := range m.selectLines(w, height) {
-		out = append(out, ind+marker+l)
-	}
-	return out
-}
-
 // headerHints draws a header's actions inline: " · label [key]", dim.
 func headerHints(acts []*halyard.Action) string {
 	var b strings.Builder
@@ -1726,7 +1719,7 @@ const helpText = `Keys
   a            actions of the selection
   e            edit the selection: a field, or its edit
                action; a long text opens in $EDITOR
-  v            select text to quote (arrows, v, o, enter)
+  v            choose a passage to quote (vim keys, v, enter)
   p            page actions
   space        select for a bulk action
   /            filter

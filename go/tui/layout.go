@@ -76,10 +76,15 @@ func (m *model) render() string {
 	default:
 		body = m.renderPage(pv, mainW, pageH)
 	}
-	if m.menu != nil {
+	m.cursor = nil
+	selRow, selCol := -1, 0
+	switch {
+	case m.menu != nil:
 		body = m.menu.view(mainW)
-	} else if m.form != nil {
+	case m.form != nil:
 		body = m.form.view(mainW, pageH)
+	case m.textSel != nil && !m.help:
+		body, selRow, selCol = m.selectView(mainW, pageH)
 	}
 	rule := Styles.Dim.Render(strings.Repeat("─", mainW))
 	main := head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
@@ -104,6 +109,16 @@ func (m *model) render() string {
 		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
 		rg := m.focusedRegion()
 		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(m.focus == focusNav || rg != nil && rg.place == Leading)+" ", main)
+	}
+	if selRow >= 0 {
+		x := 0
+		if left != "" {
+			x += leftW + 2
+		}
+		if overW > 0 {
+			x += overW + 2
+		}
+		m.cursor = tea.NewCursor(x+selCol, lipgloss.Height(head)+1+selRow)
 	}
 	return main + "\n" + m.footer()
 }

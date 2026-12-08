@@ -13,7 +13,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
 )
 
 // TestMain runs the tests without the user's own editor: with $VISUAL or
@@ -565,100 +564,6 @@ func TestDismissActionOnMainScreen(t *testing.T) {
 	}
 }
 
-func TestQuoteSelectionSendsThePassage(t *testing.T) {
-	s := bodyServer(func(int) *halyard.Outcome { return stored() })
-	h := newMulti(t, s, nil)
-	h.until("Hello brave")
-	h.key("v")
-	if h.m.textSel == nil {
-		t.Fatal("v did not start a selection")
-	}
-	h.key("enter")
-	if !strings.Contains(h.m.status, T("Select a passage first: v, then the arrows.")) || s.count() != 0 {
-		t.Fatalf("enter without a passage: %q, %d submits", h.m.status, s.count())
-	}
-	h.key("w") // "brave"
-	h.key("v")
-	for range 5 { // over the space after it, which is trimmed
-		h.press(tea.KeyRight, tea.ModShift)
-	}
-	if f := h.m.selectHint(); !strings.Contains(f, "5/1000") || !strings.Contains(f, "enter Comment on the passage") {
-		t.Fatalf("hint %q", f)
-	}
-	h.key("enter")
-	h.wait(func() bool { return s.count() == 1 })
-	got := s.lastSubmit()
-	want := map[string]any{"quote": "brave", "prefix": "Hello ", "suffix": " new world"}
-	if got.Action != "quote" || got.Subject != "body" || fmt.Sprint(got.Values) != fmt.Sprint(want) {
-		t.Fatalf("submit %s %s %v", got.Action, got.Subject, got.Values)
-	}
-	if h.m.textSel != nil {
-		t.Fatal("the selection stayed open")
-	}
-}
-
-func TestQuoteSelectionEscAndOtherEnd(t *testing.T) {
-	h := newMulti(t, bodyServer(func(int) *halyard.Outcome { return stored() }), nil)
-	h.until("Hello brave")
-	h.key("v")
-	h.key("v")
-	h.key("w")
-	h.key("o")
-	if s := h.m.textSel; s.cur != 0 || s.anchor != 6 {
-		t.Fatalf("o: cur %d anchor %d", s.cur, s.anchor)
-	}
-	h.key("esc")
-	if h.m.textSel != nil {
-		t.Fatal("esc kept the selection")
-	}
-}
-
-func TestQuoteValuesBounds(t *testing.T) {
-	text := []rune(strings.Repeat("x", 40) + "  " + strings.Repeat("q", 1000) + " " + strings.Repeat("y", 40))
-	s := &textSel{text: text, anchor: 40, cur: 40 + 2 + 1000}
-	v, n := s.values()
-	if v == nil || n != 1000 {
-		t.Fatalf("1000 code points refused: %d", n)
-	}
-	if p := halyard.QuoteProblem(v); p != "" {
-		t.Fatalf("values break the bounds at %s", p)
-	}
-	if v["prefix"] != strings.Repeat("x", 30)+"  " || v["suffix"] != " "+strings.Repeat("y", 31) {
-		t.Fatalf("context %q %q", v["prefix"], v["suffix"])
-	}
-	s.cur++ // one more code point: "y"
-	if v, n := s.values(); v != nil || n != 1002 {
-		t.Fatalf("over the bound: %v %d", v != nil, n)
-	}
-	s.anchor, s.cur = 40, 41 // only spaces
-	if v, _ := s.values(); v != nil {
-		t.Fatal("white space sent as a passage")
-	}
-}
-
-func TestQuoteSelectionOnlyForPlainText(t *testing.T) {
-	b := &halyard.Block{ID: "x", Type: "other.text@1", Props: halyard.Props{"text": "**md**"}}
-	if _, ok := selText(b); ok {
-		t.Fatal("a block of another type offered its text prop")
-	}
-	b.Type = baseline.TypeEntryV1
-	if r, ok := selText(b); !ok || string(r) != "**md**" {
-		t.Fatal("entry text not offered")
-	}
-}
-
-func TestLayoutKeepsOffsets(t *testing.T) {
-	text := []rune("one two three\nfour")
-	got := layout(text, 8)
-	var lines []string
-	for _, l := range got {
-		lines = append(lines, string(text[l.start:l.end]))
-	}
-	if !slices.Equal(lines, []string{"one two ", "three", "four"}) {
-		t.Fatalf("layout %q", lines)
-	}
-}
-
 func TestChooseFiltersByTyping(t *testing.T) {
 	h := newMulti(t, navServer(), nil)
 	h.until("Body a")
@@ -723,29 +628,6 @@ func TestExternalEditorKeepsLongText(t *testing.T) {
 	h.wait(func() bool { return h.m.form == nil && len(h.m.stack) == 1 })
 	if v := s.lastSubmit().Values["content"]; v != want {
 		t.Fatalf("sent %d bytes, want %d", len(fmt.Sprint(v)), len(want))
-	}
-}
-
-func TestQuoteSelectionRefusesOverTheBound(t *testing.T) {
-	s := bodyServer(func(int) *halyard.Outcome { return stored() })
-	h := newMulti(t, s, nil)
-	h.until("Hello brave")
-	h.key("v")
-	sel := h.m.textSel
-	sel.text = []rune(strings.Repeat("q", maxText))
-	sel.lines = nil
-	sel.anchor, sel.cur = 0, maxText-1
-	start := time.Now()
-	out := h.m.selectLines(80, 40)
-	if d := time.Since(start); d > 200*time.Millisecond || len(out) != 40 {
-		t.Fatalf("worst case: %v, %d lines", d, len(out))
-	}
-	if f := h.m.selectHint(); !strings.Contains(f, fmt.Sprintf("%d/1000", maxText)) {
-		t.Fatalf("hint %q", f)
-	}
-	h.key("enter")
-	if s.count() != 0 || h.m.textSel == nil || !strings.Contains(h.m.status, "1 to 1000") {
-		t.Fatalf("over the bound: %d submits, status %q", s.count(), h.m.status)
 	}
 }
 

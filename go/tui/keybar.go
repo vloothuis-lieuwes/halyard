@@ -311,7 +311,7 @@ func (m *model) footer() string {
 	case m.form != nil && m.focusedRegion() == nil:
 		return fit(m.width, left, []hint{{label: m.form.hint()}}, nil)
 	case m.textSel != nil:
-		return fit(m.width, left, []hint{{label: m.selectHint()}}, nil)
+		return fit(m.width, left, m.selectHints(), helpHint())
 	}
 	return fit(m.width, left, m.keyHints(), helpHint())
 }
