@@ -22,9 +22,9 @@ import (
 // maxDepth is the deepest markup level drawn with its own indent.
 const maxDepth = 64
 
-// Keys the app uses itself. An action key hint that clashes is shown but
-// runs only from the menu.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end"}
+// Keys the app uses itself. An action whose key clashes is still in its
+// menu, without the key.
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k"}
 
 // appKeys are the keys the app handles before a lens sees them.
 var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v"}
@@ -221,8 +221,10 @@ type model struct {
 
 	stack []*pageView
 	menu  *menu
-	form  *form
-	help  bool
+	// find is the open find box (":"), whose menu is menu.
+	find *finder
+	form *form
+	help bool
 	// gAt is when the user last pressed g, to open a nav entry by its key
 	// next (spec 10.4).
 	gAt time.Time
@@ -615,6 +617,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setError(T("This page stopped updating after an internal error. Press r to reload."))
 		}
 		return m, nil
+	case findTickMsg:
+		return m, m.findTick(msg)
+	case findMsg:
+		m.findDone(msg)
+		return m, nil
 	case openMenuMsg:
 		var cmd tea.Cmd
 		if m.menu != nil && m.menu.cancel != nil {
@@ -682,6 +689,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+b" {
 			m.cycleFocus(1)
 			return m, nil
+		}
+		// The find box opens over any page, not over a form: there the
+		// keys are typed text.
+		if slices.Contains(findKeys, msg.String()) && m.form == nil {
+			m.help = false
+			return m, m.openFind()
 		}
 		// With a region focused, an open form waits.
 		if m.form != nil && m.focusedRegion() == nil {
@@ -1036,7 +1049,7 @@ func (m *model) actionMenu(pv *pageView) {
 		m.setInfo(fmt.Sprintf(T("No actions on %s."), name))
 		return
 	}
-	m.menu = &menu{title: name, items: items}
+	m.menu = picker(name, items)
 }
 
 // markItems returns one item per mark of block b, by label in mark order
@@ -1066,7 +1079,7 @@ func (m *model) pageMenu(pv *pageView) {
 		m.setInfo(T("This page has no actions."))
 		return
 	}
-	m.menu = &menu{title: pv.page.Title, items: items}
+	m.menu = picker(pv.page.Title, items)
 }
 
 // fieldItems returns the field actions of block b, one per editable field.
@@ -1723,6 +1736,7 @@ const helpText = `Keys
   p            page actions
   space        select for a bulk action
   /            filter
+  : or ctrl+k  search items
   r            reload
   esc          back, or clear the selection; in a region,
                close its top page

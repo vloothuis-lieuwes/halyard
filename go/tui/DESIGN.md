@@ -248,6 +248,20 @@ on the view's cursor. A change of the passage closes the view.
 - Actions that share `props.menu` (vocabulary 15) show as one menu item
   that opens a menu of them; the toolbar and the key bar show the menu
   name once with the members' keys.
+- The `a` and `p` menus filter by label after `/`; until then `j`/`k`
+  move and an item's key runs it. While a menu filters, the actions of
+  a group show too, as `Name › Label`. The cursor starts on, and after
+  each change of the filter moves to, the first item that is not
+  `danger`; enter on a `danger` item within 500 ms of such a move is
+  ignored (core 6.1.4).
+- Find (core 10.5): `:` or `ctrl+k`, outside a form, opens a box that
+  sends the trimmed text as `q` to the shell's `search` page after a
+  200 ms pause and lists its results in the server's order, then a row
+  that opens the search page itself. The server decides what matches.
+  A newer text or closing the box cancels the request, and a numbered
+  query drops a late answer. A result opens as a drill. Both keys are
+  reserved, so no lens or server action takes them (`Mod+k` maps to
+  `ctrl+k` and is not bound). Without a `search` the keys only say so.
 - `LensEnv.OpenURL` opens an `http` or `https` address, or an absolute
   path under the server's origin, in the system browser (`open`,
   `xdg-open`), after showing the full address and asking. The address is
@@ -381,6 +395,8 @@ where the token goes. The network is untrusted.
 | A late external edit overwrites a newer value or a new page. | The save carries the page's preconditions; `stale` keeps the editor open. When the box closed meanwhile, nothing is sent and the file is kept (tested). |
 | Quote values exceed the bounds or take text from another block. | Values come from one block's displayed text; the quote is trimmed and 1 to 1000 code points, prefix and suffix at most 32, checked with `halyard.QuoteProblem` before sending (tested). |
 | Navigation (`nav@1`) moves the user somewhere unexpected. | Only paths `halyard.ValidPath` accepts; applied only while the submit's screen is current; a dismiss never leaves the app: an empty stack opens the shell's home (tested). |
+| Find sends typed text away. | Only when the shell has a valid `search`, to the same server as every request, only the trimmed text as `q`, only after a 200 ms pause; never logged by the app. Residual: the text is in a GET URL, which a proxy may log; core 10.5 asks the server not to log it. A review capture taken while the box is open writes the screen and path, with the text, to the chosen review folder. |
+| A search result spoofs a client row or leads elsewhere. | Labels and details go through `Line`, then are cut to 128 bytes; only `open` actions whose filled `to` passes `ValidPath` give results (`Resolver.SearchResults`), at most 20; an answer for an older query number is dropped (tested). |
 | Large data exhausts memory. | The core client reads at most 8 MiB per response body and per stream event; both limits have tests. This bounds the bytes read; decoded data takes a few times that. |
 | A large page makes every frame slow, or floods the screen. | Only the rows on screen are drawn, and each drawn row is kept until the page changes, so a costly row is decoded once per change, width and selection. A text is cut at 16 KiB, a row at 64 KiB and at the screen height, a card at 50 fields, problems at 5 lines, and a menu shows 15 items around the cursor. Names for links and problems are looked up in maps built once per change. A test loads a page of 60 000 blocks, 2 000 actions and 2 000 warnings, and a page with one block of 5 MB of text and 20 000 fields. It moves through each page and opens the page menu, and asserts that every frame takes under 200 ms and fits the screen; measured frames take under 3 ms. Residual: each change of a page costs time that grows with its size, about 1 s for these pages (the test asserts under 20 s, for slow runners with the race detector), and the screen does not respond during it. |
 | Deep nesting exhausts the stack. | Go's JSON decoder limits nesting. Markup deeper than 64 levels is drawn at the indent of level 64 (tested). |

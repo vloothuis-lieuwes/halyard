@@ -27,7 +27,7 @@ type KeyHint struct {
 var moveKeys = []string{"up", "down", "left", "right", "j", "k", "g", "G", "home", "end", "pgup", "pgdown", "ctrl+d", "ctrl+u"}
 
 // earlyKeys are handled before a lens sees a key.
-var earlyKeys = append([]string{"q", "?", "tab", "shift+tab", "ctrl+b", "ctrl+c"}, appKeys...)
+var earlyKeys = append([]string{"q", "?", "tab", "shift+tab", "ctrl+b", "ctrl+c", ":", "ctrl+k"}, appKeys...)
 
 // Limits on the key bar.
 const (
@@ -477,6 +477,9 @@ func (m *model) keyHints() []hint {
 	}
 	if pv.queryAction() != nil {
 		hs = append(hs, hint{key: "/", label: T("filter")})
+	}
+	if _, ok := halyard.SearchPath(m.shell, "x"); ok {
+		hs = append(hs, hint{key: ":", label: T("search")})
 	}
 	switch rg := m.focusedRegion(); {
 	case rg != nil && len(rg.paths) > 0:
