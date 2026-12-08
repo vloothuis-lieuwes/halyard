@@ -28,7 +28,7 @@ type KeyHint struct {
 var moveKeys = []string{"up", "down", "left", "right", "j", "k", "g", "G", "home", "end", "pgup", "pgdown", "ctrl+d", "ctrl+u"}
 
 // earlyKeys are handled before a lens sees a key.
-var earlyKeys = append([]string{"q", "?", "tab", "shift+tab", "ctrl+b", "ctrl+c", ":", "ctrl+k"}, appKeys...)
+var earlyKeys = append([]string{"q", "?", "tab", "shift+tab", "ctrl+b", "f6", "ctrl+c", ":", "ctrl+k"}, appKeys...)
 
 // Limits on the key bar.
 const (
@@ -290,6 +290,9 @@ func fit(width int, left string, hints []hint, pin *hint) string {
 	if room < 0 && pinS != "" {
 		left = ansi.Truncate(left, max(0, width-lipgloss.Width(pinS)-2), "…")
 	}
+	if left == "" {
+		return lipgloss.NewStyle().MaxWidth(width).Render(" " + body)
+	}
 	return lipgloss.NewStyle().MaxWidth(width).Render(left + "  " + body)
 }
 
@@ -302,13 +305,18 @@ func (m *model) footer() string {
 	if m.note != nil {
 		return lipgloss.NewStyle().MaxWidth(m.width).Render(m.note.in.View() + Styles.Dim.Render("  "+T("enter save · esc cancel")))
 	}
-	left := m.footerState() + m.footerStatus()
+	left := m.footerState()
+	if st := m.footerStatus(); st != "" {
+		if left != "" {
+			left += Styles.Dim.Render(" · ")
+		}
+		left += st
+	}
 	switch {
 	case m.help:
-		return fit(m.width, left, []hint{{label: T("any key closes")}}, nil)
+		return fit(m.width, left, []hint{{key: "j/k", label: T("scroll")}, {label: T("any other key closes")}}, nil)
 	case m.menu != nil:
-		// The menu draws its own keys.
-		return fit(m.width, left, nil, nil)
+		return fit(m.width, left, m.menu.hints(), nil)
 	case m.form != nil && m.focusedRegion() == nil:
 		return fit(m.width, left, []hint{{label: m.form.hint()}}, nil)
 	case m.textSel != nil:
@@ -330,8 +338,33 @@ func (m *model) footerState() string {
 	return state
 }
 
-// streamState is the stream state of the focused page, or of the page
-// drawn in its place while it loads.
+// staleDelay is how long a stream may fail before the app says the page
+// may not be up to date (spec 11, stream status).
+var staleDelay = 3 * time.Second
+
+// noteFailing keeps when the stream of pv started to fail with an error,
+// and draws again once that has lasted staleDelay.
+func (m *model) noteFailing(pv *pageView) {
+	if pv.snap.Stream != session.Reconnecting || pv.snap.Err == nil {
+		pv.failing = time.Time{}
+		return
+	}
+	if !pv.failing.IsZero() {
+		return
+	}
+	pv.failing = time.Now()
+	time.AfterFunc(staleDelay, func() { m.send(loadTickMsg{}) })
+}
+
+// stale reports whether pv may not be up to date: its stream has failed
+// for staleDelay, or the page drawn in its place failed to load.
+func (pv *pageView) stale() bool {
+	return !pv.failing.IsZero() && time.Since(pv.failing) >= staleDelay
+}
+
+// streamState is what the key bar says about the stream of the focused
+// page, or of the page drawn in its place while it loads. A live, static
+// or connecting page says nothing: that is the normal state (spec 11).
 func (m *model) streamState() string {
 	pv := drawn(m.focusedPV())
 	if pv == nil {
@@ -343,18 +376,15 @@ func (m *model) streamState() string {
 	var state string
 	switch {
 	case pv.snap.Gone != nil:
-		state = Styles.Problem.Render(T("● gone"))
-	case pv.snap.Stream == session.Live:
-		state = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render(T("● live"))
-	case pv.snap.Stream == session.Static:
-		state = Styles.Dim.Render(T("● static"))
-	case pv.snap.Stream == session.Reconnecting:
-		state = Styles.Warning.Render(T("● reconnecting"))
-	default:
-		state = Styles.Dim.Render(T("● connecting"))
+		state = Styles.Problem.Render(T("✗ gone"))
+	case pv.stale():
+		state = Styles.Warning.Render(T("▲ not up to date")) + Styles.Dim.Render(" · ") + Styles.Key.Render("r") + " " + Styles.Dim.Render(T("try again"))
 	}
 	if pv.snap.Pending > 0 {
-		state += Styles.Dim.Render(fmt.Sprintf(T(" · %d pending"), pv.snap.Pending))
+		if state != "" {
+			state += Styles.Dim.Render(" · ")
+		}
+		state += Styles.Dim.Render(fmt.Sprintf(T("%d pending"), pv.snap.Pending))
 	}
 	return state
 }
@@ -364,9 +394,9 @@ func (m *model) footerStatus() string {
 		return ""
 	}
 	if m.isError {
-		return " · " + Styles.Problem.Render(m.status)
+		return Styles.Problem.Render(m.status)
 	}
-	return " · " + m.status
+	return m.status
 }
 
 // keyHints are the hints for the focused pane, most useful first.
@@ -491,7 +521,7 @@ func (m *model) keyHints() []hint {
 		hs = append(hs, hint{key: "esc", label: T("back")})
 	}
 	if m.form != nil && m.focusedRegion() != nil {
-		hs = append(hs, hint{key: "ctrl+b", label: T("form")})
+		hs = append(hs, hint{key: "f6", label: T("form")})
 	}
 	return append(hs, tail...)
 }

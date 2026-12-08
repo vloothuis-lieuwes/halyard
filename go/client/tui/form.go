@@ -717,6 +717,12 @@ func (fd *field) value(query bool) (any, string) {
 
 // view draws the form in at most height lines: when it is taller, it
 // shows the inputs around the focused one.
+// fullScreen reports whether the form is drawn as the full-screen editor
+// rather than as a box.
+func (f *form) fullScreen() bool {
+	return f.editorField() != nil && !f.autosave()
+}
+
 func (f *form) view(width, height int) string {
 	if f.editorField() != nil && !f.autosave() {
 		return f.editorView(width, height)

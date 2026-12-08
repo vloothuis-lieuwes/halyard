@@ -6,6 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type menuItem struct {
@@ -154,20 +156,38 @@ func (mn *menu) typed(m *model, q string) tea.Cmd {
 	return nil
 }
 
+// view draws the menu as a box for a pane width cells wide. Each item
+// takes one line: its label, cut with "…" when long, and its detail dim
+// at the right when there is room. The keys are in the key bar (hints).
 func (mn *menu) view(width int) string {
+	shown := mn.shown()
+	want := lipgloss.Width(Line(clip(mn.title, 256)))
+	for _, i := range shown {
+		it := mn.items[i]
+		w := 2 + lipgloss.Width(clip(it.label, 72))
+		if it.detail != "" {
+			w += 2 + lipgloss.Width(clip(it.detail, 72))
+		}
+		if it.key != "" {
+			w += 3 + lipgloss.Width(clip(it.key, 16))
+		}
+		want = max(want, w)
+	}
+	boxW := min(width, max(40, min(72, want+4)))
+	inner := max(10, boxW-4)
 	var sb strings.Builder
-	sb.WriteString(Styles.Title.Render(Line(clip(mn.title, 256))) + "\n")
+	sb.WriteString(Styles.Title.Render(ansi.Truncate(Line(clip(mn.title, 256)), inner, "…")) + "\n")
 	if mn.body != "" {
-		sb.WriteString(mn.body + "\n\n")
+		sb.WriteString(lipgloss.Wrap(mn.body, inner, " ") + "\n\n")
 	}
 	if mn.typeahead {
 		prompt := "/ "
 		if mn.remote {
 			prompt = ": "
 		}
-		sb.WriteString(Styles.Key.Render(prompt) + Line(mn.query) + Styles.Dim.Render("▏") + "\n")
+		q := ansi.TruncateLeft(Line(mn.query), max(0, lipgloss.Width(Line(mn.query))-(inner-3)), "…")
+		sb.WriteString(Styles.Key.Render(prompt) + q + Styles.Dim.Render("▏") + "\n")
 	}
-	shown := mn.shown()
 	if len(shown) == 0 && mn.status == "" {
 		sb.WriteString(Styles.Dim.Render(T("  No matches.")) + "\n")
 	}
@@ -179,38 +199,72 @@ func (mn *menu) view(width int) string {
 	}
 	for j := first; j < min(len(shown), first+window); j++ {
 		it := mn.items[shown[j]]
-		line := clip(it.label, 256)
-		if it.decline {
-			line = Styles.Problem.Render(line)
+		sb.WriteString(mn.itemLine(it, j == mn.cur, inner) + "\n")
+		if j == mn.cur && it.help != "" {
+			sb.WriteString("    " + Styles.Dim.Render(ansi.Truncate(it.help, inner-4, "…")) + "\n")
 		}
-		if it.detail != "" {
-			line += "  " + Styles.Dim.Render(clip(it.detail, 128))
-		}
-		if it.key != "" {
-			line += " " + Styles.Key.Render("["+it.key+"]")
-		}
-		if j == mn.cur {
-			line = Styles.Marker.Render("› ") + line
-			if it.help != "" {
-				line += "\n    " + Styles.Dim.Render(it.help)
-			}
-		} else {
-			line = "  " + line
-		}
-		sb.WriteString(line + "\n")
 	}
 	if first+window < len(shown) {
 		sb.WriteString(Styles.Dim.Render(T("  ↓ more")) + "\n")
 	}
 	if mn.status != "" {
-		sb.WriteString(Styles.Dim.Render("  "+mn.status) + "\n")
+		sb.WriteString(Styles.Dim.Render(ansi.Truncate("  "+mn.status, inner, "…")) + "\n")
 	}
-	if mn.typeahead {
-		sb.WriteString(Styles.Dim.Render(T("type to filter · ↑/↓ move · enter choose · esc cancel")))
-	} else if mn.slash {
-		sb.WriteString(Styles.Dim.Render(T("enter choose · / filter · esc cancel")))
-	} else {
-		sb.WriteString(Styles.Dim.Render(T("enter choose · esc cancel")))
+	return Styles.Box.Width(boxW).Render(strings.TrimSuffix(sb.String(), "\n"))
+}
+
+// itemLine draws item it on one line of inner cells.
+func (mn *menu) itemLine(it menuItem, cur bool, inner int) string {
+	avail := inner - 2
+	key := ""
+	if it.key != "" {
+		key = " " + Styles.Key.Render("["+clip(it.key, 16)+"]")
 	}
-	return Styles.Box.Width(min(width, max(40, width/2))).Render(sb.String())
+	avail -= lipgloss.Width(key)
+	label := clip(it.label, 256)
+	detail := clip(it.detail, 128)
+	lw := lipgloss.Width(label)
+	dw := 0
+	if detail != "" {
+		dw = lipgloss.Width(detail)
+		// The detail gives way to the label, down to a short form.
+		if lw+2+dw > avail {
+			dw = max(0, min(dw, avail-lw-2))
+			if dw < 6 {
+				dw = 0
+			}
+		}
+	}
+	lw = min(lw, avail-dw-btoi(dw > 0)*2)
+	line := ansi.Truncate(label, max(1, lw), "…")
+	if it.decline {
+		line = Styles.Problem.Render(line)
+	}
+	if dw > 0 {
+		gap := max(2, avail-lipgloss.Width(ansi.Strip(line))-dw)
+		line += strings.Repeat(" ", gap) + Styles.Dim.Render(ansi.Truncate(detail, dw, "…"))
+	}
+	line += key
+	if cur {
+		return Styles.Marker.Render("› ") + line
+	}
+	return "  " + line
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// hints are the keys of the menu, for the key bar.
+func (mn *menu) hints() []hint {
+	switch {
+	case mn.typeahead:
+		return []hint{{label: T("type to filter")}, {key: "↑/↓", label: T("move")}, {key: "enter", label: T("choose")}, {key: "esc", label: T("cancel")}}
+	case mn.slash:
+		return []hint{{key: "enter", label: T("choose")}, {key: "/", label: T("filter")}, {key: "esc", label: T("cancel")}}
+	}
+	return []hint{{key: "enter", label: T("choose")}, {key: "esc", label: T("cancel")}}
 }

@@ -147,7 +147,10 @@ var nl = map[string]string{
 	"No answer from the server: the change may or may not be saved. The page is reloaded.": "Geen antwoord van de server: de wijziging is misschien opgeslagen. De pagina wordt herladen.",
 	"The request failed.":                   "Het verzoek is mislukt.",
 	"This page is no longer available.":     "Deze pagina is niet meer beschikbaar.",
-	"esc to go back":                        "esc om terug te gaan",
+	"Page not found":                        "Pagina niet gevonden",
+	"No access":                             "Geen toegang",
+	"Page not available":                    "Pagina niet beschikbaar",
+	"Page not loaded":                       "Pagina niet geladen",
 	"Loading…":                              "Laden…",
 	"Nothing here yet. p for page actions.": "Nog leeg. p voor paginaacties.",
 	"A change on a page you left was not saved: the page is gone.":           "Een wijziging op een verlaten pagina is niet opgeslagen: de pagina bestaat niet meer.",
@@ -187,6 +190,7 @@ var nl = map[string]string{
 	"Keep editing":                                                           "Verder bewerken",
 	"Discard and open":                                                       "Weggooien en openen",
 	"Discard and close":                                                      "Weggooien en sluiten",
+	"Discard and quit":                                                       "Weggooien en stoppen",
 	"Discard and go back":                                                    "Weggooien en teruggaan",
 	"saving…":                                                                "opslaan…",
 	"saved":                                                                  "opgeslagen",
@@ -218,7 +222,6 @@ var nl = map[string]string{
 
 	// Key bar.
 	"help":           "hulp",
-	"any key closes": "elke toets sluit",
 	"pane":           "venster",
 	"quit":           "stoppen",
 	"go to":          "ga naar",
@@ -231,6 +234,10 @@ var nl = map[string]string{
 	"reload":         "herladen",
 	"select":         "kiezen",
 	"filter":         "filteren",
+	"choose":         "kiezen",
+	"cancel":         "annuleren",
+	"move":           "verplaatsen",
+	"type to filter": "typ om te filteren",
 	"search":         "zoeken",
 	"Search":         "Zoeken",
 	"close":          "sluiten",
@@ -238,7 +245,6 @@ var nl = map[string]string{
 	"back":           "terug",
 	"form":           "formulier",
 	"%s just came under the cursor; press enter again to run it.": "%s staat net onder de cursor; druk nog eens op enter om het uit te voeren.",
-	"enter choose · / filter · esc cancel":                        "enter kiezen · / filteren · esc annuleren",
 	"This app has no search.":                                     "Deze app heeft geen zoekfunctie.",
 	"Type to search items.":                                       "Typ om items te zoeken.",
 	"Searching…":                                                  "Zoeken…",
@@ -248,16 +254,13 @@ var nl = map[string]string{
 	"%s just appeared under this key; press it again to run it.": "%s staat net onder deze toets; druk nog eens om het uit te voeren.",
 
 	// Menus, status bar and keys help.
-	"enter choose · esc cancel":             "enter kiezen · esc annuleren",
 	"  ↑ more":                              "  ↑ meer",
 	"  ↓ more":                              "  ↓ meer",
 	"  (none)":                              "  (geen)",
-	"● gone":                                "● weg",
-	"● live":                                "● live",
-	"● static":                              "● statisch",
-	"● reconnecting":                        "● opnieuw verbinden",
-	"● connecting":                          "● verbinden",
-	" · %d pending":                         " · %d wachtend",
+	"✗ gone":                                "✗ weg",
+	"▲ not up to date":                      "▲ niet actueel",
+	"try again":                             "opnieuw proberen",
+	"%d pending":                            "%d wachtend",
 	"  No matches.":                         "  Geen resultaten.",
 	" · ctrl+e editor":                      " · ctrl+e editor",
 	"Could not make a file for the editor.": "Kon geen bestand maken voor de editor.",
@@ -297,13 +300,15 @@ var nl = map[string]string{
 	"quote":                   "citeren",
 	"space toggle":            "spatie aan/uit",
 	"tab next":                "tab volgende",
-	"type to filter · ↑/↓ move · enter choose · esc cancel": "typ om te filteren · ↑/↓ verplaatsen · enter kiezen · esc annuleren",
-	"←/→ choose":                "←/→ kiezen",
-	"open":                      "openen",
-	"edit":                      "bewerken",
-	"actions":                   "acties",
-	"\n\nGo to":                 "\n\nGa naar",
-	"Any key closes this help.": "Elke toets sluit deze hulp.",
+	"←/→ choose":              "←/→ kiezen",
+	"open":                    "openen",
+	"edit":                    "bewerken",
+	"actions":                 "acties",
+	"\n\nGo to":               "\n\nGa naar",
+	"This pane":               "Dit venster",
+	"↓ more":                  "↓ meer",
+	"scroll":                  "scrollen",
+	"any other key closes":    "elke andere toets sluit",
 	helpText: `Sneltoetsen
 
   j/k, ↑/↓     volgend item met een actie; scrollt langs tekst
@@ -321,10 +326,10 @@ var nl = map[string]string{
   r            herladen
   esc          terug, of de selectie wissen; in een regio
                de bovenste pagina sluiten
-  tab, ctrl+b  volgend venster: nav, regio's, hoofdvenster
-               (ctrl+b ook vanuit een formulier)
+  tab, f6      volgend venster: nav, regio's, hoofdvenster
+               (f6 ook vanuit een formulier; ctrl+b werkt ook)
   shift+tab    vorig venster
-  q            stoppen
+  q            stoppen (vraagt eerst bij niet-opgeslagen wijzigingen)
 
 De eigen toets van een actie voert die uit op de selectie.
 g en dan een navigatietoets opent dat item.`,

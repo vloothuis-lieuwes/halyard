@@ -248,7 +248,7 @@ func TestBarPerFocus(t *testing.T) {
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
 	h.key("?")
-	if f := h.footer(); !strings.Contains(f, "any key closes") || strings.Contains(f, "? help") {
+	if f := h.footer(); !strings.Contains(f, "any other key closes") || strings.Contains(f, "? help") {
 		t.Fatalf("help footer %q", f)
 	}
 	h.key("x")

@@ -17,112 +17,197 @@ import (
 // on the left; in the middle the page title with the toolbar's key hints,
 // the filter line, then the page; the trailing regions on the right; a
 // status line at the bottom.
+//
+// The columns never take more than the terminal's width. Below
+// narrowWidth a trailing or overlay region is drawn only while it has the
+// keyboard, in the main column's place; below tinyWidth the nav column is
+// drawn the same way. Below the minimum size the app asks for a bigger
+// window. A list page is at most readWidth cells wide, so text stays
+// readable on a wide terminal.
+const (
+	minWidth, minHeight = 40, 10
+	narrowWidth         = 100
+	tinyWidth           = 80
+	readWidth           = 100
+)
 
 func (m *model) render() string {
 	if m.width == 0 {
 		return ""
 	}
+	if m.width < minWidth || m.height < minHeight {
+		msg := fmt.Sprintf(T("Make the window larger (at least %dx%d)."), minWidth, minHeight)
+		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, lipgloss.Wrap(msg, m.width, " "))
+	}
 	bodyH := max(4, m.height-1)
-	var left string
-	leftW := 0
 	lead, trail := m.shownRegions(Leading), m.shownRegions(Trailing)
-	switch {
-	case len(lead) > 0:
-		leftW = min(34, max(22, m.width/4))
-		title := "Halyard"
-		if m.shell != nil && m.shell.Title != "" {
-			title = m.shell.Title
-		}
-		head := lipgloss.NewStyle().MaxWidth(leftW).Render(Styles.Title.Render(title))
-		left = head + "\n" + m.renderRegions(lead, leftW, bodyH-1)
-	case m.hasNav():
-		left = m.renderNav()
-		leftW = lipgloss.Width(left)
-	}
-	rightW := 0
-	if len(trail) > 0 {
-		rightW = min(40, max(22, m.width/4))
-	}
 	over := m.shownRegions(Overlay)
-	overW := 0
-	if len(over) > 0 {
-		overW = min(40, max(22, m.width/4))
-	}
-	mainW := m.width
-	if leftW > 0 {
-		mainW -= leftW + 2
-	}
-	if overW > 0 {
-		mainW -= overW + 2
-	}
-	if rightW > 0 {
-		mainW -= rightW + 2
-	}
-	mainW = max(20, mainW)
+	rg := m.focusedRegion()
+	leftFocused := m.focus == focusNav || rg != nil && rg.place == Leading
+	sideFocused := rg != nil && rg.place != Leading
+	hasLeft := len(lead) > 0 || m.hasNav()
+	showLeft := hasLeft && (m.width >= tinyWidth || leftFocused)
+	showTrail := len(trail) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Trailing)
+	showOver := len(over) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Overlay)
+	showMain := !(m.width < tinyWidth && leftFocused) && !(m.width < narrowWidth && sideFocused)
 
-	head := m.header(mainW)
-	if f := m.filterLine(mainW); f != "" {
-		head += "\n" + f
-	}
-	pageH := max(1, bodyH-lipgloss.Height(head)-1)
-	var body string
-	pv := drawn(m.top())
-	switch {
-	case m.help:
-		body = T(helpText) + m.navKeysHelp() + "\n\n" + T("Any key closes this help.")
-	case pv == nil:
-		// Before the shell: a placeholder, only once it is slow.
-		if time.Since(m.started) >= loadDelay {
-			body = Styles.Dim.Render(T("Loading…"))
+	// Widths: each shown column and its separator, the main column takes
+	// the rest; a column drawn in main's place takes main's room.
+	sideW := min(40, max(22, m.width/4))
+	leftW := 0
+	if showLeft {
+		if len(lead) > 0 {
+			leftW = min(34, max(22, m.width/4))
+		} else {
+			leftW = lipgloss.Width(m.renderNav())
 		}
-	default:
-		body = m.renderPage(pv, mainW, pageH)
 	}
+	rightW, overW := 0, 0
+	if showTrail {
+		rightW = sideW
+	}
+	if showOver {
+		overW = sideW
+	}
+	used := 0
+	for _, w := range []int{leftW, rightW, overW} {
+		if w > 0 {
+			used += w + 2
+		}
+	}
+	mainW := 0
+	switch {
+	case showMain:
+		mainW = max(20, m.width-used)
+	case leftFocused:
+		// The nav column takes the main column's place.
+		leftW, rightW, overW = m.width, 0, 0
+	case rg.place == Trailing:
+		rightW += m.width - used
+	default:
+		overW += m.width - used
+	}
+
+	var left string
+	if leftW > 0 {
+		switch {
+		case len(lead) > 0:
+			title := "Halyard"
+			if m.shell != nil && m.shell.Title != "" {
+				title = m.shell.Title
+			}
+			head := lipgloss.NewStyle().MaxWidth(leftW).Render(Styles.Title.Render(title))
+			// One blank cell before the separator, so a badge never
+			// touches it.
+			left = head + "\n" + m.renderRegions(lead, max(1, leftW-1), bodyH-1)
+		default:
+			left = m.renderNav()
+		}
+	}
+
 	m.cursor = nil
 	selRow, selCol := -1, 0
-	switch {
-	case m.menu != nil:
-		body = m.menu.view(mainW)
-	case m.form != nil:
-		body = m.form.view(mainW, pageH)
-	case m.textSel != nil && !m.help:
-		body, selRow, selCol = m.selectView(mainW, pageH)
+	var main string
+	pageH := bodyH
+	if mainW > 0 {
+		head := m.header(mainW)
+		if f := m.filterLine(mainW); f != "" {
+			head += "\n" + f
+		}
+		pageH = max(1, bodyH-lipgloss.Height(head)-1)
+		var body string
+		pv := drawn(m.top())
+		switch {
+		case m.help:
+			body = m.helpView(mainW, pageH)
+		case pv == nil:
+			// Before the shell: a placeholder, only once it is slow.
+			if time.Since(m.started) >= loadDelay {
+				body = Styles.Dim.Render(T("Loading…"))
+			}
+		default:
+			w := mainW
+			if pv.lens == nil {
+				w = min(mainW, readWidth)
+			}
+			body = m.renderPage(pv, w, pageH)
+		}
+		switch {
+		case m.form != nil && m.form.fullScreen():
+			body = m.form.view(mainW, pageH)
+		case m.textSel != nil && !m.help && m.menu == nil && m.form == nil:
+			body, selRow, selCol = m.selectView(mainW, pageH)
+		}
+		rule := Styles.Dim.Render(strings.Repeat("─", mainW))
+		main = head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
+		main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
 	}
-	rule := Styles.Dim.Render(strings.Repeat("─", mainW))
-	main := head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
-	main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
 	sep := func(focused bool) string {
 		if focused {
 			return Styles.Marker.Render(strings.Repeat("│\n", bodyH-1) + "│")
 		}
 		return Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
 	}
+	// x is where the column that holds the keyboard starts, for boxes.
+	x, boxW := 0, mainW
+	row := main
 	if rightW > 0 {
 		right := lipgloss.NewStyle().Width(rightW).MaxWidth(rightW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(trail, rightW, bodyH))
-		rg := m.focusedRegion()
-		main = lipgloss.JoinHorizontal(lipgloss.Top, main, " "+sep(rg != nil && rg.place == Trailing)+" ", right)
+		if row == "" {
+			row = right
+			boxW = rightW
+		} else {
+			row = lipgloss.JoinHorizontal(lipgloss.Top, row, " "+sep(rg != nil && rg.place == Trailing)+" ", right)
+		}
 	}
 	if overW > 0 {
-		o := lipgloss.NewStyle().Width(overW).MaxWidth(overW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(over, overW, bodyH))
-		rg := m.focusedRegion()
-		main = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay)+" ", main)
+		o := lipgloss.NewStyle().Width(overW).MaxWidth(overW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(over, max(1, overW-1), bodyH))
+		if row == "" {
+			row = o
+			boxW = overW
+		} else {
+			row = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay)+" ", row)
+			if mainW > 0 {
+				x += overW + 2
+			}
+		}
 	}
 	if left != "" {
 		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
-		rg := m.focusedRegion()
-		main = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(m.focus == focusNav || rg != nil && rg.place == Leading)+" ", main)
+		if row == "" {
+			row = left
+			boxW = leftW
+		} else {
+			row = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(leftFocused)+" ", row)
+			if mainW > 0 {
+				x += leftW + 2
+			}
+		}
 	}
 	if selRow >= 0 {
-		x := 0
-		if left != "" {
-			x += leftW + 2
-		}
-		if overW > 0 {
-			x += overW + 2
-		}
-		m.cursor = tea.NewCursor(x+selCol, lipgloss.Height(head)+1+selRow)
+		m.cursor = tea.NewCursor(x+selCol, bodyH-pageH+selRow)
 	}
-	return main + "\n" + m.footer()
+	// A menu or a form box is drawn over the screen, which shows dim
+	// behind it.
+	var box string
+	switch {
+	case m.menu != nil:
+		box = m.menu.view(boxW)
+	case m.form != nil && !m.form.fullScreen():
+		box = m.form.view(boxW, bodyH-2)
+	}
+	if box != "" {
+		// Under the selected row when it fits, so the row it acts on
+		// stays in view; else under the title.
+		top := 2
+		if pv := drawn(m.top()); mainW > 0 && m.focusedPV() == m.top() && pv != nil && pv.selEnd >= 0 {
+			if y := bodyH - pageH + pv.selEnd; y+lipgloss.Height(box) <= bodyH {
+				top = y
+			}
+		}
+		row = overlay(row, box, m.width, bodyH, top, x+1)
+	}
+	return row + "\n" + m.footer()
 }
 
 // header is the title line: the screens of the stack, then the key hints
@@ -168,13 +253,31 @@ func (m *model) crumbs() []string {
 	}
 	var crumbs []string
 	for _, p := range m.stack {
-		if p.page != nil {
+		switch {
+		case p.page != nil:
 			crumbs = append(crumbs, p.page.Title)
-		} else {
+		case p.snap.Gone != nil:
+			crumbs = append(crumbs, goneTitle(p.snap.Gone.Code))
+		case p.snap.Err != nil:
+			crumbs = append(crumbs, T("Page not loaded"))
+		default:
 			crumbs = append(crumbs, Line(p.sess.Path()))
 		}
 	}
 	return crumbs
+}
+
+// goneTitle is the screen title of a page that is gone, by problem code.
+// The code itself goes to the log, not on screen.
+func goneTitle(code string) string {
+	switch code {
+	case halyard.CodeNotFound:
+		return T("Page not found")
+	case halyard.CodeForbidden:
+		return T("No access")
+	default:
+		return T("Page not available")
+	}
 }
 
 // toolbar lists the page actions of weight main, with their keys (spec

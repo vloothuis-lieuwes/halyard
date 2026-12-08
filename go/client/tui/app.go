@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/charmbracelet/colorprofile"
 	"net/url"
 	"slices"
 	"strings"
@@ -27,7 +28,7 @@ const maxDepth = 64
 
 // Keys the app uses itself. An action whose key clashes is still in its
 // menu, without the key.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k"}
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k"}
 
 // appKeys are the keys the app handles before a lens sees them.
 var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v"}
@@ -148,6 +149,14 @@ type pageView struct {
 	opened time.Time
 	held   *pageView
 	crumbs []string
+	// failing is when the stream started to fail with an error; zero
+	// while it does not (keybar.go, staleDelay).
+	failing time.Time
+	// selEnd is the line under the selection as last drawn, from the top
+	// of the list, or -1; a menu box opens there (layout.go).
+	selEnd int
+	// goneLogged is set once the gone problem is in the log.
+	goneLogged bool
 }
 
 type drawKey struct {
@@ -243,6 +252,12 @@ type model struct {
 	note      *reviewNote
 	mark      *reviewMark
 	dark      *bool
+	// helpTop is the first help line on screen, helpH the help's height
+	// as last drawn, paneHints the focused pane's keys (help.go).
+	helpTop, helpH int
+	paneHints      []hint
+	// noColor is set when the terminal draws no colour (NO_COLOR).
+	noColor bool
 	// tempDirs are the directories of external edits still open; Run
 	// removes them when the app ends.
 	tempDirs []string
@@ -403,6 +418,11 @@ func (m *model) refresh(pv *pageView) {
 		prev = pv.rows[pv.sel].id()
 	}
 	pv.snap = pv.sess.Snapshot()
+	m.noteFailing(pv)
+	if g := pv.snap.Gone; g != nil && !pv.goneLogged {
+		pv.goneLogged = true
+		m.r.log.Info("page gone", "path", Line(pv.sess.Path()), "code", Line(clip(g.Code, 64)))
+	}
 	defer func() {
 		if pv.answered() {
 			pv.held, pv.crumbs = nil, nil
@@ -527,12 +547,24 @@ func (m *model) refresh(pv *pageView) {
 		}
 	}
 	if pv.sel < 0 && prev == "" {
-		// Prefer the first block, then any stop; a page without stops has
-		// no selection.
+		// Prefer the first block outside the filter form, so a list page
+		// starts on its first item (the filter is on "/"), then any block,
+		// then any stop; a page without stops has no selection.
+		inFilter := func(r row) bool {
+			return pv.queryForm != "" && pv.inputForm[r.block.ID] == pv.queryForm
+		}
 		for i, r := range pv.rows {
-			if pv.stop(i) && r.block != nil {
+			if pv.stop(i) && r.block != nil && !inFilter(r) {
 				pv.sel = i
 				break
+			}
+		}
+		for i, r := range pv.rows {
+			if pv.sel >= 0 {
+				break
+			}
+			if pv.stop(i) && r.block != nil {
+				pv.sel = i
 			}
 		}
 		if pv.sel < 0 {
@@ -658,6 +690,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.BackgroundColorMsg:
 		dark := msg.IsDark()
 		m.dark = &dark
+		adaptStyles(!dark, m.noColor)
+		m.redrawAll()
+		return m, nil
+	case tea.ColorProfileMsg:
+		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
+		adaptStyles(m.dark != nil && !*m.dark, m.noColor)
+		m.redrawAll()
 		return m, nil
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
@@ -682,14 +721,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.textSel != nil {
 			switch k := msg.String(); {
 			case m.form != nil || m.focusedPV() != m.textSel.pv,
-				k == "tab" || k == "shift+tab" || k == "ctrl+b":
+				k == "tab" || k == "shift+tab" || k == "ctrl+b" || k == "f6":
 				// The view closes; the key does what it does elsewhere.
 				m.endSelect()
 			default:
 				return m, m.selectKey(msg)
 			}
 		}
-		if msg.String() == "ctrl+b" {
+		// f6 is the usual next-pane key; ctrl+b stays as an alias, though
+		// tmux takes it as its prefix.
+		if k := msg.String(); k == "ctrl+b" || k == "f6" {
 			m.cycleFocus(1)
 			return m, nil
 		}
@@ -708,7 +749,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		if m.help {
-			m.help = false
+			m.helpKey(msg.String())
 			return m, nil
 		}
 		return m, m.key(msg)
@@ -739,9 +780,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	}
 	switch s {
 	case "q":
-		return tea.Quit
+		return m.quit()
 	case "?":
-		m.help = true
+		m.openHelp()
 		return nil
 	case "tab":
 		m.cycleFocus(1)
@@ -818,6 +859,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	case "r":
 		m.setInfo(T("Reloading…"))
+		pv.sess.Retry()
 		return func() tea.Msg {
 			if err := pv.sess.Load(m.ctx); err != nil {
 				return submittedMsg{pv: pv, err: err}
@@ -1490,7 +1532,7 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 		if g.Detail != "" {
 			msg = Clean(clip(g.Detail, maxText))
 		}
-		return Styles.Problem.Render(msg) + "\n" + Styles.Dim.Render("("+Line(clip(g.Code, 64))+") · "+T("esc to go back"))
+		return Styles.Problem.Render(msg)
 	}
 	if pv.page == nil {
 		if pv.snap.Err != nil {
@@ -1508,6 +1550,7 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 	if problems != "" {
 		listH = max(1, height-lipgloss.Height(problems)-1)
 	}
+	pv.selEnd = -1
 	if pv.lens != nil {
 		out := m.lensView(pv, width, listH)
 		if problems != "" {
@@ -1540,8 +1583,9 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 			top = j
 		}
 		pv.top = top
-		lines, _ = m.rowsFrom(pv, pv.top, width, listH)
+		lines, selEnd = m.rowsFrom(pv, pv.top, width, listH)
 	}
+	pv.selEnd = selEnd
 	out := strings.Join(lines, "\n")
 	if problems != "" {
 		out = lipgloss.NewStyle().Height(listH).Render(out) + "\n" + problems
@@ -1574,15 +1618,44 @@ func (m *model) rowsFrom(pv *pageView, top, width, height int) (lines []string, 
 	return lines, selEnd
 }
 
+// dimMarker returns the lines of a selected row with the selection marker
+// dim: the selection of a pane without the keyboard stays in view, but
+// only the focused pane shows the bright marker. The rows are cached with
+// the bright marker, so a change of focus redraws nothing.
+func dimMarker(lines []string) []string {
+	out := make([]string, len(lines))
+	for j, l := range lines {
+		l = strings.Replace(l, Styles.Marker.Render("▌◆"), Styles.Dim.Render("▌")+Styles.Marker.Render("◆"), 1)
+		out[j] = strings.Replace(l, Styles.Marker.Render("▌ "), Styles.Dim.Render("▌ "), 1)
+	}
+	return out
+}
+
+// titled reports whether block row i is the only child of the section
+// header just above it and has the same name, so its title is on screen.
+func (pv *pageView) titled(i int) bool {
+	if i == 0 || pv.rows[i].block == nil {
+		return false
+	}
+	h, b := pv.rows[i-1], pv.rows[i]
+	if h.markup == nil || h.markup.Layout() || b.depth != h.depth+1 || h.markup.Name() != b.block.Name() {
+		return false
+	}
+	return i+1 >= len(pv.rows) || pv.rows[i+1].depth <= h.depth
+}
+
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
 	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
-	if out, ok := pv.drawn[key]; ok {
-		return out
+	out, ok := pv.drawn[key]
+	if !ok {
+		out = m.drawRow(pv, i, width, height)
+		pv.drawn[key] = out
 	}
-	out := m.drawRow(pv, i, width, height)
-	pv.drawn[key] = out
+	if i == pv.sel && m.focusedPV() != pv {
+		out = dimMarker(out)
+	}
 	return out
 }
 
@@ -1606,7 +1679,7 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 			s += "\n" + Styles.Problem.Render("  ⚠ see below")
 		}
 	case r.block != nil:
-		s = m.r.block(r.block, w, i == pv.sel)
+		s = m.r.blockTitled(r.block, w, i == pv.sel, pv.titled(i))
 		if c := pv.onBlock[r.block.ID]; c != nil {
 			s = withMark(s, m.r.linkItem(LinkItem{Link: c.link, From: pv.names[c.link.From], To: pv.names[c.link.To], Width: w, OnBlock: true}))
 		}
@@ -1742,15 +1815,28 @@ const helpText = `Keys
   r            reload
   esc          back, or clear the selection; in a region,
                close its top page
-  tab, ctrl+b  next pane: nav, regions, main (ctrl+b also
-               from a form)
+  tab, f6      next pane: nav, regions, main (f6 also from
+               a form; ctrl+b works too)
   shift+tab    previous pane
-  q            quit
+  q            quit (asks first about unsaved edits)
 
 An action's own key runs it on the selection. g then a
 navigation key opens that entry.`
 
 var _ tea.Model = (*model)(nil)
+
+// redrawAll drops the drawn rows of every open page, after a style
+// change.
+func (m *model) redrawAll() {
+	for _, pv := range m.stack {
+		pv.drawn = map[drawKey][]string{}
+	}
+	for _, rg := range m.regions {
+		if rg.pv != nil {
+			rg.pv.drawn = map[drawKey][]string{}
+		}
+	}
+}
 
 // leftSubmit reports the result of a submit from a page the user has left
 // (spec 7.3), so a refused save is never lost silently.

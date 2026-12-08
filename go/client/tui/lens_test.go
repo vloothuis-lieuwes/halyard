@@ -892,6 +892,7 @@ func TestNavKeys(t *testing.T) {
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
 	h.key("?")
+	h.key("G") // the nav keys are at the end of the help
 	h.until("g s")
 	h.key("esc")
 	h.key("g")
