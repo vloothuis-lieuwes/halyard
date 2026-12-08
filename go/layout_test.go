@@ -1,9 +1,11 @@
 package halyard_test
 
 import (
-	"encoding/json"
-	"io"
-	"os/exec"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -13,49 +15,53 @@ const module = "github.com/vloothuis-lieuwes/halyard/go"
 // TestLayout checks the import direction of spec/design/code-layout.md:
 // the protocol imports only the vocabulary packages, domain imports neither
 // side, and client and server never import each other outside end-to-end
-// tests. It covers the TUI, which is a module of its own, too.
+// tests. It reads the imports of every Go file under go/, whatever its
+// build tags, so it covers the TUI module too and needs no dependencies.
+// A package's import path is the module path plus its folder, in both
+// modules.
 func TestLayout(t *testing.T) {
-	for _, dir := range []string{".", "client/tui"} {
-		checkLayout(t, dir)
-	}
-}
-
-func checkLayout(t *testing.T, dir string) {
-	cmd := exec.Command("go", "list", "-json", "./...")
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dec := json.NewDecoder(strings.NewReader(string(out)))
-	for {
-		var p struct {
-			ImportPath                         string
-			Imports, TestImports, XTestImports []string
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-		if err := dec.Decode(&p); err == io.EOF {
-			break
-		} else if err != nil {
-			t.Fatal(err)
+		if d.IsDir() {
+			if n := d.Name(); path != "." && (n == "testdata" || strings.HasPrefix(n, ".") || strings.HasPrefix(n, "_")) {
+				return filepath.SkipDir
+			}
+			return nil
 		}
-		from := role(p.ImportPath)
-		check := func(imports []string, endToEnd bool) {
-			for _, imp := range imports {
-				if !strings.HasPrefix(imp, module) || imp == p.ImportPath {
-					continue
-				}
-				to := role(imp)
-				// An external test may run a client against a server.
-				if endToEnd && (from == "client" && to == "server" || from == "server" && to == "client") {
-					continue
-				}
-				if !allowed(from, to) {
-					t.Errorf("%s imports %s", p.ImportPath, imp)
-				}
+		if !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		pkg := module
+		if dir := filepath.ToSlash(filepath.Dir(path)); dir != "." {
+			pkg += "/" + dir
+		}
+		from := role(pkg)
+		endToEnd := strings.HasSuffix(f.Name.Name, "_test")
+		for _, spec := range f.Imports {
+			imp, _ := strconv.Unquote(spec.Path.Value)
+			if !strings.HasPrefix(imp, module) || imp == pkg {
+				continue
+			}
+			to := role(imp)
+			// An external test may run a client against a server.
+			if endToEnd && (from == "client" && to == "server" || from == "server" && to == "client") {
+				continue
+			}
+			if !allowed(from, to) {
+				t.Errorf("%s imports %s", path, imp)
 			}
 		}
-		check(append(p.Imports, p.TestImports...), false)
-		check(p.XTestImports, true)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -36,7 +36,8 @@ client/*, server/*                 import the layers above, never each other
 cmd, gen, vectors                  may import every layer
 ```
 
-`go/layout_test.go` enforces this with `go list`, in both Go modules.
+`go/layout_test.go` enforces this by reading the imports of every Go
+file, in both Go modules.
 Production code and internal tests follow it strictly. An external test
 package of the client may start a server, and the reverse, to test the
 HTTP binding end to end.
