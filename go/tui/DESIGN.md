@@ -141,6 +141,12 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   reserved keys, keys Bubble Tea cannot send and vocabulary kinds bind
   nothing. A lens gets only the keys its `Keys` lists, plus the movement
   keys. A `danger` key does nothing for 500 ms after its binding appears.
+- A new screen or region page keeps the page on view until it answers
+  (core 10.1, 10.2.4). Keys go to the new page, which has nothing to act
+  on yet, so they never act on a page the user has not seen. After 200 ms
+  the status line shows `Loading…` until the page arrives. Only where no
+  page was on view, such as the first page, does the page area show the
+  same placeholder, also after 200 ms.
 - Navigation (core 10.1): the app lists `nav@1`. Each screen keeps its
   intent (`task` for a page opened for `needs_input`), and screens are
   page views, so two screens with the same path stay two. An outcome's

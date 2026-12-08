@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -63,12 +64,15 @@ func (m *model) render() string {
 	}
 	pageH := max(1, bodyH-lipgloss.Height(head)-1)
 	var body string
-	pv := m.top()
+	pv := drawn(m.top())
 	switch {
 	case m.help:
 		body = T(helpText) + m.navKeysHelp() + "\n\n" + T("Any key closes this help.")
 	case pv == nil:
-		body = Styles.Dim.Render(T("Loading…"))
+		// Before the shell: a placeholder, only once it is slow.
+		if time.Since(m.started) >= loadDelay {
+			body = Styles.Dim.Render(T("Loading…"))
+		}
 	default:
 		body = m.renderPage(pv, mainW, pageH)
 	}
@@ -116,15 +120,8 @@ func (m *model) header(width int) string {
 	if leading {
 		h = ""
 	}
-	if pv := m.top(); pv != nil {
-		var crumbs []string
-		for _, p := range m.stack {
-			if p.page != nil {
-				crumbs = append(crumbs, p.page.Title)
-			} else {
-				crumbs = append(crumbs, Line(p.sess.Path()))
-			}
-		}
+	if pv := drawn(m.top()); pv != nil {
+		crumbs := m.crumbs()
 		if len(crumbs) > 3 {
 			crumbs = append([]string{"…"}, crumbs[len(crumbs)-3:]...)
 		}
@@ -145,6 +142,22 @@ func (m *model) header(width int) string {
 		}
 	}
 	return lipgloss.NewStyle().MaxWidth(width).Render(h)
+}
+
+// crumbs are the titles of the screens drawn, the top one last.
+func (m *model) crumbs() []string {
+	if top := m.top(); top != nil && drawn(top) != top {
+		return top.crumbs
+	}
+	var crumbs []string
+	for _, p := range m.stack {
+		if p.page != nil {
+			crumbs = append(crumbs, p.page.Title)
+		} else {
+			crumbs = append(crumbs, Line(p.sess.Path()))
+		}
+	}
+	return crumbs
 }
 
 // toolbar lists the page actions of weight main, with their keys (spec
@@ -212,7 +225,7 @@ func (pv *pageView) queryAction() *halyard.Action {
 
 // filterLine shows the filter and the current query of the page.
 func (m *model) filterLine(width int) string {
-	pv := m.top()
+	pv := drawn(m.top())
 	if pv == nil {
 		return ""
 	}
@@ -259,7 +272,7 @@ func (m *model) renderRegions(rs []*region, width, height int) string {
 		if i == n-1 {
 			h = max(1, height-gaps-each*(n-1))
 		}
-		body := m.renderPage(rg.pv, width, h)
+		body := m.renderPage(drawn(rg.pv), width, h)
 		parts = append(parts, lipgloss.NewStyle().MaxWidth(width).Height(h).MaxHeight(h).Render(body))
 	}
 	return strings.Join(parts, "\n"+Styles.Dim.Render(strings.Repeat("─", width))+"\n")

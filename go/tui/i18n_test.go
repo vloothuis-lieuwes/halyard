@@ -94,7 +94,8 @@ func TestStartLang(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "Laden…") {
 		t.Errorf("before the shell: %q", got)
 	}
-	m.Update(m.Init()())
+	// The first command of Init asks for the shell.
+	m.Update(m.Init()().(tea.BatchMsg)[0]())
 	if gotLang != "nl-NL" {
 		t.Errorf("Accept-Language = %q", gotLang)
 	}
