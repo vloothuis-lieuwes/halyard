@@ -13,9 +13,17 @@ const module = "github.com/vloothuis-lieuwes/halyard/go"
 // TestLayout checks the import direction of spec/design/code-layout.md:
 // the protocol imports only the vocabulary packages, domain imports neither
 // side, and client and server never import each other outside end-to-end
-// tests.
+// tests. It covers the TUI, which is a module of its own, too.
 func TestLayout(t *testing.T) {
-	out, err := exec.Command("go", "list", "-json", "./...").Output()
+	for _, dir := range []string{".", "client/tui"} {
+		checkLayout(t, dir)
+	}
+}
+
+func checkLayout(t *testing.T, dir string) {
+	cmd := exec.Command("go", "list", "-json", "./...")
+	cmd.Dir = dir
+	out, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}

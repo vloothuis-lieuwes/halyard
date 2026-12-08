@@ -18,7 +18,7 @@ names the domain, using the names of the spec sections.
 - `server/` holds what only a server runs: the HTTP binding and fitting a
   response to a client's caps (16 to 18).
 - The module root (package `halyard`) holds the protocol: the wire types,
-  their JSON codecs, limits, caps names and syntax checks such as
+  their JSON codecs, wire limits, caps names and syntax checks such as
   `ValidPath` and `RegionProblems`.
 
 By this rule `Resolver` stays whole in `domain/action`: the server uses its
@@ -36,14 +36,15 @@ client/*, server/*                 import the layers above, never each other
 cmd, gen, vectors                  may import every layer
 ```
 
-`go/layout_test.go` enforces this with `go list`. Production code and
-internal tests follow it strictly. An external test package of the client
-may start a server, and the reverse, to test the HTTP binding end to end.
+`go/layout_test.go` enforces this with `go list`, in both Go modules.
+Production code and internal tests follow it strictly. An external test
+package of the client may start a server, and the reverse, to test the
+HTTP binding end to end.
 
 ## 4. Go layout
 
 ```text
-go/                     package halyard: wire types, codecs, limits, caps names
+go/                     package halyard: wire types, codecs, wire limits, caps names
   domain/
     page/               tree, validate, flatten, pairing, decorations, clone
     action/             Resolver: actions, kinds, bulk, forms, query, quotes,
@@ -78,9 +79,9 @@ regressions introduced by the move.
 | A white-box test is lost when it moves package. | A rule loses its test without notice. | The test names before and after are compared; none is missing. |
 | A JSON codec method is detached from its type. | The wire encoding changes with no compile error. | Codecs stay in the root with their types; the vector round trips cover them. |
 | An error value is defined twice. | `errors.Is` stops matching, for example a reload becomes a generic error. | Each error moved once; none was copied. |
-| A limit constant is duplicated and the copies drift. | One side enforces a different limit. | Limits live once, in the root package. |
+| A limit constant is duplicated and the copies drift. | One side enforces a different limit. | Each limit is defined once, in the package that enforces it; none was copied. |
 | An unexported name is exported to cross a package line. | Callers can bypass an invariant, or a field reaches the wire. | Four names were exported, listed in section 7. Fields were kept unexported: `Edit` gained a `Malformed` method instead. |
-| A client rule moves to the server side or back. | The wrong side trusts it. | `layout_test.go` fails on an import against section 3. |
+| A client rule moves to the server side or back. | The wrong side trusts it. | `layout_test.go` fails on an import against section 3. It finds a misplaced rule only through such an import. |
 
 ## 6. Review
 
