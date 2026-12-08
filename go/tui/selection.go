@@ -731,6 +731,24 @@ func (m *model) quoteLabel() string {
 	return T("quote")
 }
 
+// quoteHint is the key bar hint for v on the selected block: the quote
+// action's label, when the block takes a passage and its type gives one.
+func (m *model) quoteHint(pv *pageView) (hint, bool) {
+	b := m.selectedBlock(pv)
+	if b == nil {
+		return hint{}, false
+	}
+	acts := pv.quoteActions(b.ID)
+	if _, ok := m.r.passages[b.Type]; !ok || len(acts) == 0 {
+		return hint{}, false
+	}
+	label := T("quote")
+	if len(acts) == 1 {
+		label = barLabel(acts[0].Label)
+	}
+	return hint{key: "v", label: label}, true
+}
+
 // quoteTwin reports whether a is a quote action whose block has a
 // passage, and opens the view on it.
 func (m *model) quoteTwin(pv *pageView, a *halyard.Action, subject string) bool {
