@@ -1987,7 +1987,7 @@ region:
 ```
 
 The user's activation of the entry, from any control that offers it (a
-sidebar, a tab bar, a command palette, its `key`), follows these rules:
+sidebar, a tab bar, its `key`), follows these rules:
 
 - When the current screen has a region with that id, and the current entry
   of the screen stack is not a task, the client replaces that region's
@@ -2208,8 +2208,9 @@ assistive technology. A client SHOULD let the user turn them off.
 
 The shell's `search` is the path of a **search page**: an ordinary page
 that lists the items whose title, id or other text matches a query. A
-client that offers a quick way to go somewhere, such as a command palette,
-uses it to find items as well as shell entries.
+client that offers a quick way to find an item, such as a command palette,
+uses it, and lists only the results. Shell entries and actions are not
+part of such a dialog: a menu that needs a search is too large.
 
 **Query.** The client removes ASCII white space (U+0009, U+000A, U+000C,
 U+000D and U+0020) from both ends of the user's text.
@@ -2223,8 +2224,7 @@ already has the query key `q`.
 The client fetches as the user types. It waits until the user has paused
 for at least 200 ms, and fetches only the latest text. When the text
 changes, it cancels a fetch that has not answered and ignores its answer.
-A failed fetch shows no results and does not block the rest of the
-palette.
+A failed fetch shows no results and says that the search failed.
 
 **Results.** Each block of the search page, in block order, gives at most
 one result: the block's first block action (6.2) of kind `open` whose
@@ -2237,8 +2237,7 @@ no result.
 | label | The block label, default the id. |
 | detail | For a block of type `halyard.entry@1`: its `text` prop, when not empty. Otherwise none. |
 
-The client shows at most the first 20 results, as one group after the
-shell entries and actions that match. Label and detail are plain text. The
+The client shows at most the first 20 results. Label and detail are plain text. The
 client opens a result as a drill (10.1): it pushes the path onto the
 current stack. The action's `intent`, `region` and `prefetch` do not apply.
 

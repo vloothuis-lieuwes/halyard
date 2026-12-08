@@ -102,15 +102,7 @@ interface PaneRegion {
   older: string | null;
 }
 
-/** One command palette entry. */
-interface PaletteItem {
-  label: string;
-  group: string;
-  detail?: string;
-  run: () => void;
-}
-
-/** The open command palette: the typed text, the active row and the item search of spec 10.5. */
+/** The open find dialog: the typed text, the active row and the item search of spec 10.5. */
 interface Palette {
   query: string;
   at: number;
@@ -1348,7 +1340,8 @@ export class HalyardAppElement extends LitElement {
       return;
     }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
-      if (this.presenting) return;
+      // Without a usable search the browser keeps its own Ctrl-K.
+      if (this.presenting || (!this.palette && !searchPath(this.shell, "x"))) return;
       const busy = this.keyScreen()?.ctx;
       // A palette over an open form could replace it and lose its edits.
       if (busy?.targets || busy?.confirming || busy?.markChoice || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming || v.ctx.markChoice)) return;
@@ -1432,23 +1425,6 @@ export class HalyardAppElement extends LitElement {
     }
   }
 
-  /** Palette entries: shell entries, entries of leading region pages, then the actions of the current page. */
-  private paletteItems(): PaletteItem[] {
-    const out: PaletteItem[] = [];
-    for (const item of this.shell?.nav ?? []) out.push({ label: item.label, group: item.group || msg("goTo"), run: () => this.openEntry(item) });
-    for (const { r, ctx } of this.placed("leading")) {
-      // A held page from an earlier session takes no actions.
-      if (!ctx || this.regionViews.get(regionKey(r.id))?.ctx !== ctx) continue;
-      for (const b of ctx.session.page!.blocks) {
-        const a = ctx.blockActions(b.id).find((x) => x.kind === "open" && !!x.to);
-        if (a) out.push({ label: b.label || b.id, group: msg("goTo"), run: () => ctx.perform(a, b.id) });
-      }
-    }
-    const s = this.keyScreen();
-    if (s) for (const a of s.ctx.pageActions()) out.push({ label: a.label, group: msg("actions"), run: () => s.ctx.perform(a) });
-    return out;
-  }
-
   private closePalette(): void {
     const p = this.palette;
     if (!p) return;
@@ -1501,22 +1477,18 @@ export class HalyardAppElement extends LitElement {
 
   private paletteDialog(): TemplateResult {
     const p = this.palette!;
-    const q = p.query.trim().toLowerCase();
-    const found = p.searched === p.query ? p.results : [];
-    const items = [
-      ...this.paletteItems().filter((i) => !q || i.label.toLowerCase().includes(q)).slice(0, 50),
-      ...found.map((r): PaletteItem => ({ label: r.label, detail: r.detail, group: msg("foundItems"), run: () => this.drillTo(r.path) })),
-    ];
+    const items = p.searched === p.query ? p.results : [];
+    const typed = !!searchPath(this.shell, p.query);
     const at = Math.min(p.at, Math.max(0, items.length - 1));
     const close = (): void => {
       this.closePalette();
       this.requestUpdate();
     };
-    const run = (i: PaletteItem | undefined): void => {
+    const run = (i: SearchResult | undefined): void => {
       close();
-      i?.run();
+      if (i) this.drillTo(i.path);
     };
-    return html`<dialog class="hy-dialog hy-palette" aria-label=${msg("commandPalette")}
+    return html`<dialog class="hy-dialog hy-palette" aria-label=${msg("find")}
       ${ref(openModal)}
       @cancel=${(e: Event) => (e.preventDefault(), close())}>
       <input type="text" class="hy-palette-input" aria-label=${msg("search")} placeholder=${msg("paletteHint")} autofocus
@@ -1535,11 +1507,11 @@ export class HalyardAppElement extends LitElement {
       <ul class="hy-palette-list" role="listbox">
         ${items.map(
           (i, n) => html`<li role="option" aria-selected=${n === at ? "true" : "false"} class=${n === at ? "hy-active" : ""}
-            @click=${() => run(i)}><span>${t(i.label)}${i.detail ? html` <span class="hy-caption hy-palette-detail">${t(i.detail)}</span>` : nothing}</span><span class="hy-caption">${t(i.group)}</span></li>`,
+            @click=${() => run(i)}><span>${t(i.label)}${i.detail ? html` <span class="hy-caption hy-palette-detail">${t(i.detail)}</span>` : nothing}</span></li>`,
         )}
         ${p.searching ? html`<li class="hy-caption" role="status">${msg("searching")}</li>` : nothing}
         ${p.failed && !p.searching ? html`<li class="hy-caption" role="status">${msg("searchFailed")}</li>` : nothing}
-        ${items.length === 0 && !p.searching && !p.failed ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
+        ${typed && items.length === 0 && !p.searching && !p.failed ? html`<li class="hy-caption">${msg("nothingFound")}</li>` : nothing}
       </ul>
     </dialog>`;
   }
@@ -1564,7 +1536,7 @@ export class HalyardAppElement extends LitElement {
         ${row("↑ ↓", msg("keyMove"))}
         ${row("Enter", msg("keyOpen"))}
         ${row("Esc", msg("keyClear"))}
-        ${row("⌘K / Ctrl K", msg("commandPalette"))}
+        ${searchPath(this.shell, "x") ? row("⌘K / Ctrl K", msg("find")) : nothing}
         ${row("?", msg("keyThis"))}
         ${this.hasQueryInput(s) ? row("/", msg("keySearch")) : nothing}
         ${[...navKeys(this.shell)].map(([k, path]) => row(`g ${k}`, t(this.shell!.nav.find((n) => n.key === k && n.path === path)!.label)))}
