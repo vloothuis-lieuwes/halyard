@@ -156,7 +156,7 @@ Actors: the user, a malicious client, another user of the same server.
   and a new `selection.json` (selectable, keys, counts).
 - **Go.** `Class.Select`; `Resolver.Selectable`, `Resolver.SelectKey`,
   `Resolver.ApplicableSubjects`;
-  `checkBulk` accepts `target` for a drop action. `go/tui`: marks,
+  `checkBulk` accepts `target` for a drop action. `go/client/tui`: marks,
   counts and the twin with a selection.
 - **TypeScript, Swift, Elixir.** The same model and check changes;
   `PageSession.submit` with `subjects` and `target`; optimistic `move` per

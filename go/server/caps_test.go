@@ -12,7 +12,7 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 func capsOf(t *testing.T, names ...string) manifest.Caps {

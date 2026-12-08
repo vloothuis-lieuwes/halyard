@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // Version is the core version this package implements.

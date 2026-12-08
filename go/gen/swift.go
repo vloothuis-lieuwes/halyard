@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // SwiftBaseline is the Swift type of the baseline's generated code. It is

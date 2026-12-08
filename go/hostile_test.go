@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 func TestInputHostileTypes(t *testing.T) {

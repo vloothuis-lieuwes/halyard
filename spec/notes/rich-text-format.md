@@ -26,7 +26,7 @@ Core (this repo):
 - Schema and generated types: `format` enum with the single value
   `markdown` (`go/types.go` `FormatMarkdown`, the JSON schema, Elixir and
   test vectors).
-- Go TUI (`go/tui/form.go`): a taller editor with the label "(Markdown)".
+- Go TUI (`go/client/tui/form.go`): a taller editor with the label "(Markdown)".
   It never renders Markdown; server text is drawn as is.
 - Swift (`swift/DESIGN.md`): `MarkdownView` renders a small, safe subset
   as a preview. Raw HTML stays text, remote images are not loaded, unsafe

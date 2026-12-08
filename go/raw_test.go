@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 // The baseline helpers write raw values that ParseRaw accepts.

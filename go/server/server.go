@@ -17,7 +17,7 @@ import (
 	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // ErrNotFound makes the page endpoint answer 404 and ends a stream with a

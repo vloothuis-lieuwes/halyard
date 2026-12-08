@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // CheckPage checks a page against the catalog and the caps

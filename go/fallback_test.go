@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 const codeManifest = `{"halyardManifest": 1, "vocabulary": "fb", "blocks": {

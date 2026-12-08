@@ -1,8 +1,8 @@
 package halyard
 
 import (
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // CapsFallbackPage returns p as a server sends it for caps. Without

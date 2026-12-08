@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vloothuis-lieuwes/halyard/go/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 // Input types and formats (spec 6.5, 6.5.2).

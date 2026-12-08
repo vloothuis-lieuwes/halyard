@@ -1,6 +1,6 @@
 package halyard
 
-import "github.com/vloothuis-lieuwes/halyard/go/manifest"
+import "github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 
 // Decorated is a decoration a client draws: its canonical name and its
 // decoded props, with defaults.

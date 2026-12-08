@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"github.com/vloothuis-lieuwes/halyard/go/gen"
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 type genFlags struct {

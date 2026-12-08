@@ -28,12 +28,12 @@ never carry information.
 | `spec/core.md` | The core specification. |
 | `spec/manifest.md` | Vocabulary manifests: format, decoding, compatibility. |
 | `spec/manifests/halyard/` | The baseline vocabulary's manifest, one file per type. Edit these. |
-| `spec/manifests/halyard.json` | The baseline manifest as one document, built by `halyard bundle`. `go/manifest/` and `elixir/priv/` hold copies. |
+| `spec/manifests/halyard.json` | The baseline manifest as one document, built by `halyard bundle`. `go/domain/manifest/` and `elixir/priv/` hold copies. |
 | `spec/schema/` | JSON Schema for pages, frames, submits, outcomes, the shell, manifests and scenarios. |
 | `spec/vectors/` | Test vectors every implementation runs. |
 | `spec/scenarios/` | Client scenarios that `halyard scenarios` plays. |
 | `go/` | Go runtime: core functions, manifests, HTTP server helpers, client, page session, the `halyard` tool (gen, bundle, diff, conform, scenarios). |
-| `go/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
+| `go/client/tui/` | Terminal client built with Bubble Tea. Its own Go module. |
 | `ts/` | TypeScript runtime: core functions, client, page session. |
 | `ts/lit/` | Web client built with Lit: renderer registry, `<halyard-app>`, forms, the screen stack in browser history. A Git install of this repository exports it as `@sourcehaven/halyard/lit`, `@sourcehaven/halyard/lit/app` and `@sourcehaven/halyard/lit/style.css`; install `lit` alongside. |
 | `elixir/` | Elixir package: core functions, manifests, server checks, a Plug adapter. |
@@ -49,8 +49,8 @@ only grows (spec 14).
 
 ## Terminal client
 
-`go/tui` draws Halyard pages in a terminal. It is its own Go module, so the
-core module keeps no dependencies. `go/tui/DESIGN.md` describes it.
+`go/client/tui` draws Halyard pages in a terminal. It is its own Go module, so the
+core module keeps no dependencies. `go/client/tui/DESIGN.md` describes it.
 
 Generate the typed props and a renderer scaffold for each vocabulary, edit
 the scaffold, and compile your app:
@@ -62,7 +62,7 @@ halyard gen -tui renderers.go -tui-types example.com/app/tasks tasks.json
 
 The scaffold registers every type of the vocabulary. Delete a registration
 to stop claiming that type; the server then sends its baseline fallback.
-`go/tui/example` is a client for the shared demo server.
+`go/client/tui/example` is a client for the shared demo server.
 
 ## Elixir
 

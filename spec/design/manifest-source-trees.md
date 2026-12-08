@@ -101,7 +101,7 @@ the same (`manifest.md` 4).
 ### 3.5 The baseline
 
 - `spec/manifests/halyard/` is the source tree of the baseline.
-- `spec/manifests/halyard.json` is its bundle. `go/manifest/halyard.json`
+- `spec/manifests/halyard.json` is its bundle. `go/domain/manifest/halyard.json`
   and `elixir/priv/halyard.json` stay byte copies of it.
 - `.gitattributes` marks the three bundles `linguist-generated`, so GitHub
   folds them in reviews.

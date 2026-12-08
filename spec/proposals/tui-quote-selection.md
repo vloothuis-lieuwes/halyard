@@ -2,7 +2,7 @@
 
 Status: accepted by Jeroen on 2026-12-08 (goldmark rewrite in v1). Reviewed
 once; findings folded in (section 6).
-Client change in `go/tui` and halyard-components `go/tuilens`, one
+Client change in `go/client/tui` and halyard-components `go/tuilens`, one
 sentence in the components vocabulary (12.2). No core
 change.
 
@@ -17,7 +17,7 @@ The protocol has this: the `quote` gesture (core 6.4) sends
 passage" on the description, a `text@1` block with Markdown in the
 `item@1` lens.
 
-`go/tui` already has a `v` selection (`selection.go`, #86), but:
+`go/client/tui` already has a `v` selection (`selection.go`, #86), but:
 
 - It works only on `halyard.entry@1` blocks on list pages, so `v` does
   nothing on a rela description.
@@ -101,7 +101,7 @@ type PassageRun struct {
 
 - `Block` registration gets an option for the passage, so the decode is
   not repeated: `tui.Block(r, typ, decode, view, tui.WithPassage(fn))`.
-- `go/tui` gives `halyard.entry@1` one line per `\n`.
+- `go/client/tui` gives `halyard.entry@1` one line per `\n`.
 - `text@1` with Markdown: a soft break is a space; a paragraph, heading,
   list item or table row ends a line. List markers, task boxes and quote
   bars are `Lead` and `Hang`. A link's text is text and its target
@@ -194,7 +194,7 @@ view closes and says so (today's `keepSelect`). Rela gives the action
 
 Components vocabulary 12.2: "Swift sends quotes through the twin. The
 terminal opens a selection view of the displayed text, from a key or
-from the twin." The passage hook is a `go/tui` API, not a protocol rule.
+from the twin." The passage hook is a `go/client/tui` API, not a protocol rule.
 
 ## 3. Threat model
 
@@ -224,7 +224,7 @@ Residual risks:
 
 ## 4. Tests
 
-- `go/tui`: `entry@1` passage; cluster steps over emoji, flags and
+- `go/client/tui`: `entry@1` passage; cluster steps over emoji, flags and
   combining accents; a wide character at the wrap edge; each key in 2.2,
   including `gg`, `g` then another key, and `esc` twice; `V` over wrapped
   lines; `Extra` inside and at the ends of a quote; prefix and suffix

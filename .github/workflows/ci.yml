@@ -26,18 +26,18 @@ jobs:
       - run: go run ./cmd/halyard gen -check -swift ../swift/Example/App/Tasks.swift cmd/halyard-demo/tasks.json
       - run: go run ./cmd/halyard bundle -check ../spec/manifests/halyard ../spec/manifests/halyard.json
       - run: go test -run 'TestVectors/scale' .
-      - run: go test -run 'TestParseFSWorstCase' ./manifest
+      - run: go test -run 'TestParseFSWorstCase' ./domain/manifest
 
   tui:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: go/tui
+        working-directory: go/client/tui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go/tui/go.mod
+          go-version-file: go/client/tui/go.mod
           cache: false
       - run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff

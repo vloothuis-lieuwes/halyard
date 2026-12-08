@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 func runDiff(args []string, stdout, stderr io.Writer) int {

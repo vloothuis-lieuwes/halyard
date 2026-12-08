@@ -21,7 +21,7 @@ spec, the runtimes or HalyardUI.
   Every member has a default, so `{}` draws the default art. The generator
   makes separate enums for `shot`, so the two lists of values are kept equal
   by hand.
-- Regenerate `Tasks.swift`, `go/tui/example/tasks/tasks_gen.go` and
+- Regenerate `Tasks.swift`, `go/client/tui/example/tasks/tasks_gen.go` and
   `ts/lit/example/tasks.gen.ts`.
 - The demo server sends three shots on the `hero` poster of a poster
   page. Cards in the Gallery send none.

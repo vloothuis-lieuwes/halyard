@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 // LitImport is the module of the web client.

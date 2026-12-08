@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/vloothuis-lieuwes/halyard/go/manifest"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 )
 
 func readManifest(t *testing.T, path string) *manifest.Manifest {
@@ -41,7 +41,7 @@ func compare(t *testing.T, path string, code []byte, err error, cmd string) {
 
 const (
 	demoCmd     = "go run ./cmd/halyard gen -go gen/internal/demo/demo_gen.go -package demo -ts ../ts/test/demo.gen.ts -ts-import ../src/index.js gen/testdata/demo.json"
-	baselineCmd = "go run ./cmd/halyard gen -go baseline/baseline_gen.go -package baseline -ts ../ts/src/baseline.gen.ts -ts-import ./manifest.js ../spec/manifests/halyard.json"
+	baselineCmd = "go run ./cmd/halyard gen -go domain/baseline/baseline_gen.go -package baseline -ts ../ts/src/baseline.gen.ts -ts-import ./manifest.js ../spec/manifests/halyard.json"
 )
 
 func TestGoldenDemo(t *testing.T) {
@@ -55,7 +55,7 @@ func TestGoldenDemo(t *testing.T) {
 func TestBaselineNotStale(t *testing.T) {
 	m := readManifest(t, "../../spec/manifests/halyard.json")
 	code, err := Go(m, "baseline")
-	compare(t, "../baseline/baseline_gen.go", code, err, baselineCmd)
+	compare(t, "../domain/baseline/baseline_gen.go", code, err, baselineCmd)
 	code, err = TS(m, "./manifest.js")
 	compare(t, "../../ts/src/baseline.gen.ts", code, err, baselineCmd)
 }

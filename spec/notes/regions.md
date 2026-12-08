@@ -13,7 +13,7 @@ Core 2.1 has one **side page** (`spec/core.md` 10.2, design
 `side`. The client keeps it and its stream while the path stays the same.
 Navigation from it replaces the whole stack. rela uses it as its sidebar
 (`/_side`, or `/s/<space>/_side` inside a space). Every client draws it as
-the leading column: web `HalyardApp.vue`, TUI `go/tui/layout.go`, Swift
+the leading column: web `HalyardApp.vue`, TUI `go/client/tui/layout.go`, Swift
 `HalyardApp.swift`.
 
 rela's own web interface has more than a sidebar:

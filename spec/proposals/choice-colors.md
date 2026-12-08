@@ -140,7 +140,7 @@ tui.ChoiceColor(r, "halyard-components.choice-colors@1", func(props map[string]a
 ```
 
 - The TUI draws a choice as one row of labels, the chosen one in brackets
-  and bold (`go/tui/form.go`). The chosen label also gets the colour as a
+  and bold (`go/client/tui/form.go`). The chosen label also gets the colour as a
   background, with a foreground the hook chooses for contrast.
 - Both colours of `tui.TagColor` are checked like the swatch colour of app input types
   (`swatchColor`); a string that fails the check is dropped. No raw escape
