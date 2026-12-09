@@ -32,11 +32,13 @@ type textSel struct {
 	twin bool
 
 	cells     []gcell
-	leads     []string // per passage line: drawn before its first part
-	hangs     []string // per passage line: drawn before its wrapped parts
-	lineStart []int    // first cell of each passage line, and len(cells)
-	disp      []rune   // the displayed text: no Extra, "\n" between lines
-	bound     []bool   // cluster boundaries of disp
+	leads     []string         // per passage line: drawn before its first part
+	hangs     []string         // per passage line: drawn before its wrapped parts
+	gaps      []bool           // per passage line: a blank row before it
+	styles    []lipgloss.Style // run styles; cells point in by index, 0 unstyled
+	lineStart []int            // first cell of each passage line, and len(cells)
+	disp      []rune           // the displayed text: no Extra, "\n" between lines
+	bound     []bool           // cluster boundaries of disp
 
 	cur    int // the cursor, a cell
 	anchor int // the other end, or -1 before there is a selection
@@ -58,12 +60,14 @@ type gcell struct {
 	off   int // offset in disp, or -1 for Extra
 	mark  bool
 	space bool
+	style int // index in textSel.styles
 }
 
 // srow is one drawn row: cells [start, end) of passage line line.
 type srow struct {
 	line, start, end int
 	first            bool
+	blank            bool // a Gap row: drawn empty, never holds the cursor
 }
 
 // isQuoteSpace reports whether r is white space as JavaScript's \s
@@ -126,11 +130,13 @@ func newTextSel(b *halyard.Block, plines []PassageLine) *textSel {
 	text, _ := b.Props["text"].(string)
 	textLen := len([]rune(text))
 	covered := markCover(halyard.Marks(b), textLen)
-	s := &textSel{id: b.ID, label: Line(clip(b.Name(), 200)), anchor: -1, col: -1}
+	s := &textSel{id: b.ID, label: Line(clip(b.Name(), 200)), anchor: -1, col: -1, styles: []lipgloss.Style{{}}}
 	var key strings.Builder
+	gap := false
 	for _, pl := range plines {
 		start := len(s.cells)
 		line := len(s.leads)
+		gap = gap || pl.Gap
 		for _, run := range pl.Runs {
 			t := Line(run.Text)
 			src := run.Src
@@ -139,7 +145,14 @@ func newTextSel(b *halyard.Block, plines []PassageLine) *textSel {
 			}
 			key.WriteString(t)
 			key.WriteByte(0)
+			first := len(s.cells)
 			s.addRun(t, src, run.Extra, line, covered)
+			if !isPlain(run.Style) && len(s.cells) > first {
+				for i := first; i < len(s.cells); i++ {
+					s.cells[i].style = len(s.styles)
+				}
+				s.styles = append(s.styles, run.Style)
+			}
 		}
 		if len(s.cells) == start {
 			continue
@@ -147,6 +160,8 @@ func newTextSel(b *halyard.Block, plines []PassageLine) *textSel {
 		key.WriteString(pl.Lead + "\x00" + pl.Hang + "\n")
 		s.leads = append(s.leads, Line(pl.Lead))
 		s.hangs = append(s.hangs, Line(pl.Hang))
+		s.gaps = append(s.gaps, gap && line > 0)
+		gap = false
 		s.lineStart = append(s.lineStart, start)
 	}
 	s.lineStart = append(s.lineStart, len(s.cells))
@@ -492,6 +507,9 @@ func (s *textSel) layout(width int) {
 	s.rows, s.width = nil, width
 	for l := range s.leads {
 		start, end := s.lineStart[l], s.lineStart[l+1]
+		if s.gaps[l] {
+			s.rows = append(s.rows, srow{line: l, start: start, end: start, blank: true})
+		}
 		first := true
 		for start < end {
 			pre := s.hangs[l]
@@ -584,6 +602,10 @@ func (m *model) selectView(width, height int) (string, int, int) {
 	curRow, curCol := 0, 0
 	for i := top; i < len(s.rows) && i < top+bodyH; i++ {
 		r := s.rows[i]
+		if r.blank {
+			out = append(out, "")
+			continue
+		}
 		pre := s.hangs[r.line]
 		if r.first {
 			pre = s.leads[r.line]
@@ -614,23 +636,32 @@ func (m *model) selectView(width, height int) (string, int, int) {
 		}
 		var piece strings.Builder
 		for j := r.start; j < r.end; {
-			k := kind(j)
+			k, st := kind(j), s.cells[j].style
 			if j == s.cur {
 				curRow, curCol = len(out), lipgloss.Width(pre)+s.colOf(r, j)
 			}
 			piece.Reset()
-			for ; j < r.end && kind(j) == k; j++ {
+			for ; j < r.end && kind(j) == k && s.cells[j].style == st; j++ {
 				piece.WriteString(s.cells[j].s)
 			}
-			if k == 0 {
+			switch {
+			case k == 0 && st == 0:
 				b.WriteString(piece.String())
-			} else {
+			case st == 0 || k == 3 || k == 7:
 				b.WriteString(styles[k].Render(piece.String()))
+			default:
+				// The run's look under the cursor, selection and mark.
+				b.WriteString(styles[k].Inherit(s.styles[st]).Render(piece.String()))
 			}
 		}
 		out = append(out, b.String())
 	}
 	return strings.Join(out, "\n"), curRow, curCol
+}
+
+// isPlain reports whether st draws text as it is.
+func isPlain(st lipgloss.Style) bool {
+	return st.String() == "" && st.Render("x") == "x"
 }
 
 // ansiCut cuts plain s to width cells.

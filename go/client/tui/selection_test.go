@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
@@ -508,5 +509,33 @@ func TestQuoteViewCleansServerText(t *testing.T) {
 	keys(m, "v", "G")
 	if v, _ := s.values(); strings.ContainsAny(v["quote"].(string), "\x1b\u0085 ‮\x07") {
 		t.Fatalf("quote %q", v["quote"])
+	}
+}
+
+// A passage draws as the block view does: run styles and blank lines
+// between paragraphs, neither of which is selected or sent.
+func TestQuoteViewKeepsTheLook(t *testing.T) {
+	bold := lipgloss.NewStyle().Bold(true)
+	s := selOf(t, "# Title\n\nBody text", nil,
+		PassageLine{Runs: []PassageRun{{Text: "Title", Src: 2, Style: bold}}},
+		PassageLine{Gap: true, Runs: []PassageRun{{Text: "Body text", Src: 9}}})
+	m := modelWith(s)
+	out, _, _ := m.selectView(80, 10)
+	lines := strings.Split(plain(out), "\n")
+	if len(lines) < 5 || lines[2] != "Title" || lines[3] != "" || lines[4] != "Body text" {
+		t.Fatalf("view:\n%q", lines)
+	}
+	if !strings.Contains(out, bold.Render("itle")) {
+		t.Fatalf("the heading lost its style:\n%q", out)
+	}
+	keys(m, "V", "j")
+	v, _ := s.values()
+	if v["quote"] != "Title\nBody text" {
+		t.Fatalf("quote %q", v["quote"])
+	}
+	// j from the heading lands on the body, not on the blank row.
+	keys(m, "esc", "g", "g", "j")
+	if c := s.cells[s.cur]; c.line != 1 {
+		t.Fatalf("cursor on line %d", c.line)
 	}
 }
