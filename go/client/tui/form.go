@@ -31,7 +31,10 @@ type choice struct{ Value, Label string }
 // asks for itself.
 type input struct {
 	Name, Label, Type, Help string
-	Required, Readonly      bool
+	// Placeholder is example text shown inside the empty input; it is
+	// never a value (spec 6.5).
+	Placeholder        string
+	Required, Readonly bool
 	// Value is the initial value; Values the initial values of a
 	// multichoice.
 	Value   string
@@ -52,7 +55,7 @@ type input struct {
 
 // inputOf returns the input of an input block with label and props in.
 func inputOf(label string, in baseline.InputV1) input {
-	out := input{Name: in.Name, Label: label, Type: in.Input, Help: in.Help, Required: in.Required, Readonly: in.Readonly,
+	out := input{Name: in.Name, Label: label, Type: in.Input, Help: in.Help, Placeholder: Line(clip(in.Placeholder, 512)), Required: in.Required, Readonly: in.Readonly,
 		Value: in.Value, Values: in.Values, MinLength: int(min(in.MinLength, 1<<20)), MaxLength: int(min(in.MaxLength, 1<<20)),
 		Pattern: in.Pattern, Source: in.Source, Format: in.Format,
 		Min: number(in.Min), Max: number(in.Max), Step: number(in.Step)}
@@ -234,6 +237,7 @@ func newField(in input, width int) *field {
 		if in.Format == "markdown" {
 			fd.area.SetHeight(10)
 		}
+		fd.area.Placeholder = in.Placeholder
 		fd.area.SetValue(fd.shown)
 		// The input may change text as it takes it; compare with what it holds.
 		fd.shown = fd.area.Value()
@@ -261,7 +265,9 @@ func newField(in input, width int) *field {
 		fd.text.SetWidth(max(20, width-8))
 		fd.text.SetValue(fd.shown)
 		fd.shown = fd.text.Value()
-		if in.Type == "date" {
+		if in.Placeholder != "" {
+			fd.text.Placeholder = in.Placeholder
+		} else if in.Type == "date" {
 			fd.text.Placeholder = "YYYY-MM-DD"
 		}
 		if in.MaxLength > 0 {
@@ -286,7 +292,7 @@ func (fd *field) setApp(r *Renderers) *field {
 // use draws fd with app control c.
 func (fd *field) use(c *InputControl) {
 	fd.app = c
-	if c != nil && c.Placeholder != "" && fd.in.Type == "text" {
+	if c != nil && c.Placeholder != "" && fd.in.Placeholder == "" && fd.in.Type == "text" {
 		fd.text.Placeholder = Line(c.Placeholder)
 	}
 }

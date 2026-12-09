@@ -8,11 +8,13 @@ import { openModal } from "./modal.js";
 export class HyColorElement extends LitElement {
   static override properties = {
     fieldId: { attribute: false }, label: { attribute: false },
-    required: { attribute: false }, value: { attribute: false }, keep: { attribute: false }, choosing: { state: true },
+    required: { attribute: false }, placeholder: { attribute: false }, value: { attribute: false }, keep: { attribute: false }, choosing: { state: true },
   };
   fieldId = "";
   label = "";
   required = false;
+  /** Example text inside the empty field (spec 6.5). */
+  placeholder = "";
   value = "";
   /** Keeps the input after a pick, in an autosave form (spec 6.5.4). */
   keep: () => void = () => {};
@@ -32,7 +34,7 @@ export class HyColorElement extends LitElement {
     const color = this.value.trim();
     const valid = /^#[0-9a-f]{6}$/i.test(color);
     return html`<input ${ref(this.text)} id=${this.fieldId} type="text"
-        ?required=${this.required} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
+        ?required=${this.required} placeholder=${this.placeholder || nothing} .value=${this.value} aria-describedby=${valid ? nothing : `${this.fieldId}-guidance`}
         @input=${(e: Event) => { this.value = (e.target as HTMLInputElement).value; }} />
       <button type="button" aria-label=${msg("chooseColorOf", this.label)} @click=${() => { this.choosing = true; }}>${msg("chooseColor")}</button>
       ${this.choosing ? html`<dialog ${ref(this.dialog)} ${ref(openModal)} class="hy-dialog hy-color-dialog"
@@ -70,4 +72,5 @@ if (!customElements.get("hy-color")) customElements.define("hy-color", HyColorEl
 
 /** A control for an app input type whose value is `#rrggbb`; register it with Renderers.input. */
 export const colorInput: InputRenderer = (c) => html`
-  <hy-color .fieldId=${c.id} .label=${c.label} .required=${c.props.required} .value=${c.value} .keep=${c.keep}></hy-color>`;
+  <hy-color .fieldId=${c.id} .label=${c.label} .required=${c.props.required} .placeholder=${c.props.placeholder}
+    .value=${c.value} .keep=${c.keep}></hy-color>`;

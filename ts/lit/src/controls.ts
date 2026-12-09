@@ -265,6 +265,7 @@ export class HySuggestElement extends LitElement {
     block: { attribute: false },
     format: { attribute: false },
     required: { attribute: false },
+    placeholder: { attribute: false },
     value: { attribute: false },
     entries: { attribute: false },
     fetchPage: { attribute: false },
@@ -273,6 +274,8 @@ export class HySuggestElement extends LitElement {
   block = "";
   format = "";
   required = false;
+  /** Example text inside the empty textarea (spec 6.5). */
+  placeholder = "";
   value = "";
   /** The entries {@link suggestEntries} keeps. */
   entries: readonly SuggestEntry[] = [];
@@ -408,7 +411,7 @@ export class HySuggestElement extends LitElement {
   protected override render(): TemplateResult {
     const active = this.q && this.choices[this.at] ? `${this.listId}-${this.at}` : nothing;
     return html`<textarea id=${this.inputId} data-hy-input=${this.block} data-hy-format=${this.format || nothing} rows="4"
-        ?required=${this.required} .value=${live(this.value)} aria-autocomplete="list" aria-controls=${this.listId}
+        ?required=${this.required} placeholder=${this.placeholder || nothing} .value=${live(this.value)} aria-autocomplete="list" aria-controls=${this.listId}
         aria-expanded=${this.q ? "true" : "false"} aria-activedescendant=${active}
         @input=${(e: Event) => this.typed(e)} @keydown=${(e: KeyboardEvent) => this.key(e)}
         @keyup=${() => this.follow()} @click=${() => this.follow()} @blur=${() => this.close()}></textarea>

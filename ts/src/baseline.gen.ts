@@ -170,6 +170,11 @@ export const manifest: Manifest = {
           "default": "",
           "doc": "An I-Regexp the whole value matches. Empty: none."
         },
+        "placeholder": {
+          "type": "string",
+          "default": "",
+          "doc": "One line of example text shown inside the empty input. Never sent."
+        },
         "readonly": {
           "type": "boolean",
           "default": false,
@@ -308,6 +313,8 @@ export interface InputV1 {
   name: string;
   /** An I-Regexp the whole value matches. Empty: none. */
   pattern: string;
+  /** One line of example text shown inside the empty input. Never sent. */
+  placeholder: string;
   /** Shown, not editable. Its value is still sent. */
   readonly: boolean;
   /** The form is not sent while this input has no value. */

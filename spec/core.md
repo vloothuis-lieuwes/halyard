@@ -704,6 +704,7 @@ An input block's `label` is the input's label. Its props (17):
 | `values` | For `multichoice`: the initial values, a list of strings. |
 | `choices` | For `choice` and `multichoice`: `{"value", "label"}` entries. |
 | `help` | One line of plain text that a client shows with the input. |
+| `placeholder` | One line of plain text that a client shows inside the input while it has no value, such as an example of what to type. It is not a value: a client never submits it and hides it once the user types. A client MAY ignore it, so it MUST NOT carry information the user needs; that belongs in `help`. |
 | `readonly` | `true`: the client shows the value and does not let the user change it. |
 | hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
 | `source`, `format`, `create`, `suggest` | For `relation` and `longtext` (6.5.2). |
@@ -2768,7 +2769,7 @@ A server can therefore always fall back to it. Its manifest is
 | Name | Kind | Props |
 |---|---|---|
 | `halyard.entry@1` | block | `text`: string, optional, default `""`. `fields`: list of `field`, optional, default `[]`. |
-| `halyard.input@1` | block | The input props of 6.5, `name`: string, core. All others optional: `input`, `value`, `help`, `source`, `format`, `pattern`, `min`, `max`, `step`: string, default `""` (`input` default `text`). `values`: list of string, default `[]`. `choices`: list of `choice`, default `[]`. `create`: list of `create`, default `[]`. `suggest`: list of `suggest`, default `[]`. `required`, `readonly`: boolean, default `false`. `minLength`, `maxLength`: integer, default `0`. |
+| `halyard.input@1` | block | The input props of 6.5, `name`: string, core. All others optional: `input`, `value`, `help`, `placeholder`, `source`, `format`, `pattern`, `min`, `max`, `step`: string, default `""` (`input` default `text`). `values`: list of string, default `[]`. `choices`: list of `choice`, default `[]`. `create`: list of `create`, default `[]`. `suggest`: list of `suggest`, default `[]`. `required`, `readonly`: boolean, default `false`. `minLength`, `maxLength`: integer, default `0`. |
 | `halyard.section@1` | markup | none |
 | `halyard.form@1` | markup | none |
 | `halyard.related@1` | link | none |

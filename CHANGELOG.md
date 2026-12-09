@@ -3,6 +3,11 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- An input may carry `placeholder` (core 6.5): one line of example text
+  shown inside the empty input and never submitted. Lit sets the
+  `placeholder` attribute on text, longtext, number and date inputs, the
+  TUI shows it dimmed in the empty field and SwiftUI uses it as the
+  field's prompt. A read-only input shows none.
 - Lit: the page menu is a labelled button ("Actions") instead of "⋯".
   With no main page action beside it, it is drawn as the main button.
 - A decoration may colour the chosen value of a `choice` input (core

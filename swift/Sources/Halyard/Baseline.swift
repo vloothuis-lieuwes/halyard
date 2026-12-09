@@ -170,6 +170,11 @@ public enum Baseline: Vocabulary {
                   "default": "",
                   "doc": "An I-Regexp the whole value matches. Empty: none."
                 },
+                "placeholder": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "One line of example text shown inside the empty input. Never sent."
+                },
                 "readonly": {
                   "type": "boolean",
                   "default": false,
@@ -341,6 +346,8 @@ public enum Baseline: Vocabulary {
         public var name: String
         /// An I-Regexp the whole value matches. Empty: none.
         public var pattern: String
+        /// One line of example text shown inside the empty input. Never sent.
+        public var placeholder: String
         /// Shown, not editable. Its value is still sent.
         public var readonly: Bool
         /// The form is not sent while this input has no value.
@@ -369,6 +376,7 @@ public enum Baseline: Vocabulary {
             self.minLength = values["minLength"].int
             self.name = values["name"].string
             self.pattern = values["pattern"].string
+            self.placeholder = values["placeholder"].string
             self.readonly = values["readonly"].bool
             self.required = values["required"].bool
             self.source = values["source"].string

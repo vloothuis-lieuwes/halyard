@@ -317,7 +317,9 @@ func drawField(fd *field, selected bool) string {
 	default:
 		value = Line(clip(fd.text.Value(), 512))
 	}
-	if value == "" {
+	if value == "" && in.Placeholder != "" && !in.Readonly && in.Type != "relation" && in.Type != "file" {
+		value = Styles.Dim.Render(in.Placeholder)
+	} else if value == "" {
 		value = Styles.Dim.Render("—")
 	}
 	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)

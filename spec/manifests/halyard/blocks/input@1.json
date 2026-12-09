@@ -41,6 +41,11 @@
       "default": "",
       "doc": "One line of help shown with the input."
     },
+    "placeholder": {
+      "type": "string",
+      "default": "",
+      "doc": "One line of example text shown inside the empty input. Never sent."
+    },
     "source": {
       "type": "string",
       "default": "",
