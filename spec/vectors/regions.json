@@ -22,7 +22,6 @@
       "shell": {
         "halyard": "2.1",
         "title": "App",
-        "nav": [],
         "regions": [
           {
             "id": "peek",
@@ -51,7 +50,6 @@
       "shell": {
         "halyard": "2.1",
         "title": "App",
-        "nav": [],
         "regions": [
           {
             "id": "nav",
@@ -90,7 +88,6 @@
       "shell": {
         "halyard": "2.1",
         "title": "App",
-        "nav": [],
         "regions": [
           {
             "id": "nav",
@@ -113,8 +110,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": []
     },
@@ -152,8 +148,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {
@@ -188,8 +183,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {
@@ -241,8 +235,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {
@@ -271,8 +264,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {
@@ -302,8 +294,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {
@@ -458,8 +449,7 @@
       },
       "shell": {
         "halyard": "2.1",
-        "title": "App",
-        "nav": []
+        "title": "App"
       },
       "expect": [
         {

@@ -3,6 +3,16 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- The shell's `nav` list is gone. The shell carries `menu`, the path of
+  the menu page (core 10.6), an ordinary page whose blocks with an `open`
+  action are the entries, grouped by sections. A page MAY carry its own
+  `menu`. Every client offers the menu: Lit and the TUI as a leading
+  column, SwiftUI as a sidebar or the phone's Menu tab. An entry action of
+  weight `main` makes a main entry (phone tabs); its `key` is a `g` key
+  (10.4); its `prefetch` and `region` work as on any page. `NavItem`,
+  `Shell.Nav`, `NavKeys` and the shell argument of prefetch paths are
+  removed; `MenuEntries`, `MainEntries`, `MenuKeys` and `MenuOf` replace
+  them.
 - An input may carry `placeholder` (core 6.5): one line of example text
   shown inside the empty input and never submitted. Lit sets the
   `placeholder` attribute on text, longtext, number and date inputs, the

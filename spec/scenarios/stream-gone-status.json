@@ -7,13 +7,7 @@
   "shell": {
     "halyard": "2.1",
     "title": "Board",
-    "home": "/board",
-    "nav": [
-      {
-        "label": "Board",
-        "path": "/board"
-      }
-    ]
+    "home": "/board"
   },
   "pages": {
     "board#1": {

@@ -1,0 +1,1352 @@
+{
+  "name": "menu",
+  "description": "The menu page: its entries, main entries and keys, and the menu of a screen (spec 10.6, 10.4).",
+  "cases": [
+    {
+      "name": "one action gives every block an entry",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "B",
+          "label": "Beta",
+          "path": "/item/B"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "a selector limits the entries",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block",
+              "target": {
+                "class": "c1"
+              }
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "the first open action in page order is the entry action",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "one",
+            "kind": "open",
+            "label": "one",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "/one/{id}"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "B",
+          "label": "Beta",
+          "path": "/one/B"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "submit and dismiss actions are skipped",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "s",
+            "kind": "submit",
+            "label": "S",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "d",
+            "kind": "dismiss",
+            "label": "D",
+            "to": "/d",
+            "scope": {
+              "level": "block"
+            }
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "B",
+          "label": "Beta",
+          "path": "/item/B"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "page, field and gesture actions are skipped",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "p",
+            "kind": "open",
+            "label": "P",
+            "to": "/p",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "f",
+            "kind": "open",
+            "label": "F",
+            "to": "/f/{id}",
+            "scope": {
+              "level": "field",
+              "field": "priority"
+            }
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "B",
+          "label": "Beta",
+          "path": "/item/B"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "an action with a missing placeholder is not offered",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "sub",
+            "kind": "open",
+            "label": "sub",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/s/{subject}"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "B",
+          "label": "Beta",
+          "path": "/item/B"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "a bad path makes no entry and does not fall back",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "bad",
+            "kind": "open",
+            "label": "bad",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "//evil.example/{id}"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "A",
+          "label": "Alpha",
+          "path": "/item/A"
+        },
+        {
+          "id": "C",
+          "label": "Gamma",
+          "path": "/item/C"
+        }
+      ]
+    },
+    {
+      "name": "a block label falls back to its id",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "Z",
+            "type": "halyard.entry@1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "Z",
+            "end": "Z"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "Z",
+          "label": "Z",
+          "path": "/item/Z"
+        }
+      ]
+    },
+    {
+      "name": "no actions, no entries",
+      "op": "menu_entries",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": []
+      },
+      "expect": []
+    },
+    {
+      "name": "weight main makes a main entry",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "main",
+            "kind": "open",
+            "label": "main",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": [
+        "B"
+      ]
+    },
+    {
+      "name": "at most 3, in block order",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "A"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "B"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "C"
+          },
+          {
+            "id": "D",
+            "type": "halyard.entry@1",
+            "label": "D"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "D"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "name": "a repeated path is not honoured",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/same",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": [
+        "A"
+      ]
+    },
+    {
+      "name": "a region or task entry is not main",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "r",
+            "kind": "open",
+            "label": "r",
+            "scope": {
+              "level": "block",
+              "target": "A"
+            },
+            "to": "/r/{id}",
+            "weight": "main",
+            "region": "peek"
+          },
+          {
+            "id": "t",
+            "kind": "open",
+            "label": "t",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "/t/{id}",
+            "weight": "main",
+            "intent": "task"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": [
+        "C"
+      ]
+    },
+    {
+      "name": "weight on another action does not count",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "more",
+            "kind": "open",
+            "label": "more",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/more/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "a bad entry is skipped",
+      "op": "menu_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "bad",
+            "kind": "open",
+            "label": "bad",
+            "scope": {
+              "level": "block",
+              "target": "A"
+            },
+            "to": "/\\x",
+            "weight": "main"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": [
+        "B",
+        "C"
+      ]
+    },
+    {
+      "name": "keys map to entry paths",
+      "op": "menu_keys",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "a",
+            "kind": "open",
+            "label": "a",
+            "scope": {
+              "level": "block",
+              "target": "A"
+            },
+            "to": "/a",
+            "key": "a"
+          },
+          {
+            "id": "b",
+            "kind": "open",
+            "label": "b",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "/b",
+            "key": "2"
+          },
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          }
+        ]
+      },
+      "expect": {
+        "a": "/a",
+        "2": "/b"
+      }
+    },
+    {
+      "name": "one action key names every entry it opens; the first entry wins",
+      "op": "menu_keys",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "key": "g"
+          }
+        ]
+      },
+      "expect": {
+        "g": "/item/A"
+      }
+    },
+    {
+      "name": "invalid keys are ignored and do not block later ones",
+      "op": "menu_keys",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "u",
+            "kind": "open",
+            "label": "u",
+            "scope": {
+              "level": "block",
+              "target": "A"
+            },
+            "to": "/u",
+            "key": "U"
+          },
+          {
+            "id": "l",
+            "kind": "open",
+            "label": "l",
+            "scope": {
+              "level": "block",
+              "target": "B"
+            },
+            "to": "/l",
+            "key": "ab"
+          },
+          {
+            "id": "ok",
+            "kind": "open",
+            "label": "ok",
+            "scope": {
+              "level": "block",
+              "target": "C"
+            },
+            "to": "/ok",
+            "key": "u"
+          }
+        ]
+      },
+      "expect": {
+        "u": "/ok"
+      }
+    },
+    {
+      "name": "a key on another action does not count",
+      "op": "menu_keys",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha",
+            "class": "c1"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta",
+            "class": "c2"
+          },
+          {
+            "id": "C",
+            "type": "halyard.entry@1",
+            "label": "Gamma",
+            "class": "c1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "A",
+            "end": "C"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}"
+          },
+          {
+            "id": "more",
+            "kind": "open",
+            "label": "more",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/more/{id}",
+            "key": "m"
+          }
+        ]
+      },
+      "expect": {}
+    },
+    {
+      "name": "the page's menu wins",
+      "op": "menu_of",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "menu": "/_menu"
+      },
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "menu": "/s/x/_menu"
+      },
+      "expect": "/s/x/_menu"
+    },
+    {
+      "name": "the shell's menu is the default",
+      "op": "menu_of",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "menu": "/_menu"
+      },
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "expect": "/_menu"
+    },
+    {
+      "name": "a bad page menu counts as absent",
+      "op": "menu_of",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "menu": "/_menu"
+      },
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [],
+        "menu": "//evil.example"
+      },
+      "expect": "/_menu"
+    },
+    {
+      "name": "a bad shell menu means no menu",
+      "op": "menu_of",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T",
+        "menu": "https://evil.example/"
+      },
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "expect": null
+    },
+    {
+      "name": "no menu",
+      "op": "menu_of",
+      "shell": {
+        "halyard": "2.1",
+        "title": "T"
+      },
+      "page": {
+        "halyard": "2.0",
+        "path": "/x",
+        "title": "Board",
+        "position": "p1",
+        "blocks": []
+      },
+      "expect": null
+    }
+  ]
+}
