@@ -90,6 +90,12 @@ func expand(p string) string {
 // upload sends the local file at path through c (spec 11.1) and returns
 // the upload id.
 func (t *transfer) upload(ctx context.Context, c *client.Client, path string) (string, error) {
+	// Check before opening: opening a FIFO blocks until it has a writer.
+	if st, err := os.Stat(expand(path)); err != nil {
+		return "", err
+	} else if !st.Mode().IsRegular() {
+		return "", errNotFile
+	}
 	f, err := os.Open(expand(path))
 	if err != nil {
 		return "", err
