@@ -40,6 +40,9 @@ type shellMsg struct {
 
 type changedMsg struct{ pv *pageView }
 
+// reloadedMsg reports that a reload the user asked for has finished.
+type reloadedMsg struct{}
+
 type submittedMsg struct {
 	pv     *pageView
 	action *halyard.Action
@@ -220,6 +223,9 @@ type model struct {
 	// focus is what has the keyboard: "" the main screen, focusNav the
 	// shell nav, else the id of a region.
 	focus string
+	// flat separates the columns with a rule instead of drawing each in
+	// a titled box (Config.Flat).
+	flat bool
 
 	// regions are the regions of the current screen (spec 10.2), in
 	// display order.
@@ -645,6 +651,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case loadTickMsg:
 		return m, nil
+	case reloadedMsg:
+		// Clear the notice unless something newer has replaced it.
+		if m.status == T("Reloading…") {
+			m.setInfo("")
+		}
+		return m, nil
 	case submittedMsg:
 		return m, m.submitted(msg)
 	case watchFailedMsg:
@@ -867,7 +879,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			if err := pv.sess.Load(m.ctx); err != nil {
 				return submittedMsg{pv: pv, err: err}
 			}
-			return nil
+			return reloadedMsg{}
 		}
 	case "enter":
 		if act, ok := pv.lens.(LensActivator); ok {

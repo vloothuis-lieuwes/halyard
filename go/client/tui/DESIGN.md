@@ -62,6 +62,16 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   the trailing regions on the right. When side columns would leave the
   main column fewer than 70 cells, the nav steps aside until it has the
   keyboard, and the trailing and overlay columns narrow to 24 cells.
+- Frames: each column, and each region in a column, is drawn in a
+  rounded box with its title (the shell title, or the region's page
+  title) in the top edge and one cell of padding inside; the nav has
+  a cell more, and a blank row under the top edge. The box that
+  has the keyboard has an accent border; the others are dim. Frames show
+  where each column ends and which one takes the keys, which a plain
+  rule between columns did not. They cost two rows, and the main column
+  three cells. `Config.Flat` draws the older layout: columns separated
+  by a rule, nothing around them. Frames use the terminal's own
+  background, so they never fight its theme.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected row, else its only action that is not
   a gesture when that is a core `open` or `submit` and not of weight

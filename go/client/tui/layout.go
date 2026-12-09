@@ -33,6 +33,9 @@ const (
 	readWidth           = 100
 	mainMin             = 70
 	sideMin             = 24
+	// navPad is the nav's padding inside its frame, beyond the frame's
+	// own: a row under the top edge and a cell either side.
+	navPad = 1
 )
 
 func (m *model) render() string {
@@ -64,6 +67,11 @@ func (m *model) render() string {
 			leftW = min(34, max(22, m.width/4))
 		} else {
 			leftW = lipgloss.Width(m.renderNav())
+			if m.flat {
+				leftW++ // a blank cell before the separator
+			} else {
+				leftW += 2 + 2*navPad // the padding inside the frame
+			}
 		}
 	}
 	rightW, overW := 0, 0
@@ -112,9 +120,30 @@ func (m *model) render() string {
 		overW += m.width - used
 	}
 
+	// In frames each column is a box. A side column's box takes the
+	// cells of its separator, so the widths above still hold; the main
+	// column gives four cells to its border and padding and takes back the gap
+	// before the trailing column.
+	colH, in, inX := bodyH, 0, 0
+	mainIn := mainW
+	if !m.flat {
+		colH, in, inX = bodyH-2, 1, 2
+		if leftW == m.width {
+			leftW -= 2
+		}
+		if mainW > 0 {
+			mainIn = mainW - 4
+			if rightW > 0 {
+				mainIn++
+			}
+		}
+	}
+
 	var left string
 	if leftW > 0 {
 		switch {
+		case len(lead) > 0 && !m.flat:
+			left = m.framedRegions(lead, leftW+2, bodyH)
 		case len(lead) > 0:
 			title := "Halyard"
 			if m.shell != nil && m.shell.Title != "" {
@@ -124,6 +153,13 @@ func (m *model) render() string {
 			// One blank cell before the separator, so a badge never
 			// touches it.
 			left = head + "\n" + m.renderRegions(lead, max(1, leftW-1), bodyH-1)
+		case !m.flat:
+			title := "Halyard"
+			if m.shell != nil && m.shell.Title != "" {
+				title = m.shell.Title
+			}
+			nav := lipgloss.NewStyle().Padding(navPad, navPad).Render(m.renderNav())
+			left = frame(nav, title, leftW+2, bodyH, m.focus == focusNav)
 		default:
 			left = m.renderNav()
 		}
@@ -134,37 +170,40 @@ func (m *model) render() string {
 	var main string
 	pageH := bodyH
 	if mainW > 0 {
-		head := m.header(mainW)
-		if f := m.filterLine(mainW); f != "" {
+		head := m.header(mainIn)
+		if f := m.filterLine(mainIn); f != "" {
 			head += "\n" + f
 		}
-		pageH = max(1, bodyH-lipgloss.Height(head)-1)
+		pageH = max(1, colH-lipgloss.Height(head)-1)
 		var body string
 		pv := drawn(m.top())
 		switch {
 		case m.help:
-			body = m.helpView(mainW, pageH)
+			body = m.helpView(mainIn, pageH)
 		case pv == nil:
 			// Before the shell: a placeholder, only once it is slow.
 			if time.Since(m.started) >= loadDelay {
 				body = Styles.Dim.Render(T("Loading…"))
 			}
 		default:
-			w := mainW
+			w := mainIn
 			if pv.lens == nil {
-				w = min(mainW, readWidth)
+				w = min(mainIn, readWidth)
 			}
 			body = m.renderPage(pv, w, pageH)
 		}
 		switch {
 		case m.form != nil && m.form.fullScreen():
-			body = m.form.view(mainW, pageH)
+			body = m.form.view(mainIn, pageH)
 		case m.textSel != nil && !m.help && m.menu == nil && m.form == nil:
-			body, selRow, selCol = m.selectView(mainW, pageH)
+			body, selRow, selCol = m.selectView(mainIn, pageH)
 		}
-		rule := Styles.Dim.Render(strings.Repeat("─", mainW))
-		main = head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
-		main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
+		rule := Styles.Dim.Render(strings.Repeat("─", mainIn))
+		main = head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainIn).Height(pageH).MaxHeight(pageH).Render(body)
+		main = lipgloss.NewStyle().Width(mainIn).Height(colH).MaxHeight(colH).Render(main)
+		if !m.flat {
+			main = frame(main, "", mainIn+4, bodyH, m.focus == "")
+		}
 	}
 	// sep is a separator column: pre, the rule and post on every line.
 	sep := func(focused bool, pre, post string) string {
@@ -180,39 +219,58 @@ func (m *model) render() string {
 	row := main
 	if rightW > 0 {
 		right := lipgloss.NewStyle().Width(rightW).MaxWidth(rightW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(trail, rightW, bodyH))
-		if row == "" {
+		if !m.flat {
+			right = m.framedRegions(trail, rightW+2, bodyH)
+		}
+		switch {
+		case row == "":
 			row = right
 			boxW = rightW
-		} else {
+		case !m.flat:
+			row = lipgloss.JoinHorizontal(lipgloss.Top, row, right)
+		default:
 			row = lipgloss.JoinHorizontal(lipgloss.Top, row, sep(rg != nil && rg.place == Trailing, " ", " "), right)
 		}
 	}
 	if overW > 0 {
 		o := lipgloss.NewStyle().Width(overW).MaxWidth(overW).Height(bodyH).MaxHeight(bodyH).Render(m.renderRegions(over, max(1, overW-1), bodyH))
+		if !m.flat {
+			o = m.framedRegions(over, overW+2, bodyH)
+		}
 		if row == "" {
 			row = o
 			boxW = overW
 		} else {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay, "", " "), row)
+			if !m.flat {
+				row = lipgloss.JoinHorizontal(lipgloss.Top, o, row)
+			} else {
+				row = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay, "", " "), row)
+			}
 			if mainW > 0 {
 				x += overW + 2
 			}
 		}
 	}
 	if left != "" {
-		left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
+		if m.flat {
+			left = lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Height(bodyH).MaxHeight(bodyH).Render(left)
+		}
 		if row == "" {
 			row = left
 			boxW = leftW
 		} else {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(leftFocused, "", " "), row)
+			if !m.flat {
+				row = lipgloss.JoinHorizontal(lipgloss.Top, left, row)
+			} else {
+				row = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(leftFocused, "", " "), row)
+			}
 			if mainW > 0 {
 				x += leftW + 2
 			}
 		}
 	}
 	if selRow >= 0 {
-		m.cursor = tea.NewCursor(x+selCol, bodyH-pageH+selRow)
+		m.cursor = tea.NewCursor(x+inX+selCol, in+colH-pageH+selRow)
 	}
 	// A menu or a form box is drawn over the screen, which shows dim
 	// behind it.
@@ -226,13 +284,13 @@ func (m *model) render() string {
 	if box != "" {
 		// Under the selected row when it fits, so the row it acts on
 		// stays in view; else under the title.
-		top := 2
+		top := 2 + in
 		if pv := drawn(m.top()); mainW > 0 && m.focusedPV() == m.top() && pv != nil && pv.selEnd >= 0 {
-			if y := bodyH - pageH + pv.selEnd; y+lipgloss.Height(box) <= bodyH {
+			if y := in + colH - pageH + pv.selEnd; y+lipgloss.Height(box) <= bodyH {
 				top = y
 			}
 		}
-		row = overlay(row, box, m.width, bodyH, top, x+1)
+		row = overlay(row, box, m.width, bodyH, top, x+1+inX)
 	}
 	return row + "\n" + m.footer()
 }
