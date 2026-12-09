@@ -7,6 +7,7 @@ import { ref } from "lit/directives/ref.js";
 import type { OpenMode, PageContext } from "./context.js";
 import { plainClick } from "./files.js";
 import { formElement, inputBlock } from "./form.js";
+import { item } from "./items.js";
 import { quoteTarget } from "./quote.js";
 import type { Host, MarkItem, Placement, PlaceStyle, View } from "./renderers.js";
 
@@ -99,7 +100,7 @@ export function hostFor(ctx: PageContext): Host {
     input: (b) => inputBlock(ctx, b),
     field: (id, f) => fieldLine(ctx, id, f),
     row: (b) => blockRow(ctx, b),
-    block: (b) => drawBlock(ctx, b),
+    block: (b) => html`${item(b.id, drawBlock(ctx, b))}`,
     problems: () => ctx.session.problems,
     warnings: () => [...ctx.carried, ...ctx.session.warnings, ...problemList(ctx.session.page?.warnings)],
     takeFocus: () => ctx.session.takeFocus(),
