@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
 type menuItem struct {
@@ -19,6 +20,12 @@ type menuItem struct {
 	// them, with the group's name, only while it filters.
 	nested bool
 	run    func(m *model) tea.Cmd
+	// action is the action the item runs, if it runs one.
+	action *halyard.Action
+	// accel is the letter the client picked to run the item in its menu,
+	// or ""; accelAt is its rune index in label, or -1 (pickAccels).
+	accel   string
+	accelAt int
 }
 
 // menu is a modal list of choices.
@@ -47,19 +54,31 @@ type menu struct {
 	onQuery func(m *model, q string) tea.Cmd
 	// status is a dim line under the items, such as "Searching…".
 	status string
+	// accels menus run an item by its accelerator while not filtering.
+	accels bool
 	// moved is when a change of the query last moved the cursor, so
 	// enter on a danger item that just landed under it waits (spec
 	// 6.1.4).
 	moved time.Time
 }
 
-// picker returns a menu of items that "/" filters, with the cursor on the
-// first item that is not a danger.
+// picker returns a menu of actions that "/" filters, with an accelerator
+// per item and the cursor on the first item that is not a danger.
 func picker(title string, items []menuItem) *menu {
-	mn := &menu{title: title, items: items, slash: true}
+	pickAccels(items)
+	mn := &menu{title: title, items: items, slash: true, accels: true}
 	mn.settle()
 	return mn
 }
+
+// actionsMenu returns a menu of actions with an accelerator per item.
+func actionsMenu(title string, items []menuItem) *menu {
+	pickAccels(items)
+	return &menu{title: title, items: items, accels: true}
+}
+
+// showAccels reports whether the menu draws and runs accelerators now.
+func (mn *menu) showAccels() bool { return mn.accels && !mn.typeahead }
 
 // settle puts the cursor on the first shown item that is not a danger,
 // else the first.
@@ -152,6 +171,13 @@ func (mn *menu) update(m *model, k tea.KeyPressMsg) (done bool, cmd tea.Cmd) {
 				return true, it.run(m)
 			}
 		}
+		if mn.showAccels() {
+			for _, i := range shown {
+				if it := mn.items[i]; it.accel != "" && it.accel == key {
+					return true, it.run(m)
+				}
+			}
+		}
 	}
 	return false, nil
 }
@@ -182,6 +208,9 @@ func (mn *menu) view(width int) string {
 		if it.key != "" {
 			w += 3 + lipgloss.Width(clip(it.key, 16))
 		}
+		if mn.showAccels() && it.accel != "" && it.accelAt < 0 {
+			w += 4
+		}
 		want = max(want, w)
 	}
 	boxW := min(width, max(40, min(72, want+4)))
@@ -210,7 +239,7 @@ func (mn *menu) view(width int) string {
 	}
 	for j := first; j < min(len(shown), first+window); j++ {
 		it := mn.items[shown[j]]
-		sb.WriteString(mn.itemLine(it, j == mn.cur, inner) + "\n")
+		sb.WriteString(mn.itemLine(it, j == mn.cur, inner, mn.showAccels()) + "\n")
 		if j == mn.cur && it.help != "" {
 			sb.WriteString("    " + Styles.Dim.Render(ansi.Truncate(it.help, inner-4, "…")) + "\n")
 		}
@@ -224,12 +253,18 @@ func (mn *menu) view(width int) string {
 	return Styles.Box.Width(boxW).Render(strings.TrimSuffix(sb.String(), "\n"))
 }
 
-// itemLine draws item it on one line of inner cells.
-func (mn *menu) itemLine(it menuItem, cur bool, inner int) string {
+// itemLine draws item it on one line of inner cells. With accels, its
+// accelerator is underlined in the label, or shown as a key after it
+// when the label does not show it.
+func (mn *menu) itemLine(it menuItem, cur bool, inner int, accels bool) string {
 	avail := inner - 2
 	key := ""
 	if it.key != "" {
 		key = " " + Styles.Key.Render("["+clip(it.key, 16)+"]")
+	}
+	accel := accels && it.accel != ""
+	if accel && it.accelAt < 0 {
+		key, accel = " "+Styles.Key.Render("["+it.accel+"]"), false
 	}
 	avail -= lipgloss.Width(key)
 	label := clip(it.label, 256)
@@ -247,7 +282,19 @@ func (mn *menu) itemLine(it menuItem, cur bool, inner int) string {
 		}
 	}
 	lw = min(lw, avail-dw-btoi(dw > 0)*2)
-	line := ansi.Truncate(label, max(1, lw), "…")
+	var line string
+	if accel {
+		var shown bool
+		line, shown = accelLabel(label, it.accelAt, lw, lipgloss.NewStyle())
+		if !shown {
+			// Cut away: the letter goes after the label instead.
+			key = " " + Styles.Key.Render("["+it.accel+"]")
+			lw = max(1, lw-4)
+			line = ansi.Truncate(label, lw, "…")
+		}
+	} else {
+		line = ansi.Truncate(label, max(1, lw), "…")
+	}
 	if it.decline {
 		line = Styles.Problem.Render(line)
 	}
@@ -277,6 +324,8 @@ func (mn *menu) hints() []hint {
 	switch {
 	case mn.typeahead:
 		return []hint{{label: T("type to filter")}, {key: "↑/↓", label: T("move")}, {key: "enter", label: T("choose")}, {key: "esc", label: T("cancel")}}
+	case mn.slash && hasAccels(mn.items):
+		return []hint{{key: "enter", label: T("choose")}, {label: T("underlined letter runs")}, {key: "/", label: T("filter")}, {key: "esc", label: T("cancel")}}
 	case mn.slash:
 		return []hint{{key: "enter", label: T("choose")}, {key: "/", label: T("filter")}, {key: "esc", label: T("cancel")}}
 	}

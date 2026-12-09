@@ -30,16 +30,22 @@ func pickLang(tag string) string {
 	return "en"
 }
 
+// deviceZone is the device's zone: time.Local, which follows TZ. Tests
+// swap it instead of time.Local, which the runtime reads unguarded.
+var deviceZone atomic.Pointer[time.Location]
+
+func init() { deviceZone.Store(time.Local) }
+
 // pickZone answers the IANA zone name, or the device's zone when the name
-// is empty or unknown. The device's zone is time.Local, which follows TZ:
-// it is also the starting zone before the shell arrives (spec 10).
+// is empty or unknown. The device's zone is also the starting zone before
+// the shell arrives (spec 10).
 func pickZone(name string) *time.Location {
 	if name == "" {
-		return time.Local
+		return deviceZone.Load()
 	}
 	loc, err := time.LoadLocation(name)
 	if err != nil || loc.String() == "Local" {
-		return time.Local
+		return deviceZone.Load()
 	}
 	return loc
 }
@@ -110,7 +116,7 @@ func Zone() *time.Location {
 	if loc := curZone.Load(); loc != nil {
 		return loc
 	}
-	return time.Local
+	return deviceZone.Load()
 }
 
 var nl = map[string]string{
@@ -221,29 +227,30 @@ var nl = map[string]string{
 	"and %d more": "en nog %d",
 
 	// Key bar.
-	"help":           "hulp",
-	"pane":           "venster",
-	"quit":           "stoppen",
-	"go to":          "ga naar",
-	"page":           "pagina",
-	"%d selected":    "%d gekozen",
-	"space":          "spatie",
-	"mark":           "markeren",
-	"bulk actions":   "bulkacties",
-	"clear":          "wissen",
-	"reload":         "herladen",
-	"select":         "kiezen",
-	"filter":         "filteren",
-	"choose":         "kiezen",
-	"cancel":         "annuleren",
-	"move":           "verplaatsen",
-	"type to filter": "typ om te filteren",
-	"search":         "zoeken",
-	"Search":         "Zoeken",
-	"close":          "sluiten",
-	"main":           "hoofdvenster",
-	"back":           "terug",
-	"form":           "formulier",
+	"help":                   "hulp",
+	"pane":                   "venster",
+	"quit":                   "stoppen",
+	"go to":                  "ga naar",
+	"page":                   "pagina",
+	"%d selected":            "%d gekozen",
+	"space":                  "spatie",
+	"mark":                   "markeren",
+	"bulk actions":           "bulkacties",
+	"clear":                  "wissen",
+	"reload":                 "herladen",
+	"select":                 "kiezen",
+	"filter":                 "filteren",
+	"choose":                 "kiezen",
+	"underlined letter runs": "onderstreepte letter voert uit",
+	"cancel":                 "annuleren",
+	"move":                   "verplaatsen",
+	"type to filter":         "typ om te filteren",
+	"search":                 "zoeken",
+	"Search":                 "Zoeken",
+	"close":                  "sluiten",
+	"main":                   "hoofdvenster",
+	"back":                   "terug",
+	"form":                   "formulier",
 	"%s just came under the cursor; press enter again to run it.": "%s staat net onder de cursor; druk nog eens op enter om het uit te voeren.",
 	"This app has no search.":                                     "Deze app heeft geen zoekfunctie.",
 	"Type to search items.":                                       "Typ om items te zoeken.",

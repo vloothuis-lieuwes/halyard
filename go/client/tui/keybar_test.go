@@ -103,9 +103,9 @@ func TestBarShowsWhatKeysRun(t *testing.T) {
 			t.Errorf("footer %q shows %q", f, not)
 		}
 	}
-	// The main page action is in the header.
-	if head := plain(h.m.render()); !strings.Contains(strings.SplitN(head, "\n", 2)[0], "n New task") {
-		t.Errorf("header lacks the main action: %q", strings.SplitN(head, "\n", 2)[0])
+	// The main page action is in the header, under the frame's top edge.
+	if head := strings.Split(plain(h.m.render()), "\n")[1]; !strings.Contains(head, "n New task") {
+		t.Errorf("header lacks the main action: %q", head)
 	}
 	h.key("x")
 	h.until("Alpha")

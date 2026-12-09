@@ -43,6 +43,7 @@ func TestListFieldWrapsUnderItsLabel(t *testing.T) {
 	screen := ansi.Strip(h.until("Login:"))
 	lines := strings.Split(screen, "\n")
 	body := func(l string) string { // the page pane, right of the sidebar
+		l = strings.TrimRight(l, " │")
 		if i := strings.LastIndex(l, "│"); i >= 0 {
 			return l[i+len("│"):]
 		}
