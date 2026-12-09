@@ -960,10 +960,15 @@ func (pv *pageView) repeatsTitle(mk, parent *halyard.Markup) bool {
 }
 
 // actionsOf returns the actions of the selected row. A form's actions are
-// drawn after the form, not here (spec 6.5).
+// drawn after the form, not here (spec 6.5). Actions the lens controls
+// (LensControls) are left out.
 func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.block != nil {
-		return pv.res.BlockActions(r.block.ID)
+		acts := pv.res.BlockActions(r.block.ID)
+		if lc, ok := pv.lens.(LensControls); ok {
+			acts = slices.DeleteFunc(slices.Clone(acts), lc.Controls)
+		}
+		return acts
 	}
 	if r.markup != nil {
 		var out []*halyard.Action
