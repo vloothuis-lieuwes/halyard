@@ -212,3 +212,32 @@ func TestDocumentTooLarge(t *testing.T) {
 		t.Fatalf("diff: %d %q", code, errOut.String())
 	}
 }
+
+func TestShow(t *testing.T) {
+	dir := t.TempDir()
+	good := write(t, dir, "good.json", `{"halyard":"2.1","path":"/p","title":"P","position":"1","blocks":[{"id":"a","type":"t@1","label":"A"}]}`)
+	bad := write(t, dir, "bad.json", `{"halyard":"2.1","path":"/p","title":"P","position":"1","blocks":[{"id":"a","type":"t@1"},{"id":"a","type":"t@1"}]}`)
+	junk := write(t, dir, "junk.json", `{`)
+	cases := []struct {
+		name string
+		args []string
+		code int
+		out  string
+	}{
+		{"ok", []string{"show", good}, 0, "P\n  path      /p\n  position  1\n- A  (a t@1)\n"},
+		{"invalid", []string{"show", bad}, 1, "P\n  path      /p\n  position  1\ninvalid page: duplicate_id (a)\n- (a t@1)\n- (a t@1)\n"},
+		{"junk", []string{"show", junk}, 2, ""},
+		{"too many", []string{"show", good, good}, 2, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errb bytes.Buffer
+			if code := run(tc.args, &out, &errb); code != tc.code {
+				t.Fatalf("code %d, want %d; stderr %s", code, tc.code, errb.String())
+			}
+			if out.String() != tc.out {
+				t.Fatalf("out %q, want %q", out.String(), tc.out)
+			}
+		})
+	}
+}

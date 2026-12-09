@@ -1590,3 +1590,98 @@ describe("<halyard-app> shell", () => {
     });
   });
 });
+
+describe("inspect", () => {
+  let server: FakeServer;
+  let app: HalyardAppElement;
+
+  beforeEach(async () => {
+    server = new FakeServer();
+    server.pages["/list"] = page("/list", {
+      title: "List",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A", class: "c", props: { text: "hello world" }, marks: [{ id: "m1", start: 0, end: 5, label: "Hi" }] },
+        { id: "b", type: "halyard.entry@1", label: "B", class: "c" },
+      ],
+      markup: [{ id: "s", kind: "halyard.section@1", label: "S", start: "a", end: "b" }],
+      links: [{ id: "k", kind: "halyard.related@1", from: "a", to: "b" }],
+      actions: [
+        { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}" },
+        { id: "move", kind: "submit", label: "Move", scope: { level: "gesture", gesture: "drop", target: "s" } },
+        { id: "q", kind: "submit", label: "Quote", scope: { level: "mark" } },
+      ],
+      classes: { c: { actions: [], drop: ["*"] } },
+    });
+    server.pages["/list"].regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { title: "Menu", blocks: [{ id: "a", type: "halyard.entry@1", label: "Menu A" }] });
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+  });
+
+  afterEach(() => app.remove());
+
+  it("describes a block with its actions, drop targets, links and enclosing markup", () => {
+    const el = app.querySelector('.hy-main-area [data-hy-id="a"]')!;
+    const got = app.inspect(el);
+    const sel = got["0 selected"]!;
+    expect(sel.kind).toBe("block");
+    expect((sel.item as { label: string }).label).toBe("A");
+    expect(sel.actions.map((a) => a.id)).toEqual(["open", "move"]);
+    expect(sel.dropTargets).toEqual({ move: ["s"] });
+    expect(sel.links?.map((l) => l.id)).toEqual(["k"]);
+    expect(sel.within).toEqual(["s"]);
+    expect(got["1 page"]).toMatchObject({ title: "List", path: "/list", position: "1" });
+    expect(got["1 page"]!.region).toBeUndefined();
+    expect(got["2 outline"]).toContain("# S");
+    expect(got["4 json"]!.blocks).toHaveLength(2);
+    // A copy: editing it does not touch the session's page.
+    (got["4 json"]!.blocks[0] as { label: string }).label = "changed";
+    expect(app.inspect(el)["4 json"]!.blocks[0]!.label).toBe("A");
+    expect(Object.keys(got)[0]).toBe("0 selected");
+  });
+
+  it("tells region pages apart from the screen when ids are equal", () => {
+    const el = app.querySelector('[data-hy-region="nav"] [data-hy-id="a"]')!;
+    const got = app.inspect(el);
+    expect((got["0 selected"]!.item as { label: string }).label).toBe("Menu A");
+    expect(got["1 page"]).toMatchObject({ title: "Menu", region: "nav" });
+  });
+
+  it("describes a mark and its actions", () => {
+    const el = app.querySelector('.hy-main-area mark[data-hy-mark="m1"]')!;
+    const sel = app.inspect(el)["0 selected"]!;
+    expect(sel.kind).toBe("mark");
+    expect(sel.block).toBe("a");
+    expect(sel.within).toEqual(["s", "a"]);
+  });
+
+  it("gives the page alone for an element outside every item, and nothing outside every view", () => {
+    const got = app.inspect(app.querySelector(".hy-main-area .hy-title")!);
+    expect(got["0 selected"]).toBeUndefined();
+    expect(got["1 page"]!.title).toBe("List");
+    expect(app.inspect(app)).toEqual({ none: true });
+  });
+
+  it("reports a leaving element", () => {
+    const el = app.querySelector('.hy-main-area [data-hy-id="b"]')!;
+    el.classList.add("hy-leaving");
+    expect(app.inspect(el)).toEqual({ leaving: true });
+  });
+
+  it("describes a shell navigation entry", async () => {
+    app.remove();
+    delete server.pages["/list"]!.regions;
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const el = app.querySelector('.hy-sidebar [data-hy-nav="1"]')!;
+    expect(app.inspect(el)).toEqual({ "0 nav": { label: "Other", path: "/other", key: "t" } });
+  });
+});

@@ -15,3 +15,4 @@ export type { ScreenHost, FormState, TargetRequest, OpenMode } from "./context.j
 export { keyActions, ancestors } from "./keys.js";
 export { msg, setLocale, getLocale, localeOf, startLocale, formatNumber, formatRaw } from "./i18n.js";
 export type { Locale, MessageId } from "./i18n.js";
+export type { Inspection, Selected, PageInfo } from "./inspect.js";

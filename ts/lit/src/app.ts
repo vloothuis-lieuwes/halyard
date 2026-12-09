@@ -34,6 +34,7 @@ import { html, LitElement, nothing, type PropertyValues, type TemplateResult } f
 import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { openModal } from "./modal.js";
+import { closestDeep, inspection, NAV_SELECTOR, type DrawnView, type Inspection } from "./inspect.js";
 import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
@@ -210,6 +211,9 @@ export class HalyardAppElement extends LitElement {
   private nav: Navigator | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly screens = new Map<string, ScreenState>();
+  /** The views the last render drew, by data-hy-screen key, and the dialogs by the key of the view they act for. For {@link inspect}. */
+  private drawn = new Map<string, DrawnView>();
+  private drawnDialogs = new Map<string, DrawnView>();
   /** Pending creates (spec 6.5.2), by the key of the screen whose relation input opened them: the input and the create entry. */
   private readonly creates = new Map<string, { input: string; entry: string }>();
   /** The key of the screen a replace in progress takes the place of. */
@@ -1133,6 +1137,8 @@ export class HalyardAppElement extends LitElement {
     }
     // A held top page that is now the older one is drawn alone until the new top page arrives.
     const older = r.older && !samePage(ctx.session.path, r.older) ? this.paneContext(r, true) : null;
+    this.drawView(r.id, false, ctx);
+    if (older) this.drawView(r.id, true, older);
     if (!older) {
       const title = ctx.session.page?.title ?? "";
       return html`<section class="hy-region" data-hy-region=${r.id} data-hy-region-type=${r.type} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!this.liveView(r.id, false, ctx)}>
@@ -1147,6 +1153,11 @@ export class HalyardAppElement extends LitElement {
         ${this.regionPage(r, ctx, false, r.depth - 1)}
       </div>
     </section>`;
+  }
+
+  private drawView(id: string, older: boolean, ctx: PageContext): void {
+    const key = regionKey(id, older);
+    this.drawn.set(key, { key, ctx, region: id, stale: this.regionViews.get(key)?.ctx !== ctx });
   }
 
   /**
@@ -1335,10 +1346,11 @@ export class HalyardAppElement extends LitElement {
             };
             // An entry that opens in a region is never the current screen (spec 10.2.3).
             const current = !item.region && item.path === bottom ? "page" : nothing;
+            const index = this.shell?.nav?.indexOf(item) ?? -1;
             return html`<li>
               ${url
-                ? html`<a class="hy-nav-item" href=${url} aria-current=${current} @click=${open}>${t(item.label)}</a>`
-                : html`<button type="button" class="hy-nav-item" aria-current=${current} @click=${open}>${t(item.label)}</button>`}
+                ? html`<a class="hy-nav-item" href=${url} data-hy-nav=${index} aria-current=${current} @click=${open}>${t(item.label)}</a>`
+                : html`<button type="button" class="hy-nav-item" data-hy-nav=${index} aria-current=${current} @click=${open}>${t(item.label)}</button>`}
             </li>`;
           })}
         </ul>
@@ -1762,6 +1774,7 @@ export class HalyardAppElement extends LitElement {
     }
     // With nothing to show, the placeholder waits as long as the progress bar, so a quick load shows nothing.
     const body = ready(on.ctx) || this.progress ? pageBody(on.ctx) : nothing;
+    this.drawn.set(on.entry.key, { key: on.entry.key, ctx: on.ctx, stale: !!held });
     // Keyed by screen, so elements that hold state never carry it from one screen to another.
     // A screen that replaced another in place keeps its elements, and with them focus, caret and scroll.
     return keyed(
@@ -1773,7 +1786,8 @@ export class HalyardAppElement extends LitElement {
     );
   }
 
-  private dialogs(ctx: PageContext): TemplateResult {
+  private dialogs(ctx: PageContext, key: string): TemplateResult {
+    this.drawnDialogs.set(key, { key, ctx });
     const req = ctx.targets;
     const picks = ctx.markChoice;
     const closePicks = (): void => {
@@ -1788,7 +1802,7 @@ export class HalyardAppElement extends LitElement {
     };
     return html`
       ${ask
-        ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
+        ? html`<dialog class="hy-dialog hy-confirm" role="alertdialog" data-hy-for=${key} ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), no())}>
             <h2>${t(ask.action.confirm ?? "")}</h2>
             <div class="hy-buttons">
               <button type="button" autofocus @click=${no}>${msg("cancel")}</button>
@@ -1801,7 +1815,7 @@ export class HalyardAppElement extends LitElement {
           </dialog>`
         : nothing}
       ${req
-        ? html`<dialog class="hy-dialog" ${ref(openModal)}
+        ? html`<dialog class="hy-dialog" data-hy-for=${key} ${ref(openModal)}
             @cancel=${(e: Event) => (e.preventDefault(), (ctx.targets = null), this.requestUpdate())}>
             <h2>${t(req.action.label)}</h2>
             ${req.targets.length === 0 ? html`<p>${msg("nowhereToMove")}</p>` : nothing}
@@ -1817,7 +1831,7 @@ export class HalyardAppElement extends LitElement {
           </dialog>`
         : nothing}
       ${picks
-        ? html`<dialog class="hy-dialog hy-mark-choice" ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), closePicks())}>
+        ? html`<dialog class="hy-dialog hy-mark-choice" data-hy-for=${key} ${ref(openModal)} @cancel=${(e: Event) => (e.preventDefault(), closePicks())}>
             ${picks.map(
               ({ mark, actions }) => html`<section role="group" aria-label=${mark.label}>
                 <h2>${t(mark.label)}</h2>
@@ -1838,7 +1852,23 @@ export class HalyardAppElement extends LitElement {
     `;
   }
 
+  /**
+   * What el shows: the block, markup entry or mark under it, the actions the
+   * client offers there, and the page of its view, as a plain JSON copy.
+   * For developer tools; it never includes the token or form drafts.
+   */
+  inspect(el: Element): Inspection {
+    if (closestDeep(el, ".hy-leaving")) return { leaving: true };
+    const nav = this.shell?.nav?.[Number(closestDeep(el, NAV_SELECTOR)?.getAttribute("data-hy-nav") ?? NaN)];
+    if (nav) return JSON.parse(JSON.stringify({ "0 nav": nav })) as Inspection;
+    const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
+    const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
+    return view ? inspection(view, el) : { none: true };
+  }
+
   protected override render(): TemplateResult {
+    this.drawn = new Map();
+    this.drawnDialogs = new Map();
     if (this.failure) {
       return html`<div class="hy-app"><div class="hy-unavailable" role="alert">
         <div class="hy-label">${this.failure}</div>
@@ -1871,9 +1901,9 @@ export class HalyardAppElement extends LitElement {
         ${task ? this.taskSlot(task) : nothing}
       </main>
       ${trailing.length ? html`<aside class="hy-regions-trailing" ?inert=${!!this.presenting}>${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
-      ${base ? this.dialogs(base.ctx) : nothing}
-      ${task ? this.dialogs(task.ctx) : nothing}
-      ${[...this.regionViews.values()].map((v) => this.dialogs(v.ctx))}
+      ${base ? this.dialogs(base.ctx, base.entry.key) : nothing}
+      ${task ? this.dialogs(task.ctx, task.entry.key) : nothing}
+      ${[...this.regionViews.entries()].map(([k, v]) => this.dialogs(v.ctx, k))}
       ${quotes.button()}
       <div class="hy-toasts" role="status" aria-live="polite">
         ${this.notes.map(

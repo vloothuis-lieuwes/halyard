@@ -18,6 +18,10 @@
       "types": "./ts/lit/dist/app.d.ts",
       "import": "./ts/lit/dist/app.js"
     },
+    "./lit/inspect": {
+      "types": "./ts/lit/dist/overlay.d.ts",
+      "import": "./ts/lit/dist/overlay.js"
+    },
     "./lit/style.css": "./ts/lit/style.css"
   },
   "main": "./ts/dist/index.js",
@@ -30,6 +34,7 @@
   "sideEffects": [
     "./ts/lit/dist/app.js",
     "./ts/lit/dist/controls.js",
+    "./ts/lit/dist/overlay.js",
     "./ts/lit/style.css"
   ],
   "scripts": {

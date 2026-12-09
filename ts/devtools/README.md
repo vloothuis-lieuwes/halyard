@@ -1,0 +1,44 @@
+# Halyard DevTools
+
+A browser extension for developers of Halyard apps that use the Lit client
+(`ts/lit`). It adds:
+
+- a **Halyard** pane in the Elements panel. Select an element of the page
+  (or use the picker), and the pane shows what `<halyard-app>` says about
+  it: the block, markup entry or mark under it, the actions the client
+  offers there, the page's title, path and position, its outline and the
+  whole page as JSON.
+- a **Halyard** panel with a button that toggles the overlay of
+  `@sourcehaven/halyard-lit/inspect`, when the app loads it.
+
+The extension asks for no permissions. It evaluates two fixed expressions
+in the inspected page and shows the answers in the browser's own object
+viewer. It has no build step and no dependencies.
+
+## Load it
+
+Chrome or Edge: open `chrome://extensions`, turn on Developer mode, choose
+**Load unpacked** and pick this folder.
+
+Firefox 109 or later: open `about:debugging#/runtime/this-firefox`, choose
+**Load Temporary Add-on** and pick `manifest.json`. Firefox removes an
+unsigned add-on when it restarts.
+
+Open DevTools on a page of the app after loading.
+
+## In the app
+
+The pane needs `HalyardAppElement.inspect` from `@sourcehaven/halyard-lit`.
+For the overlay, import it in development only:
+
+```ts
+if (import.meta.env.DEV) void import("@sourcehaven/halyard-lit/inspect");
+```
+
+The import adds a small toolbar at the bottom left of the page.
+**Outline** draws the boxes. **Pick** lets you point at an item and click
+it to see its data; Escape stops picking. The × button hides the toolbar. Drag the "Halyard" label, or focus it
+and use the arrow keys, to move the toolbar.
+
+The pane does not refresh when a frame changes the page. Its `1 page`
+entry shows the `position`; select the element again to refresh.

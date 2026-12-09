@@ -13,6 +13,10 @@
       "types": "./dist/app.d.ts",
       "import": "./dist/app.js"
     },
+    "./inspect": {
+      "types": "./dist/overlay.d.ts",
+      "import": "./dist/overlay.js"
+    },
     "./style.css": "./style.css"
   },
   "main": "./dist/index.js",
@@ -24,8 +28,10 @@
   "sideEffects": [
     "./dist/app.js",
     "./dist/controls.js",
+    "./dist/overlay.js",
     "./src/app.ts",
     "./src/controls.ts",
+    "./src/overlay.ts",
     "./style.css",
     "./example/*.css"
   ],

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Halyard DevTools",
+  "version": "0.1.0",
+  "description": "Shows the Halyard block, markup and page behind an element of the Lit client.",
+  "devtools_page": "devtools.html",
+  "browser_specific_settings": {
+    "gecko": { "id": "halyard-devtools@sourcehaven.invalid", "strict_min_version": "109.0" }
+  }
+}
