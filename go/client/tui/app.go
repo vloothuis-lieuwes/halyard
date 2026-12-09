@@ -235,8 +235,10 @@ type model struct {
 	menu  *menu
 	// find is the open find box (":"), whose menu is menu.
 	find *finder
-	form *form
-	help bool
+	// browser is the open file browser of a file input, or nil.
+	browser *browser
+	form    *form
+	help    bool
 	// gAt is when the user last pressed g, to open a nav entry by its key
 	// next (spec 10.4).
 	gAt time.Time
@@ -656,6 +658,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.findTick(msg)
 	case findMsg:
 		m.findDone(msg)
+		return m, nil
+	case browseMsg:
+		m.browsed(msg)
 		return m, nil
 	case openMenuMsg:
 		var cmd tea.Cmd

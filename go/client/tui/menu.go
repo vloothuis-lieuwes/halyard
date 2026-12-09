@@ -31,6 +31,9 @@ type menu struct {
 	cur   int
 	// cancel, if set, runs when the menu closes without a choice.
 	cancel func(m *model) tea.Cmd
+	// back, if set, runs on backspace instead of cancel, such as going
+	// to the parent folder in the file browser.
+	back func(m *model) tea.Cmd
 	// typeahead menus filter their items by what the user types; query
 	// is the text typed so far.
 	typeahead bool
@@ -111,7 +114,15 @@ func (mn *menu) update(m *model, k tea.KeyPressMsg) (done bool, cmd tea.Cmd) {
 	}
 	shown := mn.shown()
 	switch key {
-	case "esc", "q", "backspace":
+	case "backspace":
+		if mn.back != nil {
+			return true, mn.back(m)
+		}
+		if mn.cancel != nil {
+			return true, mn.cancel(m)
+		}
+		return true, nil
+	case "esc", "q":
 		if mn.cancel != nil {
 			return true, mn.cancel(m)
 		}

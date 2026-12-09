@@ -117,7 +117,7 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   toggle, date and number as text. Hints are checked before submit. A
   `pattern` uses Go's RE2 engine, which runs in linear time; a pattern it
   cannot compile is ignored. A `file` input uploads only the path the user
-  typed, never a value from the server.
+  typed or picked, never a value from the server.
 - A query form (spec 6.5.1) opens `to` with the form's values as the
   query, built by `Resolver.Query`. A path over 2048 bytes is not opened;
   the status line says the input is too long.
@@ -335,7 +335,14 @@ on the view's cursor. A change of the passage closes the view.
   with `q` as the user types and offers its blocks; `longtext` with
   `format: markdown` gets a taller editor and, when not focused, a
   preview drawn with glamour (at most 10 lines); `file` takes a local path and
-  uploads it before the submit. A Markdown input's `suggest` (core 6.5.2)
+  uploads it before the submit. `ctrl+t`, or enter in an empty `file`
+  input, opens a file browser in a menu: folders, then regular files,
+  without hidden names, at most 5000 entries, links followed. Names with
+  control, bidi or line separator characters are left out and counted,
+  since the input would draw them verbatim. Backspace goes to the parent
+  folder; choosing a file puts its path in the input. The folder is read
+  off the update loop, and a newer read drops an older one, so a hung
+  mount never blocks the browser. A Markdown input's `suggest` (core 6.5.2)
   opens a list under the editor when a typed character ends a query
   before the cursor; up and down move, enter and tab pick, esc closes the
   list only. The TUI does not follow core 10.1, so a relation input
@@ -405,7 +412,7 @@ where the token goes. The network is untrusted.
 | A suggestion writes escape sequences or bidi overrides to the terminal. | Labels go through `Line` and each `insert` through `Clean` before they are shown or inserted (tested with U+2028 and U+202E). A failed fetch shows a fixed text. Residual: relation and suggestion lists fetch on every key, with no delay. |
 | A download overwrites or plants a file, or never ends. | The user names the file; the server's name is cleaned, its separators replaced and leading dots dropped. The file is opened with `O_EXCL`, at most 1 GiB, and removed when the limit is passed. A download that receives no bytes for a minute ends. All tested. Residual: a slow but steady download runs until it ends or the app quits; there is no cancel key. |
 | A server makes the app open a harmful address. | Only `http`, `https` or a server path open, at most 2048 bytes of printable ASCII without spaces or quotes, so no control, bidi or other non-ASCII character can make the shown address differ from the opened one. The user sees the whole address, wrapped, and confirms. The opener gets one argument; no shell. Tested. |
-| An upload sends a file the user did not choose. | Only a path the user typed into a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The size and regular-file checks are tested. |
+| An upload sends a file the user did not choose. | Only a path the user typed or picked in a `file` input is read, a regular file of at most 64 MiB, sent to the configured server only. The regular-file check runs before the file is opened, so a FIFO is refused instead of blocking. The size and regular-file checks are tested. |
 | Pages or tokens stay on disk. | Nothing is written to disk except a file the user chooses to download, and the text of an input while the user edits it in their own editor (4.3.1): in a private directory, removed when the editor ends, and by `Run` for any still open when the app ends. When the box closed during the edit, the file is kept and its path shown, so the text is not lost; the user removes it. The example's `-log` file is off by default; it records type names only, never pages, values or the token. Residual: a killed app leaves the directory; an editor's own swap, backup or undo files outside that directory stay. |
 | `$EDITOR` holds shell syntax that runs other commands. | No shell. The value is split into words: blanks separate, single and double quotes group, a backslash keeps the next character; `$`, `~`, globs, `;` and `|` stay plain characters. The file path is the last argument. An open quote means no editor (tested). Whoever sets `$EDITOR` can run code as the user anyway; the parser only keeps the path from being read as shell code. |
 | Another local user reads or swaps the text in the editor. | The directory is made with `os.MkdirTemp` (0700), the file inside with `O_EXCL` and 0600. It is opened with `O_NOFOLLOW` and read back only when the opened file is a regular file of at most 1 MiB and 10000 lines, the most the box holds (tested). The box takes more than 99 lines (tested). |

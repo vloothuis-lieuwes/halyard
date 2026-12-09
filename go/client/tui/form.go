@@ -390,6 +390,10 @@ func (f *form) update(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 		if fd := f.fields[f.focus]; k.String() == "ctrl+e" && fd.in.Type == "longtext" && !fd.in.Readonly {
 			return false, m.externalEdit(f, fd)
 		}
+		if fd := f.fields[f.focus]; fd.in.Type == "file" && !fd.in.Readonly &&
+			(k.String() == browseKey || k.String() == "enter" && fd.text.Value() == "") {
+			return false, m.browse(f, fd, browseStart(fd.text.Value()))
+		}
 	}
 	if len(f.fields) > 0 && f.autosave() {
 		return f.autoUpdate(m, msg)
@@ -880,6 +884,8 @@ func (f *form) hint() string {
 			parts = append(parts, T("←/→ choose"))
 		case fd.in.Type == "multichoice" || fd.in.Type == "boolean":
 			parts = append(parts, T("space toggle"))
+		case fd.in.Type == "file":
+			parts = append(parts, T("ctrl+t browse"))
 		case fd.in.Type == "longtext":
 			parts = append(parts, T("enter new line"))
 			if _, ok := editorCommand(os.Getenv); ok {
