@@ -281,6 +281,22 @@ describe("agentText", () => {
     expect(text.match(/`+/g)).toEqual(["```", "```"]);
   });
 
+  it("escapes default-ignorable fillers and blanks", () => {
+    const i = inspection();
+    i["0 selected"]!.label = "a\u3164\u115F\uFFA0\u2800\u034F\u17B4b";
+    expect(agentText(i)).not.toMatch(/[\u3164\u115F\uFFA0\u2800\u034F\u17B4]/);
+  });
+
+  it("handles a huge inspection of characters that need escaping quickly and within its cap", () => {
+    const i = inspection();
+    i["0 selected"]!.props = Array.from({ length: 2000 }, (_, n) => ({ key: `k${n}`, value: "\u{E0041}`\u202E".repeat(300) }));
+    const t0 = performance.now();
+    const text = agentText(i);
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(text.length).toBeLessThanOrEqual(MAX_AGENT_TEXT);
+    expect(text.match(/`+/g)).toEqual(["```", "```"]);
+  });
+
   it("stays within its cap", () => {
     const i = inspection();
     i["0 selected"]!.props = Array.from({ length: 2000 }, (_, n) => ({ key: `k${n}`, value: "v".repeat(200) }));

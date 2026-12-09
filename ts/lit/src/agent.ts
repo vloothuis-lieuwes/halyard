@@ -10,11 +10,12 @@ export const MAX_AGENT_TEXT = 16_000;
 
 /**
  * Characters a reader may not see but a model reads: format characters
- * (bidi controls, zero-width and tag characters, soft hyphen), controls,
- * line and paragraph separators, variation selectors. The backtick too, so
+ * (bidi controls, zero-width and tag characters, soft hyphen), default
+ * ignorable characters (variation selectors, Hangul fillers), C1 controls,
+ * line and paragraph separators, the braille blank. The backtick too, so
  * no data can close the fence.
  */
-const HIDDEN = /[\p{Cf}\u007f-\u009f\u2028\u2029\p{Variation_Selector}`]/gu;
+const HIDDEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u007f-\u009f\u2028\u2029\u2800`]/gu;
 
 /** c as JSON \u escapes: one per UTF-16 unit, so an astral character becomes a surrogate pair. */
 function escapeChar(c: string): string {

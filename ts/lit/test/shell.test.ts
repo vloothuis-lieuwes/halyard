@@ -5,6 +5,8 @@ import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import type { HyRelationElement } from "../src/controls.js";
 import { Renderers, type FileTransport } from "../src/index.js";
+import { MAX_FINDINGS } from "../src/inspect.js";
+import { problemCount } from "../src/panel.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other", key: "t" }] };
 
@@ -1898,6 +1900,26 @@ describe("inspect", () => {
     expect(() => app.renderers.block("acme.card", (p) => ({ ok: true, value: p, problems: [] }), cardView)).toThrow();
     expect(app.renderers.viewOf("block", "acme.card")).toBeUndefined();
   });
+
+  it("caps the findings of a page with very many problems and counts the rest", async () => {
+    server.pages["/list"] = page("/list", {
+      blocks: Array.from({ length: 800 }, (_, n) => ({ id: `b${n}`, type: "acme.other@1", label: `B${n}` })),
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const t0 = performance.now();
+    const list = app.health();
+    expect(performance.now() - t0).toBeLessThan(2000);
+    const findings = list[0]!.findings;
+    expect(findings).toHaveLength(MAX_FINDINGS + 1);
+    expect(findings.at(-1)).toMatchObject({ code: "truncated", more: { error: 300, warning: 0 } });
+    expect(problemCount(list).count).toBe(800);
+  }, 30_000);
 
   it("tells region pages apart from the screen when ids are equal", () => {
     const el = app.querySelector('[data-hy-region="nav"] [data-hy-id="a"]')!;

@@ -418,8 +418,8 @@ function findingsOfDraw(ctx: PageContext, page: Page): Finding[] {
   };
   for (const b of page.blocks) check("block", b);
   for (const m of page.markup ?? []) check("markup", m);
-  if (unrecorded && ctx.drawnWith !== "lens") return out;
-  if (unrecorded) out.push({ level: "info", code: "not-recorded", message: `${unrecorded} items drawn by the lens itself; their drawing is not recorded` });
+  // Items a lens or layout draws without the client's views leave no record.
+  if (unrecorded) out.push({ level: "info", code: "not-recorded", message: `${unrecorded} items drawn without the client's views (by the ${ctx.drawnWith ?? "list"}); their drawing is not recorded` });
   return out;
 }
 
