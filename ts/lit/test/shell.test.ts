@@ -1644,10 +1644,10 @@ describe("inspect", () => {
     const sel = got["0 selected"]!;
     expect(sel.kind).toBe("block");
     expect((sel.item as { label: string }).label).toBe("A");
-    expect(sel.actions.map((a) => a.id)).toEqual(["open", "move"]);
-    expect(sel.dropTargets).toEqual({ move: ["s"] });
+    expect(sel.actions.filter((a) => a.offered).map((a) => a.id)).toEqual(["open", "move"]);
+    expect(sel.actions.find((a) => a.id === "move")!.drops).toEqual(["s"]);
     expect(sel.links?.map((l) => l.id)).toEqual(["k"]);
-    expect(sel.within).toEqual(["s"]);
+    expect(sel.tree.parents.map((p) => p.id)).toEqual(["s"]);
     expect(got["1 page"]).toMatchObject({ title: "List", path: "/list", position: "1" });
     expect(got["1 page"]!.region).toBeUndefined();
     expect(got["2 outline"]).toContain("# S");
@@ -1656,6 +1656,89 @@ describe("inspect", () => {
     (got["4 json"]!.blocks[0] as { label: string }).label = "changed";
     expect(app.inspect(el)["4 json"]!.blocks[0]!.label).toBe("A");
     expect(Object.keys(got)[0]).toBe("0 selected");
+  });
+
+  it("describes rendering, props, fields, decorations, tree, class and versions", async () => {
+    server.pages["/list"] = page("/list", {
+      title: "List",
+      facts: [{ label: "Status", value: "Open", tone: "waiting" }],
+      warnings: [{ code: "slow", detail: "Slow" }],
+      blocks: [
+        {
+          id: "a",
+          type: "halyard.entry@1",
+          label: "A",
+          class: "c",
+          v: { cost: "7" },
+          props: { text: "t", fields: [{ field: "cost", label: "Cost", value: "€ 12.50", kind: "money", raw: "12.50", currency: "EUR" }] },
+          decor: [{ name: "x.glow@1", props: { k: 1 } }, { name: "nope" }],
+        },
+        { id: "b", type: "acme.card@1", label: "B" },
+        { id: "c", type: "halyard.entry@1", class: "gone" },
+        { id: "d", type: "not a type" },
+      ],
+      markup: [
+        { id: "s", kind: "halyard.section@1", label: "S", start: "a", end: "c" },
+        { id: "l", kind: "halyard.section@1", parent: "s", start: "b", end: "c" },
+      ],
+      actions: [
+        { id: "del", kind: "submit", label: "Delete", weight: "danger", confirm: "Sure?", key: "d", scope: { level: "block" } },
+        { id: "go", kind: "open", label: "Go", scope: { level: "block", target: { type: "halyard.entry@1" } }, to: "/x/{id}", intent: "task" },
+        { id: "set", kind: "submit", label: "Set cost", scope: { level: "field", field: "cost" } },
+        { id: "ext", kind: "acme.run@1", label: "Run", scope: { level: "block" } },
+        { id: "sec", kind: "submit", label: "Sec", scope: { level: "markup" } },
+        { id: "top", kind: "open", label: "Top", scope: { level: "page" }, to: "/top" },
+      ],
+      classes: { c: { actions: ["del"], edit: [] } },
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const at = (id: string) => app.inspect(app.querySelector(`.hy-main-area [data-hy-id="${id}"]`)!);
+    const a = at("a")["0 selected"]!;
+    expect(a).toMatchObject({ kind: "block", id: "a", type: "halyard.entry@1", label: "A", render: { by: "core" }, v: { cost: "7" } });
+    expect(a.props.map((p) => [p.key, p.type])).toEqual([["text", "string"], ["fields", "list<halyard.field>"]]);
+    expect(a.fields).toEqual([{ prop: "fields", field: "cost", label: "Cost", value: "€ 12.50", kind: "money", raw: "12.50", currency: "EUR" }]);
+    expect(a.decor).toEqual([
+      { name: "x.glow@1", props: { k: 1 }, drawn: false, why: "not drawn by this client" },
+      { name: "nope", drawn: false, why: "not a type name" },
+    ]);
+    expect(a.class).toEqual({ id: "c", actions: ["del"], edit: [] });
+    expect(a.tree).toMatchObject({ index: 0, siblings: 2, parents: [{ id: "s", kind: "markup", label: "S" }] });
+    const rows = Object.fromEntries(a.actions.map((r) => [r.id, r]));
+    expect(Object.keys(rows)).toEqual(["del", "go", "set", "ext"]);
+    expect(rows["del"]).toMatchObject({ offered: true, weight: "danger", confirm: "Sure?", key: "d", level: "block" });
+    expect(rows["go"]).toMatchObject({ offered: true, to: "/x/{id}", filled: "/x/a", intent: "task", target: { type: "halyard.entry@1" } });
+    expect(rows["set"]).toMatchObject({ offered: false, why: "class c does not edit cost", field: "cost" });
+    expect(rows["ext"]).toMatchObject({ offered: false, why: "kind not run by this client" });
+
+    const b = at("b")["0 selected"]!;
+    expect(b.render).toEqual({ by: "unsupported", why: "unknown type" });
+    expect(b.tree.parents.map((p) => p.id)).toEqual(["s", "l"]);
+    expect(b.tree.parents[1]!.layout).toBe(true);
+    expect(b.actions.find((r) => r.id === "del")).toMatchObject({ offered: false, why: "block has no class" });
+    expect(b.actions.find((r) => r.id === "go")).toBeUndefined();
+
+    const c = at("c")["0 selected"]!;
+    expect(c.class).toEqual({ id: "gone", missing: true });
+    expect(c.actions.find((r) => r.id === "del")).toMatchObject({ offered: false, why: "class gone is not on the page" });
+
+    expect(at("d")["0 selected"]!.render).toEqual({ by: "unsupported", why: "not a type name" });
+
+    const s = app.inspect(app.querySelector('.hy-main-area [data-hy-id="s"]')!)["0 selected"]!;
+    expect(s).toMatchObject({ kind: "markup", type: "halyard.section@1", render: { by: "core" } });
+    expect(s.tree.children.map((ch) => ch.id)).toEqual(["a", "l"]);
+    expect(s.actions).toEqual([expect.objectContaining({ id: "sec", offered: true })]);
+
+    const pg = at("a")["1 page"]!;
+    expect(pg.facts).toEqual([expect.objectContaining({ label: "Status", value: "Open", tone: "waiting" })]);
+    expect(pg.warnings).toEqual([{ code: "slow", detail: "Slow" }]);
+    expect(pg.actions).toEqual([expect.objectContaining({ id: "top", offered: true, level: "page" })]);
+    expect(pg.halyard).toBe("2.1");
   });
 
   it("tells region pages apart from the screen when ids are equal", () => {
@@ -1670,7 +1753,11 @@ describe("inspect", () => {
     const sel = app.inspect(el)["0 selected"]!;
     expect(sel.kind).toBe("mark");
     expect(sel.block).toBe("a");
-    expect(sel.within).toEqual(["s", "a"]);
+    expect(sel.tree.parents.map((p) => p.id)).toEqual(["s", "a"]);
+    expect(sel.label).toBe("Hi");
+    expect(sel.render.by).toBe("core");
+    // A mark without a class has no submit actions (spec 6.3).
+    expect(sel.actions).toEqual([expect.objectContaining({ id: "q", offered: false, why: "mark has no class" })]);
   });
 
   it("gives the page alone for an element outside every item, and nothing outside every view", () => {

@@ -5,9 +5,12 @@ A browser extension for developers of Halyard apps that use the Lit client
 
 - a **Halyard** pane in the Elements panel. Select an element of the page
   (or use the picker), and the pane shows what `<halyard-app>` says about
-  it: the block, markup entry or mark under it, the actions the client
-  offers there, the page's title, path and position, its outline and the
-  whole page as JSON.
+  it: the block, markup entry or mark under it, whether the client draws
+  it with a registered view or as unsupported (and why), its props,
+  typed fields, decorations, place in the tree, class and version tokens,
+  every action of its levels with whether the client offers it and why
+  not, the page's title, path, position, facts, warnings and reported
+  problems, its outline and the whole page as JSON.
 - a **Halyard** panel with a button that toggles the overlay of
   `@sourcehaven/halyard-lit/inspect`, when the app loads it.
 
@@ -37,7 +40,9 @@ if (import.meta.env.DEV) void import("@sourcehaven/halyard-lit/inspect");
 
 The import adds a small toolbar at the bottom left of the page.
 **Outline** draws the boxes. **Pick** lets you point at an item and click
-it to see its data; Escape stops picking. The × button hides the toolbar. Drag the "Halyard" label, or focus it
+it to see the same data in a panel; Escape stops picking and closes the
+panel. In the panel, the parents, children, marks and links pick that
+item, and **JSON** shows the raw inspection. The × button hides the toolbar. Drag the "Halyard" label, or focus it
 and use the arrow keys, to move the toolbar.
 
 The pane does not refresh when a frame changes the page. Its `1 page`
