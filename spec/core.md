@@ -832,7 +832,8 @@ query form (6.5.1). An autosave action sends one input instead (6.5.4).
 **Typed values.** The client keeps what the user typed per input block
 id until the form is submitted or the page closes. A frame that replaces
 an input block does not overwrite what the user typed in it. Preconditions
-(7) protect against a newer value from another user.
+(7) protect against a newer value from another user. For a query form,
+10.1 says when what the user typed may give way to the page's value.
 
 **Preconditions.** Form markup MAY carry `v`, version tokens per field,
 like a block (3). For a form action, the form is the subject: `touches`
@@ -932,7 +933,8 @@ in place (10.2.3). The client updates the screen in place for a same-page query,
 as 10.1 says under "Updates in place". A client MAY apply a query form
 while the user types, without a button. It then waits until the user has
 stopped typing text for about 250 ms, and applies other inputs, such as a
-choice or a checkbox, at once. Its values end up in the URL of a GET
+choice or a checkbox, at once. Opening the query does not end the
+typing (10.1). Its values end up in the URL of a GET
 request, so a server MUST NOT use a query form for values that must not be
 logged (section 15).
 
@@ -1911,8 +1913,16 @@ screen:
   It MAY show a small progress sign while it waits.
 - Where the same element is still on the page, such as the input of the
   query form, the client keeps focus, caret, selection and scroll.
-- Input the user types while the new page loads is kept. It is not
-  overwritten with the value from the new page.
+- Opening the query does not end the typing. Until an input has lost
+  focus and no pause before applying it runs (6.5.1), neither the page on
+  view nor a new page overwrites what the user typed in it. This holds for
+  every control that applies a query form, including one a lens draws.
+  After that, the client MAY show the value of the page on view.
+- A query opened from a form carries the user's latest value of every
+  input of the form, also one whose own query is still in its pause or on
+  its way.
+- A newer update in place replaces one still loading. The client ignores
+  the older page when it arrives.
 - A web client replaces the browser history entry. It does not add one.
 
 **Server rules.** The stack is a hint. A server MAY use it to choose

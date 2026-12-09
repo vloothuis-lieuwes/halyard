@@ -633,6 +633,27 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-back")).toBeNull();
   });
 
+  it("ignores an older update in place that answers after a newer one (spec 10.1)", async () => {
+    server.pages["/list"]!.actions = server.pages["/list"]!.actions!.map((a) => (a.id === "filter" ? { ...a, intent: undefined } : a));
+    server.pages["/list?q=a"] = { ...server.pages["/list"]!, path: "/list?q=a", title: "A" };
+    server.pages["/list?q=ab"] = { ...server.pages["/list"]!, path: "/list?q=ab", title: "AB" };
+    const input = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    type(input, "a");
+    formButton(input.form!, "Filter").click();
+    await settle(app);
+    server.gate = null;
+    type(input, "ab");
+    formButton(input.form!, "Filter").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["AB"]);
+    open();
+    await settle(app);
+    expect(titles(app)).toEqual(["AB"]);
+    expect(input.value).toBe("ab");
+  });
+
   it("applies a form that refines its own page while the user types", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
