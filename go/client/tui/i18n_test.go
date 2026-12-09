@@ -76,10 +76,10 @@ func TestEnvLang(t *testing.T) {
 }
 
 func TestStartLang(t *testing.T) {
-	// time.Local stands for TZ, which Go reads once at start.
-	local := time.Local
-	time.Local, _ = time.LoadLocation("America/New_York")
-	t.Cleanup(func() { time.Local = local; setLocale("", "") })
+	// The device zone stands for TZ, which Go reads once at start.
+	ny, _ := time.LoadLocation("America/New_York")
+	local := deviceZone.Swap(ny)
+	t.Cleanup(func() { deviceZone.Store(local); setLocale("", "") })
 	var gotLang string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotLang = r.Header.Get("Accept-Language")
