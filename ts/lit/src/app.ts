@@ -1854,8 +1854,9 @@ export class HalyardAppElement extends LitElement {
   }
 
   /**
-   * What el shows: the block, markup entry or mark under it, the actions the
-   * client offers there, and the page of its view, as a plain JSON copy.
+   * What el shows: the block, markup entry or mark under it, how the client
+   * drew it, every action of its levels with whether the client offers it
+   * and why not, and the page of its view, as a plain JSON copy.
    * For developer tools; it never includes the token or form drafts. A
    * brief inspection has only the page's identity and JSON, which is shared
    * between calls and must not be changed.

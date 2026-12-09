@@ -1815,6 +1815,32 @@ describe("inspect", () => {
     expect(app.inspect(view, { brief: true })["4 json"]).toBe(brief["4 json"]);
   });
 
+  it("inspects a large page in bounded time", async () => {
+    const n = 400;
+    server.pages["/list"] = page("/list", {
+      blocks: Array.from({ length: n }, (_, i) => ({ id: `b${i}`, type: "halyard.entry@1", label: "x".repeat(2000), class: "c", props: { text: "y".repeat(2000) } })),
+      markup: Array.from({ length: n / 10 }, (_, i) => ({ id: `s${i}`, kind: "halyard.section@1", label: `S${i}`, start: `b${i * 10}`, end: `b${i * 10 + 9}` })),
+      actions: Array.from({ length: 100 }, (_, i) => ({ id: `a${i}`, kind: "submit", label: "z".repeat(2000), scope: i < 2 ? { level: "gesture", gesture: "drop" } : { level: "block" } })),
+      classes: { c: { actions: ["a1"], drop: ["*"] } },
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const el = app.querySelector('.hy-main-area [data-hy-id="b5"]')!;
+    const start = performance.now();
+    const got = app.inspect(el);
+    const ms = performance.now() - start;
+    expect(got["0 selected"]!.actions).toHaveLength(100);
+    expect(ms).toBeLessThan(3000);
+    const t0 = performance.now();
+    for (let i = 0; i < 100; i++) app.inspect(el, { brief: true });
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
   it("tells region pages apart from the screen when ids are equal", () => {
     const el = app.querySelector('[data-hy-region="nav"] [data-hy-id="a"]')!;
     const got = app.inspect(el);

@@ -5,6 +5,7 @@
  */
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import type { Problem } from "@sourcehaven/halyard";
 import type { ActionRow, DecorRow, FieldRow, Inspection, PageInfo, PropRow, Selected, TreeRef } from "./inspect.js";
 
 /** What the panel's controls do. */
@@ -71,17 +72,17 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
     <header>
       <div class="top">
         ${sel
-          ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${sel.type}</code>` : nothing}${renderChip(sel)}`
+          ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${t(sel.type)}</code>` : nothing}${renderChip(sel)}`
           : nav
-            ? html`<span class="badge k-nav">nav</span><code>${nav.path}</code>`
-            : html`<span class="badge k-page">page</span><strong>${pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view")}</strong>`}
+            ? html`<span class="badge k-nav">nav</span><code>${t(nav.path)}</code>`
+            : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
         <span class="tools">
           <button type="button" @click=${(e: Event) => copyTo(e, h, json)}>Copy JSON</button>
           <button type="button" class="close" @click=${h.close}>Close</button>
         </span>
       </div>
-      ${sel ? html`<div class="sub"><code>${sel.id}</code>${sel.label ? html` · ${sel.label}` : nothing}${sel.layout ? html` · <span class="muted">layout markup (no label)</span>` : nothing}${sel.block ? html` · in block ${pickButton(sel.block, sel.block, h)}` : nothing}</div>` : nothing}
-      ${sel?.render.problems?.length ? html`<div class="sub">decode: ${sel.render.problems.map((p) => html`<span class="chip warn"><span class="mono">${p.path || "(props)"}</span> ${p.code}</span>`)}</div>` : nothing}
+      ${sel ? html`<div class="sub"><code>${t(sel.id)}</code>${sel.label ? html` · ${t(sel.label)}` : nothing}${sel.layout ? html` · <span class="muted">layout markup (no label)</span>` : nothing}${sel.block ? html` · in block ${pickButton(sel.block, sel.block, h)}` : nothing}</div>` : nothing}
+      ${sel?.render.problems?.length ? html`<div class="sub">decode: ${sel.render.problems.map((p) => html`<span class="chip warn"><span class="mono">${t(p.path || "(props)")}</span> ${t(p.code)}</span>`)}</div>` : nothing}
       ${gone ? html`<div class="sub gone" role="status">The page has changed since: this shows the item as it was. Pick it again for the live state.</div>` : nothing}
     </header>
     <div class="body">
@@ -90,8 +91,8 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
       ${i.leaving ? html`<p class="muted">The element belongs to a view that is leaving the screen.</p>` : nothing}
       ${i.none ? html`<p class="muted">No Halyard view holds the element.</p>` : nothing}
       ${pg ? pageView(pg, i["3 invalid"], !sel && !nav) : nothing}
-      ${outlineText ? html`<details><summary>Outline</summary><pre>${outlineText}</pre></details>` : nothing}
-      <details><summary>JSON</summary><pre>${json}</pre></details>
+      ${outlineText ? html`<details @toggle=${(e: Event) => fillOnOpen(e, () => outlineText)}><summary>Outline</summary><pre></pre></details>` : nothing}
+      <details @toggle=${(e: Event) => fillOnOpen(e, () => json)}><summary>JSON</summary><pre></pre></details>
       ${page ? keyed(`${pg?.screen}\n${pg?.path}\n${pg?.position}`, html`<details @toggle=${(e: Event) => fillOnOpen(e, () => JSON.stringify(page, null, 2))}><summary>Page JSON</summary><pre></pre></details>`) : nothing}
     </div>
   </section>`;
@@ -137,7 +138,7 @@ function selectedView(sel: Selected, h: PanelHandlers): TemplateResult {
           "Marks",
           sel.marks.length,
           html`<table>${sel.marks.map(
-            (m) => html`<tr><th>${pickButton(m.id, m.id, h)}</th><td>${m.label}</td><td class="mono">${m.start}–${m.end}</td><td>${m.class ? html`class <code>${m.class}</code>` : nothing}</td></tr>`,
+            (m) => html`<tr><th>${pickButton(m.id, m.id, h)}</th><td>${t(m.label)}</td><td class="mono">${m.start}–${m.end}</td><td>${m.class ? html`class <code>${t(m.class)}</code>` : nothing}</td></tr>`,
           )}</table>`,
         )
       : nothing}
@@ -146,7 +147,7 @@ function selectedView(sel: Selected, h: PanelHandlers): TemplateResult {
           "Links",
           sel.links.length,
           html`<table>${sel.links.map(
-            (l) => html`<tr><th><code>${l.kind}</code></th><td>${pickButton(l.from, l.from, h)} → ${pickButton(l.to, l.to, h)}${l.label ? html` · ${l.label}` : nothing}</td></tr>`,
+            (l) => html`<tr><th><code>${t(l.kind)}</code></th><td>${pickButton(l.from, l.from, h)} → ${pickButton(l.to, l.to, h)}${l.label ? html` · ${t(l.label)}` : nothing}</td></tr>`,
           )}</table>`,
         )
       : nothing}
@@ -164,38 +165,46 @@ function show(v: unknown): string {
   return s === undefined ? String(v) : s;
 }
 
-function clip(s: string, n = 240): string {
+/** The most code units of one page value the panel shows; the JSON disclosure has the rest. */
+const MAX_TEXT = 240;
+
+function clip(s: string, n = MAX_TEXT): string {
   return s.length > n ? `${s.slice(0, n)}…` : s;
+}
+
+/** One page value as text: clipped, and isolated so bidi controls in it cannot reorder what is around it. */
+function t(v: unknown): TemplateResult {
+  return html`<bdi>${clip(String(v))}</bdi>`;
 }
 
 function propsView(rows: PropRow[]): TemplateResult {
   if (!rows.length) return html`<p class="muted">No props.</p>`;
   return html`<table>${rows.map((r) => {
     const v = show(r.value);
-    return html`<tr><th class="mono">${r.key}</th><td class="mono" title=${v.length > 240 ? v : ""}>${clip(v)}</td><td class="muted mono">${r.type ?? ""}</td></tr>`;
+    return html`<tr><th class="mono">${t(r.key)}</th><td class="mono" title=${v.length > MAX_TEXT ? clip(v, 2000) : ""}>${t(v)}</td><td class="muted mono">${t(r.type ?? "")}</td></tr>`;
   })}</table>`;
 }
 
 function fieldsView(rows: FieldRow[]): TemplateResult {
   return html`<table>${rows.map(
     (f) => html`<tr>
-      <th>${f.label}</th>
-      <td>${f.value}</td>
-      <td class="mono">${f.kind ? html`<span class="chip">${f.kind}</span>` : nothing}${f.raw ? html`<code>${f.raw}</code>` : nothing}${f.currency ? html` <code>${f.currency}</code>` : nothing}</td>
-      <td class="muted mono">${f.field ? `field ${f.field}` : "not editable"}</td>
+      <th>${t(f.label)}</th>
+      <td>${t(f.value)}</td>
+      <td class="mono">${f.kind ? html`<span class="chip">${t(f.kind)}</span>` : nothing}${f.raw ? html`<code>${t(f.raw)}</code>` : nothing}${f.currency ? html` <code>${t(f.currency)}</code>` : nothing}</td>
+      <td class="muted mono">${f.field ? html`field ${t(f.field)}` : "not editable"}</td>
     </tr>`,
   )}</table>`;
 }
 
 function decorChip(d: DecorRow): TemplateResult {
   const props = d.props && Object.keys(d.props).length ? ` ${clip(JSON.stringify(d.props), 120)}` : "";
-  return html`<span class="chip ${d.drawn ? "ok" : "off"}" title=${d.drawn ? "drawn" : `ignored: ${d.why ?? ""}`}><span class="mono">${d.name}${props}</span>${d.drawn ? nothing : html` · ${d.why}`}</span>`;
+  return html`<span class="chip ${d.drawn ? "ok" : "off"}" title=${d.drawn ? "drawn" : `ignored: ${d.why ?? ""}`}><span class="mono">${t(d.name + props)}</span>${d.drawn ? nothing : html` · ${d.why}`}</span>`;
 }
 
 /** A button that picks item id, or its text when the item is not drawn. */
 function pickButton(id: string, text: string, h: PanelHandlers, cls = "", title = ""): TemplateResult {
-  if (!h.has(id)) return html`<span class="mono" title=${title || "not drawn in this view"}>${text}</span>`;
-  return html`<button type="button" class="link ${cls}" title=${title} @click=${() => h.pick(id)}>${text}</button>`;
+  if (!h.has(id)) return html`<span class="mono" title=${clip(title, 400) || "not drawn in this view"}>${t(text)}</span>`;
+  return html`<button type="button" class="link ${cls}" title=${clip(title, 400)} @click=${() => h.pick(id)}>${t(text)}</button>`;
 }
 
 function refButton(r: TreeRef, h: PanelHandlers): TemplateResult {
@@ -204,13 +213,13 @@ function refButton(r: TreeRef, h: PanelHandlers): TemplateResult {
 }
 
 function treeView(sel: Selected, h: PanelHandlers): TemplateResult {
-  const t = sel.tree;
+  const place = sel.tree;
   return html`
-    <div class="crumbs"><span class="muted">page</span>${t.parents.map((p) => html`<span class="muted">›</span>${refButton(p, h)}`)}<span class="muted">›</span><strong>${sel.label || sel.id}</strong></div>
-    ${t.index >= 0 ? html`<div class="muted">child ${t.index + 1} of ${t.siblings}</div>` : nothing}
-    ${t.children.length
-      ? html`<table>${t.children.map(
-          (c) => html`<tr><th><span class="badge k-${c.kind}">${c.kind}</span></th><td>${refButton(c, h)}</td><td class="mono muted">${c.type}${c.layout ? " · layout" : ""}</td></tr>`,
+    <div class="crumbs"><span class="muted">page</span>${place.parents.map((p) => html`<span class="muted">›</span>${refButton(p, h)}`)}<span class="muted">›</span><strong>${t(sel.label || sel.id)}</strong></div>
+    ${place.index >= 0 ? html`<div class="muted">child ${place.index + 1} of ${place.siblings}</div>` : nothing}
+    ${place.children.length
+      ? html`<table>${place.children.map(
+          (c) => html`<tr><th><span class="badge k-${c.kind}">${c.kind}</span></th><td>${refButton(c, h)}</td><td class="mono muted">${t(c.type)}${c.layout ? " · layout" : ""}</td></tr>`,
         )}</table>`
       : nothing}
   `;
@@ -227,12 +236,12 @@ function actionRow(a: ActionRow): TemplateResult {
   return html`<tr class=${a.offered ? "offered" : "not-offered"}>
     <th><span class="chip ${a.offered ? "ok" : "off"}" title=${a.offered ? "offered" : "not offered"}>${a.offered ? "✓" : "✗"}</span></th>
     <td>
-      <strong>${a.label}</strong> <code>${a.id}</code> <span class="chip">${a.kind}</span><span class="chip">${where}${target ? html` → <span class="mono">${target}</span>` : nothing}</span>
-      ${a.weight ? html`<span class="chip">${a.weight}</span>` : nothing}${a.key ? html`<span class="chip">key ${a.key}</span>` : nothing}${a.running ? html`<span class="chip warn">running</span>` : nothing}
-      ${a.to ? html`<div class="mono">to ${a.to}${a.filled ? ` = ${a.filled}` : ""}${a.intent ? ` · ${a.intent}` : ""}${a.region ? ` · region ${a.region}` : ""}</div>` : nothing}
-      ${a.confirm ? html`<div>confirm: ${a.confirm}</div>` : nothing}
-      ${a.drops ? html`<div class="mono">drops on ${a.drops.length ? a.drops.join(", ") : "nothing"}</div>` : nothing}
-      ${a.why ? html`<div class="why">${a.why}</div>` : nothing}
+      <strong>${t(a.label)}</strong> <code>${t(a.id)}</code> <span class="chip">${t(a.kind)}</span><span class="chip">${t(where)}${target ? html` → <span class="mono">${t(target)}</span>` : nothing}</span>
+      ${a.weight ? html`<span class="chip">${t(a.weight)}</span>` : nothing}${a.key ? html`<span class="chip">key ${t(a.key)}</span>` : nothing}${a.running ? html`<span class="chip warn">running</span>` : nothing}
+      ${a.to ? html`<div class="mono">to ${t(a.to)}${a.filled ? html` = ${t(a.filled)}` : ""}${a.intent ? html` · ${t(a.intent)}` : ""}${a.region ? html` · region ${t(a.region)}` : ""}</div>` : nothing}
+      ${a.confirm ? html`<div>confirm: ${t(a.confirm)}</div>` : nothing}
+      ${a.drops ? html`<div class="mono">drops on ${t(a.drops.length ? a.drops.join(", ") : "nothing")}</div>` : nothing}
+      ${a.why ? html`<div class="why">${t(a.why)}</div>` : nothing}
     </td>
   </tr>`;
 }
@@ -241,40 +250,45 @@ function classView(sel: Selected): TemplateResult {
   const c = sel.class;
   return html`<table>
     ${c
-      ? html`<tr><th>class</th><td><code>${c.id}</code>${c.missing ? html` <span class="why">not on the page</span>` : nothing}</td></tr>
-          ${c.actions ? html`<tr><th>actions</th><td class="mono">${c.actions.join(", ") || "none"}</td></tr>` : nothing}
-          ${c.edit ? html`<tr><th>edit</th><td class="mono">${c.edit.join(", ") || "none"}</td></tr>` : nothing}
-          ${c.drop ? html`<tr><th>drop</th><td class="mono">${c.drop.join(", ") || "none"}</td></tr>` : nothing}
-          ${c.select !== undefined ? html`<tr><th>select</th><td class="mono">${c.select}</td></tr>` : nothing}`
+      ? html`<tr><th>class</th><td><code>${t(c.id)}</code>${c.missing ? html` <span class="why">not on the page</span>` : nothing}</td></tr>
+          ${c.actions ? html`<tr><th>actions</th><td class="mono">${t(c.actions.join(", ") || "none")}</td></tr>` : nothing}
+          ${c.edit ? html`<tr><th>edit</th><td class="mono">${t(c.edit.join(", ") || "none")}</td></tr>` : nothing}
+          ${c.drop ? html`<tr><th>drop</th><td class="mono">${t(c.drop.join(", ") || "none")}</td></tr>` : nothing}
+          ${c.select !== undefined ? html`<tr><th>select</th><td class="mono">${t(c.select)}</td></tr>` : nothing}`
       : nothing}
-    ${Object.entries(sel.v ?? {}).map(([k, v]) => html`<tr><th>v.<span class="mono">${k}</span></th><td class="mono">${v}</td></tr>`)}
+    ${Object.entries(sel.v ?? {}).map(([k, v]) => html`<tr><th>v.<span class="mono">${t(k)}</span></th><td class="mono">${t(v)}</td></tr>`)}
   </table>`;
 }
 
+function problemView(w: Problem): TemplateResult {
+  return html`<code>${t(w.code)}</code>${w.subject ? html` ${t(w.subject)}` : nothing}${w.path ? html` ${t(w.path)}` : nothing}${w.detail ? html`: ${t(w.detail)}` : nothing}`;
+}
+
 function navView(nav: NonNullable<Inspection["0 nav"]>): TemplateResult {
-  return html`<table>${Object.entries(nav).map(([k, v]) => html`<tr><th class="mono">${k}</th><td class="mono">${clip(show(v))}</td></tr>`)}</table>`;
+  return html`<table>${Object.entries(nav).map(([k, v]) => html`<tr><th class="mono">${t(k)}</th><td class="mono">${t(show(v))}</td></tr>`)}</table>`;
 }
 
 function pageView(p: PageInfo, invalid: string | undefined, open: boolean): TemplateResult {
   const row = (k: string, v: unknown): TemplateResult | typeof nothing =>
-    v === undefined || v === "" ? nothing : html`<tr><th>${k}</th><td class="mono">${String(v)}</td></tr>`;
-  return html`<details ?open=${open}><summary>Page <span class="n">${p.title}</span></summary>
+    v === undefined || v === "" ? nothing : html`<tr><th>${k}</th><td class="mono">${t(String(v))}</td></tr>`;
+  return html`<details ?open=${open}><summary>Page <span class="n">${t(p.title)}</span></summary>
     <table>
       ${row("title", p.title)}${row("path", p.path)}${row("position", p.position)}${row("subject", p.subject)}
       ${p.lens || p.drawnWith
-        ? html`<tr><th>lens</th><td class="mono">${p.lens ?? "none"} ${p.drawnWith === "lens" ? html`<span class="chip ok">drawn by the lens</span>` : p.drawnWith ? html`<span class="chip ${p.lens ? "warn" : ""}">drawn as ${p.drawnWith === "layout" ? "a registered layout" : "the list"}</span>` : nothing}</td></tr>`
+        ? html`<tr><th>lens</th><td class="mono">${t(p.lens ?? "none")} ${p.drawnWith === "lens" ? html`<span class="chip ok">drawn by the lens</span>` : p.drawnWith ? html`<span class="chip ${p.lens ? "warn" : ""}">drawn as ${p.drawnWith === "layout" ? "a registered layout" : "the list"}</span>` : nothing}</td></tr>`
         : nothing}
       ${row("region", p.region)}${row("screen", p.screen)}${row("core", p.halyard)}
       ${p.stale ? html`<tr><th>held</th><td>shows a page that is not the live one</td></tr>` : nothing}
-      ${invalid ? html`<tr><th>invalid</th><td class="why mono">${invalid}</td></tr>` : nothing}
+      ${invalid ? html`<tr><th>invalid</th><td class="why mono">${t(invalid)}</td></tr>` : nothing}
     </table>
     ${p.facts?.length
       ? html`<div class="muted">Facts</div><table>${p.facts.map(
-          (f) => html`<tr><th>${f.label}</th><td>${f.value}${f.tone !== "neutral" ? html` <span class="chip">${f.tone}</span>` : nothing}${f.raw ? html` <code>${f.kind} ${f.raw}${f.currency ? ` ${f.currency}` : ""}</code>` : nothing}${f.action ? html` <span class="chip">runs ${f.action}</span>` : nothing}</td></tr>`,
+          (f) =>
+            html`<tr><th>${t(f.label)}</th><td>${t(f.value)}${f.tone !== "neutral" ? html` <span class="chip">${t(f.tone)}</span>` : nothing}${f.raw ? html` <code>${t(`${f.kind} ${f.raw}${f.currency ? ` ${f.currency}` : ""}`)}</code>` : nothing}${f.action ? html` <span class="chip">runs ${t(f.action)}</span>` : nothing}</td></tr>`,
         )}</table>`
       : nothing}
-    ${p.warnings?.length ? html`<div class="muted">Warnings</div><ul>${p.warnings.map((w) => html`<li><code>${w.code}</code>${w.subject ? ` ${w.subject}` : ""}${w.path ? ` ${w.path}` : ""}${w.detail ? `: ${w.detail}` : ""}</li>`)}</ul>` : nothing}
-    ${p.problems?.length ? html`<div class="muted">Reported by the client</div><ul>${p.problems.map((w) => html`<li><span class="chip warn">${w.source}</span><code>${w.code}</code>${w.subject ? ` ${w.subject}` : ""}${w.path ? ` ${w.path}` : ""}${w.detail ? `: ${w.detail}` : ""}</li>`)}</ul>` : nothing}
+    ${p.warnings?.length ? html`<div class="muted">Warnings</div><ul>${p.warnings.map((w) => html`<li>${problemView(w)}</li>`)}</ul>` : nothing}
+    ${p.problems?.length ? html`<div class="muted">Reported by the client</div><ul>${p.problems.map((w) => html`<li><span class="chip warn">${w.source}</span>${problemView(w)}</li>`)}</ul>` : nothing}
     ${p.actions?.length ? html`<div class="muted">Page actions</div>${actionsView(p.actions)}` : nothing}
   </details>`;
 }

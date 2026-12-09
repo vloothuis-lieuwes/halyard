@@ -76,8 +76,45 @@ describe("panelView", () => {
     // Raw JSON stays behind a closed disclosure.
     const json = [...host.querySelectorAll("details")].find((d) => d.querySelector("summary")!.textContent === "JSON")!;
     expect(json.open).toBe(false);
+    expect(json.querySelector("pre")!.textContent).toBe("");
+    json.open = true;
+    json.dispatchEvent(new Event("toggle"));
     expect(json.querySelector("pre")!.textContent).toContain('"kind": "block"');
     expect(json.querySelector("pre")!.textContent).not.toContain('"4 json"');
+  });
+
+  it("isolates and clips every page value, so hostile or huge text stays bounded", () => {
+    const huge = "x".repeat(100_000);
+    const hostile = "a\u2028b\u0085c\u202Eevil\u202C";
+    const i = inspection();
+    const sel = i["0 selected"]!;
+    sel.label = hostile + huge;
+    sel.props = Array.from({ length: 200 }, (_, n) => ({ key: `k${n}${huge}`, value: huge }));
+    sel.actions = Array.from({ length: 500 }, (_, n) => ({
+      id: `a${n}${huge}`,
+      label: huge,
+      kind: "open",
+      level: "block",
+      offered: false,
+      why: huge,
+      to: huge,
+      filled: huge,
+      confirm: huge,
+      target: { type: huge },
+    }));
+    i["1 page"]!.warnings = Array.from({ length: 100 }, () => ({ code: huge, detail: huge, subject: huge, path: huge }));
+    const host = document.createElement("div");
+    const start = performance.now();
+    render(panelView(i, handlers()), host);
+    const ms = performance.now() - start;
+    // 200 props, 500 actions of 8 values and 100 warnings of 4, at most 241 code units each, plus fixed text.
+    expect(host.textContent!.length).toBeLessThan((200 * 3 + 500 * 9 + 100 * 4 + 50) * 250);
+    expect(ms).toBeLessThan(5000);
+    const label = [...host.querySelectorAll(".sub bdi")].find((b) => b.textContent!.includes("\u2028"))!;
+    expect(label.textContent!.startsWith(hostile)).toBe(true);
+    expect(label.textContent!.length).toBe(241);
+    // Values sit in their own bdi, so bidi controls in one cannot reorder its neighbours.
+    for (const td of host.querySelectorAll("td.mono")) for (const n of td.childNodes) if (n.nodeType === Node.TEXT_NODE) expect(n.textContent!.trim().length).toBeLessThan(40);
   });
 
   it("picks a parent and leaves an item that is not drawn as text", () => {
