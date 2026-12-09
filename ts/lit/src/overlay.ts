@@ -91,7 +91,9 @@ export class HyInspectOverlayElement extends HTMLElement {
   private frame = 0;
   /** Where the user moved the toolbar, or null for its corner. */
   private place: { x: number; y: number } | null = null;
-  private readonly observer = new MutationObserver(() => this.schedule());
+  private readonly observer = new MutationObserver(() => ((this.changed = true), this.schedule()));
+  /** Whether the document changed since items were last marked. */
+  private changed = true;
   private readonly onMove = (): void => {
     if (this.place && !this.bar.hidden) this.moveTo(this.place.x, this.place.y);
     this.schedule();
@@ -289,6 +291,11 @@ export class HyInspectOverlayElement extends HTMLElement {
     // While a modal dialog is open, only what it holds can be used, so only that is outlined.
     const modal = [...document.querySelectorAll("dialog")].filter((d) => d.matches(":modal")).at(-1) ?? null;
     const pages = new Map<Element, Map<string, string>>();
+    // Items a vocabulary renderer drew get their data-hy-id here; picking reads it too.
+    if ((this.outlining || this.picking) && this.changed) {
+      this.changed = false;
+      for (const app of document.querySelectorAll<HalyardAppElement>("halyard-app")) app.markItems?.();
+    }
     if (this.outlining) {
       for (const app of document.querySelectorAll<HalyardAppElement>("halyard-app")) {
         if (typeof app.inspect !== "function") continue;
@@ -320,7 +327,7 @@ export class HyInspectOverlayElement extends HTMLElement {
       boxes.push(shownBox);
     }
     this.boxes.replaceChildren(...boxes);
-    if (panel && this.shown && !this.gone && this.changed(this.shown)) {
+    if (panel && this.shown && !this.gone && this.moved(this.shown)) {
       this.gone = true;
       this.redrawPanel?.(true);
     }
@@ -378,7 +385,7 @@ export class HyInspectOverlayElement extends HTMLElement {
   }
 
   /** Whether the shown element left the screen, or its page changed since it was shown. */
-  private changed(el: Element): boolean {
+  private moved(el: Element): boolean {
     if (!el.isConnected) return true;
     const app = appOf(el);
     const now = app?.inspect(el, { brief: true })["1 page"];
