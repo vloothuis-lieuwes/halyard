@@ -3,6 +3,11 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 10.1: opening a query does not end the typing. Until the input
+  loses focus and no pause runs, no page overwrites what the user typed,
+  also in a control a lens draws. A query carries the latest value of
+  every input of its form, and a newer update in place replaces an older
+  one still loading.
 - Lit inspector: the toolbar and panel always draw above the outline.
   An item a lens draws itself reports `render.by` `lens` ("drawn by the
   lens") instead of `unknown`, and the health note says this is normal.
