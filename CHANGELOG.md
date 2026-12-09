@@ -6,7 +6,7 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Lit inspector: the toolbar and panel always draw above the outline.
   An item a lens draws itself reports `render.by` `lens` ("drawn by the
   lens") instead of `unknown`, and the health note says this is normal.
-- Lit: a narrow window (below 40rem) gets the phone layout: a tab bar of
+- Lit: a narrow window (below 768px) gets the phone layout: a tab bar of
   Home, the main entries, Menu and Search; the menu as a view in place of
   the screen; regions as full-screen sheets; 1 main page action as a
   button; 44px touch targets. `RegionOptions` takes `narrow` and

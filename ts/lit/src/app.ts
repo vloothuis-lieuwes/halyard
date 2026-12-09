@@ -89,7 +89,7 @@ const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.
 const regionKey = (id: string, older = false): string => (older ? `hy-region-${id}~older` : `hy-region-${id}`);
 
 /** The window width below which the client draws the phone layout: tabs, a menu view and sheets. */
-const NARROW = "(max-width: 40rem)";
+const NARROW = "(max-width: 767.98px)";
 
 /** The client's own tab icons: stroked 24px paths. */
 const ICONS = {

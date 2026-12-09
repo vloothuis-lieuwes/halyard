@@ -107,20 +107,6 @@ halyard-app :focus-visible {
   grid-template-columns: var(--hy-sidebar) 1fr var(--hy-trailing);
 }
 
-@media (max-width: 40rem) {
-  .hy-app,
-  .hy-app.hy-has-trailing {
-    grid-template-columns: 1fr;
-  }
-
-  .hy-app > .hy-sidebar,
-  .hy-app > .hy-main-area,
-  .hy-app > .hy-regions-trailing {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
-
 .hy-sidebar {
   grid-column: 1;
   grid-row: 1;
@@ -892,23 +878,22 @@ halyard-app a.hy-open {
   border-left: 1px solid var(--hy-border);
 }
 
-@media (max-width: 40rem) {
-  .hy-regions-overlay {
-    position: fixed;
-    inset: 0;
-    height: auto;
-  }
+/* In a narrow window an overlay region is a full-screen sheet. */
+.hy-narrow > .hy-regions-overlay {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
 
-  .hy-regions-overlay > .hy-region:not(.hy-region-pages),
-  .hy-region-pages,
-  .hy-region-pages > .hy-region-column:last-child {
-    width: 100%;
-  }
+.hy-narrow > .hy-regions-overlay > .hy-region:not(.hy-region-pages),
+.hy-narrow .hy-region-pages,
+.hy-narrow .hy-region-pages > .hy-region-column:last-child {
+  width: 100%;
+}
 
-  /* Without room for 2, only the top page shows (core 10.2.3). */
-  .hy-region-pages > .hy-region-column:not(:last-child) {
-    display: none;
-  }
+/* Without room for 2, only the top page shows (core 10.2.3). */
+.hy-narrow .hy-region-pages > .hy-region-column:not(:last-child) {
+  display: none;
 }
 
 .hy-region-header {
@@ -1070,12 +1055,6 @@ halyard-app .hy-deck-exit {
   user-select: none;
 }
 
-@media (max-width: 40rem) {
-  .hy-sidebar-resize {
-    display: none;
-  }
-}
-
 /* Marks (core 3.1): emphasis only, the text stays as it is. */
 .hy-mark {
   background: var(--hy-accent-soft);
@@ -1110,7 +1089,8 @@ halyard-app .hy-deck-exit {
 
 /* A narrow window (core 10, "On a phone"): one column, a tab bar at the
    bottom, the menu as a view in place of the main area, and regions as
-   full-screen sheets. The client sets .hy-narrow below 40rem. */
+   full-screen sheets. The client sets .hy-narrow below 768px; style the
+   class, not the width, so the theme and the client agree. */
 .hy-app.hy-narrow {
   --hy-tabbar: 3.5rem;
   display: block;
@@ -1267,7 +1247,6 @@ halyard-app .hy-tab[aria-expanded="true"] {
 
 .hy-narrow > .hy-regions-overlay {
   overscroll-behavior: contain;
-  height: 100dvh;
 }
 
 .hy-narrow > .hy-toasts {

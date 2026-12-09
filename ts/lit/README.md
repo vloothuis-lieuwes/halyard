@@ -136,11 +136,12 @@ its own query form calls `host.openQuery(action, form, values)` on the
 user's input, so a same-page query updates the page in place, also in a
 region.
 
-**Narrow windows.** Below 40rem the app draws a phone layout and sets the
+**Narrow windows.** Below 768px the app draws a phone layout and sets the
 class `hy-narrow` on `.hy-app`. A tab bar (`nav.hy-tabbar`) at the bottom
 holds Home, the main entries of the menu (spec 10.6), Menu and Search. It
 keeps one screen stack in the browser history, so back goes back a screen
-and a tab resets the stack as a menu entry does. The Menu tab shows the menu page and the
+and a tab resets the stack as a menu entry does. A theme styles
+`.hy-narrow`, not the window width, so it switches with the client. The Menu tab shows the menu page and the
 regions whose narrow form is `menu` in a `.hy-menu-view` in place of the
 main screen. With only Home and Menu there is no tab bar, and the header
 gets a `.hy-menu-button` instead. A region whose narrow form is `sheet`
