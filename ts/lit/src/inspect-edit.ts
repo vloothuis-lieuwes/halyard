@@ -1,5 +1,5 @@
 /**
- * Edit mode for the inspect toolbar (spec/design/inspector-edit.md). Import
+ * Edit mode for the inspect toolbar. Import
  * it with the toolbar to let a developer change a picked item's label,
  * type, props and decorations, and the page's lens, and see the client
  * draw them. Edits stay in this tab: a page with edits sends no submit and

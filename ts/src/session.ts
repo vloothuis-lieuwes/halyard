@@ -56,6 +56,9 @@ const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
 /** A step's follow-up: a fetch it requested, awaited outside the serial order. */
 type Step = { wait: Promise<void> } | null;
 
+/** The most stream frames a session holds (see {@link PageSession.hold}); past it the page is fetched again on release. */
+export const MAX_HELD_FRAMES = 256;
+
 /**
  * Holds one page and keeps it fresh (spec 7.3). It keeps the confirmed page
  * and the submits that are not confirmed yet; `page` is the confirmed page
@@ -66,9 +69,6 @@ type Step = { wait: Promise<void> } | null;
  * time, in the order they arrive.
  * Framework-agnostic: subscribe to be told about every change.
  */
-/** The most stream frames a session holds (see {@link PageSession.hold}); past it the page is fetched again on release. */
-export const MAX_HELD_FRAMES = 256;
-
 export class PageSession {
   /** The page as the server last confirmed it. */
   confirmed: Page | null = null;

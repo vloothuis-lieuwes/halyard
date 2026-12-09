@@ -14,9 +14,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   manifests, and the client draws the result. Edits stay in the tab: a
   page with edits sends no submit and no upload, and is marked with a
   banner and an edits badge. Copy the edited item, a diff, the page, or
-  the agent text with the edit. `PageSession.setOverlay`, `overlaid` and
-  `base` (TS) show such a page; `submit` then throws `SubmitDropped` with
-  reason `sandboxed`. `Catalog.def` returns a type's definition.
+  the agent text with the edit. Live updates wait while a page shows
+  edits; the banner can apply them. `PageSession.setOverlay`, `overlaid`
+  and `base` (TS) show such a page; `submit` then throws `SubmitDropped`
+  with reason `sandboxed`. `PageSession.hold`, `flush`, `held` and
+  `MAX_HELD_FRAMES` hold stream frames. `Catalog.def` returns a type's
+  definition.
 - Lit inspector: the toolbar and panel always draw above the outline.
   An item a lens draws itself reports `render.by` `lens` ("drawn by the
   lens") instead of `unknown`, and the health note says this is normal.

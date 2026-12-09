@@ -1,5 +1,5 @@
 /**
- * The editors of the inspector's edit mode (spec/design/inspector-edit.md):
+ * The editors of the inspector's edit mode:
  * the label, type, props and decorations of a picked block or markup
  * entry, and the page's lens. Every edit goes through edit.ts into the
  * view's page session, which then shows it and sends no submit.
@@ -129,7 +129,7 @@ export function panelEditor(host: EditorHost, sel: Selected | undefined): PanelE
           throw new Error(message);
         });
       return html`<div class="editor">
-        <p class="note">Edits are local to this client. Nothing is sent to the server, and submits are off on this page while edits are shown.</p>
+        <p class="note">Edits are local to this client. While they show, this page sends no submit and no upload. Reads the page makes, such as for suggestions, still go to the server.</p>
         ${pauseToggle(session, host)}
         <div class="row-tools">
           ${sel.edited ? html`<button type="button" @click=${() => resetItem(id)}>Reset item</button>` : nothing}
@@ -501,7 +501,7 @@ function pageView(ctx: PageContext, p: PageInfo, run: (fn: () => void, remake?: 
     .map((t) => t.name);
   const st = stateOf(session);
   return html`<details open class="editor"><summary>Edit the page</summary>
-    <p class="note">Edits are local to this client. Nothing is sent to the server, and submits are off on this page while edits are shown.</p>
+    <p class="note">Edits are local to this client. While they show, this page sends no submit and no upload. Reads the page makes, such as for suggestions, still go to the server.</p>
     ${pauseToggle(session, null)}
     ${st.error ? html`<p class="why" role="alert">${clip(st.error)}</p>` : nothing}
     ${keyed(`lens\n${st.gen}`, html`<table class="props"><tr>

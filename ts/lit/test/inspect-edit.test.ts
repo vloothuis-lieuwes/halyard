@@ -220,10 +220,31 @@ describe("inspector edit mode", () => {
     resetAll(s);
   });
 
+  it("cancels a confirm question, drop targets and mark choice opened under an edit when the edits end", () => {
+    const s = ctx.session;
+    setMember(s, "note", "label", "x");
+    const cancel = vi.fn();
+    const run = vi.fn();
+    ctx.confirming = { action: s.page!.actions![0]!, run, cancel };
+    ctx.targets = { action: s.page!.actions![0]!, subject: "note", targets: [] };
+    resetAll(s);
+    expect(ctx.confirming).toBeNull();
+    expect(cancel).toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect(ctx.targets).toBeNull();
+  });
+
   it("limits the size and depth of pasted JSON", () => {
     expect(() => parseEditJSON(`"${"a".repeat(MAX_EDIT_JSON)}"`)).toThrow(/longer/);
     expect(() => parseEditJSON(`${"[".repeat(70)}${"]".repeat(70)}`)).toThrow(/deeper/);
     expect(parseEditJSON('{"a":1}')).toEqual({ a: 1 });
+    // The worst allowed text: as deep as the length limit lets it be. It is refused quickly.
+    const half = Math.floor(MAX_EDIT_JSON / 2);
+    const t0 = performance.now();
+    expect(() => parseEditJSON(`${"[".repeat(half)}${"]".repeat(half)}`)).toThrow(/deeper/);
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(() => setMember(ctx.session, "note", "decor", [1, null])).toThrow(/decor is a list of objects/);
+    expect(() => setMember(ctx.session, "note", "decor", [{ props: {} }])).toThrow(/decor is a list of objects/);
   });
 
   it("edits from the panel: the item redraws, the page is marked, and keys stay in the panel", async () => {

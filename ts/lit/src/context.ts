@@ -694,11 +694,17 @@ export class PageContext {
   }
 
   /**
-   * Forgets every draft of the page: what the user typed, autosave states
-   * and relation labels. The inspector calls it when it removes edits, so
-   * a value typed under an edit is never sent.
+   * Forgets every draft of the page: what the user typed, autosave states,
+   * relation labels, and an open confirm question, drop target list or
+   * mark choice, which hold values from when they opened. It runs when
+   * inspector edits end, so nothing made under an edit is sent.
    */
   forgetDrafts(): void {
+    const ask = this.confirming;
+    this.confirming = null;
+    ask?.cancel?.();
+    this.targets = null;
+    this.markChoice = null;
     this.clearTyped();
     for (const st of this.auto.values()) if (st.timer) clearTimeout(st.timer);
     this.auto.clear();

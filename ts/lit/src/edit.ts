@@ -1,5 +1,5 @@
 /**
- * Local edits of a page for the inspector's edit mode (spec/design/inspector-edit.md).
+ * Local edits of a page for the inspector's edit mode.
  * An edit set belongs to one {@link PageSession}. It changes the label,
  * type or kind, props and decorations of blocks and markup, and the
  * page's lens, and nothing else. The session shows the edited page
@@ -105,6 +105,10 @@ function same(a: Value, b: Value): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function isDecorList(v: unknown): boolean {
+  return Array.isArray(v) && v.every((d) => d !== null && typeof d === "object" && !Array.isArray(d) && typeof (d as { name?: unknown }).name === "string");
+}
+
 /** Throws when v is larger or deeper than an edit allows. */
 export function checkSize(v: unknown): void {
   const text = JSON.stringify(v);
@@ -146,7 +150,7 @@ export function setMembers(session: PageSession, id: string, changes: readonly (
     read(found.item, found.kind, member);
     if (member === "type" && (typeof value !== "string" || value === "")) throw new Error("a type is a non-empty string");
     if (member === "label" && value !== undefined && typeof value !== "string") throw new Error("a label is a string");
-    if (member === "decor" && value !== undefined && !Array.isArray(value)) throw new Error("decor is a list");
+    if (member === "decor" && value !== undefined && !isDecorList(value)) throw new Error("decor is a list of objects, each with a string name");
     checkSize(value);
   }
   const set = setOf(session);
@@ -310,7 +314,7 @@ function sync(session: PageSession): void {
   if (pausesLive(session)) void session.hold(true);
   session.setOverlay((base) => {
     const shown = apply(base, s);
-    // apply changes no id, tree member or action, so it cannot make a valid page invalid.
+    // apply changes no id, tree member or action, so this guard should never fire; it keeps a broken edit off the screen.
     if (validate(shown) && !validate(base)) {
       console.warn("halyard inspector: an edit made the page invalid; it is not shown");
       return base;

@@ -80,7 +80,7 @@ export interface Selected {
   /** The block a mark belongs to. */
   block?: string;
   links?: Link[];
-  /** The inspector's local edits of the item, per changed member (spec/design/inspector-edit.md). */
+  /** The inspector's local edits of the item, per changed member. */
   edited?: MemberDiff[];
   /** The item as drawn: as sent, with the inspector's edits when it has any. */
   item: Block | Markup | Mark;

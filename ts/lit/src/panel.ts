@@ -23,7 +23,7 @@ export interface PanelHandlers {
   editor?: PanelEditor;
 }
 
-/** The inspector's edit mode in the panel (spec/design/inspector-edit.md). */
+/** The inspector's edit mode in the panel. */
 export interface PanelEditor {
   /** Whether the selected item can be edited: a block or markup entry of a live view. */
   can: boolean;
@@ -97,7 +97,7 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
           ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${t(sel.type)}</code>` : nothing}${renderChip(sel)}${sel.edited ? html`<span class="chip edited ${sel.edited.some((d) => d.conflict) ? "conflict" : ""}" title=${sel.edited.some((d) => d.conflict) ? "Edited locally; the server changed this item since" : "Edited locally in the inspector"}>edited</span>` : nothing}`
           : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
         <span class="tools">
-          ${sel && h.editor?.can ? html`<button type="button" class="edit" aria-pressed=${String(h.editor.open)} title="Change this item locally; nothing is sent to the server" @click=${h.editor.toggle}>Edit</button>` : nothing}
+          ${sel && h.editor?.can ? html`<button type="button" class="edit" aria-pressed=${String(h.editor.open)} title="Change this item locally; while edits show, the page sends no submit or upload" @click=${h.editor.toggle}>Edit</button>` : nothing}
           ${sel || pg ? html`<button type="button" title="Copy this item as context for a coding agent" @click=${(e: Event) => copyTo(e, h, agentText(i))}>Copy for agent</button>` : nothing}
           <button type="button" @click=${(e: Event) => copyTo(e, h, json)}>Copy JSON</button>
           <button type="button" class="close" @click=${h.close}>Close</button>

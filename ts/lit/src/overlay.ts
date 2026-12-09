@@ -28,8 +28,8 @@ import { closestDeep, ITEM_SELECTOR, type Inspection, type Selected, type ViewHe
 import { editsPanelView, healthPanelView, PANEL_STYLE, panelView, problemCount, type EditedView, type PanelEditor, type PanelHandlers } from "./panel.js";
 
 /**
- * Edit mode for the toolbar, added by `@sourcehaven/halyard-lit/inspect-edit`
- * (spec/design/inspector-edit.md). Without it the inspector only reads.
+ * Edit mode for the toolbar, added by `@sourcehaven/halyard-lit/inspect-edit`.
+ * Without it the inspector only reads.
  */
 export interface InspectEditor {
   /** The panel editor for the picked item, or for the picked view when sel is absent. */
