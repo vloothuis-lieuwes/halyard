@@ -71,7 +71,7 @@ struct ScreenHooks {
     var choice: () -> DeliveredChoice? = { nil }
     /// This screen took its waiting choice.
     var tookChoice: () -> Void = {}
-    /// Replaces the whole stack with path, as a shell `nav` entry does.
+    /// Replaces the whole stack with path, as a menu entry does.
     var reset: (String) -> Void = { _ in }
     /// Called with every page the session shows.
     var shown: (Page) -> Void = { _ in }
@@ -90,8 +90,6 @@ struct ScreenHooks {
     /// another query (spec 10.2.3). False when it is not in place, or this
     /// is not a region page.
     var inPlace: (_ path: String) -> Bool = { _ in false }
-    /// The shell, whose nav entries may allow a prefetch.
-    var shell: () -> Shell? = { nil }
     /// Whether the screen has a region with this id.
     var hasRegion: (String) -> Bool = { _ in false }
     /// The user shows intent to open a path that may be prefetched (spec 10.3).
@@ -161,20 +159,16 @@ public final class PageContext {
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 
-    /// The paths of the shown page that may be prefetched: with the shell's
-    /// nav, and from the page's actions alone.
-    @ObservationIgnored private var allowed:
-        (position: String, pending: Int, shell: Shell?, all: [String: PrefetchLevel], page: [String: PrefetchLevel])?
+    /// The paths of the shown page that may be prefetched, from its own
+    /// actions (spec 10.3).
+    @ObservationIgnored private var allowed: (position: String, pending: Int, paths: [String: PrefetchLevel])?
 
-    private func allowedPaths(_ r: Resolver) -> (all: [String: PrefetchLevel], page: [String: PrefetchLevel]) {
-        let shell = hooks.shell()
+    private func allowedPaths(_ r: Resolver) -> [String: PrefetchLevel] {
         let pending = session.pending.count
-        if let a = allowed, a.position == r.page.position, a.pending == pending, a.shell == shell {
-            return (a.all, a.page)
-        }
-        let all = r.prefetchPaths(shell), page = r.prefetchPaths()
-        allowed = (r.page.position, pending, shell, all, page)
-        return (all, page)
+        if let a = allowed, a.position == r.page.position, a.pending == pending { return a.paths }
+        let paths = r.prefetchPaths()
+        allowed = (r.page.position, pending, paths)
+        return paths
     }
     #if os(iOS)
     /// The block rows that report whether they are on screen.
@@ -257,7 +251,7 @@ public final class PageContext {
         guard action.kind == "open", let r = offering, !r.isQueryForm(action, subject),
             !(action.region.map(hooks.hasRegion) ?? false),
             let path = r.fill(action, subject: subject), path != session.path,
-            allowedPaths(r).all[path] != nil
+            allowedPaths(r)[path] != nil
         else { return nil }
         return path
     }
@@ -268,7 +262,7 @@ public final class PageContext {
         guard region == nil, let r = offering, let primary = primaryOpen(blockActions(id)),
             let path = prefetchPath(primary, subject: id)
         else { return nil }
-        return allowedPaths(r).page[path] == .visible ? path : nil
+        return allowedPaths(r)[path] == .visible ? path : nil
     }
 
     /// Block-level bulk actions (spec 6.8).

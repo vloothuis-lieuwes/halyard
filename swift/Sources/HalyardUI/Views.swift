@@ -8,6 +8,8 @@ struct BlockRow: View {
     @Environment(PageContext.self) private var context
     /// VoiceOver focus, which comes back to the row after an overlay page its action opened closed.
     @AccessibilityFocusState private var spoken: Bool
+    /// The current entry when the page is a menu page (spec 10.6).
+    @Environment(\.halyardCurrentEntry) private var current
 
     var body: some View {
         let actions = context.blockActions(block.id)
@@ -25,7 +27,8 @@ struct BlockRow: View {
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
         .modifier(VisibleRow(block: block.id))
         .contextMenu { ActionButtons(actions: actions, subject: block.id, marks: marks) }
-        .listRowBackground(context.highlighted == block.id ? Color.accentColor.opacity(0.15) : nil)
+        .listRowBackground(context.highlighted == block.id || current == block.id ? Color.accentColor.opacity(0.15) : nil)
+        .accessibilityAddTraits(current == block.id ? .isSelected : [])
         .selectionDisabled(!context.canSelect(block.id))
         .accessibilityFocused($spoken)
         // A row drawn only after the list scrolled to it takes focus as it appears.

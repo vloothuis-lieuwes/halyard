@@ -33,7 +33,7 @@ const CORE_ATTRS = new Set([
   "data-hy-input",
   "data-hy-input-part",
   "data-hy-mark",
-  "data-hy-nav",
+  "data-hy-menu",
   "data-hy-region",
   "data-hy-region-type",
   "data-hy-screen",

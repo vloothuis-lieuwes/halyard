@@ -317,7 +317,7 @@ struct PrefetchTests {
 
     @Test func aScreenPrefetchesThreeVisiblePaths() {
         let n = Navigator()
-        n.start(Shell(halyard: "2.1", title: "T", home: "/home", nav: nil))
+        n.start(Shell(halyard: "2.1", title: "T", home: "/home", menu: nil))
         var sent: [String] = []
         func visible(_ path: String, sends: Bool = true) {
             n.prefetchVisible(path, at: 0) {

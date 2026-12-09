@@ -63,8 +63,13 @@ app.renderers = r;
 app.server = "/halyard";
 ```
 
-- `<halyard-app>` loads the shell and shows its navigation in a sidebar,
-  grouped. The current screen shows next to it. It renders into the light
+- `<halyard-app>` loads the shell and shows the menu page of the current
+  screen (spec 10.6) in a sidebar, as a `<nav>` landmark, fetched together
+  with the first screen. It is a live page, drawn like a leading region
+  page: it keeps its page and stream while the screen's menu path stays the
+  same, shows a failure with a retry button, marks the current entry with
+  `aria-current="page"`, and its entry keys work after `g`. The current
+  screen shows next to it. It renders into the light
   DOM, so the page's own CSS styles it. `halyard-lit/style.css` is an
   optional default style built on CSS custom properties.
 - The app sets `server`, `renderers` and `token` as properties. `token` is
@@ -120,7 +125,7 @@ app.server = "/halyard";
   (`push` or `reset`), how many top pages it shows (1 or 2) and whether
   it is transient. Only registered types are in the caps; an entry of
   another type, or an overlay entry with a `path`, is ignored and logged.
-  Leading regions show in the sidebar instead of the shell's `nav`;
+  Leading regions show in the sidebar after the menu page;
   trailing regions show after the main screen; overlay regions show over
   the main screen beside the sidebar while they hold a page. Escape, or a
   primary click on `.hy-main-area` outside every region, closes the top
@@ -128,7 +133,7 @@ app.server = "/halyard";
   `pointerdown` to `click`, so the control under it gets no press, focus
   or click; an open menu takes it first and closes. The app keeps the
   opener of each overlay page (the screen or region page, action id and
-  block, or the `nav` entry) and the control used. Activating that opener
+  block, the menu page included) and the control used. Activating that opener
   again closes the page and those above it; the second click of a double
   click does not. After a close by the user, focus goes to that control,
   else the block, else the region page left, else the screen. A
@@ -200,7 +205,7 @@ app.server = "/halyard";
   user stops typing; Enter on one drills into it. `?` lists the keys.
   In a deck, arrow keys do nothing while a button or link has focus.
 - **Links.** Plain navigation is a real `<a href>`: in a block row, in a
-  menu, and in the shell's `nav`. A plain click opens it in place; a click
+  menu, and on the menu page. A plain click opens it in place; a click
   with a modifier is left to the browser, so it can open a new tab.
 - **Feedback.** A progress bar fades in at the top when a page or submit
   takes more than 200 ms, and fades out when it ends. It is decorative
@@ -226,8 +231,8 @@ The client follows spec 10.1 and lists `nav@1` and `edit@1` in its caps.
   Either way reload, back, forward and deep links work.
 - A `drill` pushes a history entry. A `replace` and a `dismiss` replace
   the current history entry, as spec 10.1 asks, so forward does not
-  re-enter a dismissed task. A shell navigation item starts a new stack
-  and pushes.
+  re-enter a dismissed task. A menu entry starts a new stack and pushes,
+  unless it opens a task or a region.
 - A `task` screen shows as a modal dialog over the nearest screen below it
   that is not a task. Closing the dialog, or `Escape`, dismisses it.
   Every screen above the bottom has a back button, so the user can always
@@ -279,7 +284,7 @@ where the token goes. The network is untrusted.
 | Bulk actions act on more than the user chose. | Each render drops chosen ids that are no longer on the page, and a submit drops them again, so `subjects` holds only ids the user chose that are on the page when it is sent, at most 500. The server resolves the action for each subject (spec 6.8). Tested. |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
 | A page stays visible after access is removed. | A `gone` frame, or a 403, 404 or 410 on the stream, on a reload or when a screen is revealed, replaces the content with the problem. A static page that is on view and not reloaded keeps its content until the next fetch (residual risk). |
-| A server traps the user in a task. | Every screen above the bottom has a back or close button, and the shell navigation is always shown (spec 10.1). |
+| A server traps the user in a task. | Every screen above the bottom has a back or close button, and the menu is always shown (spec 10.1, 10.6). |
 | A prop with no custom view is assumed hidden. | The generic view shows every declared prop. |
 | Another site embeds the app to trick clicks (clickjacking). | Browsers ignore `frame-ancestors` in a meta policy, so the example's preview server sends `frame-ancestors 'none'` as a header. Deployments send the whole policy as a header. |
 | Manifest names or docs inject code through the generator. | Names pass the manifest grammar and are emitted as JavaScript string literals. Docs are single-line comments with `*/` escaped. Identifiers are checked against JavaScript reserved words. |

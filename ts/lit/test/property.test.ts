@@ -72,7 +72,7 @@ describe("properties", () => {
 
   it("hostile server text never becomes markup, handlers or off-site links", async () => {
     const r = rng(1);
-    const shell: Shell = { halyard: "2.1", title: "T", home: "/p", nav: [{ label: "P", path: "/p" }] };
+    const shell: Shell = { halyard: "2.1", title: "T", home: "/p" };
     for (let run = 0; run < 150; run++) {
       const p = page(r);
       vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {

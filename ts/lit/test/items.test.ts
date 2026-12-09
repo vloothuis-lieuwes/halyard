@@ -165,7 +165,7 @@ function vocabulary(): Renderers {
   return r;
 }
 
-const shell: Shell = { halyard: "2.1", title: "T", home: "/board", nav: [{ label: "Board", path: "/board" }], regions: [{ id: "peek", type: "x.flyout@1" }] };
+const shell: Shell = { halyard: "2.1", title: "T", home: "/board", regions: [{ id: "peek", type: "x.flyout@1" }] };
 
 function boardPage(): Page {
   return {

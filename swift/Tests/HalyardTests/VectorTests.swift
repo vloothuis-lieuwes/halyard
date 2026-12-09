@@ -164,10 +164,17 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "screens": return .of(screens(try c.get("submit")))
     case "nav_fallback_outcome": return .of(navFallbackOutcome(try c.get("item")))
     case "nav_fallback_action": return try navFallbackAction(c.get("item")).map { .of($0) } ?? .null
-    case "nav_keys":
-        return .object(navKeys(try c.get("shell")).mapValues { .string($0) })
     case "prefetch_paths":
-        return .object(try resolver().prefetchPaths(c.input["shell"] == nil ? nil : c.get("shell")).mapValues { .string($0.rawValue) })
+        return .object(try resolver().prefetchPaths().mapValues { .string($0.rawValue) })
+    case "menu_entries":
+        return .array(try resolver().menuEntries().map {
+            .object(["id": .string($0.id.string), "label": .string($0.label), "path": .string($0.path)])
+        })
+    case "menu_main": return ids(try resolver().mainEntries().map(\.id))
+    case "menu_keys": return .object(try resolver().menuKeys().mapValues { .string($0) })
+    case "current_entry": return try resolver().currentEntry(path: c.text("path")).map { .string($0.id.string) } ?? .null
+    case "menu_too_many_main": return .bool(try resolver().tooManyMainEntries())
+    case "menu_of": return menuOf(try c.get("shell"), try page()).map { .string($0) } ?? .null
     case "regions_of":
         let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")
         let p: Page? = c.input["page"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try page()
@@ -178,9 +185,14 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "region_in_place":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
         return try regionInPlace(c.get("regions"), stacks, from: c.text("from"), to: c.text("to"), depth: c.input["from_depth"].flatMap { if case .number(let d) = $0 { Int(d) } else { nil } }).map { .of($0) } ?? .null
-    case "nav_open":
+    case "menu_open":
         let stacks: RegionStacks = c.input["stacks"].flatMap { $0 == .null ? nil : $0 } == nil ? [:] : try c.get("stacks")
-        return try navOpen(c.get("regions"), stacks, c.get("entry"), task: c.input["task"] == .bool(true)).map { .of($0) } ?? .null
+        let a: Action = try c.get("action")
+        let entry = MenuEntry(id: "e", label: a.label, path: c.text("path"), action: a)
+        return menuOpen(try c.get("regions"), stacks, entry, task: c.input["task"] == .bool(true)).map { .of($0) } ?? .null
+    case "menu_stack":
+        let a: Action = try c.get("action")
+        return .of(menuStack(try c.get("stack"), MenuEntry(id: "e", label: a.label, path: c.text("path"), action: a)))
     case "region_navigate":
         let got = regionNavigate(c.input["rule"]?.stringValue, try c.get("stack"), try c.get("nav"))
         return .object(["stack": .of(got.stack), "close": .bool(got.close)])

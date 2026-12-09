@@ -19,8 +19,13 @@ list or map equals an empty one.
 | `fill_until` | `page`, `action`, `subject`, `target` | The filled `until`, or `null` when a placeholder has no value. |
 | `navigate` | `stack`, `nav` (`to`, `intent`, `dismiss`, `until`), `home` | The stack after the navigation (spec 10.1). |
 | `screens` | `submit` | The submit's stack as a server may use it (spec 10.1). |
-| `prefetch_paths` | `page`, optional `shell` | The paths that may be prefetched (spec 10.3): an object from path to its level, `intent` or `visible`. |
-| `nav_keys` | `shell` | The usable navigation keys (spec 10.4): an object from key to the entry's `path`. |
+| `prefetch_paths` | `page` | The paths that may be prefetched (spec 10.3): an object from path to its level, `intent` or `visible`. |
+| `menu_of` | `shell`, `page` | The menu of the page's screen (spec 10.6): a path, or `null` for none. |
+| `menu_entries` | `page` | The menu entries of a menu page (spec 10.6), in block order: a list of `{id, label, path}`. |
+| `menu_main` | `page` | The main entries a client honours (spec 10.6): a list of block ids. |
+| `current_entry` | `page`, `path` | The id of the entry of the menu page a client marks as current for the anchor at `path` (spec 10.6), or `null`. |
+| `menu_too_many_main` | `page` | Whether a strict check reports more than 3 main entries (spec 10.6). |
+| `menu_keys` | `page` | The usable keys of a menu page (spec 10.4): an object from key to the entry's `path`. |
 | `search_path` | `shell`, `text` | The path a client fetches to search items (spec 10.5), or `null` when it fetches nothing. |
 | `search_results` | `page` (a search page) | The results a client shows (spec 10.5), in block order, at most 20: `[{"path", "label", "detail"}]`, with `detail` absent when there is none. |
 | `nav_fallback_outcome` | `item` (an outcome) | The outcome as sent to a client without `nav@1`. |
@@ -28,7 +33,8 @@ list or map equals an empty one.
 | `regions_of` | `page`, `shell` | The region entries the client uses for the page's screen (spec 10.2.1), in order, after it drops bad entries. An empty `path` is absent. Props are not decoded here. |
 | `region_open` | `regions`, `stacks` (region id to its region stack of paths, without the region's own `path`; absent: empty), `from` (the region id of the page the action is on, or `null` for the screen), `from_depth` (the index of that page in `from`'s region stack, `-1` for the region's own `path`; absent: the top; below `-1`: the stacks stay as they are), `open` (an action of kind `open`) | The region stacks of every region in `regions` after the user activates the action (spec 10.2.3), or `null` when the client opens `to` as a screen. A bad `to` leaves the stacks unchanged. |
 | `region_in_place` | `regions`, `stacks`, `from` (a region id), `from_depth` (as for `region_open`), `to` (a path) | The region stacks after navigation to `to` from that page updates it in place (spec 10.2.3), or `null` when `to` is not the same page with another query. |
-| `nav_open` | `regions`, `stacks` (as for `region_open`), `entry` (a shell `nav` entry), `task` (true when the current entry of the screen stack is a task; absent: false) | The region stacks of every region in `regions` after the user activates the entry (spec 10.2.3, nav entries), or `null` when the client resets the screen stack to its `path`. |
+| `menu_open` | `regions`, `stacks` (as for `region_open`), `path` and `action` (a menu entry's path and its whole entry action), `task` (true when the current entry of the screen stack is a task; absent: false) | The region stacks of every region in `regions` after the user chooses the entry (spec 10.6), or `null` when it opens on the screen stack. |
+| `menu_stack` | `stack`, `path`, `action` (as for `menu_open`) | The screen stack after the user chooses an entry that opens no region (spec 10.6): a task with intent `task`, else one entry `{path}`. |
 | `region_navigate` | `rule` (`push`, `reset` or `null`), `stack`, `nav` (`to`, `intent`, `dismiss`, `until`) | `{"stack", "close"}`: the screen stack after a navigation from a region page, and whether the region's top page closes (spec 10.2.5). A bad `to` ignores the whole navigation. |
 | `region_keep` | `before`, `after` (region entries), `stacks` | The region stacks of the entries of `after` after the screen changes (spec 10.2.4). |
 | `check` | `page`, `submit` | What the server's re-check gives (spec 7.1, 6.8): `{"action": id}`, or the refusal as `{"code", "subject"}` without `detail`. |

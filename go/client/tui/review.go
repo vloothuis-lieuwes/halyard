@@ -116,7 +116,7 @@ type reviewRect struct {
 // reviewMark is where the marker goes during a capture's render, and what
 // the drawing code reports back about the marked item.
 type reviewMark struct {
-	pv     *pageView // the page whose selection is marked; nil: the nav
+	pv     *pageView // the page whose selection is marked
 	width  int
 	height int
 	placed bool
@@ -197,11 +197,6 @@ func (m *model) reviewRecord(at time.Time) reviewRecord {
 	}
 	if m.dark != nil {
 		rec.Client.Appearance = map[bool]string{true: "dark", false: "light"}[*m.dark]
-	}
-	if m.focus == focusNav && m.shell != nil && m.navSel < len(m.shell.Nav) {
-		n := m.shell.Nav[m.navSel]
-		rec.Target = reviewTarget{Kind: "nav", ID: n.Path, Label: n.Label}
-		return rec
 	}
 	pv := m.focusedPV()
 	rec.Target = reviewTarget{Kind: "page"}

@@ -34,7 +34,7 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
   if (caps && knownCaps && !knownCaps.has(caps)) return json(409, { code: "caps-unknown" });
   if (url.pathname === "/catalog") return json(200, { types: [{ kind: "block", name: "halyard.entry@1" }] });
   if (url.pathname === "/manifests") return json(200, { manifests: [{ halyardManifest: 1, vocabulary: "halyard" }] });
-  if (url.pathname === "/shell") return json(200, { halyard: "2.0", title: "T", nav: [] });
+  if (url.pathname === "/shell") return json(200, { halyard: "2.0", title: "T" });
   if (url.pathname === "/page") {
     if (url.searchParams.get("path") !== "/b c") return json(404, { code: "not_found", detail: "No such page." });
     return json(200, page);

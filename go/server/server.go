@@ -251,6 +251,31 @@ func (h *handler) checkPage(p *halyard.Page, caps manifest.Caps) bool {
 	return h.o.Validate && h.invalid(CheckPage(h.o.Catalog, caps, p))
 }
 
+// checkMenu checks page p at path with CheckMenu when path is the shell's
+// menu, by the part before "?" (spec 10.6). It builds the shell once for
+// the request. A menu that only a page names is not checked.
+func (h *handler) checkMenu(ctx context.Context, path string, p *halyard.Page) bool {
+	if !h.o.Validate {
+		return false
+	}
+	s, err := h.p.Shell(ctx)
+	if err != nil || s == nil {
+		h.o.Logger.Warn("halyard server: no shell for the menu check", "err", err)
+		return false
+	}
+	if s.Menu == "" || !samePage(s.Menu, path) {
+		return false
+	}
+	return h.invalid(CheckMenu(p))
+}
+
+// samePage reports whether paths a and b have the same part before "?".
+func samePage(a, b string) bool {
+	pa, _, _ := strings.Cut(a, "?")
+	pb, _, _ := strings.Cut(b, "?")
+	return pa == pb
+}
+
 func (h *handler) checkFrame(f *halyard.Frame, caps manifest.Caps) bool {
 	return h.o.Validate && h.invalid(CheckFrame(h.o.Catalog, caps, f))
 }
@@ -285,11 +310,8 @@ func (h *handler) shell(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	// Nav regions are checked against the shell's own regions, before the
-	// caps remove any: a client without the region opens a screen.
-	nav := halyard.NavRegionProblems(s)
 	s = fit.CapsFallbackShell(s, caps)
-	if h.o.Validate && h.invalid(append(CheckShell(h.o.Catalog, caps, s), nav...)) {
+	if h.o.Validate && h.invalid(CheckShell(h.o.Catalog, caps, s)) {
 		h.failInvalid(w)
 		return
 	}
@@ -314,7 +336,7 @@ func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	if h.checkPage(p, caps) {
+	if h.checkPage(p, caps) || h.checkMenu(ctx, path, p) {
 		h.failInvalid(w)
 		return
 	}

@@ -4,7 +4,7 @@ import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import { colorInput, Renderers } from "../src/index.js";
 
-const shell: Shell = { halyard: "2.1", title: "Test", home: "/t/1", nav: [{ label: "Task", path: "/t/1" }] };
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/t/1" };
 
 function detail(): Page {
   return {

@@ -30,3 +30,4 @@ export * from "./pair.js";
 export * from "./raw.js";
 export * from "./locale.js";
 export * from "./search.js";
+export * from "./menu.js";

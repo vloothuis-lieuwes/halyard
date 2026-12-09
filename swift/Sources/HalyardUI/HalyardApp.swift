@@ -1,14 +1,14 @@
 import Halyard
 import SwiftUI
 
-/// A whole Halyard client: leading regions or the shell's navigation, a
-/// stack of live screens, and trailing regions after it.
+/// A whole Halyard client: the menu page and leading regions, a stack of
+/// live screens, and trailing regions after it.
 ///
 ///     HalyardApp(server: url, renderers: Renderers(vocabularies: [Tasks.self]))
 ///
-/// Leading regions (spec 10.2) fill the sidebar of a split view; without
-/// them the sidebar is the shell `nav`. On a phone the sidebar is a list
-/// that pushes screens. Trailing regions show in an inspector: a column on
+/// The menu page (spec 10.6) and then the leading regions (spec 10.2) fill
+/// the sidebar of a split view. A phone shows a tab bar instead: Home, the
+/// menu's main entries, Menu and Search (spec 10). Trailing regions show in an inspector: a column on
 /// a wide screen, a sheet on a compact one. Register region types with
 /// `Renderers.region`. A `task` screen shows
 /// as a sheet. Pages stop their streams while the app is in the background
@@ -107,12 +107,11 @@ private struct HalyardRoot: View {
     @State private var epoch = 0
     /// The user hid the trailing regions that show only their own path.
     @State private var trailingHidden = false
-    /// The last tabs the tab region's page gave a phone.
-    @State private var provided: PhoneTabs?
-    /// The path of the last menu page a phone's Menu tab shows.
-    @State private var menuPath: String?
     /// A phone's tab stacks beside Home.
     @State private var stacks: PhoneStacks
+    /// The menu path the Home tab reached while the Menu or a main tab
+    /// holds unsaved edits: it waits for the user to discard them.
+    @State private var menuSwitch: String??
     @Environment(\.scenePhase) private var phase
 
     init(server: URL, renderers: Renderers, allowInsecure: Bool, token: (@Sendable () async -> String?)?,
@@ -173,7 +172,7 @@ private struct HalyardRoot: View {
             let host = Host(client: client, queue: queue, renderers: renderers, navigator: navigator, epoch: epoch,
                 moves: moves, prefetcher: prefetcher, visiblePrefetch: visiblePrefetch, early: early)
             layout(host, client)
-                .background { NavKeyShortcuts(shell: shell, navigator: navigator, open: keyOpen) }
+                .background { MenuKeyShortcuts(page: keyPage, open: keyOpen) }
                 #if DEBUG
                 .background { ReviewShortcut() }
                 #endif
@@ -252,29 +251,32 @@ private struct HalyardRoot: View {
         }
     }
 
-    /// A phone shows a tab bar (spec 10): Home, the main destinations, Menu
+    /// A phone shows a tab bar (spec 10): Home, the main entries, Menu
     /// and Search. iPad and macOS keep the split view.
     @ViewBuilder
     private func layout(_ host: Host, _ client: HalyardClient) -> some View {
         #if os(iOS)
         if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone, !navigator.stack.isEmpty {
             let tabs = phoneTabs
-            let menu = menuPath ?? tabsRegion?.path.flatMap { validPath($0) ? $0 : nil }
             Group {
-                if tabs.main.isEmpty, menu == nil, (shell?.nav ?? []).isEmpty, searchPath(shell, query: "x") == nil {
+                if tabs.main.isEmpty, stacks.menu == nil, searchPath(shell, query: "x") == nil {
                     TabStack(host: host, decorate: phoneDecorated)
                 } else {
-                    PhoneShell(home: host, shell: shell, tabs: tabs, stacks: stacks, menuPath: menu,
-                        settings: settings, switched: {
-                            // The new place's menu page gives its own tabs.
-                            provided = nil
-                            menuPath = nil
-                        }, host: { host.with($0) }, decorate: phoneDecorated)
+                    PhoneShell(home: host, shell: shell, tabs: tabs, stacks: stacks, settings: settings,
+                        host: { host.with($0) }, decorate: phoneDecorated)
                 }
             }
-            .background { tabSource(host) }
-            .onChange(of: tabsRegion?.path, initial: true) { _, now in
-                if let now, validPath(now) { menuPath = now }
+            .background { menuSource(host) }
+            .onChange(of: navigator.menu, initial: true) { _, now in followMenu(now) }
+            .onChange(of: stacks.selected) { followMenu(navigator.menu) }
+            .confirmationDialog(s(.discardChanges),
+                isPresented: Binding(get: { menuSwitch != nil }, set: { if !$0 { menuSwitch = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button(s(.discard), role: .destructive) {
+                    if let m = menuSwitch { followMenu(m, force: true) }
+                }
+                Button(s(.keepEditing), role: .cancel) { menuSwitch = nil }
             }
         } else {
             split(host, client)
@@ -284,18 +286,52 @@ private struct HalyardRoot: View {
         #endif
     }
 
-    /// The tabs of a phone: from the tab region's page, else the shell `nav`.
-    private var phoneTabs: PhoneTabs {
-        (provided ?? PhoneTabs(main: menuPath == nil ? shellMains(shell) : [])).honoured
+    /// The Menu and main tabs of a phone follow the menu of the Home tab's
+    /// screen (spec 10). Another menu starts them afresh; when one of them
+    /// holds unsaved edits, the user is asked first, and until they agree
+    /// the tabs keep the menu they have.
+    private func followMenu(_ menu: String?, force: Bool = false) {
+        guard menu != stacks.menu else {
+            menuSwitch = nil
+            return
+        }
+        if !force, stacks.menuTabsHoldEdits {
+            if menuSwitch == nil { menuSwitch = .some(menu) }
+            return
+        }
+        menuSwitch = nil
+        stacks.follow(menu)
     }
 
-    /// Opens a shell `nav` entry from its key. On a phone, an entry that is
-    /// a main destination selects its tab; another opens on Home.
-    private func keyOpen(_ item: NavItem) {
+    /// The tabs of a phone: the main entries of the menu the tabs follow
+    /// (spec 10.6), with the switcher, quick actions, symbols and badges
+    /// that the menu page's lens gives through `phoneTabs(_:)`.
+    private var phoneTabs: PhoneTabs {
+        let entries = stacks.menuPage.flatMap { try? Resolver($0) }?.mainEntries() ?? []
+        let lens = stacks.provided
+        let main = entries.enumerated().map { i, e in
+            let d = lens?.main.first { $0.path == e.path }
+            return PhoneTab(id: e.path, label: e.label, symbol: d?.symbol ?? "\(i + 1).circle", badge: d?.badge, path: e.path)
+        }
+        return PhoneTabs(main: main, switcher: lens?.switcher, actions: lens?.actions ?? []).honoured
+    }
+
+    /// The menu page whose keys apply: the one a phone's tabs follow, else
+    /// the menu of the current screen (spec 10.4).
+    private var keyPage: Page? {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { return stacks.menuPage }
+        #endif
+        return navigator.menuPage
+    }
+
+    /// Opens a menu entry from its key (spec 10.4). On a phone, a main entry
+    /// selects its tab; another opens on Home.
+    private func keyOpen(_ e: MenuEntry) {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            if phoneTabs.main.contains(where: { $0.path == item.path }) {
-                let key = PhoneStacks.mainKey(item.path)
+            if phoneTabs.main.contains(where: { $0.path == e.path }) {
+                let key = PhoneStacks.mainKey(e.path)
                 // The selected tab goes back to its root, as a tap on it does.
                 if stacks.selected == key { stacks.existing(key)?.popToRoot() } else { stacks.selected = key }
                 return
@@ -303,27 +339,21 @@ private struct HalyardRoot: View {
             stacks.selected = PhoneStacks.home
         }
         #endif
-        navigator.reset(item.path)
+        navigator.openMenuEntry(e)
     }
 
-    /// The leading region whose page gives a phone's tabs. Its entries
-    /// replace the stack, so only a region with rule `reset` gives them.
-    private var tabsRegion: Region? {
-        placed(.leading).first {
-            let style = renderers.regionStyle($0.type)
-            return style?.tabs == true && style?.rule == regionReset
-        }
-    }
-
-    /// The tab region's page, out of sight, so its lens reports the tabs and
-    /// keeps their badges live.
+    /// The menu page a phone's tabs follow, out of sight, so its main
+    /// entries stay live and its lens reports what it adds to the tabs.
     @ViewBuilder
-    private func tabSource(_ host: Host) -> some View {
-        if let r = tabsRegion {
-            RegionPane(host: host, region: r)
-                .environment(\.halyardPhoneTabs, PhoneTabsSink { t in
-                    if let t { provided = t }
-                })
+    private func menuSource(_ host: Host) -> some View {
+        if let path = stacks.menu {
+            let stacks = stacks
+            PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: menuRegion,
+                queue: host.queue, session: stacks.menuSession(path) { menuSession(host, path) },
+                hooks: ScreenHooks(navigate: { _, _ in }, shown: { stacks.menuShown($0, path: path) }),
+                onGone: { _ in })
+                .id(path)
+                .environment(\.halyardPhoneTabs, PhoneTabsSink { t in stacks.lensTabs(t, path: path) })
                 .frame(width: 0, height: 0)
                 .clipped()
                 .hidden()
@@ -338,7 +368,7 @@ private struct HalyardRoot: View {
     private func phoneDecorated(_ host: Host, _ stack: AnyView) -> AnyView {
         let nav = host.navigator
         // A phone shows overlay regions in the sheet too: it has no room beside the screen.
-        let others = placed(.leading, nav).filter { renderers.regionStyle($0.type)?.tabs != true } + placed(.overlay, nav)
+        let others = placed(.leading, nav) + placed(.overlay, nav)
         return AnyView(stack
             .inspector(isPresented: trailingShown(nav)) { trailing(host) }
             .onChange(of: nav.regionStacks) { trailingHidden = false }
@@ -357,21 +387,22 @@ private struct HalyardRoot: View {
         return nav.regions.filter { renderers.regionStyle($0.type)?.placement == p && nav.regionPath($0) != nil }
     }
 
-    @ViewBuilder
+    /// The menu page, then the leading regions (spec 10.6).
     private func sidebar(_ host: Host) -> some View {
-        let leading = placed(.leading)
-        if leading.isEmpty {
-            ShellNav(shell: shell, navigator: navigator, prefetcher: prefetcher)
-        } else {
-            regionColumn(host, leading)
-        }
+        regionColumn(host, placed(.leading), menu: true)
+            .navigationTitle(Text(verbatim: shell?.title ?? ""))
     }
 
+    /// The regions of list in a column; with menu, the menu page comes first.
     @ViewBuilder
-    private func regionColumn(_ host: Host, _ list: [Region], wide: Bool = true, olderWidth: CGFloat? = nil) -> some View {
+    private func regionColumn(_ host: Host, _ list: [Region], wide: Bool = true, olderWidth: CGFloat? = nil,
+        menu: Bool = false) -> some View
+    {
+        let withMenu = menu && host.navigator.menu != nil
         VStack(spacing: 0) {
+            if withMenu { MenuPane(host: host) }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
-                if i > 0 { Divider() }
+                if i > 0 || withMenu { Divider() }
                 RegionPane(host: host, region: r, wide: wide, olderWidth: olderWidth)
             }
         }
@@ -478,86 +509,6 @@ private struct OutsideClick: View {
                 close()
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// Command-Shift and a navigation key opens that shell entry (spec 10.4).
-/// The buttons draw nothing; macOS and iPadOS list their shortcuts.
-struct NavKeyShortcuts: View {
-    let shell: Shell?
-    let navigator: Navigator
-    var open: ((NavItem) -> Void)?
-
-    var body: some View {
-        let keys = navKeys(shell)
-        ZStack {
-            ForEach(shell?.nav ?? [], id: \.path) { item in
-                if let k = item.key, keys[k] == item.path, validPath(item.path), let c = k.first {
-                    Button(item.label) { if let open, item.region == nil { open(item) } else { navigator.openNav(item) } }
-                        .keyboardShortcut(KeyEquivalent(c), modifiers: [.command, .shift])
-                }
-            }
-        }
-        .frame(width: 0, height: 0)
-        .opacity(0)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The shell's static navigation, when the screen has no leading regions.
-struct ShellNav: View {
-    let shell: Shell?
-    let navigator: Navigator
-    var prefetcher: Prefetcher?
-    /// Opens an entry; nil replaces the stack, as a `nav` entry does (spec 10.1).
-    var open: ((String) -> Void)?
-    /// VoiceOver focus, which comes back to an entry after the overlay page it opened closed (spec 10.2.3).
-    @AccessibilityFocusState private var spoken: String?
-
-    /// The path of item when it may be prefetched and is not the one shown.
-    private func early(_ item: NavItem) -> String? {
-        (item.prefetch == .intent || item.prefetch == .visible) && navigator.stack != [Screen(path: item.path)] ? item.path : nil
-    }
-
-    var body: some View {
-        List {
-            ForEach(groups, id: \.name) { group in
-                Section {
-                    ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                        Button { if let open, item.region == nil { open(item.path) } else { navigator.openNav(item) } } label: {
-                            Text(verbatim: item.label)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                                .modifier(PrefetchIntent(path: { early(item) },
-                                    intent: { prefetcher?.prefetch($0) }, leave: { prefetcher?.cancel($0) }))
-                        }
-                        .buttonStyle(.plain)
-                        // An entry that opens in a region is never the current screen (spec 10.2.3).
-                        .listRowBackground(item.region == nil && base(item.path) == navigator.currentPath ? Color.accentColor.opacity(0.15) : nil)
-                        .accessibilityFocused($spoken, equals: item.path)
-                    }
-                } header: {
-                    if !group.name.isEmpty { Text(verbatim: group.name) }
-                }
-            }
-        }
-        .navigationTitle(Text(verbatim: shell?.title ?? ""))
-        .onChange(of: navigator.focusReturn) { _, now in
-            if case .nav(let path)? = now?.opener { spoken = path }
-        }
-    }
-
-    private var groups: [(name: String, items: [NavItem])] {
-        var out: [(name: String, items: [NavItem])] = []
-        for item in shell?.nav ?? [] where validPath(item.path) {
-            let name = item.group ?? ""
-            if let i = out.firstIndex(where: { $0.name == name }) {
-                out[i].items.append(item)
-            } else {
-                out.append((name, [item]))
-            }
-        }
-        return out
     }
 }
 

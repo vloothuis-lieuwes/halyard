@@ -80,15 +80,23 @@ public func regionInPlace(_ regions: [Region], _ stacks: RegionStacks, from: Str
     return regionOpen(regions, stacks, from: from, a, depth: at)
 }
 
-/// The region stacks of every region after the user activates shell nav
-/// entry e (spec 10.2.3, nav entries). Nil when the client resets the
-/// screen stack to the entry's path instead: the screen has no such region,
-/// or task is true (the current entry of the screen stack is a task).
-public func navOpen(_ regions: [Region], _ stacks: RegionStacks, _ e: NavItem, task: Bool = false) -> RegionStacks? {
-    guard !task, let id = e.region, !id.isEmpty else { return nil }
-    var a = Action(id: "", kind: "open", label: e.label, scope: Scope(level: "page"), to: e.path)
+/// The region stacks of every region after the user chooses menu entry e
+/// (spec 10.6, choosing an entry). Nil when the client opens the entry as a
+/// screen instead: its entry action names no region, the screen has no such
+/// region, or task is true (the current entry of the screen stack is a task).
+public func menuOpen(_ regions: [Region], _ stacks: RegionStacks, _ e: MenuEntry, task: Bool = false) -> RegionStacks? {
+    guard !task, let id = e.action.region, !id.isEmpty else { return nil }
+    var a = Action(id: e.action.id, kind: "open", label: e.label, scope: Scope(level: "page"), to: e.path)
     a.region = id
     return regionOpen(regions, stacks, from: nil, a)
+}
+
+/// The screen stack after the user chooses menu entry e and it does not
+/// open in a region (spec 10.6, choosing an entry): intent `task` opens its
+/// path as a task on stack; any other intent resets the stack to it.
+public func menuStack(_ stack: [Screen], _ e: MenuEntry) -> [Screen] {
+    guard validPath(e.path) else { return stack }
+    return e.action.intent == "task" ? navigate(stack, Nav(to: e.path, intent: "task"), home: "") : [Screen(path: e.path)]
 }
 
 /// The screen stack after navigation n from a page in a region whose type
@@ -121,16 +129,6 @@ public func regionKeep(_ before: [Region], _ after: [Region], _ stacks: RegionSt
 public func validNavKey(_ k: String?) -> Bool {
     guard let k, k.utf8.count == 1, let c = k.utf8.first else { return false }
     return (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39)
-}
-
-/// The usable navigation keys of a shell, from key to path (spec 10.4). A
-/// key that is not valid, or that an earlier entry carries, is ignored.
-public func navKeys(_ shell: Shell?) -> [String: String] {
-    var out: [String: String] = [:]
-    for n in shell?.nav ?? [] {
-        if let k = n.key, validNavKey(k), out[k] == nil { out[k] = n.path }
-    }
-    return out
 }
 
 /// The path a `relation` input with source fetches for the typed text (spec

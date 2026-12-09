@@ -51,19 +51,3 @@ func dismiss(s []halyard.Screen, until string) []halyard.Screen {
 	s[len(s)-1] = halyard.Screen{Path: until}
 	return s
 }
-
-// NavKeys returns the usable navigation keys of a shell, from key to path
-// (spec 10.4). A key that is not valid, or that an earlier entry carries,
-// is ignored.
-func NavKeys(s *halyard.Shell) map[string]string {
-	out := map[string]string{}
-	if s == nil {
-		return out
-	}
-	for _, n := range s.Nav {
-		if _, seen := out[n.Key]; halyard.ValidNavKey(n.Key) && !seen {
-			out[n.Key] = n.Path
-		}
-	}
-	return out
-}

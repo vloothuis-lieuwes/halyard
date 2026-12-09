@@ -105,14 +105,21 @@ defmodule Halyard.VectorsTest do
   defp run(%{"op" => "form_inputs"} = c),
     do: resolver(c) |> Resolver.form_inputs(c["id"]) |> Enum.map(& &1.id)
 
-  defp run(%{"op" => "prefetch_paths"} = c) do
-    shell =
-      if c["shell"] do
-        {:ok, s} = Halyard.Shell.from_map(c["shell"])
-        s
-      end
+  defp run(%{"op" => "prefetch_paths"} = c), do: Resolver.prefetch_paths(resolver(c))
 
-    Resolver.prefetch_paths(resolver(c), shell)
+  defp run(%{"op" => "menu_entries"} = c) do
+    for e <- Halyard.Menu.entries(resolver(c)),
+        do: %{"id" => e.id, "label" => e.label, "path" => e.path}
+  end
+
+  defp run(%{"op" => "menu_main"} = c),
+    do: Enum.map(Halyard.Menu.main_entries(resolver(c)), & &1.id)
+
+  defp run(%{"op" => "menu_keys"} = c), do: Halyard.Menu.keys(resolver(c))
+
+  defp run(%{"op" => "menu_of"} = c) do
+    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
+    Halyard.Menu.menu_of(shell, page(c))
   end
 
   defp run(%{"op" => "select_key"} = c) do
@@ -377,14 +384,23 @@ defmodule Halyard.VectorsTest do
     Halyard.Regions.regions_of(c["page"] && page(c), shell)
   end
 
-  defp run(%{"op" => "nav_open"} = c) do
-    {:ok, e} = Halyard.NavItem.from_map(c["entry"])
-
-    case Halyard.Regions.nav_open(regions(c["regions"]), c["stacks"], e, c["task"] == true) do
+  defp run(%{"op" => "menu_open"} = c) do
+    case Halyard.Menu.open(regions(c["regions"]), c["stacks"], menu_entry(c), c["task"] == true) do
       {:ok, stacks} -> stacks
-      :screen -> nil
+      _ -> nil
     end
   end
+
+  defp run(%{"op" => "current_entry"} = c) do
+    case Halyard.Menu.current_entry(resolver(c), c["path"]) do
+      nil -> nil
+      e -> e.id
+    end
+  end
+
+  defp run(%{"op" => "menu_too_many_main"} = c), do: Halyard.Menu.too_many_main?(resolver(c))
+
+  defp run(%{"op" => "menu_stack"} = c), do: Halyard.Menu.stack(c["stack"], menu_entry(c))
 
   defp run(%{"op" => "region_open"} = c) do
     {:ok, a} = Action.from_map(c["open"])
@@ -425,11 +441,6 @@ defmodule Halyard.VectorsTest do
     {:ok, caps} = Caps.parse(c["caps"])
     {:ok, shell} = Halyard.Shell.from_map(c["shell"])
     Halyard.CapsFallback.shell(shell, caps)
-  end
-
-  defp run(%{"op" => "nav_keys"} = c) do
-    {:ok, shell} = Halyard.Shell.from_map(c["shell"])
-    Halyard.Nav.keys(shell)
   end
 
   defp run(%{"op" => "relation_path"} = c),
@@ -483,6 +494,11 @@ defmodule Halyard.VectorsTest do
       {:ok, r} = Halyard.Region.from_map(r)
       r
     end
+  end
+
+  defp menu_entry(c) do
+    {:ok, a} = Action.from_map(c["action"])
+    %Halyard.Menu.Entry{id: "e", label: a.label, path: c["path"], action: a}
   end
 
   defp page(c) do

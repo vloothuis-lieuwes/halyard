@@ -107,7 +107,7 @@ func TestOverlayToggleClosesPagesAbove(t *testing.T) {
 	}
 }
 
-func TestOverlayToggleByNavKey(t *testing.T) {
+func TestOverlayToggleByMenuKey(t *testing.T) {
 	r := regionRenderers()
 	Region(r, "t.fly@1", Overlay, shell.RegionReset, Transient())
 	tasks := testPage("/tasks", "Tasks", entry("t1", "Task one"))
@@ -115,11 +115,12 @@ func TestOverlayToggleByNavKey(t *testing.T) {
 	tasks.Actions = []halyard.Action{next}
 	s := &server{pages: map[string]*halyard.Page{"/p": testPage("/p", "P", entry("a", "Alpha")), "/tasks": tasks}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}},
-		Nav:     []halyard.NavItem{{Label: "Home", Path: "/p"}, {Label: "Tasks", Path: "/tasks", Region: "peek", Key: "t"}}}
+		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}}}
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "Tasks", path: "/tasks", region: "peek", key: "t"})
 	h := newMulti(t, s, r)
 	h.until("Alpha")
-	rg := h.m.regions[0]
+	h.until("Tasks")
+	rg := h.m.regionByID("peek")
 	h.key("g")
 	h.key("t")
 	h.until("Task one")
@@ -140,7 +141,7 @@ func TestOverlayToggleByNavKey(t *testing.T) {
 	}
 	h.key("N")
 	h.wait(func() bool { return strings.Join(rg.paths, ",") == "/tasks?page=2" })
-	if op := rg.openers[0]; op == nil || op.nav != "/tasks" {
+	if op := rg.openers[0]; op == nil || op.entry != "/tasks" {
 		t.Fatalf("opener %+v after an update in place", op)
 	}
 	h.key("g")

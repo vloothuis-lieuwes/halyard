@@ -3,6 +3,16 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- The shell's `nav` list is gone. The shell carries `menu`, the path of
+  the menu page (core 10.6), an ordinary page whose blocks with an `open`
+  action are the entries, grouped by sections. A page MAY carry its own
+  `menu`. Every client offers the menu: Lit and the TUI as a leading
+  column, SwiftUI as a sidebar or the phone's Menu tab. An entry action of
+  weight `main` makes a main entry (phone tabs); its `key` is a `g` key
+  (10.4); its `prefetch` and `region` work as on any page. `NavItem`,
+  `Shell.Nav`, `NavKeys` and the shell argument of prefetch paths are
+  removed; `MenuEntries`, `MainEntries`, `MenuKeys` and `MenuOf` replace
+  them.
 - An input may carry `placeholder` (core 6.5): one line of example text
   shown inside the empty input and never submitted. Lit sets the
   `placeholder` attribute on text, longtext, number and date inputs, the
@@ -15,9 +25,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Lit: `HalyardAppElement.inspect(el)` describes the block, markup entry or
   mark under an element and the page of its view, as a JSON copy. The
   development toolbar `@sourcehaven/halyard-lit/inspect` outlines every
-  item with its id and type and each area (screens, regions, the shell
-  navigation), and picks one to show its data. Shell navigation entries
-  carry `data-hy-nav`; `inspect` describes them as `0 nav`. `ts/devtools`
+  item with its id and type and each area (screens, regions, the menu
+  page), and picks one to show its data. On the menu page `inspect`
+  describes a menu entry as `0 entry`. `ts/devtools`
   is a browser extension that shows `inspect` for the selected element and
   toggles the overlay. Marks carry `data-hy-mark`.
 - Lit: `inspect(el)` describes the item in Halyard's terms: how the

@@ -24,7 +24,7 @@ func TestPrefetchPathsOfALargePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	got := r.PrefetchPaths(nil)
+	got := r.PrefetchPaths()
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("took %v", d)
 	}

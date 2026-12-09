@@ -218,13 +218,14 @@ func TestReviewCaptureInALens(t *testing.T) {
 	}
 }
 
-func TestReviewCaptureOfTheNav(t *testing.T) {
+func TestReviewCaptureOfTheMenu(t *testing.T) {
 	h := newHarness(t, capturePage(), nil)
 	dir := t.TempDir()
 	h.m.reviewDir = dir
 	h.until("Beta")
+	h.until("Home")
 	h.key("tab")
-	if h.m.focus != focusNav {
+	if h.m.focus != menuID {
 		t.Fatalf("focus %q", h.m.focus)
 	}
 	h.ctrl('o')
@@ -232,12 +233,12 @@ func TestReviewCaptureOfTheNav(t *testing.T) {
 	h.until("Review saved")
 	rec, lines := readCapture(t, captures(t, dir)[0])
 	tg := rec["target"].(map[string]any)
-	if tg["kind"] != "nav" || tg["id"] != "/p" {
-		t.Fatalf("target %v", tg)
+	// The menu is a page like any other: the target is its selected entry.
+	if tg["kind"] != "block" || tg["id"] != "m0" || rec["page"].(map[string]any)["path"] != "/_menu" {
+		t.Fatalf("target %v, page %v", tg, rec["page"])
 	}
 	rect := rec["rect"].(map[string]any)
-	// The nav starts after its frame's edge and padding.
-	if y := int(rect["y"].(float64)); !strings.Contains(lines[y], "Home") || rect["x"] != float64(2+navPad) {
+	if y := int(rect["y"].(float64)); !strings.Contains(lines[y], "Home") {
 		t.Fatalf("rect %v on %q", rect, lines[y])
 	}
 }

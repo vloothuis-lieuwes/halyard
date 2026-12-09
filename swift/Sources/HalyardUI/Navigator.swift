@@ -71,13 +71,26 @@ public final class Navigator {
     private(set) var regionGone: Set<String> = []
     /// Regions whose shown page holds unsaved edits.
     private(set) var regionDirty: Set<String> = []
-    /// How often each region's page was chosen again from a nav entry; a
+    /// How often each region's page was chosen again from a menu entry; a
     /// change draws the page anew, which fetches it (spec 10.2.3).
     private(set) var regionReloads: [String: Int] = [:]
     /// A change that waits for the user to confirm discarding unsaved edits.
     var pending: PendingChange?
     /// The regions each screen's page declared, by stack index.
     private var declared: [Int: [Region]] = [:]
+    /// The menu of each screen whose page showed, by stack index; "" for none (spec 10.6).
+    private var declaredMenu: [Int: String] = [:]
+    /// The menu of the top screen (spec 10.6), kept while the top screen
+    /// loads. Nil when it has none.
+    public private(set) var menu: String?
+    /// The path an update in place gave the menu page, until the menu changes (spec 10.6).
+    private(set) var menuInPlace: String?
+    /// The menu page failed; it shows the problem with a way to try again (spec 10.6).
+    private(set) var menuProblem: Problem?
+    /// How often the menu page was fetched again; a change draws it anew.
+    private(set) var menuReloads = 0
+    /// The last page the menu showed, for its keys and main entries.
+    private(set) var menuPage: Page?
     /// Whether the client draws a region entry. Set by the app from its renderers.
     @ObservationIgnored var accepts: (Region) -> Bool = { _ in true }
     /// The navigation rule of a region type (spec 10.2.5); nil resets.
@@ -137,15 +150,25 @@ public final class Navigator {
         } else if let home, validPath(home) {
             self.home = home
         } else {
-            self.home = shell.home.flatMap { validPath($0) ? $0 : nil } ?? shell.nav?.first?.path ?? "/"
+            self.home = shell.home.flatMap { validPath($0) ? $0 : nil } ?? "/"
         }
         self.shell = shell
         if stack.isEmpty, !rooted { stack = [Screen(path: self.home)] }
         if declared.isEmpty { setRegions(regionsOf(nil, shell)) }
+        // The first screen's page and the shell's menu load at once (spec 10.6, startup).
+        if let m = shell.menu, !validPath(m) { log.error("shell menu breaks the path rules") }
+        if declaredMenu.isEmpty { setMenu(menuOf(shell, nil)) }
     }
 
     /// The path of the top screen without its query, for marking sidebar entries.
     public var currentPath: String { stack.last.map { base($0.path) } ?? "" }
+
+    /// The index of the anchor: the last entry of the stack that is not a
+    /// task (spec 10.2.4). The menu follows it (spec 10.6).
+    var anchorIndex: Int? { stack.lastIndex { $0.intent != "task" } }
+
+    /// The path of the anchor without its query, for marking the menu's current entry (spec 10.6).
+    public var anchorPath: String { anchorIndex.map { base(stack[$0].path) } ?? "" }
 
     /// Opens to, a create entry of relation input id on the screen at index
     /// with path, as a task, and remembers it as that screen's pending create
@@ -215,8 +238,8 @@ public final class Navigator {
         }
     }
 
-    /// Replaces the whole stack with path, as a shell `nav` entry, a region
-    /// page or a switch does. Asks first when a screen holds unsaved edits.
+    /// Replaces the whole stack with path, as a menu entry, a region page or
+    /// a switch does. Asks first when a screen holds unsaved edits.
     public func reset(_ path: String, force: Bool = false) {
         guard validPath(path) else { return }
         // A transient region closes with the screen, so its edits count too (spec 10.2.4).
@@ -230,6 +253,7 @@ public final class Navigator {
         choices = [:]
         moves = [:]
         declared = [:]
+        declaredMenu = [:]
         prefetched = [:]
         goneCovered = [:]
         leaving = nil
@@ -266,10 +290,10 @@ public final class Navigator {
 
     /// Opens path over the top screen as a drill, from outside any page,
     /// as a phone's menu or search does (spec 10.1).
-    func open(_ path: String) {
+    func open(_ path: String, intent: String? = nil) {
         guard validPath(path) else { return }
         let old = stack
-        stack = navigate(stack, Nav(to: path), home: home)
+        stack = navigate(stack, Nav(to: path, intent: intent == "task" ? "task" : nil), home: home)
         prefetched = prefetched.filter { $0.key < old.count }
         stackChanged(from: old)
     }
@@ -277,12 +301,15 @@ public final class Navigator {
     /// Keeps a stack change's marks only for entries that stay.
     private func stackChanged(from old: [Screen]) {
         declared = declared.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
+        declaredMenu = declaredMenu.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
         goneCovered = goneCovered.filter { $0.key < stack.count && stack[$0.key] == $0.value }
         renewals = renewals.filter { $0.key < stack.count && $0.key < old.count && stack[$0.key] == old[$0.key] }
         if let l = leaving, l >= stack.count || l >= old.count || stack[l] != old[l] { leaving = nil }
         // A revealed screen whose page went away is dismissed as well (spec 10.1).
         // Under a task it waits until the sheet is gone: a screen that is
         // still dismissing its sheet does not pop.
+        // The menu follows the anchor; while its page loads the menu stays (spec 10.6).
+        if let a = anchorIndex, let m = declaredMenu[a] { setMenu(m.isEmpty ? nil : m) }
         let top = stack.count - 1
         if top > 0, goneCovered[top] != nil {
             if old.count > top + 1, old[top + 1].intent == "task" { return }
@@ -446,24 +473,44 @@ public final class Navigator {
         }
     }
 
-    /// Opens shell entry item: in its region when the current screen has it
-    /// and no task is on top, else as a new stack (spec 10.2.3, nav
-    /// entries).
-    public func openNav(_ item: NavItem) {
-        if !openEntry(item.path, region: item.region) { reset(item.path) }
+    /// Opens menu entry e as choosing it does (spec 10.6, choosing an
+    /// entry): in its entry action's region when the current screen has it
+    /// and no task is on top; else as a task when its intent is `task`; else
+    /// as a new stack. Choosing the one screen the stack holds fetches it again.
+    public func openMenuEntry(_ e: MenuEntry) {
+        // A path of the menu page itself with another query updates it in place.
+        if let m = menuPath, menuInPlace(e.path, from: m) { return }
+        if openEntry(e.path, region: e.action.region) { return }
+        if e.action.intent == "task", let top = stack.last {
+            apply(Nav(to: e.path, intent: "task"), from: stack.count - 1, path: top.path, gone: false)
+            return
+        }
+        resetOrReload(e.path)
     }
 
-    /// Opens path in region id for a nav entry or a tab that names it (spec
-    /// 10.2.3, nav entries). False when the screen has no such region or a
-    /// task is on top: the caller then opens path as a new stack. Choosing
-    /// the page the region shows again draws it anew, which fetches it,
-    /// unless it holds unsaved edits. In an overlay region it closes the
-    /// entry's page instead (spec 10.2.3, toggle).
+    /// Replaces the stack with path; when it holds only that screen, draws
+    /// that screen anew, which fetches it, unless it holds unsaved edits.
+    private func resetOrReload(_ path: String) {
+        if !rooted, stack == [Screen(path: path)] {
+            if dirty.isEmpty { renewals[0, default: 0] += 1 }
+            return
+        }
+        reset(path)
+    }
+
+    /// Opens path in region id for a menu entry that names it (spec 10.6).
+    /// False when the screen has no such region or a task is on top: the
+    /// caller then opens path as a screen. Choosing the page the region
+    /// shows again draws it anew, which fetches it, unless it holds unsaved
+    /// edits. In an overlay region it closes the entry's page instead (spec
+    /// 10.2.3, toggle).
     func openEntry(_ path: String, region id: String?) -> Bool {
-        guard let id else { return false }
-        let item = NavItem(label: "", path: path, region: id)
-        guard let next = Halyard.navOpen(regions, regionStacks, item, task: stack.last?.intent == "task") else { return false }
-        let opener = RegionOpener.nav(path: path)
+        guard let id, !id.isEmpty else { return false }
+        var a = Action(id: "", kind: "open", label: "", scope: Scope(level: "block"), to: path)
+        a.region = id
+        let entry = MenuEntry(id: "", label: "", path: path, action: a)
+        guard let next = menuOpen(regions, regionStacks, entry, task: stack.last?.intent == "task") else { return false }
+        let opener = RegionOpener.menu(path: path)
         if let done = toggled(id, opener) { return done }
         lastOpen = (opener, now())
         if next == regionStacks {
@@ -474,6 +521,65 @@ public final class Navigator {
             setStacks(next, openers: openers)
         }
         return true
+    }
+
+    // MARK: Menu (spec 10.6)
+
+    /// The page the menu shows: the menu of the top screen, or the path an
+    /// update in place gave it. Nil when the screen has no menu.
+    public var menuPath: String? { menu.map { menuInPlace ?? $0 } }
+
+    /// The menu of the top screen changes. The same path keeps the menu page
+    /// and its stream; another starts afresh.
+    private func setMenu(_ m: String?) {
+        guard m != menu else { return }
+        menu = m
+        menuInPlace = nil
+        menuProblem = nil
+        menuPage = nil
+    }
+
+    /// Records the page the menu shows at path.
+    func menuShown(_ page: Page, path: String) {
+        guard path == menuPath else { return }
+        if menuPage?.position != page.position { reportMenu(page) }
+        menuPage = page
+        menuProblem = nil
+    }
+
+    /// The menu page at path failed (spec 10.6): it shows the problem with a
+    /// way to try again. The screen stays.
+    func menuGone(_ problem: Problem, path: String) {
+        guard path == menuPath else { return }
+        menuProblem = problem
+    }
+
+    /// Fetches the menu page again after it failed.
+    func retryMenu() {
+        menuProblem = nil
+        menuReloads += 1
+    }
+
+    /// Updates the menu page in place with to, the same page with another
+    /// query (spec 10.6, 10.2.3), until the menu of the screen changes.
+    /// False when to is another page.
+    func menuInPlace(_ to: String, from path: String) -> Bool {
+        guard path == menuPath, validPath(to), to != path, samePage(path, to) else { return false }
+        menuInPlace = to
+        menuPage = nil
+        return true
+    }
+
+    /// Applies navigation n of the menu page at path (spec 10.6): it resets
+    /// the screen stack, unless its intent is `task`. A dismiss closes
+    /// nothing. Applies only while the menu shows path.
+    func applyMenu(_ n: Nav, path: String) {
+        guard path == menuPath, let to = n.to, !to.isEmpty, validPath(to) else { return }
+        if n.intent == "task", let top = stack.last {
+            apply(Nav(to: to, intent: "task"), from: stack.count - 1, path: top.path, gone: false)
+        } else {
+            resetOrReload(to)
+        }
     }
 
     /// Closes the top page of region id's stack, as its close control does.
@@ -593,8 +699,12 @@ public final class Navigator {
         guard index < stack.count, path == nil || stack[index].path == path else { return }
         let next = regionsOf(page, shell)
         if next.count < (page.regions ?? shell?.regions ?? []).count { log.error("region entries dropped") }
+        if let m = page.menu, !validPath(m) { log.error("page menu breaks the path rules") }
         declared[index] = next
+        declaredMenu[index] = menuOf(shell, page) ?? ""
         if index == stack.count - 1 { setRegions(next) }
+        // A task on top keeps the menu of the anchor (spec 10.6).
+        if index == anchorIndex { setMenu(menuOf(shell, page)) }
     }
 
     /// Records that the screen at index fetched path through intent.
@@ -775,7 +885,6 @@ struct Host {
         var h = hooks
         let navigator = navigator
         let prefetcher = prefetcher
-        h.shell = { navigator.shell }
         h.hasRegion = { id in navigator.regions.contains { $0.id == id } }
         h.intent = { path in
             if prefetcher?.prefetch(path) == true, let screen { navigator.prefetchedByIntent(path, at: screen) }
@@ -929,8 +1038,8 @@ enum PendingChange: Equatable {
 enum RegionOpener: Hashable {
     /// An `open` action: its id, the block it acts on and the page it is on.
     case action(id: ID, block: ID, page: OpenerPage)
-    /// A shell `nav` entry, by its path.
-    case nav(path: String)
+    /// A menu entry, by its path (spec 10.6).
+    case menu(path: String)
 
     /// Whether o is the same opener. The page it is on may have been
     /// updated in place since, so only the part before `?` counts.
@@ -938,7 +1047,7 @@ enum RegionOpener: Hashable {
         switch (self, o) {
         case let (.action(a, b, p), .action(a2, b2, p2)):
             a == a2 && b == b2 && p.region == p2.region && samePage(p.path, p2.path)
-        case let (.nav(x), .nav(y)): x == y
+        case let (.menu(x), .menu(y)): x == y
         default: false
         }
     }
@@ -1025,4 +1134,6 @@ struct RegionPane: View {
 extension EnvironmentValues {
     /// The path of the top screen without its query. A sidebar marks its current entry by it.
     @Entry public var halyardCurrentPath: String = ""
+    /// The block of the menu page's current entry (spec 10.6); nil elsewhere.
+    @Entry public var halyardCurrentEntry: ID? = nil
 }
