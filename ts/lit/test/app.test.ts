@@ -211,6 +211,33 @@ describe("<halyard-app>", () => {
     expect(server.submits[0]).toMatchObject({ action: "name", subject: "f:new", values: { name: "Ada" } });
   });
 
+  it("shows a placeholder inside empty inputs and never submits it", async () => {
+    const hint = '<b>"Beschrijving:"</b>';
+    setInputs(server.pages["/new"]!, [
+      { label: "Name", props: { name: "name", placeholder: hint } },
+      { label: "Notes", props: { name: "notes", input: "longtext", placeholder: "Acceptatiecriteria:" } },
+      { label: "Count", props: { name: "count", input: "number", placeholder: "3" } },
+      { label: "Due", props: { name: "due", input: "date", placeholder: "yyyy-mm-dd" } },
+      { label: "Code", props: { name: "code", readonly: true, placeholder: "none" } },
+      { label: "Plain", props: { name: "plain" } },
+    ]);
+    const form = await openNew(app);
+    const el = (name: string) => form.querySelector<HTMLInputElement>(`[data-hy-input="in:${name}"]`)!;
+    expect(el("name").getAttribute("placeholder")).toBe(hint);
+    expect(el("name").querySelector("b")).toBeNull();
+    expect(el("name").value).toBe("");
+    expect(el("notes").localName).toBe("textarea");
+    expect(el("notes").getAttribute("placeholder")).toBe("Acceptatiecriteria:");
+    expect(el("count").getAttribute("placeholder")).toBe("3");
+    expect(el("due").getAttribute("placeholder")).toBe("yyyy-mm-dd");
+    expect(el("code").hasAttribute("placeholder")).toBe(false);
+    expect(el("plain").hasAttribute("placeholder")).toBe(false);
+    form.querySelector<HTMLInputElement>("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settle(app);
+    expect(Object.values(server.submits[0]!.values as Record<string, unknown>)).not.toContain(hint);
+    expect(Object.values(server.submits[0]!.values as Record<string, unknown>)).not.toContain("Acceptatiecriteria:");
+  });
+
   it("keeps what the user typed when a frame replaces the input block", async () => {
     const form = await openNew(app);
     const input = form.querySelector<HTMLInputElement>("input")!;

@@ -171,7 +171,8 @@ struct InputBlock: View {
     @ViewBuilder
     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: input.label + (input.required ? " *" : ""))
-        let prompt = Text(verbatim: input.label)
+        // The placeholder is example text inside the empty field; never a value (spec 6.5).
+        let prompt = Text(verbatim: input.props.placeholder.isEmpty ? input.label : input.props.placeholder)
         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
         case "longtext" where input.props.format == "markdown":
             VStack(alignment: .leading) {

@@ -174,6 +174,11 @@ const manifestJSON = `{
 					"default": "",
 					"doc": "An I-Regexp the whole value matches. Empty: none."
 				},
+				"placeholder": {
+					"type": "string",
+					"default": "",
+					"doc": "One line of example text shown inside the empty input. Never sent."
+				},
 				"readonly": {
 					"type": "boolean",
 					"default": false,
@@ -427,6 +432,8 @@ type InputV1 struct {
 	Name string `json:"name"`
 	// An I-Regexp the whole value matches. Empty: none.
 	Pattern string `json:"pattern"`
+	// One line of example text shown inside the empty input. Never sent.
+	Placeholder string `json:"placeholder"`
 	// Shown, not editable. Its value is still sent.
 	Readonly bool `json:"readonly"`
 	// The form is not sent while this input has no value.
@@ -453,48 +460,50 @@ func DecodeInputV1(props map[string]any) (v InputV1, problems []manifest.Problem
 func inputV1FromValue(v any) InputV1 {
 	m := manifest.Object(v)
 	return InputV1{
-		Choices:   manifest.List(m["choices"], ChoiceFromValue),
-		Create:    manifest.List(m["create"], CreateFromValue),
-		Format:    manifest.String(m["format"]),
-		Help:      manifest.String(m["help"]),
-		Input:     manifest.String(m["input"]),
-		Max:       manifest.String(m["max"]),
-		MaxLength: manifest.Int(m["maxLength"]),
-		Min:       manifest.String(m["min"]),
-		MinLength: manifest.Int(m["minLength"]),
-		Name:      manifest.String(m["name"]),
-		Pattern:   manifest.String(m["pattern"]),
-		Readonly:  manifest.Bool(m["readonly"]),
-		Required:  manifest.Bool(m["required"]),
-		Source:    manifest.String(m["source"]),
-		Step:      manifest.String(m["step"]),
-		Suggest:   manifest.List(m["suggest"], SuggestFromValue),
-		Value:     manifest.String(m["value"]),
-		Values:    manifest.List(m["values"], manifest.String),
+		Choices:     manifest.List(m["choices"], ChoiceFromValue),
+		Create:      manifest.List(m["create"], CreateFromValue),
+		Format:      manifest.String(m["format"]),
+		Help:        manifest.String(m["help"]),
+		Input:       manifest.String(m["input"]),
+		Max:         manifest.String(m["max"]),
+		MaxLength:   manifest.Int(m["maxLength"]),
+		Min:         manifest.String(m["min"]),
+		MinLength:   manifest.Int(m["minLength"]),
+		Name:        manifest.String(m["name"]),
+		Pattern:     manifest.String(m["pattern"]),
+		Placeholder: manifest.String(m["placeholder"]),
+		Readonly:    manifest.Bool(m["readonly"]),
+		Required:    manifest.Bool(m["required"]),
+		Source:      manifest.String(m["source"]),
+		Step:        manifest.String(m["step"]),
+		Suggest:     manifest.List(m["suggest"], SuggestFromValue),
+		Value:       manifest.String(m["value"]),
+		Values:      manifest.List(m["values"], manifest.String),
 	}
 }
 
 // Encode returns the props of v, writing every member.
 func (v InputV1) Encode() map[string]any {
 	m := map[string]any{
-		"choices":   manifest.ListValue(v.Choices, Choice.Encode),
-		"create":    manifest.ListValue(v.Create, Create.Encode),
-		"format":    v.Format,
-		"help":      v.Help,
-		"input":     v.Input,
-		"max":       v.Max,
-		"maxLength": v.MaxLength,
-		"min":       v.Min,
-		"minLength": v.MinLength,
-		"name":      v.Name,
-		"pattern":   v.Pattern,
-		"readonly":  v.Readonly,
-		"required":  v.Required,
-		"source":    v.Source,
-		"step":      v.Step,
-		"suggest":   manifest.ListValue(v.Suggest, Suggest.Encode),
-		"value":     v.Value,
-		"values":    manifest.ListValue(v.Values, manifest.Self[string]),
+		"choices":     manifest.ListValue(v.Choices, Choice.Encode),
+		"create":      manifest.ListValue(v.Create, Create.Encode),
+		"format":      v.Format,
+		"help":        v.Help,
+		"input":       v.Input,
+		"max":         v.Max,
+		"maxLength":   v.MaxLength,
+		"min":         v.Min,
+		"minLength":   v.MinLength,
+		"name":        v.Name,
+		"pattern":     v.Pattern,
+		"placeholder": v.Placeholder,
+		"readonly":    v.Readonly,
+		"required":    v.Required,
+		"source":      v.Source,
+		"step":        v.Step,
+		"suggest":     manifest.ListValue(v.Suggest, Suggest.Encode),
+		"value":       v.Value,
+		"values":      manifest.ListValue(v.Values, manifest.Self[string]),
 	}
 	return m
 }

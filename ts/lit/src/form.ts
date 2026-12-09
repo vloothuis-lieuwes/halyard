@@ -121,6 +121,8 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   const text = typeof value === "string" ? value : "";
   const onText = (e: Event): void => set((e.target as HTMLInputElement).value);
   const label = b.label || b.id;
+  // Example text inside the empty input; never a value (spec 6.5). A read-only input shows none.
+  const hint = p.placeholder && !readonly ? p.placeholder : nothing;
   const custom = readonly ? undefined : ctx.renderers.inputFor(p);
   if (custom) return customControl(ctx, b, p, id, text, form, custom);
   switch (p.input) {
@@ -128,10 +130,10 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       // Suggestions in a Markdown input that can be edited (spec 6.5.2).
       const entries = p.format === "markdown" && !readonly ? suggestEntries(p.suggest) : [];
       if (entries.length)
-        return html`<hy-suggest .inputId=${id} .block=${b.id} .format=${p.format} .required=${required} .value=${text}
+        return html`<hy-suggest .inputId=${id} .block=${b.id} .format=${p.format} .required=${required} .value=${text} .placeholder=${p.placeholder}
           .entries=${entries} .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} @input=${onText}></hy-suggest>`;
       return html`<textarea id=${id} data-hy-input=${b.id} data-hy-format=${p.format || nothing} rows="4" ?required=${required}
-        ?readonly=${readonly} .value=${live(text)} @input=${onText}></textarea>`;
+        ?readonly=${readonly} placeholder=${hint} .value=${live(text)} @input=${onText}></textarea>`;
     }
     case "choice": {
       const none = !p.choices.some((c) => c.value === "");
@@ -167,10 +169,10 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       return html`<input id=${id} type="checkbox" data-hy-input=${b.id} ?disabled=${readonly} .checked=${live(value === true)}
         @input=${(e: Event) => set((e.target as HTMLInputElement).checked)} />`;
     case "date":
-      return html`<input id=${id} type="date" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;
+      return html`<input id=${id} type="date" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} placeholder=${hint} .value=${live(text)} @input=${onText} />`;
     case "number":
       return html`<input id=${id} type="text" inputmode="decimal" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly}
-        .value=${live(text)} @input=${onText} />`;
+        placeholder=${hint} .value=${live(text)} @input=${onText} />`;
     case "file":
       if (readonly) break;
       return html`<hy-file id=${id} data-hy-input=${b.id} .label=${label} .transport=${ctx.files}
@@ -196,7 +198,8 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
         }}></hy-relation>`;
     }
   }
-  return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} .value=${live(text)} @input=${onText} />`;
+  return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} placeholder=${hint}
+    .value=${live(text)} @input=${onText} />`;
 }
 
 /** The pause before a registered control's suggestions are fetched, as for the core list (spec 6.5.2). */
