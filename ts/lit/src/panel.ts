@@ -6,14 +6,17 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { Problem } from "@sourcehaven/halyard";
-import type { ActionRow, DecorRow, FieldRow, Inspection, PageInfo, PropRow, Selected, TreeRef } from "./inspect.js";
+import { agentText } from "./agent.js";
+import type { ActionRow, DecorRow, FieldRow, Finding, Inspection, PageInfo, PropRow, Selected, TreeRef, ViewHealth, ViewRef } from "./inspect.js";
 
 /** What the panel's controls do. */
 export interface PanelHandlers {
-  /** Whether the item with this id is drawn in the same view, so it can be picked. */
-  has(id: string): boolean;
-  /** Shows the item with this id from the same view. */
-  pick(id: string): void;
+  /** Whether the item with this id is drawn in the same view, or in the view with screen key screen, so it can be picked. */
+  has(id: string, screen?: string): boolean;
+  /** Shows the item with this id from the same view, or from the view with screen key screen. */
+  pick(id: string, screen?: string): void;
+  /** Logs an app's view function to the console, where the browser links it to its source. */
+  logView(v: ViewRef): void;
   close(): void;
   copy(text: string): Promise<boolean>;
 }
@@ -47,6 +50,7 @@ export const PANEL_STYLE = `
 .panel th { color: var(--muted); font-weight: 400; white-space: nowrap; width: 1%; }
 .panel tr + tr td, .panel tr + tr th { border-top: 1px dotted var(--line); }
 .panel .why { color: var(--bad); }
+.panel .lvl.error { color: var(--bad); } .panel .lvl.warning { color: var(--warn); } .panel .lvl.info { color: var(--muted); }
 .panel .gone { color: var(--warn); font-weight: 600; }
 .panel .muted { color: var(--muted); }
 .panel ul { margin: 2px 0; padding-left: 16px; }
@@ -77,11 +81,13 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
             ? html`<span class="badge k-nav">nav</span><code>${t(nav.path)}</code>`
             : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
         <span class="tools">
+          ${sel || pg ? html`<button type="button" title="Copy this item as context for a coding agent" @click=${(e: Event) => copyTo(e, h, agentText(i))}>Copy for agent</button>` : nothing}
           <button type="button" @click=${(e: Event) => copyTo(e, h, json)}>Copy JSON</button>
           <button type="button" class="close" @click=${h.close}>Close</button>
         </span>
       </div>
       ${sel ? html`<div class="sub"><code>${t(sel.id)}</code>${sel.label ? html` · ${t(sel.label)}` : nothing}${sel.layout ? html` · <span class="muted">layout markup (no label)</span>` : nothing}${sel.block ? html` · in block ${pickButton(sel.block, sel.block, h)}` : nothing}</div>` : nothing}
+      ${sel?.views?.length ? html`<div class="sub">drawn by ${sel.views.map((v) => viewButton(v, h))}</div>` : nothing}
       ${sel?.render.problems?.length ? html`<div class="sub">decode: ${sel.render.problems.map((p) => html`<span class="chip warn"><span class="mono">${t(p.path || "(props)")}</span> ${t(p.code)}</span>`)}</div>` : nothing}
       ${gone ? html`<div class="sub gone" role="status">The page has changed since: this shows the item as it was. Pick it again for the live state.</div>` : nothing}
     </header>
@@ -90,7 +96,7 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
       ${nav ? navView(nav) : nothing}
       ${i.leaving ? html`<p class="muted">The element belongs to a view that is leaving the screen.</p>` : nothing}
       ${i.none ? html`<p class="muted">No Halyard view holds the element.</p>` : nothing}
-      ${pg ? pageView(pg, i["3 invalid"], !sel && !nav) : nothing}
+      ${pg ? pageView(pg, i["3 invalid"], !sel && !nav, h) : nothing}
       ${outlineText ? html`<details @toggle=${(e: Event) => fillOnOpen(e, () => outlineText)}><summary>Outline</summary><pre></pre></details>` : nothing}
       <details @toggle=${(e: Event) => fillOnOpen(e, () => json)}><summary>JSON</summary><pre></pre></details>
       ${page ? keyed(`${pg?.screen}\n${pg?.path}\n${pg?.position}`, html`<details @toggle=${(e: Event) => fillOnOpen(e, () => JSON.stringify(page, null, 2))}><summary>Page JSON</summary><pre></pre></details>`) : nothing}
@@ -120,16 +126,18 @@ function renderChip(sel: Selected): TemplateResult {
 
 async function copyTo(e: Event, h: PanelHandlers, text: string): Promise<void> {
   const b = e.currentTarget as HTMLButtonElement;
+  // The label is kept on first use, so a second click while "Copied" shows restores the real one.
+  const label = (b.dataset["label"] ??= b.textContent ?? "");
   const ok = await h.copy(text);
   b.textContent = ok ? "Copied" : "Copy failed";
-  setTimeout(() => (b.textContent = "Copy JSON"), 1200);
+  setTimeout(() => (b.textContent = label), 1200);
 }
 
 function selectedView(sel: Selected, h: PanelHandlers): TemplateResult {
   return html`
     ${sel.props.length || sel.kind !== "mark" ? section("Props", sel.props.length, propsView(sel.props)) : nothing}
     ${sel.fields?.length ? section("Fields", sel.fields.length, fieldsView(sel.fields)) : nothing}
-    ${sel.decor?.length ? section("Decorations", sel.decor.length, html`<div>${sel.decor.map(decorChip)}</div>`) : nothing}
+    ${sel.decor?.length ? section("Decorations", sel.decor.length, html`<div>${sel.decor.map((d) => decorChip(d, h))}</div>`) : nothing}
     ${section("Tree", sel.tree.children.length || null, treeView(sel, h))}
     ${section("Actions", sel.actions.length, actionsView(sel.actions))}
     ${sel.class || sel.v ? section("Class and versions", null, classView(sel)) : nothing}
@@ -196,15 +204,21 @@ function fieldsView(rows: FieldRow[]): TemplateResult {
   )}</table>`;
 }
 
-function decorChip(d: DecorRow): TemplateResult {
+/** A button that logs an app's view function, named by its role and function name. */
+function viewButton(v: ViewRef, h: PanelHandlers): TemplateResult {
+  const label = `${v.kind === "place" ? "placement" : v.kind} view${v.fn ? ` ${v.fn}` : ""}`;
+  return html`<button type="button" class="link" title="Log the function to the console; the browser links it to its source" @click=${() => h.logView(v)}>${t(label)}</button> `;
+}
+
+function decorChip(d: DecorRow, h: PanelHandlers): TemplateResult {
   const props = d.props && Object.keys(d.props).length ? ` ${clip(JSON.stringify(d.props), 120)}` : "";
-  return html`<span class="chip ${d.drawn ? "ok" : "off"}" title=${d.drawn ? "drawn" : `ignored: ${d.why ?? ""}`}><span class="mono">${t(d.name + props)}</span>${d.drawn ? nothing : html` · ${d.why}`}</span>`;
+  return html`<span class="chip ${d.drawn ? "ok" : "off"}" title=${d.drawn ? "drawn" : `ignored: ${d.why ?? ""}`}><span class="mono">${t(d.name + props)}</span>${d.drawn ? nothing : html` · ${d.why}`}</span>${d.view ? viewButton(d.view, h) : nothing}`;
 }
 
 /** A button that picks item id, or its text when the item is not drawn. */
-function pickButton(id: string, text: string, h: PanelHandlers, cls = "", title = ""): TemplateResult {
-  if (!h.has(id)) return html`<span class="mono" title=${clip(title, 400) || "not drawn in this view"}>${t(text)}</span>`;
-  return html`<button type="button" class="link ${cls}" title=${clip(title, 400)} @click=${() => h.pick(id)}>${t(text)}</button>`;
+function pickButton(id: string, text: string, h: PanelHandlers, cls = "", title = "", screen?: string): TemplateResult {
+  if (!h.has(id, screen)) return html`<span class="mono" title=${clip(title, 400) || "not drawn in this view"}>${t(text)}</span>`;
+  return html`<button type="button" class="link ${cls}" title=${clip(title, 400)} @click=${() => h.pick(id, screen)}>${t(text)}</button>`;
 }
 
 function refButton(r: TreeRef, h: PanelHandlers): TemplateResult {
@@ -268,14 +282,14 @@ function navView(nav: NonNullable<Inspection["0 nav"]>): TemplateResult {
   return html`<table>${Object.entries(nav).map(([k, v]) => html`<tr><th class="mono">${t(k)}</th><td class="mono">${t(show(v))}</td></tr>`)}</table>`;
 }
 
-function pageView(p: PageInfo, invalid: string | undefined, open: boolean): TemplateResult {
+function pageView(p: PageInfo, invalid: string | undefined, open: boolean, h: PanelHandlers): TemplateResult {
   const row = (k: string, v: unknown): TemplateResult | typeof nothing =>
     v === undefined || v === "" ? nothing : html`<tr><th>${k}</th><td class="mono">${t(String(v))}</td></tr>`;
   return html`<details ?open=${open}><summary>Page <span class="n">${t(p.title)}</span></summary>
     <table>
       ${row("title", p.title)}${row("path", p.path)}${row("position", p.position)}${row("subject", p.subject)}
       ${p.lens || p.drawnWith
-        ? html`<tr><th>lens</th><td class="mono">${t(p.lens ?? "none")} ${p.drawnWith === "lens" ? html`<span class="chip ok">drawn by the lens</span>` : p.drawnWith ? html`<span class="chip ${p.lens ? "warn" : ""}">drawn as ${p.drawnWith === "layout" ? "a registered layout" : "the list"}</span>` : nothing}</td></tr>`
+        ? html`<tr><th>lens</th><td class="mono">${t(p.lens ?? "none")} ${p.lensView ? viewButton(p.lensView, h) : nothing}${p.drawnWith === "lens" ? html`<span class="chip ok">drawn by the lens</span>` : p.drawnWith ? html`<span class="chip ${p.lens ? "warn" : ""}">drawn as ${p.drawnWith === "layout" ? "a registered layout" : "the list"}</span>` : nothing}</td></tr>`
         : nothing}
       ${row("region", p.region)}${row("screen", p.screen)}${row("core", p.halyard)}
       ${p.stale ? html`<tr><th>held</th><td>shows a page that is not the live one</td></tr>` : nothing}
@@ -290,5 +304,64 @@ function pageView(p: PageInfo, invalid: string | undefined, open: boolean): Temp
     ${p.warnings?.length ? html`<div class="muted">Warnings</div><ul>${p.warnings.map((w) => html`<li>${problemView(w)}</li>`)}</ul>` : nothing}
     ${p.problems?.length ? html`<div class="muted">Reported by the client</div><ul>${p.problems.map((w) => html`<li><span class="chip warn">${w.source}</span>${problemView(w)}</li>`)}</ul>` : nothing}
     ${p.actions?.length ? html`<div class="muted">Page actions</div>${actionsView(p.actions)}` : nothing}
+    ${p.health?.length ? html`<div class="muted">Health</div>${findingsView(p.health, h)}` : nothing}
   </details>`;
+}
+
+const LEVEL_ICON = { error: "✖", warning: "⚠", info: "ℹ" } as const;
+
+/** Findings as rows, worst first, each picking its item when it is drawn. */
+function findingsView(list: Finding[], h: PanelHandlers, screen?: string): TemplateResult {
+  return html`<table class="findings">${list.map(
+    (f) => html`<tr class="level-${f.level}">
+      <th><span class="lvl ${f.level}" title=${f.level} aria-label=${f.level}>${LEVEL_ICON[f.level]}</span></th>
+      <td class="mono">${t(f.code)}</td>
+      <td>${t(f.message)}${f.id ? html` · ${pickButton(f.id, f.id, h, "", "", screen)}` : nothing}</td>
+    </tr>`,
+  )}</table>`;
+}
+
+/** Counts of the findings that need attention: errors and warnings. */
+export function problemCount(list: readonly ViewHealth[]): { count: number; worst: Finding["level"] | null } {
+  let count = 0;
+  let worst: Finding["level"] | null = null;
+  for (const v of list) {
+    for (const f of v.findings) {
+      if (f.more) {
+        count += f.more.error + f.more.warning;
+        if (f.more.error) worst = "error";
+        else if (f.more.warning && worst === null) worst = "warning";
+      }
+      if (f.level === "info") continue;
+      count++;
+      if (f.level === "error" || worst === null) worst = f.level;
+    }
+  }
+  return { count, worst };
+}
+
+/** The panel for the health of every drawn page, one section per view. */
+export function healthPanelView(list: readonly ViewHealth[], h: PanelHandlers): TemplateResult {
+  const { count } = problemCount(list);
+  return html`<section class="panel" role="dialog" aria-label="Halyard page health">
+    <header>
+      <div class="top">
+        <span class="badge k-page">health</span><strong>${count ? `${count} problem${count === 1 ? "" : "s"}` : "No problems"}</strong>
+        <span class="tools"><button type="button" class="close" @click=${h.close}>Close</button></span>
+      </div>
+      <div class="sub">Errors and warnings of the pages this client draws, as it sees them. Info rows are folded.</div>
+    </header>
+    <div class="body">
+      ${list.length
+        ? list.map((v) => {
+            const main = v.findings.filter((f) => f.level !== "info");
+            const info = v.findings.filter((f) => f.level === "info");
+            return html`<details open><summary>${v.region ? html`region ${t(v.region)} · ` : nothing}${t(v.path)} <span class="n">(${main.length})</span></summary>
+              ${main.length ? findingsView(main, h, v.screen) : html`<p class="muted">No errors or warnings.</p>`}
+              ${info.length ? html`<details><summary>Info <span class="n">(${info.length})</span></summary>${findingsView(info, h, v.screen)}</details>` : nothing}
+            </details>`;
+          })
+        : html`<p class="muted">Nothing to report.</p>`}
+    </div>
+  </section>`;
 }

@@ -1780,13 +1780,13 @@ describe("inspect", () => {
     expect(a.actions.find((r) => r.id === "move")).toMatchObject({ offered: false, drops: [], why: "no drop target matches" });
     expect(a.actions.find((r) => r.id === "slide")).toMatchObject({ offered: false, why: "class d does not list it" });
     expect(a.decor).toEqual([
-      { name: "acme.glow@1", props: { level: 1 }, drawn: true },
-      { name: "acme.glow@1", drawn: false, why: "props do not decode" },
+      { name: "acme.glow@1", props: { level: 1 }, drawn: true, view: { kind: "decoration", name: "acme.glow@1", fn: "" } },
+      { name: "acme.glow@1", drawn: false, why: "props do not decode", view: { kind: "decoration", name: "acme.glow@1", fn: "" } },
     ]);
     expect(at("b")["0 selected"]!.actions.find((r) => r.id === "move")).toMatchObject({ offered: true, drops: ["l2"] });
     const l1 = at("l1")["0 selected"]!;
     expect(l1.render).toMatchObject({ by: "label", problems: [{ path: "/title", code: "missing" }] });
-    expect(l1.decor).toEqual([{ name: "acme.glow@1", props: { level: 1 }, drawn: false, why: "does not apply here" }]);
+    expect(l1.decor).toEqual([{ name: "acme.glow@1", props: { level: 1 }, drawn: false, why: "does not apply here", view: { kind: "decoration", name: "acme.glow@1", fn: "" } }]);
     expect(at("l2")["0 selected"]!.render).toEqual({ by: "view" });
     const pg = at("a")["1 page"]!;
     expect(pg.drawnWith).toBe("list");
@@ -1841,6 +1841,63 @@ describe("inspect", () => {
     expect(performance.now() - t0).toBeLessThan(1000);
     // Drawing the page dominates the setup on a slow runner; the bounds above time the inspection only.
   }, 30_000);
+
+  it("reports the health of each drawn page and names the view functions", async () => {
+    const manifest: Manifest = {
+      halyardManifest: 1,
+      vocabulary: "acme",
+      blocks: { "card@1": { props: { size: { type: "integer" } } } },
+      decorations: { "glow@1": { appliesTo: ["block"] } },
+    };
+    function cardView(): ReturnType<typeof html> {
+      return html`<b>card</b>`;
+    }
+    server.pages["/list"] = page("/list", {
+      facts: [{ label: "Status", value: "" }],
+      blocks: [
+        { id: "a", type: "acme.card@1", label: "A", props: { size: "big" }, decor: [{ name: "acme.glow@1" }] },
+        { id: "b", type: "acme.other@1", label: "B" },
+      ],
+      actions: [
+        { id: "run", kind: "acme.run@1", label: "Run", scope: { level: "page" } },
+        { id: "ok", kind: "open", label: "Ok", scope: { level: "page" }, to: "/x" },
+      ],
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers().vocabulary(manifest).block("acme.card@1", (p) => ({ ok: true, value: p, problems: [] }), cardView);
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const list = app.health();
+    expect(list).toHaveLength(1);
+    const codes = list[0]!.findings.map((f) => [f.level, f.code, f.id ?? ""]);
+    expect(codes).toEqual([
+      ["error", "unsupported", "b"],
+      ["warning", "facts", ""],
+      ["warning", "reading", "a"],
+      ["warning", "action-unused", "run"],
+      ["info", "decoration", "a"],
+    ]);
+    expect(list[0]!.findings.find((f) => f.code === "action-unused")!.message).toContain("vocabulary kind not in the caps");
+    const a = app.inspect(app.querySelector('.hy-main-area [data-hy-id="a"]')!);
+    expect(a["0 selected"]!.views).toEqual([{ kind: "block", name: "acme.card@1", fn: "cardView" }]);
+    expect(app.renderers.viewOf("block", "acme.card@1")).toBe(cardView);
+    expect(a["1 page"]!.health).toHaveLength(5);
+    // A view drawn after the last full render shows in the health at once.
+    const ctx = (app as unknown as { drawn: Map<string, { ctx: { drawnAs: Map<string, string> } }> }).drawn.values().next().value!.ctx;
+    ctx.drawnAs.set("a", "unsupported");
+    expect(app.health()[0]!.findings.filter((f) => f.code === "unsupported").map((f) => f.id)).toEqual(["a", "b"]);
+    // Registering a decoration updates the cached page findings.
+    app.renderers.decoration("acme.glow@1", (p) => ({ ok: true, value: p, problems: [] }), (c) => c);
+    expect(app.health()[0]!.findings.some((f) => f.code === "decoration")).toBe(false);
+    app.renderers.remove("acme.card@1");
+    expect(app.renderers.viewOf("block", "acme.card@1")).toBeUndefined();
+    // A registration that fails keeps no view function.
+    expect(() => app.renderers.block("acme.card", (p) => ({ ok: true, value: p, problems: [] }), cardView)).toThrow();
+    expect(app.renderers.viewOf("block", "acme.card")).toBeUndefined();
+  });
 
   it("tells region pages apart from the screen when ids are equal", () => {
     const el = app.querySelector('[data-hy-region="nav"] [data-hy-id="a"]')!;

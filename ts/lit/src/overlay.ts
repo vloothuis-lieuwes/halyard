@@ -21,8 +21,8 @@
 import type { Page } from "@sourcehaven/halyard";
 import { render } from "lit";
 import type { HalyardAppElement } from "./app.js";
-import { closestDeep, ITEM_SELECTOR, NAV_SELECTOR, type Inspection } from "./inspect.js";
-import { PANEL_STYLE, panelView } from "./panel.js";
+import { closestDeep, ITEM_SELECTOR, NAV_SELECTOR, type Inspection, type ViewHealth } from "./inspect.js";
+import { healthPanelView, PANEL_STYLE, panelView, problemCount, type PanelHandlers } from "./panel.js";
 
 /** Elements that stand for an area: a screen, a region column, an empty region, the shell navigation. */
 const AREA_SELECTOR = "[data-hy-screen],.hy-region-empty,.hy-sidebar";
@@ -55,6 +55,9 @@ const STYLE = `
 .bar .handle:focus-visible { outline: 2px solid #6aa6ff; }
 button { font: inherit; }
 .bar button, .show { border: 1px solid #555; border-radius: 4px; padding: 2px 8px; background: #333; color: #eee; cursor: pointer; }
+.bar button.health { background: #6b4a00; border-color: #c88a00; color: #fff; }
+.bar button.health[data-level="error"] { background: #8e1c1c; border-color: #e05252; }
+.bar button.health[hidden] { display: none; }
 .bar button[aria-pressed="true"] { background: #1d6fd8; border-color: #1d6fd8; color: #fff; }
 .bar button:focus-visible, .show:focus-visible { outline: 2px solid #6aa6ff; outline-offset: 1px; }
 ${PANEL_STYLE}`;
@@ -91,7 +94,13 @@ export class HyInspectOverlayElement extends HTMLElement {
   private frame = 0;
   /** Where the user moved the toolbar, or null for its corner. */
   private place: { x: number; y: number } | null = null;
-  private readonly observer = new MutationObserver(() => ((this.changed = true), this.schedule()));
+  private readonly observer = new MutationObserver(() => ((this.changed = true), (this.healthDirty = true), this.schedule()));
+  /** Whether the document changed since the health badge was counted. */
+  private healthDirty = true;
+  /** Whether the panel shows the page health, which then follows each count. */
+  private healthOpen = false;
+  /** The toolbar's health badge: hidden while no page has errors or warnings. */
+  private readonly healthButton: HTMLButtonElement;
   /** Whether the document changed since items were last marked. */
   private changed = true;
   private readonly onMove = (): void => {
@@ -158,7 +167,10 @@ export class HyInspectOverlayElement extends HTMLElement {
       this.showButton.focus();
     });
     hide.setAttribute("aria-label", "Hide the Halyard toolbar");
-    this.bar.append(name, this.outlineButton, this.pickButton, hide);
+    this.healthButton = button("", () => this.showHealth());
+    this.healthButton.className = "health";
+    this.healthButton.hidden = true;
+    this.bar.append(name, this.outlineButton, this.pickButton, this.healthButton, hide);
     this.showButton = button("HY", () => {
       this.setHidden(false);
       this.outlineButton.focus();
@@ -211,7 +223,7 @@ export class HyInspectOverlayElement extends HTMLElement {
   }
 
   connectedCallback(): void {
-    this.observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-hy-id", "data-hy-mark", "class", "open"] });
+    this.observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-hy-id", "data-hy-mark", "class", "open"], characterData: true });
     addEventListener("scroll", this.onMove, { capture: true, passive: true });
     addEventListener("resize", this.onMove, { passive: true });
     this.schedule();
@@ -269,6 +281,11 @@ export class HyInspectOverlayElement extends HTMLElement {
     }
     this.bar.hidden = hidden;
     this.showButton.hidden = !hidden;
+    // The badge is not counted while the toolbar is hidden.
+    if (!hidden) {
+      this.healthDirty = true;
+      this.schedule();
+    }
   }
 
   /** Whether an event comes from the toolbar, a tag or the panel. */
@@ -327,6 +344,18 @@ export class HyInspectOverlayElement extends HTMLElement {
       boxes.push(shownBox);
     }
     this.boxes.replaceChildren(...boxes);
+    if (this.healthDirty && !this.bar.hidden) {
+      this.healthDirty = false;
+      const list = this.healthNow();
+      const { count, worst } = problemCount(list);
+      this.healthButton.hidden = count === 0;
+      this.healthButton.textContent = `${worst === "error" ? "✖" : "⚠"} ${count}`;
+      this.healthButton.dataset["level"] = worst ?? "";
+      const text = `${count} problem${count === 1 ? "" : "s"} on the page: show them`;
+      this.healthButton.title = text;
+      this.healthButton.setAttribute("aria-label", text);
+      if (this.healthOpen) this.redrawPanel?.(false);
+    }
     if (panel && this.shown && !this.gone && this.moved(this.shown)) {
       this.gone = true;
       this.redrawPanel?.(true);
@@ -398,58 +427,98 @@ export class HyInspectOverlayElement extends HTMLElement {
     const i = app.inspect(el);
     this.shownPosition = i["1 page"]?.position ?? "";
     this.shownPath = i["1 page"]?.path ?? "";
-    this.show(i, app, el);
+    this.show(i, el);
   }
 
   /** Shows an inspection in the panel; a pick in it shows another item of the same view. */
-  private show(i: Inspection, app?: HalyardAppElement, el?: Element): void {
-    let panel = this.panel;
-    if (!panel) {
-      const active = document.activeElement;
-      this.focusBack = active instanceof HTMLElement && !this.contains(active) ? active : null;
-      panel = document.createElement("div");
-      panel.className = "panel-host";
-      panel.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
-        e.preventDefault();
-        e.stopPropagation();
-        this.closePanel();
-      });
-      this.layer.append(panel);
-      this.panel = panel;
-    }
-    // The view is found again on each pick, since a new frame may replace its elements.
-    const key = viewKey(el);
-    const items = (): Map<string, Element> => {
-      const view = app && key ? findView(app, key) : null;
-      return view ? itemsIn(view) : new Map();
+  /** The panel's host, made on first use; it remembers where focus was. */
+  private panelHost(): HTMLDivElement {
+    if (this.panel) return this.panel;
+    const active = document.activeElement;
+    this.focusBack = active instanceof HTMLElement && !this.contains(active) ? active : null;
+    const panel = document.createElement("div");
+    panel.className = "panel-host";
+    panel.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePanel();
+    });
+    this.layer.append(panel);
+    this.panel = panel;
+    return panel;
+  }
+
+  /**
+   * The panel's controls. Picking without a screen looks in the view of el;
+   * with one, in the view with that key. A key from {@link healthNow} names
+   * its app as "index\nkey", since two apps may share region keys. Views are
+   * found again on each pick, since a new frame may replace their elements.
+   */
+  private handlers(el?: Element): { h: PanelHandlers; refresh(): void } {
+    const own = viewKey(el);
+    const cache = new Map<string, Map<string, Element>>();
+    const items = (screen?: string): { app: HalyardAppElement; items: Map<string, Element> } | null => {
+      const apps = [...document.querySelectorAll<HalyardAppElement>("halyard-app")];
+      const nl = screen?.indexOf("\n") ?? -1;
+      if (screen !== undefined && nl >= 0) {
+        const app = apps[Number(screen.slice(0, nl))];
+        const key = screen.slice(nl + 1);
+        const view = app ? (findView(app, ["data-hy-screen", key]) ?? findView(app, ["data-hy-for", key])) : null;
+        return app && view ? { app, items: itemsIn(view) } : null;
+      }
+      for (const app of apps) {
+        const key: [string, string] | null = screen === undefined ? own : null;
+        const view = key ? findView(app, key) : screen !== undefined ? (findView(app, ["data-hy-screen", screen]) ?? findView(app, ["data-hy-for", screen])) : null;
+        if (view) return { app, items: itemsIn(view) };
+      }
+      return null;
     };
-    let known = items();
+    const known = (screen?: string): Map<string, Element> => {
+      const k = screen ?? "";
+      let m = cache.get(k);
+      if (!m) {
+        m = items(screen)?.items ?? new Map();
+        cache.set(k, m);
+      }
+      return m;
+    };
+    const h: PanelHandlers = {
+      has: (id, screen) => known(screen).has(id),
+      pick: (id, screen) => {
+        const found = items(screen);
+        const target = found?.items.get(id);
+        if (found && target) this.showFor(found.app, target);
+      },
+      logView: (v) => {
+        const app = (el && appOf(el)) ?? document.querySelector<HalyardAppElement>("halyard-app");
+        const fn = app?.renderers?.viewOf(v.kind, v.name);
+        // The browser's console links a logged function to its source.
+        // "%s" keeps a name with % in it from being read as a format.
+        if (fn) console.log("%s", `halyard: ${v.kind} view of ${v.name}:`, fn);
+        else console.log("%s", `halyard: no ${v.kind} view of ${v.name} is registered`);
+      },
+      close: () => this.closePanel(),
+      copy: async (text) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    };
+    return { h, refresh: () => cache.clear() };
+  }
+
+  /** Shows an inspection in the panel; a pick in it shows another item of the same view. */
+  private show(i: Inspection, el?: Element): void {
+    const panel = this.panelHost();
+    this.healthOpen = false;
+    const { h, refresh } = this.handlers(el);
     const draw = (gone: boolean): void => {
-      if (!gone) known = items();
-      render(
-        panelView(
-          i,
-          {
-            has: (id) => known.has(id),
-            pick: (id) => {
-              const target = items().get(id);
-              if (app && target) this.showFor(app, target);
-            },
-            close: () => this.closePanel(),
-            copy: async (text) => {
-              try {
-                await navigator.clipboard.writeText(text);
-                return true;
-              } catch {
-                return false;
-              }
-            },
-          },
-          gone,
-        ),
-        panel,
-      );
+      if (!gone) refresh();
+      render(panelView(i, h, gone), panel);
     };
     this.gone = false;
     this.redrawPanel = draw;
@@ -458,12 +527,36 @@ export class HyInspectOverlayElement extends HTMLElement {
     panel.querySelector<HTMLButtonElement>("button.close")?.focus();
   }
 
+  /** Shows the health of every drawn page in the panel. */
+  showHealth(): void {
+    const panel = this.panelHost();
+    this.shown = null;
+    const { h, refresh } = this.handlers();
+    const draw = (): void => {
+      refresh();
+      render(healthPanelView(this.healthNow(), h), panel);
+    };
+    this.healthOpen = true;
+    this.gone = false;
+    this.redrawPanel = draw;
+    draw();
+    panel.querySelector<HTMLButtonElement>("button.close")?.focus();
+  }
+
+  /** The health of every drawn page of every app on the page; each screen key names its app by index. */
+  private healthNow(): ViewHealth[] {
+    return [...document.querySelectorAll<HalyardAppElement>("halyard-app")].flatMap((a, n) =>
+      typeof a.health === "function" ? a.health().map((v) => ({ ...v, screen: `${n}\n${v.screen}` })) : [],
+    );
+  }
+
   /** Closes the panel and, when focus says so, gives focus back. */
   private closePanel(focus = true): void {
     if (!this.panel) return;
     this.panel.remove();
     this.panel = null;
     this.redrawPanel = null;
+    this.healthOpen = false;
     this.shown = null;
     this.schedule();
     const back = this.focusBack;

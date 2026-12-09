@@ -57,6 +57,8 @@ export interface Selected {
   layout?: true;
   /** How this client draws the item. */
   render: Rendering;
+  /** The app's view functions for the type, by role, with their names: the browser can show their source. */
+  views?: ViewRef[];
   /** The props as sent, one row per member, with the manifest type where the catalog knows it. */
   props: PropRow[];
   /** The decoded `halyard.field` entries of the item's field lists (spec 17). */
@@ -77,6 +79,14 @@ export interface Selected {
   links?: Link[];
   /** The item as sent. */
   item: Block | Markup | Mark;
+}
+
+/** An app's view function for a type: `kind` and `name` find it with {@link Renderers.viewOf}. */
+export interface ViewRef {
+  kind: "block" | "markup" | "place" | "link" | "lens" | "decoration";
+  name: string;
+  /** The function's own name, or "" for an anonymous one. */
+  fn: string;
 }
 
 export interface Rendering {
@@ -116,6 +126,8 @@ export interface DecorRow {
   name: string;
   props?: Record<string, unknown>;
   drawn: boolean;
+  /** The app's view function of the decoration. */
+  view?: ViewRef;
   why?: "not a type name" | "not drawn by this client" | "does not apply here" | "props do not decode";
 }
 
@@ -182,6 +194,8 @@ export interface PageInfo {
   lens?: string;
   /** What the last render drew the page with: its lens, a registered layout or the list (the outline's order). */
   drawnWith?: "lens" | "layout" | "list";
+  /** The app's view function of the lens. */
+  lensView?: ViewRef;
   /** The data-hy-screen key of the view. */
   screen: string;
   region?: string;
@@ -194,6 +208,27 @@ export interface PageInfo {
   problems?: ReportedProblem[];
   /** The page-level actions, offered or not. */
   actions?: ActionRow[];
+  /** What is wrong with the page as this client sees it. */
+  health?: Finding[];
+}
+
+/** One problem of a page as this client sees it, for the toolbar's health badge. */
+export interface Finding {
+  level: "error" | "warning" | "info";
+  code: "invalid" | "unsupported" | "reading" | "decoration" | "action-unused" | "facts" | "refused" | "not-recorded" | "truncated";
+  /** The block, markup entry or action it is about. */
+  id?: string;
+  message: string;
+  /** On a `truncated` finding: the errors and warnings among the findings left out. */
+  more?: { error: number; warning: number };
+}
+
+/** The findings of one drawn view. */
+export interface ViewHealth {
+  screen: string;
+  region?: string;
+  path: string;
+  findings: Finding[];
 }
 
 export interface ReportedProblem extends Problem {
@@ -270,7 +305,11 @@ function base(view: DrawnView, page: Page | null): PageInfo {
   };
   if (page?.halyard) i.halyard = page.halyard;
   if (page?.subject) i.subject = page.subject;
-  if (page?.lens) i.lens = page.lens;
+  if (page?.lens) {
+    i.lens = page.lens;
+    const v = viewRef(view.ctx.renderers, "lens", page.lens);
+    if (v) i.lensView = v;
+  }
   if (page && view.ctx.drawnWith) i.drawnWith = view.ctx.drawnWith;
   if (view.region) i.region = view.region;
   if (view.stale) i.stale = true;
@@ -295,7 +334,93 @@ function info(view: DrawnView, page: Page | null): PageInfo {
     const rows = actionRows(view, r, page, "", new Set(r.pageActions().map((a) => a.id)), () => null, page.subject ?? "");
     if (rows.length) i.actions = rows;
   }
+  const h = health(view);
+  if (h.length) i.health = h;
   return i;
+}
+
+/** The most findings one view reports; the rest are counted in one `truncated` finding. */
+export const MAX_FINDINGS = 500;
+
+/** Findings that depend on the page and the registered views, by page. */
+const pageFindings = new WeakMap<Page, { renderers: Renderers; version: number; findings: Finding[] }>();
+/** Findings that depend on how the page was drawn, by context, for one state of drawnAs. */
+const drawFindings = new WeakMap<PageContext, { page: Page; version: number; findings: Finding[] }>();
+
+/**
+ * What is wrong with the page of view as this client sees it: items shown
+ * as unsupported, tolerant-reading reports, ignored decorations, actions it
+ * can never run, fact problems and refused submits. An invalid page gives
+ * only that. Cached per page and per render, so a toolbar may ask often.
+ */
+export function health(view: DrawnView): Finding[] {
+  const ctx = view.ctx;
+  const page = ctx.session.page;
+  if (!page) return [];
+  const rs = ctx.renderers;
+  let fixed = pageFindings.get(page);
+  if (!fixed || fixed.renderers !== rs || fixed.version !== rs.version) {
+    fixed = { renderers: rs, version: rs.version, findings: findingsOfPage(ctx, page) };
+    pageFindings.set(page, fixed);
+  }
+  let drawn = drawFindings.get(ctx);
+  if (!drawn || drawn.page !== page || drawn.version !== ctx.drawnAs.version) {
+    drawn = { page, version: ctx.drawnAs.version, findings: findingsOfDraw(ctx, page) };
+    drawFindings.set(ctx, drawn);
+  }
+  const refused = ctx.session.problems.map((p): Finding => ({ level: "info", code: "refused", ...(p.subject ? { id: p.subject } : {}), message: `refused: ${p.code}${p.detail ? `: ${p.detail}` : ""}` }));
+  const all = [...drawn.findings, ...fixed.findings, ...refused];
+  const rank = { error: 0, warning: 1, info: 2 };
+  all.sort((a, b) => rank[a.level] - rank[b.level]);
+  if (all.length <= MAX_FINDINGS) return all;
+  const rest = all.slice(MAX_FINDINGS);
+  const more = { error: rest.filter((f) => f.level === "error").length, warning: rest.filter((f) => f.level === "warning").length };
+  return [...all.slice(0, MAX_FINDINGS), { level: "info", code: "truncated", message: `${rest.length} more findings not shown`, more }];
+}
+
+function findingsOfPage(ctx: PageContext, page: Page): Finding[] {
+  const out: Finding[] = [];
+  const bad = validate(page);
+  if (bad) out.push({ level: "error", code: "invalid", id: bad.id, message: `page is invalid: ${bad.code}` });
+  for (const p of pageFacts(page).problems) out.push({ level: "warning", code: "facts", message: `facts ${p.path}: ${p.code}` });
+  if (bad) return out;
+  const rs = ctx.renderers;
+  const items: [("block" | "markup"), Block | Markup][] = [
+    ...page.blocks.map((b): ["block", Block] => ["block", b]),
+    ...(page.markup ?? []).map((m): ["markup", Markup] => ["markup", m]),
+  ];
+  for (const [k, item] of items) {
+    const type = k === "block" ? (item as Block).type : (item as Markup).kind;
+    if (isTypeName(type) && rs.catalog.kind(type) === k) {
+      const d = rs.catalog.decode(k, type, item.props ?? {});
+      for (const p of d?.ok ? d.problems : []) out.push({ level: "warning", code: "reading", id: item.id, message: `${type} prop ${p.path || "(props)"}: ${p.code}` });
+    }
+    for (const d of decorRows(rs, k, type, item.decor) ?? []) {
+      if (!d.drawn) out.push({ level: "info", code: "decoration", id: item.id, message: `decoration ${d.name} ignored: ${d.why}` });
+    }
+  }
+  const r = ctx.resolver;
+  for (const a of Array.isArray(page.actions) ? page.actions : []) {
+    const why = a && typeof a === "object" && a.scope && r ? r.whyNotRun(a) : null;
+    if (why) out.push({ level: "warning", code: "action-unused", id: a.id, message: `action ${a.id} never offered: ${why}` });
+  }
+  return out;
+}
+
+function findingsOfDraw(ctx: PageContext, page: Page): Finding[] {
+  if (validate(page)) return [];
+  const out: Finding[] = [];
+  let unrecorded = 0;
+  const check = (k: "block" | "markup", item: Block | Markup): void => {
+    const r = rendering(ctx, k, item);
+    if (r.by === "unsupported") out.push({ level: "error", code: "unsupported", id: item.id, message: `${k === "block" ? (item as Block).type : (item as Markup).kind} shown as unsupported: ${r.why}` });
+    else if (r.by === "unknown") unrecorded++;
+  };
+  for (const b of page.blocks) check("block", b);
+  for (const m of page.markup ?? []) check("markup", m);
+  if (unrecorded && ctx.drawnWith !== "lens") return out;
+  if (unrecorded) out.push({ level: "info", code: "not-recorded", message: `${unrecorded} items drawn by the lens itself; their drawing is not recorded` });
+  return out;
 }
 
 /** The item el stands for, with what the client offers on it. */
@@ -326,6 +451,8 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
       item: block,
     };
     if (block.label !== undefined) s.label = block.label;
+    const vs = viewRefs(ctx.renderers, ["block"], block.type);
+    if (vs.length) s.views = vs;
     const fields = fieldRows(ctx.renderers, block);
     if (fields.length) s.fields = fields;
     const decor = decorRows(ctx.renderers, "block", block.type, block.decor);
@@ -351,6 +478,8 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
       item: m,
     };
     if (m.label !== undefined) s.label = m.label;
+    const vs = viewRefs(ctx.renderers, ["markup", "place"], m.kind);
+    if (vs.length) s.views = vs;
     if (isLayout(m)) s.layout = true;
     const decor = decorRows(ctx.renderers, "markup", m.kind, m.decor);
     if (decor) s.decor = decor;
@@ -440,8 +569,19 @@ function decorRows(rs: Renderers, k: "block" | "markup", type: string, decor: re
     else if (!rs.catalog.decorationApplies(name, k, type)) out.why = "does not apply here";
     else if (!rs.catalog.decode("decoration", name, d.props)?.ok) out.why = "props do not decode";
     else out.drawn = true;
+    const v = viewRef(rs, "decoration", name);
+    if (v) out.view = v;
     return out;
   });
+}
+
+function viewRef(rs: Renderers, kind: ViewRef["kind"], name: string): ViewRef | null {
+  const fn = rs.viewOf(kind, name);
+  return fn ? { kind, name, fn: fn.name } : null;
+}
+
+function viewRefs(rs: Renderers, kinds: ViewRef["kind"][], name: string): ViewRef[] {
+  return kinds.map((k) => viewRef(rs, k, name)).filter((v): v is ViewRef => v !== null);
 }
 
 function classInfo(id: string, cls: Class | undefined): ClassInfo {
