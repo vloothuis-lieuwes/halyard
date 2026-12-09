@@ -4,7 +4,8 @@ import SwiftUI
 /// The page's facts in a row under the navigation bar (spec 2.2, 2.7). The
 /// row wraps and is never hidden, so it shows while the large title
 /// collapses, in sheets and in region pages. A fact whose action the page
-/// offers now is a button that runs it; any other fact is plain text.
+/// offers now is a button that runs it; any other fact is plain text, and so
+/// is every fact of a page that is gone or held.
 struct FactsRow: View {
     @Environment(PageContext.self) private var context
     /// The page is kept on view while the next one loads: its facts run nothing.
@@ -12,10 +13,10 @@ struct FactsRow: View {
 
     var body: some View {
         let session = context.session
-        if session.gone == nil, let page = session.page {
-            let facts = readFacts(page).facts
+        if let page = session.page {
+            let facts = context.shownFacts(page)
             if !facts.isEmpty {
-                let offered = held ? [] : context.pageActions
+                let offered = held || session.gone != nil ? [] : context.pageActions
                 FlowLayout(spacing: 8, lineSpacing: 6) {
                     ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
                         FactView(fact: f, action: f.action.flatMap { id in offered.first { $0.id == id } })
@@ -27,6 +28,21 @@ struct FactsRow: View {
                 .background(.bar)
             }
         }
+    }
+}
+
+extension PageContext {
+    /// The facts to show for page (`readFacts`). Their problems go to the
+    /// log once per page position (spec 19).
+    func shownFacts(_ page: Page) -> [Fact] {
+        let (facts, problems) = readFacts(page)
+        if !problems.isEmpty, factsLogged != page.position {
+            factsLogged = page.position
+            for p in problems {
+                log.warning("page fact \(p.path, privacy: .public): \(p.code, privacy: .public)")
+            }
+        }
+        return facts
     }
 }
 

@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
@@ -276,13 +277,35 @@ func (m *model) header(width int) string {
 	}
 	h = lipgloss.NewStyle().MaxWidth(width).Render(h)
 	if pv := drawn(m.top()); pv != nil && len(pv.facts) > 0 {
-		h += "\n" + strings.Join(factLines(pv.facts, width), "\n")
+		lines := factLines(pv.facts, width)
+		if pv.factsOver {
+			var clipped bool
+			if lines, clipped = clipFactLines(lines, width, max(2, m.height/3)); clipped && pv.factsClipped != pv.page.Position {
+				pv.factsClipped = pv.page.Position
+				m.r.log.Warn("page facts clipped", "path", Line(clip(pv.sess.Path(), 512)), "lines", len(lines))
+			}
+		}
+		h += "\n" + strings.Join(lines, "\n")
 	}
 	return h
 }
 
+// clipFactLines keeps at most n fact lines and ends the last kept line
+// with "…" when it drops any. A client clips only the facts of a page over
+// the server budget (spec 2.2): within it, every fact shows.
+func clipFactLines(lines []string, width, n int) ([]string, bool) {
+	if len(lines) <= n {
+		return lines, false
+	}
+	lines = lines[:n:n]
+	last := ansi.Truncate(lines[n-1], max(0, width-1), "")
+	lines[n-1] = strings.TrimRight(last, " ") + "…"
+	return lines, true
+}
+
 // factLines draws page facts (spec 2.2) in order, as many to a line as
-// fit in width, wrapped to more lines when needed: never hidden. A toned
+// fit in width, wrapped to more lines when needed. Only the header of a
+// page over the server budget clips them (clipFactLines). A toned
 // fact shows its value in brackets in the tone's colour; a neutral one
 // its dim label and its value. The header takes no focus, so a fact's
 // action is reached through the page action menu.

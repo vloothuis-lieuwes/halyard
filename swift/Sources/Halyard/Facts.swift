@@ -53,11 +53,12 @@ public enum FactProblem {
 /// The facts a client shows for page, in order, and the problems it reports
 /// (spec 2.2, 19), sorted by path, then code. A client keeps the first
 /// `FactLimits.max` entries. It decodes each against the baseline struct
-/// `fact` and drops one that does not decode or whose value is empty. An
+/// `fact` and drops one that does not decode or whose cleaned value is empty
+/// or whitespace only. An
 /// unknown tone reads as neutral. An action that names no action of the
 /// page with scope level `page` reads as none. Labels and values are cleaned
-/// and cut (`cleanFactText`). Facts over the server budget are kept and
-/// reported.
+/// and cut (`cleanFactText`). Kept facts over the server budget are shown
+/// and reported.
 public func readFacts(_ page: Page) -> (facts: [Fact], problems: [DecodeProblem]) {
     guard let all = page.facts, !all.isEmpty else { return ([], []) }
     let pageActions = Set((page.actions ?? []).filter { $0.scope.level == "page" }.map(\.id))
@@ -76,7 +77,8 @@ public func readFacts(_ page: Page) -> (facts: [Fact], problems: [DecodeProblem]
         for p in r.problems { add(base + p.path, p.code) }
         guard r.ok else { continue }
         let d = Baseline.Fact(r.value)
-        if d.value.isEmpty {
+        let (value, valueCut) = cleanFactText(d.value)
+        if value.unicodeScalars.allSatisfy(\.properties.isWhitespace) {
             add(base + "/value", "value")
             continue
         }
@@ -88,12 +90,11 @@ public func readFacts(_ page: Page) -> (facts: [Fact], problems: [DecodeProblem]
         }
         let (label, labelCut) = cleanFactText(d.label)
         if labelCut { add(base + "/label", FactProblem.cut) }
-        let (value, valueCut) = cleanFactText(d.value)
         if valueCut { add(base + "/value", FactProblem.cut) }
         facts.append(Fact(label: label, value: value, kind: d.kind.rawValue, raw: d.raw, currency: d.currency,
             tone: Tone(rawValue: d.tone.rawValue) ?? .neutral, action: action))
     }
-    if all.count > FactLimits.budget || text > FactLimits.budgetText { add("/facts", FactProblem.budget) }
+    if facts.count > FactLimits.budget || text > FactLimits.budgetText { add("/facts", FactProblem.budget) }
     problems = problems.enumerated().sorted { a, b in
         if a.element.path != b.element.path { return byCodePoint(a.element.path, b.element.path) }
         if a.element.code != b.element.code { return byCodePoint(a.element.code, b.element.code) }

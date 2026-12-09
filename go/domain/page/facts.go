@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -25,10 +27,11 @@ const (
 // it reports (spec 2.2, 19). Problems are sorted by path, then code. A
 // client keeps the first halyard.MaxFacts entries of the list. It decodes
 // each against the baseline struct fact and drops one that does not decode
-// or whose value is empty. An unknown tone reads as neutral. An action that
-// names no action of p with scope level page reads as empty. Labels and
-// values are cleaned and cut (halyard.CleanFactText). Facts over the server
-// budget are kept and reported.
+// or whose cleaned value is empty or whitespace only. An unknown tone reads
+// as neutral. An action that names no action of p with scope level page
+// reads as empty. Labels and values are cleaned and cut
+// (halyard.CleanFactText). Kept facts over the server budget are shown and
+// reported; the budget counts kept facts only.
 func Facts(p *halyard.Page) ([]halyard.Fact, []manifest.Problem) {
 	if p == nil || len(p.Facts) == 0 {
 		return nil, nil
@@ -66,7 +69,8 @@ func Facts(p *halyard.Page) ([]halyard.Fact, []manifest.Problem) {
 			Tone:     halyard.Tone(manifest.String(r.Value["tone"])),
 			Action:   manifest.String(r.Value["action"]),
 		}
-		if d.Value == "" {
+		value, valueCut := halyard.CleanFactText(d.Value)
+		if strings.TrimFunc(value, unicode.IsSpace) == "" {
 			add(base+"/value", manifest.CodeValue)
 			continue
 		}
@@ -79,12 +83,12 @@ func Facts(p *halyard.Page) ([]halyard.Fact, []manifest.Problem) {
 		if d.Label, cut = halyard.CleanFactText(d.Label); cut {
 			add(base+"/label", CodeCut)
 		}
-		if d.Value, cut = halyard.CleanFactText(d.Value); cut {
+		if d.Value = value; valueCut {
 			add(base+"/value", CodeCut)
 		}
 		out = append(out, d)
 	}
-	if len(p.Facts) > halyard.FactsBudget || text > halyard.FactsBudgetText {
+	if len(out) > halyard.FactsBudget || text > halyard.FactsBudgetText {
 		add("/facts", CodeBudget)
 	}
 	slices.SortStableFunc(probs, func(a, b manifest.Problem) int {
@@ -95,9 +99,11 @@ func Facts(p *halyard.Page) ([]halyard.Fact, []manifest.Problem) {
 
 func decodeFact(f halyard.Fact) manifest.Result {
 	var v any
-	if b, err := json.Marshal(f); err == nil {
-		_ = json.Unmarshal(b, &v)
+	b := f.Source()
+	if b == nil {
+		b, _ = json.Marshal(f)
 	}
+	_ = json.Unmarshal(b, &v)
 	r, _ := manifest.Baseline().DecodeStruct("fact", v)
 	return r
 }

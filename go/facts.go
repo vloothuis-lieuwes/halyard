@@ -50,6 +50,27 @@ type Fact struct {
 	// raw is the entry as sent when it is not a well-formed fact, so that
 	// it is written back unchanged and decoded with its problems.
 	raw json.RawMessage
+	// src is the entry as received, and read the fields it set, so that
+	// Source can tell whether the fact changed since.
+	src  json.RawMessage
+	read factWire
+}
+
+func (f Fact) wire() factWire {
+	return factWire{f.Label, f.Value, f.Kind, f.Raw, f.Currency, f.Tone, f.Action}
+}
+
+// Source returns the entry as received when f was decoded from JSON and has
+// not changed since, else nil. A reader decodes it rather than f, since
+// marshalling f drops members such as an empty tone.
+func (f Fact) Source() json.RawMessage {
+	if f.raw != nil {
+		return f.raw
+	}
+	if f.src == nil || f.wire() != f.read {
+		return nil
+	}
+	return f.src
 }
 
 type factWire struct {
@@ -67,7 +88,7 @@ func (f Fact) MarshalJSON() ([]byte, error) {
 	if f.raw != nil {
 		return f.raw, nil
 	}
-	return json.Marshal(factWire{f.Label, f.Value, f.Kind, f.Raw, f.Currency, f.Tone, f.Action})
+	return json.Marshal(f.wire())
 }
 
 // UnmarshalJSON never fails on a JSON value: an entry that is not an
@@ -94,7 +115,9 @@ func (f *Fact) UnmarshalJSON(b []byte) error {
 	f.Tone, f.Action = Tone(str("tone", false)), str("action", false)
 	if !good {
 		f.raw = append(json.RawMessage(nil), b...)
+		return nil
 	}
+	f.src, f.read = append(json.RawMessage(nil), b...), f.wire()
 	return nil
 }
 

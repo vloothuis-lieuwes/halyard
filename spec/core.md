@@ -133,7 +133,7 @@ A server:
 
 - sends at most 4 facts, with at most 120 code points of `label` and
   `value` together, summed over all facts (17);
-- sends a `value` that is not empty and states the fact on its own: "In
+- sends a `value` that is not blank and states the fact on its own: "In
   review" with tone `waiting`, never a bare colour. A fact with a tone
   other than `neutral` SHOULD have a value that reads without its label;
 - SHOULD NOT put instructions, prompts or text that reads as client state,
@@ -153,6 +153,10 @@ A client reads facts as section 19 says. Then:
   on a facts row below the title, inside the header, and wrap within that
   row. A client never moves facts into the body and never hides them
   behind a control.
+- **Clip.** A client MAY clip the facts of a page over the server budget
+  (17) to fit its header, such as to a few lines, and only then. It
+  marks the clip, such as with "…", and reports it. Within the budget it
+  shows every fact it keeps in full.
 - **Tone.** It draws a fact with a tone other than `neutral` emphasised by
   its own means, such as a pill, a colour, bold or an icon. It MAY then
   show the value without the label, but the label stays the start of the
@@ -175,8 +179,9 @@ A client reads facts as section 19 says. Then:
   connection and sign-in, apart from the facts, so page content cannot
   pass for client state.
 
-A page over the server budget, but within the cap, is shown in full and
-reported. It stays valid: this is not an error of section 12.
+A page over the server budget, but within the cap, is shown and
+reported, clipped at most as the rule above allows. It stays valid: this
+is not an error of section 12.
 
 ## 3. Block
 
@@ -2936,7 +2941,7 @@ members:
 | Member | Type | Role | Meaning |
 |---|---|---|---|
 | `label` | string | core | The fact's name. |
-| `value` | string | core | The value for display. Not empty. |
+| `value` | string | core | The value for display. Not blank (19). |
 | `kind`, `raw`, `currency` | | | As in `field`, with the same rules for typed values. |
 | `tone` | enum `tone` | optional, default `neutral` | The state the value is in, for emphasis. |
 | `action` | string | optional, default `""` | The id of a page action (6.2, level `page`) the fact runs. `""`: none. |
@@ -2950,9 +2955,13 @@ when they mean the same thing.
 ```
 
 **Budget.** A server MUST send at most 4 facts on a page, and at most 120
-code points of `label` and `value` together, summed over all facts. A
-library's page builder refuses to build a page over this budget. A client
-shows such a page within its own cap (2.2) and reports it.
+code points of `label` and `value` together, summed over all facts. The
+server budget counts every entry as sent, malformed ones too: each entry
+counts toward the 4, and each `label` and `value` that is a string
+toward the 120. A library's page builder refuses to build a page over
+this budget. A client shows such a page within its own cap (2.2) and
+reports it. The client's report counts only the facts it keeps (19), so
+it can miss a page that the server budget refuses.
 
 The baseline has no lens. The outline (section 13) draws it.
 
@@ -3131,7 +3140,10 @@ Page facts (2.2) are read the same way, each entry against the struct
 `fact` (17), with these cases:
 
 - An entry that does not decode, such as one without `label`, is dropped
-  and reported. So is an entry with an empty `value`.
+  and reported. So is an entry whose `value` is blank: empty, or only
+  characters with the Unicode property White_Space once cleaned as 2.2
+  says. A bidi control alone, such as U+200F, is blank. The report has
+  the path of `value` and the code `value`. A `label` may be empty.
 - An unknown `tone` reads as `neutral` and is reported.
 - `kind`, `raw` and `currency` follow the rules for typed values (17).
 - An `action` that names no action of scope level `page` on the page
@@ -3139,9 +3151,10 @@ Page facts (2.2) are read the same way, each entry against the struct
 - A `facts` value that is not a list reads as absent.
 - More than 8 entries, and a label or value longer than 256 code points,
   are cut and reported (2.2).
-- A list of more than 4 entries, or facts kept with more than 120 code
-  points of label and value before cutting, is over the budget (17). It
-  is shown and reported.
+- More than 4 kept facts, or kept facts with more than 120 code points
+  of label and value before cleaning and cutting, are over the budget
+  (17). Entries the client drops do not count. The facts are shown and
+  reported.
 
 Reports are for developers. A client does not show them to the user.
 

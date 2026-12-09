@@ -1744,11 +1744,12 @@ export class HalyardAppElement extends LitElement {
     return html`${actionButtons(ctx, main)}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, msg("actions"), [], { text: true, main: main.length === 0 })}`;
   }
 
-  private header(s: ScreenState, leave: TemplateResult | typeof nothing): TemplateResult {
+  /** The screen's header. held: the screen stays on view while another loads, so its facts run nothing. */
+  private header(s: ScreenState, leave: TemplateResult | typeof nothing, held = false): TemplateResult {
     const page = s.ctx.session.page;
     return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
       ${leave}
-      <div class="hy-heading"><h1 class="hy-title">${t(page?.title ?? "")}</h1>${factsView(s.ctx)}</div>
+      <div class="hy-heading"><h1 class="hy-title">${t(page?.title ?? "")}</h1>${factsView(s.ctx, held)}</div>
       ${streamBadge(s.ctx)}
       ${s.ctx.session.gone ? nothing : this.pageActions(s.ctx)}
     </header>
@@ -1780,7 +1781,7 @@ export class HalyardAppElement extends LitElement {
     return keyed(
       on === held ? held.view : s.view,
       html`<div class="hy-screen" data-hy-screen=${on.entry.key}>
-        ${this.header(on, leave)}
+        ${this.header(on, leave, !!held)}
         <div class="hy-page" aria-busy=${ready(s.ctx) ? nothing : "true"} ?inert=${!!held}>${body}</div>
       </div>`,
     );

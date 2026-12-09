@@ -322,10 +322,16 @@ defmodule Halyard.Server do
   end
 
   # Facts a client drops, cuts or reports, and facts over the server budget
-  # (spec 2.2, 17, 19).
+  # (spec 2.2, 17, 19). The budget is the server's: it counts every entry as
+  # sent, where a client counts the facts it keeps.
   defp facts(p) do
     {_, probs} = Halyard.Facts.facts(p)
-    for pr <- probs, do: "facts: #{pr.path}: #{pr.code}"
+    reports = for pr <- probs, pr.code != "budget", do: "facts: #{pr.path}: #{pr.code}"
+
+    case Halyard.Facts.check_budget(p.facts) do
+      :ok -> reports
+      {:error, _} -> reports ++ ["facts: /facts: budget"]
+    end
   end
 
   @doc """

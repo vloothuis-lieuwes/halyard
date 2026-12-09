@@ -106,7 +106,8 @@ func TestFactProblemsAreLogged(t *testing.T) {
 	p.Facts = append(p.Facts,
 		halyard.Fact{Label: "Owner", Value: "Ada", Action: "nope"},
 		halyard.Fact{Label: "Empty", Value: ""},
-		halyard.Fact{Label: "Evil", Value: "v" + evil})
+		halyard.Fact{Label: "Evil", Value: "v" + evil},
+		halyard.Fact{Label: "Extra", Value: "x"})
 	h := newHarness(t, p, nil)
 	var buf bytes.Buffer
 	h.m.r.SetLogger(slog.New(slog.NewTextHandler(&buf, nil)))
@@ -127,5 +128,63 @@ func TestFactProblemsAreLogged(t *testing.T) {
 	}
 	if strings.Contains(screen, "\x1b]52") || strings.Contains(screen, "\x1b[2J") || strings.ContainsAny(screen, "\a\u009b\u202e\u2028") {
 		t.Fatalf("escape sequence from a fact reached the screen:\n%q", screen)
+	}
+}
+
+// Within the server budget every fact shows, however many lines it takes.
+// Over it, the header keeps at most max(2, height/3) lines of facts, ends
+// the last with "…" and logs that once.
+func TestFactsClipOnlyOverBudget(t *testing.T) {
+	long := func(n int) halyard.FactList {
+		var l halyard.FactList
+		for i := range n {
+			l = append(l, halyard.Fact{Label: "Fact" + string(rune('A'+i)), Value: strings.Repeat("word ", 5) + "end"})
+		}
+		return l
+	}
+	factLinesOf := func(h *harness) []string {
+		lines := screenLines(h)
+		var out []string
+		for _, l := range lines[1:] {
+			if strings.HasPrefix(strings.TrimLeft(l, " │"), "───") {
+				break
+			}
+			out = append(out, strings.TrimRight(l, " │"))
+		}
+		return out
+	}
+
+	// 116 code points: within the budget, on 4 lines of 40 columns.
+	p := factsPage()
+	p.Facts = halyard.FactList{
+		{Label: "Note", Value: strings.TrimSpace(strings.Repeat("word ", 19))},
+		{Label: "Key", Value: "TKT-42"},
+		{Label: "Due", Value: "3 dec."},
+	}
+	h := newHarness(t, p, nil)
+	h.untilStatic()
+	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	within := factLinesOf(h)
+	if got := strings.Join(within, "\n"); len(within) <= 3 || strings.Contains(got, "…") || !strings.Contains(got, "Due 3 dec.") {
+		t.Fatalf("facts within the budget clipped:\n%s", got)
+	}
+
+	p = factsPage()
+	p.Facts = long(6)
+	h = newHarness(t, p, nil)
+	var buf bytes.Buffer
+	h.m.r.SetLogger(slog.New(slog.NewTextHandler(&buf, nil)))
+	h.untilStatic()
+	h.m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	over := factLinesOf(h)
+	if len(over) != 3 || !strings.HasSuffix(over[2], "…") {
+		t.Fatalf("facts over the budget not clipped to 3 lines:\n%s", strings.Join(over, "\n"))
+	}
+	if n := len(screenLines(h)); n != 10 {
+		t.Fatalf("screen has %d lines", n)
+	}
+	h.m.render()
+	if n := strings.Count(buf.String(), "page facts clipped"); n != 1 {
+		t.Fatalf("clip logged %d times:\n%s", n, buf.String())
 	}
 }

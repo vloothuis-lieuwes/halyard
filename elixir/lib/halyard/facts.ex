@@ -30,15 +30,21 @@ defmodule Halyard.Fact do
 
   @members ~w(label value kind raw currency tone action)
 
+  @optional ~w(kind raw currency tone action)
+
   @doc """
   Reads one entry of a page's `facts`. It never fails: an entry that is not
   an object, lacks `label` or `value`, or has a member that is not a string
   is returned as sent, so that it is written back unchanged and
-  `Halyard.Facts.facts/1` reports and drops it (spec 19).
+  `Halyard.Facts.facts/1` reports and drops it (spec 19). So is an entry
+  with an optional member set to `""`, which the struct would leave out on
+  writing, so that `Halyard.Facts.facts/1` decodes it as sent, such as an
+  empty `tone`.
   """
   @spec read(term()) :: t() | term()
   def read(%{"label" => l, "value" => v} = m) when is_binary(l) and is_binary(v) do
-    if Enum.all?(@members, &(not Map.has_key?(m, &1) or is_binary(m[&1]))) do
+    if Enum.all?(@members, &(not Map.has_key?(m, &1) or is_binary(m[&1]))) and
+         not Enum.any?(@optional, &(m[&1] == "")) do
       {:ok, f} = from_map(m)
       f
     else
@@ -126,12 +132,12 @@ defmodule Halyard.Facts do
   reports (spec 2.2, 19), sorted by path, then code.
 
   A client keeps the first #{@max} entries. It decodes each against the
-  baseline struct `fact` and drops one that does not decode or whose value
-  is empty. An unknown tone reads as `neutral`. An action that names no
+  baseline struct `fact` and drops one that does not decode or whose
+  cleaned value is empty or whitespace only. An unknown tone reads as `neutral`. An action that names no
   action of `p` with scope level `page` reads as empty. Labels and values
   have control and bidi characters replaced with spaces and are cut to
-  #{@max_text} code points. Facts over the server budget are kept and
-  reported with code `budget`.
+  #{@max_text} code points. Kept facts over the server budget are shown
+  and reported with code `budget`; the budget counts kept facts only.
   """
   @spec facts(Page.t()) :: {[Fact.t()], [Problem.t()]}
   def facts(%Page{facts: []}), do: {[], []}
@@ -167,7 +173,7 @@ defmodule Halyard.Facts do
           not r.ok ->
             {out, probs, text}
 
-          f.value == "" ->
+          blank?(f.value) ->
             {out, [problem(base <> "/value", "value") | probs], text}
 
           true ->
@@ -187,7 +193,7 @@ defmodule Halyard.Facts do
       end)
 
     probs =
-      if length(entries) > @budget or text > @budget_text,
+      if length(out) > @budget or text > @budget_text,
         do: [problem("/facts", "budget") | probs],
         else: probs
 
@@ -195,4 +201,14 @@ defmodule Halyard.Facts do
   end
 
   defp problem(path, code), do: %Problem{path: path, code: code}
+
+  # Unicode White_Space.
+  @white_space [0x9, 0xA, 0xB, 0xC, 0xD, 0x20, 0x85, 0xA0, 0x1680] ++
+                 Enum.to_list(0x2000..0x200A) ++ [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
+
+  # Whether the value, cleaned for display, is empty or whitespace only.
+  defp blank?(value) do
+    {clean, _} = Halyard.Notice.clean_text(value, @max_text)
+    clean |> String.to_charlist() |> Enum.all?(&(&1 in @white_space))
+  end
 end

@@ -197,7 +197,22 @@ describe("<halyard-app>", () => {
     expect(owner.tagName).toBe("SPAN");
     expect(owner.classList.contains("hy-fact-pill")).toBe(false);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("/facts/2/action: value"));
+    // Problems are logged once per page position, not on every frame.
+    const logged = warn.mock.calls.length;
+    app.requestUpdate();
+    await settle(app);
+    expect(warn.mock.calls.length).toBe(logged);
+    // While the next page loads, the held page's facts run nothing.
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
     status.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item"]);
+    const heldStatus = app.querySelector<HTMLElement>('.hy-header .hy-fact[aria-label="Status, In review"]')!;
+    expect(heldStatus.tagName).toBe("SPAN");
+    expect(heldStatus.textContent?.trim()).toBe("Status, In review");
+    open();
+    server.gate = null;
     await settle(app);
     expect(titles(app)).toEqual(["List"]);
     expect(app.querySelector(".hy-facts")).toBeNull();
@@ -213,7 +228,8 @@ describe("<halyard-app>", () => {
     const header = app.querySelector("dialog.hy-task .hy-header")!;
     expect(header.querySelector(".hy-sending")).not.toBeNull();
     expect(header.querySelector(".hy-facts .hy-sending")).toBeNull();
-    expect(header.querySelector(".hy-facts")?.textContent?.trim()).toBe("Draft");
+    expect(header.querySelector(".hy-facts")?.textContent?.trim()).toBe("Status, Draft");
+    expect(header.querySelector(".hy-facts .hy-visually-hidden")?.textContent).toBe("Status, ");
     release();
     await settle(app);
   });

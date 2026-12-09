@@ -32,10 +32,10 @@ export interface FactProblem {
  * Returns the facts a client shows for the page, in order, and the problems
  * it reports (spec 2.2, 19), sorted by path, then code. A client keeps the
  * first {@link MAX_FACTS} entries. It drops an entry that does not decode
- * against the struct `fact` or whose value is empty. An unknown tone reads
- * as neutral. An action that names no action of the page with scope level
- * `page` reads as "". Labels and values are cleaned and cut. Facts over the
- * server budget are kept and reported.
+ * against the struct `fact` or whose cleaned value is empty or whitespace
+ * only. An unknown tone reads as neutral. An action that names no action of
+ * the page with scope level `page` reads as "". Labels and values are
+ * cleaned and cut. Kept facts over the server budget are shown and reported.
  */
 export function pageFacts(page: Page): { facts: ShownFact[]; problems: FactProblem[] } {
   const facts: ShownFact[] = [];
@@ -56,7 +56,8 @@ export function pageFacts(page: Page): { facts: ShownFact[]; problems: FactProbl
     for (const p of r.problems) add(base + p.path, p.code);
     if (!r.ok) return;
     const f = r.value;
-    if (f.value === "") {
+    const [value, valueCut] = cleanText(f.value, MAX_FACT_TEXT);
+    if (/^\p{White_Space}*$/u.test(value)) {
       add(`${base}/value`, "value");
       return;
     }
@@ -68,11 +69,11 @@ export function pageFacts(page: Page): { facts: ShownFact[]; problems: FactProbl
     let cut: boolean;
     [f.label, cut] = cleanText(f.label, MAX_FACT_TEXT);
     if (cut) add(`${base}/label`, "cut");
-    [f.value, cut] = cleanText(f.value, MAX_FACT_TEXT);
-    if (cut) add(`${base}/value`, "cut");
+    f.value = value;
+    if (valueCut) add(`${base}/value`, "cut");
     facts.push(f);
   });
-  if (list.length > FACTS_BUDGET || text > FACTS_BUDGET_TEXT) add("/facts", "budget");
+  if (facts.length > FACTS_BUDGET || text > FACTS_BUDGET_TEXT) add("/facts", "budget");
   problems.sort((a, b) => byCodePoint(a.path, b.path) || byCodePoint(a.code, b.code));
   return { facts, problems };
 }

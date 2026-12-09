@@ -650,10 +650,6 @@
         ],
         "problems": [
           {
-            "path": "/facts",
-            "code": "budget"
-          },
-          {
             "path": "/facts/0/value",
             "code": "value"
           },
@@ -672,6 +668,188 @@
           {
             "path": "/facts/4",
             "code": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a value that cleans to blank is dropped",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Mark",
+            "value": "‏"
+          },
+          {
+            "label": "Blank",
+            "value": " \t　"
+          },
+          {
+            "label": "",
+            "value": "no label"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "",
+            "value": "no label",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/0/value",
+            "code": "value"
+          },
+          {
+            "path": "/facts/1/value",
+            "code": "value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the client budget counts kept facts",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "F0",
+            "value": "v"
+          },
+          {
+            "label": "F1",
+            "value": "v"
+          },
+          {
+            "label": "F2",
+            "value": "v"
+          },
+          {
+            "label": "F3",
+            "value": "v"
+          },
+          "junk"
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "F0",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F1",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F2",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F3",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/4",
+            "code": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty tone is reported",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Open",
+            "tone": ""
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Open",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/0/tone",
+            "code": "value"
           }
         ]
       }

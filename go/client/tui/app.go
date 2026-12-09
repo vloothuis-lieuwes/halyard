@@ -134,6 +134,12 @@ type pageView struct {
 	// factsLogged is the position of the page whose fact problems are in
 	// the log, so each page logs them once.
 	factsLogged string
+	// factsOver: the facts are over the server budget, so the header may
+	// clip them (spec 2.2).
+	factsOver bool
+	// factsClipped is the position of the page whose clipped facts are in
+	// the log, so each page logs that once.
+	factsClipped string
 	// dangerSeen is when each danger key binding was first drawn.
 	dangerSeen map[string]time.Time
 	query      *halyard.Action
@@ -437,7 +443,7 @@ func (m *model) refresh(pv *pageView) {
 			pv.held, pv.crumbs = nil, nil
 		}
 	}()
-	pv.page, pv.res, pv.rows, pv.stops, pv.facts = nil, nil, nil, nil, nil
+	pv.page, pv.res, pv.rows, pv.stops, pv.facts, pv.factsOver = nil, nil, nil, nil, nil, false
 	if pv.snap.Page == nil {
 		return
 	}
@@ -455,6 +461,7 @@ func (m *model) refresh(pv *pageView) {
 	pv.page, pv.res, pv.raw = p, res, raw
 	var factProbs []manifest.Problem
 	pv.facts, factProbs = page.Facts(p)
+	pv.factsOver = slices.ContainsFunc(factProbs, func(pr manifest.Problem) bool { return pr.Code == page.CodeBudget })
 	if len(factProbs) > 0 && pv.factsLogged != p.Position {
 		pv.factsLogged = p.Position
 		for _, pr := range factProbs {

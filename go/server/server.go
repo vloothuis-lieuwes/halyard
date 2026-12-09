@@ -345,6 +345,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.p.Submit(r.Context(), &s, caps)
+	if err == nil && out != nil && out.Frame != nil && out.Frame.Page != nil {
+		if e := halyard.CheckFactsBudget(out.Frame.Page.Facts); e != nil {
+			err = fmt.Errorf("submit %s: page frame: %w", s.Path, e)
+		}
+	}
 	if err != nil {
 		h.fail(w, err)
 		return

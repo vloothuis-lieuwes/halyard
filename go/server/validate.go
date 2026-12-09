@@ -60,12 +60,18 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 }
 
 // checkFacts reports facts a client drops, cuts or reports, and facts over
-// the server budget (spec 17, 19).
+// the server budget (spec 17, 19). The budget is the server's: it counts
+// every entry as sent, where a client counts the facts it keeps.
 func checkFacts(p *halyard.Page) []string {
 	_, probs := page.Facts(p)
-	out := make([]string, 0, len(probs))
+	out := make([]string, 0, len(probs)+1)
 	for _, pr := range probs {
-		out = append(out, "facts: "+pr.Path+": "+pr.Code)
+		if pr.Code != page.CodeBudget {
+			out = append(out, "facts: "+pr.Path+": "+pr.Code)
+		}
+	}
+	if halyard.CheckFactsBudget(p.Facts) != nil {
+		out = append(out, "facts: /facts: "+page.CodeBudget)
 	}
 	return out
 }

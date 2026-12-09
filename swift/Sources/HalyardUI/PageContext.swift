@@ -155,6 +155,9 @@ public final class PageContext {
     private(set) var delivering = 0
     /// How long a `saved` mark stays.
     @ObservationIgnored var savedFor: Duration = .milliseconds(1500)
+    /// The position of the page whose fact problems are in the log, so each
+    /// page logs them once.
+    @ObservationIgnored var factsLogged: String?
 
     @ObservationIgnored private var cache: (position: String, held: Bool, pending: Int, resolver: Resolver?, keys: MatchKeys)?
 

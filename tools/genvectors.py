@@ -2332,12 +2332,20 @@ def facts_vectors():
              {"path": "/facts/3/action", "code": "type"}])),
         case("facts that do not decode or have an empty value are dropped", fp(bad), kept(
             [ft("Kept", "yes")], [
-                {"path": "/facts", "code": "budget"},
                 {"path": "/facts/0/value", "code": "value"},
                 {"path": "/facts/1/value", "code": "missing"},
                 {"path": "/facts/2/label", "code": "missing"},
                 {"path": "/facts/3/label", "code": "type"},
                 {"path": "/facts/4", "code": "type"}])),
+        case("a value that cleans to blank is dropped", fp([
+            {"label": "Mark", "value": "\u200f"}, {"label": "Blank", "value": " \t\u3000"},
+            {"label": "", "value": "no label"}]), kept(
+            [ft("", "no label")],
+            [{"path": "/facts/0/value", "code": "value"}, {"path": "/facts/1/value", "code": "value"}])),
+        case("the client budget counts kept facts", fp(five[:4] + ["junk"]), kept(
+            [ft("F%d" % i, "v") for i in range(4)], [{"path": "/facts/4", "code": "type"}])),
+        case("an empty tone is reported", fp([{"label": "Status", "value": "Open", "tone": ""}]), kept(
+            [ft("Status", "Open")], [{"path": "/facts/0/tone", "code": "value"}])),
         case("an unknown tone reads as neutral", fp([{"label": "Status", "value": "Hot", "tone": "purple"},
                                                     {"label": "Level", "value": "High", "tone": 3}]), kept(
             [ft("Status", "Hot"), ft("Level", "High")],

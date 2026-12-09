@@ -439,7 +439,8 @@ describe("<halyard-app> shell", () => {
     const header = app.querySelector('[data-hy-region="detail"] .hy-region-header .hy-heading')!;
     expect(header.firstElementChild?.textContent?.trim()).toBe("Item A");
     expect([...header.querySelectorAll(".hy-fact")].map((f) => f.getAttribute("aria-label"))).toEqual(["Status, Done", "Key, A-1"]);
-    expect(header.querySelector(".hy-tone-success")?.textContent?.trim()).toBe("Done");
+    expect(header.querySelector(".hy-tone-success")?.textContent?.trim()).toBe("Status, Done");
+    expect(header.querySelector(".hy-tone-success .hy-visually-hidden")?.textContent).toBe("Status, ");
   });
 
   it("draws a transient overlay region with 2 pages, updates a page in place, and closes on Escape and on a screen change", async () => {
