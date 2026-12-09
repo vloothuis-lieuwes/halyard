@@ -215,7 +215,10 @@ export interface Host {
   field(id: string, f: baseline.Field): View;
   /** The row of a block as the list layout draws it, for lenses. */
   row(block: Block): View;
-  /** A block drawn with its registered view inside its decorations, without the list row; unsupported when no view draws it. For lenses that place blocks themselves. */
+  /**
+   * A block drawn with its registered view inside its decorations, without the list row; unsupported when no view draws it. For lenses that place blocks themselves.
+   * The client knows the elements it draws as this block, for focus, keys and the inspector, with no attribute from the view.
+   */
   block(block: Block): View;
   problems(): Problem[];
   warnings(): Problem[];

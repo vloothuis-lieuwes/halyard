@@ -39,6 +39,7 @@ import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
 import { keyActions, moveFocus } from "./keys.js";
+import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type RegionPlacement, type Vocabulary } from "./renderers.js";
@@ -119,7 +120,6 @@ const POINTER_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "poi
 const DRAG_PX = 5;
 
 /** Elements that can take focus, to find the control of a block. */
-const FOCUSABLE = "button,a[href],input,select,textarea,summary,[tabindex]";
 
 /** A region the sidebar, overlay or trailing area draws: its id, the depth of its region stack and the paths it shows. */
 interface PaneRegion {
@@ -214,6 +214,8 @@ export class HalyardAppElement extends LitElement {
   /** The views the last render drew, by data-hy-screen key, and the dialogs by the key of the view they act for. For {@link inspect}. */
   private drawn = new Map<string, DrawnView>();
   private drawnDialogs = new Map<string, DrawnView>();
+  /** Whether {@link markItems} ran in this task. */
+  private marked = false;
   /** Pending creates (spec 6.5.2), by the key of the screen whose relation input opened them: the input and the create entry. */
   private readonly creates = new Map<string, { input: string; entry: string }>();
   /** The key of the screen a replace in progress takes the place of. */
@@ -1235,8 +1237,7 @@ export class HalyardAppElement extends LitElement {
       }
     }, 1500);
     this.requestUpdate();
-    void this.updateComplete.then(() => {
-      const el = this.querySelector(`[data-hy-screen="${CSS.escape(cur.key)}"] [data-hy-id="${CSS.escape(focus)}"]`);
+    void this.itemOf(cur.key, s.ctx, focus).then((el) => {
       el?.scrollIntoView?.({ block: "center", behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
   }
@@ -1247,7 +1248,7 @@ export class HalyardAppElement extends LitElement {
     if (!ctx || !focus || ctx.sending > 0) return;
     ctx.session.takeFocus();
     ctx.highlighted = focus;
-    this.querySelector(`[data-hy-screen="${CSS.escape(key)}"] [data-hy-id="${CSS.escape(focus)}"]`)?.scrollIntoView?.({ block: "nearest" });
+    void this.itemOf(key, ctx, focus).then((el) => el?.scrollIntoView?.({ block: "nearest" }));
     setTimeout(() => {
       if (ctx.highlighted === focus) {
         ctx.highlighted = null;
@@ -1482,15 +1483,18 @@ export class HalyardAppElement extends LitElement {
     const op = this.openers.get(id)?.[d] ?? null;
     this.closeRegionAt(id, d);
     if ((this.tracker?.get(id)?.stack.length ?? 0) > d) return;
-    void this.updateComplete.then(() => {
+    void this.updateComplete.then(async () => {
+      const before = document.activeElement;
       const root = op ? this.placeKey(op.place) : null;
       const usable = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.isConnected && !el.closest("[inert],[hidden],.hy-leaving");
       let to: HTMLElement | null = null;
       if (usable(op?.el)) to = op.el;
       else if (op?.subject) {
-        const sel = root ? `[data-hy-screen="${CSS.escape(root)}"] [data-hy-id="${CSS.escape(op.subject)}"]` : "";
-        const block = sel ? this.querySelector<HTMLElement>(sel) : null;
-        if (usable(block)) to = block.matches(FOCUSABLE) ? block : (block.querySelector<HTMLElement>(FOCUSABLE) ?? block);
+        const view = root ? this.drawn.get(root) : undefined;
+        const block = root && view ? await this.itemOf(root, view.ctx, op.subject) : null;
+        // The user moved the focus while the view was drawing: leave it there.
+        if (document.activeElement !== before && document.activeElement !== document.body) return;
+        if (usable(block)) to = focusTarget(block) ?? block;
       }
       to ??= this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(regionKey(id))}"]`);
       to ??= this.nav?.current ? this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(this.nav.current.key)}"]`) : null;
@@ -1859,12 +1863,45 @@ export class HalyardAppElement extends LitElement {
    * For developer tools; it never includes the token or form drafts.
    */
   inspect(el: Element): Inspection {
+    this.markItems();
     if (closestDeep(el, ".hy-leaving")) return { leaving: true };
     const nav = this.shell?.nav?.[Number(closestDeep(el, NAV_SELECTOR)?.getAttribute("data-hy-nav") ?? NaN)];
     if (nav) return JSON.parse(JSON.stringify({ "0 nav": nav })) as Inspection;
     const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
     const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
     return view ? inspection(view, el) : { none: true };
+  }
+
+  /**
+   * Marks the element of every block and markup entry drawn in each screen
+   * and dialog with `data-hy-id`, whatever drew it (design item-elements).
+   * For developer tools; core marks on demand before it looks up an item.
+   */
+  markItems(): void {
+    // Once per task: the inspector asks for every element it outlines.
+    if (this.marked) return;
+    this.marked = true;
+    queueMicrotask(() => (this.marked = false));
+    for (const v of this.drawn.values()) {
+      const root = this.querySelector(`[data-hy-screen="${CSS.escape(v.key)}"]`);
+      if (root) markItems(root, v.ctx.session.page);
+    }
+    for (const v of this.drawnDialogs.values()) {
+      const root = this.querySelector(`[data-hy-for="${CSS.escape(v.key)}"]`);
+      if (root) markItems(root, v.ctx.session.page);
+    }
+  }
+
+  /** The element of item id in the view with screen key, once that view is drawn; null when it shows none. */
+  private async itemOf(key: string, ctx: PageContext, id: string): Promise<HTMLElement | null> {
+    await this.updateComplete;
+    const root = this.querySelector(`[data-hy-screen="${CSS.escape(key)}"]`);
+    if (!root) return null;
+    await drawn(root);
+    // Navigation while waiting may have replaced the view, or made it leave.
+    const now = this.querySelector(`[data-hy-screen="${CSS.escape(key)}"]`);
+    if (now !== root || this.drawn.get(key)?.ctx !== ctx || root.closest(".hy-leaving,[inert],[hidden]")) return null;
+    return itemElement(root, ctx.session.page, id);
   }
 
   protected override render(): TemplateResult {
