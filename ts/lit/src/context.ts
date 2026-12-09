@@ -34,6 +34,12 @@ import { checkInputs, SAVING_MS } from "./form.js";
 import type { MarkItem, PerformOptions, Renderers } from "./renderers.js";
 import { quotes } from "./quote.js";
 
+/**
+ * How the client drew an item: its registered view, its label only (markup
+ * whose view drew nothing), or as unsupported.
+ */
+export type DrawnAs = "view" | "label" | "unsupported";
+
 /** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
 export type OpenMode = "drill" | "replace" | "reset";
 
@@ -167,6 +173,10 @@ export class PageContext {
   /** Subjects whose submit waits for its outcome; "" is the page. */
   readonly busy = new Map<string, number>();
   private cached: { page: Page; resolver: Resolver | null } | null = null;
+  /** How the last render drew each block and markup entry, by id, for developer tools. */
+  readonly drawnAs = new Map<string, DrawnAs>();
+  /** What the last render drew the page with: its lens, a registered layout or the list. */
+  drawnWith: "lens" | "layout" | "list" | null = null;
 
   constructor(
     readonly key: string,

@@ -81,12 +81,15 @@ export interface Selected {
 
 export interface Rendering {
   /**
-   * `view`: a registered view draws it. `core`: the client draws it itself,
-   * as a mark or a baseline type. `unsupported`: it shows as unsupported.
+   * `view`: a registered view drew it. `core`: the client's own view of a
+   * baseline type drew it. `label`: markup whose view drew nothing shows
+   * its label. `layout`: layout markup, which draws no header (spec 4.6).
+   * `unsupported`: it shows as unsupported. `unknown`: the last render did
+   * not record it, such as an item a lens draws by its own means.
    */
-  by: "view" | "core" | "unsupported";
+  by: "view" | "core" | "label" | "layout" | "unsupported" | "unknown";
   /** Why it is unsupported. */
-  why?: "not a type name" | "unknown type" | "no view registered" | "props do not decode";
+  why?: "not a type name" | "unknown type" | "no view registered" | "props do not decode" | "the view drew nothing or failed";
   /** What decoding the props found (spec/manifest.md 4.1). */
   problems?: DecodeProblem[];
 }
@@ -177,8 +180,8 @@ export interface PageInfo {
   halyard?: string;
   subject?: string;
   lens?: string;
-  /** Whether this client draws the lens; without it the client draws the outline. */
-  lensDrawn?: boolean;
+  /** What the last render drew the page with: its lens, a registered layout or the list (the outline's order). */
+  drawnWith?: "lens" | "layout" | "list";
   /** The data-hy-screen key of the view. */
   screen: string;
   region?: string;
@@ -227,10 +230,25 @@ export function closestDeep(el: Element | null, selector: string): Element | nul
   return null;
 }
 
-/** Builds the inspection of el, drawn in view. */
-export function inspection(view: DrawnView, el: Element | null): Inspection {
+/** A copy of each page, made once, for brief inspections. */
+const copies = new WeakMap<Page, Page>();
+
+/**
+ * Builds the inspection of el, drawn in view. A brief one has only the
+ * page's identity and JSON, for tools that look up many elements per
+ * frame; its JSON is shared between calls and must not be changed.
+ */
+export function inspection(view: DrawnView, el: Element | null, brief = false): Inspection {
   const page = view.ctx.session.page;
   if (!page) return copy({ "1 page": info(view, null) });
+  if (brief) {
+    let json = copies.get(page);
+    if (!json) {
+      json = copy(page);
+      copies.set(page, json);
+    }
+    return { "1 page": copy(base(view, page)), "4 json": json };
+  }
   const out: Inspection = {};
   const sel = selected(view, page, el);
   if (sel) out["0 selected"] = sel;
@@ -242,7 +260,8 @@ export function inspection(view: DrawnView, el: Element | null): Inspection {
   return copy(out);
 }
 
-function info(view: DrawnView, page: Page | null): PageInfo {
+/** The page's identity and where it is drawn. */
+function base(view: DrawnView, page: Page | null): PageInfo {
   const i: PageInfo = {
     title: page?.title ?? "",
     path: page?.path ?? view.ctx.session.path,
@@ -251,16 +270,19 @@ function info(view: DrawnView, page: Page | null): PageInfo {
   };
   if (page?.halyard) i.halyard = page.halyard;
   if (page?.subject) i.subject = page.subject;
-  if (page?.lens) {
-    i.lens = page.lens;
-    i.lensDrawn = view.ctx.renderers.draws("lens", page.lens);
-  }
+  if (page?.lens) i.lens = page.lens;
+  if (page && view.ctx.drawnWith) i.drawnWith = view.ctx.drawnWith;
   if (view.region) i.region = view.region;
   if (view.stale) i.stale = true;
+  return i;
+}
+
+function info(view: DrawnView, page: Page | null): PageInfo {
+  const i = base(view, page);
   if (!page) return i;
   const { facts, problems: factProblems } = pageFacts(page);
   if (facts.length) i.facts = facts;
-  if (page.warnings?.length) i.warnings = page.warnings;
+  if (Array.isArray(page.warnings) && page.warnings.length) i.warnings = page.warnings;
   const s = view.ctx.session;
   const reported: ReportedProblem[] = [
     ...factProblems.map((p): ReportedProblem => ({ source: "facts", code: p.code, path: p.path })),
@@ -269,9 +291,10 @@ function info(view: DrawnView, page: Page | null): PageInfo {
   ];
   if (reported.length) i.problems = reported;
   const r = view.ctx.resolver;
-  const offered = new Set((r?.pageActions() ?? []).map((a) => a.id));
-  const rows = (page.actions ?? []).filter((a) => a.scope?.level === "page").map((a) => row(view, r, a, page.subject ?? "", offered.has(a.id), () => notOffered(r, a, page.subject ?? "")));
-  if (rows.length) i.actions = rows;
+  if (r) {
+    const rows = actionRows(view, r, page, "", new Set(r.pageActions().map((a) => a.id)), () => null, page.subject ?? "");
+    if (rows.length) i.actions = rows;
+  }
   return i;
 }
 
@@ -296,10 +319,10 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
       kind: "block",
       id,
       type: block.type,
-      render: rendering(ctx.renderers, "block", block.type, block.props),
+      render: rendering(ctx, "block", block),
       props: propRows(block.props, ctx.renderers.catalog.propTypes(block.type)),
       tree: place(t, id, parents(id)),
-      actions: blockRows(view, r, page, block, cls),
+      actions: r ? blockRows(view, r, page, block) : [],
       item: block,
     };
     if (block.label !== undefined) s.label = block.label;
@@ -311,7 +334,7 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
     if (block.v && Object.keys(block.v).length) s.v = block.v;
     const ms = r?.marksOf(id) ?? [];
     if (ms.length) s.marks = ms;
-    const links = (page.links ?? []).filter((l) => l.from === id || l.to === id);
+    const links = (Array.isArray(page.links) ? page.links : []).filter((l) => l && (l.from === id || l.to === id));
     if (links.length) s.links = links;
     return s;
   }
@@ -321,10 +344,10 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
       kind: "markup",
       id,
       type: m.kind,
-      render: rendering(ctx.renderers, "markup", m.kind, m.props),
+      render: rendering(ctx, "markup", m),
       props: propRows(m.props, null),
       tree: place(t, id, parents(id)),
-      actions: markupRows(view, r, page, m),
+      actions: r ? actionRows(view, r, page, m.id, new Set(r.markupActions(m.id).map((a) => a.id)), () => null) : [],
       item: m,
     };
     if (m.label !== undefined) s.label = m.label;
@@ -346,7 +369,7 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
       render: { by: "core" },
       props: [],
       tree: { parents: [...parents(b.id), ref(t.nodes.get(b.id) ?? { block: b, children: [] })], index: -1, siblings: 0, children: [] },
-      actions: markRows(view, r, page, b, mark, cls),
+      actions: r ? markRows(view, r, page, mark) : [],
       block: b.id,
       item: mark,
     };
@@ -356,19 +379,26 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
   return null;
 }
 
-/** How the client draws an item of type name with props. */
-function rendering(rs: Renderers, k: "block" | "markup", name: string, props: unknown): Rendering {
-  if (!isTypeName(name)) return { by: "unsupported", why: "not a type name" };
-  const cat = rs.catalog;
-  if (cat.kind(name) !== k) return { by: "unsupported", why: "unknown type" };
-  const d = cat.decode(k, name, props ?? {});
-  const problems = d?.problems ?? [];
-  const out: Rendering = !d?.ok
-    ? { by: "unsupported", why: "props do not decode" }
-    : !rs.draws(k, name) && !(k === "markup" && rs.views.place.has(name))
-      ? { by: "unsupported", why: "no view registered" }
-      : { by: name.startsWith("halyard.") ? "core" : "view" };
-  if (problems.length) out.problems = problems;
+/**
+ * How the client drew an item, from what its last render recorded, with
+ * the reason when it shows as unsupported.
+ */
+function rendering(ctx: PageContext, k: "block" | "markup", item: Block | Markup): Rendering {
+  const name = k === "block" ? (item as Block).type : (item as Markup).kind;
+  const rs = ctx.renderers;
+  const d = isTypeName(name) && rs.catalog.kind(name) === k ? rs.catalog.decode(k, name, item.props ?? {}) : null;
+  const drawn = ctx.drawnAs.get(item.id);
+  let out: Rendering;
+  if (k === "markup" && isLayout(item as Markup) && !drawn) out = { by: "layout" };
+  // The baseline's own views draw markup as its label: that is how the core draws it.
+  else if (drawn === "view" || drawn === "label") out = { by: name.startsWith("halyard.") ? "core" : drawn };
+  else if (!drawn) out = { by: "unknown" };
+  else if (!isTypeName(name)) out = { by: "unsupported", why: "not a type name" };
+  else if (rs.catalog.kind(name) !== k) out = { by: "unsupported", why: "unknown type" };
+  else if (!rs.draws(k, name)) out = { by: "unsupported", why: "no view registered" };
+  else if (!d?.ok) out = { by: "unsupported", why: "props do not decode" };
+  else out = { by: "unsupported", why: "the view drew nothing or failed" };
+  if (d?.problems.length) out.problems = d.problems;
   return out;
 }
 
@@ -418,98 +448,57 @@ function classInfo(id: string, cls: Class | undefined): ClassInfo {
   return cls ? { id, ...cls } : { id, missing: true };
 }
 
-/** Actions of level block, field and gesture that may concern block b. */
-function blockRows(view: DrawnView, r: Resolver | null, page: Page, b: Block, cls: Class | undefined): ActionRow[] {
+/**
+ * Every action of the page that is about item id by scope, offered or with
+ * the reason it is not: the kind, then the class, then placeholders and
+ * forms (spec 6.1.1, 6.3, 6.5, 6.6). cls is the class of the item, or of a
+ * mark's own class for a mark; offered holds what the resolver offers.
+ */
+function actionRows(view: DrawnView, r: Resolver, page: Page, id: string, offered: Set<string>, classWhy: (a: Action) => string | null, subject = id): ActionRow[] {
+  const out: ActionRow[] = [];
+  for (const a of Array.isArray(page.actions) ? page.actions : []) {
+    if (!a || typeof a !== "object" || !a.scope || !r.applies(a, id)) continue;
+    out.push(row(view, r, a, subject, offered.has(a.id), () => r.whyNotRun(a) ?? classWhy(a) ?? r.whyNotUsable(a, subject) ?? "not offered here"));
+  }
+  return out;
+}
+
+/** Why the class of block b keeps a out, or null. */
+function blockClassWhy(page: Page, r: Resolver, b: Block, a: Action): string | null {
+  const cls = b.class ? page.classes?.[b.class] : undefined;
+  const missing = !b.class ? "block has no class" : !cls ? `class ${b.class} is not on the page` : null;
+  const level = a.scope.level;
+  const g = level === "gesture" ? a.scope.gesture : "";
+  if (level === "block" && a.kind !== "submit") return null;
+  if (missing) return missing;
+  if (level === "field") return cls!.edit?.includes(a.scope.field ?? "") ? null : `class ${b.class} does not edit ${a.scope.field ?? ""}`;
+  if (g === "drop") return r.dropTargets(a.id, b.id).length ? null : (cls!.drop?.length ? "no drop target matches" : `class ${b.class} lists no drop target`);
+  return cls!.actions?.includes(a.id) ? null : `class ${b.class} does not list it`;
+}
+
+function blockRows(view: DrawnView, r: Resolver, page: Page, b: Block): ActionRow[] {
   const id = b.id;
-  const offered = new Set((r?.blockActions(id) ?? []).map((a) => a.id));
-  const fieldOffered = new Map<string, Set<string>>();
-  const parent = parentOf(page, id);
-  const out: ActionRow[] = [];
-  for (const a of page.actions ?? []) {
-    const level = a.scope?.level;
-    if (level === "block") {
-      if (!matchBlock(a.scope.target, b, parent)) continue;
-      out.push(row(view, r, a, id, offered.has(a.id), () => {
-        if (a.kind === "submit" && !cls?.actions?.includes(a.id)) return classWhy(b.class, cls);
-        return notOffered(r, a, id);
-      }));
-    } else if (level === "field") {
-      if (!matchBlock(a.scope.target, b, parent)) continue;
-      const f = a.scope.field ?? "";
-      let set = fieldOffered.get(f);
-      if (!set) {
-        set = new Set((r?.fieldActions(id, f) ?? []).map((x) => x.id));
-        fieldOffered.set(f, set);
-      }
-      out.push(row(view, r, a, id, set.has(a.id), () => {
-        if (!cls?.edit?.includes(f)) return b.class ? `class ${b.class} does not edit ${f}` : "block has no class";
-        return notOffered(r, a, id);
-      }));
-    } else if (level === "gesture") {
-      const g = a.scope.gesture;
-      if (g === "drop") {
-        const drops = r?.dropTargets(a.id, id) ?? [];
-        const x = row(view, r, a, id, offered.has(a.id), () => {
-          if (r && !r.runs(a)) return "kind not run by this client";
-          if (!cls) return b.class ? classWhy(b.class, cls) : "block has no class";
-          return "no drop target matches";
-        });
-        x.drops = drops;
-        out.push(x);
-      } else if (g === "drag" || g === "quote") {
-        if (!matchBlock(a.scope.target, b, parent)) continue;
-        out.push(row(view, r, a, id, offered.has(a.id), () => {
-          if (r && !r.runs(a)) return "kind not run by this client";
-          return classWhy(b.class, cls);
-        }));
-      }
-    }
+  const offered = new Set(r.blockActions(id).map((a) => a.id));
+  for (const f of new Set((Array.isArray(page.actions) ? page.actions : []).filter((a) => a?.scope?.level === "field").map((a) => a.scope.field ?? ""))) {
+    for (const a of r.fieldActions(id, f)) offered.add(a.id);
   }
-  return out;
+  const rows = actionRows(view, r, page, id, offered, (a) => blockClassWhy(page, r, b, a));
+  for (const x of rows) if (x.level === "gesture" && x.gesture === "drop") x.drops = r.dropTargets(x.id, id);
+  return rows;
 }
 
-function markupRows(view: DrawnView, r: Resolver | null, page: Page, m: Markup): ActionRow[] {
-  const offered = new Set((r?.markupActions(m.id) ?? []).map((a) => a.id));
-  const parent = parentOf(page, m.id);
-  const out: ActionRow[] = [];
-  for (const a of page.actions ?? []) {
-    if (a.scope?.level !== "markup" || !matches(a.scope.target, m.id, { kind: m.kind, parent })) continue;
-    out.push(row(view, r, a, m.id, offered.has(a.id), () => (isLayout(m) ? "layout markup carries no actions" : notOffered(r, a, m.id))));
-  }
-  return out;
+function markRows(view: DrawnView, r: Resolver, page: Page, mark: Mark): ActionRow[] {
+  const cls = mark.class ? page.classes?.[mark.class] : undefined;
+  const why = (a: Action): string | null => {
+    if (a.kind !== "submit") return null;
+    if (!mark.class) return "mark has no class";
+    if (!cls) return `class ${mark.class} is not on the page`;
+    return cls.actions?.includes(a.id) ? null : `class ${mark.class} does not list it`;
+  };
+  return actionRows(view, r, page, mark.id, new Set(r.markActions(mark.id).map((a) => a.id)), why);
 }
 
-function markRows(view: DrawnView, r: Resolver | null, page: Page, b: Block, mark: Mark, cls: Class | undefined): ActionRow[] {
-  const offered = new Set((r?.markActions(mark.id) ?? []).map((a) => a.id));
-  const parent = parentOf(page, b.id);
-  const out: ActionRow[] = [];
-  for (const a of page.actions ?? []) {
-    if (a.scope?.level !== "mark" || !matchBlock(a.scope.target, b, parent)) continue;
-    out.push(row(view, r, a, mark.id, offered.has(a.id), () => {
-      if (a.kind === "submit" && !cls?.actions?.includes(a.id)) return mark.class ? classWhy(mark.class, cls) : "mark has no class";
-      return notOffered(r, a, mark.id);
-    }));
-  }
-  return out;
-}
-
-function classWhy(name: string | undefined, cls: Class | undefined): string {
-  if (!name) return "block has no class";
-  if (!cls) return `class ${name} is not on the page`;
-  return `class ${name} does not list it`;
-}
-
-/** Why the resolver leaves out an action whose level and target fit. */
-function notOffered(r: Resolver | null, a: Action, subject: string): string {
-  if (!r) return "page is invalid";
-  if (!r.runs(a)) return typeof a.kind === "string" && a.kind === "open" && !a.to ? "open without to" : "kind not run by this client";
-  if ((a.kind === "open" || a.kind === "dismiss") && a.to && r.fill(a, subject) === null) return "to has a placeholder with no value";
-  if (a.kind === "dismiss" && a.until && r.fillUntil(a, subject) === null) return "until has a placeholder with no value";
-  if (r.isFormAction(a, subject)) return "form cannot be sent here";
-  return "not offered here";
-}
-
-function row(view: DrawnView, r: Resolver | null, a: Action, subject: string, offered: boolean, why: () => string): ActionRow {
+function row(view: DrawnView, r: Resolver, a: Action, subject: string, offered: boolean, why: () => string): ActionRow {
   const s = a.scope ?? { level: "" };
   const out: ActionRow = { id: a.id, label: a.label, kind: String(a.kind), level: String(s.level), offered };
   if (s.target !== undefined && s.target !== null) out.target = s.target as ActionRow["target"];
@@ -520,7 +509,7 @@ function row(view: DrawnView, r: Resolver | null, a: Action, subject: string, of
   if (a.key) out.key = a.key;
   if ((a.kind === "open" || a.kind === "dismiss") && a.to) {
     out.to = a.to;
-    const f = r?.fill(a, subject);
+    const f = r.fill(a, subject);
     if (f && f !== a.to) out.filled = f;
   }
   if ((a.kind === "open" || a.kind === "dismiss") && a.intent) out.intent = a.intent;
@@ -529,17 +518,6 @@ function row(view: DrawnView, r: Resolver | null, a: Action, subject: string, of
   else if (view.stale) out.why = "page is held while another loads";
   if (view.ctx.running.has(a.id)) out.running = true;
   return out;
-}
-
-/** Whether target t matches id with selector members (spec 6.2). */
-function matches(t: Target | null | undefined, id: string, members: Record<string, string | undefined>): boolean {
-  if (t === undefined || t === null) return true;
-  if (typeof t === "string") return t === id;
-  return Object.entries(t).every(([k, v]) => typeof v === "string" && k in members && (members[k] ?? "") === v);
-}
-
-function matchBlock(t: Target | null | undefined, b: Block, parent: string): boolean {
-  return matches(t, b.id, { type: b.type, class: b.class, parent });
 }
 
 interface Tree {
@@ -575,10 +553,6 @@ function treeOf(page: Page): Tree {
   };
   walk(root, "");
   return t;
-}
-
-function parentOf(page: Page, id: string): string {
-  return treeOf(page).parent.get(id) ?? "";
 }
 
 function ref(n: TreeNode): TreeRef {

@@ -40,7 +40,7 @@ function inspection(): Inspection {
       position: "p1",
       screen: "k",
       lens: "acme.board@1",
-      lensDrawn: false,
+      drawnWith: "list",
       facts: [{ label: "Status", value: "Open", tone: "waiting", kind: "", raw: "", currency: "", action: "" }],
       problems: [{ source: "refused", code: "stale", subject: "a" }],
     },
@@ -69,7 +69,7 @@ describe("panelView", () => {
     expect(text).toContain("child 2 of 3");
     expect(text).toContain("class c does not edit cost");
     expect(text).toContain("confirm: Sure?");
-    expect(text).toContain("outline instead");
+    expect(text).toContain("drawn as the list");
     expect(text).toContain("refused");
     expect(host.querySelectorAll("tr.offered")).toHaveLength(1);
     expect(host.querySelectorAll("tr.not-offered")).toHaveLength(1);
@@ -92,6 +92,16 @@ describe("panelView", () => {
     expect(crumbs.textContent).toContain("g");
   });
 
+  it("fills the page JSON only when it is opened", () => {
+    const host = document.createElement("div");
+    render(panelView(inspection(), handlers()), host);
+    const d = [...host.querySelectorAll("details")].find((x) => x.querySelector("summary")!.textContent === "Page JSON")!;
+    expect(d.querySelector("pre")!.textContent).toBe("");
+    d.open = true;
+    d.dispatchEvent(new Event("toggle"));
+    expect(d.querySelector("pre")!.textContent).toContain('"path": "/list"');
+  });
+
   it("copies the inspection without the page", async () => {
     const copy = vi.fn(async (_text: string) => true);
     const host = document.createElement("div");
@@ -105,21 +115,89 @@ describe("panelView", () => {
 });
 
 describe("hy-inspect-overlay panel", () => {
-  afterEach(() => document.querySelector("hy-inspect-overlay")?.remove());
+  afterEach(() => {
+    document.querySelector("hy-inspect-overlay")?.remove();
+    document.body.replaceChildren();
+  });
 
-  it("opens as a dialog, takes focus and closes on Escape", () => {
+  const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+  type Private = { show(i: Inspection): void; showFor(app: Element, el: Element): void; setHidden(h: boolean): void };
+
+  /** A stand-in for <halyard-app>: one view with a block, and a mark inside a shadow root. */
+  function fakeApp(position = { v: "p1" }): { app: HTMLElement; block: Element; mark: Element; calls: string[] } {
+    const calls: string[] = [];
+    const app = document.createElement("halyard-app");
+    const view = document.createElement("div");
+    view.setAttribute("data-hy-screen", "k");
+    const block = document.createElement("div");
+    block.setAttribute("data-hy-id", 'a"1');
+    const host = document.createElement("div");
+    const shadow = host.attachShadow({ mode: "open" });
+    const mark = document.createElement("mark");
+    mark.setAttribute("data-hy-mark", "m 2");
+    shadow.append(mark);
+    block.append(host);
+    view.append(block);
+    app.append(view);
+    document.body.append(app);
+    (app as unknown as { inspect(el: Element, o?: { brief?: boolean }): Inspection }).inspect = (el, o) => {
+      const id = el.getAttribute("data-hy-mark") ?? el.getAttribute("data-hy-id") ?? "";
+      if (!o?.brief) calls.push(id);
+      const i = inspection();
+      i["0 selected"] = { ...i["0 selected"]!, id, tree: { ...i["0 selected"]!.tree, parents: [], children: [{ id: "m 2", kind: "block", type: "x.y@1" }] } };
+      i["1 page"] = { ...i["1 page"]!, position: position.v };
+      return i;
+    };
+    return { app, block, mark, calls };
+  }
+
+  it("opens as a dialog and keeps focus after a frame; Escape closes it and stays in the panel", async () => {
     const ov = inspectOverlay();
     const before = document.createElement("button");
     document.body.append(before);
     before.focus();
-    (ov as unknown as { show(i: Inspection): void }).show(inspection());
+    const seen = vi.fn();
+    addEventListener("keydown", seen);
+    (ov as unknown as Private).show(inspection());
+    await frame();
+    await frame();
     const root = ov.shadowRoot!;
     const dialog = root.querySelector('[role="dialog"]')!;
     expect(dialog.getAttribute("aria-label")).toBe("Halyard inspection");
     expect(root.activeElement?.textContent).toBe("Close");
-    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    root.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    removeEventListener("keydown", seen);
+    expect(seen).not.toHaveBeenCalled();
     expect(root.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(before);
-    before.remove();
+  });
+
+  it("closes with its button and when the toolbar is hidden", () => {
+    const ov = inspectOverlay();
+    const root = ov.shadowRoot!;
+    (ov as unknown as Private).show(inspection());
+    root.querySelector<HTMLButtonElement>("button.close")!.click();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    (ov as unknown as Private).show(inspection());
+    (ov as unknown as Private).setHidden(true);
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("picks an item of the same view, also inside a shadow root, and marks a changed page", async () => {
+    const ov = inspectOverlay();
+    const position = { v: "p1" };
+    const { app, block, calls } = fakeApp(position);
+    (ov as unknown as Private).showFor(app, block);
+    const root = ov.shadowRoot!;
+    const child = [...root.querySelectorAll<HTMLButtonElement>("button.link")].find((b) => b.textContent === "m 2")!;
+    expect(child).toBeTruthy();
+    child.click();
+    expect(calls).toEqual(['a"1', "m 2"]);
+    expect(root.querySelector(".gone")).toBeNull();
+    position.v = "p2";
+    app.append(document.createElement("span"));
+    await frame();
+    await frame();
+    expect(root.querySelector(".gone")?.textContent).toContain("changed");
   });
 });

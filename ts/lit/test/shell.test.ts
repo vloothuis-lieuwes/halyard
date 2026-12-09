@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { capsHash, type Action, type Outcome, type Page, type Shell, type Submit } from "@sourcehaven/halyard";
+import { capsHash, type Action, type Manifest, type Outcome, type Page, type Shell, type Submit } from "@sourcehaven/halyard";
 import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
@@ -1714,7 +1714,7 @@ describe("inspect", () => {
     expect(rows["del"]).toMatchObject({ offered: true, weight: "danger", confirm: "Sure?", key: "d", level: "block" });
     expect(rows["go"]).toMatchObject({ offered: true, to: "/x/{id}", filled: "/x/a", intent: "task", target: { type: "halyard.entry@1" } });
     expect(rows["set"]).toMatchObject({ offered: false, why: "class c does not edit cost", field: "cost" });
-    expect(rows["ext"]).toMatchObject({ offered: false, why: "kind not run by this client" });
+    expect(rows["ext"]).toMatchObject({ offered: false, why: "vocabulary kind not in the caps" });
 
     const b = at("b")["0 selected"]!;
     expect(b.render).toEqual({ by: "unsupported", why: "unknown type" });
@@ -1739,6 +1739,80 @@ describe("inspect", () => {
     expect(pg.warnings).toEqual([{ code: "slow", detail: "Slow" }]);
     expect(pg.actions).toEqual([expect.objectContaining({ id: "top", offered: true, level: "page" })]);
     expect(pg.halyard).toBe("2.1");
+  });
+
+  it("explains drops, drags, page actions, decorations and markup drawn by its label", async () => {
+    const manifest: Manifest = {
+      halyardManifest: 1,
+      vocabulary: "acme",
+      markup: { "lane@1": { props: { title: { type: "string", role: "core" } } } },
+      decorations: { "glow@1": { appliesTo: ["block"], props: { level: { type: "integer", role: "core" } } } },
+    };
+    server.pages["/list"] = page("/list", {
+      title: "List",
+      blocks: [
+        { id: "a", type: "halyard.entry@1", label: "A", class: "d", decor: [{ name: "acme.glow@1", props: { level: 1 } }, { name: "acme.glow@1" }] },
+        { id: "b", type: "halyard.entry@1", label: "B", class: "c" },
+      ],
+      markup: [
+        { id: "l1", kind: "acme.lane@1", label: "One", start: "a", end: "a", decor: [{ name: "acme.glow@1", props: { level: 1 } }] },
+        { id: "l2", kind: "acme.lane@1", label: "Two", start: "b", end: "b", props: { title: "Two" } },
+      ],
+      actions: [
+        { id: "move", kind: "submit", label: "Move", scope: { level: "gesture", gesture: "drop", target: { kind: "acme.lane@1" } } },
+        { id: "slide", kind: "submit", label: "Slide", scope: { level: "gesture", gesture: "drag" } },
+        { id: "home", kind: "open", label: "Home", scope: { level: "page" }, to: "/x/{nope}" },
+      ],
+      classes: { c: { actions: [], drop: ["l2"] }, d: { actions: [], drop: ["elsewhere"] } },
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers()
+      .vocabulary(manifest)
+      .markup("acme.lane@1", (p) => ({ ok: typeof (p as { title?: unknown }).title === "string", value: p, problems: [] }), (it) => html`<b>${it.markup.label}</b>`)
+      .decoration("acme.glow@1", (p) => ({ ok: true, value: p, problems: [] }), (v) => v);
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const at = (id: string) => app.inspect(app.querySelector(`.hy-main-area [data-hy-id="${id}"]`)!);
+    const a = at("a")["0 selected"]!;
+    expect(a.actions.find((r) => r.id === "move")).toMatchObject({ offered: false, drops: [], why: "no drop target matches" });
+    expect(a.actions.find((r) => r.id === "slide")).toMatchObject({ offered: false, why: "class d does not list it" });
+    expect(a.decor).toEqual([
+      { name: "acme.glow@1", props: { level: 1 }, drawn: true },
+      { name: "acme.glow@1", drawn: false, why: "props do not decode" },
+    ]);
+    expect(at("b")["0 selected"]!.actions.find((r) => r.id === "move")).toMatchObject({ offered: true, drops: ["l2"] });
+    const l1 = at("l1")["0 selected"]!;
+    expect(l1.render).toMatchObject({ by: "label", problems: [{ path: "/title", code: "missing" }] });
+    expect(l1.decor).toEqual([{ name: "acme.glow@1", props: { level: 1 }, drawn: false, why: "does not apply here" }]);
+    expect(at("l2")["0 selected"]!.render).toEqual({ by: "view" });
+    const pg = at("a")["1 page"]!;
+    expect(pg.drawnWith).toBe("list");
+    expect(pg.actions).toEqual([expect.objectContaining({ id: "home", offered: false, why: "to has a placeholder with no value" })]);
+  });
+
+  it("gives no action rows on an invalid page, and a brief inspection on request", async () => {
+    server.pages["/list"] = page("/list", {
+      blocks: [{ id: "a", type: "halyard.entry@1", label: "A" }],
+      markup: [{ id: "s", kind: "halyard.section@1", label: "S", start: "a", end: "nope" }],
+      actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/x" }],
+    });
+    app.remove();
+    app = document.createElement("halyard-app");
+    app.renderers = regionRenderers();
+    app.fetch = server.fetch as typeof fetch;
+    app.server = "http://localhost/h";
+    document.body.append(app);
+    await settle(app);
+    const view = app.querySelector(".hy-main-area [data-hy-screen]")!;
+    const got = app.inspect(view);
+    expect(got["3 invalid"]).toBeTruthy();
+    expect(got["1 page"]!.actions).toBeUndefined();
+    const brief = app.inspect(view, { brief: true });
+    expect(Object.keys(brief)).toEqual(["1 page", "4 json"]);
+    expect(app.inspect(view, { brief: true })["4 json"]).toBe(brief["4 json"]);
   });
 
   it("tells region pages apart from the screen when ids are equal", () => {

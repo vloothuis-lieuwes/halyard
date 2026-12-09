@@ -4,6 +4,7 @@
  * attribute binding, never through markup.
  */
 import { html, nothing, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import type { ActionRow, DecorRow, FieldRow, Inspection, PageInfo, PropRow, Selected, TreeRef } from "./inspect.js";
 
 /** What the panel's controls do. */
@@ -29,6 +30,7 @@ export const PANEL_STYLE = `
 .panel .body { overflow: auto; padding: 4px 8px 8px; }
 .panel code, .panel .mono, .panel pre { font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .panel code { color: var(--code); word-break: break-all; }
+.panel td, .panel th, .panel code, .panel .chip, .panel .link, .panel .sub, .panel li { unicode-bidi: isolate; }
 .panel .badge { padding: 0 6px; border-radius: 3px; color: #fff; font-weight: 600; }
 .panel .k-block { background: #1d6fd8; } .panel .k-markup { background: #c46a00; } .panel .k-mark { background: #8b3fc7; }
 .panel .k-nav { background: #2e7d32; } .panel .k-page { background: #00838f; }
@@ -44,6 +46,7 @@ export const PANEL_STYLE = `
 .panel th { color: var(--muted); font-weight: 400; white-space: nowrap; width: 1%; }
 .panel tr + tr td, .panel tr + tr th { border-top: 1px dotted var(--line); }
 .panel .why { color: var(--bad); }
+.panel .gone { color: var(--warn); font-weight: 600; }
 .panel .muted { color: var(--muted); }
 .panel ul { margin: 2px 0; padding-left: 16px; }
 .panel .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -57,8 +60,8 @@ export const PANEL_STYLE = `
 }
 `;
 
-/** The panel for an inspection. */
-export function panelView(i: Inspection, h: PanelHandlers): TemplateResult {
+/** The panel for an inspection. gone: the item has left the screen since. */
+export function panelView(i: Inspection, h: PanelHandlers, gone = false): TemplateResult {
   const { "4 json": page, "2 outline": outlineText, ...rest } = i;
   const json = JSON.stringify(rest, null, 2);
   const sel = i["0 selected"];
@@ -79,6 +82,7 @@ export function panelView(i: Inspection, h: PanelHandlers): TemplateResult {
       </div>
       ${sel ? html`<div class="sub"><code>${sel.id}</code>${sel.label ? html` · ${sel.label}` : nothing}${sel.layout ? html` · <span class="muted">layout markup (no label)</span>` : nothing}${sel.block ? html` · in block ${pickButton(sel.block, sel.block, h)}` : nothing}</div>` : nothing}
       ${sel?.render.problems?.length ? html`<div class="sub">decode: ${sel.render.problems.map((p) => html`<span class="chip warn"><span class="mono">${p.path || "(props)"}</span> ${p.code}</span>`)}</div>` : nothing}
+      ${gone ? html`<div class="sub gone" role="status">The page has changed since: this shows the item as it was. Pick it again for the live state.</div>` : nothing}
     </header>
     <div class="body">
       ${sel ? selectedView(sel, h) : nothing}
@@ -88,15 +92,29 @@ export function panelView(i: Inspection, h: PanelHandlers): TemplateResult {
       ${pg ? pageView(pg, i["3 invalid"], !sel && !nav) : nothing}
       ${outlineText ? html`<details><summary>Outline</summary><pre>${outlineText}</pre></details>` : nothing}
       <details><summary>JSON</summary><pre>${json}</pre></details>
-      ${page ? html`<details><summary>Page JSON</summary><pre>${JSON.stringify(page, null, 2)}</pre></details>` : nothing}
+      ${page ? keyed(`${pg?.screen}\n${pg?.path}\n${pg?.position}`, html`<details @toggle=${(e: Event) => fillOnOpen(e, () => JSON.stringify(page, null, 2))}><summary>Page JSON</summary><pre></pre></details>`) : nothing}
     </div>
   </section>`;
+}
+
+/** Fills the text of an opened disclosure once, so a large page costs nothing until asked for. */
+function fillOnOpen(e: Event, text: () => string): void {
+  const d = e.currentTarget as HTMLDetailsElement;
+  const pre = d.querySelector("pre");
+  if (d.open && pre && !pre.textContent) pre.textContent = text();
 }
 
 function renderChip(sel: Selected): TemplateResult {
   const r = sel.render;
   if (r.by === "unsupported") return html`<span class="chip bad" title="This client shows the item as unsupported">unsupported: ${r.why}</span>`;
-  return html`<span class="chip ok" title=${r.by === "view" ? "A registered view draws it" : "The client draws it itself"}>${r.by === "view" ? "registered view" : "core"}</span>`;
+  const [text, title, cls] = {
+    view: ["registered view", "A registered view drew it", "ok"],
+    core: ["core view", "The client's own view of a baseline type drew it", "ok"],
+    label: ["label only", "Its view drew nothing, so the client shows its label", "warn"],
+    layout: ["layout", "Layout markup draws no header of its own", ""],
+    unknown: ["not recorded", "The last render did not draw it through the client's views, such as an item a lens draws itself", ""],
+  }[r.by];
+  return html`<span class="chip ${cls}" title=${title}>${text}</span>`;
 }
 
 async function copyTo(e: Event, h: PanelHandlers, text: string): Promise<void> {
@@ -243,7 +261,9 @@ function pageView(p: PageInfo, invalid: string | undefined, open: boolean): Temp
   return html`<details ?open=${open}><summary>Page <span class="n">${p.title}</span></summary>
     <table>
       ${row("title", p.title)}${row("path", p.path)}${row("position", p.position)}${row("subject", p.subject)}
-      ${p.lens ? html`<tr><th>lens</th><td class="mono">${p.lens} ${p.lensDrawn ? html`<span class="chip ok">drawn</span>` : html`<span class="chip bad">outline instead</span>`}</td></tr>` : nothing}
+      ${p.lens || p.drawnWith
+        ? html`<tr><th>lens</th><td class="mono">${p.lens ?? "none"} ${p.drawnWith === "lens" ? html`<span class="chip ok">drawn by the lens</span>` : p.drawnWith ? html`<span class="chip ${p.lens ? "warn" : ""}">drawn as ${p.drawnWith === "layout" ? "a registered layout" : "the list"}</span>` : nothing}</td></tr>`
+        : nothing}
       ${row("region", p.region)}${row("screen", p.screen)}${row("core", p.halyard)}
       ${p.stale ? html`<tr><th>held</th><td>shows a page that is not the live one</td></tr>` : nothing}
       ${invalid ? html`<tr><th>invalid</th><td class="why mono">${invalid}</td></tr>` : nothing}
