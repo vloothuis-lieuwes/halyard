@@ -3,6 +3,8 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Lit: the page menu is a labelled button ("Actions") instead of "⋯".
+  With no main page action beside it, it is drawn as the main button.
 - A decoration may colour the chosen value of a `choice` input (core
   20.5). The control, its list, keys, keeping and label stay the core
   ones. Register with `choiceColor(name, decode, (props, value) => token)`

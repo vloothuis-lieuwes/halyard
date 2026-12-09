@@ -377,6 +377,12 @@ describe("<halyard-app>", () => {
     expect(server.submits[0]!.values).toEqual({ color: "#abcdef" });
   });
 
+  it("draws the page menu as a labelled button, the main one when no main action is beside it", () => {
+    const summary = app.querySelector<HTMLElement>(".hy-header summary.hy-menu-text");
+    expect(summary?.textContent).toContain("Actions");
+    expect(summary?.classList.contains("hy-main")).toBe(true);
+  });
+
   it("opens a task as a dialog, sends the stack and follows a dismiss outcome", async () => {
     menuItem(app, app.querySelector(".hy-header")!, "Add").click();
     await settle(app);
