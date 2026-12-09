@@ -99,7 +99,7 @@ const ICONS = {
   search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.8-4.8",
 };
 const tabIcon = (d: string): TemplateResult =>
-  html`<svg class="hy-tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
+  html`<svg class="hy-tabbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
 
 /** The context key of the menu page (spec 10.6). It is never a stack entry or a region key. */
 const MENU_KEY = "hy-menu";
@@ -1571,7 +1571,7 @@ export class HalyardAppElement extends LitElement {
     if (!back) return;
     void this.updateComplete.then(() => {
       globalThis.scrollTo?.(0, v.scroll);
-      this.querySelector<HTMLElement>(".hy-tab-menu, .hy-menu-button")?.focus({ preventScroll: true });
+      this.querySelector<HTMLElement>(".hy-tabbar-menu, .hy-menu-button")?.focus({ preventScroll: true });
     });
   }
 
@@ -1631,12 +1631,12 @@ export class HalyardAppElement extends LitElement {
   private tabBar(tabs: { home: string; mains: MenuEntry[]; search: boolean; selected: string }, covered: boolean): TemplateResult {
     const plain = (e: MouseEvent): boolean => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
     const link = (key: string, label: string | TemplateResult, icon: string, path: string, act: () => void): TemplateResult =>
-      html`<a class="hy-tab" href=${this.nav?.href(path) ?? nothing} aria-current=${tabs.selected === key ? "page" : nothing}
+      html`<a class="hy-tabbar-item" href=${this.nav?.href(path) ?? nothing} aria-current=${tabs.selected === key ? "page" : nothing}
         @click=${(e: MouseEvent) => {
           if (!plain(e)) return;
           e.preventDefault();
           act();
-        }}>${tabIcon(icon)}<span class="hy-tab-label">${label}</span></a>`;
+        }}>${tabIcon(icon)}<span class="hy-tabbar-label">${label}</span></a>`;
     return html`<nav class="hy-tabbar" aria-label=${msg("tabs")} ?inert=${covered || !!this.presenting}>
       ${link("home", msg("home"), ICONS.home, tabs.home, () => {
         this.closeMenuView(false);
@@ -1649,12 +1649,12 @@ export class HalyardAppElement extends LitElement {
         }),
       )}
       ${this.menu
-        ? html`<button type="button" class="hy-tab hy-tab-menu" aria-expanded=${this.menuView ? "true" : "false"}
+        ? html`<button type="button" class="hy-tabbar-item hy-tabbar-menu" aria-expanded=${this.menuView ? "true" : "false"}
             aria-current=${tabs.selected === "menu" ? "page" : nothing}
-            @click=${() => (this.menuView ? this.closeMenuView(true) : this.openMenuView())}>${tabIcon(ICONS.menu)}<span class="hy-tab-label">${msg("menu")}</span></button>`
+            @click=${() => (this.menuView ? this.closeMenuView(true) : this.openMenuView())}>${tabIcon(ICONS.menu)}<span class="hy-tabbar-label">${msg("menu")}</span></button>`
         : nothing}
       ${tabs.search
-        ? html`<button type="button" class="hy-tab hy-tab-search" aria-haspopup="dialog" @click=${() => this.openPalette()}>${tabIcon(ICONS.search)}<span class="hy-tab-label">${msg("search")}</span></button>`
+        ? html`<button type="button" class="hy-tabbar-item hy-tabbar-search" aria-haspopup="dialog" @click=${() => this.openPalette()}>${tabIcon(ICONS.search)}<span class="hy-tabbar-label">${msg("search")}</span></button>`
         : nothing}
     </nav>`;
   }

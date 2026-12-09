@@ -1150,7 +1150,7 @@ halyard-app .hy-deck-exit {
   border-top: 1px solid var(--hy-border);
 }
 
-halyard-app .hy-tab {
+halyard-app .hy-tabbar-item {
   flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
@@ -1168,19 +1168,19 @@ halyard-app .hy-tab {
   text-decoration: none;
 }
 
-halyard-app .hy-tab[aria-current="page"],
-halyard-app .hy-tab[aria-expanded="true"] {
+halyard-app .hy-tabbar-item[aria-current="page"],
+halyard-app .hy-tabbar-item[aria-expanded="true"] {
   color: var(--hy-accent);
   font-weight: 600;
 }
 
-.hy-tab-icon {
+.hy-tabbar-icon {
   width: 1.4rem;
   height: 1.4rem;
   flex: none;
 }
 
-.hy-tab-label {
+.hy-tabbar-label {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

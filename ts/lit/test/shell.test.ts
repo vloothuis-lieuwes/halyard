@@ -1767,8 +1767,8 @@ describe("<halyard-app> shell", () => {
       for (const fn of width.listeners) fn();
       await settle(app);
     };
-    const tabs = (): string[] => [...app.querySelectorAll(".hy-tabbar .hy-tab")].map((x) => `${x.textContent!.trim()}${x.getAttribute("aria-current") ? "*" : ""}`);
-    const menuTab = (): HTMLButtonElement => app.querySelector<HTMLButtonElement>(".hy-tab-menu")!;
+    const tabs = (): string[] => [...app.querySelectorAll(".hy-tabbar .hy-tabbar-item")].map((x) => `${x.textContent!.trim()}${x.getAttribute("aria-current") ? "*" : ""}`);
+    const menuTab = (): HTMLButtonElement => app.querySelector<HTMLButtonElement>(".hy-tabbar-menu")!;
     const main = (): HTMLElement => app.querySelector<HTMLElement>(".hy-main-area")!;
 
     it("shows a tab bar of Home, the main entries, Menu and Search, and no sidebar", async () => {
@@ -1785,12 +1785,12 @@ describe("<halyard-app> shell", () => {
       expect(app.querySelector(".hy-tabbar")!.getAttribute("aria-label")).toBe("Main navigation");
       // List leads to home, which Home already reaches.
       expect(tabs()).toEqual(["Home*", "Other", "Mine", "Menu", "Search"]);
-      expect(app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab:nth-child(2)")!.getAttribute("href")).toBe("/other");
-      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab:nth-child(2)")!.click();
+      expect(app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tabbar-item:nth-child(2)")!.getAttribute("href")).toBe("/other");
+      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tabbar-item:nth-child(2)")!.click();
       await settle(app);
       expect(titles(app)).toEqual(["Other"]);
       expect(tabs()).toEqual(["Home", "Other*", "Mine", "Menu", "Search"]);
-      app.querySelector<HTMLButtonElement>(".hy-tab-search")!.click();
+      app.querySelector<HTMLButtonElement>(".hy-tabbar-search")!.click();
       await settle(app);
       expect(app.querySelector("dialog.hy-palette")).not.toBeNull();
     });
@@ -1825,7 +1825,7 @@ describe("<halyard-app> shell", () => {
       expect(titles(app)).toEqual(["Other"]);
       expect(tabs()).toEqual(["Home", "Menu*", "Search"]);
       // Home resets the stack to home.
-      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab")!.click();
+      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tabbar-item")!.click();
       await settle(app);
       expect(titles(app)).toEqual(["/list"]);
       expect(tabs()).toEqual(["Home*", "Menu", "Search"]);
