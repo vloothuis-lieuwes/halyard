@@ -668,7 +668,10 @@ defmodule Halyard.PlugTest do
                  SSE.feed(SSE.new(), conn.resp_body)
       end)
 
-    assert log == ""
+    # Async tests log meanwhile (capture_log sees every process), so only
+    # this test's own sources count.
+    refute log =~ "halyard server"
+    refute log =~ "stream"
   end
 
   defp label(p, l), do: Provider.label(p, l)
