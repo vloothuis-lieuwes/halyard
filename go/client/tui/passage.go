@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 
+	"charm.land/lipgloss/v2"
+
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
@@ -20,6 +22,9 @@ type PassageLine struct {
 	// as wide as a bullet, or "│ " again.
 	Hang string
 	Runs []PassageRun
+	// Gap draws a blank line before the line, such as between paragraphs.
+	// It is never selected or sent.
+	Gap bool
 }
 
 // PassageRun is a piece of a passage line.
@@ -32,6 +37,10 @@ type PassageRun struct {
 	// Extra is drawn but is not displayed text, such as a link's target
 	// after its text. The cursor skips it and it is never sent.
 	Extra bool
+	// Style draws the run as the block view does, such as bold or a
+	// heading. It is presentation only: the selection and the cursor are
+	// drawn over it.
+	Style lipgloss.Style
 }
 
 // BlockOption is an option of [Block].
