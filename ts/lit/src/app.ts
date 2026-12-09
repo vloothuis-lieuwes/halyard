@@ -39,7 +39,7 @@ import { html, LitElement, nothing, type PropertyValues, type TemplateResult } f
 import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { openModal } from "./modal.js";
-import { closestDeep, inspection, type DrawnView, type Inspection } from "./inspect.js";
+import { closestDeep, health, inspection, type DrawnView, type Inspection, type ViewHealth } from "./inspect.js";
 import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
@@ -2034,6 +2034,27 @@ export class HalyardAppElement extends LitElement {
     const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
     const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
     return view ? inspection(view, el, opts.brief) : { none: true };
+  }
+
+  /**
+   * What is wrong with each drawn page as this client sees it: one entry
+   * per screen, region page and dialog view that has findings. For
+   * developer tools, such as the inspect toolbar's badge.
+   */
+  health(): ViewHealth[] {
+    const out: ViewHealth[] = [];
+    const seen = new Set<PageContext>();
+    for (const v of [...this.drawn.values(), ...this.drawnDialogs.values()]) {
+      // A dialog acts for a view already counted: the same context, once.
+      if (seen.has(v.ctx)) continue;
+      seen.add(v.ctx);
+      const findings = health(v);
+      if (!findings.length) continue;
+      const h: ViewHealth = { screen: v.key, path: v.ctx.session.page?.path ?? v.ctx.session.path, findings };
+      if (v.region) h.region = v.region;
+      out.push(h);
+    }
+    return JSON.parse(JSON.stringify(out)) as ViewHealth[];
   }
 
   /**

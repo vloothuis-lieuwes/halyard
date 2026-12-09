@@ -40,6 +40,19 @@ import { quotes } from "./quote.js";
  */
 export type DrawnAs = "view" | "label" | "unsupported";
 
+/** How each item was drawn, with a version that changes on every write, so developer tools can cache by it. */
+export class DrawnMap extends Map<string, DrawnAs> {
+  version = 0;
+  override set(k: string, v: DrawnAs): this {
+    this.version++;
+    return super.set(k, v);
+  }
+  override clear(): void {
+    this.version++;
+    super.clear();
+  }
+}
+
 /** How a path opens: on top of the stack, in place of the current screen, or as a new stack, as a shell entry does. */
 export type OpenMode = "drill" | "replace" | "reset";
 
@@ -176,7 +189,7 @@ export class PageContext {
   readonly busy = new Map<string, number>();
   private cached: { page: Page; resolver: Resolver | null } | null = null;
   /** How the last render drew each block and markup entry, by id, for developer tools. */
-  readonly drawnAs = new Map<string, DrawnAs>();
+  readonly drawnAs = new DrawnMap();
   /** What the last render drew the page with: its lens, a registered layout or the list. */
   drawnWith: "lens" | "layout" | "list" | null = null;
 

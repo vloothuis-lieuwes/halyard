@@ -43,6 +43,15 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   children, marks and links, and keeps the raw JSON behind a disclosure
   with a copy button. TypeScript: `Resolver.applies`, `whyNotRun` and
   `whyNotUsable` explain the action lists, for developer tools.
+- Lit: `HalyardAppElement.health()` lists what is wrong with each drawn
+  page as the client sees it: items shown as unsupported, tolerant-reading
+  reports, ignored decorations, actions it can never run, fact problems
+  and refused submits. The toolbar shows a badge with the count of errors
+  and warnings; it opens the list, and each row picks its item. The panel
+  names the app's view functions that drew an item and logs one to the
+  console on click (`Renderers.viewOf`), and **Copy for agent** copies the
+  item as context for a coding agent: a fixed preamble and one fenced JSON
+  block.
 - Lit: the page menu is a labelled button ("Actions") instead of "⋯".
   With no main page action beside it, it is drawn as the main button.
 - A decoration may colour the chosen value of a `choice` input (core

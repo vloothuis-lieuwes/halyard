@@ -462,6 +462,10 @@ export interface RegionOptions {
   transient?: boolean;
 }
 
+/** A view function as an app registered it, kept for developer tools. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type ViewFunction = (...args: any[]) => unknown;
+
 export class Renderers {
   private manifests: Manifest[] = [];
   private cat = new Catalog();
@@ -486,6 +490,10 @@ export class Renderers {
   readonly layouts: Layout[] = [];
   /** @internal Registered input controls, by {@link inputKey}. */
   readonly inputs = new Map<string, InputRenderer>();
+  /** The registered view functions by kind and name, for {@link Renderers.viewOf}. */
+  private readonly sources = new Map<string, ViewFunction>();
+  /** Counts registrations and removals, so developer tools know when cached findings are stale. */
+  version = 0;
   /** @internal Colour hooks of decorations that colour a chosen value (spec 20.5), by decoration name. */
   readonly choiceColors = new Map<string, (props: Props, value: string) => string | null>();
 
@@ -582,7 +590,9 @@ export class Renderers {
 
   /** Draws blocks of type name with view. A block whose props fail to decode shows as unsupported. */
   block<P>(name: string, decode: Decode<P>, view: (it: BlockItem<P>) => View): this {
-    this.views.block.set(this.need("block", name), (b, host) => {
+    const n = this.need("block", name);
+    this.source("block", n, view);
+    this.views.block.set(n, (b, host) => {
       const r = decode(b.props ?? {});
       return r.ok ? view(new BlockItem(b, r.value, host)) : null;
     });
@@ -591,7 +601,9 @@ export class Renderers {
 
   /** Draws the header of markup of kind name. The layout draws its children. */
   markup<P>(name: string, decode: Decode<P>, view?: (it: MarkupItem<P>) => View): this {
-    this.views.markup.set(this.need("markup", name), (m, host) => {
+    const mn = this.need("markup", name);
+    this.source("markup", mn, view);
+    this.views.markup.set(mn, (m, host) => {
       if (!view) return null;
       const r = decode(m.props ?? {});
       return r.ok ? view(new MarkupItem(m, r.value, host)) : null;
@@ -613,6 +625,7 @@ export class Renderers {
   place<P>(name: string, decode: Decode<P>, placement: (it: PlaceItem<P>) => Placement): this {
     const n = this.need("markup", name);
     if (n === BASELINE_FORM || n === BASELINE_SECTION) throw new Error(`halyard: ${n} takes no placement`);
+    this.source("place", n, placement);
     this.views.place.set(n, (m, children) => {
       const r = decode(m.props ?? {});
       return r.ok ? placement(new PlaceItem(m, r.value, children)) : null;
@@ -624,6 +637,7 @@ export class Renderers {
 
   /** Draws links of kind name. Without a view, the link shows its label. */
   link<P>(name: string, decode: Decode<P>, view?: (it: LinkItem<P>) => View): this {
+    this.source("link", this.need("link", name), view);
     this.views.link.set(
       this.need("link", name),
       view
@@ -639,6 +653,7 @@ export class Renderers {
   /** Draws whole pages whose lens is name. Other pages, and pages that fail check, use the list layout. */
   lens<P>(name: string, decode: Decode<P>, view: (it: LensItem<P>) => View, opts: LensOptions<P> = {}): this {
     const n = this.need("lens", name);
+    this.source("lens", n, view);
     this.views.lens.set(n, (page, root, host) => {
       const r = decode(page.props ?? {});
       // A page whose shape the lens cannot draw falls back to the list (vocabulary 6).
@@ -653,6 +668,7 @@ export class Renderers {
   /** Draws decoration name around the blocks and markup it applies to. */
   decoration<P>(name: string, decode: Decode<P>, wrap: (content: View, props: P) => View): this {
     this.choiceColors.delete(name);
+    this.source("decoration", this.need("decoration", name), wrap);
     this.views.decoration.set(this.need("decoration", name), (content, props) => {
       const r = decode(props);
       return r.ok ? wrap(content, r.value) : content;
@@ -672,6 +688,7 @@ export class Renderers {
    */
   choiceColor<P>(name: string, decode: Decode<P>, color: (props: P, value: string) => string | null): this {
     const n = this.need("decoration", name);
+    this.source("decoration", n, color);
     this.views.decoration.set(n, (content) => content);
     this.choiceColors.set(n, (props, value) => {
       const r = decode(props);
@@ -741,6 +758,8 @@ export class Renderers {
     const n = name;
     for (const m of Object.values(this.views)) m.delete(n);
     this.choiceColors.delete(n);
+    for (const k of [...this.sources.keys()]) if (k.endsWith(` ${n}`)) this.sources.delete(k);
+    this.version++;
     return this;
   }
 
@@ -749,6 +768,21 @@ export class Renderers {
     const base = new Set<string>(baseline.names as readonly string[]);
     const names = new Set(Object.values(this.views).flatMap((m) => [...m.keys()]));
     return [...[...names].filter((n) => !base.has(n)), EDIT_CAP, NAV_CAP];
+  }
+
+  /**
+   * The function an app registered to draw type name of kind k: a block,
+   * markup, placement, link, lens or decoration view. For developer tools,
+   * which log it so the browser links it to its source.
+   */
+  viewOf(k: "block" | "markup" | "place" | "link" | "lens" | "decoration", name: string): ViewFunction | undefined {
+    return this.sources.get(`${k} ${name}`);
+  }
+
+  private source(k: string, name: string, fn: ViewFunction | undefined): void {
+    this.version++;
+    if (fn) this.sources.set(`${k} ${name}`, fn);
+    else this.sources.delete(`${k} ${name}`);
   }
 
   /** Reports whether the client draws type name of kind k. */

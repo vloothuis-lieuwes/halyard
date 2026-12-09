@@ -42,7 +42,12 @@ The import adds a small toolbar at the bottom left of the page.
 **Outline** draws the boxes. **Pick** lets you point at an item and click
 it to see the same data in a panel; Escape stops picking and closes the
 panel. In the panel, the parents, children, marks and links pick that
-item, and **JSON** shows the raw inspection. The × button hides the toolbar. Drag the "Halyard" label, or focus it
+item, and **JSON** shows the raw inspection. **drawn by** logs the
+app's view function to the console, where the browser links it to its
+source. **Copy for agent** copies the item for a coding agent: a short
+preamble and the inspection as one fenced JSON block, with all page text
+inside the fence. When a page has errors or warnings, a badge with
+their count appears in the toolbar (✖ when one is an error, ⚠ otherwise); click it for the list. The × button hides the toolbar. Drag the "Halyard" label, or focus it
 and use the arrow keys, to move the toolbar.
 
 The pane does not refresh when a frame changes the page. Its `1 page`
