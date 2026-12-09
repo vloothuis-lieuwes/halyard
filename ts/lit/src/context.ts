@@ -169,6 +169,8 @@ export class PageContext {
   /** A submit action asking its `confirm` question; run sends it on yes, cancel gives it up (spec 6.1.5). */
   confirming: { action: Action; run: () => void; cancel?: () => void } | null = null;
   highlighted: string | null = null;
+  /** The block of the current menu entry, marked with `aria-current` (spec 10.6). Only the menu page has one. */
+  currentEntry: string | null = null;
   /** The current step of a deck lens. */
   readonly deck = { id: "", at: 0 };
   /** The block being dragged, for drop targets. */

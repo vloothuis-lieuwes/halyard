@@ -225,9 +225,8 @@ if Code.ensure_loaded?(Plug) do
            {:ok, caps} <- caps(q, o),
            {:ok, shell} <- call_provider(o, :shell, [conn]),
            {:ok, shell} <- Halyard.Fallback.shell(o.catalog, caps, shell, fallback(conn, o)),
-           nav = Halyard.Regions.nav_problems(shell),
            shell = Halyard.CapsFallback.shell(shell, caps),
-           :ok <- check(o, fn cat -> Server.check_shell(cat, caps, shell) ++ nav end) do
+           :ok <- check(o, &Server.check_shell(&1, caps, shell)) do
         json(conn, 200, shell)
       else
         err -> fail(conn, err)
@@ -239,7 +238,7 @@ if Code.ensure_loaded?(Plug) do
            {:ok, caps} <- caps(q, o),
            {:ok, path} <- path(q),
            {:ok, %Page{} = p} <- build(conn, o, path, caps),
-           :ok <- check(o, &Server.check_page(&1, caps, p)) do
+           :ok <- check(o, &(Server.check_page(&1, caps, p) ++ menu_problems(conn, o, p))) do
         json(conn, 200, p)
       else
         err -> fail(conn, err)
@@ -534,6 +533,27 @@ if Code.ensure_loaded?(Plug) do
         )
 
         {:error, :raised}
+    end
+
+    # The strict check of a page served as the shell's menu page (spec
+    # 10.6). A page named as a menu by another page is not known here. It
+    # runs inside check/2, so only in strict mode, and builds the shell at
+    # most once per request.
+    defp menu_problems(conn, o, %Page{} = p) do
+      case call_provider(o, :shell, [conn]) do
+        {:ok, %Halyard.Shell{} = shell} ->
+          with m when is_binary(m) <- Halyard.Menu.menu_of(shell, nil),
+               true <- Halyard.Regions.same_page?(m, p.path),
+               {:ok, r} <- Halyard.Resolver.new(p) do
+            Halyard.Menu.problems(r)
+          else
+            _ -> []
+          end
+
+        _ ->
+          Logger.warning("halyard server: strict check: the shell could not be built")
+          []
+      end
     end
 
     defp check(%{validate: false}, _f), do: :ok

@@ -24,8 +24,8 @@ func peekServer() *server {
 	ea := testPage("/e/a", "Detail A", entry("a1", "More of A"))
 	ea.Actions = []halyard.Action{nav("go", "/f/{id}")}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/e/a": ea}}
-	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Nav: []halyard.NavItem{{Label: "Home", Path: "/p"}, {Label: "Elsewhere", Path: "/x"}}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "Elsewhere", path: "/x"})
 	return s
 }
 
@@ -74,16 +74,17 @@ func TestNarrowRegionTakesTheMainColumn(t *testing.T) {
 	h.until("Beta")
 }
 
-func TestTinyScreenFoldsTheNav(t *testing.T) {
+func TestTinyScreenFoldsTheMenu(t *testing.T) {
 	h := newMulti(t, peekServer(), regionRenderers())
 	resize(h, 70, 24)
 	h.until("Beta")
+	h.wait(func() bool { return h.m.hasMenu() && h.m.menuRegion().pv.page != nil })
 	if s := plain(h.m.render()); strings.Contains(s, "Elsewhere") {
-		t.Fatalf("nav drawn on a tiny screen:\n%s", s)
+		t.Fatalf("menu drawn on a tiny screen:\n%s", s)
 	}
 	h.key("tab")
 	if s := plain(h.m.render()); !strings.Contains(s, "Elsewhere") || strings.Contains(s, "Beta") {
-		t.Fatalf("focused nav does not take the main column:\n%s", s)
+		t.Fatalf("focused menu does not take the main column:\n%s", s)
 	}
 }
 

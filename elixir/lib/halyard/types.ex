@@ -298,12 +298,16 @@ defmodule Halyard.Page do
       classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
       facts: {"facts", {:entries, Halyard.Fact}, :omitempty},
-      regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil}
+      regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil},
+      menu: {"menu", :string, :omitempty}
     ]
 
   @typedoc """
   `regions` is nil when the page declares none, so the shell's apply; an
   empty list means the screen has no regions (spec 10.2.1).
+
+  `menu` is the path of the menu page of this screen; empty means the
+  shell's (spec 10.6). It counts only on the page of a screen.
 
   `facts` are short facts about the page, shown with its title (spec 2.2).
   An entry read from JSON that is not a well-formed fact is kept as sent;
@@ -324,7 +328,8 @@ defmodule Halyard.Page do
           classes: %{optional(String.t()) => Halyard.Class.t()},
           warnings: [Halyard.Problem.t()],
           facts: [Halyard.Fact.t() | term()],
-          regions: [Halyard.Region.t()] | nil
+          regions: [Halyard.Region.t()] | nil,
+          menu: String.t()
         }
 end
 
@@ -522,28 +527,6 @@ defmodule Halyard.Outcome do
     }
 end
 
-defmodule Halyard.NavItem do
-  @moduledoc "One navigation entry of the shell."
-  use Halyard.Wire,
-    fields: [
-      label: {"label", :string, :always},
-      path: {"path", :string, :always},
-      group: {"group", :string, :omitempty},
-      prefetch: {"prefetch", :any, :omitempty},
-      key: {"key", :string, :omitempty},
-      region: {"region", :string, :omitempty}
-    ]
-
-  @type t :: %__MODULE__{
-          label: String.t(),
-          path: String.t(),
-          group: String.t(),
-          prefetch: term(),
-          key: String.t(),
-          region: String.t()
-        }
-end
-
 defmodule Halyard.Shell do
   @moduledoc "What a client loads first (spec 10)."
   use Halyard.Wire,
@@ -551,7 +534,7 @@ defmodule Halyard.Shell do
       halyard: {"halyard", :string, :always},
       title: {"title", :string, :always},
       home: {"home", :string, :omitempty},
-      nav: {"nav", {:list, {:value, Halyard.NavItem}}, :always},
+      menu: {"menu", :string, :omitempty},
       regions: {"regions", {:list, {:value, Halyard.Region}}, :omitempty},
       lang: {"lang", :string, :omitempty},
       time_zone: {"timeZone", :string, :omitempty},
@@ -561,13 +544,14 @@ defmodule Halyard.Shell do
   @typedoc """
   `lang` is the user's interface language (BCP 47) and `time_zone` their
   IANA time zone (spec 10). The server decides both. `search` is the path
-  of a page that finds items by text (spec 10.5).
+  of a page that finds items by text (spec 10.5). `menu` is the path of
+  the menu page (spec 10.6); see `Halyard.Menu.menu_of/2`.
   """
   @type t :: %__MODULE__{
           halyard: String.t(),
           title: String.t(),
           home: String.t(),
-          nav: [Halyard.NavItem.t()],
+          menu: String.t(),
           regions: [Halyard.Region.t()],
           lang: String.t(),
           time_zone: String.t(),

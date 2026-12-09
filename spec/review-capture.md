@@ -28,7 +28,7 @@ files.
 |---|---|---|---|
 | macOS | Cmd+Opt+I toggles inspect mode | the block under the pointer is outlined; click it | a one-line field under the page: Enter saves, Escape cancels |
 | iOS | shake (Simulator: Device > Shake, Ctrl+Cmd+Z), three-finger long press, or Cmd+Opt+I on a hardware keyboard | tap a block; a pink frame shows inspect mode | an alert with a text field: Save or Return saves, Cancel or Escape cancels |
-| TUI | – | `ctrl+o` captures the selected row of the focused pane, or the selected nav entry | a one-line field in the status line: Enter saves, Esc cancels |
+| TUI | – | `ctrl+o` captures the selected row of the focused pane, the menu included | a one-line field in the status line: Enter saves, Esc cancels |
 
 On macOS the note is a sheet with a text field. Escape in inspect mode
 ends it without a capture. Inspect mode ends after each pick. A click
@@ -98,8 +98,7 @@ exists. It holds:
 - `page`: the page the target is on, as the client last showed it.
   `position` and `halyard` identify the frame. Absent when no page shows.
 - `target.kind`: `block`, `markup`, `page` (no tagged view at the point,
-  or nothing selected), `nav` (a shell nav entry in the TUI; `id` is
-  its path) or `action` (a form action row in the TUI; the form is the
+  or nothing selected) or `action` (a form action row in the TUI; the form is the
   last ancestor). `block` or `markup` is the entry as the page holds it, props
   included. `actions` are the actions the client offers on it, as JSON.
   A tagged id that is not on the page keeps `kind` `unknown` with its id.

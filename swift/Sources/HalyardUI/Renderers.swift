@@ -185,15 +185,13 @@ public struct Renderers {
     /// Draws regions of type (spec 10.2) at placement, with navigation rule
     /// `push` or `reset` for navigation from their pages (spec 10.2.5). The
     /// type must be a region type of a registered vocabulary; only then is it
-    /// in caps. With tabs, a leading region of the type gives the tabs of a
-    /// phone: the lens of its page calls `phoneTabs(_:)`. pages is how many
-    /// top pages of the region stack it shows side by side, 1 or 2 (spec
-    /// 10.2.3). A transient region closes when the screen changes (spec 10.2.4).
+    /// in caps. pages is how many top pages of the region stack it shows
+    /// side by side, 1 or 2 (spec 10.2.3). A transient region closes when the screen changes (spec 10.2.4).
     public mutating func region(_ type: String, placement: RegionPlacement, rule: String = regionReset,
-        tabs: Bool = false, pages: Int = 1, transient: Bool = false)
+        pages: Int = 1, transient: Bool = false)
     {
         precondition(pages == 1 || pages == 2, "region \(type): pages must be 1 or 2")
-        regionTypes[type] = RegionStyle(placement: placement, rule: rule, tabs: tabs, pages: pages, transient: transient)
+        regionTypes[type] = RegionStyle(placement: placement, rule: rule, pages: pages, transient: transient)
     }
 
     /// How a region type is drawn, or nil when it is not drawn.
@@ -253,7 +251,7 @@ public struct Renderers {
     }
 }
 
-/// Where a region type is drawn: before the screen (where a sidebar goes),
+/// Where a region type is drawn: before the screen, after the menu (spec 10.6),
 /// after it, or over it beside the sidebar while it holds a page (spec 10.2).
 public enum RegionPlacement: Sendable {
     case leading, trailing, overlay
@@ -262,7 +260,6 @@ public enum RegionPlacement: Sendable {
 struct RegionStyle {
     let placement: RegionPlacement
     let rule: String
-    var tabs = false
     var pages = 1
     var transient = false
 }

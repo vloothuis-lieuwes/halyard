@@ -52,7 +52,7 @@ check (`halyard diff`). The Go tool covers both.
 | Module | Contents | Go counterpart |
 |---|---|---|
 | `Halyard` | The version and the core functions, delegated to the modules below. `decode/2` and `encode!/1`. | package `halyard` |
-| `Halyard.Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Class`, `Problem`, `Submit`, `Outcome` (with `needs_input/2`, spec 7.2), `Frame`, `Patch`, `Shell`, `NavItem`, `Decoration` | Wire structs. Each has `from_map/1` and `to_map/1` and implements `JSON.Encoder`. | `types.go` |
+| `Halyard.Page`, `Block`, `Markup`, `Link`, `Action`, `Scope`, `Class`, `Problem`, `Submit`, `Outcome` (with `needs_input/2`, spec 7.2), `Frame`, `Patch`, `Shell`, `Decoration` | Wire structs. Each has `from_map/1` and `to_map/1` and implements `JSON.Encoder`. | `types.go` |
 | `Halyard.Wire` | The shared field codec behind the structs. Internal. | `encoding/json` tags |
 | `Halyard.Tree` | `build/1`, `validate/1`, `flatten/1`, `find/2`. `Halyard.Tree.Node`. `Halyard.InvalidPage`. | `tree.go` |
 | `Halyard.Resolver` | `new/1`, `page_actions/1`, `markup_actions/2`, `block_actions/2`, `field_actions/3`, `drop_targets/3`, `drop_action/3`, `fill/4`, `query/5` (subject: the form id), `form?/1`, `form_inputs/2`, `form_fields/2`, `form_action?/2`, `preconditions/3`, `escape/1`. | `actions.go` |
@@ -76,10 +76,11 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.CapsFallback` | `page/2`, `shell/2`, `frame/2`: what a server leaves out for the caps, after the type fallback (spec 18.3). | `capsfallback.go` |
 | `Halyard.Baseline` | The baseline manifest and typed structs for it, from `priv/halyard.json` by `Halyard.Vocabulary`. | `baseline` |
 | `Halyard.Regions` | `regions_of/2` (the region entries of a screen), `open/4` (an action of kind `open` with `region`), `navigate/3` (navigation from a region page), `keep/3` (region stacks across a screen change), `problems/1` (the strict check) (spec 10.2). `Halyard.Region` is the entry struct. A page's `regions` is nil when absent and `[]` when empty; the encoder keeps the two apart. | `regions.go` |
+| `Halyard.Menu` | `menu_of/2` (the menu of a screen), `entries/1`, `main_entries/1`, `keys/1` (spec 10.4), `open/4` (the user chooses an entry: `{:ok, stacks}`, `:task` or `:screen`), `stack/2` (the screen stack after an entry that does not open in a region), `current_entry/2` (the entry to mark as current), `too_many_main?/1` and `problems/1` (the strict check of a menu page), `valid_key?/1` (spec 10.6). `Halyard.Menu.Entry` is the entry struct. `Halyard.Plug` runs `problems/1` on the page served at the shell's `menu` (same part before `?`). | `domain/action/menu.go` |
 | `Halyard.Bulk` | `cap/0`, `max_subjects/0`, `bulk?/1` (spec 6.8). `Halyard.Server.check/2` checks bulk submits. | `bulk.go` |
 | `Halyard.Upload` | `cap/0`, `header/0`, `relation_path/2` (spec 6.5.2, 11.1). | `upload.go` |
 | `Halyard.UploadTokens` | A GenServer for upload ids: `store/3`, `put/3`, `room/2`, `take/3`, `claim/4`, `sweep/1`; options `:per_owner`, `:total`, `:on_expire`, `:sweep_every` (spec 11.1). | `server.UploadTokens` |
-| `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_frame/3`, `trim_actions/2`. | `server/server.go` `Check`, `server/validate.go` |
+| `Halyard.Server` | `check/2` (submit re-check), `check_page/3`, `check_shell/3`, `check_frame/3`, `trim_actions/2`. | `server/server.go` `Check`, `server/validate.go` |
 | `Halyard.Hub` | A `Registry` with `subscribe/2`, `unsubscribe/1`, `notify/2`; the same functions take `{adapter, arg}`. `Halyard.Hub.Adapter` is the behaviour. | `server.Hub` |
 | `Halyard.Hub.PubSub` | A hub on `Phoenix.PubSub`, for clusters. See `DESIGN-hub.md`. | none |
 | `Halyard.Provider` | The behaviour an application implements. Optional callbacks `topics/2`, `upload/5` and `authorize_upload/1`. | `server.Provider`, `server.Topics`, `server.Uploader`, `server.UploadAuthorizer` |
@@ -256,8 +257,8 @@ These are deliberate. None changes a vector result.
   follows. Elixir refuses trailing data.
 - When a JSON object repeats a key, Go keeps the last value and Elixir's
   `JSON` keeps the first.
-- Go writes `null` for a page whose `blocks` is nil, and for a shell whose
-  `nav` is nil. Elixir writes `[]`, which the schema requires.
+- Go writes `null` for a page whose `blocks` is nil. Elixir writes `[]`,
+  which the schema requires.
 - A selector member that is not a string is kept as given, so the page
   encodes back unchanged. Go replaces it with a sentinel. Both never match.
 - A raise in a provider callback gives the generic 500 body. In Go a panic

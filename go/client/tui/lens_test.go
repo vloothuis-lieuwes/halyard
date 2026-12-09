@@ -36,9 +36,15 @@ type server struct {
 	files   map[string]string
 	outcome func(*halyard.Submit) *halyard.Outcome
 	caps    string
+	// before, when set, runs before a page request is answered, outside
+	// the lock, with the requested path. It may block.
+	before func(path string)
 }
 
 func (s *server) handler(w http.ResponseWriter, r *http.Request) {
+	if s.before != nil && r.URL.Path == "/page" {
+		s.before(r.URL.Query().Get("path"))
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch r.URL.Path {
@@ -882,17 +888,18 @@ func TestOpenURLAsksAndRefuses(t *testing.T) {
 	}
 }
 
-func TestNavKeys(t *testing.T) {
+func TestMenuKeys(t *testing.T) {
 	s := &server{pages: map[string]*halyard.Page{
 		"/p": testPage("/p", "Home", entry("a", "Alpha")),
 		"/s": testPage("/s", "Search", entry("b", "Beta")),
 	}}
-	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
-		{Label: "Home", Path: "/p"}, {Label: "Search", Path: "/s", Key: "s"}}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "Search", path: "/s", key: "s"})
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
+	h.until("Search")
 	h.key("?")
-	h.key("G") // the nav keys are at the end of the help
+	h.key("G") // the menu keys are at the end of the help
 	h.until("g s")
 	h.key("esc")
 	h.key("g")
@@ -968,16 +975,16 @@ func TestNavEntryOpensInRegion(t *testing.T) {
 		"/p": p, "/mine": testPage("/mine", "Mine page", entry("m", "My task")),
 		"/q": testPage("/q", "Q page", entry("q", "Quiet")),
 	}}
-	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p", Nav: []halyard.NavItem{
-		{Label: "Home", Path: "/p"}, {Label: "Mine", Path: "/mine", Region: "peek", Key: "m"},
-	}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "Mine", path: "/mine", region: "peek", key: "m"})
 	h := newMulti(t, s, regionRenderers())
 	h.until("Alpha")
+	h.until("Mine")
 	// Its key opens it in the region of the screen; the stack stays.
 	h.key("g")
 	h.key("m")
 	h.until("My task")
-	rg := h.m.regions[0]
+	rg := h.m.regionByID("peek")
 	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/p" || strings.Join(rg.paths, ",") != "/mine" {
 		t.Fatalf("stack %d, region %v", len(h.m.stack), rg.paths)
 	}
@@ -1004,19 +1011,20 @@ func TestOverlayTransientRegion(t *testing.T) {
 		"/p": p, "/tasks": tasks, "/deep": testPage("/deep", "Deep", entry("d", "D")),
 	}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}},
-		Nav:     []halyard.NavItem{{Label: "Home", Path: "/p"}, {Label: "Tasks", Path: "/tasks", Region: "peek", Key: "t"}}}
+		Regions: []halyard.Region{{ID: "peek", Type: "t.fly@1"}}}
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "Tasks", path: "/tasks", region: "peek", key: "t"})
 	h := newMulti(t, s, r)
 	h.until("Alpha")
+	h.until("Tasks")
 	if len(h.m.shownRegions(Overlay)) != 0 {
 		t.Fatal("an empty overlay shows")
 	}
 	h.key("g")
 	h.key("t")
 	h.until("Task one")
-	rg := h.m.regions[0]
-	if !h.m.hasNav() || len(h.m.shownRegions(Overlay)) != 1 {
-		t.Fatal("the overlay hides the nav, or does not show")
+	rg := h.m.regionByID("peek")
+	if !h.m.hasMenu() || len(h.m.shownRegions(Overlay)) != 1 {
+		t.Fatal("the overlay hides the menu, or does not show")
 	}
 	// Paging the region page updates it in place; the screen stays.
 	h.key("tab")

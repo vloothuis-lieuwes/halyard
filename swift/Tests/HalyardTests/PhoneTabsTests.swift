@@ -8,11 +8,7 @@ private func tab(_ path: String) -> PhoneTab {
     PhoneTab(id: path, label: path, symbol: "circle", path: path)
 }
 
-private func item(_ label: String, _ path: String, main: Bool = false) -> NavItem {
-    NavItem(label: label, path: path, weight: main ? "main" : nil)
-}
-
-private let shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
+private let shell = Shell(halyard: "2.1", title: "T", home: "/home", menu: nil)
 
 @Test func atMostThreeDistinctValidMainEntriesAreHonoured() {
     let t = PhoneTabs(main: [tab("/a"), tab("nope"), tab("/a"), tab("//x"), tab("/b"), tab("/c"), tab("/d")]).honoured
@@ -31,22 +27,26 @@ private let shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
     #expect(t.switcher?.options.contains { $0.path == "x" } == false)
 }
 
-@Test func shellMainsAreTheFirstThreeValidMainEntries() {
-    var s = shell
-    s.nav = [item("A", "/a", main: true), item("B", "/b"), item("C", "c", main: true),
-             item("D", "/d", main: true), item("E", "/e", main: true), item("F", "/f", main: true)]
-    #expect(shellMains(s).map(\.path) == ["/a", "/d", "/e"])
-    #expect(shellMains(s).map(\.label) == ["A", "D", "E"])
-    s.nav = [item("A", "/a")]
-    #expect(shellMains(s).isEmpty)
-    s.nav = [NavItem(label: "R", path: "/r", weight: "main", region: "peek"), item("A", "/a", main: true)]
-    #expect(shellMains(s).map(\.path) == ["/a"])
-    #expect(shellMains(nil).isEmpty)
-}
-
-@Test func aNavEntryDecodesItsWeight() throws {
-    let n = try JSONDecoder().decode(NavItem.self, from: Data(#"{"label":"T","path":"/t","weight":"main"}"#.utf8))
-    #expect(n.weight == "main")
+@MainActor @Test func followingAnotherMenuStartsTheMenuAndMainTabsAfresh() {
+    let stacks = PhoneStacks { Navigator(rooted: $0) }
+    stacks.follow("/_menu")
+    let menu = stacks.navigator("menu:/_menu", shell: shell, home: "/_menu")
+    let a = stacks.navigator(PhoneStacks.mainKey("/a"), shell: shell, home: "/a")
+    let search = stacks.navigator(PhoneStacks.search, shell: shell, home: nil, rooted: true)
+    stacks.menuShown(Page(path: "/other", title: "", position: "p"), path: "/other")
+    #expect(stacks.menuPage == nil)
+    stacks.menuShown(Page(path: "/_menu", title: "", position: "p"), path: "/_menu")
+    #expect(stacks.menuPage != nil)
+    a.setDirty(true, at: 0)
+    #expect(stacks.menuTabsHoldEdits)
+    _ = menu
+    stacks.follow("/s/x/_menu")
+    #expect(stacks.menu == "/s/x/_menu")
+    #expect(stacks.menuPage == nil)
+    #expect(stacks.existing("menu:/_menu") == nil)
+    #expect(stacks.existing(PhoneStacks.mainKey("/a")) == nil)
+    #expect(stacks.existing(PhoneStacks.search) === search)
+    #expect(!stacks.menuTabsHoldEdits)
 }
 
 @MainActor @Test func aTabStartsAtItsOwnHome() {

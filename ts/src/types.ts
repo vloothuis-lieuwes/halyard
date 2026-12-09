@@ -25,6 +25,8 @@ export interface Page {
   facts?: Fact[];
   /** The regions of this screen (spec 10.2). Absent: the shell's. Empty: none. */
   regions?: Region[];
+  /** The path of this screen's menu page (spec 10.6). Absent: the shell's. Ignored on a region or menu page. */
+  menu?: string;
 }
 
 /** The state a value is in, for emphasis (spec 17). An unknown tone reads as `neutral`. */
@@ -292,7 +294,8 @@ export interface Shell {
   halyard: string;
   title: string;
   home?: string;
-  nav: NavItem[];
+  /** The path of the menu page (spec 10.6). */
+  menu?: string;
   /** The regions of screens whose page declares none (spec 10.2). */
   regions?: Region[];
   /** The language of the user's interface, as a BCP 47 tag such as `nl` (spec 10). */
@@ -301,19 +304,6 @@ export interface Shell {
   timeZone?: string;
   /** The path of a page that finds items by text (spec 10.5). */
   search?: string;
-}
-
-/** One navigation entry. */
-export interface NavItem {
-  label: string;
-  path: string;
-  group?: string;
-  /** The client may fetch `path` early (spec 10.3). Absent: no prefetch. */
-  prefetch?: PrefetchLevel;
-  /** Names the entry for the keyboard (spec 10.4). */
-  key?: string;
-  /** Opens path in this region of the current screen, when it has one (spec 10.2.3). */
-  region?: string;
 }
 
 /** Returns a deep copy of a JSON value. */

@@ -167,11 +167,11 @@ defmodule Halyard.Resolver do
 
   @doc """
   Returns the paths a client may fetch early (spec 10.3), from the offered
-  actions of the page and the nav entries of `shell`: a map from path to its
-  highest level, `"intent"` or `"visible"`.
+  actions of the page: a map from path to its highest level, `"intent"` or
+  `"visible"`.
   """
-  @spec prefetch_paths(t(), Halyard.Shell.t() | nil) :: %{String.t() => String.t()}
-  def prefetch_paths(%__MODULE__{} = r, shell \\ nil) do
+  @spec prefetch_paths(t()) :: %{String.t() => String.t()}
+  def prefetch_paths(%__MODULE__{} = r) do
     marked =
       r.page.actions
       |> Stream.filter(&prefetch_marked?/1)
@@ -191,13 +191,7 @@ defmodule Halyard.Resolver do
         {path, level}
       end
 
-    from_nav =
-      case shell do
-        nil -> []
-        s -> for n <- s.nav, n.prefetch in ["intent", "visible"], do: {n.path, n.prefetch}
-      end
-
-    Enum.reduce(from_actions ++ from_nav, %{}, fn {path, level}, acc ->
+    Enum.reduce(from_actions, %{}, fn {path, level}, acc ->
       if byte_size(path) <= Halyard.Query.max_path() and Halyard.Nav.valid_path?(path),
         do: Map.update(acc, path, level, &if(level == "visible", do: level, else: &1)),
         else: acc

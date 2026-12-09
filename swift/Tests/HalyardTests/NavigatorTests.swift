@@ -9,7 +9,7 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
 @MainActor private func started(regions: [Region]? = shellRegions) -> Navigator {
     let n = Navigator()
     n.rule = { $0 == "halyard-ui.inspector@1" ? regionPush : nil }
-    var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
+    var shell = Shell(halyard: "2.1", title: "T", home: "/home", menu: nil)
     shell.regions = regions
     n.start(shell)
     return n
@@ -180,7 +180,7 @@ private let shellRegions = [Region(id: "nav", type: "halyard-ui.sidebar@1", path
     return (n, { t = t.advanced(by: .seconds(1)) })
 }
 
-private let tasks = RegionOpener.nav(path: "/tasks")
+private let tasks = RegionOpener.menu(path: "/tasks")
 private func row(_ block: ID, on path: String = "/tasks", region: String? = "peek") -> RegionOpener {
     .action(id: "show", block: block, page: OpenerPage(region: region, path: path))
 }
@@ -224,7 +224,7 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
     later()
     _ = n.openRegion("peek", "/e/2", from: "peek", depth: 0, opener: row("b2"))
     #expect(n.regionStacks["peek"] == ["/tasks?page=2", "/e/2"])
-    // The nav entry closes its page and the pages above it.
+    // The menu entry closes its page and the pages above it.
     later()
     #expect(n.openEntry("/tasks", region: "peek"))
     #expect(n.regionStacks["peek"] == [])
@@ -309,7 +309,7 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
 @MainActor @Test func undrawnRegionsAreDropped() {
     let n = Navigator()
     n.accepts = { $0.type == "halyard-ui.sidebar@1" }
-    var shell = Shell(halyard: "2.1", title: "T", home: "/home", nav: nil)
+    var shell = Shell(halyard: "2.1", title: "T", home: "/home", menu: nil)
     shell.regions = shellRegions
     n.start(shell)
     #expect(n.regions.map(\.id) == ["nav"])
@@ -433,25 +433,25 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
     #expect(groups[1].actions.map(\.id) == ["b", "d"])
 }
 
-@MainActor @Test func navEntryOpensInItsRegion() {
+@MainActor @Test func menuEntryOpensInItsRegion() {
     let n = started()
-    let mine = NavItem(label: "Mine", path: "/mine", region: "detail")
-    n.openNav(mine)
+    let mine = menuEntry("/mine", region: "detail")
+    n.openMenuEntry(mine)
     #expect(n.regionStacks["detail"] == ["/mine"])
     #expect(n.stack.map(\.path) == ["/home"])
     // Choosing it again draws the region page anew and adds nothing.
-    n.openNav(mine)
+    n.openMenuEntry(mine)
     #expect(n.regionStacks["detail"] == ["/mine"])
     #expect(n.regionReloads["detail"] == 1)
     // A region the screen lacks opens a screen.
-    n.openNav(NavItem(label: "Other", path: "/other", region: "peek"))
+    n.openMenuEntry(menuEntry("/other", region: "peek"))
     #expect(n.stack.map(\.path) == ["/other"])
 }
 
-@MainActor @Test func navEntryOpensAScreenOverATask() {
+@MainActor @Test func menuEntryOpensAScreenOverATask() {
     let n = started()
     n.apply(Nav(to: "/t", intent: "task"), from: 0, path: "/home", gone: false)
-    n.openNav(NavItem(label: "Mine", path: "/mine", region: "detail"))
+    n.openMenuEntry(menuEntry("/mine", region: "detail"))
     #expect(n.stack.map(\.path) == ["/mine"])
 }
 
@@ -574,4 +574,100 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
     #expect(LoadingSign.wait(since: start, now: start) == .milliseconds(200))
     #expect(LoadingSign.wait(since: start, now: start.advanced(by: .milliseconds(150))) == .milliseconds(50))
     #expect(LoadingSign.wait(since: start, now: start.advanced(by: .milliseconds(500))) == .zero)
+}
+
+private func menuEntry(_ path: String, intent: String? = nil, region: String? = nil) -> MenuEntry {
+    var a = Action(id: "go", kind: "open", label: "Go", scope: Scope(level: "block"), to: path)
+    a.intent = intent
+    a.region = region
+    return MenuEntry(id: "e", label: "Go", path: path, action: a)
+}
+
+@MainActor @Test func theMenuFollowsTheTopScreen() {
+    let n = Navigator()
+    var shell = Shell(halyard: "2.1", title: "T", home: "/home", menu: "/_menu")
+    n.start(shell)
+    #expect(n.menuPath == "/_menu")
+    var p = Page(path: "/home", title: "", position: "p")
+    p.menu = "/s/x/_menu"
+    n.shown(p, at: 0)
+    #expect(n.menuPath == "/s/x/_menu")
+    // A bad page menu counts as absent.
+    n.open("/a")
+    var q = Page(path: "/a", title: "", position: "p")
+    q.menu = "//evil"
+    n.shown(q, at: 1)
+    #expect(n.menu == "/_menu")
+    // Back to a screen whose page named its own menu.
+    n.truncate(to: 1)
+    #expect(n.menu == "/s/x/_menu")
+    // An update in place lasts until the menu changes.
+    #expect(n.menuInPlace("/s/x/_menu?open=1", from: "/s/x/_menu"))
+    #expect(!n.menuInPlace("/other", from: "/s/x/_menu?open=1"))
+    #expect(n.menuPath == "/s/x/_menu?open=1")
+    n.shown(Page(path: "/home", title: "", position: "p2"), at: 0)
+    #expect(n.menuPath == "/_menu")
+    shell.menu = nil
+    let m = Navigator()
+    m.start(shell)
+    #expect(m.menuPath == nil)
+}
+
+@MainActor @Test func aFailedMenuShowsItsProblemUntilRetried() {
+    let n = Navigator()
+    n.start(Shell(halyard: "2.1", title: "T", home: "/home", menu: "/_menu"))
+    n.menuGone(Problem(code: "not_found"), path: "/old")
+    #expect(n.menuProblem == nil)
+    n.menuGone(Problem(code: "not_found"), path: "/_menu")
+    #expect(n.menuProblem?.code == "not_found")
+    n.retryMenu()
+    #expect(n.menuProblem == nil)
+    #expect(n.menuReloads == 1)
+}
+
+@MainActor @Test func choosingAMenuEntry() {
+    let n = started(regions: [Region(id: "detail", type: "halyard-ui.inspector@1")])
+    n.open("/a")
+    // A task opens over the current screen.
+    n.openMenuEntry(menuEntry("/new", intent: "task"))
+    #expect(n.stack.map(\.path) == ["/home", "/a", "/new"])
+    // With a task on top, a region entry opens as a screen.
+    n.openMenuEntry(menuEntry("/e/1", region: "detail"))
+    #expect(n.stack == [Screen(path: "/e/1")])
+    #expect(n.regionStacks["detail"] == [])
+    // Without one, it opens in its region.
+    n.openMenuEntry(menuEntry("/e/2", region: "detail"))
+    #expect(n.regionStacks["detail"] == ["/e/2"])
+    #expect(n.stack == [Screen(path: "/e/1")])
+    // The one screen of the stack is fetched again.
+    n.openMenuEntry(menuEntry("/e/1"))
+    #expect(n.stack == [Screen(path: "/e/1")])
+    #expect(n.renewals[0] == 1)
+    // Navigation from the menu page resets the stack, unless it is a task.
+    n.start(Shell(halyard: "2.1", title: "T", home: "/home", menu: "/_menu"))
+    n.applyMenu(Nav(to: "/b", intent: "drill"), path: "/_menu")
+    #expect(n.stack == [Screen(path: "/b")])
+    n.applyMenu(Nav(to: "/t", intent: "task"), path: "/_menu")
+    #expect(n.stack.map(\.path) == ["/b", "/t"])
+    n.applyMenu(Nav(to: "/c"), path: "/stale")
+    #expect(n.stack.map(\.path) == ["/b", "/t"])
+}
+
+@MainActor @Test func aTaskOnTopKeepsTheMenuOfTheAnchor() {
+    let n = Navigator()
+    n.start(Shell(halyard: "2.1", title: "T", home: "/home", menu: "/_menu"))
+    n.apply(Nav(to: "/t", intent: "task"), from: 0, path: "/home", gone: false)
+    var t = Page(path: "/t", title: "", position: "p")
+    t.menu = "/s/x/_menu"
+    n.shown(t, at: 1)
+    #expect(n.menu == "/_menu")
+    #expect(n.anchorPath == "/home")
+    // A page still loading keeps the menu shown.
+    n.truncate(to: 1)
+    n.open("/a")
+    #expect(n.menu == "/_menu")
+    var a = Page(path: "/a", title: "", position: "p")
+    a.menu = "/s/x/_menu"
+    n.shown(a, at: 1)
+    #expect(n.menu == "/s/x/_menu")
 }

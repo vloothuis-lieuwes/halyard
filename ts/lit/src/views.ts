@@ -330,6 +330,7 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
     problem ? "hy-problem" : "",
     selected ? "hy-selected" : "",
     busy ? "hy-busy" : "",
+    ctx.currentEntry === b.id ? "hy-current" : "",
     cell?.class ?? "",
   ];
   const click = (e: MouseEvent): void => {
@@ -343,6 +344,7 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
   const url = primary ? ctx.actionHref(primary, b.id) : null;
   const name = b.label || b.id;
   return html`<li class=${classes.filter(Boolean).join(" ")} ${cell ? cssVars(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
+    aria-current=${ctx.currentEntry === b.id ? "page" : nothing}
     aria-busy=${busy ? "true" : nothing}
     draggable=${drag ? "true" : "false"}
     @focus=${() => {

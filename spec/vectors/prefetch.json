@@ -1493,121 +1493,6 @@
       }
     },
     {
-      "name": "shell entries count by their own member",
-      "op": "prefetch_paths",
-      "page": {
-        "halyard": "2.0",
-        "path": "/board",
-        "title": "Board",
-        "position": "p1",
-        "blocks": [
-          {
-            "id": "A",
-            "type": "halyard.entry@1",
-            "label": "Alpha",
-            "props": {
-              "fields": [
-                {
-                  "field": "priority",
-                  "label": "Priority",
-                  "value": "high"
-                }
-              ]
-            },
-            "class": "c1",
-            "v": {
-              "status": "s1",
-              "priority": "p1"
-            }
-          },
-          {
-            "id": "B",
-            "type": "halyard.entry@1",
-            "label": "Beta",
-            "class": "c2"
-          },
-          {
-            "id": "C",
-            "type": "halyard.entry@1",
-            "label": "Gamma",
-            "props": {
-              "text": "Some text"
-            },
-            "class": "c1"
-          }
-        ],
-        "markup": [
-          {
-            "id": "lane:todo",
-            "kind": "halyard.section@1",
-            "label": "Todo",
-            "start": "A",
-            "end": "B"
-          },
-          {
-            "id": "lane:doing",
-            "kind": "halyard.section@1",
-            "label": "Doing",
-            "start": "C",
-            "end": "C"
-          },
-          {
-            "id": "lane:done",
-            "kind": "halyard.section@1",
-            "label": "Done"
-          }
-        ],
-        "actions": [
-          {
-            "id": "open",
-            "kind": "open",
-            "label": "open",
-            "scope": {
-              "level": "block"
-            },
-            "to": "/item/{id}",
-            "prefetch": "intent"
-          }
-        ]
-      },
-      "expect": {
-        "/board": "intent",
-        "/item/A": "visible",
-        "/item/B": "intent",
-        "/item/C": "intent"
-      },
-      "shell": {
-        "halyard": "2.1",
-        "title": "T",
-        "nav": [
-          {
-            "label": "Board",
-            "path": "/board",
-            "prefetch": "intent"
-          },
-          {
-            "label": "About",
-            "path": "/about"
-          },
-          {
-            "label": "Flag",
-            "path": "/flag",
-            "prefetch": true
-          },
-          {
-            "label": "Bad",
-            "path": "//x",
-            "prefetch": "visible"
-          },
-          {
-            "label": "Same",
-            "path": "/item/A",
-            "prefetch": "visible"
-          }
-        ]
-      }
-    },
-    {
       "name": "a template or path over 2048 bytes never counts",
       "op": "prefetch_paths",
       "page": {
@@ -1708,17 +1593,6 @@
       },
       "expect": {
         "/ok": "intent"
-      },
-      "shell": {
-        "halyard": "2.1",
-        "title": "T",
-        "nav": [
-          {
-            "label": "Long",
-            "path": "/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
-            "prefetch": "intent"
-          }
-        ]
       }
     },
     {
@@ -2247,19 +2121,7 @@
         "/a/12": "intent",
         "/a/13": "intent",
         "/a/14": "intent",
-        "/a/15": "intent",
-        "/nav": "intent"
-      },
-      "shell": {
-        "halyard": "2.1",
-        "title": "T",
-        "nav": [
-          {
-            "label": "Nav",
-            "path": "/nav",
-            "prefetch": "intent"
-          }
-        ]
+        "/a/15": "intent"
       }
     }
   ]

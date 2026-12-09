@@ -25,6 +25,9 @@ public struct Page: Codable, Equatable, Sendable {
     public var facts: [JSONValue]?
     /// The regions of this screen (spec 10.2). Nil: the shell's. Empty: none.
     public var regions: [Region]?
+    /// The path of this screen's menu page, in place of the shell's (spec
+    /// 10.6). `menuOf` gives the menu a client uses.
+    public var menu: String?
 
     public init(
         halyard: String = halyardVersion, path: String, title: String, position: String, blocks: [Block] = []
@@ -53,6 +56,7 @@ public struct Page: Codable, Equatable, Sendable {
         warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
         facts = (try? c.decodeIfPresent(JSONValue.self, forKey: .facts))?.arrayValue
         regions = try c.decodeIfPresent([Region].self, forKey: .regions)
+        menu = (try? c.decodeIfPresent(String.self, forKey: .menu)) ?? nil
     }
 }
 
@@ -343,7 +347,8 @@ public struct Shell: Codable, Equatable, Sendable {
     public var halyard: String
     public var title: String
     public var home: String?
-    public var nav: [NavItem]?
+    /// The path of the menu page (spec 10.6). `menuOf` gives the menu a client uses.
+    public var menu: String?
     /// The regions of screens whose page declares none (spec 10.2).
     public var regions: [Region]?
     /// The user's language, a BCP 47 tag (spec 10).
@@ -377,31 +382,6 @@ public struct Region: Codable, Equatable, Sendable {
         type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? ""
         path = try? c.decodeIfPresent(String.self, forKey: .path)
         props = try? c.decodeIfPresent(Props.self, forKey: .props)
-    }
-}
-
-/// One navigation entry.
-public struct NavItem: Codable, Equatable, Sendable {
-    public var label: String
-    public var path: String
-    public var group: String?
-    /// The client may fetch `path` early (spec 10.3). Absent: no prefetch.
-    public var prefetch: PrefetchLevel?
-    /// Names the entry for the keyboard (spec 10.4).
-    public var key: String?
-    /// `main`: a destination a phone keeps in reach as a tab (spec 10).
-    public var weight: String?
-    /// Opens `path` in this region of the current screen, when it has one (spec 10.2.3).
-    public var region: String?
-
-    public init(label: String, path: String, group: String? = nil, prefetch: PrefetchLevel? = nil, key: String? = nil, weight: String? = nil, region: String? = nil) {
-        self.label = label
-        self.path = path
-        self.group = group
-        self.prefetch = prefetch
-        self.key = key
-        self.weight = weight
-        self.region = region
     }
 }
 

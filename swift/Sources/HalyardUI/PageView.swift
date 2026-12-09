@@ -12,6 +12,8 @@ public struct PageView: View {
     /// Kept on view while the next screen's page loads: it takes no input.
     private let held: Bool
     private let onGone: (Problem) -> Void
+    /// False when another view of the same session follows its stream.
+    private let watches: Bool
     @Environment(\.halyardActive) private var active
     @Environment(\.openURL) private var systemOpen
 
@@ -28,10 +30,11 @@ public struct PageView: View {
     @MainActor
     init(path: String, client: any SessionClient, renderers: Renderers, epoch: Int, region: String? = nil,
         queue: SubmitQueue? = nil, prefetcher: Prefetcher? = nil, early: EarlyPage? = nil, held: Bool = false,
+        session shared: PageSession? = nil, watches: Bool = true,
         hooks: ScreenHooks, onGone: @escaping (Problem) -> Void)
     {
         // All pages of one client share its submit queue (spec 7.3).
-        let session = early?.session
+        let session = shared ?? early?.session
             ?? PageSession(client: client, path: path, options: renderers.optimisticOptions, queue: queue)
         _context = State(initialValue: PageContext(session: session, renderers: renderers, client: client,
             region: region, hooks: hooks))
@@ -40,6 +43,7 @@ public struct PageView: View {
         self.early = early
         self.held = held
         self.onGone = onGone
+        self.watches = watches
     }
 
     private func reloadIfStatic() {
@@ -103,7 +107,7 @@ public struct PageView: View {
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
         .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
-            guard active else { return }
+            guard active, watches else { return }
             // A page loaded before this screen showed is not fetched again.
             await early?.settled()
             if Task.isCancelled { return }

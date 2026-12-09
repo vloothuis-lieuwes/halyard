@@ -1,8 +1,13 @@
 import { localeOf, msg, setLocale, startLocale, type Locale } from "./i18n.js";
 import { leave } from "./leaving.js";
 import {
+  currentEntry,
   HalyardClient,
-  navKeys,
+  menuEntries,
+  menuKeys,
+  menuOf,
+  menuPathProblems,
+  menuProblems,
   MANY_CAP,
   PageSession,
   ProblemError,
@@ -19,8 +24,8 @@ import {
   UPLOAD_CAP,
   validPath,
   type Action,
+  type MenuEntry,
   type Nav,
-  type NavItem,
   type Page,
   type Choice,
   type Problem,
@@ -34,7 +39,7 @@ import { html, LitElement, nothing, type PropertyValues, type TemplateResult } f
 import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { openModal } from "./modal.js";
-import { closestDeep, health, inspection, NAV_SELECTOR, type DrawnView, type Inspection, type ViewHealth } from "./inspect.js";
+import { closestDeep, health, inspection, type DrawnView, type Inspection, type ViewHealth } from "./inspect.js";
 import { PageContext, type ScreenHost } from "./context.js";
 import { boundedFetch, checkBase } from "./fetch.js";
 import { fileTransport, type FileTransport } from "./files.js";
@@ -82,6 +87,19 @@ const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.
  */
 const regionKey = (id: string, older = false): string => (older ? `hy-region-${id}~older` : `hy-region-${id}`);
 
+/** The context key of the menu page (spec 10.6). It is never a stack entry or a region key. */
+const MENU_KEY = "hy-menu";
+
+/** The menu page of the current screen (spec 10.6): a live page with its own stream, drawn before the regions. */
+interface MenuView {
+  /** The menu path of the screen. An update in place changes the page shown, not this. */
+  base: string;
+  ctx: PageContext;
+  watch: AbortController | null;
+  /** Whether its stream was opened before: opening it again fetches the page first. */
+  opened?: boolean;
+}
+
 /** The view of a page a region shows: its context and the watch of its stream. */
 interface RegionView {
   id: string;
@@ -96,16 +114,16 @@ interface RegionView {
 
 /**
  * What pushed a page of an overlay region (spec 10.2.3, toggle): an `open`
- * action on a page, or a shell `nav` entry, and where focus was then.
+ * action on a page, the menu page included, and where focus was then.
  */
 interface Opener {
   /**
    * Where the page the action is on is: the key of its screen, or a region
-   * id and the page's index in that region's stack as `id#index`. "" for a
-   * shell `nav` entry. An update in place keeps it.
+   * id and the page's index in that region's stack as `id#index`, or
+   * {@link MENU_KEY} for the menu page. An update in place keeps it.
    */
   place: string;
-  /** The action's id, or the `nav` entry's path. */
+  /** The action's id. */
   id: string;
   /** The block the action acts on, or "". */
   subject: string;
@@ -225,6 +243,12 @@ export class HalyardAppElement extends LitElement {
   private generation = 0;
   private transport: FileTransport | null = null;
   private tracker: RegionTracker | null = null;
+  /** The menu page of the current screen, or null when it has none (spec 10.6). */
+  private menu: MenuView | null = null;
+  /** The path and position of the menu page last checked for problems. */
+  private menuChecked: string | null = null;
+  /** The last menu page shown, kept on view while the menu of a new screen loads. */
+  private heldMenu: MenuView | null = null;
   /** The views of the pages regions show, by {@link regionKey}. */
   private readonly regionViews = new Map<string, RegionView>();
   /**
@@ -255,7 +279,7 @@ export class HalyardAppElement extends LitElement {
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private palette: Palette | null = null;
   private shortcuts = false;
-  /** When the user pressed g, to open a shell entry by its key next (spec 10.4). */
+  /** When the user pressed g, to open a menu entry by its key next (spec 10.4). */
   private gAt = 0;
   /** The key of the screen presented over the whole app. */
   private presenting: string | null = null;
@@ -446,6 +470,8 @@ export class HalyardAppElement extends LitElement {
       this.hold(v);
     }
     this.regionViews.clear();
+    this.closeMenu();
+    this.heldMenu = null;
     this.followed = false;
     this.anchor = null;
     this.reported.clear();
@@ -512,7 +538,10 @@ export class HalyardAppElement extends LitElement {
     const nav = new Navigator(this.routing);
     this.nav = nav;
     this.unsubscribe = nav.subscribe(() => this.sync());
-    nav.start(shell.home ?? shell.nav[0]?.path ?? "/");
+    // The shell's menu loads together with the first screen; that screen's page may name another (spec 10.6).
+    this.reportMenu("shell", menuPathProblems(shell));
+    this.syncMenu(menuOf(shell, null));
+    nav.start(shell.home ?? "/");
   }
 
   /** Writes in l, and marks the element with its language or else the host's. */
@@ -739,6 +768,7 @@ export class HalyardAppElement extends LitElement {
     this.dirtyForms.clear();
     for (const s of this.screens.values()) s.ctx.clearTyped();
     for (const v of this.regionViews.values()) v.ctx.clearTyped();
+    this.menu?.ctx.clearTyped();
     return true;
   }
 
@@ -760,7 +790,7 @@ export class HalyardAppElement extends LitElement {
     return true;
   }
 
-  /** The opener of a page the user opens now with action id (or a `nav` entry's path) on the page at place, about block subject. */
+  /** The opener of a page the user opens now with action id on the page at place, about block subject. */
   private opener(place: string, id: string, subject: string): Opener {
     const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body && this.contains(document.activeElement) ? document.activeElement : null;
     return { place, id, subject, el: this.activation?.el ?? active };
@@ -868,27 +898,147 @@ export class HalyardAppElement extends LitElement {
   }
 
   /**
-   * Opens shell entry item: in its region when the current screen has it
-   * and no task is on top, else as a new stack (spec 10.2.3, nav entries).
+   * Opens to, the filled `to` of action a on the menu page, in a region of
+   * the current screen (spec 10.6, choosing an entry). Returns false when
+   * the screen has no such region or a task is on top: the path then opens
+   * as a screen. Choosing the page a region already shows fetches it again;
+   * in an overlay region the toggle rule closes it instead.
    */
-  private openEntry(item: NavItem): void {
+  private menuRegion(a: Action, to: string, subject: string | null): boolean {
     const t = this.tracker;
-    const st = item.region ? t?.get(item.region) : undefined;
-    if (t && st && this.nav?.current?.intent !== "task" && validPath(item.path)) {
-      const overlay = this.renderers.regionOptions(st.region.type)?.placement === "overlay";
-      // Choosing the page the region already shows fetches it again; in an overlay it closes it (toggle).
-      if (!overlay && st.stack.length === 1 && st.shown === item.path) {
-        const v = this.regionViews.get(regionKey(item.region!));
-        if (v && !v.ctx.session.gone) void v.ctx.session.load().catch(() => {});
-        return;
-      }
-      const a: Action = { id: "", kind: "open", label: item.label, scope: { level: "page" }, to: item.path, region: item.region };
-      if (this.openRegion(a, item.path, null, undefined, this.opener("", item.path, ""))) return;
+    const st = a.region ? t?.get(a.region) : undefined;
+    if (!t || !st || this.nav?.current?.intent === "task" || !validPath(to)) return false;
+    const overlay = this.renderers.regionOptions(st.region.type)?.placement === "overlay";
+    if (!overlay && st.stack.length === 1 && st.shown === to) {
+      const v = this.regionViews.get(regionKey(a.region!));
+      if (v && !v.ctx.session.gone) void v.ctx.session.load().catch(() => {});
+      return true;
     }
-    this.resetTo(item.path);
+    return this.openRegion(a, to, null, undefined, subject === null ? undefined : this.opener(MENU_KEY, a.id, subject));
   }
 
-  /** Starts a new stack at path, as a shell entry does (spec 10.1). */
+  /** Applies navigation n from the menu page (spec 10.6): a task opens over the current screen, any other `to` resets the stack. */
+  private menuNav(n: Nav): void {
+    const nav = this.nav;
+    // A dismiss from the menu page closes nothing.
+    if (!nav || !n.to || !validPath(n.to)) return;
+    if (n.intent === "task") nav.apply({ to: n.to, intent: "task" });
+    else this.resetTo(n.to);
+  }
+
+  /** Opens menu entry e, as from the menu, a key or any other control that offers it (spec 10.6, choosing an entry). */
+  private chooseEntry(e: MenuEntry): void {
+    // An entry that leads to the menu page itself with another query updates the menu in place first.
+    if (this.menuInPlace(e.path)) return;
+    if (e.action.region && this.menuRegion(e.action, e.path, e.id)) return;
+    this.menuNav(e.action.intent === "task" ? { to: e.path, intent: "task" } : { to: e.path });
+  }
+
+  /** The menu page is not a stack entry: it sends no stack, and its navigation resets the screen stack (spec 10.6). */
+  private menuHost(session: PageSession): ScreenHost {
+    const shown = (): boolean => this.menu?.ctx.session === session;
+    return this.withFiles({
+      ...this.services,
+      navigate: (n) => shown() && this.menuNav(n),
+      isCurrent: shown,
+      stackFor: () => [],
+      // An update in place of the menu page comes before choosing an entry.
+      openRegion: (a, to, _from, subject) => shown() && (this.menuInPlace(to) || this.menuRegion(a, to, subject)),
+      inPlace: (to) => shown() && this.menuInPlace(to),
+    });
+  }
+
+  /**
+   * Shows the menu page at path, the menu of the current screen (spec
+   * 10.6). The same path keeps the page and its stream; another path, or
+   * null, closes it. The page shown stays on view until the new one arrives.
+   */
+  private syncMenu(path: string | null): void {
+    if (!this.queue) return;
+    if ((this.menu?.base ?? null) !== path) {
+      const old = this.menu;
+      this.closeMenu();
+      if (old?.ctx.session.page && !old.ctx.session.gone) this.heldMenu = old;
+      if (path) this.menu = this.newMenu(path, path);
+      else this.heldMenu = null;
+      this.requestUpdate();
+    }
+    this.watchMenu();
+  }
+
+  private newMenu(base: string, path: string): MenuView {
+    const session = new PageSession(this.queue!, path, this.sessionOptions());
+    const v: MenuView = { base, ctx: new PageContext(MENU_KEY, session, this.renderers, this.menuHost(session)), watch: null };
+    session.subscribe(() => {
+      if (this.menu === v && this.heldMenu && ready(v.ctx)) this.heldMenu = null;
+      this.requestUpdate();
+    });
+    return v;
+  }
+
+  /** Closes the menu page and its stream. */
+  private closeMenu(): void {
+    const v = this.menu;
+    if (!v) return;
+    v.watch?.abort();
+    v.ctx.session.close();
+    this.forget(v.ctx);
+    this.menu = null;
+  }
+
+  /** Opens the stream of the menu page, unless it is open or the document is hidden. */
+  private watchMenu(): void {
+    const v = this.menu;
+    if (!v || v.watch || document.visibilityState === "hidden") return;
+    const watch = new AbortController();
+    v.watch = watch;
+    void this.watchView(v, watch.signal);
+  }
+
+  /** Updates the menu page in place with to, the same page with another query (spec 10.6). It lasts until the screen's menu changes. */
+  private menuInPlace(to: string): boolean {
+    const v = this.menu;
+    if (!v || !validPath(to) || !samePage(v.ctx.session.path, to)) return false;
+    v.watch?.abort();
+    v.ctx.session.close();
+    const next = this.newMenu(v.base, to);
+    next.ctx.adoptTyped(v.ctx);
+    // The page shown stays on view, without a blank, until the new one arrives (spec 10.1).
+    if (v.ctx.session.page) this.heldMenu = v;
+    this.menu = next;
+    this.watchMenu();
+    this.requestUpdate();
+    return true;
+  }
+
+  /** Loads a failed menu page again, with a new session (spec 10.6). */
+  private retryMenu(): void {
+    const v = this.menu;
+    if (!v) return;
+    v.watch?.abort();
+    v.ctx.session.close();
+    this.menu = this.newMenu(v.base, v.ctx.session.path);
+    this.watchMenu();
+    this.requestUpdate();
+  }
+
+  /** Reports what is wrong with a `menu` path or a menu page to developers, once per source and problem (spec 10.6). */
+  private reportMenu(source: string, problems: readonly string[]): void {
+    for (const p of problems) {
+      const k = `menu ${source} ${p}`;
+      if (this.reported.has(k)) continue;
+      this.reported.add(k);
+      console.warn(`halyard: ${source}: ${p}`);
+    }
+  }
+
+  /** The entries of the menu page shown, in block order (spec 10.6). */
+  private menuEntries(): MenuEntry[] {
+    const r = this.menu?.ctx.session.page ? this.menu.ctx.resolver : null;
+    return r ? menuEntries(r) : [];
+  }
+
+  /** Starts a new stack at path, as a menu entry does (spec 10.6). */
   private resetTo(path: string): void {
     if (!this.nav || !validPath(path) || !this.mayDiscard()) return;
     const cur = this.nav.current;
@@ -916,9 +1066,12 @@ export class HalyardAppElement extends LitElement {
         v.watch?.abort();
         v.watch = null;
       }
+      this.menu?.watch?.abort();
+      if (this.menu) this.menu.watch = null;
     } else {
       this.sync();
       this.syncRegions();
+      this.watchMenu();
     }
   }
 
@@ -1026,7 +1179,7 @@ export class HalyardAppElement extends LitElement {
         if (!v.watch && document.visibilityState !== "hidden") {
           const watch = new AbortController();
           v.watch = watch;
-          void this.watchRegion(v, watch.signal);
+          void this.watchView(v, watch.signal);
           changed = true;
         }
       }
@@ -1045,9 +1198,9 @@ export class HalyardAppElement extends LitElement {
     if (changed) this.requestUpdate();
   }
 
-  /** Fetches each static region page again after a stored outcome: no stream shows the write. It stays on view meanwhile (spec 10.2.5). */
+  /** Fetches each static region page and the menu page again after a stored outcome: no stream shows the write. It stays on view meanwhile (spec 10.2.5). */
   private reloadStaticRegions(): void {
-    for (const v of this.regionViews.values()) {
+    for (const v of [...this.regionViews.values(), ...(this.menu ? [this.menu] : [])]) {
       const session = v.ctx.session;
       if (session.isStatic && !session.gone) void session.load().catch(() => {});
     }
@@ -1058,8 +1211,8 @@ export class HalyardAppElement extends LitElement {
     if (v.ctx.session.page && !v.ctx.session.gone) this.heldRegions.set(regionKey(v.id, v.older), v);
   }
 
-  /** Watches a region page. A stream opened before fetches the page again first (spec 10.2.4). */
-  private async watchRegion(v: RegionView, signal: AbortSignal): Promise<void> {
+  /** Watches a region page or the menu page. A stream opened before fetches the page again first (spec 10.2.4). */
+  private async watchView(v: { ctx: PageContext; opened?: boolean }, signal: AbortSignal): Promise<void> {
     const session = v.ctx.session;
     const again = v.opened === true;
     v.opened = true;
@@ -1219,6 +1372,20 @@ export class HalyardAppElement extends LitElement {
     }
     this.trackProgress(!s.ctx.session.page && !s.ctx.session.gone || s.ctx.sending > 0);
     if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
+    // The menu beside a task is the menu of the screen under it.
+    const under = this.screens.get(this.visible()[0] ?? "");
+    if (under?.ctx.session.page && !under.ctx.session.gone) {
+      this.reportMenu(`page ${under.ctx.session.page.path}`, menuPathProblems(under.ctx.session.page));
+      this.syncMenu(menuOf(this.shell, under.ctx.session.page));
+    }
+    // A menu page is checked once per position it arrives at.
+    const mp = this.menu?.ctx.session.page;
+    const checked = mp ? `${mp.path} ${mp.position}` : null;
+    if (mp && checked !== this.menuChecked && this.menu?.ctx.resolver) {
+      this.menuChecked = checked;
+      this.reportMenu(`menu page ${mp.path}`, menuProblems(this.menu.ctx.resolver));
+    }
+    if (this.menu) this.applyFocus(this.menu.ctx, MENU_KEY);
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;
     }
@@ -1258,25 +1425,15 @@ export class HalyardAppElement extends LitElement {
     this.requestUpdate();
   }
 
-  private groups(): { name: string; items: NavItem[] }[] {
-    const out: { name: string; items: NavItem[] }[] = [];
-    for (const item of this.shell?.nav ?? []) {
-      const name = item.group ?? "";
-      const g = out.find((x) => x.name === name);
-      if (g) g.items.push(item);
-      else out.push({ name, items: [item] });
-    }
-    return out;
-  }
-
-  /** The sidebar: the leading regions, or the shell's navigation when the screen names none (spec 10.2). */
+  /** The sidebar: the menu page, then the leading regions (spec 10.2, 10.6). */
   private sidebar(): TemplateResult {
     const leading = this.placed("leading");
-    return html`<nav class="hy-sidebar" aria-label=${this.shell?.title ?? msg("navigation")} ?inert=${!!this.presenting}>
+    return html`<div class="hy-sidebar" ?inert=${!!this.presenting}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
-      ${leading.length ? leading.map(({ r, ctx }) => this.regionPane(r, ctx)) : this.shellNav()}
+      ${this.menuPane()}
+      ${leading.map(({ r, ctx }) => this.regionPane(r, ctx))}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
-    </nav>
+    </div>
     <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label=${msg("resizeSidebar")} ?inert=${!!this.presenting}
       tabindex="0" aria-valuemin=${SIDEBAR_MIN} aria-valuemax=${SIDEBAR_MAX} aria-valuenow=${this.sidebarWidth ?? nothing}
       @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>`;
@@ -1331,32 +1488,35 @@ export class HalyardAppElement extends LitElement {
     e.stopPropagation();
   };
 
-  /** The shell's navigation, shown when no leading region shows a page. */
-  private shellNav(): TemplateResult {
-    const bottom = this.nav?.stack[0]?.path;
-    return html`${this.groups().map(
-      (g) => html`<div class="hy-nav-group">
-        ${g.name ? html`<div class="hy-nav-heading">${t(g.name)}</div>` : nothing}
-        <ul>
-          ${g.items.map((item) => {
-            const url = this.nav?.href(item.path) ?? null;
-            const open = (e: MouseEvent): void => {
-              if (url && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
-              e.preventDefault();
-              this.openEntry(item);
-            };
-            // An entry that opens in a region is never the current screen (spec 10.2.3).
-            const current = !item.region && item.path === bottom ? "page" : nothing;
-            const index = this.shell?.nav?.indexOf(item) ?? -1;
-            return html`<li>
-              ${url
-                ? html`<a class="hy-nav-item" href=${url} data-hy-nav=${index} aria-current=${current} @click=${open}>${t(item.label)}</a>`
-                : html`<button type="button" class="hy-nav-item" data-hy-nav=${index} aria-current=${current} @click=${open}>${t(item.label)}</button>`}
-            </li>`;
-          })}
-        </ul>
-      </div>`,
-    )}`;
+  /**
+   * The menu page as a navigation landmark (spec 10.6), drawn like a region
+   * page. Its current entry is marked. A failed menu page shows the problem
+   * with a way to try again; the page shown before stays while a new menu
+   * loads.
+   */
+  private menuPane(): TemplateResult | typeof nothing {
+    const v = this.menu;
+    if (!v) return nothing;
+    const s = v.ctx.session;
+    const failed = !!s.gone || (!s.page && !!s.streamError);
+    const held = !failed && !s.page && this.heldMenu ? this.heldMenu : null;
+    const ctx = held ? held.ctx : v.ctx;
+    const page = ctx.session.page;
+    const base = this.screens.get(this.visible()[0] ?? "")?.entry.path ?? "";
+    ctx.currentEntry = page && ctx.resolver ? (currentEntry(menuEntries(ctx.resolver), base)?.id ?? null) : null;
+    this.drawn.set(MENU_KEY, { key: MENU_KEY, ctx, menu: true, stale: !!held });
+    return html`<nav class="hy-region hy-menu-page" data-hy-menu data-hy-screen=${MENU_KEY} aria-label=${page?.title || msg("navigation")} ?inert=${!!held}>
+      ${failed
+        ? html`<div class="hy-unavailable" role="alert">
+            <div class="hy-label">${s.gone ? msg("notAvailable") : msg("cannotLoad")}</div>
+            ${s.gone?.detail ? html`<p>${t(s.gone.detail)}</p>` : nothing}
+            <button type="button" @click=${() => this.retryMenu()}>${msg("tryAgain")}</button>
+          </div>`
+        : keyed(
+            MENU_KEY + ctx.session.path.split("?")[0],
+            html`<div class="hy-region-page" aria-busy=${ready(ctx) ? nothing : "true"}>${ready(ctx) ? pageBody(ctx) : nothing}</div>`,
+          )}
+    </nav>`;
   }
 
   /** The context of the screen that takes keys: the task on top, or the current screen. */
@@ -1507,6 +1667,7 @@ export class HalyardAppElement extends LitElement {
   /** The `data-hy-screen` key of the view that shows the page at place of an {@link Opener} now, or null. */
   private placeKey(place: string): string | null {
     const hash = place.lastIndexOf("#");
+    if (place === MENU_KEY) return this.menu ? MENU_KEY : null;
     if (hash < 0) return place && this.screens.has(place) ? place : null;
     const st = this.tracker?.get(place.slice(0, hash));
     const depth = Number(place.slice(hash + 1));
@@ -1545,18 +1706,19 @@ export class HalyardAppElement extends LitElement {
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
     if (!s || s.ctx.targets || s.ctx.confirming || s.ctx.markChoice) return;
-    // g then a navigation key opens that shell entry (spec 10.4).
+    // g then a navigation key opens that menu entry (spec 10.4).
     const g = this.gAt && Date.now() - this.gAt < 2000;
     this.gAt = 0;
+    const entries = this.menuEntries();
     if (g) {
-      const path = navKeys(this.shell).get(e.key);
-      const item = path ? this.shell?.nav.find((n) => n.key === e.key && n.path === path) : undefined;
-      if (item) {
+      const path = menuKeys(entries).get(e.key);
+      const entry = path ? entries.find((x) => x.action.key === e.key && x.path === path) : undefined;
+      if (entry) {
         e.preventDefault();
-        this.openEntry(item);
+        this.chooseEntry(entry);
         return;
       }
-    } else if (e.key === "g" && navKeys(this.shell).size) {
+    } else if (e.key === "g" && menuKeys(entries).size) {
       e.preventDefault();
       this.gAt = Date.now();
       return;
@@ -1714,6 +1876,7 @@ export class HalyardAppElement extends LitElement {
   private shortcutsDialog(): TemplateResult {
     const s = this.keyScreen();
     const own = s ? keyActions(s.ctx).filter(([a]) => !!a.key) : [];
+    const entries = this.menuEntries();
     const close = (): void => {
       this.shortcuts = false;
       this.requestUpdate();
@@ -1730,7 +1893,7 @@ export class HalyardAppElement extends LitElement {
         ${searchPath(this.shell, "x") ? row("⌘K / Ctrl K", msg("find")) : nothing}
         ${row("?", msg("keyThis"))}
         ${this.hasQueryInput(s) ? row("/", msg("keySearch")) : nothing}
-        ${[...navKeys(this.shell)].map(([k, path]) => row(`g ${k}`, t(this.shell!.nav.find((n) => n.key === k && n.path === path)!.label)))}
+        ${[...menuKeys(entries)].map(([k, path]) => row(`g ${k}`, t(entries.find((x) => x.action.key === k && x.path === path)!.label)))}
         ${own.map(([a]) => row(a.key!, t(a.label)))}
       </dl>
       <div class="hy-buttons"><button type="button" @click=${close}>${msg("close")}</button></div>
@@ -1868,8 +2031,6 @@ export class HalyardAppElement extends LitElement {
   inspect(el: Element, opts: { brief?: boolean } = {}): Inspection {
     this.markItems();
     if (closestDeep(el, ".hy-leaving")) return { leaving: true };
-    const nav = this.shell?.nav?.[Number(closestDeep(el, NAV_SELECTOR)?.getAttribute("data-hy-nav") ?? NaN)];
-    if (nav) return JSON.parse(JSON.stringify({ "0 nav": nav })) as Inspection;
     const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
     const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
     return view ? inspection(view, el, opts.brief) : { none: true };
@@ -1966,6 +2127,7 @@ export class HalyardAppElement extends LitElement {
       ${base ? this.dialogs(base.ctx, base.entry.key) : nothing}
       ${task ? this.dialogs(task.ctx, task.entry.key) : nothing}
       ${[...this.regionViews.entries()].map(([k, v]) => this.dialogs(v.ctx, k))}
+      ${this.menu ? this.dialogs(this.menu.ctx, MENU_KEY) : nothing}
       ${quotes.button()}
       <div class="hy-toasts" role="status" aria-live="polite">
         ${this.notes.map(

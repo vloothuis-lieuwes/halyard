@@ -8,7 +8,40 @@ import { Renderers, type FileTransport } from "../src/index.js";
 import { MAX_FINDINGS } from "../src/inspect.js";
 import { problemCount } from "../src/panel.js";
 
-const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other", key: "t" }] };
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", menu: "/_menu" };
+
+/** One entry of a test menu page: its block id is its label in lower case. */
+interface MenuItem {
+  label: string;
+  path: string;
+  key?: string;
+  region?: string;
+  intent?: "task";
+}
+
+const defaultMenu: MenuItem[] = [
+  { label: "List", path: "/list" },
+  { label: "Other", path: "/other", key: "t" },
+];
+
+/** A menu page (spec 10.6) with one block per item, each with its own entry action. */
+function menuPage(items: MenuItem[]): Page {
+  return {
+    halyard: "2.1",
+    path: "/_menu",
+    title: "Menu",
+    position: "1",
+    blocks: items.map((x) => ({ id: x.label.toLowerCase(), type: "halyard.entry@1", label: x.label })),
+    actions: items.map(({ label, path, ...rest }) => ({
+      id: `go-${label.toLowerCase()}`,
+      kind: "open",
+      label: "Open",
+      to: path,
+      scope: { level: "block", target: label.toLowerCase() },
+      ...rest,
+    })),
+  };
+}
 
 const panes = {
   halyardManifest: 1,
@@ -124,6 +157,11 @@ class FakeServer {
   }
 }
 
+/** The open control of the menu entry labelled label (spec 10.6). */
+function menuEntry(app: HalyardAppElement, label: string): HTMLElement {
+  return app.querySelector<HTMLElement>(`[data-hy-menu] [data-hy-id="${label.toLowerCase()}"] .hy-open`)!;
+}
+
 async function settle(app: HalyardAppElement): Promise<void> {
   for (let i = 0; i < 25; i++) {
     await new Promise((r) => setTimeout(r, 0));
@@ -149,8 +187,11 @@ describe("<halyard-app> shell", () => {
     await settle(app);
   }
 
+  const entry = (label: string): HTMLElement => menuEntry(app, label);
+
   beforeEach(() => {
     server = new FakeServer();
+    server.pages["/_menu"] = menuPage(defaultMenu);
     server.pages["/list"] = page("/list", {
       blocks: [
         { id: "a", type: "halyard.entry@1", label: "A", class: "c" },
@@ -280,7 +321,6 @@ describe("<halyard-app> shell", () => {
     });
     await mount((a) => (a.renderers = regionRenderers()));
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
-    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
     // A region that shows only its path has no close control.
     expect(app.querySelector('[data-hy-region="nav"] .hy-close')).toBeNull();
     app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!.click();
@@ -312,7 +352,7 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Count 2");
   });
 
-  it("shows an empty region frame, not the flat nav, while the region page loads", async () => {
+  it("shows an empty region frame,  while the region page loads", async () => {
     server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
     server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
     let release!: () => void;
@@ -323,7 +363,6 @@ describe("<halyard-app> shell", () => {
       return inner(input, init);
     };
     await mount((a) => (a.renderers = regionRenderers()));
-    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')).not.toBeNull();
     release();
     await settle(app);
@@ -348,7 +387,8 @@ describe("<halyard-app> shell", () => {
     server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
     server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
     await mount((a) => (a.renderers = regionRenderers()));
-    const streams = (): number => server.urls.filter((u) => u.includes("/h/stream")).length;
+    // The menu page has its own stream, counted apart.
+    const streams = (): number => server.urls.filter((u) => u.includes("/h/stream") && !u.includes("%2F_menu")).length;
     expect(streams()).toBe(2);
     const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
@@ -359,7 +399,6 @@ describe("<halyard-app> shell", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await settle(app);
     await settle(app);
-    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
     expect(streams()).toBe(4);
     expect(server.fetched.filter((p) => p === "/menu").length).toBe(2);
@@ -377,7 +416,6 @@ describe("<halyard-app> shell", () => {
       return inner(input, init);
     }) as typeof fetch;
     await settle(app);
-    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
     expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
     release();
     await settle(app);
@@ -405,7 +443,6 @@ describe("<halyard-app> shell", () => {
     await settle(app);
     expect(server.postedCaps.length).toBeGreaterThan(1);
     expect(titles(app)).toContain("/list");
-    expect(app.querySelector(".hy-sidebar .hy-nav-item")).toBeNull();
     expect(app.querySelector('[data-hy-region="nav"]')?.textContent).toContain("Go other");
     expect(app.querySelector('[data-hy-region="nav"]')?.hasAttribute("inert")).toBe(false);
     expect(app.querySelector('[data-hy-region="info"]')?.textContent).toContain("Details");
@@ -461,14 +498,13 @@ describe("<halyard-app> shell", () => {
     });
     server.pages["/tasks"] = tasks;
     server.pages["/item/b"] = page("/item/b", { title: "Item B" });
+    server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Other", path: "/other" }, { label: "Tasks", path: "/tasks", region: "peek" }]);
     server.shell = {
       ...shell,
-      nav: [{ label: "List", path: "/list" }, { label: "Other", path: "/other" }, { label: "Tasks", path: "/tasks", region: "peek" }],
       regions: [{ id: "peek", type: "panes.flyout@1" }],
     };
     await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
     const overlay = (): Element | null => app.querySelector('.hy-regions-overlay [data-hy-region="peek"][data-hy-region-type="panes.flyout@1"]');
-    const entry = (label: string): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === label)!;
     expect(overlay()).toBeNull();
     entry("Tasks").click();
     await settle(app);
@@ -515,9 +551,9 @@ describe("<halyard-app> shell", () => {
         blocks: [{ id: "a", type: "halyard.entry@1", label: "A" }],
         actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" }],
       });
-      server.shell = { ...shell, nav: [...shell.nav, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+      server.pages["/_menu"] = menuPage([...defaultMenu, { label: "Tasks", path: "/tasks", region: "peek" }]);
+      server.shell = { ...shell, regions: [{ id: "peek", type: "panes.flyout@1" }] };
       await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
-      const entry = (label: string): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === label)!;
       const escape = (): boolean => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       const leaving = (): HTMLElement[] => [...app.querySelectorAll<HTMLElement>(".hy-leaving")];
       entry("Tasks").click();
@@ -581,10 +617,11 @@ describe("<halyard-app> shell", () => {
       markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
     });
     server.pages["/item/b"] = page("/item/b", { title: "Item B" });
-    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+    server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }]);
+    server.shell = { ...shell, regions: [{ id: "peek", type: "panes.flyout@1" }] };
     await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
   }
-  const tasksEntry = (): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Tasks")!;
+  const tasksEntry = (): HTMLElement => entry("Tasks");
   const flyout = (): Element | null => app.querySelector('.hy-regions-overlay:not(.hy-leaving) [data-hy-region="peek"]');
   const flyoutColumns = (): string[] => [...(flyout()?.querySelectorAll(".hy-region-column .hy-region-title") ?? [])].map((x) => x.textContent!.trim());
   /** Presses the primary button on down and releases it on up, with the click that follows, as a pointer does. */
@@ -603,7 +640,7 @@ describe("<halyard-app> shell", () => {
     tasksEntry().click();
     await settle(app);
     expect(flyout()?.textContent).toContain("Tasks");
-    // The same nav entry closes what it opened, and focus returns to it.
+    // The same menu entry closes what it opened, and focus returns to it.
     tasksEntry().click();
     await settle(app);
     expect(flyout()).toBeNull();
@@ -636,7 +673,7 @@ describe("<halyard-app> shell", () => {
     flyout()!.querySelector<HTMLElement>('.hy-region-column [data-hy-id="b"] .hy-open')!.click();
     await settle(app);
     expect(flyoutColumns()).toEqual([]);
-    // The nav entry pushed the bottom page: it closes the whole stack.
+    // The menu entry pushed the bottom page: it closes the whole stack.
     row("a").click();
     await settle(app);
     tasksEntry().click();
@@ -759,7 +796,8 @@ describe("<halyard-app> shell", () => {
       actions: [{ id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" }],
     });
     server.pages["/item/b"] = page("/item/b", { title: "Item B" });
-    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }], regions: [{ id: "peek", type: "panes.flyout@1" }] };
+    server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Tasks", path: "/tasks", region: "peek" }]);
+    server.shell = { ...shell, regions: [{ id: "peek", type: "panes.flyout@1" }] };
     let release: () => void = () => {};
     let gate: Promise<void> | null = null;
     const inner = server.fetch;
@@ -770,7 +808,7 @@ describe("<halyard-app> shell", () => {
     await mount((a) => (a.renderers = regionRenderers().region("panes.flyout@1", { placement: "overlay", rule: "reset", pages: 2, transient: true })));
     const overlay = (): Element | null => app.querySelector(".hy-regions-overlay");
     const columns = (): string[] => [...overlay()!.querySelectorAll(".hy-region-column .hy-region-title")].map((x) => x.textContent!.trim());
-    [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Tasks")!.click();
+    entry("Tasks").click();
     await settle(app);
     const drawn = overlay();
     expect(drawn?.textContent).toContain("Tasks");
@@ -797,19 +835,19 @@ describe("<halyard-app> shell", () => {
     expect(columns()).toEqual(["Tasks", "Item B"]);
   });
 
-  it("opens a nav entry with region in that region, and as a screen without it (spec 10.2.3)", async () => {
-    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail", key: "m" }] };
+  it("opens a menu entry with region in that region, and as a screen without it (spec 10.2.3)", async () => {
+    server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail", key: "m" }]);
+    server.shell = { ...shell };
     server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
     await mount((a) => (a.renderers = regionRenderers()));
-    const entry = (): HTMLElement => [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Mine")!;
-    expect(entry().getAttribute("aria-current")).toBeNull();
-    entry().click();
+    expect(app.querySelector('[data-hy-menu] [data-hy-id="mine"]')!.getAttribute("aria-current")).toBeNull();
+    entry("Mine").click();
     await settle(app);
     expect(titles(app)).toEqual(["/list"]);
     expect(app.querySelector('.hy-regions-trailing [data-hy-region="detail"]')?.textContent).toContain("Item A");
     // Choosing it again fetches the region page again and adds nothing.
     const before = server.fetched.filter((p) => p === "/item/a").length;
-    entry().click();
+    entry("Mine").click();
     await settle(app);
     expect(server.fetched.filter((p) => p === "/item/a").length).toBe(before + 1);
     expect(app.querySelectorAll('[data-hy-region="detail"] .hy-close').length).toBe(1);
@@ -824,12 +862,112 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector('[data-hy-region="detail"]')?.textContent).toContain("Item A");
   });
 
-  it("opens a nav entry with region as a screen when the screen has no such region", async () => {
-    server.shell = { ...shell, nav: [{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail" }] };
+  it("opens a menu entry with region as a screen when the screen has no such region", async () => {
+    server.pages["/_menu"] = menuPage([{ label: "List", path: "/list" }, { label: "Mine", path: "/item/a", region: "detail" }]);
+    server.shell = { ...shell };
     await mount((a) => (a.renderers = regionRenderers()));
-    [...app.querySelectorAll<HTMLElement>(".hy-sidebar .hy-nav-item")].find((x) => x.textContent?.trim() === "Mine")!.click();
+    entry("Mine").click();
     await settle(app);
     expect(titles(app)).toEqual(["Item A"]);
+  });
+
+  it("fetches the menu with the first screen and draws it as a navigation landmark before the regions (spec 10.6)", async () => {
+    server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/side" }];
+    server.pages["/side"] = page("/side", { blocks: [{ id: "s", type: "halyard.entry@1", label: "Side" }] });
+    // The first page answers only when released: the menu request must not wait for it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const inner = server.fetch;
+    server.fetch = async (input, init) => {
+      if (String(input).includes("/h/page") && String(input).includes("path=%2Flist")) await held;
+      return inner(input, init);
+    };
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(server.fetched).toEqual(["/_menu"]);
+    expect(app.querySelector('[data-hy-menu] [data-hy-id="other"]')).not.toBeNull();
+    expect(titles(app)).not.toContain("/list");
+    release();
+    await settle(app);
+    expect(server.fetched.slice(0, 2)).toEqual(["/_menu", "/list"]);
+    const nav = app.querySelector("nav.hy-menu-page[data-hy-menu]")!;
+    expect(nav.getAttribute("aria-label")).toBe("Menu");
+    const sidebar = [...app.querySelector(".hy-sidebar")!.children].map((x) => x.getAttribute("data-hy-menu") !== null ? "menu" : (x.getAttribute("data-hy-region") ?? ""));
+    expect(sidebar.filter(Boolean)).toEqual(["menu", "nav"]);
+    expect(nav.querySelector('[data-hy-id="list"]')!.getAttribute("aria-current")).toBe("page");
+    expect(nav.querySelector('[data-hy-id="other"]')!.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("keeps the menu while the screen's menu path stays, and follows a page's own menu (spec 10.6)", async () => {
+    server.pages["/_space"] = { ...menuPage([{ label: "Space", path: "/item/a" }]), path: "/_space", title: "Space" };
+    server.pages["/item/a"]!.menu = "/_space";
+    await mount();
+    entry("Other").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+    expect(server.fetched.filter((p) => p === "/_menu")).toHaveLength(1);
+    expect(app.querySelector('[data-hy-menu] [data-hy-id="other"]')!.getAttribute("aria-current")).toBe("page");
+    entry("List").click();
+    await settle(app);
+    app.querySelector<HTMLElement>('.hy-main-area [data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item A"]);
+    expect(app.querySelector("[data-hy-menu]")!.getAttribute("aria-label")).toBe("Space");
+    expect(entry("Space")).not.toBeNull();
+    expect(entry("Other")).toBeNull();
+  });
+
+  it("reports a bad menu path and a menu page with more than 3 main entries to developers (spec 10.6)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.shell = { ...shell, menu: "/_menu" };
+    server.pages["/other"]!.menu = "//evil";
+    server.pages["/_menu"] = menuPage([1, 2, 3, 4].map((i) => ({ label: `M${i}`, path: `/m${i}` })));
+    server.pages["/_menu"].actions = server.pages["/_menu"].actions!.map((a) => ({ ...a, weight: "main" }));
+    server.pages["/_menu"].blocks.push({ id: "other", type: "halyard.entry@1", label: "Other" });
+    server.pages["/_menu"].actions!.push({ id: "go-other", kind: "open", label: "Open", to: "/other", scope: { level: "block", target: "other" } });
+    await mount();
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain("halyard: menu page /_menu: menu: more than 3 main entries");
+    entry("Other").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain("halyard: page /other: menu: the path breaks the path rules");
+    // A bad page menu counts as absent: the shell's stays.
+    expect(server.fetched.filter((p) => p === "/_menu")).toHaveLength(1);
+  });
+
+  it("updates the menu in place before choosing an entry (spec 10.6)", async () => {
+    server.pages["/_menu"] = menuPage([...defaultMenu, { label: "More", path: "/_menu?all=1", region: "peek" }]);
+    server.pages["/list"]!.regions = [{ id: "peek", type: "panes.inspector@1" }];
+    await mount((a) => (a.renderers = regionRenderers()));
+    entry("More").click();
+    await settle(app);
+    expect(server.fetched).toContain("/_menu?all=1");
+    // The region stays empty: the entry did not open there.
+    expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+    expect(titles(app)).toEqual(["/list"]);
+  });
+
+  it("shows a failed menu with a retry, and the screen stays (spec 10.6)", async () => {
+    const menu = server.pages["/_menu"]!;
+    delete server.pages["/_menu"];
+    await mount();
+    expect(titles(app)).toEqual(["/list"]);
+    const failed = app.querySelector("[data-hy-menu] .hy-unavailable[role=alert]");
+    expect(failed).not.toBeNull();
+    server.pages["/_menu"] = menu;
+    failed!.querySelector<HTMLButtonElement>("button")!.click();
+    await settle(app);
+    expect(app.querySelector("[data-hy-menu] .hy-unavailable")).toBeNull();
+    expect(entry("Other")).not.toBeNull();
+  });
+
+  it("opens a menu entry with intent task over the current screen (spec 10.6)", async () => {
+    server.pages["/new"] = page("/new", { title: "New" });
+    server.pages["/_menu"] = menuPage([...defaultMenu, { label: "New", path: "/new", intent: "task" }]);
+    await mount();
+    entry("New").click();
+    await settle(app);
+    expect(app.querySelector("dialog.hy-task")?.textContent).toContain("New");
+    expect(app.querySelector(".hy-main-area")?.textContent).toContain("/list");
   });
 
   it("chooses blocks and runs a bulk action with subjects", async () => {
@@ -1071,12 +1209,12 @@ describe("<halyard-app> shell", () => {
     expect(unload.defaultPrevented).toBe(true);
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    entry("Other").click();
     await settle(app);
     expect(confirm).toHaveBeenCalled();
     expect(titles(app)).toEqual(["/list"]);
     confirm.mockReturnValue(true);
-    [...app.querySelectorAll<HTMLButtonElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    entry("Other").click();
     await settle(app);
     expect(titles(app)).toEqual(["Other"]);
   });
@@ -1269,7 +1407,7 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-page")?.textContent).toContain("DECK");
     expect(app.querySelector("form.hy-form")).toBeNull();
     server.pages["/other"]!.lens = "v.deck@1";
-    [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    entry("Other").click();
     await settle(app);
     expect(app.querySelector(".hy-page")?.textContent).not.toContain("DECK");
   });
@@ -1446,7 +1584,7 @@ describe("<halyard-app> shell", () => {
     r.layout((_p, root, _h, list) => html`<div class="wrapped">${list(root)}</div>`);
     await mount((a) => (a.renderers = r));
     expect(app.querySelector(".wrapped .hy-row")).not.toBeNull();
-    [...app.querySelectorAll<HTMLElement>(".hy-nav-item")].find((b) => b.textContent?.trim() === "Other")!.click();
+    entry("Other").click();
     await settle(app);
     expect(app.querySelector(".hy-page")?.textContent).toContain("LAYOUT");
   });
@@ -1510,7 +1648,7 @@ describe("<halyard-app> shell", () => {
       expect(p.textContent).toBe(text);
       const marks = [...p.querySelectorAll("mark")].map((m) => m.textContent);
       expect(marks).toEqual(["token", " expires"]);
-      const menu = app.querySelector(".hy-row .hy-menu-list")!;
+      const menu = app.querySelector(".hy-main-area .hy-row .hy-menu-list")!;
       const headings = [...menu.querySelectorAll(".hy-mark-heading")].map((h) => h.textContent?.trim());
       expect(headings).toEqual(["Ann: which token?", "Bob"]);
       const items = [...menu.querySelectorAll(".hy-menu-item")].map((b) => b.textContent?.trim());
@@ -1888,7 +2026,8 @@ describe("inspect", () => {
     expect(app.renderers.viewOf("block", "acme.card@1")).toBe(cardView);
     expect(a["1 page"]!.health).toHaveLength(5);
     // A view drawn after the last full render shows in the health at once.
-    const ctx = (app as unknown as { drawn: Map<string, { ctx: { drawnAs: Map<string, string> } }> }).drawn.values().next().value!.ctx;
+    const views = (app as unknown as { drawn: Map<string, { ctx: { drawnAs: Map<string, string>; session: { page: { path: string } | null } } }> }).drawn;
+    const ctx = [...views.values()].find((v) => v.ctx.session.page?.path === "/list")!.ctx;
     ctx.drawnAs.set("a", "unsupported");
     expect(app.health()[0]!.findings.filter((f) => f.code === "unsupported").map((f) => f.id)).toEqual(["a", "b"]);
     // Registering a decoration updates the cached page findings.
@@ -1953,7 +2092,8 @@ describe("inspect", () => {
     expect(app.inspect(el)).toEqual({ leaving: true });
   });
 
-  it("describes a shell navigation entry", async () => {
+  it("describes a menu entry and the menu page (spec 10.6)", async () => {
+    server.pages["/_menu"] = menuPage(defaultMenu);
     app.remove();
     delete server.pages["/list"]!.regions;
     app = document.createElement("halyard-app");
@@ -1962,7 +2102,9 @@ describe("inspect", () => {
     app.server = "http://localhost/h";
     document.body.append(app);
     await settle(app);
-    const el = app.querySelector('.hy-sidebar [data-hy-nav="1"]')!;
-    expect(app.inspect(el)).toEqual({ "0 nav": { label: "Other", path: "/other", key: "t" } });
+    const got = app.inspect(menuEntry(app, "Other"));
+    expect(got["0 entry"]).toEqual({ id: "other", label: "Other", path: "/other", action: "go-other", key: "t" });
+    expect(got["1 page"]).toMatchObject({ path: "/_menu", menu: true, screen: "hy-menu" });
+    expect(app.inspect(menuEntry(app, "List"))["0 entry"]).toMatchObject({ path: "/list", current: true });
   });
 });

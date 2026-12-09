@@ -42,7 +42,7 @@ type vectorCase struct {
 	Same      bool                 `json:"same"`
 	ID        string               `json:"id"`
 	Field     string               `json:"field"`
-	Action    string               `json:"action"`
+	Action    actionField          `json:"action"`
 	Subject   string               `json:"subject"`
 	Status    int                  `json:"status"`
 	Target    string               `json:"target"`
@@ -89,7 +89,6 @@ type vectorCase struct {
 	FromDepth *int               `json:"from_depth"`
 	To        string             `json:"to"`
 	Open      *halyard.Action    `json:"open"`
-	Entry     *halyard.NavItem   `json:"entry"`
 	Task      bool               `json:"task"`
 	Rule      *string            `json:"rule"`
 	Before    []halyard.Region   `json:"before"`
@@ -97,6 +96,21 @@ type vectorCase struct {
 	Profiles  [][]string         `json:"profiles"`
 	Posted    []string           `json:"posted"`
 	Expect    json.RawMessage    `json:"expect"`
+}
+
+// actionField is the case member action: an action id, or a whole action
+// for ops menu_open and menu_stack.
+type actionField struct {
+	ID  string
+	Obj *halyard.Action
+}
+
+func (f *actionField) UnmarshalJSON(b []byte) error {
+	if json.Unmarshal(b, &f.ID) == nil {
+		return nil
+	}
+	f.Obj = &halyard.Action{}
+	return json.Unmarshal(b, f.Obj)
 }
 
 func (c *vectorCase) catalog(t *testing.T) *manifest.Catalog {
@@ -189,13 +203,13 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = runActions(t, c)
 	case "fill":
 		r := mustResolver(t, c.Page)
-		a := findAction(t, c.Page, c.Action)
+		a := findAction(t, c.Page, c.Action.ID)
 		if s, ok := r.Fill(a, c.Subject, c.Target); ok {
 			got = s
 		}
 	case "query":
 		r := mustResolver(t, c.Page)
-		s, err := r.Query(findAction(t, c.Page, c.Action), c.Subject, c.Values)
+		s, err := r.Query(findAction(t, c.Page, c.Action.ID), c.Subject, c.Values)
 		switch {
 		case err == nil:
 			got = s
@@ -351,7 +365,7 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = client.StreamStatus(c.Status)
 	case "fill_until":
 		r := mustResolver(t, c.Page)
-		a := findAction(t, c.Page, c.Action)
+		a := findAction(t, c.Page, c.Action.ID)
 		if s, ok := r.FillUntil(a, c.Subject, c.Target); ok {
 			got = s
 		}
@@ -376,7 +390,7 @@ func runCase(t *testing.T, c *vectorCase) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got = r.PrefetchPaths(c.Shell)
+		got = r.PrefetchPaths()
 	case "regions_of":
 		got = shell.RegionsOf(c.Page, c.Shell)
 	case "region_open":
@@ -399,10 +413,12 @@ func runCase(t *testing.T, c *vectorCase) {
 		if s, ok := shell.RegionInPlace(c.Regions, c.Stacks, *c.From, depth, c.To); ok {
 			got = s
 		}
-	case "nav_open":
-		if s, ok := shell.NavOpen(c.Regions, c.Stacks, *c.Entry, c.Task); ok {
+	case "menu_open":
+		if s, ok := shell.MenuOpen(c.Regions, c.Stacks, c.Path, c.Action.Obj, c.Task); ok {
 			got = s
 		}
+	case "menu_stack":
+		got = shell.MenuStack(c.Stack, c.Path, c.Action.Obj)
 	case "region_navigate":
 		rule := ""
 		if c.Rule != nil {
@@ -422,8 +438,27 @@ func runCase(t *testing.T, c *vectorCase) {
 		} else {
 			got = fit.CapsFallbackShell(c.Shell, caps)
 		}
-	case "nav_keys":
-		got = shell.NavKeys(c.Shell)
+	case "menu_entries":
+		got = mustResolver(t, c.Page).MenuEntries()
+	case "menu_main":
+		ids := []string{}
+		for _, e := range mustResolver(t, c.Page).MainEntries() {
+			ids = append(ids, e.ID)
+		}
+		got = ids
+	case "menu_keys":
+		got = mustResolver(t, c.Page).MenuKeys()
+	case "current_entry":
+		es := mustResolver(t, c.Page).MenuEntries()
+		if i := shell.CurrentEntry(es, c.Path); i >= 0 {
+			got = es[i].ID
+		}
+	case "menu_too_many_main":
+		got = mustResolver(t, c.Page).TooManyMain()
+	case "menu_of":
+		if m := shell.MenuOf(c.Shell, c.Page); m != "" {
+			got = m
+		}
 	case "relation_path":
 		if s, ok := action.RelationPath(c.Source, c.Text); ok {
 			got = s
@@ -458,7 +493,7 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = out
 	case "drop_zones":
 		out := []map[string]any{}
-		for _, z := range mustResolver(t, c.Page).DropZones(c.Action, c.IDs) {
+		for _, z := range mustResolver(t, c.Page).DropZones(c.Action.ID, c.IDs) {
 			out = append(out, map[string]any{"target": z.Target, "subjects": z.Subjects})
 		}
 		got = out
@@ -499,9 +534,9 @@ func runActions(t *testing.T, c *vectorCase) any {
 	case "field_actions":
 		acts = r.FieldActions(c.ID, c.Field)
 	case "drop_targets":
-		return orEmpty(r.DropTargets(c.Action, c.ID))
+		return orEmpty(r.DropTargets(c.Action.ID, c.ID))
 	case "preconditions":
-		pre := r.Preconditions(findAction(t, c.Page, c.Action), c.ID)
+		pre := r.Preconditions(findAction(t, c.Page, c.Action.ID), c.ID)
 		if pre == nil {
 			pre = map[string]string{}
 		}

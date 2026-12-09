@@ -485,6 +485,10 @@
           "items": {
             "$ref": "#/$defs/region"
           }
+        },
+        "menu": {
+          "type": "string",
+          "description": "The path of this screen's menu page, in place of the shell's (10.6). A path that breaks the path rules counts as absent."
         }
       }
     },
@@ -898,10 +902,16 @@
         },
         "choice": {
           "type": "object",
-          "required": ["value"],
+          "required": [
+            "value"
+          ],
           "properties": {
-            "value": {"type": "string"},
-            "label": {"type": "string"}
+            "value": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
           }
         },
         "intent": {
@@ -930,8 +940,7 @@
       "type": "object",
       "required": [
         "halyard",
-        "title",
-        "nav"
+        "title"
       ],
       "properties": {
         "halyard": {
@@ -943,48 +952,9 @@
         "home": {
           "type": "string"
         },
-        "nav": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "label",
-              "path"
-            ],
-            "properties": {
-              "label": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "group": {
-                "type": "string"
-              },
-              "prefetch": {
-                "description": "How early the client may fetch `path` (10.3). Absent or any other value: no prefetch.",
-                "examples": [
-                  "intent",
-                  "visible"
-                ]
-              },
-              "key": {
-                "type": "string",
-                "description": "A navigation key (10.4): one character from a-z or 0-9. A client ignores any other value."
-              },
-              "weight": {
-                "type": "string",
-                "description": "`main`: a destination the user needs in reach at all times (10). A client honours at most 3. Any other value: an ordinary entry.",
-                "examples": [
-                  "main"
-                ]
-              },
-              "region": {
-                "type": "string",
-                "description": "The id of a region of the current screen to open `path` in (10.2.3). Without that region, the entry opens as a screen."
-              }
-            }
-          }
+        "menu": {
+          "type": "string",
+          "description": "The path of the menu page (10.6). Absent: no menu."
         },
         "regions": {
           "description": "The regions of screens whose page declares none (10.2). At most 32 entries.",

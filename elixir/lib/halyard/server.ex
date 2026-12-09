@@ -284,8 +284,10 @@ defmodule Halyard.Server do
   do not apply to their item. A form with a form action that offers none,
   a bad relation source, a file input without `upload@1` and a bad query
   form are reported too (spec 6.5), as are bad region entries and region
-  props (10.2.1), and facts a client drops, cuts or reports, or that are
-  over the server budget (2.2, 17, 19).
+  props (10.2.1), facts a client drops, cuts or reports, or that are
+  over the server budget (2.2, 17, 19), and a `menu` that breaks the path
+  rules (10.6). A page served as a menu page is checked with
+  `Halyard.Menu.problems/1` too.
 
   Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
   missing or unknown kind, a vocabulary kind outside the caps or the
@@ -318,7 +320,8 @@ defmodule Halyard.Server do
       regions(cat, caps, p.regions) ++
       Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ many(&1))) ++
       forms(caps, p) ++
-      facts(p)
+      facts(p) ++
+      menu(p.menu)
   end
 
   # Facts a client drops, cuts or reports, and facts over the server budget
@@ -336,13 +339,18 @@ defmodule Halyard.Server do
 
   @doc """
   Checks a shell after the caps fallback against the catalog and the caps:
-  bad region entries and region types and props (spec 10.2.1). Nav entries
-  whose region names no region are checked with
-  `Halyard.Regions.nav_problems/1` before the fallback.
+  bad region entries and region types and props (spec 10.2.1), and a
+  `menu` that breaks the path rules (10.6).
   """
   @spec check_shell(Catalog.t(), Caps.t(), Halyard.Shell.t()) :: [String.t()]
   def check_shell(%Catalog{} = cat, %Caps{} = caps, %Halyard.Shell{} = s),
-    do: regions(cat, caps, s.regions)
+    do: regions(cat, caps, s.regions) ++ menu(s.menu)
+
+  # A `menu` that breaks the path rules of 10.1 (spec 10.6).
+  defp menu(m) when m in [nil, ""], do: []
+
+  defp menu(m),
+    do: if(Halyard.Nav.valid_path?(m), do: [], else: ["menu: the path breaks the path rules"])
 
   # Bad region entries and region types and props (spec 10.2.1).
   defp regions(cat, caps, rs) do

@@ -1461,7 +1461,7 @@ def query_vectors():
 
 
 def regions_vectors():
-    sh = lambda regions=None: dict({"halyard": "2.1", "title": "App", "nav": []}, **({} if regions is None else {"regions": regions}))
+    sh = lambda regions=None: dict({"halyard": "2.1", "title": "App"}, **({} if regions is None else {"regions": regions}))
     R = lambda id, typ="pane@1", path=None, **kw: dict({"id": id, "type": typ}, **({} if path is None else {"path": path}), **kw)
     ro = lambda name, regions, shell, expect: {
         "name": name, "op": "regions_of",
@@ -1622,7 +1622,7 @@ def caps_fallback_vectors():
         q["actions"] = out
         return q
     c = lambda name, caps, expect: {"name": name, "op": "caps_fallback", "page": p, "caps": caps, "expect": expect}
-    shell = {"halyard": "2.1", "title": "App", "home": "/list", "nav": [{"label": "List", "path": "/list"}], "regions": regions}
+    shell = {"halyard": "2.1", "title": "App", "home": "/list", "menu": "/_menu", "regions": regions}
     plain = {k: v for k, v in shell.items() if k != "regions"}
     one = dict(shell, regions=regions[:1])
     cs = lambda name, caps, expect: {"name": name, "op": "caps_fallback_shell", "shell": shell, "caps": caps, "expect": expect}
@@ -1865,14 +1865,11 @@ def prefetch_vectors():
         a.update(kw)
         return a
 
-    def c(name, expect, actions=None, shell=None, **kw):
+    def c(name, expect, actions=None, **kw):
         p = board()
         p["actions"] = actions or []
         p.update(kw)
-        out = {"name": name, "op": "prefetch_paths", "page": p, "expect": expect}
-        if shell is not None:
-            out["shell"] = {"halyard": "2.1", "title": "T", "nav": shell}
-        return out
+        return {"name": name, "op": "prefetch_paths", "page": p, "expect": expect}
 
     items = {p: "intent" for p in ("/item/A", "/item/B", "/item/C")}
     def lv(*paths):
@@ -1907,21 +1904,111 @@ def prefetch_vectors():
         c("a region action counts", lv("/d"), [op("d", "/d", "page", region="detail")]),
         c("a path off the server never counts", lv("/ok"),
           [op("a", "//evil.example/x", "page"), op("b", "https://evil.example/", "page"), op("c", "/ok", "page")]),
-        c("shell entries count by their own member", {"/board": "intent", "/item/A": "visible", "/item/B": "intent", "/item/C": "intent"},
-          [op("open", "/item/{id}")],
-          shell=[{"label": "Board", "path": "/board", "prefetch": "intent"}, {"label": "About", "path": "/about"},
-                 {"label": "Flag", "path": "/flag", "prefetch": True},
-                 {"label": "Bad", "path": "//x", "prefetch": "visible"},
-                 {"label": "Same", "path": "/item/A", "prefetch": "visible"}]),
         c("a template or path over 2048 bytes never counts", lv("/ok"),
           [op("t", "/" + "t" * 2048, "page"), op("v", "/v/{subject}/{subject}", "page"),
            op("ok", "/ok", "page")],
-          shell=[{"label": "Long", "path": "/" + "n" * 2048, "prefetch": "intent"}],
           subject="x" * 2000),
         c("a to over 2048 bytes in UTF-8 does not use one of the 16", lv("/ok"),
           [op("u%d" % i, "/" + "\u00e9" * 1100, "page") for i in range(16)] + [op("ok", "/ok", "page")]),
-        c("only the first 16 actions that can count are read", dict(lv(*["/a/%d" % i for i in range(16)]), **{"/nav": "intent"}),
-          many, shell=[{"label": "Nav", "path": "/nav", "prefetch": "intent"}]),
+        c("only the first 16 actions that can count are read", lv(*["/a/%d" % i for i in range(16)]), many),
+    ]})
+
+
+def menu_vectors():
+    """The menu page: entries, main entries, keys and which menu a screen has (spec 10.6, 10.4)."""
+    def op(id, to, target=None, **kw):
+        scope = {"level": "block"}
+        if target is not None:
+            scope["target"] = target
+        a = {"id": id, "kind": "open", "label": id, "scope": scope, "to": to}
+        a.update(kw)
+        return a
+
+    def mp(actions, blocks=None, **kw):
+        blocks = blocks or [card("A", "Alpha", "c1"), card("B", "Beta", "c2"), card("C", "Gamma", "c1")]
+        return page("/_menu", blocks, [lane("s:work", "Work", blocks[0]["id"], blocks[-1]["id"])],
+                    title="Menu", actions=actions, **kw)
+
+    def e(name, page_, expect):
+        return {"name": name, "op": "menu_entries", "page": page_, "expect": expect}
+
+    def m(name, page_, expect):
+        return {"name": name, "op": "menu_main", "page": page_, "expect": expect}
+
+    def k(name, page_, expect):
+        return {"name": name, "op": "menu_keys", "page": page_, "expect": expect}
+
+    def w(name, shell, page_, expect):
+        sh = {"halyard": "2.1", "title": "T"}
+        if shell is not None:
+            sh["menu"] = shell
+        pg = page("/x", [], [])
+        if page_ is not None:
+            pg["menu"] = page_
+        return {"name": name, "op": "menu_of", "shell": sh, "page": pg, "expect": expect}
+
+    def cur(name, paths, path, expect, region=False):
+        blocks = [card("e%d" % i, "E%d" % i) for i in range(len(paths))]
+        acts = [op("go%d" % i, p_, "e%d" % i, **({"region": "peek"} if region else {})) for i, p_ in enumerate(paths)]
+        return {"name": name, "op": "current_entry", "page": mp(acts, blocks=blocks), "path": path, "expect": expect}
+
+    def tm(name, n, expect, same=False):
+        blocks = [card("e%d" % i, "E%d" % i) for i in range(n)]
+        return {"name": name, "op": "menu_too_many_main", "page": mp([op("go", "/same" if same else "/item/{id}", weight="main")], blocks=blocks),
+                "expect": expect}
+
+    E = lambda id, label, path: {"id": id, "label": label, "path": path}
+    all3 = [E("A", "Alpha", "/item/A"), E("B", "Beta", "/item/B"), E("C", "Gamma", "/item/C")]
+    write("menu", {"name": "menu", "description": "The menu page: its entries, main entries and keys, and the menu of a screen (spec 10.6, 10.4).", "cases": [
+        e("one action gives every block an entry", mp([op("go", "/item/{id}")]), all3),
+        e("a selector limits the entries", mp([op("go", "/item/{id}", {"class": "c1"})]),
+          [E("A", "Alpha", "/item/A"), E("C", "Gamma", "/item/C")]),
+        e("the first open action in page order is the entry action", mp([op("one", "/one/{id}", "B"), op("go", "/item/{id}")]),
+          [E("A", "Alpha", "/item/A"), E("B", "Beta", "/one/B"), E("C", "Gamma", "/item/C")]),
+        e("submit and dismiss actions are skipped", mp([
+            {"id": "s", "kind": "submit", "label": "S", "scope": {"level": "block"}},
+            {"id": "d", "kind": "dismiss", "label": "D", "to": "/d", "scope": {"level": "block"}},
+            op("go", "/item/{id}")]), all3),
+        e("page, field and gesture actions are skipped", mp([
+            {"id": "p", "kind": "open", "label": "P", "to": "/p", "scope": {"level": "page"}},
+            {"id": "f", "kind": "open", "label": "F", "to": "/f/{id}", "scope": {"level": "field", "field": "priority"}},
+            op("go", "/item/{id}")]), all3),
+        e("an action with a missing placeholder is not offered", mp([op("sub", "/s/{subject}"), op("go", "/item/{id}")]), all3),
+        e("a bad path makes no entry and does not fall back", mp([op("bad", "//evil.example/{id}", "B"), op("go", "/item/{id}")]),
+          [E("A", "Alpha", "/item/A"), E("C", "Gamma", "/item/C")]),
+        e("a block label falls back to its id", mp([op("go", "/item/{id}")], blocks=[{"id": "Z", "type": "entry@1"}]),
+          [E("Z", "Z", "/item/Z")]),
+        e("no actions, no entries", mp([]), []),
+        m("weight main makes a main entry", mp([op("main", "/item/{id}", "B", weight="main"), op("go", "/item/{id}")]), ["B"]),
+        m("at most 3, in block order", mp([op("go", "/item/{id}", weight="main")],
+          blocks=[card("A", "A"), card("B", "B"), card("C", "C"), card("D", "D")]), ["A", "B", "C"]),
+        m("a repeated path is not honoured", mp([op("go", "/same", weight="main")]), ["A"]),
+        m("a region or task entry is not main", mp([op("r", "/r/{id}", "A", weight="main", region="peek"),
+                                                    op("t", "/t/{id}", "B", weight="main", intent="task"),
+                                                    op("go", "/item/{id}", weight="main")]), ["C"]),
+        m("weight on another action does not count", mp([op("go", "/item/{id}"), op("more", "/more/{id}", weight="main")]), []),
+        m("a bad entry is skipped", mp([op("bad", "/\\x", "A", weight="main"), op("go", "/item/{id}", weight="main")]), ["B", "C"]),
+        k("keys map to entry paths", mp([op("a", "/a", "A", key="a"), op("b", "/b", "B", key="2"), op("go", "/item/{id}")]),
+          {"a": "/a", "2": "/b"}),
+        k("one action key names every entry it opens; the first entry wins", mp([op("go", "/item/{id}", key="g")]), {"g": "/item/A"}),
+        k("invalid keys are ignored and do not block later ones", mp([
+            op("u", "/u", "A", key="U"), op("l", "/l", "B", key="ab"), op("ok", "/ok", "C", key="u")]), {"u": "/ok"}),
+        k("a key on another action does not count", mp([op("go", "/item/{id}"), op("more", "/more/{id}", key="m")]), {}),
+        cur("an equal path is current", ["/board", "/board/sub"], "/board/sub?x=1", "e1"),
+        cur("the longest prefix wins", ["/s", "/s/eng", "/t"], "/s/eng/board", "e1"),
+        cur("a prefix ends at a segment", ["/board"], "/boardroom", None),
+        cur("the root entry is current only on the root", ["/", "/a"], "/elsewhere", None),
+        cur("the root entry on the root", ["/", "/a"], "/?q=1", "e0"),
+        cur("a tie goes to the first", ["/a?x=1", "/a?y=2"], "/a/b", "e0"),
+        cur("an entry that opens a region is never current", ["/a"], "/a", None, region=True),
+        tm("three main entries are fine", 3, False),
+        tm("four main entries are reported", 4, True),
+        tm("repeated paths still count", 4, True, same=True),
+        w("the page's menu wins", "/_menu", "/s/x/_menu", "/s/x/_menu"),
+        w("the shell's menu is the default", "/_menu", None, "/_menu"),
+        w("a bad page menu counts as absent", "/_menu", "//evil.example", "/_menu"),
+        w("a bad shell menu means no menu", "https://evil.example/", None, None),
+        w("no menu", None, None, None),
     ]})
 
 
@@ -2410,6 +2497,7 @@ if __name__ == "__main__":
     sse_vectors()
     stream_vectors()
     nav_vectors()
+    menu_vectors()
     regions_vectors()
     check_vectors()
     caps_fallback_vectors()

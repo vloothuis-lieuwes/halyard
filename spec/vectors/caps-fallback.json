@@ -1759,12 +1759,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1785,12 +1780,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ]
+        "menu": "/_menu"
       }
     },
     {
@@ -1800,12 +1790,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1826,12 +1811,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1848,12 +1828,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1874,12 +1849,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1903,12 +1873,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ],
+        "menu": "/_menu",
         "regions": [
           {
             "id": "nav",
@@ -1929,12 +1894,7 @@
         "halyard": "2.1",
         "title": "App",
         "home": "/list",
-        "nav": [
-          {
-            "label": "List",
-            "path": "/list"
-          }
-        ]
+        "menu": "/_menu"
       }
     }
   ]

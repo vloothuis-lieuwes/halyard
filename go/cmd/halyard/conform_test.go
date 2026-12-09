@@ -32,6 +32,9 @@ type fixture struct {
 	grows  map[string]int // by path: each run has its own grow page
 }
 
+// fixtureMenu is the menu page of the test fixture's shell.
+const fixtureMenu = "/conform/menu"
+
 func fixturePage(path, position, text string) *halyard.Page {
 	return &halyard.Page{
 		Halyard: halyard.Version, Path: path, Title: "Fixture", Position: position,
@@ -95,6 +98,15 @@ func navPage() *halyard.Page {
 	return p
 }
 
+// menuPage is the fixture's menu page (spec 10.6): an entry per page.
+func menuPage() *halyard.Page {
+	p := fixturePage(fixtureMenu, "1", "")
+	p.Blocks = []halyard.Block{{ID: "live", Type: "halyard.entry@1", Label: "Live"}, {ID: "static", Type: "halyard.entry@1", Label: "Static"}}
+	p.Markup = nil
+	p.Actions = []halyard.Action{{ID: "go", Kind: halyard.KindOpen, Label: "Open", To: "/conform/{id}", Scope: halyard.Scope{Level: halyard.LevelBlock}}}
+	return p
+}
+
 // under reports whether path is prefix or a path below it.
 func under(path, prefix string) bool {
 	return path == prefix || strings.HasPrefix(path, prefix+"/")
@@ -102,7 +114,7 @@ func under(path, prefix string) bool {
 
 func (f *fixture) Shell(context.Context) (*halyard.Shell, error) {
 	return &halyard.Shell{Halyard: halyard.Version, Title: "Fixture", Home: fixtureLive, Search: fixtureEcho + "/search",
-		Nav: []halyard.NavItem{{Label: "Live", Path: fixtureLive}, {Label: "Static", Path: fixtureStatic}}}, nil
+		Menu: fixtureMenu}, nil
 }
 
 func (f *fixture) Page(_ context.Context, path string, _ manifest.Caps) (*halyard.Page, error) {
@@ -122,6 +134,8 @@ func (f *fixture) Page(_ context.Context, path string, _ manifest.Caps) (*halyar
 		}
 	case fixtureNav:
 		return navPage(), nil
+	case fixtureMenu:
+		return menuPage(), nil
 	case fixtureBig:
 		return bigPage(), nil
 	case fixtureWeird:
@@ -263,7 +277,7 @@ func TestConformFails(t *testing.T) {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/shell" {
 					w.Header().Set("Content-Type", "text/plain")
-					w.Write([]byte(`{"halyard": "2.0", "title": "x", "nav": []}`))
+					w.Write([]byte(`{"halyard": "2.0", "title": "x"}`))
 					return
 				}
 				h.ServeHTTP(w, r)
@@ -273,7 +287,7 @@ func TestConformFails(t *testing.T) {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/shell" {
 					w.Header().Set("Content-Type", "application/json")
-					w.Write([]byte(`{"halyard": "2.0", "nav": [{"label": 1}]}`))
+					w.Write([]byte(`{"halyard": "2.0", "menu": 1}`))
 					return
 				}
 				h.ServeHTTP(w, r)
@@ -281,11 +295,11 @@ func TestConformFails(t *testing.T) {
 		}, `/: missing "title"`},
 		{"bad search", on(func(r *http.Request) bool { return r.URL.Path == "/shell" }, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"halyard": "2.1", "title": "x", "nav": [], "search": "//evil.example/s"}`))
+			w.Write([]byte(`{"halyard": "2.1", "title": "x", "search": "//evil.example/s"}`))
 		}), `FAIL page: shell search: search "//evil.example/s" breaks the path rules`},
 		{"search with q", on(func(r *http.Request) bool { return r.URL.Path == "/shell" }, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"halyard": "2.1", "title": "x", "nav": [], "search": "/s?q=x"}`))
+			w.Write([]byte(`{"halyard": "2.1", "title": "x", "search": "/s?q=x"}`))
 		}), `already has the query key q`},
 		{"no recheck", func(h http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

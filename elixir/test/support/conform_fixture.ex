@@ -10,11 +10,12 @@ defmodule Halyard.ConformFixture do
 
   @behaviour Halyard.Provider
 
-  alias Halyard.{Action, Block, Class, Markup, NavItem, Outcome, Page, Scope, Shell}
+  alias Halyard.{Action, Block, Class, Markup, Outcome, Page, Scope, Shell}
 
   @live "/conform/live"
   @static "/conform/static"
   @echo "/conform/echo"
+  @menu "/conform/menu"
   @counter "/conform/counter"
   @grow "/conform/grow"
 
@@ -172,6 +173,25 @@ defmodule Halyard.ConformFixture do
     }
   end
 
+  # The menu page (spec 10.6): one entry per fixture page.
+  defp menu_page do
+    entry = fn id, label, to ->
+      {%Block{id: id, type: "halyard.entry@1", label: label},
+       %Action{
+         id: "go-" <> id,
+         kind: "open",
+         label: "Open",
+         to: to,
+         scope: %Scope{level: "block", target: id}
+       }}
+    end
+
+    {blocks, actions} =
+      Enum.unzip([entry.("live", "Live", @live), entry.("static", "Static", @static)])
+
+    %{fixture_page(@menu, "1", "") | title: "Menu", blocks: blocks, actions: actions}
+  end
+
   # Reports whether path is prefix or a path below it.
   defp under?(path, prefix), do: path == prefix or String.starts_with?(path, prefix <> "/")
 
@@ -183,10 +203,7 @@ defmodule Halyard.ConformFixture do
        title: "Fixture",
        home: @live,
        search: @echo <> "/search",
-       nav: [
-         %NavItem{label: "Live", path: @live},
-         %NavItem{label: "Static", path: @static}
-       ]
+       menu: @menu
      }}
   end
 
@@ -214,6 +231,9 @@ defmodule Halyard.ConformFixture do
 
       "/conform/nav" ->
         {:ok, nav_page()}
+
+      @menu ->
+        {:ok, menu_page()}
 
       "/conform/big" ->
         {:ok, big_page()}

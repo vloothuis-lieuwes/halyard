@@ -37,7 +37,7 @@ export const PANEL_STYLE = `
 .panel td, .panel th, .panel code, .panel .chip, .panel .link, .panel .sub, .panel li { unicode-bidi: isolate; }
 .panel .badge { padding: 0 6px; border-radius: 3px; color: #fff; font-weight: 600; }
 .panel .k-block { background: #1d6fd8; } .panel .k-markup { background: #c46a00; } .panel .k-mark { background: #8b3fc7; }
-.panel .k-nav { background: #2e7d32; } .panel .k-page { background: #00838f; }
+.panel .k-page { background: #00838f; }
 .panel .chip { display: inline-block; padding: 0 5px; margin: 1px 2px 1px 0; border: 1px solid var(--line); border-radius: 9px; white-space: nowrap; }
 .panel .chip.ok { color: var(--ok); border-color: currentColor; } .panel .chip.bad { color: var(--bad); border-color: currentColor; }
 .panel .chip.warn { color: var(--warn); border-color: currentColor; } .panel .chip.off { color: var(--muted); text-decoration: line-through; }
@@ -70,16 +70,14 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
   const { "4 json": page, "2 outline": outlineText, ...rest } = i;
   const json = JSON.stringify(rest, null, 2);
   const sel = i["0 selected"];
-  const nav = i["0 nav"];
+  const entry = i["0 entry"];
   const pg = i["1 page"];
   return html`<section class="panel" role="dialog" aria-label="Halyard inspection">
     <header>
       <div class="top">
         ${sel
           ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${t(sel.type)}</code>` : nothing}${renderChip(sel)}`
-          : nav
-            ? html`<span class="badge k-nav">nav</span><code>${t(nav.path)}</code>`
-            : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
+          : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
         <span class="tools">
           ${sel || pg ? html`<button type="button" title="Copy this item as context for a coding agent" @click=${(e: Event) => copyTo(e, h, agentText(i))}>Copy for agent</button>` : nothing}
           <button type="button" @click=${(e: Event) => copyTo(e, h, json)}>Copy JSON</button>
@@ -93,10 +91,10 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
     </header>
     <div class="body">
       ${sel ? selectedView(sel, h) : nothing}
-      ${nav ? navView(nav) : nothing}
+      ${entry ? section("Menu entry", null, entryView(entry)) : nothing}
       ${i.leaving ? html`<p class="muted">The element belongs to a view that is leaving the screen.</p>` : nothing}
       ${i.none ? html`<p class="muted">No Halyard view holds the element.</p>` : nothing}
-      ${pg ? pageView(pg, i["3 invalid"], !sel && !nav, h) : nothing}
+      ${pg ? pageView(pg, i["3 invalid"], !sel, h) : nothing}
       ${outlineText ? html`<details @toggle=${(e: Event) => fillOnOpen(e, () => outlineText)}><summary>Outline</summary><pre></pre></details>` : nothing}
       <details @toggle=${(e: Event) => fillOnOpen(e, () => json)}><summary>JSON</summary><pre></pre></details>
       ${page ? keyed(`${pg?.screen}\n${pg?.path}\n${pg?.position}`, html`<details @toggle=${(e: Event) => fillOnOpen(e, () => JSON.stringify(page, null, 2))}><summary>Page JSON</summary><pre></pre></details>`) : nothing}
@@ -278,8 +276,9 @@ function problemView(w: Problem): TemplateResult {
   return html`<code>${t(w.code)}</code>${w.subject ? html` ${t(w.subject)}` : nothing}${w.path ? html` ${t(w.path)}` : nothing}${w.detail ? html`: ${t(w.detail)}` : nothing}`;
 }
 
-function navView(nav: NonNullable<Inspection["0 nav"]>): TemplateResult {
-  return html`<table>${Object.entries(nav).map(([k, v]) => html`<tr><th class="mono">${t(k)}</th><td class="mono">${t(show(v))}</td></tr>`)}</table>`;
+/** The menu entry a block stands for (spec 10.6). */
+function entryView(entry: NonNullable<Inspection["0 entry"]>): TemplateResult {
+  return html`<table>${Object.entries(entry).map(([k, v]) => html`<tr><th class="mono">${t(k)}</th><td class="mono">${t(show(v))}</td></tr>`)}</table>`;
 }
 
 function pageView(p: PageInfo, invalid: string | undefined, open: boolean, h: PanelHandlers): TemplateResult {

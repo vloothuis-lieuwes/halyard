@@ -83,7 +83,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `actions` | no | Actions on this page. |
 | `classes` | no | Class id to class. |
 | `warnings` | no | Problems the user should see (section 8). |
-| `regions` | no | Places beside this screen where the client shows live pages, such as a sidebar (10.2). |
+| `regions` | no | Places beside this screen where the client shows live pages, such as a panel of details (10.2). |
+| `menu` | no | The path of the menu page of this screen, in place of the shell's (10.6). |
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
@@ -607,6 +608,8 @@ app. So:
 - `main`: a primary action of its scope. A client shows a page action of
   weight `main` as a visible control, such as a header button with its
   `key` hint, and not only in a menu.
+  On the menu page, an entry action of weight `main` makes its block a
+  main entry, which a phone keeps in its tab bar (10.6).
 - `other`: an ordinary action. A client MAY put page actions of this
   weight in an overflow menu.
 - `decline`: a negative choice that loses nothing, such as Cancel, Back
@@ -1736,50 +1739,43 @@ user, like every frame (section 15).
 ## 10. Shell
 
 ```json
-{"halyard": "2.1", "title": "Tickets", "home": "/board/tickets",
- "nav": [{"label": "Board", "path": "/board/tickets", "group": "Delivery"}]}
+{"halyard": "2.1", "title": "Tickets", "home": "/board/tickets", "menu": "/_menu"}
 ```
 
-The shell is what a client loads first. `nav` entries are in display order;
-`group` is a heading. The shell MAY carry `regions`, the regions of
-screens whose page declares none (10.2). A `nav` entry MAY carry
-`prefetch`, `intent` or `visible`, to let the client fetch its `path` early
-(10.3), a `key` (10.4), and a `region`, to open its page in a region
-of the current screen (10.2.3). The shell MAY carry `search`, the path of a
+The shell is what a client loads first. The shell MAY carry `menu`, the
+path of the menu page (10.6), and `regions`, the regions of screens whose
+page declares none (10.2). The shell MAY carry `search`, the path of a
 page that finds items by text (10.5).
 
-**Main entries.** A `nav` entry MAY carry `weight`. The value `main` says
-the user needs this destination in reach at all times. It is the server's
-choice, not a user setting. Any other value, or none, is an ordinary entry.
-A client that always shows the whole `nav` MAY ignore `weight`. A client
-with little room keeps main entries in reach. It honours at most 3 main
-entries, in `nav` order, and ignores the rest. It does not honour an entry
-whose `path` fails the path check (10.1) or that has a `region` (10.2.3).
-
-A leading region type MAY give the main entries instead, from its page.
-Its vocabulary says how. While the screen has such a region, the client
-uses its entries, not the shell `nav`.
+**Main entries.** A main entry is a menu entry the user needs in reach at
+all times (10.6). It is the server's choice, not a user setting. A client
+that always shows the whole menu MAY ignore it. A client with little room
+keeps main entries in reach.
 
 **On a phone.** A client on a phone SHOULD show a tab bar with these tabs,
-in this order:
+in this order. The main entries and the Menu tab come from the menu of
+the Home tab's current screen (10.6).
 
 - Home: the shell `home`. A switch between places (spaces) that the
-  leading region offers stays visible here, for example as a title menu.
-- One tab per honoured main entry, labelled with the entry's `label`.
-- Menu: the whole menu. That is the leading region's page when the screen
-  has one, else every shell `nav` entry. The client MAY fold headed parts.
+  menu page offers stays visible here, for example as a title menu.
+- One tab per main entry, labelled with the entry's label (10.6).
+- Menu: the menu page. The client MAY fold headed sections.
 - Search, when the shell has `search` (10.5).
 
 Each tab keeps its own stack of screens (10.1). The bottom screen of Home
-is `home`, and the bottom screen of a main tab is its entry's `path`.
-Opening an entry from Menu or a result from Search pushes a screen in that
-tab, so back returns to the menu or the results. Switching tabs keeps every
-stack. Choosing the tab that is already selected returns it to its bottom
-screen, and asks first when a screen it drops holds unsaved edits. A
-switch to another place resets every stack: Home starts at the new path
-and the other tabs start afresh. It asks once first when any tab holds
-unsaved edits. With no main entries, no menu and no `search`, a phone
-shows Home alone, without a tab bar.
+is `home`, the bottom screen of a main tab is its entry's path, and the
+bottom screen of Menu is the menu page. Opening an entry from Menu or a
+result from Search pushes a screen in that tab, so back returns to the
+menu or the results. Switching tabs keeps every stack. Choosing the tab
+that is already selected returns it to its bottom screen, and asks first
+when a screen it drops holds unsaved edits. A switch to another place
+resets every stack: Home starts at the new path and the other tabs start
+afresh. It asks once first when any tab holds unsaved edits. When the
+Home tab reaches a screen with another menu path, the client resets the
+stacks of the Menu tab and the main tabs in the same way, and asks first
+when one of them holds unsaved edits. With no main
+entries, no menu and no `search`, a phone shows Home alone, without a tab
+bar.
 
 A terminal client MAY show the main entries as a one-line bar with keys,
 beside its key hints. A browser in a narrow window MAY show the same tabs
@@ -1788,7 +1784,7 @@ as a phone.
 **Language and time zone.** The shell MAY carry `lang` and `timeZone`:
 
 ```json
-{"halyard": "2.1", "title": "Taken", "lang": "nl", "timeZone": "Europe/Amsterdam", "nav": []}
+{"halyard": "2.1", "title": "Taken", "lang": "nl", "timeZone": "Europe/Amsterdam"}
 ```
 
 | Field | Meaning |
@@ -1927,9 +1923,9 @@ on the stack.
 ### 10.2 Regions
 
 A **region** is a place beside the current screen where the client shows
-live pages, such as a sidebar with live counts or a panel with the details
+live pages, such as a list with live counts or a panel with the details
 of a selected row. A **region type** is a vocabulary type, such as
-`halyard-ui.sidebar@1`, that says what a region is for and how clients draw it
+`halyard-ui.inspector@1`, that says what a region is for and how clients draw it
 (`manifest.md` 2.2). The **region stack** is the list of pages open in one
 region, oldest first. It is separate from the screen stack of 10.1.
 
@@ -1940,8 +1936,8 @@ screen and what navigation from it does belong to its region type.
 **What a region type says.** Besides what its regions are for, a region
 type says:
 
-- Its placement on a wide screen. `leading` regions go where a sidebar
-  goes, in display order. `trailing` regions go after the main screen.
+- Its placement on a wide screen. `leading` regions go after the menu
+  (10.6), before the main screen, in display order. `trailing` regions go after the main screen.
   `overlay` regions go beside the leading regions, over the main screen,
   which does not move or shrink. An `overlay` region shows only while its
   region stack holds a page, and its entry carries no `path` (10.2.1). A
@@ -1967,7 +1963,7 @@ display order:
 
 ```json
 "regions": [
-  {"id": "nav", "type": "halyard-ui.sidebar@1", "path": "/s/x/_side"},
+  {"id": "lists", "type": "halyard-ui.lists@1", "path": "/s/x/_lists"},
   {"id": "peek", "type": "halyard-ui.flyout@1"},
   {"id": "detail", "type": "halyard-ui.inspector@1", "props": {"label": "Details"}}
 ]
@@ -2000,8 +1996,8 @@ no baseline, so no core cap is needed: a client that lists a region type
 handles regions.
 
 A server SHOULD keep what a region shows reachable for a client that draws
-no region of that type: for a sidebar, the shell `nav`; for a region that
-actions open, the same actions open their page as a screen (10.2.3).
+no region of that type. For a region that actions open, the same actions
+open their page as a screen (10.2.3).
 
 A client never draws a region type it does not render. With caps in use,
 an unknown type points to a server bug: the client ignores the entry and
@@ -2064,18 +2060,18 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
   closes only that menu. The outside click only closes: the control under
   it gets no press, focus or activation, also when the user keeps a draft
   (10.2.5). So a click behind the overlay never runs an action. A click on
-  another part of the window, such as a sidebar or the shell `nav`, acts as
+  another part of the window, such as the menu (10.6), acts as
   usual. Where the client draws the region as a sheet, the platform's
   rules for sheets apply instead.
 - **Toggle.** Each page of an `overlay` region's stack keeps its opener: the
   `open` action that pushed it, by the action's `id`, the block it acts on
-  and the page it is on, or the shell `nav` entry. When the user activates
+  and the page it is on. When the user activates
   that opener again, with any control or key, while the page it pushed is
   still in the region stack, the client closes that page and the pages
   above it instead of opening the page again. It asks first as 10.2.5 says.
   An update in place keeps the opener of the page. A query form (6.5.1) is
   no opener: sending it again shows its new results. For an `overlay` region
-  this replaces the rule below that a `nav` entry fetches the page again.
+  this replaces the rule of 10.6 that a menu entry fetches the page again.
   The second click of a double click is not a new activation.
 - **Focus after a close.** When the user closes a page of an `overlay`
   region with Escape, a close control, an outside click or a toggle, focus
@@ -2086,42 +2082,13 @@ An action of kind `open` (6.1) MAY carry `region`, the `id` of a region:
   the current screen. A client with a cursor instead of focus, such as a
   terminal, moves its cursor the same way.
 - An outcome cannot name a region. Only the user's activation of an `open`
-  action or a shell `nav` entry (below), with its own control or its
+  action, from the screen, a region or the menu (10.6), with its own control or its
   `key`, fills a region.
 - A client MAY mark the block whose action filled a region as selected,
   while the page that action opened is in the region.
 
-**Nav entries.** A shell `nav` entry MAY carry `region`, the `id` of a
-region:
-
-```json
-{"label": "My tasks", "path": "/tasks/mine", "region": "peek", "key": "t"}
-```
-
-The user's activation of the entry, from any control that offers it (a
-sidebar, a tab bar, its `key`), follows these rules:
-
-- When the current screen has a region with that id, and the current entry
-  of the screen stack is not a task, the client replaces that region's
-  stack with `{path}`, as an `open` action from the screen does. When the
-  region already shows `path`, the client fetches it again. In an
-  `overlay` region where this entry opened that page, the toggle rule
-  above closes it instead. The screen
-  stack does not change.
-- Otherwise the client ignores `region` and resets the screen stack to
-  `{path}`, as for any `nav` entry. This includes a client that draws no
-  region of that type, a screen whose regions have no such id, and a task
-  on top, which a region page would open behind.
-- A client does not mark an entry with `region` as the current screen,
-  such as with `aria-current`. A link the client draws for the entry still
-  leads to `path` as a screen, so opening it in a new window or tab opens
-  a screen.
-
-The regions of a page replace the shell's (10.2.1). A server that wants an
-entry to open in a region on every screen declares that region on the
-shell, and on each page that declares its own `regions`. A library's strict
-check reports a `nav` entry whose `region` breaks the id grammar or names
-no region of the shell.
+A menu entry (10.6) whose entry action has `region` follows the rules of
+10.6 for choosing an entry.
 
 #### 10.2.4 Lifetime
 
@@ -2148,9 +2115,7 @@ return from such a task.
 A region keeps the last page it showed on view until a new page of that
 region arrives or its path changes: through a fetch, a reconnect, a hidden
 tab and a restart of the client. A region with no page yet shows an empty
-frame. Once the screen or the shell names a region the client draws, the
-client does not show the shell `nav` in its place; the shell `nav` is for a
-client that draws no region of that type (10.2.2).
+frame.
 
 #### 10.2.5 Acting in a region
 
@@ -2166,9 +2131,9 @@ A region is not part of the screen stack.
   or of an outcome, follows the region type. A type that **pushes** opens
   `to` on the screen stack by `intent` (10.1, step 2). A type that
   **resets** replaces the screen stack with one entry `{to}`, intent
-  `drill`, as a shell `nav` entry does, unless `intent` is `task`: then it
+  `drill`, as a menu entry does (10.6), unless `intent` is `task`: then it
   opens `to` as a task on the current screen stack (10.1, step 2), so a
-  form or dialog from a sidebar opens over the current page. A client that
+  form or dialog from the menu opens over the current page. A client that
   knows no rule for the type resets. A `to` that breaks the path rules of 10.1 is ignored.
 - The client applies an outcome's navigation and `focus` only while the
   page the submit came from is still shown in its region.
@@ -2203,23 +2168,24 @@ whether and when to do so. The default is not to.
 Absent, or any other value or type, means no prefetch. It never makes the
 page invalid.
 
-**Permission.** A path may be prefetched when a `nav` entry of the shell, or
-at least one offered action (6.3, 6.6) on a subject of the page, gives
+**Permission.** A path may be prefetched from a page when at least one
+offered action (6.3, 6.6) on a subject of the page gives
 exactly that string and has a level. The highest level wins: `visible`, then
 `intent`. An action without a level does not veto. On actions the member
 counts only for kind `open` that is not a query form (6.5.1), and never
 for scope level `gesture`. A client ignores it elsewhere. A path that breaks the
 path rules of 10.1 never counts. To allow it for some blocks only, a server
-targets the action with a selector (6.2).
+targets the action with a selector (6.2). Each page the client shows, the
+menu page and region pages included, gives permission for its own actions,
+each within the limits below.
 
 Only the first 16 actions of the page, in page order, that have a level,
 kind `open`, are not a query form and have a scope level other than `gesture` count. The rest
 are ignored. A `to` or a filled path over 2048 bytes (UTF-8) never counts,
-nor does a `nav` path over that. The actions fill at most 1000 paths: actions in page order, and for each
+The actions fill at most 1000 paths: actions in page order, and for each
 its subjects in the order of `blocks` or `markup`; for level `mark`, the
 kept marks of each block in `blocks` order, in mark order. Later subjects get none.
-So actions give at most 1000 paths of at most 2048 bytes, and `nav` entries
-add their own.
+So a page gives at most 1000 paths of at most 2048 bytes.
 
 **Request.** A prefetch is a page request with `prefetch=intent` or
 `prefetch=visible` in the query. The server MUST authorize it and build the
@@ -2254,7 +2220,7 @@ One that fetches because items are on screen:
   background, while the shown page is held, or on a metered, low-data or
   battery-saving state it can tell.
 - MUST count only the primary `open` action of a block in the screen's own
-  page. Shell `nav`, menus and region pages do not count.
+  page. The menu page, menus and region pages do not count.
 - MUST fetch at most 3 distinct paths per screen-stack entry, each once,
   without retry. Going back, a frame, a drop or a reconnect does not restore
   this. Paths fetched through intent do not use it.
@@ -2288,24 +2254,28 @@ page as not up to date, offers no actions and offers a retry.
 ### 10.4 Navigation keys
 
 ```json
-{"label": "Search", "path": "/search", "key": "s"}
+{"id": "go-mine", "kind": "open", "label": "Open", "to": "/tasks/mine", "key": "t",
+ "scope": {"level": "block", "target": "mine"}}
 ```
 
-A `nav` entry's `key` names the entry for the keyboard. It is one
-character from `a-z` or `0-9`. Like an action's `key` (6.1), it is a hint:
-the server does not rely on it.
+The `key` of a menu entry's entry action (10.6) also names the entry for
+the keyboard, wherever the user is. It is valid when it is one character
+from `a-z` or `0-9`. Like any action's `key` (6.1), it is a hint: the
+server does not rely on it.
 
-The usable keys of a shell are the valid keys, each taken from the first
-entry that carries it. A client ignores a key that is not valid and a key
-that an earlier entry already carries.
+The usable keys of a menu page are the valid keys of its entries, each
+taken from the first entry, in block order, that carries it. A client
+ignores a key that is not valid and a key that an earlier entry already
+carries. The keys in use are those of the menu page the client shows for
+the current screen, read when the user presses the key. A screen whose
+page names its own menu uses that menu's keys only.
 
 The client chooses the gesture that suits its platform. A web client and
 a terminal client SHOULD open an entry when the user presses `g` and then
 the entry's key, within about two seconds, outside a text input. Browsers
 and window managers already take modifier keys and digits. A desktop
 client MAY offer the entries in a menu with its own shortcuts instead. A
-client opens the entry as it opens the entry when it is chosen from the
-shell's navigation.
+client opens the entry as when it is chosen from the menu (10.6).
 
 A client that lists keyboard shortcuts lists these keys with the entry
 labels. A client that draws a page with a query form (6.5.1) SHOULD focus
@@ -2317,13 +2287,13 @@ assistive technology. A client SHOULD let the user turn them off.
 ### 10.5 Search
 
 ```json
-{"halyard": "2.1", "title": "Tickets", "search": "/search", "nav": []}
+{"halyard": "2.1", "title": "Tickets", "search": "/search"}
 ```
 
 The shell's `search` is the path of a **search page**: an ordinary page
 that lists the items whose title, id or other text matches a query. A
 client that offers a quick way to find an item, such as a command palette,
-uses it, and lists only the results. Shell entries and actions are not
+uses it, and lists only the results. Menu entries and actions are not
 part of such a dialog: a menu that needs a search is too large.
 
 **Query.** The client removes ASCII white space (U+0009, U+000A, U+000C,
@@ -2361,6 +2331,119 @@ server SHOULD put at most 20 blocks on the page and MAY limit how often a
 user searches. A page request does not change data (11), so a fetch per
 pause is safe to repeat. The text is user input: a server checks it like
 any other value, and SHOULD NOT write it to logs.
+
+### 10.6 Menu
+
+```json
+{"halyard": "2.1", "path": "/_menu", "title": "Tickets", "position": "m1",
+ "blocks": [
+   {"id": "board", "type": "halyard.entry@1", "label": "Board"},
+   {"id": "mine", "type": "halyard.entry@1", "label": "My tasks"}],
+ "markup": [{"id": "work", "kind": "halyard.section@1", "label": "Work", "start": "board", "end": "mine"}],
+ "actions": [
+   {"id": "go-board", "kind": "open", "label": "Open", "to": "/board", "weight": "main", "key": "b",
+    "scope": {"level": "block", "target": "board"}},
+   {"id": "go-mine", "kind": "open", "label": "Open", "to": "/tasks/mine", "region": "peek", "key": "t",
+    "prefetch": "intent", "scope": {"level": "block", "target": "mine"}}]}
+```
+
+The **menu page** is an ordinary page (section 2) that lists where the
+user can go: the places of the app, grouped by `halyard.section@1`
+markup. The shell's `menu` names it. The page of a screen MAY carry
+`menu` too, such as a menu per space. The **menu of a screen** is its
+page's `menu`, else the shell's. Only the page of a screen counts: a
+`menu` on a region page or on a menu page is ignored. A `menu` that breaks
+the path rules of 10.1 counts as absent; the client reports it to
+developers, and a library's strict check reports it to the server's
+developers. While a task is on top of the screen stack, the menu is that
+of the anchor (10.2.4), so opening a task does not change the menu.
+
+The name says what the page is: the list of what the app offers. It
+stays the menu whether a client draws it as a column, a tab or a list.
+
+**Entries.** The **entry action** of a block of the menu page is the
+first action of the page, in page order, that is offered on the block
+(6.3, 6.6), has kind `open`, is not a query form (6.5.1) and has scope
+level `block`. A block with an entry action whose filled `to` follows the
+path rules of 10.1 is a **menu entry**. Its **label** is the block's
+label (section 13); its **path** is the filled `to`. A block whose entry
+action breaks the path rules is not an entry, and the client reports it;
+it does not fall back to a later action. The block's other actions are
+ordinary actions.
+
+**Main entries.** A menu entry is a main entry when its entry action has
+weight `main` (6.1.5), no `region`, and an `intent` other than `task`. A
+client honours at most 3 main entries, in block order, each with a path
+that no earlier main entry has, and ignores the rest. A library's strict
+check reports a menu page with more than 3 entries that the rule above
+makes main, counted before the limit and before repeated paths are
+removed. On the menu page,
+`weight: main` on an entry action means exactly this. The main entries of
+a screen come from its menu.
+
+**Drawing.** A client MUST offer the menu of the current screen whenever
+the screen has one: a web or desktop client as a column before the main
+screen, a phone as its Menu tab (10), a terminal as a column or behind a
+key. A client that draws no regions offers it too. It draws the page with
+its lens, or as the outline (section 13), like any page, and where the
+platform has one, as a navigation landmark. When the current screen is the
+menu page itself, the client MAY leave the menu out.
+
+The menu is not a region and has no region `id`, so no action opens a
+page in it. It behaves as a region of placement `leading` that comes
+before every other region, shows 1 page and has navigation rule `reset`
+(10.2):
+
+- When the current screen changes and the menu of the new screen has the
+  same path, the client keeps the menu page and its stream. Otherwise it
+  shows the new menu. While the new screen's page loads, or when it
+  fails, the client keeps the menu it shows.
+- An update in place (10.2.3) replaces the menu page with the new path,
+  until the menu of the screen changes. It comes before the rules for
+  choosing an entry below: an entry action that leads to the menu page's
+  own path with another query updates the menu in place.
+- A submit from the menu page sends no `stack`; a dismiss from it closes
+  nothing (10.2.5).
+- Navigation from the menu page, of an action that names no region or of
+  an outcome, resets the screen stack, unless `intent` is `task`
+  (10.2.5). On a phone, choosing an entry in the Menu tab pushes it in
+  that tab instead (10).
+- When the menu page fails, with any problem or a network error, the
+  client shows the problem in its place, with a way to try again. The
+  menu never goes empty without a sign. The screen stays.
+
+**Startup.** Once the client has the shell, it fetches the first screen's
+page and the shell's menu page at once, and draws each when it arrives.
+When the first page names another menu, the client drops the shell's and
+fetches that one.
+
+**Choosing an entry.** The user's activation of a menu entry, from any
+control that offers it (the menu, a tab bar, its key), follows these
+rules:
+
+- When the entry action has `region`, the current screen has a region
+  with that id, and the current entry of the screen stack is not a task,
+  the client opens the path in that region (10.2.3). When the region
+  already shows that path, the client fetches it again. In an `overlay`
+  region where this entry opened that page, the toggle rule of 10.2.3
+  closes it instead. The screen stack does not change.
+- Otherwise, when the entry action has `intent: task`, the client opens
+  the path as a task on the current screen stack (10.1, step 2).
+- Otherwise the client resets the screen stack to `{path}`. When the
+  stack is that one screen already, it fetches the page again.
+
+A server that wants an entry to open in a region on every screen declares
+that region on the shell, and on each page that declares its own
+`regions`, since those replace the shell's (10.2.1).
+
+**Current entry.** A client SHOULD mark as current the entry whose path,
+without its query, equals the path of the anchor (10.2.4) without its
+query; else the entry whose path, without its query, followed by `/`, is
+the longest prefix of it; with a tie, the first entry. So an entry `/` is
+current only on the screen `/`. It marks it with `aria-current` or the platform's
+equivalent. It does not mark an entry whose entry action has `region`. A
+link the client draws for such an entry still leads to its path as a
+screen, so opening it in a new window or tab opens a screen.
 
 ## 11. HTTP binding
 

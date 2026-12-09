@@ -44,7 +44,7 @@ type LensEnv struct {
 	// it pushes a screen; from a region page it follows the region type's
 	// rule (spec 10.2.5): push opens a screen, reset replaces the stack.
 	Open func(path string) tea.Cmd
-	// Reset replaces the whole stack with path, as a shell nav entry
+	// Reset replaces the whole stack with path, as a menu entry
 	// does. It asks first when a form has unsaved edits.
 	Reset func(path string) tea.Cmd
 	// Save fetches path, a path under the server base taken from

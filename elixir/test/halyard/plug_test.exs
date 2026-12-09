@@ -147,7 +147,7 @@ defmodule Halyard.PlugTest do
   end
 
   test "shell, catalog and manifests" do
-    assert get("/shell") |> assert_json(200) == ~s({"halyard":"2.0","title":"T","nav":[]}\n)
+    assert get("/shell") |> assert_json(200) == ~s({"halyard":"2.0","title":"T"}\n)
     assert get("/catalog") |> assert_json(200) == Catalog.catalog_json(Catalog.baseline())
     assert get("/manifests") |> assert_json(200) == Catalog.manifests_json(Catalog.baseline())
   end
@@ -668,7 +668,10 @@ defmodule Halyard.PlugTest do
                  SSE.feed(SSE.new(), conn.resp_body)
       end)
 
-    assert log == ""
+    # Async tests log meanwhile (capture_log sees every process), so only
+    # this test's own sources count.
+    refute log =~ "halyard server"
+    refute log =~ "stream"
   end
 
   defp label(p, l), do: Provider.label(p, l)

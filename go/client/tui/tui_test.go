@@ -199,7 +199,7 @@ func TestRedirectToOtherOriginRefused(t *testing.T) {
 	var gotAuth string
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
-		w.Write([]byte(`{"halyard":"2.0","title":"x","nav":[]}`))
+		w.Write([]byte(`{"halyard":"2.0","title":"x"}`))
 	}))
 	defer other.Close()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -262,9 +262,12 @@ func newHarnessStatus(t *testing.T, page *halyard.Page, onSubmit func(*halyard.S
 		defer mu.Unlock()
 		switch r.URL.Path {
 		case "/shell":
-			json.NewEncoder(w).Encode(halyard.Shell{Halyard: halyard.Version, Title: "S" + evil, Home: page.Path,
-				Nav: []halyard.NavItem{{Label: "Home" + evil, Path: page.Path}}})
+			json.NewEncoder(w).Encode(halyard.Shell{Halyard: halyard.Version, Title: "S" + evil, Home: page.Path, Menu: "/_menu"})
 		case "/page":
+			if r.URL.Query().Get("path") == "/_menu" {
+				json.NewEncoder(w).Encode(testMenuPage("/_menu", testEntry{label: "Home" + evil, path: page.Path}))
+				return
+			}
 			h.mu.Lock()
 			h.paths = append(h.paths, r.URL.Query().Get("path"))
 			h.mu.Unlock()

@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
 import { html } from "lit";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import { colorInput, Renderers } from "../src/index.js";
 
-const shell: Shell = { halyard: "2.1", title: "Test", home: "/list", nav: [{ label: "List", path: "/list" }] };
+const shell: Shell = { halyard: "2.1", title: "Test", home: "/list" };
 
 function pages(): Record<string, Page> {
   return {
@@ -797,6 +797,13 @@ describe("<halyard-app>", () => {
   });
 
   it("dismisses a screen that is gone when history brings it back", async () => {
+    shell.menu = "/_menu";
+    server.pages["/_menu"] = {
+      halyard: "2.1", path: "/_menu", title: "Menu", position: "1",
+      blocks: [{ id: "list", type: "halyard.entry@1", label: "List" }],
+      actions: [{ id: "go", kind: "open", label: "Open", to: "/list", scope: { level: "block" } }],
+    };
+    onTestFinished(() => void delete shell.menu);
     app.remove();
     history.replaceState(null, "", "/#/list");
     app = document.createElement("halyard-app");
@@ -808,7 +815,7 @@ describe("<halyard-app>", () => {
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     const withItem = history.state;
-    app.querySelector<HTMLButtonElement>(".hy-nav-item")!.click();
+    app.querySelector<HTMLElement>('[data-hy-menu] [data-hy-id="list"] .hy-open')!.click();
     await settle(app);
     delete server.pages["/item"];
     window.dispatchEvent(new PopStateEvent("popstate", { state: withItem }));

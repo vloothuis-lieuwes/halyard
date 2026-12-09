@@ -1,7 +1,7 @@
 import { navigate, validPath, type Nav } from "./nav.js";
 import type { SubmitQueue } from "./queue.js";
 import { PageSession, type SessionOptions } from "./session.js";
-import type { Action, NavItem, Page, Region, Screen, Shell } from "./types.js";
+import type { Action, Page, Region, Screen, Shell } from "./types.js";
 
 /** The most region entries a list holds (spec 10.2.1). */
 export const MAX_REGIONS = 32;
@@ -110,18 +110,6 @@ export function regionInPlace(regions: readonly Region[], stacks: RegionStacks, 
   const shown = at >= 0 ? st[at] : r?.path;
   if (!r || !shown || !validPath(to) || !samePage(shown, to)) return null;
   return regionOpen(regions, stacks, from, { id: "", kind: "open", label: "", scope: { level: "page" }, to, region: from }, at);
-}
-
-/**
- * Applies the user's activation of shell nav entry e (spec 10.2.3, nav
- * entries). Returns the new stacks of every region in regions, or null when
- * the client resets the screen stack to the entry's path instead: the entry
- * names no region of the screen, or task is true (the current entry of the
- * screen stack is a task). stacks is not changed.
- */
-export function navOpen(regions: readonly Region[], stacks: RegionStacks, e: NavItem, task = false): RegionStacks | null {
-  if (task || !e.region) return null;
-  return regionOpen(regions, stacks, null, { id: "", kind: "open", label: e.label, scope: { level: "page" }, to: e.path, region: e.region });
 }
 
 /**
