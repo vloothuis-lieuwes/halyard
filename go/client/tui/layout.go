@@ -366,10 +366,28 @@ func goneTitle(code string) string {
 }
 
 // toolbar lists the page actions of weight main, with their keys (spec
-// 6.1.5). Other keyed page actions are in the key bar.
+// 6.1.5). Other keyed page actions are in the key bar. An action without
+// a key shows the chord that runs it: p, then its accelerator in the
+// page menu.
 func toolbar(pv *pageView) string {
 	var parts []string
 	menus := map[string]int{} // menu name → index in parts
+	items := groupItems(pv, pv.res.PageActions(), pv.page.Subject)
+	pickAccels(items)
+	chord := func(accel string) string {
+		if accel == "" {
+			return ""
+		}
+		return Styles.Key.Render("p·"+accel) + " "
+	}
+	accelOf := func(a *halyard.Action, label string) string {
+		for _, it := range items {
+			if !it.nested && (a != nil && it.action == a || a == nil && it.label == label) {
+				return it.accel
+			}
+		}
+		return ""
+	}
 	for _, a := range pv.res.PageActions() {
 		if a.Weight != "main" {
 			continue
@@ -387,6 +405,10 @@ func toolbar(pv *pageView) string {
 				continue
 			}
 			menus[name] = len(parts)
+			if key == "" {
+				parts = append(parts, chord(accelOf(nil, name+" ▸"))+barLabel(name)+" ▸")
+				continue
+			}
 			parts = append(parts, barLabel(name)+" ▸ "+Styles.Key.Render(key))
 			continue
 		}
@@ -396,6 +418,8 @@ func toolbar(pv *pageView) string {
 		}
 		if key != "" {
 			label = Styles.Key.Render(keyGlyph(key)) + " " + label
+		} else {
+			label = chord(accelOf(a, "")) + label
 		}
 		parts = append(parts, label)
 		if len(parts) == 6 {

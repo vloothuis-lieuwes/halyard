@@ -73,8 +73,8 @@ func TestAppMarkMenu(t *testing.T) {
 	})
 	h.until("Alpha")
 	h.key("a")
-	screen := h.until("Bob notes")
-	if !strings.Contains(screen, "Ann asks") || !strings.Contains(screen, "Comment on text") {
+	screen := plain(h.until("notes"))
+	if !strings.Contains(screen, "Bob notes") || !strings.Contains(screen, "Ann asks") || !strings.Contains(screen, "Comment on text") {
 		t.Fatalf("menu:\n%s", screen)
 	}
 	// The quote twin first, then the marks in order.

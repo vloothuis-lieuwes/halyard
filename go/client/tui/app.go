@@ -1068,13 +1068,13 @@ func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
 	return nil
 }
 
-func (m *model) itemFor(pv *pageView, a *halyard.Action, subject string) menuItem {
+func itemFor(pv *pageView, a *halyard.Action, subject string) menuItem {
 	key := a.Key
 	if slices.Contains(reserved, key) {
 		key = ""
 	}
 	return menuItem{
-		label: a.Label, key: key, help: a.Help, decline: isDanger(a),
+		label: a.Label, key: key, help: a.Help, decline: isDanger(a), action: a,
 		run: func(m *model) tea.Cmd { return m.perform(pv, a, subject) },
 	}
 }
@@ -1123,7 +1123,7 @@ func (m *model) markItems(pv *pageView, b *halyard.Block) []menuItem {
 				return nil
 			}
 			// Opened after the current menu closes.
-			return func() tea.Msg { return openMenuMsg{&menu{title: mk.Label, items: acts}} }
+			return func() tea.Msg { return openMenuMsg{actionsMenu(mk.Label, acts)} }
 		}})
 	}
 	return items
@@ -1147,7 +1147,7 @@ func (m *model) fieldItems(pv *pageView, b *halyard.Block) []menuItem {
 	var items []menuItem
 	for _, f := range cls.Edit {
 		for _, a := range pv.res.FieldActions(b.ID, f) {
-			it := m.itemFor(pv, a, b.ID)
+			it := itemFor(pv, a, b.ID)
 			it.label = a.Label
 			if lbl := fieldLabel(b, f); lbl != "" && !strings.EqualFold(lbl, a.Label) {
 				it.label = lbl + ": " + a.Label
@@ -1172,7 +1172,7 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 		return nil
 	}
 	if items := m.fieldItems(pv, r.block); len(items) > 0 {
-		m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+		m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
 		return nil
 	}
 	acts := pv.editActions(r)
@@ -1185,9 +1185,9 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 	}
 	var items []menuItem
 	for _, a := range acts {
-		items = append(items, m.itemFor(pv, a, r.id()))
+		items = append(items, itemFor(pv, a, r.id()))
 	}
-	m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+	m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
 	return nil
 }
 

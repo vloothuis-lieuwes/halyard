@@ -18,12 +18,17 @@ func menuOf(a *halyard.Action) string {
 // actions follow it as nested items, "Name › Label", which a menu shows
 // only while it filters.
 func (m *model) grouped(pv *pageView, actions []*halyard.Action, subject string) []menuItem {
+	return groupItems(pv, actions, subject)
+}
+
+// groupItems is grouped without a model, so the toolbar can repeat it.
+func groupItems(pv *pageView, actions []*halyard.Action, subject string) []menuItem {
 	var items []menuItem
 	done := map[string]bool{}
 	for _, a := range actions {
 		name := menuOf(a)
 		if name == "" {
-			items = append(items, m.itemFor(pv, a, subject))
+			items = append(items, itemFor(pv, a, subject))
 			continue
 		}
 		if done[name] {
@@ -33,10 +38,10 @@ func (m *model) grouped(pv *pageView, actions []*halyard.Action, subject string)
 		var sub []menuItem
 		for _, b := range actions {
 			if menuOf(b) == name {
-				sub = append(sub, m.itemFor(pv, b, subject))
+				sub = append(sub, itemFor(pv, b, subject))
 			}
 		}
-		mn := &menu{title: name, items: sub}
+		mn := actionsMenu(name, sub)
 		items = append(items, menuItem{label: name + " ▸", run: func(*model) tea.Cmd {
 			return func() tea.Msg { return openMenuMsg{mn} }
 		}})
