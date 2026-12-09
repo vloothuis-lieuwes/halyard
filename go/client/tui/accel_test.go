@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -142,14 +141,68 @@ func TestAccelOffWhileFiltering(t *testing.T) {
 	}
 }
 
-// A confirmation menu has no accelerators.
-func TestConfirmMenuHasNoAccels(t *testing.T) {
-	m := &model{}
-	mn := &menu{title: "Discard changes?", items: []menuItem{{label: "Discard", run: func(*model) tea.Cmd {
-		t.Error("discarded")
-		return nil
-	}}}}
-	if done, _ := mn.update(m, tea.KeyPressMsg{Code: 'd', Text: "d"}); done {
-		t.Fatal("d closed the menu")
+// A letter on an action with a confirm question opens the question, and
+// the question menu has no accelerators: no letter answers it.
+func TestAccelStillConfirms(t *testing.T) {
+	page := accelPage()
+	page.Actions = append(page.Actions, halyard.Action{ID: "rm", Label: "Remove done", Confirm: "Remove all done tasks?",
+		Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}})
+	var got []string
+	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {
+		got = append(got, s.Action)
+		return &halyard.Outcome{Outcome: halyard.Stored}
+	})
+	h.until("Entry")
+	h.key("p")
+	accel := ""
+	for _, it := range h.m.menu.items {
+		if it.label == "Remove done" {
+			accel = it.accel
+		}
+	}
+	if accel == "" {
+		t.Fatal("Remove done has no accelerator")
+	}
+	h.key(accel)
+	h.wait(func() bool { return h.m.menu != nil && h.m.menu.title == "Remove all done tasks?" })
+	mn := h.m.menu
+	if mn.accels || hasAccels(mn.items) {
+		t.Fatal("the question menu has accelerators")
+	}
+	for c := 'a'; c <= 'z'; c++ {
+		if c == 'j' || c == 'k' || c == 'q' {
+			continue
+		}
+		h.key(string(c))
+		if h.m.menu != mn {
+			t.Fatalf("%q closed the question", c)
+		}
+	}
+	if len(got) != 0 {
+		t.Fatalf("ran %v without an answer", got)
+	}
+}
+
+// Hostile text in an action label and a page title does not reach the
+// terminal through the frame title, the toolbar chord or the underlined
+// letter.
+func TestAccelAndFrameCleanHostileText(t *testing.T) {
+	hostile := "\x1b]52;c;cHduZWQ=\x07\x1b[2J\u2028\u0085\u202e"
+	page := accelPage()
+	page.Title = "Tit" + hostile + "le"
+	for i := range page.Actions {
+		if page.Actions[i].ID == "add" {
+			page.Actions[i].Label = "Add" + hostile + " task"
+		}
+	}
+	h := newHarness(t, page, nil)
+	h.until("Entry")
+	h.key("p")
+	for _, out := range []string{h.m.render(), h.m.menu.view(60)} {
+		for _, bad := range []string{"\x1b]52", "\x1b[2J", "\x07", "\u2028", "\u0085", "\u202e"} {
+			if strings.Contains(out, bad) {
+				t.Fatalf("%q reached the screen:\n%q", bad, out)
+			}
+		}
 	}
 }
