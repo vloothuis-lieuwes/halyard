@@ -38,11 +38,31 @@ struct MenuPane: View {
                     inPlace: { nav.menuInPlace($0, from: path) }
                 )), onGone: { nav.menuGone($0, path: path) })
             .id("\(menuRegion)/\(path)/\(nav.menuReloads)")
-            .environment(\.halyardCurrentPath, nav.currentPath)
+            // The menu follows the anchor, so a task on top changes no mark (spec 10.6).
+            .environment(\.halyardCurrentPath, nav.anchorPath)
+            .environment(\.halyardCurrentEntry, currentEntry(nav.menuPage, path: nav.anchorPath))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(verbatim: s(.menu)))
         }
     }
+}
+
+/// A new session for the menu page at path.
+@MainActor
+func menuSession(_ host: Host, _ path: String) -> PageSession {
+    PageSession(client: host.client, path: path, options: host.renderers.optimisticOptions, queue: host.queue)
+}
+
+/// The block of the current entry of menu page for a screen at path (spec 10.6).
+func currentEntry(_ page: Page?, path: String) -> ID? {
+    guard let page, !path.isEmpty else { return nil }
+    return (try? Resolver(page))?.currentEntry(path: path)?.id
+}
+
+/// Reports to developers what a menu page gets wrong (spec 10.6): blocks
+/// whose entry action breaks the path rules, and too many main entries.
+func reportMenu(_ page: Page) {
+    for p in (try? Resolver(page))?.menuProblems() ?? [] { log.error("\(p, privacy: .public)") }
 }
 
 /// The entries of a menu page with a usable key (spec 10.4), each key from

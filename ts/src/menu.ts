@@ -117,8 +117,18 @@ export function menuProblems(r: Resolver): string[] {
     const path = r.fill(a, b.id);
     if (path !== null && !validPath(path)) out.push("menu: an entry path breaks the path rules");
   }
-  if (menuEntries(r).filter(isMain).length > MAX_MAIN_ENTRIES) out.push("menu: more than 3 main entries");
+  if (tooManyMainEntries(r)) out.push("menu: more than 3 main entries");
   return out;
+}
+
+/**
+ * Whether a menu page has more than {@link MAX_MAIN_ENTRIES} main entries,
+ * counted before the limit and before repeated paths are removed (spec
+ * 10.6). Takes the menu page's resolver or its entries.
+ */
+export function tooManyMainEntries(src: Resolver | readonly MenuEntry[]): boolean {
+  const entries = Array.isArray(src) ? (src as readonly MenuEntry[]) : menuEntries(src as Resolver);
+  return entries.filter(isMain).length > MAX_MAIN_ENTRIES;
 }
 
 /**

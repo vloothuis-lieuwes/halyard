@@ -349,7 +349,8 @@ private struct HalyardRoot: View {
         if let path = stacks.menu {
             let stacks = stacks
             PageView(path: path, client: host.client, renderers: host.renderers, epoch: host.epoch, region: menuRegion,
-                queue: host.queue, hooks: ScreenHooks(navigate: { _, _ in }, shown: { stacks.menuShown($0, path: path) }),
+                queue: host.queue, session: stacks.menuSession(path) { menuSession(host, path) },
+                hooks: ScreenHooks(navigate: { _, _ in }, shown: { stacks.menuShown($0, path: path) }),
                 onGone: { _ in })
                 .id(path)
                 .environment(\.halyardPhoneTabs, PhoneTabsSink { t in stacks.lensTabs(t, path: path) })

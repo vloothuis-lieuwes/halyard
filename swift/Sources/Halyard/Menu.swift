@@ -73,10 +73,50 @@ extension Resolver {
         return out
     }
 
-    /// The problems a library's strict check reports for a menu page
-    /// (spec 10.6): more than `maxMainEntries` main entries.
-    public func menuProblems() -> [String] {
-        let n = menuEntries().filter(\.isMain).count
-        return n > maxMainEntries ? ["menu page has \(n) main entries; a client honours \(maxMainEntries)"] : []
+    /// The blocks whose entry action's filled `to` breaks the path rules of
+    /// 10.1 (spec 10.6): they give no entry, and a client reports them.
+    public func badMenuEntries() -> [ID] {
+        page.blocks.compactMap { b in
+            guard let a = blockActions(b.id).first(where: { $0.kind == "open" && $0.scope.level == "block" }) else { return nil }
+            return fill(a, subject: b.id).map(validPath) == true ? nil : b.id
+        }
     }
+
+    /// Whether the menu page has more than `maxMainEntries` entries that
+    /// the main rule makes main, counted before the limit and before
+    /// repeated paths are removed (spec 10.6). A strict check reports it.
+    public func tooManyMainEntries() -> Bool {
+        menuEntries().filter(\.isMain).count > maxMainEntries
+    }
+
+    /// The current entry for a screen at path (spec 10.6): the entry whose
+    /// path without its query equals path without its query; else the one
+    /// whose path, without its query, followed by `/` is the longest prefix
+    /// of it; with a tie, the first. An entry whose entry action has
+    /// `region` is never current. Pass the anchor's path (10.2.4).
+    public func currentEntry(path: String) -> MenuEntry? {
+        let at = pathPart(path)
+        var best: (entry: MenuEntry, length: Int)?
+        for e in menuEntries() where (e.action.region ?? "").isEmpty {
+            let p = pathPart(e.path)
+            if p == at { return e }
+            if at.hasPrefix(p + "/"), p.count > (best?.length ?? -1) { best = (e, p.count) }
+        }
+        return best?.entry
+    }
+
+    /// The problems a library's strict check reports for a menu page (spec
+    /// 10.6): too many main entries, and blocks whose entry action breaks
+    /// the path rules.
+    public func menuProblems() -> [String] {
+        var out: [String] = []
+        if tooManyMainEntries() { out.append("menu page has more than \(maxMainEntries) main entries") }
+        for id in badMenuEntries() { out.append("menu block \(id.string): entry action breaks the path rules") }
+        return out
+    }
+}
+
+/// p without its query.
+private func pathPart(_ p: String) -> String {
+    p.firstIndex(of: "?").map { String(p[..<$0]) } ?? p
 }

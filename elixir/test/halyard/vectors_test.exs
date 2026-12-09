@@ -391,6 +391,15 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "current_entry"} = c) do
+    case Halyard.Menu.current_entry(resolver(c), c["path"]) do
+      nil -> nil
+      e -> e.id
+    end
+  end
+
+  defp run(%{"op" => "menu_too_many_main"} = c), do: Halyard.Menu.too_many_main?(resolver(c))
+
   defp run(%{"op" => "menu_stack"} = c), do: Halyard.Menu.stack(c["stack"], menu_entry(c))
 
   defp run(%{"op" => "region_open"} = c) do

@@ -448,6 +448,13 @@ func runCase(t *testing.T, c *vectorCase) {
 		got = ids
 	case "menu_keys":
 		got = mustResolver(t, c.Page).MenuKeys()
+	case "current_entry":
+		es := mustResolver(t, c.Page).MenuEntries()
+		if i := shell.CurrentEntry(es, c.Path); i >= 0 {
+			got = es[i].ID
+		}
+	case "menu_too_many_main":
+		got = mustResolver(t, c.Page).TooManyMain()
 	case "menu_of":
 		if m := shell.MenuOf(c.Shell, c.Page); m != "" {
 			got = m

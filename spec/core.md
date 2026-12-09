@@ -2375,7 +2375,9 @@ ordinary actions.
 weight `main` (6.1.5), no `region`, and an `intent` other than `task`. A
 client honours at most 3 main entries, in block order, each with a path
 that no earlier main entry has, and ignores the rest. A library's strict
-check reports a menu page with more than 3 main entries. On the menu page,
+check reports a menu page with more than 3 entries that the rule above
+makes main, counted before the limit and before repeated paths are
+removed. On the menu page,
 `weight: main` on an entry action means exactly this. The main entries of
 a screen come from its menu.
 
@@ -2394,9 +2396,12 @@ before every other region, shows 1 page and has navigation rule `reset`
 
 - When the current screen changes and the menu of the new screen has the
   same path, the client keeps the menu page and its stream. Otherwise it
-  shows the new menu.
+  shows the new menu. While the new screen's page loads, or when it
+  fails, the client keeps the menu it shows.
 - An update in place (10.2.3) replaces the menu page with the new path,
-  until the menu of the screen changes.
+  until the menu of the screen changes. It comes before the rules for
+  choosing an entry below: an entry action that leads to the menu page's
+  own path with another query updates the menu in place.
 - A submit from the menu page sends no `stack`; a dismiss from it closes
   nothing (10.2.5).
 - Navigation from the menu page, of an action that names no region or of
@@ -2432,9 +2437,10 @@ that region on the shell, and on each page that declares its own
 `regions`, since those replace the shell's (10.2.1).
 
 **Current entry.** A client SHOULD mark as current the entry whose path,
-without its query, equals the path of the current screen without its
-query, or is the longest prefix of it followed by `/`; with a tie, the
-first entry. It marks it with `aria-current` or the platform's
+without its query, equals the path of the anchor (10.2.4) without its
+query; else the entry whose path, without its query, followed by `/`, is
+the longest prefix of it; with a tie, the first entry. So an entry `/` is
+current only on the screen `/`. It marks it with `aria-current` or the platform's
 equivalent. It does not mark an entry whose entry action has `region`. A
 link the client draws for such an entry still leads to its path as a
 screen, so opening it in a new window or tab opens a screen.

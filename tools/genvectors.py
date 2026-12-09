@@ -1947,6 +1947,16 @@ def menu_vectors():
             pg["menu"] = page_
         return {"name": name, "op": "menu_of", "shell": sh, "page": pg, "expect": expect}
 
+    def cur(name, paths, path, expect, region=False):
+        blocks = [card("e%d" % i, "E%d" % i) for i in range(len(paths))]
+        acts = [op("go%d" % i, p_, "e%d" % i, **({"region": "peek"} if region else {})) for i, p_ in enumerate(paths)]
+        return {"name": name, "op": "current_entry", "page": mp(acts, blocks=blocks), "path": path, "expect": expect}
+
+    def tm(name, n, expect, same=False):
+        blocks = [card("e%d" % i, "E%d" % i) for i in range(n)]
+        return {"name": name, "op": "menu_too_many_main", "page": mp([op("go", "/same" if same else "/item/{id}", weight="main")], blocks=blocks),
+                "expect": expect}
+
     E = lambda id, label, path: {"id": id, "label": label, "path": path}
     all3 = [E("A", "Alpha", "/item/A"), E("B", "Beta", "/item/B"), E("C", "Gamma", "/item/C")]
     write("menu", {"name": "menu", "description": "The menu page: its entries, main entries and keys, and the menu of a screen (spec 10.6, 10.4).", "cases": [
@@ -1984,6 +1994,16 @@ def menu_vectors():
         k("invalid keys are ignored and do not block later ones", mp([
             op("u", "/u", "A", key="U"), op("l", "/l", "B", key="ab"), op("ok", "/ok", "C", key="u")]), {"u": "/ok"}),
         k("a key on another action does not count", mp([op("go", "/item/{id}"), op("more", "/more/{id}", key="m")]), {}),
+        cur("an equal path is current", ["/board", "/board/sub"], "/board/sub?x=1", "e1"),
+        cur("the longest prefix wins", ["/s", "/s/eng", "/t"], "/s/eng/board", "e1"),
+        cur("a prefix ends at a segment", ["/board"], "/boardroom", None),
+        cur("the root entry is current only on the root", ["/", "/a"], "/elsewhere", None),
+        cur("the root entry on the root", ["/", "/a"], "/?q=1", "e0"),
+        cur("a tie goes to the first", ["/a?x=1", "/a?y=2"], "/a/b", "e0"),
+        cur("an entry that opens a region is never current", ["/a"], "/a", None, region=True),
+        tm("three main entries are fine", 3, False),
+        tm("four main entries are reported", 4, True),
+        tm("repeated paths still count", 4, True, same=True),
         w("the page's menu wins", "/_menu", "/s/x/_menu", "/s/x/_menu"),
         w("the shell's menu is the default", "/_menu", None, "/_menu"),
         w("a bad page menu counts as absent", "/_menu", "//evil.example", "/_menu"),

@@ -172,6 +172,8 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         })
     case "menu_main": return ids(try resolver().mainEntries().map(\.id))
     case "menu_keys": return .object(try resolver().menuKeys().mapValues { .string($0) })
+    case "current_entry": return try resolver().currentEntry(path: c.text("path")).map { .string($0.id.string) } ?? .null
+    case "menu_too_many_main": return .bool(try resolver().tooManyMainEntries())
     case "menu_of": return menuOf(try c.get("shell"), try page()).map { .string($0) } ?? .null
     case "regions_of":
         let shell: Shell? = c.input["shell"].flatMap { $0 == .null ? nil : $0 } == nil ? nil : try c.get("shell")

@@ -536,15 +536,23 @@ if Code.ensure_loaded?(Plug) do
     end
 
     # The strict check of a page served as the shell's menu page (spec
-    # 10.6). A page named as a menu by another page is not known here.
+    # 10.6). A page named as a menu by another page is not known here. It
+    # runs inside check/2, so only in strict mode, and builds the shell at
+    # most once per request.
     defp menu_problems(conn, o, %Page{} = p) do
-      with {:ok, %Halyard.Shell{} = shell} <- call_provider(o, :shell, [conn]),
-           m when is_binary(m) <- Halyard.Menu.menu_of(shell, nil),
-           true <- m == p.path,
-           {:ok, r} <- Halyard.Resolver.new(p) do
-        Halyard.Menu.problems(r)
-      else
-        _ -> []
+      case call_provider(o, :shell, [conn]) do
+        {:ok, %Halyard.Shell{} = shell} ->
+          with m when is_binary(m) <- Halyard.Menu.menu_of(shell, nil),
+               true <- Halyard.Regions.same_page?(m, p.path),
+               {:ok, r} <- Halyard.Resolver.new(p) do
+            Halyard.Menu.problems(r)
+          else
+            _ -> []
+          end
+
+        _ ->
+          Logger.warning("halyard server: strict check: the shell could not be built")
+          []
       end
     end
 

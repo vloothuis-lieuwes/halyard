@@ -6,6 +6,8 @@ import {
   menuEntries,
   menuKeys,
   menuOf,
+  menuPathProblems,
+  menuProblems,
   MANY_CAP,
   PageSession,
   ProblemError,
@@ -241,6 +243,8 @@ export class HalyardAppElement extends LitElement {
   private tracker: RegionTracker | null = null;
   /** The menu page of the current screen, or null when it has none (spec 10.6). */
   private menu: MenuView | null = null;
+  /** The path and position of the menu page last checked for problems. */
+  private menuChecked: string | null = null;
   /** The last menu page shown, kept on view while the menu of a new screen loads. */
   private heldMenu: MenuView | null = null;
   /** The views of the pages regions show, by {@link regionKey}. */
@@ -533,6 +537,7 @@ export class HalyardAppElement extends LitElement {
     this.nav = nav;
     this.unsubscribe = nav.subscribe(() => this.sync());
     // The shell's menu loads together with the first screen; that screen's page may name another (spec 10.6).
+    this.reportMenu("shell", menuPathProblems(shell));
     this.syncMenu(menuOf(shell, null));
     nav.start(shell.home ?? "/");
   }
@@ -921,6 +926,8 @@ export class HalyardAppElement extends LitElement {
 
   /** Opens menu entry e, as from the menu, a key or any other control that offers it (spec 10.6, choosing an entry). */
   private chooseEntry(e: MenuEntry): void {
+    // An entry that leads to the menu page itself with another query updates the menu in place first.
+    if (this.menuInPlace(e.path)) return;
     if (e.action.region && this.menuRegion(e.action, e.path, e.id)) return;
     this.menuNav(e.action.intent === "task" ? { to: e.path, intent: "task" } : { to: e.path });
   }
@@ -933,7 +940,8 @@ export class HalyardAppElement extends LitElement {
       navigate: (n) => shown() && this.menuNav(n),
       isCurrent: shown,
       stackFor: () => [],
-      openRegion: (a, to, _from, subject) => shown() && this.menuRegion(a, to, subject),
+      // An update in place of the menu page comes before choosing an entry.
+      openRegion: (a, to, _from, subject) => shown() && (this.menuInPlace(to) || this.menuRegion(a, to, subject)),
       inPlace: (to) => shown() && this.menuInPlace(to),
     });
   }
@@ -1010,6 +1018,16 @@ export class HalyardAppElement extends LitElement {
     this.menu = this.newMenu(v.base, v.ctx.session.path);
     this.watchMenu();
     this.requestUpdate();
+  }
+
+  /** Reports what is wrong with a `menu` path or a menu page to developers, once per source and problem (spec 10.6). */
+  private reportMenu(source: string, problems: readonly string[]): void {
+    for (const p of problems) {
+      const k = `menu ${source} ${p}`;
+      if (this.reported.has(k)) continue;
+      this.reported.add(k);
+      console.warn(`halyard: ${source}: ${p}`);
+    }
   }
 
   /** The entries of the menu page shown, in block order (spec 10.6). */
@@ -1354,7 +1372,17 @@ export class HalyardAppElement extends LitElement {
     if (s.ctx.session.page) this.followRegions(s.ctx.session.page);
     // The menu beside a task is the menu of the screen under it.
     const under = this.screens.get(this.visible()[0] ?? "");
-    if (under?.ctx.session.page && !under.ctx.session.gone) this.syncMenu(menuOf(this.shell, under.ctx.session.page));
+    if (under?.ctx.session.page && !under.ctx.session.gone) {
+      this.reportMenu(`page ${under.ctx.session.page.path}`, menuPathProblems(under.ctx.session.page));
+      this.syncMenu(menuOf(this.shell, under.ctx.session.page));
+    }
+    // A menu page is checked once per position it arrives at.
+    const mp = this.menu?.ctx.session.page;
+    const checked = mp ? `${mp.path} ${mp.position}` : null;
+    if (mp && checked !== this.menuChecked && this.menu?.ctx.resolver) {
+      this.menuChecked = checked;
+      this.reportMenu(`menu page ${mp.path}`, menuProblems(this.menu.ctx.resolver));
+    }
     if (this.menu) this.applyFocus(this.menu.ctx, MENU_KEY);
     if (this.routing !== "memory" && s.ctx.session.page) {
       document.title = this.shell ? `${s.ctx.session.page.title} – ${this.shell.title}` : s.ctx.session.page.title;

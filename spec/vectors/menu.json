@@ -1263,6 +1263,534 @@
       "expect": {}
     },
     {
+      "name": "an equal path is current",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/board"
+          },
+          {
+            "id": "go1",
+            "kind": "open",
+            "label": "go1",
+            "scope": {
+              "level": "block",
+              "target": "e1"
+            },
+            "to": "/board/sub"
+          }
+        ]
+      },
+      "path": "/board/sub?x=1",
+      "expect": "e1"
+    },
+    {
+      "name": "the longest prefix wins",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          },
+          {
+            "id": "e2",
+            "type": "halyard.entry@1",
+            "label": "E2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/s"
+          },
+          {
+            "id": "go1",
+            "kind": "open",
+            "label": "go1",
+            "scope": {
+              "level": "block",
+              "target": "e1"
+            },
+            "to": "/s/eng"
+          },
+          {
+            "id": "go2",
+            "kind": "open",
+            "label": "go2",
+            "scope": {
+              "level": "block",
+              "target": "e2"
+            },
+            "to": "/t"
+          }
+        ]
+      },
+      "path": "/s/eng/board",
+      "expect": "e1"
+    },
+    {
+      "name": "a prefix ends at a segment",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e0"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/board"
+          }
+        ]
+      },
+      "path": "/boardroom",
+      "expect": null
+    },
+    {
+      "name": "the root entry is current only on the root",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/"
+          },
+          {
+            "id": "go1",
+            "kind": "open",
+            "label": "go1",
+            "scope": {
+              "level": "block",
+              "target": "e1"
+            },
+            "to": "/a"
+          }
+        ]
+      },
+      "path": "/elsewhere",
+      "expect": null
+    },
+    {
+      "name": "the root entry on the root",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/"
+          },
+          {
+            "id": "go1",
+            "kind": "open",
+            "label": "go1",
+            "scope": {
+              "level": "block",
+              "target": "e1"
+            },
+            "to": "/a"
+          }
+        ]
+      },
+      "path": "/?q=1",
+      "expect": "e0"
+    },
+    {
+      "name": "a tie goes to the first",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e1"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/a?x=1"
+          },
+          {
+            "id": "go1",
+            "kind": "open",
+            "label": "go1",
+            "scope": {
+              "level": "block",
+              "target": "e1"
+            },
+            "to": "/a?y=2"
+          }
+        ]
+      },
+      "path": "/a/b",
+      "expect": "e0"
+    },
+    {
+      "name": "an entry that opens a region is never current",
+      "op": "current_entry",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e0"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go0",
+            "kind": "open",
+            "label": "go0",
+            "scope": {
+              "level": "block",
+              "target": "e0"
+            },
+            "to": "/a",
+            "region": "peek"
+          }
+        ]
+      },
+      "path": "/a",
+      "expect": null
+    },
+    {
+      "name": "three main entries are fine",
+      "op": "menu_too_many_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          },
+          {
+            "id": "e2",
+            "type": "halyard.entry@1",
+            "label": "E2"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e2"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": false
+    },
+    {
+      "name": "four main entries are reported",
+      "op": "menu_too_many_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          },
+          {
+            "id": "e2",
+            "type": "halyard.entry@1",
+            "label": "E2"
+          },
+          {
+            "id": "e3",
+            "type": "halyard.entry@1",
+            "label": "E3"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e3"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/item/{id}",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": true
+    },
+    {
+      "name": "repeated paths still count",
+      "op": "menu_too_many_main",
+      "page": {
+        "halyard": "2.0",
+        "path": "/_menu",
+        "title": "Menu",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "e0",
+            "type": "halyard.entry@1",
+            "label": "E0"
+          },
+          {
+            "id": "e1",
+            "type": "halyard.entry@1",
+            "label": "E1"
+          },
+          {
+            "id": "e2",
+            "type": "halyard.entry@1",
+            "label": "E2"
+          },
+          {
+            "id": "e3",
+            "type": "halyard.entry@1",
+            "label": "E3"
+          }
+        ],
+        "markup": [
+          {
+            "id": "s:work",
+            "kind": "halyard.section@1",
+            "label": "Work",
+            "start": "e0",
+            "end": "e3"
+          }
+        ],
+        "actions": [
+          {
+            "id": "go",
+            "kind": "open",
+            "label": "go",
+            "scope": {
+              "level": "block"
+            },
+            "to": "/same",
+            "weight": "main"
+          }
+        ]
+      },
+      "expect": true
+    },
+    {
       "name": "the page's menu wins",
       "op": "menu_of",
       "shell": {

@@ -652,3 +652,22 @@ private func menuEntry(_ path: String, intent: String? = nil, region: String? = 
     n.applyMenu(Nav(to: "/c"), path: "/stale")
     #expect(n.stack.map(\.path) == ["/b", "/t"])
 }
+
+@MainActor @Test func aTaskOnTopKeepsTheMenuOfTheAnchor() {
+    let n = Navigator()
+    n.start(Shell(halyard: "2.1", title: "T", home: "/home", menu: "/_menu"))
+    n.apply(Nav(to: "/t", intent: "task"), from: 0, path: "/home", gone: false)
+    var t = Page(path: "/t", title: "", position: "p")
+    t.menu = "/s/x/_menu"
+    n.shown(t, at: 1)
+    #expect(n.menu == "/_menu")
+    #expect(n.anchorPath == "/home")
+    // A page still loading keeps the menu shown.
+    n.truncate(to: 1)
+    n.open("/a")
+    #expect(n.menu == "/_menu")
+    var a = Page(path: "/a", title: "", position: "p")
+    a.menu = "/s/x/_menu"
+    n.shown(a, at: 1)
+    #expect(n.menu == "/s/x/_menu")
+}

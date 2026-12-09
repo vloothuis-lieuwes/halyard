@@ -23,6 +23,8 @@ list or map equals an empty one.
 | `menu_of` | `shell`, `page` | The menu of the page's screen (spec 10.6): a path, or `null` for none. |
 | `menu_entries` | `page` | The menu entries of a menu page (spec 10.6), in block order: a list of `{id, label, path}`. |
 | `menu_main` | `page` | The main entries a client honours (spec 10.6): a list of block ids. |
+| `current_entry` | `page`, `path` | The id of the entry of the menu page a client marks as current for the anchor at `path` (spec 10.6), or `null`. |
+| `menu_too_many_main` | `page` | Whether a strict check reports more than 3 main entries (spec 10.6). |
 | `menu_keys` | `page` | The usable keys of a menu page (spec 10.4): an object from key to the entry's `path`. |
 | `search_path` | `shell`, `text` | The path a client fetches to search items (spec 10.5), or `null` when it fetches nothing. |
 | `search_results` | `page` (a search page) | The results a client shows (spec 10.5), in block order, at most 20: `[{"path", "label", "detail"}]`, with `detail` absent when there is none. |

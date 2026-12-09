@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"testing"
 
@@ -35,14 +36,15 @@ func (menuProvider) Submit(context.Context, *halyard.Submit, manifest.Caps) (*ha
 }
 
 // The strict check reports a shell's menu page with more than 3 main
-// entries (spec 10.6); another page with as many passes.
+// entries (spec 10.6), also with another query; another page with as many
+// passes.
 func TestStrictMenuMainEntries(t *testing.T) {
 	for _, tc := range []struct {
 		main int
 		path string
 		code int
-	}{{3, "/_menu", 200}, {4, "/_menu", 500}, {4, "/board", 200}} {
-		w := serve(t, menuProvider{main: tc.main}, Options{Validate: true}, httptest.NewRequest("GET", "/page?path="+tc.path, nil))
+	}{{3, "/_menu", 200}, {4, "/_menu", 500}, {4, "/_menu?all=1", 500}, {4, "/board", 200}} {
+		w := serve(t, menuProvider{main: tc.main}, Options{Validate: true}, httptest.NewRequest("GET", "/page?path="+url.QueryEscape(tc.path), nil))
 		if w.Code != tc.code {
 			t.Errorf("%d main entries on %s: %d %s", tc.main, tc.path, w.Code, w.Body)
 		}

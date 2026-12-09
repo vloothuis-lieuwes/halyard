@@ -24,8 +24,10 @@ func TestCurrentEntry(t *testing.T) {
 		"/board/x":      2,
 		"/board/x/7":    2,
 		"/board/y":      1,
-		"/boardroom":    0,
-		"/peek/a":       0,
+		"/boardroom":    -1,
+		"/":             0,
+		"/?q=1":         0,
+		"/peek/a":       -1,
 		"/boards/1?z=1": 5,
 	} {
 		if got := CurrentEntry(es, path); got != want {

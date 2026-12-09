@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   marks,
   menuEntries,
+  currentEntry,
+  tooManyMainEntries,
   mainEntries,
   menuKeys,
   menuOf,
@@ -266,6 +268,10 @@ function run(c: VectorCase): unknown {
       return mainEntries(r()).map((e) => e.id);
     case "menu_keys":
       return Object.fromEntries(menuKeys(r()));
+    case "current_entry":
+      return currentEntry(menuEntries(r()), c.path!)?.id ?? null;
+    case "menu_too_many_main":
+      return tooManyMainEntries(r());
     case "menu_of":
       return menuOf(c.shell, c.page);
     case "relation_path":

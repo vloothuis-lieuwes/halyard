@@ -3,7 +3,10 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
@@ -50,23 +53,44 @@ func menuServer() *server {
 // The menu is drawn as the first leading column, loaded with the first
 // page, and marks the entry of the current screen.
 func TestMenuIsTheLeadingColumn(t *testing.T) {
-	h := newMulti(t, menuServer(), nil)
+	s := menuServer()
+	// The first page answers only once the menu was asked for, so the
+	// two requests run at once (spec 10.6, Startup).
+	asked := make(chan struct{})
+	var once sync.Once
+	var early atomic.Bool
+	s.before = func(path string) {
+		switch path {
+		case "/_menu":
+			once.Do(func() { close(asked) })
+		case "/p":
+			select {
+			case <-asked:
+			case <-time.After(5 * time.Second):
+				early.Store(true)
+			}
+		}
+	}
+	h := newMulti(t, s, nil)
 	h.until("Alpha")
-	s := plain(h.until("Elsewhere"))
-	if !strings.Contains(s, "Home") {
-		t.Fatalf("menu not drawn:\n%s", s)
+	if early.Load() {
+		t.Fatal("the first page was answered before the menu was asked for")
+	}
+	out := plain(h.until("Elsewhere"))
+	if !strings.Contains(out, "Home") {
+		t.Fatalf("menu not drawn:\n%s", out)
 	}
 	if lead := h.m.shownRegions(Leading); len(lead) != 1 || lead[0].entry.ID != menuID {
 		t.Fatalf("leading regions: %v", lead)
 	}
-	if !strings.Contains(s, "•Home") {
-		t.Fatalf("current entry not marked:\n%s", s)
+	if !strings.Contains(out, "•Home") {
+		t.Fatalf("current entry not marked:\n%s", out)
 	}
 	h.key("g")
 	h.key("x")
-	s = plain(h.until("Xray"))
-	if !strings.Contains(s, "•Elsewhere") || strings.Contains(s, "•Home") {
-		t.Fatalf("current entry after g x:\n%s", s)
+	out = plain(h.until("Xray"))
+	if !strings.Contains(out, "•Elsewhere") || strings.Contains(out, "•Home") {
+		t.Fatalf("current entry after g x:\n%s", out)
 	}
 	if len(h.m.stack) != 1 {
 		t.Fatalf("a menu entry resets the stack: %d screens", len(h.m.stack))
@@ -167,4 +191,58 @@ func TestPageMenu(t *testing.T) {
 	h.key("s")
 	h.until("Alpha")
 	h.until("Elsewhere")
+}
+
+// A task opened over the screen keeps the menu and the current entry of
+// the anchor (spec 10.6), even when the task page names another menu.
+func TestTaskKeepsTheAnchorMenu(t *testing.T) {
+	s := menuServer()
+	s.pages["/x"].Menu = "/s/_menu"
+	s.pages["/s/_menu"] = testMenuPage("/s/_menu", testEntry{label: "Space entry", path: "/p"})
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.until("Elsewhere")
+	before := h.m.menuRegion().pv
+	h.m.follow(halyard.Nav{To: "/x", Intent: halyard.IntentTask})
+	h.until("Xray")
+	if h.m.menuRegion().pv != before {
+		t.Fatal("a task changed the menu")
+	}
+	if got := plain(h.m.render()); !strings.Contains(got, "•Home") {
+		t.Fatalf("current entry is not the anchor's:\n%s", got)
+	}
+}
+
+// An entry to the menu page's own path with another query updates the
+// menu in place; the screen stays.
+func TestMenuEntryUpdatesTheMenuInPlace(t *testing.T) {
+	s := menuServer()
+	withMenu(s, testEntry{label: "Home", path: "/p"}, testEntry{label: "More", path: "/_menu?all=1", key: "m"})
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.until("More")
+	h.key("g")
+	h.key("m")
+	h.wait(func() bool {
+		rg := h.m.menuRegion()
+		return rg != nil && len(rg.paths) == 1 && rg.paths[0] == "/_menu?all=1"
+	})
+	if len(h.m.stack) != 1 || h.m.top().sess.Path() != "/p" {
+		t.Fatalf("stack %v", h.m.screens())
+	}
+}
+
+// A screen whose page is gone keeps the menu it shows.
+func TestGonePageKeepsTheMenu(t *testing.T) {
+	s := menuServer()
+	s.pages["/p"].Menu = "/s/_menu"
+	s.pages["/s/_menu"] = testMenuPage("/s/_menu", testEntry{label: "Space entry", path: "/p"})
+	h := newMulti(t, s, nil)
+	h.until("Alpha")
+	h.until("Space entry")
+	h.m.open("/missing", false)
+	h.wait(func() bool { return h.m.top().snap.Gone != nil })
+	if p := h.m.menuRegion().entry.Path; p != "/s/_menu" {
+		t.Fatalf("menu %q after a gone page", p)
+	}
 }

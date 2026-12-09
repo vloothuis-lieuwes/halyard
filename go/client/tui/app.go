@@ -137,6 +137,9 @@ type pageView struct {
 	// factsLogged is the position of the page whose fact problems are in
 	// the log, so each page logs them once.
 	factsLogged string
+	// menuLogged is the position of the page whose menu problems are in
+	// the log: a bad page menu, or menu entries with a bad path.
+	menuLogged string
 	// factsOver: the facts are over the server budget, so the header may
 	// clip them (spec 2.2).
 	factsOver bool
@@ -474,6 +477,11 @@ func (m *model) refresh(pv *pageView) {
 	pv.page, pv.res, pv.raw = p, res, raw
 	if pv.region == menuID {
 		pv.menu = menuPage{entries: raw.MenuEntries(), main: raw.MainEntries(), keys: raw.MenuKeys()}
+		// Entries whose path breaks the rules are reported (spec 10.6).
+		if bad := raw.BadMenuEntries(); len(bad) > 0 && pv.menuLogged != p.Position {
+			pv.menuLogged = p.Position
+			m.r.log.Warn("menu entries with a bad path", "path", Line(clip(pv.sess.Path(), 512)), "blocks", len(bad))
+		}
 	}
 	var factProbs []manifest.Problem
 	pv.facts, factProbs = page.Facts(p)
@@ -641,6 +649,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s := *msg.shell
 		s.Title = Line(s.Title)
 		m.shell = &s
+		if s.Menu != "" && !halyard.ValidPath(s.Menu) {
+			m.r.log.Warn("shell menu breaks the path rules")
+		}
 		// A shell without lang keeps the starting language (spec 10).
 		lang := s.Lang
 		if lang == "" {
@@ -670,6 +681,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		} else if slices.Contains(m.stack, msg.pv) {
 			m.refresh(msg.pv)
+			if msg.pv == m.anchorPV() {
+				m.followMenu()
+			}
 			if msg.pv == m.top() {
 				m.syncRegions()
 				m.dismissGone(msg.pv)

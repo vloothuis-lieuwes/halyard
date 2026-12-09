@@ -36,9 +36,15 @@ type server struct {
 	files   map[string]string
 	outcome func(*halyard.Submit) *halyard.Outcome
 	caps    string
+	// before, when set, runs before a page request is answered, outside
+	// the lock, with the requested path. It may block.
+	before func(path string)
 }
 
 func (s *server) handler(w http.ResponseWriter, r *http.Request) {
+	if s.before != nil && r.URL.Path == "/page" {
+		s.before(r.URL.Query().Get("path"))
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch r.URL.Path {

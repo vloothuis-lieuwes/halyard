@@ -351,24 +351,30 @@ on the view's cursor. A change of the passage closes the view.
   a page that still loads); else the focus moves to the page left in the
   overlay, else to the main screen. The terminal reads no mouse input, so
   the outside click rule does not apply.
-- Menu (core 10.6): the shell's `menu`, or the `menu` of the top
-  screen's page (`shell.MenuOf`), is drawn as a region with the id
+- Menu (core 10.6): the shell's `menu`, or the `menu` of the anchor's
+  page (`shell.MenuOf`; the anchor is the last screen that is not a task,
+  so a task does not change the menu), is drawn as a region with the id
   `_menu`, which breaks the region id grammar, so no entry or action can
   name it. It uses the region code: placement `Leading` before every other
   region, rule `reset`, one page, not transient, its own stream. It is
   left out of the stacks the region rules see, so no action opens a page
   in it; a same-page `open` or query from the menu page updates it in
-  place until the menu path changes. While the top screen's menu path is
-  the same, the menu keeps its page view and stream. A menu page that
+  place until the menu path changes. While the anchor's menu path is
+  the same, the menu keeps its page view and stream; while the anchor's
+  page loads, fails or is gone, the menu stays as it is. A bad shell or
+  page `menu`, and menu blocks whose entry action has a bad path, are
+  logged. A menu page that
   fails, with any problem, shows it in its place with `r try again`; `r`
   there starts a new page view, since a gone session stays gone. The
   menu is drawn like any page: the list, or its lens (`LensState.Current`
   is the current path). In the list, the current entry
-  (`shell.CurrentEntry`) has a `•` marker. Enter on an entry, or `g` and
-  its key (the menu's `MenuKeys`, read when the key is pressed), follows
-  "Choosing an entry" (`shell.MenuOpen`, `shell.MenuStack`): its region
-  when the screen has it and no task is on top, else a task for intent
-  `task`, else a new stack, fetched again. Other actions of the menu page
+  (`shell.CurrentEntry`, for the anchor's path) has a `•` marker. Enter
+  on an entry, or `g` and its key (the menu's `MenuKeys`, read when the
+  key is pressed), first updates the menu in place when the entry leads
+  to the menu page's own path; else it follows "Choosing an entry"
+  (`shell.MenuOpen`): its region when the screen has it and no task is on
+  top, else a task for intent `task` (which drops nothing, so it does not
+  ask), else a new stack, fetched again. Other actions of the menu page
   are ordinary region actions. The key bar lists the main entries that
   have a key (`MainEntries`) as `g key label`; after `g` it lists every
   menu key, and the help ends with them. Without a home, the app opens

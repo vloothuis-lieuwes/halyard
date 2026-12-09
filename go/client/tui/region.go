@@ -303,6 +303,33 @@ func (m *model) hasMenu() bool {
 	return rg != nil && rg.pv != nil
 }
 
+// anchorPV returns the page view of the anchor: the last screen that is
+// not a task (spec 10.2.4), or nil.
+func (m *model) anchorPV() *pageView {
+	for i := len(m.stack) - 1; i >= 0; i-- {
+		if m.stack[i].intent != halyard.IntentTask {
+			return m.stack[i]
+		}
+	}
+	return nil
+}
+
+// followMenu shows the menu of the anchor's page (spec 10.6), so a task
+// does not change it. While that page loads, or when it fails or is gone,
+// the menu stays as it is.
+func (m *model) followMenu() {
+	a := m.anchorPV()
+	if a == nil || a.snap.Page == nil {
+		return
+	}
+	p := a.snap.Page
+	if p.Menu != "" && !halyard.ValidPath(p.Menu) && a.menuLogged != p.Position {
+		a.menuLogged = p.Position
+		m.r.log.Warn("page menu breaks the path rules", "path", Line(clip(a.sess.Path(), 512)))
+	}
+	m.syncMenu(shell.MenuOf(m.shell, p))
+}
+
 // syncMenu makes path the menu of the screen (spec 10.6). The menu is
 // drawn as the first leading region, with rule reset, showing 1 page. With
 // the same path it keeps its page, its stream and an update in place;
@@ -340,7 +367,7 @@ func (m *model) syncRegions() {
 	if top.snap.Page == nil && top.snap.Gone == nil && top.snap.Err == nil {
 		return
 	}
-	m.syncMenu(shell.MenuOf(m.shell, top.snap.Page))
+	m.followMenu()
 	var after []halyard.Region
 	for _, e := range shell.RegionsOf(top.snap.Page, m.shell) {
 		reg, ok := m.r.regions[e.Type]
@@ -547,6 +574,12 @@ func (m *model) setStacks(st shell.RegionStacks, again string) {
 // about unsaved edits. Choosing it again fetches the region page or the
 // screen anew, except in an overlay, where it closes the page it opened.
 func (m *model) openEntry(e action.MenuEntry) tea.Cmd {
+	// An entry to the menu page's own path with another query updates the
+	// menu in place, before the rules for choosing an entry (spec 10.6).
+	if rg := m.menuRegion(); rg != nil && rg.pv != nil && shell.SamePage(rg.pv.sess.Path(), e.Path) {
+		m.menuInPlace(rg, e.Path)
+		return nil
+	}
 	task := m.top() != nil && m.top().intent == halyard.IntentTask
 	if st, ok := shell.MenuOpen(m.entries(), m.stacks(), e.Path, e.Action, task); ok {
 		op := m.entryOpener(e.Path)
@@ -560,9 +593,9 @@ func (m *model) openEntry(e action.MenuEntry) tea.Cmd {
 		})
 	}
 	if e.Action.Intent == halyard.IntentTask {
-		return m.askDirty(func(m *model) {
-			m.setScreens(shell.MenuStack(m.screens(), e.Path, e.Action))
-		})
+		// A task opens over the screen and drops nothing.
+		m.follow(halyard.Nav{To: e.Path, Intent: halyard.IntentTask})
+		return nil
 	}
 	return m.askLeave(m.stack, T("Discard and open"), func(m *model) {
 		m.openNav(e.Path)
@@ -593,13 +626,13 @@ func (m *model) menuEntries() []action.MenuEntry {
 }
 
 // currentEntry returns the block id of the entry of menu page pv to mark
-// as current for the top screen (spec 10.6), or "".
+// as current for the anchor (spec 10.6), or "".
 func (m *model) currentEntry(pv *pageView) string {
-	top := m.top()
-	if top == nil {
+	a := m.anchorPV()
+	if a == nil {
 		return ""
 	}
-	if i := shell.CurrentEntry(pv.menu.entries, top.sess.Path()); i >= 0 {
+	if i := shell.CurrentEntry(pv.menu.entries, a.sess.Path()); i >= 0 {
 		return pv.menu.entries[i].ID
 	}
 	return ""
@@ -617,6 +650,13 @@ func (m *model) entryOf(pv *pageView, a *halyard.Action, subject string) (action
 		}
 	}
 	return action.MenuEntry{}, false
+}
+
+// menuInPlace replaces the menu page of rg with path, an update in place
+// that lasts until the menu of the screen changes (spec 10.6).
+func (m *model) menuInPlace(rg *region, path string) {
+	rg.paths, rg.openers = []string{path}, []*opener{nil}
+	m.show(rg)
 }
 
 // goTo opens path from page view pv. in is the region the action names,
@@ -649,8 +689,7 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 		// The same page with another query updates the menu page in place
 		// until the menu of the screen changes (spec 10.6).
 		if rg.entry.ID == menuID && in == "" && shell.SamePage(pv.sess.Path(), path) {
-			rg.paths, rg.openers = []string{path}, []*opener{nil}
-			m.show(rg)
+			m.menuInPlace(rg, path)
 			return nil
 		}
 		// The same page with another query updates the region page in place (spec 10.2.3).

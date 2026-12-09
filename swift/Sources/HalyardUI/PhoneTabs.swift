@@ -223,6 +223,9 @@ final class PhoneStacks {
     private(set) var menuPage: Page?
     /// What the lens of `menu` adds to the tabs.
     private(set) var provided: PhoneTabs?
+    /// The one session of the page of `menu`: the hidden source follows its
+    /// stream and the Menu tab shows it, so the page streams once.
+    @ObservationIgnored private var session: (path: String, session: PageSession)?
     @ObservationIgnored private var navigators: [String: Navigator] = [:]
     @ObservationIgnored private let make: (Bool) -> Navigator
 
@@ -263,6 +266,15 @@ final class PhoneStacks {
         self.menu = menu
         menuPage = nil
         provided = nil
+        session = nil
+    }
+
+    /// The session of the menu page at path, made by make on first use.
+    func menuSession(_ path: String, make: () -> PageSession) -> PageSession {
+        if let s = session, s.path == path { return s.session }
+        let s = make()
+        session = (path, s)
+        return s
     }
 
     /// Whether the Menu tab or a main tab holds unsaved edits.
@@ -272,7 +284,9 @@ final class PhoneStacks {
 
     /// Records the page of the menu at path.
     func menuShown(_ page: Page, path: String) {
-        if path == menu { menuPage = page }
+        guard path == menu else { return }
+        if menuPage?.position != page.position { reportMenu(page) }
+        menuPage = page
     }
 
     /// Records what the lens of the menu at path adds to the tabs.
@@ -428,12 +442,23 @@ struct PhoneShell: View {
     private var menuTab: some View {
         let root = PhoneRoot(switcher: tabs.switcher, switchTo: switchSpace, settings: settings)
         let nav = navigator(of: PhoneStacks.menu)
-        // The menu page is the stack's bottom screen; an entry opens over it (spec 10.6).
-        TabStack(host: host(nav), decorate: decorate)
-            .environment(\.halyardTabbed, true)
+        let path = stacks.menu ?? ""
+        // The menu page is the tab's root, the page of the hidden source's
+        // session: it streams once. An entry pushes over it (spec 10, 10.6).
+        let page = PageView(path: path, client: home.client, renderers: home.renderers, epoch: home.epoch,
+            queue: home.queue, session: stacks.menuSession(path) { menuSession(home, path) }, watches: false,
+            hooks: home.with(nav).prefetching(ScreenHooks(navigate: { n, _ in
+                // Choosing an entry in the Menu tab pushes it in that tab (spec 10.6).
+                if let to = n.to, !to.isEmpty { nav.open(to, intent: n.intent) }
+            }, reset: { nav.open($0) })), onGone: { _ in })
+            .id(path)
+            .modifier(PhoneRootChrome())
             .environment(\.halyardPhoneRoot, root)
             // The menu marks the entry whose page shows above it.
-            .environment(\.halyardCurrentPath, nav.stack.count > 1 ? base(nav.stack[1].path) : "")
+            .environment(\.halyardCurrentPath, nav.stack.first.map { base($0.path) } ?? "")
+            .environment(\.halyardCurrentEntry, currentEntry(stacks.menuPage, path: nav.stack.first.map { base($0.path) } ?? ""))
+        TabStack(host: host(nav), root: AnyView(page), decorate: decorate)
+            .environment(\.halyardTabbed, true)
     }
 
     private var searchTab: some View {
@@ -459,7 +484,7 @@ struct PhoneShell: View {
         case PhoneStacks.home:
             return home.navigator
         case PhoneStacks.menu:
-            return stacks.navigator(menuKey, shell: shell, home: stacks.menu)
+            return stacks.navigator(menuKey, shell: shell, home: nil, rooted: true)
         case PhoneStacks.search:
             return stacks.navigator(PhoneStacks.search, shell: shell, home: nil, rooted: true)
         default:

@@ -872,8 +872,21 @@ describe("<halyard-app> shell", () => {
   it("fetches the menu with the first screen and draws it as a navigation landmark before the regions (spec 10.6)", async () => {
     server.pages["/list"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/side" }];
     server.pages["/side"] = page("/side", { blocks: [{ id: "s", type: "halyard.entry@1", label: "Side" }] });
+    // The first page answers only when released: the menu request must not wait for it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const inner = server.fetch;
+    server.fetch = async (input, init) => {
+      if (String(input).includes("/h/page") && String(input).includes("path=%2Flist")) await held;
+      return inner(input, init);
+    };
     await mount((a) => (a.renderers = regionRenderers()));
-    expect(server.fetched.slice(0, 2).sort()).toEqual(["/_menu", "/list"]);
+    expect(server.fetched).toEqual(["/_menu"]);
+    expect(app.querySelector('[data-hy-menu] [data-hy-id="other"]')).not.toBeNull();
+    expect(titles(app)).not.toContain("/list");
+    release();
+    await settle(app);
+    expect(server.fetched.slice(0, 2)).toEqual(["/_menu", "/list"]);
     const nav = app.querySelector("nav.hy-menu-page[data-hy-menu]")!;
     expect(nav.getAttribute("aria-label")).toBe("Menu");
     const sidebar = [...app.querySelector(".hy-sidebar")!.children].map((x) => x.getAttribute("data-hy-menu") !== null ? "menu" : (x.getAttribute("data-hy-region") ?? ""));
@@ -899,6 +912,36 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector("[data-hy-menu]")!.getAttribute("aria-label")).toBe("Space");
     expect(entry("Space")).not.toBeNull();
     expect(entry("Other")).toBeNull();
+  });
+
+  it("reports a bad menu path and a menu page with more than 3 main entries to developers (spec 10.6)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.shell = { ...shell, menu: "/_menu" };
+    server.pages["/other"]!.menu = "//evil";
+    server.pages["/_menu"] = menuPage([1, 2, 3, 4].map((i) => ({ label: `M${i}`, path: `/m${i}` })));
+    server.pages["/_menu"].actions = server.pages["/_menu"].actions!.map((a) => ({ ...a, weight: "main" }));
+    server.pages["/_menu"].blocks.push({ id: "other", type: "halyard.entry@1", label: "Other" });
+    server.pages["/_menu"].actions!.push({ id: "go-other", kind: "open", label: "Open", to: "/other", scope: { level: "block", target: "other" } });
+    await mount();
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain("halyard: menu page /_menu: menu: more than 3 main entries");
+    entry("Other").click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Other"]);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain("halyard: page /other: menu: the path breaks the path rules");
+    // A bad page menu counts as absent: the shell's stays.
+    expect(server.fetched.filter((p) => p === "/_menu")).toHaveLength(1);
+  });
+
+  it("updates the menu in place before choosing an entry (spec 10.6)", async () => {
+    server.pages["/_menu"] = menuPage([...defaultMenu, { label: "More", path: "/_menu?all=1", region: "peek" }]);
+    server.pages["/list"]!.regions = [{ id: "peek", type: "panes.inspector@1" }];
+    await mount((a) => (a.renderers = regionRenderers()));
+    entry("More").click();
+    await settle(app);
+    expect(server.fetched).toContain("/_menu?all=1");
+    // The region stays empty: the entry did not open there.
+    expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+    expect(titles(app)).toEqual(["/list"]);
   });
 
   it("shows a failed menu with a retry, and the screen stays (spec 10.6)", async () => {

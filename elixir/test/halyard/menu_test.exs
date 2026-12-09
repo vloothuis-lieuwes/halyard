@@ -73,9 +73,10 @@ defmodule Halyard.MenuTest do
     assert Menu.main_entries(resolver(entry_page(4))) |> Enum.map(& &1.id) == ~w(b1 b2 b3)
   end
 
-  test "problems counts distinct paths" do
+  test "problems counts repeated paths" do
     p = entry_page(4, to: "/same")
-    assert Menu.problems(resolver(p)) == []
+    assert Menu.problems(resolver(p)) == ["menu: more than 3 main entries"]
+    assert length(Menu.main_entries(resolver(p))) == 1
   end
 
   test "strict check reports a menu that breaks the path rules" do
@@ -123,5 +124,10 @@ defmodule Halyard.MenuTest do
 
     assert log =~ "menu: more than 3 main entries"
     assert conn(:get, "/page?path=/other") |> Halyard.Plug.call(o) |> Map.get(:status) == 200
+
+    capture_log(fn ->
+      assert conn(:get, "/page?path=/_menu?x=1") |> Halyard.Plug.call(o) |> Map.get(:status) ==
+               500
+    end)
   end
 end

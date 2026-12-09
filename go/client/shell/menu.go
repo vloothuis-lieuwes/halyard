@@ -52,10 +52,11 @@ func MenuStack(stack []halyard.Screen, path string, a *halyard.Action) []halyard
 }
 
 // CurrentEntry returns the index of the menu entry to mark as current on
-// a screen with path (spec 10.6), or -1: the entry whose path, without its
-// query, equals path without its query, or is the longest prefix of it
-// followed by "/"; with a tie, the first. An entry whose entry action has
-// a region is never current.
+// a screen whose anchor has path (spec 10.6), or -1: the first entry whose
+// path, without its query, equals path without its query; else the entry
+// whose path, without its query, followed by "/" is the longest prefix of
+// it, the first on a tie. So an entry "/" is current only on "/". An
+// entry whose entry action has a region is never current.
 func CurrentEntry(es []action.MenuEntry, path string) int {
 	path, _, _ = strings.Cut(path, "?")
 	best, bestLen := -1, -1
@@ -64,10 +65,10 @@ func CurrentEntry(es []action.MenuEntry, path string) int {
 			continue
 		}
 		p, _, _ := strings.Cut(e.Path, "?")
-		if p != path && !strings.HasPrefix(path, strings.TrimSuffix(p, "/")+"/") {
-			continue
+		if p == path {
+			return i
 		}
-		if len(p) > bestLen {
+		if strings.HasPrefix(path, p+"/") && len(p) > bestLen {
 			best, bestLen = i, len(p)
 		}
 	}

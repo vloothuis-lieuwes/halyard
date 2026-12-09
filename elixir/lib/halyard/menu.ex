@@ -74,12 +74,13 @@ defmodule Halyard.Menu do
 
   defp main(entries, limit) do
     entries
-    |> Enum.filter(fn %Entry{action: a} ->
-      a.weight == "main" and a.region in [nil, ""] and a.intent != "task"
-    end)
+    |> Enum.filter(&main?/1)
     |> Enum.uniq_by(& &1.path)
     |> Enum.take(limit)
   end
+
+  defp main?(%Entry{action: a}),
+    do: a.weight == "main" and a.region in [nil, ""] and a.intent != "task"
 
   @doc "Whether `k` is a valid key: one character from a-z or 0-9 (spec 10.4)."
   @spec valid_key?(term()) :: boolean()
@@ -100,14 +101,44 @@ defmodule Halyard.Menu do
 
   @doc """
   Lists what is wrong with a page served as a menu page, for a strict
-  check: more than `max_main/0` main entries. The lines hold no values.
+  check: more than `max_main/0` main entries, counted before the limit
+  and before repeated paths are removed. The lines hold no values.
   """
   @spec problems(Resolver.t()) :: [String.t()]
   def problems(%Resolver{} = r) do
-    if length(main(entries(r), @max_main + 1)) > @max_main,
-      do: ["menu: more than 3 main entries"],
-      else: []
+    if too_many_main?(r), do: ["menu: more than 3 main entries"], else: []
   end
+
+  @doc "Reports whether a menu page has more than `max_main/0` main entries, as `problems/1` counts them."
+  @spec too_many_main?(Resolver.t()) :: boolean()
+  def too_many_main?(%Resolver{} = r),
+    do:
+      r |> entries() |> Stream.filter(&main?/1) |> Enum.take(@max_main + 1) |> length() >
+        @max_main
+
+  @doc """
+  Returns the entry a client marks as current for the screen at `path`
+  (spec 10.6): the first entry whose path, without its query, equals
+  `path` without its query; else the first entry with the longest path
+  that, followed by `/`, is a prefix of it. An entry whose entry action
+  has `region` is never current. Returns nil when no entry is current.
+  """
+  @spec current_entry(Resolver.t(), String.t()) :: Entry.t() | nil
+  def current_entry(%Resolver{} = r, path) do
+    anchor = before_query(path)
+    es = r |> entries() |> Enum.filter(&(&1.action.region in [nil, ""]))
+
+    Enum.find(es, &(before_query(&1.path) == anchor)) ||
+      es
+      |> Enum.filter(&String.starts_with?(anchor, before_query(&1.path) <> "/"))
+      |> Enum.reduce(nil, fn e, best ->
+        if best == nil or byte_size(before_query(e.path)) > byte_size(before_query(best.path)),
+          do: e,
+          else: best
+      end)
+  end
+
+  defp before_query(p), do: p |> String.split("?", parts: 2) |> hd()
 
   @doc """
   Applies the user's choice of menu entry `entry` (spec 10.6, "Choosing an
