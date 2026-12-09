@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"charm.land/lipgloss/v2"
@@ -93,9 +95,13 @@ func accelPage() *halyard.Page {
 }
 
 func TestAccelRunsPageAction(t *testing.T) {
+	var mu sync.Mutex
 	var got []string
+	ran := func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
 	h := newHarness(t, accelPage(), func(s *halyard.Submit) *halyard.Outcome {
+		mu.Lock()
 		got = append(got, s.Action)
+		mu.Unlock()
 		return &halyard.Outcome{Outcome: halyard.Stored}
 	})
 	h.until("Entry")
@@ -117,9 +123,9 @@ func TestAccelRunsPageAction(t *testing.T) {
 	if h.m.menu != nil {
 		t.Fatal("menu still open")
 	}
-	h.wait(func() bool { return len(got) == 1 })
-	if got[0] != "add" {
-		t.Fatalf("ran %v", got)
+	h.wait(func() bool { return len(ran()) == 1 })
+	if r := ran(); r[0] != "add" {
+		t.Fatalf("ran %v", r)
 	}
 }
 
@@ -147,9 +153,13 @@ func TestAccelStillConfirms(t *testing.T) {
 	page := accelPage()
 	page.Actions = append(page.Actions, halyard.Action{ID: "rm", Label: "Remove done", Confirm: "Remove all done tasks?",
 		Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelPage}})
+	var mu sync.Mutex
 	var got []string
+	ran := func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
 	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {
+		mu.Lock()
 		got = append(got, s.Action)
+		mu.Unlock()
 		return &halyard.Outcome{Outcome: halyard.Stored}
 	})
 	h.until("Entry")
@@ -178,8 +188,8 @@ func TestAccelStillConfirms(t *testing.T) {
 			t.Fatalf("%q closed the question", c)
 		}
 	}
-	if len(got) != 0 {
-		t.Fatalf("ran %v without an answer", got)
+	if r := ran(); len(r) != 0 {
+		t.Fatalf("ran %v without an answer", r)
 	}
 }
 
