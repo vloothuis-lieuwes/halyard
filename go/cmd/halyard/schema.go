@@ -168,6 +168,23 @@ func (s *schemas) check(doc string, schema any, v any, at string, out *[]string)
 				if a, ok := v.([]any); ok && int64(len(a)) < intOf(kw) {
 					fail("fewer than %v items", kw)
 				}
+			case "maxItems":
+				if a, ok := v.([]any); ok && int64(len(a)) > intOf(kw) {
+					fail("more than %v items", kw)
+				}
+			case "minProperties":
+				if o, ok := v.(map[string]any); ok && int64(len(o)) < intOf(kw) {
+					fail("fewer than %v properties", kw)
+				}
+			case "minimum", "maximum":
+				if n, ok := v.(json.Number); ok {
+					c := numCmp(n, kw)
+					if k == "minimum" && c < 0 {
+						fail("less than %v", kw)
+					} else if k == "maximum" && c > 0 {
+						fail("more than %v", kw)
+					}
+				}
 			case "uniqueItems":
 				if a, ok := v.([]any); ok && kw == true {
 					for i := range a {
@@ -181,6 +198,10 @@ func (s *schemas) check(doc string, schema any, v any, at string, out *[]string)
 			case "minLength":
 				if str, ok := v.(string); ok && int64(utf8.RuneCountInString(str)) < intOf(kw) {
 					fail("shorter than %v", kw)
+				}
+			case "maxLength":
+				if str, ok := v.(string); ok && int64(utf8.RuneCountInString(str)) > intOf(kw) {
+					fail("longer than %v", kw)
 				}
 			case "pattern":
 				if str, ok := v.(string); ok {
@@ -315,6 +336,16 @@ func typeOf(v any) string {
 func intOf(v any) int64 {
 	n, _ := v.(json.Number).Int64()
 	return n
+}
+
+// numCmp compares the JSON number n with the schema number kw.
+func numCmp(n json.Number, kw any) int {
+	a, _ := new(big.Rat).SetString(n.String())
+	b, _ := new(big.Rat).SetString(kw.(json.Number).String())
+	if a == nil || b == nil {
+		return 0
+	}
+	return a.Cmp(b)
 }
 
 // jsonEqual compares JSON values; numbers compare by value.

@@ -1394,7 +1394,7 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 		m.follow(halyard.Nav{To: to, Intent: raw.Intent})
 		return nil
 	}
-	return m.goTo(pv, to, raw.Region, actionOpener(pv, a.ID, subject))
+	return m.goTo(pv, to, raw.Region, raw.Intent, actionOpener(pv, a.ID, subject))
 }
 
 // rawAction returns the action as the server sent it.

@@ -3,6 +3,11 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- `halyard conform` checks `maxItems`, `maxLength`, `minimum`,
+  `maximum` and `minProperties`. It reported them as unsupported, so a
+  manifest with a `fallback` list failed the manifests check.
+- TUI: an `open` action of intent `task` on a region page or the menu
+  opens a task over the screen. It used to follow the region's rule.
 - The shell's `nav` list is gone. The shell carries `menu`, the path of
   the menu page (core 10.6), an ordinary page whose blocks with an `open`
   action are the entries, grouped by sections. A page MAY carry its own
