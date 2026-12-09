@@ -681,6 +681,8 @@ func TestSchemaBounds(t *testing.T) {
 		{`{"minimum": 0, "maximum": 1.5}`, `1.5`, true},
 		{`{"minimum": 0, "maximum": 1.5}`, `-1`, false},
 		{`{"minimum": 0, "maximum": 1.5}`, `2`, false},
+		{`{"maximum": 1}`, `1e999999999`, false},
+		{`{"minimum": 0}`, `-1e999999999`, false},
 		{`{"minProperties": 1}`, `{"a": 1}`, true},
 		{`{"minProperties": 1}`, `{}`, false},
 	}

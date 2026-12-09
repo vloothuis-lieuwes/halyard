@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/big"
 	"regexp"
 	"slices"
@@ -338,14 +340,16 @@ func intOf(v any) int64 {
 	return n
 }
 
-// numCmp compares the JSON number n with the schema number kw.
+// numCmp compares the JSON number n with the schema number kw as float64,
+// which parses in bounded time whatever the exponent. A number that does
+// not parse compares equal, so it fails no bound.
 func numCmp(n json.Number, kw any) int {
-	a, _ := new(big.Rat).SetString(n.String())
-	b, _ := new(big.Rat).SetString(kw.(json.Number).String())
-	if a == nil || b == nil {
+	a, err := n.Float64()
+	if err != nil && !math.IsInf(a, 0) {
 		return 0
 	}
-	return a.Cmp(b)
+	b, _ := kw.(json.Number).Float64()
+	return cmp.Compare(a, b)
 }
 
 // jsonEqual compares JSON values; numbers compare by value.
