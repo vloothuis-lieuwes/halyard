@@ -19,6 +19,10 @@ public struct Page: Codable, Equatable, Sendable {
     public var actions: [Action]?
     public var classes: [ID: BlockClass]?
     public var warnings: [Problem]?
+    /// Short facts about the page, shown with the title (spec 2.2), as
+    /// sent. `readFacts` gives the facts a client keeps. A value that is not
+    /// a list reads as absent.
+    public var facts: [JSONValue]?
     /// The regions of this screen (spec 10.2). Nil: the shell's. Empty: none.
     public var regions: [Region]?
 
@@ -47,6 +51,7 @@ public struct Page: Codable, Equatable, Sendable {
         actions = try c.decodeIfPresent([Action].self, forKey: .actions)
         classes = try c.decodeIfPresent([ID: BlockClass].self, forKey: .classes)
         warnings = try c.decodeIfPresent([Problem].self, forKey: .warnings)
+        facts = (try? c.decodeIfPresent(JSONValue.self, forKey: .facts))?.arrayValue
         regions = try c.decodeIfPresent([Region].self, forKey: .regions)
     }
 }

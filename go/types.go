@@ -29,6 +29,9 @@ type Page struct {
 	Actions  []Action         `json:"actions,omitempty"`
 	Classes  map[string]Class `json:"classes,omitempty"`
 	Warnings []Problem        `json:"warnings,omitempty"`
+	// Facts are short facts about the page, shown with the title (spec
+	// 2.2). page.Facts gives the facts a client keeps.
+	Facts FactList `json:"facts,omitempty"`
 	// Regions are the regions of this screen (spec 10.2). Nil: the
 	// shell's. Empty: none.
 	Regions []Region `json:"regions,omitzero"`

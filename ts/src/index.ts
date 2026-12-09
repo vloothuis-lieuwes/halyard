@@ -21,6 +21,7 @@ export * from "./order.js";
 export * from "./queue.js";
 export * from "./session.js";
 export * from "./notice.js";
+export * from "./facts.js";
 export * from "./regions.js";
 export * from "./bulk.js";
 export * from "./upload.js";

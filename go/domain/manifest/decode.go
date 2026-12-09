@@ -47,6 +47,26 @@ func (m *Manifest) Decode(k Kind, name string, props any) (r Result, found bool)
 	return m.decode(t, props, nil), true
 }
 
+// DecodeStruct decodes v against the struct of the manifest named name, as
+// a member of that struct type would decode (spec/manifest.md 4). Problem
+// paths are relative to v. OK is false when v is not an object or a core
+// member is missing or bad. found is false when the manifest has no such
+// struct.
+func (m *Manifest) DecodeStruct(name string, v any) (r Result, found bool) {
+	s, ok := m.Structs[name]
+	if !ok || s == nil {
+		return Result{}, false
+	}
+	d := &decoder{m: m, problems: []Problem{}, defaults: map[*Member]decodedDefault{}}
+	obj, isObj := normalize(v).(map[string]any)
+	if !isObj {
+		d.add("", CodeType)
+		return Result{Problems: d.problems}, true
+	}
+	value, valid := d.members(s.Members, obj, "")
+	return Result{Value: value, Problems: d.problems, OK: valid}, true
+}
+
 func (m *Manifest) decode(t *Type, props any, find finder) Result {
 	d := &decoder{m: m, find: find, problems: []Problem{}, defaults: map[*Member]decodedDefault{}}
 	obj, _ := normalize(props).(map[string]any)

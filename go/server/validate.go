@@ -22,7 +22,8 @@ import (
 // query form whose input name is already a query key in its `to`, are
 // reported too (spec 6.5, 6.5.1), as are
 // bad region entries and region props (10.2.1), many on an action that is not a
-// bulk action (6.8) and a relation input with a bad source (6.5.2).
+// bulk action (6.8), a relation input with a bad source (6.5.2) and facts a
+// client drops, cuts or reports (2.2, 19).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := page.Validate(p); err != nil {
@@ -54,6 +55,18 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	}
 	out = append(out, checkInputs(p.Blocks)...)
 	out = append(out, checkForms(p)...)
+	out = append(out, checkFacts(p)...)
+	return out
+}
+
+// checkFacts reports facts a client drops, cuts or reports, and facts over
+// the server budget (spec 17, 19).
+func checkFacts(p *halyard.Page) []string {
+	_, probs := page.Facts(p)
+	out := make([]string, 0, len(probs))
+	for _, pr := range probs {
+		out = append(out, "facts: "+pr.Path+": "+pr.Code)
+	}
 	return out
 }
 

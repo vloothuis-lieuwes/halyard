@@ -1,0 +1,1781 @@
+{
+  "name": "facts",
+  "description": "Page facts: tolerant reading, the client cap, the server budget, the outline and frames (spec 2.2, 9, 13, 17, 19).",
+  "cases": [
+    {
+      "name": "a page with facts",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": []
+      }
+    },
+    {
+      "name": "no facts",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12"
+      },
+      "expect": {
+        "facts": [],
+        "problems": []
+      }
+    },
+    {
+      "name": "facts that are not a list read as absent",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": {
+          "label": "Status",
+          "value": "x"
+        }
+      },
+      "expect": {
+        "facts": [],
+        "problems": []
+      }
+    },
+    {
+      "name": "five facts are over the budget and all shown",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "F0",
+            "value": "v"
+          },
+          {
+            "label": "F1",
+            "value": "v"
+          },
+          {
+            "label": "F2",
+            "value": "v"
+          },
+          {
+            "label": "F3",
+            "value": "v"
+          },
+          {
+            "label": "F4",
+            "value": "v"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "F0",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F1",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F2",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F3",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F4",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts",
+            "code": "budget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "120 code points are within the budget",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Note",
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Note",
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": []
+      }
+    },
+    {
+      "name": "121 code points are over the budget",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Note",
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Note",
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts",
+            "code": "budget"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the budget counts code points",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Mood",
+            "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Mood",
+            "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": []
+      }
+    },
+    {
+      "name": "over the client cap: 8 facts of 256 code points",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "value": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"
+          },
+          {
+            "label": "F1",
+            "value": "v"
+          },
+          {
+            "label": "F2",
+            "value": "v"
+          },
+          {
+            "label": "F3",
+            "value": "v"
+          },
+          {
+            "label": "F4",
+            "value": "v"
+          },
+          {
+            "label": "F5",
+            "value": "v"
+          },
+          {
+            "label": "F6",
+            "value": "v"
+          },
+          {
+            "label": "F7",
+            "value": "v"
+          },
+          {
+            "label": "F8",
+            "value": "v"
+          },
+          {
+            "label": "F9",
+            "value": "v"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "value": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F1",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F2",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F3",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F4",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F5",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F6",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "F7",
+            "value": "v",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts",
+            "code": "budget"
+          },
+          {
+            "path": "/facts",
+            "code": "cut"
+          },
+          {
+            "path": "/facts/0/label",
+            "code": "cut"
+          },
+          {
+            "path": "/facts/0/value",
+            "code": "cut"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an action that names no page action",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "A",
+            "value": "page action",
+            "action": "status"
+          },
+          {
+            "label": "B",
+            "value": "missing",
+            "action": "nope"
+          },
+          {
+            "label": "C",
+            "value": "block action",
+            "action": "archive"
+          },
+          {
+            "label": "D",
+            "value": "not a string",
+            "action": 7
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          },
+          {
+            "id": "archive",
+            "kind": "submit",
+            "label": "Archive",
+            "scope": {
+              "level": "block"
+            },
+            "submit": true
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "A",
+            "value": "page action",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": "status"
+          },
+          {
+            "label": "B",
+            "value": "missing",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "C",
+            "value": "block action",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "D",
+            "value": "not a string",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/1/action",
+            "code": "value"
+          },
+          {
+            "path": "/facts/2/action",
+            "code": "value"
+          },
+          {
+            "path": "/facts/3/action",
+            "code": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "facts that do not decode or have an empty value are dropped",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Empty",
+            "value": ""
+          },
+          {
+            "label": "No value"
+          },
+          {
+            "value": "No label"
+          },
+          {
+            "label": 5,
+            "value": "x"
+          },
+          "junk",
+          {
+            "label": "Kept",
+            "value": "yes"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Kept",
+            "value": "yes",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts",
+            "code": "budget"
+          },
+          {
+            "path": "/facts/0/value",
+            "code": "value"
+          },
+          {
+            "path": "/facts/1/value",
+            "code": "missing"
+          },
+          {
+            "path": "/facts/2/label",
+            "code": "missing"
+          },
+          {
+            "path": "/facts/3/label",
+            "code": "type"
+          },
+          {
+            "path": "/facts/4",
+            "code": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown tone reads as neutral",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Hot",
+            "tone": "purple"
+          },
+          {
+            "label": "Level",
+            "value": "High",
+            "tone": 3
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Hot",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "Level",
+            "value": "High",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/0/tone",
+            "code": "value"
+          },
+          {
+            "path": "/facts/1/tone",
+            "code": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "kind, raw and currency follow halyard.field",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Cost",
+            "value": "€ 12.50",
+            "kind": "money",
+            "raw": "12.50",
+            "currency": "EUR"
+          },
+          {
+            "label": "Span",
+            "value": "1h",
+            "kind": "duration",
+            "raw": "PT1H"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "Cost",
+            "value": "€ 12.50",
+            "kind": "money",
+            "raw": "12.50",
+            "currency": "EUR",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "Span",
+            "value": "1h",
+            "kind": "",
+            "raw": "PT1H",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": [
+          {
+            "path": "/facts/1/kind",
+            "code": "value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "control and bidi characters become spaces",
+      "op": "facts",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "St‮atus",
+            "value": "In\u0007review⁦x‏"
+          },
+          {
+            "label": "Esc",
+            "value": "\u001b[31mred\u001b[0m\nline"
+          }
+        ]
+      },
+      "expect": {
+        "facts": [
+          {
+            "label": "St atus",
+            "value": "In review x ",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          },
+          {
+            "label": "Esc",
+            "value": " [31mred [0m line",
+            "kind": "",
+            "raw": "",
+            "currency": "",
+            "tone": "neutral",
+            "action": ""
+          }
+        ],
+        "problems": []
+      }
+    },
+    {
+      "name": "the outline prints facts after links and before warnings",
+      "op": "outline",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          },
+          {
+            "id": "B",
+            "type": "halyard.entry@1",
+            "label": "Beta"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "kind": "halyard.related@1",
+            "from": "A",
+            "to": "B"
+          }
+        ],
+        "warnings": [
+          {
+            "code": "invalid",
+            "detail": "Check this"
+          }
+        ]
+      },
+      "expect": "- Alpha\n- Beta\nlink related: Alpha -> Beta\nfact Status: In review\nfact Deadline: 3 dec. 2026\nwarning invalid: Check this\n"
+    },
+    {
+      "name": "the outline prints the facts a client keeps",
+      "op": "outline",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Empty",
+            "value": ""
+          },
+          {
+            "label": "No value"
+          },
+          {
+            "value": "No label"
+          },
+          {
+            "label": 5,
+            "value": "x"
+          },
+          "junk",
+          {
+            "label": "Kept",
+            "value": "yes"
+          },
+          {
+            "label": "St‮atus",
+            "value": "In\u0007review⁦x‏"
+          },
+          {
+            "label": "Esc",
+            "value": "\u001b[31mred\u001b[0m\nline"
+          }
+        ]
+      },
+      "expect": "- Alpha\nfact Kept: yes\nfact St atus: In review x \nfact Esc:  [31mred [0m line\n"
+    },
+    {
+      "name": "the outline cuts facts",
+      "op": "outline",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+            "value": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"
+          },
+          {
+            "label": "F1",
+            "value": "v"
+          },
+          {
+            "label": "F2",
+            "value": "v"
+          },
+          {
+            "label": "F3",
+            "value": "v"
+          },
+          {
+            "label": "F4",
+            "value": "v"
+          },
+          {
+            "label": "F5",
+            "value": "v"
+          },
+          {
+            "label": "F6",
+            "value": "v"
+          },
+          {
+            "label": "F7",
+            "value": "v"
+          },
+          {
+            "label": "F8",
+            "value": "v"
+          },
+          {
+            "label": "F9",
+            "value": "v"
+          }
+        ]
+      },
+      "expect": "- Alpha\nfact LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV\nfact F1: v\nfact F2: v\nfact F3: v\nfact F4: v\nfact F5: v\nfact F6: v\nfact F7: v\n"
+    },
+    {
+      "name": "a block change is a patch",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha 2"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "patch",
+        "blocks": [
+          "A"
+        ],
+        "markup": [],
+        "classes": []
+      }
+    },
+    {
+      "name": "a facts change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Approved",
+            "tone": "success",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "added facts are a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          },
+          {
+            "label": "Owner",
+            "value": "Ann"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "removed facts are a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "a facts change with a block change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha 2"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "a title change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Other",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "an actions change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Wijzig",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "a subject change is a page",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-13",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      }
+    },
+    {
+      "name": "a facts change is a page, also with edit@1",
+      "op": "diff",
+      "page": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "In review",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "new": {
+        "halyard": "2.1",
+        "path": "/vwr-12",
+        "title": "Personeelsadministratie",
+        "position": "p2",
+        "blocks": [
+          {
+            "id": "A",
+            "type": "halyard.entry@1",
+            "label": "Alpha"
+          }
+        ],
+        "subject": "vwr-12",
+        "facts": [
+          {
+            "label": "Status",
+            "value": "Approved",
+            "tone": "waiting",
+            "action": "status"
+          },
+          {
+            "label": "Deadline",
+            "value": "3 dec. 2026",
+            "kind": "date",
+            "raw": "2026-12-03"
+          }
+        ],
+        "actions": [
+          {
+            "id": "status",
+            "kind": "open",
+            "label": "Status wijzigen",
+            "to": "/vwr-12/status",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "page"
+      },
+      "edit": true
+    }
+  ]
+}

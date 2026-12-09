@@ -11,6 +11,7 @@ import (
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
 // The layout follows the web shell: the leading regions (or the shell nav)
@@ -133,8 +134,11 @@ func (m *model) render() string {
 	selRow, selCol := -1, 0
 	var main string
 	pageH := bodyH
+	// titleH is the height of the title and its facts.
+	titleH := 1
 	if mainW > 0 {
 		head := m.header(mainW)
+		titleH = lipgloss.Height(head)
 		if f := m.filterLine(mainW); f != "" {
 			head += "\n" + f
 		}
@@ -225,8 +229,8 @@ func (m *model) render() string {
 	}
 	if box != "" {
 		// Under the selected row when it fits, so the row it acts on
-		// stays in view; else under the title.
-		top := 2
+		// stays in view; else under the title and its facts.
+		top := titleH + 1
 		if pv := drawn(m.top()); mainW > 0 && m.focusedPV() == m.top() && pv != nil && pv.selEnd >= 0 {
 			if y := bodyH - pageH + pv.selEnd; y+lipgloss.Height(box) <= bodyH {
 				top = y
@@ -270,7 +274,85 @@ func (m *model) header(width int) string {
 			h += "  " + tb
 		}
 	}
-	return lipgloss.NewStyle().MaxWidth(width).Render(h)
+	h = lipgloss.NewStyle().MaxWidth(width).Render(h)
+	if pv := drawn(m.top()); pv != nil && len(pv.facts) > 0 {
+		h += "\n" + strings.Join(factLines(pv.facts, width), "\n")
+	}
+	return h
+}
+
+// factLines draws page facts (spec 2.2) in order, as many to a line as
+// fit in width, wrapped to more lines when needed: never hidden. A toned
+// fact shows its value in brackets in the tone's colour; a neutral one
+// its dim label and its value. The header takes no focus, so a fact's
+// action is reached through the page action menu.
+func factLines(facts []halyard.Fact, width int) []string {
+	const gap = "  "
+	var lines []string
+	line := ""
+	for _, f := range facts {
+		s := drawFact(f)
+		switch {
+		case line == "":
+			line = s
+		case lipgloss.Width(line)+len(gap)+lipgloss.Width(s) <= width:
+			line += gap + s
+		default:
+			lines = append(lines, line)
+			line = s
+		}
+		if lipgloss.Width(line) > width {
+			// A fact wider than the screen wraps on its own lines.
+			parts := strings.Split(lipgloss.Wrap(line, width, " "), "\n")
+			lines = append(lines, parts[:len(parts)-1]...)
+			line = parts[len(parts)-1]
+		}
+	}
+	lines = append(lines, line)
+	for i, l := range lines {
+		lines[i] = lipgloss.NewStyle().MaxWidth(width).Render(l)
+	}
+	return lines
+}
+
+// drawFact draws one fact. Its label and value are clean (page.Facts).
+func drawFact(f halyard.Fact) string {
+	v := f.Value
+	if f.Kind == baseline.FieldKindInstant {
+		if s, ok := formatInstant(f.Raw); ok {
+			v = s
+		}
+	}
+	if st, ok := toneStyle(f.Tone); ok {
+		return st.Render("[" + v + "]")
+	}
+	if f.Label == "" {
+		return v
+	}
+	return Styles.Dim.Render(f.Label) + " " + v
+}
+
+// toneStyle is the colour of a tone other than neutral (spec 17). An
+// unknown tone reads as neutral.
+func toneStyle(t halyard.Tone) (lipgloss.Style, bool) {
+	var from lipgloss.Style
+	switch t {
+	case halyard.ToneInfo:
+		from = Styles.Title
+	case halyard.ToneActive:
+		from = Styles.Selected
+	case halyard.ToneWaiting:
+		from = Styles.Section
+	case halyard.ToneSuccess:
+		from = Styles.Success
+	case halyard.ToneWarning:
+		from = Styles.Warning
+	case halyard.ToneDanger:
+		from = Styles.Problem
+	default:
+		return lipgloss.Style{}, false
+	}
+	return lipgloss.NewStyle().Foreground(from.GetForeground()), true
 }
 
 // crumbs are the titles of the screens drawn, the top one last.

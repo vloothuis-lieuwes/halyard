@@ -425,6 +425,14 @@
         "subject": {
           "type": "string"
         },
+        "facts": {
+          "description": "Short facts about the page, shown with the title (2.2). At most 4, with at most 120 code points of label and value summed (17).",
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
         "position": {
           "type": "string"
         },
@@ -1094,6 +1102,59 @@
         "props": {
           "description": "Declared by the region type's manifest.",
           "type": "object"
+        }
+      }
+    },
+    "fact": {
+      "description": "One fact about a page (17): a halyard.field without field, plus tone and action. Plain text.",
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "description": "States the fact on its own, also without its label.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "",
+            "date",
+            "instant",
+            "number",
+            "money"
+          ]
+        },
+        "raw": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "currency": {
+          "type": "string"
+        },
+        "tone": {
+          "description": "The state the value is in, for emphasis. Default neutral.",
+          "type": "string",
+          "enum": [
+            "neutral",
+            "info",
+            "active",
+            "waiting",
+            "success",
+            "warning",
+            "danger"
+          ]
+        },
+        "action": {
+          "description": "Id of a page action of scope level page that the fact runs.",
+          "type": "string"
         }
       }
     }

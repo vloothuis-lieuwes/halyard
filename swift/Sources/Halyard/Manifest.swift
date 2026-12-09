@@ -201,6 +201,21 @@ public func decodeProps(_ m: Manifest, _ kind: Kind, _ name: String, _ props: JS
     return DecodeResult(value: value, problems: decoder.problems, ok: ok)
 }
 
+/// Decodes v against the struct of m named name, as a member of that struct
+/// type would decode (spec/manifest.md 4). Problem paths are relative to v.
+/// `ok` is false when v is not an object or a core member is missing or bad.
+/// Nil when m has no such struct.
+public func decodeStruct(_ m: Manifest, _ name: String, _ v: JSONValue?, others: [Manifest] = []) -> DecodeResult? {
+    guard let def = m.structs?[name] else { return nil }
+    var decoder = PropsDecoder()
+    for o in others { decoder.others[o.vocabulary] = o }
+    guard let object = v?.objectValue else {
+        return DecodeResult(value: [:], problems: [DecodeProblem(path: "", code: "type")], ok: false)
+    }
+    let (value, ok) = decoder.members(m, def.members ?? [:], object, "")
+    return DecodeResult(value: value, problems: decoder.problems, ok: ok)
+}
+
 /// A vocabulary or type name given twice.
 public struct CatalogError: Error, Equatable, Sendable {
     public let duplicate: String

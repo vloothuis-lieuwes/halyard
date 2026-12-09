@@ -38,6 +38,62 @@ public enum Baseline: Vocabulary {
                 }
               }
             },
+            "fact": {
+              "doc": "One short fact about a page, shown with its title (core 2.2, 17).",
+              "members": {
+                "action": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "The id of a page action of scope level page that the fact runs. Empty: none."
+                },
+                "currency": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+                },
+                "kind": {
+                  "type": "enum",
+                  "default": "",
+                  "values": [
+                    "",
+                    "date",
+                    "instant",
+                    "number",
+                    "money"
+                  ],
+                  "doc": "What raw holds. Empty: no raw value."
+                },
+                "label": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The fact's name."
+                },
+                "raw": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "The value in the fixed form for its kind (core 17)."
+                },
+                "tone": {
+                  "type": "enum",
+                  "default": "neutral",
+                  "values": [
+                    "neutral",
+                    "info",
+                    "active",
+                    "waiting",
+                    "success",
+                    "warning",
+                    "danger"
+                  ],
+                  "doc": "The state the value is in, for emphasis (core 17)."
+                },
+                "value": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "The value for display. Not empty: it states the fact on its own."
+                }
+              }
+            },
             "field": {
               "doc": "One labelled value of an entry.",
               "members": {
@@ -254,6 +310,51 @@ public enum Baseline: Vocabulary {
         public init(_ values: Props) {
             self.label = values["label"].string
             self.to = values["to"].string
+        }
+    }
+
+    /// Struct fact. One short fact about a page, shown with its title (core 2.2, 17).
+    public struct Fact: Equatable, Sendable {
+        public enum KindValue: String, Sendable, CaseIterable {
+            case x = ""
+            case date
+            case instant
+            case number
+            case money
+        }
+        public enum ToneValue: String, Sendable, CaseIterable {
+            case neutral
+            case info
+            case active
+            case waiting
+            case success
+            case warning
+            case danger
+        }
+        /// The id of a page action of scope level page that the fact runs. Empty: none.
+        public var action: String
+        /// For kind money: the currency code, three letters A to Z, such as EUR.
+        public var currency: String
+        /// What raw holds. Empty: no raw value.
+        public var kind: KindValue
+        /// The fact's name.
+        public var label: String
+        /// The value in the fixed form for its kind (core 17).
+        public var raw: String
+        /// The state the value is in, for emphasis (core 17).
+        public var tone: ToneValue
+        /// The value for display. Not empty: it states the fact on its own.
+        public var value: String
+
+        /// Takes decoded values, as `decodeProps` returns them.
+        public init(_ values: Props) {
+            self.action = values["action"].string
+            self.currency = values["currency"].string
+            self.kind = KindValue(rawValue: values["kind"].string) ?? .x
+            self.label = values["label"].string
+            self.raw = values["raw"].string
+            self.tone = ToneValue(rawValue: values["tone"].string) ?? .neutral
+            self.value = values["value"].string
         }
     }
 

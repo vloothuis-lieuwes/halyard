@@ -167,6 +167,17 @@ func runCase(t *testing.T, c *vectorCase) {
 			t.Fatal(err)
 		}
 		got = s
+	case "facts":
+		facts, probs := page.Facts(c.Page)
+		out := []map[string]any{}
+		for _, f := range facts {
+			out = append(out, map[string]any{"label": f.Label, "value": f.Value, "kind": f.Kind, "raw": f.Raw,
+				"currency": f.Currency, "tone": f.Tone, "action": f.Action})
+		}
+		if probs == nil {
+			probs = []manifest.Problem{}
+		}
+		got = map[string]any{"facts": out, "problems": probs}
 	case "marks":
 		got = []halyard.Mark{}
 		for i := range c.Page.Blocks {

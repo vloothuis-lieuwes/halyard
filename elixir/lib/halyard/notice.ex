@@ -23,13 +23,18 @@ defmodule Halyard.Notice do
   """
   @spec clean(String.t()) :: String.t()
   def clean(s) when is_binary(s) do
-    s = if String.valid?(s), do: s, else: String.replace_invalid(s, " ")
+    {clean, _cut} = clean_text(s, @max)
+    clean
+  end
 
-    @unsafe
-    |> Regex.replace(s, " ")
-    |> String.to_charlist()
-    |> Enum.take(@max)
-    |> List.to_string()
+  @doc false
+  # Replaces control and bidi characters with spaces and cuts the text to
+  # `max` code points. The flag says whether it cut.
+  @spec clean_text(String.t(), non_neg_integer()) :: {String.t(), boolean()}
+  def clean_text(s, max) when is_binary(s) do
+    s = if String.valid?(s), do: s, else: String.replace_invalid(s, " ")
+    cps = @unsafe |> Regex.replace(s, " ") |> String.to_charlist()
+    {cps |> Enum.take(max) |> List.to_string(), length(cps) > max}
   end
 
   @doc """

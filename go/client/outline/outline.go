@@ -18,6 +18,10 @@ func Outline(p *halyard.Page) (string, error) {
 	var sb strings.Builder
 	writeNodes(&sb, root, 0)
 	writeLinks(&sb, p)
+	facts, _ := page.Facts(p)
+	for _, f := range facts {
+		sb.WriteString("fact " + f.Label + ": " + f.Value + "\n")
+	}
 	for _, w := range p.Warnings {
 		sb.WriteString("warning " + w.Code + ": " + w.Detail + "\n")
 	}

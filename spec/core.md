@@ -73,6 +73,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `path` | yes | The page's address on its server, including any query the page depends on. Opaque to the client except for the HTTP binding and query forms (6.5.1). |
 | `title` | yes | Page title. |
 | `subject` | no | Id of the thing the page is about, for pages about one item. |
+| `facts` | no | Short facts about the page, shown with the title (2.2). |
 | `position` | yes | Opaque. Changes when the page changes. Clients compare for equality only. |
 | `lens` | no | The type name of a lens. Absent or not rendered by the client: the client renders the outline. |
 | `props` | no | Data for the lens, as its manifest declares. The core does not interpret it. |
@@ -113,6 +114,69 @@ version follow the compatibility rules in `manifest.md`.
 
 A value that does not match the grammar names no type. A client renders it
 as an unsupported type.
+
+### 2.2 Facts
+
+`facts` is a short list of facts about the page, such as its status, a
+key, an owner or a due date. Each entry is a struct `fact` (17): a label,
+a value and an optional tone and action. Every client shows the facts in
+its header, with the title.
+
+```json
+"facts": [
+  {"label": "Status", "value": "In review", "tone": "waiting", "action": "status"},
+  {"label": "Deadline", "value": "3 dec. 2026", "kind": "date", "raw": "2026-12-03"}
+]
+```
+
+A server:
+
+- sends at most 4 facts, with at most 120 code points of `label` and
+  `value` together, summed over all facts (17);
+- sends a `value` that is not empty and states the fact on its own: "In
+  review" with tone `waiting`, never a bare colour. A fact with a tone
+  other than `neutral` SHOULD have a value that reads without its label;
+- SHOULD NOT put instructions, prompts or text that reads as client state,
+  such as "Saved" or "Signed in", in a fact;
+- sets `action`, when it is not empty, to the id of an action of the page
+  whose scope level is `page`. The page action menu offers that action as
+  usual. The fact is a second way to reach it, never the only one;
+- sends facts in reading order. The first is the most important.
+
+A client reads facts as section 19 says. Then:
+
+- **Cap.** It keeps the first 8 entries of the list and cuts each label
+  and value to 256 code points. It reports anything it cuts. Entries it
+  drops count toward the 8.
+- **Place.** It shows every fact it keeps, in order, in its header. Where
+  the title has room, the facts go on the title's line. Otherwise they go
+  on a facts row below the title, inside the header, and wrap within that
+  row. A client never moves facts into the body and never hides them
+  behind a control.
+- **Tone.** It draws a fact with a tone other than `neutral` emphasised by
+  its own means, such as a pill, a colour, bold or an icon. It MAY then
+  show the value without the label, but the label stays the start of the
+  fact's accessible name, and of its tooltip or hint where the platform
+  has one. A client MAY ignore tone and draw every fact as neutral. A
+  neutral fact shows its label and its value, such as "Deadline 3 dec.
+  2026".
+- **Typed values.** It formats a typed value as for `halyard.field` (17)
+  and MAY show its own formatting of `raw`.
+- **Action.** A fact runs its `action` when that names a page action the
+  client offers (6.1.1) and can run now. Otherwise the fact is drawn as
+  plain text. An `action` that names no action of scope level `page` on
+  the page reads as empty and is reported (19).
+- **Name.** A fact's accessible name is its label, a comma and its value.
+  An actionable fact has the action's label as its hint.
+- **Text.** A label or value is plain text: no markup, no links. Before
+  it shows one, the client replaces control characters and bidi controls
+  with spaces, as for notices (7.3).
+- **Client state.** A client draws its own indicators, such as sending,
+  connection and sign-in, apart from the facts, so page content cannot
+  pass for client state.
+
+A page over the server budget, but within the cap, is shown in full and
+reported. It stays valid: this is not an error of section 12.
 
 ## 3. Block
 
@@ -1599,8 +1663,14 @@ Two values are equal when their JSON values are equal, with an absent
 member equal to an empty list or map. A server computes a frame from the old
 and new page with the **diff rule**:
 `patch` when block order, markup order and every markup's structural members
-are unchanged; else `edit` when the caps allow it and 9.1 permits it; else
-`page`.
+are unchanged, and no class was removed; else `edit` when the caps allow it
+and 9.1 permits it; else `page`.
+
+A patch and an edit carry blocks, markup and classes only. So a server
+sends a `page` frame when any page-level member other than `position`
+differs: `halyard`, `path`, `title`, `subject`, `facts`, `lens`, `props`,
+`links`, `actions`, `warnings` or `regions`. A change to the facts after a
+submit, such as a new status, therefore reaches the client.
 
 Frames on a stream follow the caps of the stream request (section 18).
 
@@ -1880,6 +1950,10 @@ type says:
 
 Dialogs, such as a confirm question or a task, are drawn over every
 region.
+
+A region page has facts like any page (2.2). Where a client draws a title
+for a region page, such as in the region's header, it shows the page's
+facts with that title, by the rules of 2.2.
 
 #### 10.2.1 Declaring regions
 
@@ -2487,7 +2561,10 @@ After the tree, for each link in order whose ends are both on the page:
 `link ` + label + `: ` + from label + ` -> ` + to label for a link of kind
 `halyard.related@1`, and `link ! ` + kind + `: ` + from label + ` -> ` + to label
 for any other kind. The link label defaults to the name part of its kind.
-Then, for each warning: `warning <code>: <detail>`. Lines end with `\n`.
+Then, for each fact the client keeps (2.2), in order: `fact ` + label +
+`: ` + value, after the client cleaned and cut them. Tone, action and
+`raw` do not print. Then, for each warning: `warning <code>: <detail>`.
+Lines end with `\n`.
 
 ## 14. Evolution
 
@@ -2547,7 +2624,11 @@ ignore the member. Core 2.1 also adds the outcome member `notice`
 `halyard.field` (17): `kind`, `raw` and `currency`. A 2.0 client ignores
 them and shows `value`. Core 2.1 also adds autosave forms (6.5.4): the
 action member `commit`. A client that does not know it shows the action
-as a button that sends the whole form.
+as a button that sends the whole form. Core 2.1 also adds page facts
+(2.2): the page member `facts`, the struct `fact` and the enum `tone`
+(17). A 2.1 client MUST show them; no cap gates them, because 2.1 is a
+draft. Changes to `title`, `actions` and `facts` reach the client in a
+`page` frame (9). A 2.0 client ignores `facts`.
 
 Core 2.0 as a draft replaced the action member `submit: true` with `kind`
 (6.1), with core kinds `open`, `submit` and, gated by `nav@1`, `dismiss`,
@@ -2586,6 +2667,23 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   bidi characters before it shows, announces or logs it (7.3), so it
   cannot forge log lines or terminal output. It names the user's records,
   so a client does not send it to remote logs.
+- Page facts (2.2) sit in the header, next to client controls. So:
+  - A fact is plain text on every client, never markup or a link.
+  - A client replaces control characters and bidi controls in a label or
+    value with spaces before it shows one (7.3). Terminal sequences cannot
+    change the screen, and a fact cannot read as part of the title.
+  - A client draws its own indicators, such as sending, connection and
+    sign-in, apart from the facts. A server SHOULD NOT send facts that
+    read as client state. A hostile server can still write misleading
+    words, as it can in the title.
+  - A client keeps at most 8 facts and cuts each label and value to 256
+    code points, so a page cannot grow the header without bound. Servers
+    keep to the smaller budget of 17.
+  - A fact's action is a page action. It has the same scope, confirm and
+    server checks as from the action menu (6.1.5, 7.1). Only an action the
+    client offers runs; any other id gives plain text.
+  - A fact never states its state by tone alone: `value` states it, and
+    tone only adds emphasis.
 - A client never resends a submit whose result is unknown (7.3), so an
   action does not run twice without the user asking.
 - Pages are per user. A server or intermediary MUST NOT cache a page and serve
@@ -2831,6 +2929,31 @@ list, and the number of decimals need not match the currency.
   shell's `timeZone` (10), else the device's. One that
   formats a `date` MUST NOT shift it by a time zone.
 
+**Facts.** The struct `fact` is one fact about a page (2.2). It is
+`halyard.field` without the member `field`, with `value` core, plus two
+members:
+
+| Member | Type | Role | Meaning |
+|---|---|---|---|
+| `label` | string | core | The fact's name. |
+| `value` | string | core | The value for display. Not empty. |
+| `kind`, `raw`, `currency` | | | As in `field`, with the same rules for typed values. |
+| `tone` | enum `tone` | optional, default `neutral` | The state the value is in, for emphasis. |
+| `action` | string | optional, default `""` | The id of a page action (6.2, level `page`) the fact runs. `""`: none. |
+
+The enum `tone` has the values `neutral`, `info`, `active`, `waiting`,
+`success`, `warning` and `danger`. Other vocabularies use the same values
+when they mean the same thing.
+
+```json
+{"label": "Status", "value": "In review", "tone": "waiting", "action": "status"}
+```
+
+**Budget.** A server MUST send at most 4 facts on a page, and at most 120
+code points of `label` and `value` together, summed over all facts. A
+library's page builder refuses to build a page over this budget. A client
+shows such a page within its own cap (2.2) and reports it.
+
 The baseline has no lens. The outline (section 13) draws it.
 
 ## 18. Catalog and capabilities
@@ -3003,6 +3126,22 @@ vocabulary kind, against the type's manifest (`manifest.md`, section 4):
 - A core prop that is missing or has the wrong type makes the props fail to
   decode. The client draws the item as unsupported and reports it. An
   action whose props fail to decode is not offered.
+
+Page facts (2.2) are read the same way, each entry against the struct
+`fact` (17), with these cases:
+
+- An entry that does not decode, such as one without `label`, is dropped
+  and reported. So is an entry with an empty `value`.
+- An unknown `tone` reads as `neutral` and is reported.
+- `kind`, `raw` and `currency` follow the rules for typed values (17).
+- An `action` that names no action of scope level `page` on the page
+  reads as `""` and is reported.
+- A `facts` value that is not a list reads as absent.
+- More than 8 entries, and a label or value longer than 256 code points,
+  are cut and reported (2.2).
+- A list of more than 4 entries, or facts kept with more than 120 code
+  points of label and value before cutting, is over the budget (17). It
+  is shown and reported.
 
 Reports are for developers. A client does not show them to the user.
 

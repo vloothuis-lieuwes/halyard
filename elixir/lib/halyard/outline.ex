@@ -10,7 +10,9 @@ defmodule Halyard.Outline do
   def render(%Page{} = p) do
     with {:ok, root} <- Tree.build(p) do
       warnings = for w <- p.warnings, do: ["warning ", w.code, ": ", w.detail, "\n"]
-      {:ok, IO.iodata_to_binary([nodes(root, 0), links(p), warnings])}
+      {facts, _} = Halyard.Facts.facts(p)
+      facts = for f <- facts, do: ["fact ", f.label, ": ", f.value, "\n"]
+      {:ok, IO.iodata_to_binary([nodes(root, 0), links(p), facts, warnings])}
     end
   end
 

@@ -20,6 +20,7 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/manifest"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
 
@@ -127,6 +128,12 @@ type pageView struct {
 	// Built once per change: the toolbar, the filter action and whether
 	// the page has bulk actions.
 	tools string
+	// facts are the page facts the app shows in the header (spec 2.2),
+	// cleaned and cut, per change.
+	facts []halyard.Fact
+	// factsLogged is the position of the page whose fact problems are in
+	// the log, so each page logs them once.
+	factsLogged string
 	// dangerSeen is when each danger key binding was first drawn.
 	dangerSeen map[string]time.Time
 	query      *halyard.Action
@@ -430,7 +437,7 @@ func (m *model) refresh(pv *pageView) {
 			pv.held, pv.crumbs = nil, nil
 		}
 	}()
-	pv.page, pv.res, pv.rows, pv.stops = nil, nil, nil, nil
+	pv.page, pv.res, pv.rows, pv.stops, pv.facts = nil, nil, nil, nil, nil
 	if pv.snap.Page == nil {
 		return
 	}
@@ -446,6 +453,14 @@ func (m *model) refresh(pv *pageView) {
 		return
 	}
 	pv.page, pv.res, pv.raw = p, res, raw
+	var factProbs []manifest.Problem
+	pv.facts, factProbs = page.Facts(p)
+	if len(factProbs) > 0 && pv.factsLogged != p.Position {
+		pv.factsLogged = p.Position
+		for _, pr := range factProbs {
+			m.r.log.Warn("page fact", "path", Line(clip(pv.sess.Path(), 512)), "at", pr.Path, "code", pr.Code)
+		}
+	}
 	pv.names = make(map[string]string, len(p.Blocks))
 	pv.blockByID = make(map[string]*halyard.Block, len(p.Blocks))
 	pv.markupByID = make(map[string]*halyard.Markup, len(p.Markup))

@@ -32,6 +32,8 @@ defmodule Halyard.PlugTest do
         "/badprops" -> {:ok, bad_props()}
         "/reload" -> {:error, :reload}
         "/nav" -> {:ok, nav_page()}
+        "/facts" -> {:ok, facts_page(4)}
+        "/many-facts" -> {:ok, facts_page(5)}
         live when live in ["/live", "/race"] -> Agent.get(conn.assigns.agent, & &1)
         _ -> {:ok, page("1", "halyard.entry@1")}
       end
@@ -62,6 +64,11 @@ defmodule Halyard.PlugTest do
         "nav" -> {:ok, nav_outcome(s)}
         "raise" -> raise "secret detail"
       end
+    end
+
+    def facts_page(n) do
+      facts = for i <- 1..n, do: %Halyard.Fact{label: "F#{i}", value: "v", tone: "waiting"}
+      %{page("1", "halyard.entry@1") | halyard: "2.1", facts: facts}
     end
 
     def bad_props do
@@ -261,6 +268,18 @@ defmodule Halyard.PlugTest do
 
     assert log =~ "db_down"
     assert log =~ "secret detail"
+  end
+
+  test "a page over the facts budget answers a generic 500 and logs why" do
+    assert get("/page?path=/facts") |> assert_json(200) =~
+             ~s("facts":[{"label":"F1","value":"v","tone":"waiting"})
+
+    log =
+      capture_log(fn ->
+        assert get("/page?path=/many-facts") |> assert_json(500) == @failed
+      end)
+
+    assert log =~ "page facts over budget: 5 facts, at most 4"
   end
 
   test "validate answers a generic 500 and logs the problems" do

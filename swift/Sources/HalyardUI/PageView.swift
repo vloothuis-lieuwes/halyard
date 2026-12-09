@@ -87,7 +87,13 @@ public struct PageView: View {
         // A review capture outside any tagged view names the page.
         .modifier(ReviewTag(id: nil, page: context))
         #endif
-        .safeAreaInset(edge: .top, spacing: 0) { if context.region == nil { ConnectionNotice() } }
+        // Facts sit under the title, apart from the client's own notices (spec 2.2).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                FactsRow(held: held)
+                if context.region == nil { ConnectionNotice() }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if context.selecting { BulkBar() }
         }

@@ -288,6 +288,7 @@ if Code.ensure_loaded?(Plug) do
 
     defp submit(conn, o, s, caps) do
       with {:ok, %Outcome{} = out} <- call_provider(o, :submit, [conn, s, caps]),
+           :ok <- frame_facts_budget(out.frame),
            {:ok, frame} <- Halyard.Fallback.frame(o.catalog, caps, out.frame, fallback(conn, o)) do
         out = fit_outcome(%{out | frame: frame}, caps)
         out = %{out | notice: Halyard.Notice.of(out) || ""}
@@ -475,13 +476,29 @@ if Code.ensure_loaded?(Plug) do
     # (manifest.md 6) and then the caps fallback: it leaves out what the
     # caps do not allow, such as vocabulary action kinds (spec 18.3),
     # navigation (10.1), region types (10.2), bulk actions (6.8) and file inputs
-    # (6.5.2).
+    # (6.5.2). It refuses a page whose facts are over the server budget
+    # (spec 17).
     defp build(conn, o, path, caps) do
       with {:ok, %Page{} = p} <- call_provider(o, :page, [conn, path, caps]),
+           :ok <- facts_budget(p),
            {:ok, p} <- Halyard.Fallback.page(o.catalog, caps, p, fallback(conn, o)) do
         {:ok, fit_page(p, caps)}
       end
     end
+
+    defp facts_budget(%Page{} = p) do
+      case Halyard.Facts.check_budget(p.facts) do
+        :ok ->
+          :ok
+
+        {:error, e} ->
+          Logger.error("halyard server: page #{inspect(p.path)}: " <> Exception.message(e))
+          {:error, :facts_budget}
+      end
+    end
+
+    defp frame_facts_budget(%Frame{page: %Page{} = p}), do: facts_budget(p)
+    defp frame_facts_budget(_), do: :ok
 
     defp fallback(conn, o), do: [{:context, conn} | o.fallback]
 
@@ -827,8 +844,9 @@ if Code.ensure_loaded?(Plug) do
     defp fail(conn, {:error, :not_found}), do: json(conn, 404, @not_found)
     defp fail(conn, {:error, :forbidden}), do: json(conn, 403, @forbidden)
 
-    defp fail(conn, {:error, reason}) when reason in [:raised, :invalid_page, :fallback],
-      do: json(conn, 500, @failed)
+    defp fail(conn, {:error, reason})
+         when reason in [:raised, :invalid_page, :fallback, :facts_budget],
+         do: json(conn, 500, @failed)
 
     defp fail(conn, err) do
       Logger.error("halyard server: #{inspect(err)}")
