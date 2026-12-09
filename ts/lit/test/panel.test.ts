@@ -191,6 +191,32 @@ describe("hy-inspect-overlay panel", () => {
     return { app, block, mark, calls };
   }
 
+  it("draws the toolbar and panel above the outline", async () => {
+    const { app } = fakeApp();
+    const ov = inspectOverlay();
+    ov.toggle(true);
+    (ov as unknown as Private).showFor(app, app.querySelector("[data-hy-id]")!);
+    await frame();
+    const root = ov.shadowRoot!;
+    const z = (sel: string): number => {
+      for (const sheet of root.adoptedStyleSheets)
+        for (const r of sheet.cssRules) if (r instanceof CSSStyleRule && r.selectorText === sel && r.style.zIndex) return Number(r.style.zIndex);
+      return NaN;
+    };
+    const layer = root.querySelector(".layer")!;
+    const ui = root.querySelector(".ui")!;
+    expect(layer.querySelector(".box")).not.toBeNull();
+    // The toolbar and panel share no stacking context with the boxes, and theirs is higher.
+    for (const el of [root.querySelector(".bar"), root.querySelector(".show"), root.querySelector(".panel")]) {
+      expect(el?.closest(".ui")).toBe(ui);
+      expect(layer.contains(el)).toBe(false);
+    }
+    expect(z(".ui")).toBeGreaterThan(z(".layer"));
+    // Hiding the toolbar ends the outline and closes the panel, for the tests after this one.
+    (ov as unknown as Private).setHidden(true);
+    (ov as unknown as Private).setHidden(false);
+  });
+
   it("opens as a dialog and keeps focus after a frame; Escape closes it and stays in the panel", async () => {
     const ov = inspectOverlay();
     const before = document.createElement("button");

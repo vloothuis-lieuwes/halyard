@@ -292,6 +292,16 @@ describe("items a third-party lens draws", () => {
     expect(order).toEqual(["c1", "r1", "r2"]);
   });
 
+  it("tells which items the lens drew itself, and says it is not an error", () => {
+    const by = (el: Element): string | undefined => app.inspect(el)["0 selected"]?.render.by;
+    expect(by(screen().querySelector(".x-card")!)).toBe("view");
+    expect(by(screen().querySelectorAll(".x-row")[1]!)).toBe("lens");
+    expect(by(screen().querySelector(".x-col h3")!)).toBe("lens");
+    const findings = app.health()[0]!.findings;
+    expect(findings.find((f) => f.code === "drawn-by-lens")?.message).toBe("3 items are drawn by the lens itself, not by a registered view. This is normal for a lens and not an error.");
+    expect(findings.some((f) => f.code === "not-recorded")).toBe(false);
+  });
+
   it("lets the inspector find the item under an element", () => {
     const card = screen().querySelector(".x-card")!;
     expect(app.inspect(card)["0 selected"]).toMatchObject({ kind: "block", item: { id: "c1" }, tree: { parents: [{ id: "col" }] } });

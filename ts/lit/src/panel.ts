@@ -117,7 +117,8 @@ function renderChip(sel: Selected): TemplateResult {
     core: ["core view", "The client's own view of a baseline type drew it", "ok"],
     label: ["label only", "Its view drew nothing, so the client shows its label", "warn"],
     layout: ["layout", "Layout markup draws no header of its own", ""],
-    unknown: ["not recorded", "The last render did not draw it through the client's views, such as an item a lens draws itself", ""],
+    lens: ["drawn by the lens", "The page's lens drew it by its own means, not through a registered view. This is normal.", "ok"],
+    unknown: ["no record", "The last render did not draw it through a registered view, so the inspector cannot say what drew it. This is not an error.", ""],
   }[r.by];
   return html`<span class="chip ${cls}" title=${title}>${text}</span>`;
 }

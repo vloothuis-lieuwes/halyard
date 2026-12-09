@@ -95,10 +95,12 @@ export interface Rendering {
    * `view`: a registered view drew it. `core`: the client's own view of a
    * baseline type drew it. `label`: markup whose view drew nothing shows
    * its label. `layout`: layout markup, which draws no header (spec 4.6).
-   * `unsupported`: it shows as unsupported. `unknown`: the last render did
-   * not record it, such as an item a lens draws by its own means.
+   * `unsupported`: it shows as unsupported. `lens`: the page's lens drew
+   * it by its own means, not through a registered view. `unknown`: the
+   * last render did not record it, such as an item a registered layout
+   * draws itself or one that is not on screen.
    */
-  by: "view" | "core" | "label" | "layout" | "unsupported" | "unknown";
+  by: "view" | "core" | "label" | "layout" | "lens" | "unsupported" | "unknown";
   /** Why it is unsupported. */
   why?: "not a type name" | "unknown type" | "no view registered" | "props do not decode" | "the view drew nothing or failed";
   /** What decoding the props found (spec/manifest.md 4.1). */
@@ -233,7 +235,7 @@ export interface PageInfo {
 /** One problem of a page as this client sees it, for the toolbar's health badge. */
 export interface Finding {
   level: "error" | "warning" | "info";
-  code: "invalid" | "unsupported" | "reading" | "decoration" | "action-unused" | "facts" | "refused" | "not-recorded" | "truncated";
+  code: "invalid" | "unsupported" | "reading" | "decoration" | "action-unused" | "facts" | "refused" | "drawn-by-lens" | "not-recorded" | "truncated";
   /** The block, markup entry or action it is about. */
   id?: string;
   message: string;
@@ -448,16 +450,20 @@ function findingsOfPage(ctx: PageContext, page: Page): Finding[] {
 function findingsOfDraw(ctx: PageContext, page: Page): Finding[] {
   if (validate(page)) return [];
   const out: Finding[] = [];
+  let byLens = 0;
   let unrecorded = 0;
   const check = (k: "block" | "markup", item: Block | Markup): void => {
     const r = rendering(ctx, k, item);
     if (r.by === "unsupported") out.push({ level: "error", code: "unsupported", id: item.id, message: `${k === "block" ? (item as Block).type : (item as Markup).kind} shown as unsupported: ${r.why}` });
+    else if (r.by === "lens") byLens++;
     else if (r.by === "unknown") unrecorded++;
   };
   for (const b of page.blocks) check("block", b);
   for (const m of page.markup ?? []) check("markup", m);
-  // Items a lens or layout draws without the client's views leave no record.
-  if (unrecorded) out.push({ level: "info", code: "not-recorded", message: `${unrecorded} items drawn without the client's views (by the ${ctx.drawnWith ?? "list"}); their drawing is not recorded` });
+  // Neither is an error: the inspector shows the item's data either way.
+  const n = (k: number): string => (k === 1 ? "1 item is" : `${k} items are`);
+  if (byLens) out.push({ level: "info", code: "drawn-by-lens", message: `${n(byLens)} drawn by the lens itself, not by a registered view. This is normal for a lens and not an error.` });
+  if (unrecorded) out.push({ level: "info", code: "not-recorded", message: `${n(unrecorded)} drawn by ${ctx.drawnWith === "layout" ? "the page layout itself" : "no registered view"}, or not on screen, so the inspector cannot say what drew ${unrecorded === 1 ? "it" : "them"}. This is not an error.` });
   return out;
 }
 
@@ -559,7 +565,7 @@ function rendering(ctx: PageContext, k: "block" | "markup", item: Block | Markup
   if (k === "markup" && isLayout(item as Markup) && !drawn) out = { by: "layout" };
   // The baseline's own views draw markup as its label: that is how the core draws it.
   else if (drawn === "view" || drawn === "label") out = { by: name.startsWith("halyard.") ? "core" : drawn };
-  else if (!drawn) out = { by: "unknown" };
+  else if (!drawn) out = { by: ctx.drawnWith === "lens" ? "lens" : "unknown" };
   else if (!isTypeName(name)) out = { by: "unsupported", why: "not a type name" };
   else if (rs.catalog.kind(name) !== k) out = { by: "unsupported", why: "unknown type" };
   else if (!rs.draws(k, name)) out = { by: "unsupported", why: "no view registered" };
