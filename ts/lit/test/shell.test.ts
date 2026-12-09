@@ -429,6 +429,20 @@ describe("<halyard-app> shell", () => {
     expect(app.querySelector(".hy-regions-trailing")).toBeNull();
   });
 
+  it("draws a region page's facts in its region header", async () => {
+    server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1" }];
+    server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
+    server.pages["/item/a"]!.facts = [{ label: "Status", value: "Done", tone: "success" }, { label: "Key", value: "A-1" }];
+    await mount((a) => (a.renderers = regionRenderers()));
+    app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!.click();
+    await settle(app);
+    const header = app.querySelector('[data-hy-region="detail"] .hy-region-header .hy-heading')!;
+    expect(header.firstElementChild?.textContent?.trim()).toBe("Item A");
+    expect([...header.querySelectorAll(".hy-fact")].map((f) => f.getAttribute("aria-label"))).toEqual(["Status, Done", "Key, A-1"]);
+    expect(header.querySelector(".hy-tone-success")?.textContent?.trim()).toBe("Status, Done");
+    expect(header.querySelector(".hy-tone-success .hy-visually-hidden")?.textContent).toBe("Status, ");
+  });
+
   it("draws a transient overlay region with 2 pages, updates a page in place, and closes on Escape and on a screen change", async () => {
     const tasks = page("/tasks", {
       title: "Tasks",

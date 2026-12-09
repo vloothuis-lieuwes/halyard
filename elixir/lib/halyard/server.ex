@@ -284,7 +284,8 @@ defmodule Halyard.Server do
   do not apply to their item. A form with a form action that offers none,
   a bad relation source, a file input without `upload@1` and a bad query
   form are reported too (spec 6.5), as are bad region entries and region
-  props (10.2.1).
+  props (10.2.1), and facts a client drops, cuts or reports, or that are
+  over the server budget (2.2, 17, 19).
 
   Each action is checked against its kind (spec 6.1, manifest.md 4.4): a
   missing or unknown kind, a vocabulary kind outside the caps or the
@@ -316,7 +317,21 @@ defmodule Halyard.Server do
       links ++
       regions(cat, caps, p.regions) ++
       Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ many(&1))) ++
-      forms(caps, p)
+      forms(caps, p) ++
+      facts(p)
+  end
+
+  # Facts a client drops, cuts or reports, and facts over the server budget
+  # (spec 2.2, 17, 19). The budget is the server's: it counts every entry as
+  # sent, where a client counts the facts it keeps.
+  defp facts(p) do
+    {_, probs} = Halyard.Facts.facts(p)
+    reports = for pr <- probs, pr.code != "budget", do: "facts: #{pr.path}: #{pr.code}"
+
+    case Halyard.Facts.check_budget(p.facts) do
+      :ok -> reports
+      {:error, _} -> reports ++ ["facts: /facts: budget"]
+    end
   end
 
   @doc """

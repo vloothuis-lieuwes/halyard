@@ -42,6 +42,62 @@ const manifestJSON = `{
 				}
 			}
 		},
+		"fact": {
+			"doc": "One short fact about a page, shown with its title (core 2.2, 17).",
+			"members": {
+				"action": {
+					"type": "string",
+					"default": "",
+					"doc": "The id of a page action of scope level page that the fact runs. Empty: none."
+				},
+				"currency": {
+					"type": "string",
+					"default": "",
+					"doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+				},
+				"kind": {
+					"type": "enum",
+					"default": "",
+					"values": [
+						"",
+						"date",
+						"instant",
+						"number",
+						"money"
+					],
+					"doc": "What raw holds. Empty: no raw value."
+				},
+				"label": {
+					"type": "string",
+					"role": "core",
+					"doc": "The fact's name."
+				},
+				"raw": {
+					"type": "string",
+					"default": "",
+					"doc": "The value in the fixed form for its kind (core 17)."
+				},
+				"tone": {
+					"type": "enum",
+					"default": "neutral",
+					"values": [
+						"neutral",
+						"info",
+						"active",
+						"waiting",
+						"success",
+						"warning",
+						"danger"
+					],
+					"doc": "The state the value is in, for emphasis (core 17)."
+				},
+				"value": {
+					"type": "string",
+					"role": "core",
+					"doc": "The value for display. Not empty: it states the fact on its own."
+				}
+			}
+		},
 		"field": {
 			"doc": "One labelled value of an entry.",
 			"members": {
@@ -295,6 +351,68 @@ func (v Create) Encode() map[string]any {
 	m := map[string]any{
 		"label": v.Label,
 		"to":    v.To,
+	}
+	return m
+}
+
+// Fact is struct fact. One short fact about a page, shown with its title (core 2.2, 17).
+type Fact struct {
+	// The id of a page action of scope level page that the fact runs. Empty: none.
+	Action string `json:"action"`
+	// For kind money: the currency code, three letters A to Z, such as EUR.
+	Currency string `json:"currency"`
+	// What raw holds. Empty: no raw value.
+	Kind string `json:"kind"`
+	// The fact's name.
+	Label string `json:"label"`
+	// The value in the fixed form for its kind (core 17).
+	Raw string `json:"raw"`
+	// The state the value is in, for emphasis (core 17).
+	Tone string `json:"tone"`
+	// The value for display. Not empty: it states the fact on its own.
+	Value string `json:"value"`
+}
+
+// Enum values of Fact.
+const (
+	FactKindX       = ""
+	FactKindDate    = "date"
+	FactKindInstant = "instant"
+	FactKindNumber  = "number"
+	FactKindMoney   = "money"
+	FactToneNeutral = "neutral"
+	FactToneInfo    = "info"
+	FactToneActive  = "active"
+	FactToneWaiting = "waiting"
+	FactToneSuccess = "success"
+	FactToneWarning = "warning"
+	FactToneDanger  = "danger"
+)
+
+// FactFromValue converts a decoded fact.
+func FactFromValue(v any) Fact {
+	m := manifest.Object(v)
+	return Fact{
+		Action:   manifest.String(m["action"]),
+		Currency: manifest.String(m["currency"]),
+		Kind:     manifest.String(m["kind"]),
+		Label:    manifest.String(m["label"]),
+		Raw:      manifest.String(m["raw"]),
+		Tone:     manifest.String(m["tone"]),
+		Value:    manifest.String(m["value"]),
+	}
+}
+
+// Encode returns v as JSON values, writing every member.
+func (v Fact) Encode() map[string]any {
+	m := map[string]any{
+		"action":   v.Action,
+		"currency": v.Currency,
+		"kind":     v.Kind,
+		"label":    v.Label,
+		"raw":      v.Raw,
+		"tone":     manifest.EnumOr(v.Tone, "neutral"),
+		"value":    v.Value,
 	}
 	return m
 }

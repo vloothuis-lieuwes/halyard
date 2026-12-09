@@ -23,6 +23,7 @@ import {
   optimisticMove,
   optimisticSet,
   outline,
+  pageFacts,
   navigate,
   navFallbackAction,
   navFallbackOutcome,
@@ -125,6 +126,8 @@ function run(c: VectorCase): unknown {
       return validate(c.page)?.code ?? null;
     case "outline":
       return outline(c.page);
+    case "facts":
+      return pageFacts(c.page);
     case "page_actions":
       return r().pageActions().map((a) => a.id);
     case "markup_actions":

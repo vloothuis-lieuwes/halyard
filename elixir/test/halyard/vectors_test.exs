@@ -58,6 +58,20 @@ defmodule Halyard.VectorsTest do
     s
   end
 
+  defp run(%{"op" => "facts"} = c) do
+    {facts, probs} = Halyard.Facts.facts(page(c))
+
+    facts =
+      for f <- facts,
+          do:
+            Map.new(
+              [:label, :value, :kind, :raw, :currency, :tone, :action],
+              &{Atom.to_string(&1), Map.fetch!(f, &1)}
+            )
+
+    %{"facts" => facts, "problems" => probs}
+  end
+
   defp run(%{"op" => op} = c)
        when op in ~w(page_actions markup_actions block_actions mark_actions field_actions) do
     r = resolver(c)

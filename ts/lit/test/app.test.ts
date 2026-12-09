@@ -165,6 +165,75 @@ describe("<halyard-app>", () => {
     expect(app.textContent).not.toContain("Live");
   });
 
+  it("draws page facts after the title: pills by tone, neutral label and value, actions as buttons", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.pages["/item"] = {
+      ...server.pages["/item"]!,
+      facts: [
+        { label: "Status", value: "In review", tone: "waiting", action: "status" },
+        { label: "Deadline", value: "3 dec. 2026" },
+        { label: "Owner", value: "‮Ann", tone: "purple", action: "nope" },
+        { label: "Dropped", value: "" },
+      ],
+      actions: [{ id: "status", kind: "open", label: "Change status", scope: { level: "page" }, to: "/list" }],
+    };
+    menuItem(app, app.querySelector(".hy-header")!, "Open").click();
+    await settle(app);
+    const heading = app.querySelector(".hy-header .hy-heading")!;
+    expect(heading.firstElementChild?.classList.contains("hy-title")).toBe(true);
+    const facts = [...heading.querySelectorAll<HTMLElement>(".hy-facts > .hy-fact")];
+    expect(facts.map((f) => f.getAttribute("aria-label"))).toEqual(["Status, In review", "Deadline, 3 dec. 2026", "Owner,  Ann"]);
+    const [status, deadline, owner] = facts as [HTMLElement, HTMLElement, HTMLElement];
+    expect(status.tagName).toBe("BUTTON");
+    expect(status.classList.contains("hy-fact-pill")).toBe(true);
+    expect(status.classList.contains("hy-tone-waiting")).toBe(true);
+    expect(status.textContent?.trim()).toBe("In review");
+    expect(status.title).toBe("Status: Change status");
+    expect(deadline.tagName).toBe("SPAN");
+    expect(deadline.classList.contains("hy-fact-pill")).toBe(false);
+    expect(deadline.querySelector(".hy-fact-label")?.textContent).toBe("Deadline");
+    expect(deadline.textContent?.replace(/\s+/g, " ").trim()).toBe("Deadline 3 dec. 2026");
+    // An unknown tone reads as neutral, and an action naming no page action gives plain text.
+    expect(owner.tagName).toBe("SPAN");
+    expect(owner.classList.contains("hy-fact-pill")).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("/facts/2/action: value"));
+    // Problems are logged once per page position, not on every frame.
+    const logged = warn.mock.calls.length;
+    app.requestUpdate();
+    await settle(app);
+    expect(warn.mock.calls.length).toBe(logged);
+    // While the next page loads, the held page's facts run nothing.
+    let open!: () => void;
+    server.gate = new Promise((r) => (open = r));
+    status.click();
+    await settle(app);
+    expect(titles(app)).toEqual(["Item"]);
+    const heldStatus = app.querySelector<HTMLElement>('.hy-header .hy-fact[aria-label="Status, In review"]')!;
+    expect(heldStatus.tagName).toBe("SPAN");
+    expect(heldStatus.textContent?.trim()).toBe("Status, In review");
+    open();
+    server.gate = null;
+    await settle(app);
+    expect(titles(app)).toEqual(["List"]);
+    expect(app.querySelector(".hy-facts")).toBeNull();
+  });
+
+  it("keeps the sending badge apart from the facts", async () => {
+    server.pages["/new"]!.facts = [{ label: "Status", value: "Draft", tone: "info" }];
+    let release!: () => void;
+    server.answer = () => new Promise((r) => (release = () => r({ outcome: "stored" })));
+    await openNew(app);
+    menuItem(app, app.querySelector("dialog.hy-task .hy-header")!, "Save").click();
+    await settle(app);
+    const header = app.querySelector("dialog.hy-task .hy-header")!;
+    expect(header.querySelector(".hy-sending")).not.toBeNull();
+    expect(header.querySelector(".hy-facts .hy-sending")).toBeNull();
+    expect(header.querySelector(".hy-facts")?.textContent?.trim()).toBe("Status, Draft");
+    expect(header.querySelector(".hy-facts .hy-visually-hidden")?.textContent).toBe("Status, ");
+    release();
+    await settle(app);
+  });
+
   it("shows server text as text only", () => {
     expect(app.querySelector("img")).toBeNull();
     expect(app.textContent).toContain('<img src=x onerror="alert(1)">');

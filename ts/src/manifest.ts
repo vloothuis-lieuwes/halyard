@@ -259,6 +259,29 @@ export function decodeProps<T = Record<string, unknown>>(
 }
 
 /**
+ * Decodes v against the struct named name in manifest m, as a member of that
+ * struct type would decode (spec/manifest.md 4). Problem paths are relative
+ * to v. `ok` is false when v is not an object or a core member is missing or
+ * bad. Returns null when m has no such struct.
+ */
+export function decodeStruct<T = Record<string, unknown>>(
+  m: Manifest,
+  name: string,
+  v: unknown,
+  lookup: Lookup = baselineOnly,
+): DecodeResult<T> | null {
+  const structs = m.structs ?? {};
+  if (!Object.hasOwn(structs, name)) return null;
+  const d = new Decoder(lookup);
+  if (!isObject(v)) {
+    d.bad("", "type");
+    return { value: {} as T, problems: d.problems, ok: false };
+  }
+  const [value, ok] = d.members(m, structs[name]!.members ?? {}, v, "");
+  return { value: value as T, problems: d.problems, ok };
+}
+
+/**
  * Returns the props of a typed value of the type of kind k named name: every
  * declared member, an absent optional struct left out (spec/manifest.md 4.3).
  */

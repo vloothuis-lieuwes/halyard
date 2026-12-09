@@ -31,6 +31,7 @@ public func outline(_ page: Page) throws -> String {
         let head = TypeName.same(l.kind, "halyard.related@1") ? "link \(l.name)" : "link ! \(l.kind)"
         lines.append("\(head): \(from) -> \(to)")
     }
+    for f in readFacts(page).facts { lines.append("fact \(f.label): \(f.value)") }
     for w in page.warnings ?? [] { lines.append("warning \(w.code): \(w.detail ?? "")") }
     return lines.map { $0 + "\n" }.joined()
 }

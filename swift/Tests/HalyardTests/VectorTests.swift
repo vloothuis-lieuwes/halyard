@@ -235,6 +235,18 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         case .value(let v):
             return .object(["kind": .string(v.kind), "raw": .string(v.raw), "currency": .string(v.currency)])
         }
+    case "facts":
+        let (facts, problems) = readFacts(try page())
+        return .object([
+            "facts": .array(facts.map { f in
+                .object([
+                    "label": .string(f.label), "value": .string(f.value), "kind": .string(f.kind),
+                    "raw": .string(f.raw), "currency": .string(f.currency), "tone": .string(f.tone.rawValue),
+                    "action": .string(f.action?.string ?? ""),
+                ])
+            }),
+            "problems": .of(problems),
+        ])
     case "stream_status":
         return .string(StreamAnswer(status: Int(c.input["status"]?.numberValue ?? 0)).rawValue)
     default:
@@ -329,4 +341,11 @@ func vector(_ c: VectorCase) throws {
 private struct CreateEntryInput: Decodable {
     var label: String
     var to: String
+}
+
+@Test func factTextCleansSeparatorsAndCountsCodePoints() {
+    #expect(cleanFactText("a\u{2028}b\u{2029}c\u{85}d") == ("a b c d", false))
+    let flags = String(repeating: "\u{1F1F3}\u{1F1F1}", count: 200)
+    let (clean, cut) = cleanFactText(flags)
+    #expect(cut && clean.unicodeScalars.count == FactLimits.maxText)
 }

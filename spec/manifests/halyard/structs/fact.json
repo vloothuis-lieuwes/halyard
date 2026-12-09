@@ -1,0 +1,42 @@
+{
+  "doc": "One short fact about a page, shown with its title (core 2.2, 17).",
+  "members": {
+    "action": {
+      "type": "string",
+      "default": "",
+      "doc": "The id of a page action of scope level page that the fact runs. Empty: none."
+    },
+    "currency": {
+      "type": "string",
+      "default": "",
+      "doc": "For kind money: the currency code, three letters A to Z, such as EUR."
+    },
+    "kind": {
+      "type": "enum",
+      "values": ["", "date", "instant", "number", "money"],
+      "default": "",
+      "doc": "What raw holds. Empty: no raw value."
+    },
+    "label": {
+      "type": "string",
+      "role": "core",
+      "doc": "The fact's name."
+    },
+    "raw": {
+      "type": "string",
+      "default": "",
+      "doc": "The value in the fixed form for its kind (core 17)."
+    },
+    "tone": {
+      "type": "enum",
+      "values": ["neutral", "info", "active", "waiting", "success", "warning", "danger"],
+      "default": "neutral",
+      "doc": "The state the value is in, for emphasis (core 17)."
+    },
+    "value": {
+      "type": "string",
+      "role": "core",
+      "doc": "The value for display. Not empty: it states the fact on its own."
+    }
+  }
+}

@@ -27,6 +27,8 @@ defmodule Halyard.Wire do
   #   :target               a string, an object or null
   #   {:list, t}            a list; null reads as []
   #   {:nil_list, t}        a list; null and missing read as nil
+  #   {:entries, mod}       a list read entry by entry with `mod.read/1`,
+  #                         which never fails; any other value reads as []
   #   {:map, t}             an object of t; null reads as %{}
   #   {:struct, mod}        an object or nil
   #   {:value, mod}         an object; null reads as the zero struct
@@ -80,6 +82,7 @@ defmodule Halyard.Wire do
   def zero(:props), do: %{}
   def zero(:raw), do: :absent
   def zero({:list, _}), do: []
+  def zero({:entries, _}), do: []
   def zero({:map, _}), do: %{}
   def zero({:value, mod}), do: struct(mod)
   def zero(_), do: nil
@@ -133,6 +136,8 @@ defmodule Halyard.Wire do
   defp value(:target, v) when is_binary(v) or (is_map(v) and not is_struct(v)), do: {:ok, v}
   defp value({:list, t}, v) when is_list(v), do: list(t, v)
   defp value({:nil_list, t}, v) when is_list(v), do: list(t, v)
+  defp value({:entries, mod}, v) when is_list(v), do: {:ok, Enum.map(v, &mod.read/1)}
+  defp value({:entries, _mod}, _v), do: {:ok, []}
 
   defp value({:map, t}, v) when is_map(v) and not is_struct(v) do
     Enum.reduce_while(v, {:ok, %{}}, fn {k, x}, {:ok, acc} ->
@@ -211,6 +216,9 @@ defmodule Halyard.Wire do
 
   defp out({kind, t}, xs) when kind in [:list, :nil_list] and is_list(xs),
     do: Enum.map(xs, &out(t, &1))
+
+  defp out({:entries, mod}, xs) when is_list(xs),
+    do: Enum.map(xs, &if(is_struct(&1, mod), do: mod.to_map(&1), else: &1))
 
   defp out({:map, t}, m) when is_map(m), do: Map.new(m, fn {k, x} -> {k, out(t, x)} end)
   defp out({kind, mod}, %{__struct__: mod} = s) when kind in [:struct, :value], do: mod.to_map(s)

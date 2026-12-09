@@ -15,7 +15,7 @@ import (
 // Styles are the styles the app and the generic views use. Custom
 // renderers may use them to fit in.
 var Styles = struct {
-	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Key, Nav, NavActive, Box lipgloss.Style
+	Title, Label, Section, Dim, Selected, Marker, Problem, Warning, Success, Key, Nav, NavActive, Box lipgloss.Style
 }{
 	Title:     lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12")),
 	Label:     lipgloss.NewStyle().Bold(true),
@@ -25,6 +25,7 @@ var Styles = struct {
 	Marker:    lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
 	Problem:   lipgloss.NewStyle().Foreground(lipgloss.Color("9")),
 	Warning:   lipgloss.NewStyle().Foreground(lipgloss.Color("11")),
+	Success:   lipgloss.NewStyle().Foreground(lipgloss.Color("10")),
 	Key:       lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
 	Nav:       lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
 	NavActive: lipgloss.NewStyle().Foreground(lipgloss.Color("14")).Bold(true),
@@ -36,10 +37,10 @@ var Styles = struct {
 // faint text for Dim when the terminal draws no colour, so secondary text
 // still stands apart. The app calls it from Update, before it draws.
 func adaptStyles(light, noColor bool) {
-	accent, warn := "14", "11"
+	accent, warn, success := "14", "11", "10"
 	title, section := "12", "13"
 	if light {
-		accent, warn, title, section = "6", "3", "4", "5"
+		accent, warn, success, title, section = "6", "3", "2", "4", "5"
 	}
 	Styles.Title = Styles.Title.Foreground(lipgloss.Color(title))
 	Styles.Section = Styles.Section.Foreground(lipgloss.Color(section))
@@ -48,6 +49,7 @@ func adaptStyles(light, noColor bool) {
 	Styles.Key = Styles.Key.Foreground(lipgloss.Color(accent))
 	Styles.NavActive = Styles.NavActive.Foreground(lipgloss.Color(accent))
 	Styles.Warning = Styles.Warning.Foreground(lipgloss.Color(warn))
+	Styles.Success = Styles.Success.Foreground(lipgloss.Color(success))
 	Styles.Dim = Styles.Dim.Faint(noColor)
 }
 

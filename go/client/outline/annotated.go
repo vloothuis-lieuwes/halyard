@@ -61,6 +61,7 @@ func Annotated(p *halyard.Page, o Options) (string, error) {
 		w.unused()
 	}
 	w.links()
+	w.facts()
 	for _, x := range p.Warnings {
 		w.line(0, "warning "+esc(x.Code)+": "+esc(x.Detail))
 	}
@@ -400,6 +401,23 @@ func (w *writer) links() {
 	for i := range w.p.Links {
 		l := &w.p.Links[i]
 		w.line(0, "link "+esc(l.Name())+": "+esc(l.From)+" -> "+esc(l.To)+"  "+attrs(l.ID, l.Kind, nil, "", nil))
+	}
+}
+
+func (w *writer) facts() {
+	facts, probs := page.Facts(w.p)
+	for _, f := range facts {
+		s := "fact " + esc(f.Label) + ": " + esc(f.Value)
+		if f.Tone != "" && f.Tone != halyard.ToneNeutral {
+			s += "  tone=" + esc(string(f.Tone))
+		}
+		if f.Action != "" {
+			s += "  action=" + esc(f.Action)
+		}
+		w.line(0, s)
+	}
+	for _, pr := range probs {
+		w.line(0, "fact problem "+esc(pr.Path)+": "+esc(pr.Code))
 	}
 }
 

@@ -297,12 +297,17 @@ defmodule Halyard.Page do
       actions: {"actions", {:list, {:value, Halyard.Action}}, :omitempty},
       classes: {"classes", {:map, {:value, Halyard.Class}}, :omitempty},
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
+      facts: {"facts", {:entries, Halyard.Fact}, :omitempty},
       regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil}
     ]
 
   @typedoc """
   `regions` is nil when the page declares none, so the shell's apply; an
   empty list means the screen has no regions (spec 10.2.1).
+
+  `facts` are short facts about the page, shown with its title (spec 2.2).
+  An entry read from JSON that is not a well-formed fact is kept as sent;
+  `Halyard.Facts.facts/1` gives the facts a client keeps.
   """
   @type t :: %__MODULE__{
           halyard: String.t(),
@@ -318,6 +323,7 @@ defmodule Halyard.Page do
           actions: [Halyard.Action.t()],
           classes: %{optional(String.t()) => Halyard.Class.t()},
           warnings: [Halyard.Problem.t()],
+          facts: [Halyard.Fact.t() | term()],
           regions: [Halyard.Region.t()] | nil
         }
 end

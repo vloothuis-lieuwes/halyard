@@ -2258,6 +2258,143 @@ def marks_vectors():
     write("marks", {"name": "marks", "description": "Marks, mark actions and the quote gesture (spec 3.1, 6.2 to 6.4, 6.7).", "cases": cases})
 
 
+def facts_vectors():
+    def fp(facts, actions=None, **kw):
+        p = page("/vwr-12", [card("A", "Alpha")], [], title="Personeelsadministratie", subject="vwr-12", **kw)
+        p["halyard"] = "2.1"
+        if facts is not None:
+            p["facts"] = facts
+        if actions:
+            p["actions"] = actions
+        return p
+
+    def ft(label, value, tone="neutral", action="", kind="", raw="", currency=""):
+        """A fact as a client keeps it: every member, defaults included."""
+        return {"label": label, "value": value, "kind": kind, "raw": raw, "currency": currency,
+                "tone": tone, "action": action}
+
+    def kept(facts, problems=None):
+        return {"facts": facts, "problems": problems or []}
+
+    status = {"id": "status", "kind": "open", "label": "Status wijzigen", "to": "/vwr-12/status",
+              "scope": {"level": "page"}}
+    archive = {"id": "archive", "kind": "submit", "label": "Archive", "scope": {"level": "block"}, "submit": True}
+    main_facts = [
+        {"label": "Status", "value": "In review", "tone": "waiting", "action": "status"},
+        {"label": "Deadline", "value": "3 dec. 2026", "kind": "date", "raw": "2026-12-03"},
+    ]
+    main = fp(main_facts, [status])
+    main_kept = [ft("Status", "In review", tone="waiting", action="status"),
+                 ft("Deadline", "3 dec. 2026", kind="date", raw="2026-12-03")]
+    linked = copy.deepcopy(main)
+    linked["blocks"].append(card("B", "Beta"))
+    linked["links"] = [{"id": "l1", "kind": "related@1", "from": "A", "to": "B"}]
+    linked["warnings"] = [{"code": "invalid", "detail": "Check this"}]
+    five = [{"label": "F%d" % i, "value": "v"} for i in range(5)]
+    long_text = [{"label": "Note", "value": "x" * 116}]  # 4 + 116 = 120
+    over_text = [{"label": "Note", "value": "x" * 117}]
+    astral = [{"label": "Mood", "value": "😀" * 116}]  # code points, not bytes or UTF-16 units
+    ten = [{"label": "L" * 300, "value": "V" * 300}] + [{"label": "F%d" % i, "value": "v"} for i in range(1, 10)]
+    ten_kept = [ft("L" * 256, "V" * 256)] + [ft("F%d" % i, "v") for i in range(1, 8)]
+    bad = [
+        {"label": "Empty", "value": ""},
+        {"label": "No value"},
+        {"value": "No label"},
+        {"label": 5, "value": "x"},
+        "junk",
+        {"label": "Kept", "value": "yes"},
+    ]
+    odd = [{"label": "St\u202eatus", "value": "In\u0007review\u2066x\u200f"},
+           {"label": "Esc", "value": "\u001b[31mred\u001b[0m\nline"}]
+    case = lambda name, p, expect: {"name": name, "op": "facts", "page": p, "expect": expect}
+    outline = lambda name, p, expect: {"name": name, "op": "outline", "page": p, "expect": expect}
+    cases = [
+        case("a page with facts", main, kept(main_kept)),
+        case("no facts", fp(None), kept([])),
+        case("facts that are not a list read as absent", fp({"label": "Status", "value": "x"}), kept([])),
+        case("five facts are over the budget and all shown", fp(five), kept(
+            [ft("F%d" % i, "v") for i in range(5)], [{"path": "/facts", "code": "budget"}])),
+        case("120 code points are within the budget", fp(long_text), kept([ft("Note", "x" * 116)])),
+        case("121 code points are over the budget", fp(over_text), kept(
+            [ft("Note", "x" * 117)], [{"path": "/facts", "code": "budget"}])),
+        case("the budget counts code points", fp(astral), kept([ft("Mood", "😀" * 116)])),
+        case("over the client cap: 8 facts of 256 code points", fp(ten), kept(ten_kept, [
+            {"path": "/facts", "code": "budget"}, {"path": "/facts", "code": "cut"},
+            {"path": "/facts/0/label", "code": "cut"}, {"path": "/facts/0/value", "code": "cut"}])),
+        case("an action that names no page action", fp([
+            {"label": "A", "value": "page action", "action": "status"},
+            {"label": "B", "value": "missing", "action": "nope"},
+            {"label": "C", "value": "block action", "action": "archive"},
+            {"label": "D", "value": "not a string", "action": 7}], [status, archive]), kept(
+            [ft("A", "page action", action="status"), ft("B", "missing"), ft("C", "block action"),
+             ft("D", "not a string")],
+            [{"path": "/facts/1/action", "code": "value"}, {"path": "/facts/2/action", "code": "value"},
+             {"path": "/facts/3/action", "code": "type"}])),
+        case("facts that do not decode or have an empty value are dropped", fp(bad), kept(
+            [ft("Kept", "yes")], [
+                {"path": "/facts/0/value", "code": "value"},
+                {"path": "/facts/1/value", "code": "missing"},
+                {"path": "/facts/2/label", "code": "missing"},
+                {"path": "/facts/3/label", "code": "type"},
+                {"path": "/facts/4", "code": "type"}])),
+        case("a value that cleans to blank is dropped", fp([
+            {"label": "Mark", "value": "\u200f"}, {"label": "Blank", "value": " \t\u3000"},
+            {"label": "", "value": "no label"}]), kept(
+            [ft("", "no label")],
+            [{"path": "/facts/0/value", "code": "value"}, {"path": "/facts/1/value", "code": "value"}])),
+        case("the client budget counts kept facts", fp(five[:4] + ["junk"]), kept(
+            [ft("F%d" % i, "v") for i in range(4)], [{"path": "/facts/4", "code": "type"}])),
+        case("an empty tone is reported", fp([{"label": "Status", "value": "Open", "tone": ""}]), kept(
+            [ft("Status", "Open")], [{"path": "/facts/0/tone", "code": "value"}])),
+        case("an unknown tone reads as neutral", fp([{"label": "Status", "value": "Hot", "tone": "purple"},
+                                                    {"label": "Level", "value": "High", "tone": 3}]), kept(
+            [ft("Status", "Hot"), ft("Level", "High")],
+            [{"path": "/facts/0/tone", "code": "value"}, {"path": "/facts/1/tone", "code": "type"}])),
+        case("kind, raw and currency follow halyard.field", fp([
+            {"label": "Cost", "value": "€ 12.50", "kind": "money", "raw": "12.50", "currency": "EUR"},
+            {"label": "Span", "value": "1h", "kind": "duration", "raw": "PT1H"}]), kept(
+            [ft("Cost", "€ 12.50", kind="money", raw="12.50", currency="EUR"), ft("Span", "1h", raw="PT1H")],
+            [{"path": "/facts/1/kind", "code": "value"}])),
+        case("control and bidi characters become spaces", fp(odd), kept(
+            [ft("St atus", "In review x "), ft("Esc", " [31mred [0m line")])),
+        outline("the outline prints facts after links and before warnings", linked,
+                "- Alpha\n- Beta\nlink related: Alpha -> Beta\nfact Status: In review\nfact Deadline: 3 dec. 2026\n"
+                "warning invalid: Check this\n"),
+        outline("the outline prints the facts a client keeps", fp(bad + odd),
+                "- Alpha\nfact Kept: yes\nfact St atus: In review x \nfact Esc:  [31mred [0m line\n"),
+        outline("the outline cuts facts", fp(ten),
+                "- Alpha\n" + "".join("fact %s: %s\n" % (f["label"], f["value"]) for f in ten_kept)),
+    ]
+
+    def after(fn):
+        x = copy.deepcopy(main)
+        fn(x)
+        x["position"] = "p2"
+        return x
+
+    d = lambda name, new, expect: {"name": name, "op": "diff", "page": main, "new": new, "expect": expect}
+    alpha2 = dict(card("A", "Alpha 2"))
+    cases += [
+        d("a block change is a patch", after(lambda x: x["blocks"].__setitem__(0, alpha2)),
+          {"kind": "patch", "blocks": ["A"], "markup": [], "classes": []}),
+        d("a facts change is a page", after(lambda x: x["facts"][0].update(value="Approved", tone="success")),
+          {"kind": "page"}),
+        d("added facts are a page", after(lambda x: x["facts"].append({"label": "Owner", "value": "Ann"})),
+          {"kind": "page"}),
+        d("removed facts are a page", after(lambda x: x.pop("facts")), {"kind": "page"}),
+        d("a facts change with a block change is a page", after(
+            lambda x: (x["facts"].pop(), x["blocks"].__setitem__(0, alpha2))), {"kind": "page"}),
+        d("a title change is a page", after(lambda x: x.__setitem__("title", "Other")), {"kind": "page"}),
+        d("an actions change is a page", after(lambda x: x["actions"][0].__setitem__("label", "Wijzig")),
+          {"kind": "page"}),
+        d("a subject change is a page", after(lambda x: x.__setitem__("subject", "vwr-13")), {"kind": "page"}),
+        dict(d("a facts change is a page, also with edit@1", after(lambda x: x["facts"][0].update(value="Approved")),
+               {"kind": "page"}), edit=True),
+    ]
+    write("facts", {"name": "facts", "description": "Page facts: tolerant reading, the client cap, the server budget, "
+                    "the outline and frames (spec 2.2, 9, 13, 17, 19).", "cases": cases})
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:]:
@@ -2292,4 +2429,5 @@ if __name__ == "__main__":
     scale_vectors()
     autosave_vectors()
     marks_vectors()
+    facts_vectors()
     print("wrote", sorted(os.listdir(OUT)))

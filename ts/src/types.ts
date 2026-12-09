@@ -21,8 +21,34 @@ export interface Page {
   actions?: Action[];
   classes?: Record<string, Class>;
   warnings?: Problem[];
+  /** Short facts about the page, shown with the title (spec 2.2). Read them with `pageFacts`. */
+  facts?: Fact[];
   /** The regions of this screen (spec 10.2). Absent: the shell's. Empty: none. */
   regions?: Region[];
+}
+
+/** The state a value is in, for emphasis (spec 17). An unknown tone reads as `neutral`. */
+export type Tone = "neutral" | "info" | "active" | "waiting" | "success" | "warning" | "danger";
+
+/** The values of the enum tone, in manifest order (spec 17). */
+export const TONES: readonly Tone[] = ["neutral", "info", "active", "waiting", "success", "warning", "danger"];
+
+/**
+ * One short fact about a page, shown with its title (spec 2.2, 17): a
+ * `halyard.field` without `field`, plus `tone` and `action`. As sent; read
+ * the facts a client shows with `pageFacts`.
+ */
+export interface Fact {
+  label: string;
+  /** States the fact on its own. Never empty. */
+  value: string;
+  kind?: string;
+  raw?: string;
+  currency?: string;
+  /** Absent: `neutral`. */
+  tone?: Tone | (string & {});
+  /** The id of a page action of scope level `page` that the fact runs. Absent or "": none. */
+  action?: string;
 }
 
 /** One region entry (spec 10.2.1): a place beside the screen where the client shows live pages. */

@@ -1,5 +1,5 @@
 import { msg, formatNumber, formatRaw } from "./i18n.js";
-import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, pageFacts, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -712,6 +712,47 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
     }
   }
   return listLayout(ctx, page, r.root);
+}
+
+/** The paths and positions of the pages whose fact problems were already reported, the latest 256. */
+const factsReported = new Set<string>();
+
+/**
+ * The page's facts, in order, for its header after the title (spec 2.2). A
+ * fact with a tone other than neutral is a pill showing its value, with its
+ * label as visually hidden text; a neutral fact shows its label and value.
+ * A fact whose action the client offers is a button that runs it, unless
+ * the page is gone or held on view while another loads: then every fact is
+ * plain text. Problems go to the console once per page position (spec 19).
+ */
+export function factsView(ctx: PageContext, held = false): View {
+  const page = ctx.session.page;
+  if (!page?.facts) return nothing;
+  const { facts, problems } = pageFacts(page);
+  const key = `${page.path}\n${page.position}`;
+  if (problems.length > 0 && !factsReported.has(key)) {
+    if (factsReported.size >= 256) factsReported.delete(factsReported.values().next().value!);
+    factsReported.add(key);
+    console.warn(`halyard: page facts: ${problems.map((p) => `${p.path}: ${p.code}`).join(", ")}`);
+  }
+  if (facts.length === 0) return nothing;
+  const offered = ctx.session.gone || held ? [] : ctx.pageActions();
+  return html`<span class="hy-facts">${facts.map((f) => {
+    const value = formatRaw(f.kind, f.raw, f.currency) ?? f.value;
+    const pill = f.tone !== "neutral";
+    const cls = pill ? `hy-fact hy-fact-pill hy-tone-${f.tone}` : "hy-fact";
+    const name = `${f.label}, ${value}`;
+    const a = f.action ? offered.find((x) => x.id === f.action) : undefined;
+    if (!a) {
+      const body = pill
+        ? html`${f.label ? html`<span class="hy-visually-hidden">${t(f.label)}, </span>` : nothing}${t(value)}`
+        : html`<span class="hy-fact-label">${t(f.label)}</span> ${t(value)}`;
+      return html`<span class=${cls} role="group" aria-label=${name} title=${pill ? f.label : nothing}>${body}</span>`;
+    }
+    const body = pill ? t(value) : html`<span class="hy-fact-label">${t(f.label)}</span> ${t(value)}`;
+    return html`<button type="button" class=${cls} aria-label=${name} title=${pill ? `${f.label}: ${a.label}` : a.label}
+      ?disabled=${ctx.isRunning(a.id)} @click=${() => ctx.perform(a)}>${body}</button>`;
+  })}</span>`;
 }
 
 /** Shows that a submit is on its way. A live page shows nothing (spec 11). */

@@ -73,6 +73,26 @@ defmodule Halyard.Manifest.Decoder do
     end
   end
 
+  # Decodes v against the members of a struct, as a member of that struct
+  # type decodes (manifest.md 4). A value that is not an object is a type
+  # problem at "".
+  def decode_struct(m, members, v) do
+    case normalize(v) do
+      %{} = obj ->
+        previous = Process.put(@cache, %{})
+
+        try do
+          {value, valid, probs} = members(m, members, obj, "", [])
+          %Result{value: value, problems: Enum.reverse(probs), ok: valid}
+        after
+          if previous, do: Process.put(@cache, previous), else: Process.delete(@cache)
+        end
+
+      _ ->
+        %Result{value: %{}, problems: [%Problem{path: "", code: "type"}], ok: false}
+    end
+  end
+
   defp members(m, ms, obj, path, probs) do
     ms
     |> Map.keys()

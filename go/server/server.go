@@ -345,6 +345,11 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.p.Submit(r.Context(), &s, caps)
+	if err == nil && out != nil && out.Frame != nil && out.Frame.Page != nil {
+		if e := halyard.CheckFactsBudget(out.Frame.Page.Facts); e != nil {
+			err = fmt.Errorf("submit %s: page frame: %w", s.Path, e)
+		}
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -377,10 +382,17 @@ func (h *handler) submit(w http.ResponseWriter, r *http.Request) {
 // (spec/manifest.md 6) and then the caps fallback: it leaves out what the
 // caps do not allow, such as vocabulary action kinds (18.3), navigation
 // (10.1), region types (10.2), bulk actions (6.8) and file inputs (6.5.2).
+// It refuses a page whose facts are over the server budget (17) with an
+// error wrapping halyard.ErrFactsBudget.
 func (h *handler) build(ctx context.Context, path string, caps manifest.Caps) (*halyard.Page, error) {
 	p, err := h.p.Page(ctx, path, caps)
 	if err != nil {
 		return p, err
+	}
+	if p != nil {
+		if err := halyard.CheckFactsBudget(p.Facts); err != nil {
+			return nil, fmt.Errorf("page %s: %w", path, err)
+		}
 	}
 	if p, err = h.fb.Page(ctx, caps, p); err != nil {
 		return p, err

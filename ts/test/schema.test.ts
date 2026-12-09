@@ -47,6 +47,19 @@ const knownRejected = new Set([
   "regions/a bad id is dropped",
   "regions/a missing type is dropped",
   "regions/at most 32 entries are used",
+  // Facts that break the schema on purpose; clients drop, cut or report them (spec 2.2, 19).
+  "facts/facts that are not a list read as absent",
+  "facts/five facts are over the budget and all shown",
+  "facts/over the client cap: 8 facts of 256 code points",
+  "facts/an action that names no page action",
+  "facts/facts that do not decode or have an empty value are dropped",
+  "facts/a value that cleans to blank is dropped",
+  "facts/the client budget counts kept facts",
+  "facts/an empty tone is reported",
+  "facts/an unknown tone reads as neutral",
+  "facts/kind, raw and currency follow halyard.field",
+  "facts/the outline prints the facts a client keeps",
+  "facts/the outline cuts facts",
 ]);
 
 for (const file of loadVectors()) {
