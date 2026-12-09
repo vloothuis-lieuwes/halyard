@@ -848,3 +848,24 @@ func TestReloadNoticeClears(t *testing.T) {
 	}
 	h.wait(func() bool { return h.m.status == "" })
 }
+
+// An open action of intent task on a region page opens a task over the
+// screen, and the region's reset rule does not apply (spec 10.2.5).
+func TestRegionOpenKeepsTaskIntent(t *testing.T) {
+	s := navServer()
+	side := testPage("/_side", "Side", entry("e", "Entry"))
+	side.Actions = []halyard.Action{{ID: "go", Kind: halyard.KindOpen, Label: "Open", To: "/b", Intent: halyard.IntentTask, Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "e"}}}}
+	s.pages["/_side"] = side
+	s.shell.Regions = []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}
+	h := newMulti(t, s, regionRenderers())
+	h.until("Entry")
+	h.key("tab")
+	if h.m.focus != "nav" {
+		t.Fatalf("focus %q", h.m.focus)
+	}
+	h.key("enter")
+	h.until("Body b")
+	if got := strings.Join(paths(h.m), ","); got != "/a|,/b|task" {
+		t.Fatalf("stack %s", got)
+	}
+}

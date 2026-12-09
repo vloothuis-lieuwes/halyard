@@ -660,11 +660,12 @@ func (m *model) menuInPlace(rg *region, path string) {
 }
 
 // goTo opens path from page view pv. in is the region the action names,
-// or "", and op what the user activated, or nil. On the main page it
+// or "", intent the action's intent, and op what the user activated, or
+// nil. On the main page it
 // pushes a screen; on a region page it follows the region's rule (spec
 // 10.2.5). Activating the opener of a page of an overlay again closes that
 // page (spec 10.2.3).
-func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
+func (m *model) goTo(pv *pageView, path, in, intent string, op *opener) tea.Cmd {
 	if in == menuID {
 		in = ""
 	}
@@ -686,6 +687,10 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 		}
 	}
 	if rg := m.regionOf(pv); rg != nil {
+		// A task opens over the screen (spec 10.1), never in place.
+		if intent == halyard.IntentTask {
+			return m.regionNav(rg, halyard.Nav{To: path, Intent: intent})
+		}
 		// The same page with another query updates the menu page in place
 		// until the menu of the screen changes (spec 10.6).
 		if rg.entry.ID == menuID && in == "" && shell.SamePage(pv.sess.Path(), path) {
@@ -699,7 +704,11 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 				return nil
 			}
 		}
-		return m.regionNav(rg, halyard.Nav{To: path})
+		return m.regionNav(rg, halyard.Nav{To: path, Intent: intent})
+	}
+	if intent != "" {
+		m.follow(halyard.Nav{To: path, Intent: intent})
+		return nil
 	}
 	m.open(path, false)
 	return nil
@@ -878,7 +887,7 @@ func (m *model) lensEnv(pv *pageView) LensEnv {
 	return LensEnv{
 		Renderers: m.r,
 		Perform:   func(a *halyard.Action, subject string) tea.Cmd { return m.perform(pv, a, subject) },
-		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "", nil) },
+		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "", "", nil) },
 		Reset: func(path string) tea.Cmd {
 			// A region page that resets the stack keeps the keyboard, so a
 			// switcher can be used again at once.

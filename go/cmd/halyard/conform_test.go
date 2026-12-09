@@ -662,3 +662,44 @@ func TestConformTokenOverPlainHTTP(t *testing.T) {
 		}
 	}
 }
+
+// Every bound keyword the schemas use is checked, so none is reported as
+// unsupported.
+func TestSchemaBounds(t *testing.T) {
+	s, err := loadSchemas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		schema, value string
+		ok            bool
+	}{
+		{`{"maxItems": 2}`, `[1, 2]`, true},
+		{`{"maxItems": 2}`, `[1, 2, 3]`, false},
+		{`{"maxLength": 2}`, `"ab"`, true},
+		{`{"maxLength": 2}`, `"abc"`, false},
+		{`{"minimum": 0, "maximum": 1.5}`, `1.5`, true},
+		{`{"minimum": 0, "maximum": 1.5}`, `-1`, false},
+		{`{"minimum": 0, "maximum": 1.5}`, `2`, false},
+		{`{"maximum": 1}`, `1e999999999`, false},
+		{`{"minimum": 0}`, `-1e999999999`, false},
+		{`{"minProperties": 1}`, `{"a": 1}`, true},
+		{`{"minProperties": 1}`, `{}`, false},
+	}
+	for _, c := range cases {
+		schema, _ := decodeJSON([]byte(c.schema))
+		v, _ := decodeJSON([]byte(c.value))
+		var out []string
+		s.check("halyard.schema.json", schema, v, "", &out)
+		if (len(out) == 0) != c.ok {
+			t.Errorf("%s against %s: %v", c.value, c.schema, out)
+		}
+	}
+	// A manifest with fallbacks, which manifest.schema.json bounds.
+	v, _ := decodeJSON([]byte(`{"manifests": [{"halyardManifest": 1, "vocabulary": "x", "blocks": {"a@1": {"fallback": [{"to": "halyard.text@1"}]}}}]}`))
+	for _, p := range s.validate("manifests", v) {
+		if strings.Contains(p, "not supported") {
+			t.Error(p)
+		}
+	}
+}
