@@ -144,10 +144,11 @@ and a tab resets the stack as a menu entry does. A theme styles
 `.hy-narrow`, not the window width, so it switches with the client. The Menu tab shows the menu page and the
 regions whose narrow form is `menu` in a `.hy-menu-view` in place of the
 main screen. With only Home and Menu there is no tab bar, and the header
-gets a `.hy-menu-button` instead. A region whose narrow form is `sheet`
-shows as a full-screen modal `.hy-sheet`: an overlay region while it holds
-a page, another region behind a `.hy-sheet-open` button in the screen
-header. A vocabulary can set the narrow form and the button's name:
+gets a `.hy-menu-button` instead. A `leading` or `trailing` region whose
+narrow form is `sheet` shows as a full-screen modal `.hy-sheet` behind a
+`.hy-sheet-open` button in the screen header; the sheet closes on Escape,
+its close button and a change of the screen stack. An `overlay` region
+keeps its own form and covers the whole window while it holds a page. A vocabulary can set the narrow form and the button's name:
 
 ```ts
 r.region("halyard-components.inspector@1", { placement: "trailing", rule: "push", sheetLabel: (p) => (p as { label?: string }).label });
