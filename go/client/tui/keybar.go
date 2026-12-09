@@ -528,6 +528,8 @@ func (m *model) keyHints() []hint {
 		hs = append(hs, hint{key: "esc", label: T("close")})
 	case rg != nil:
 		hs = append(hs, hint{key: "esc", label: T("main")})
+	case len(pv.marked) == 0 && m.escRegion() != nil:
+		hs = append(hs, hint{key: "esc", label: T("close")})
 	default:
 		hs = append(hs, hint{key: "esc", label: T("back")})
 	}

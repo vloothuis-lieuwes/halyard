@@ -125,14 +125,30 @@ func (m *model) closeFrom(rg *region, i int) tea.Cmd {
 		op := rg.openers[i]
 		rg.paths, rg.openers = rg.paths[:i], rg.openers[:i]
 		m.show(rg)
-		if rg.place == Overlay {
+		if rg.place != Leading {
 			m.returnFocus(rg, op)
 		}
 	})
 }
 
-// returnFocus moves the focus after the user closed a page of overlay
-// region rg that op opened (spec 10.2.3, Focus after a close): to the row
+// escRegion is the side region whose top page esc on the main screen
+// closes, or nil: the last overlay region that holds a page of its stack
+// (spec 10.2.3), else the last trailing region that does and is drawn,
+// such as a detail panel. The menu and the leading regions do not count.
+func (m *model) escRegion() *region {
+	for _, place := range []Placement{Overlay, Trailing} {
+		rs := m.shownRegions(place)
+		for i := len(rs) - 1; i >= 0; i-- {
+			if len(rs[i].paths) > 0 && (place == Overlay || m.width >= narrowWidth) {
+				return rs[i]
+			}
+		}
+	}
+	return nil
+}
+
+// returnFocus moves the focus after the user closed a page of overlay or
+// trailing region rg that op opened (spec 10.2.3, Focus after a close): to the row
 // that had it when op was activated, else to the block op acts on, else to
 // the page left in rg, else to the main screen.
 func (m *model) returnFocus(rg *region, op *opener) {

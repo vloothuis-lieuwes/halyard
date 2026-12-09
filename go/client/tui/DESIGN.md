@@ -78,7 +78,10 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   a gesture when that is a core `open` or `submit` and not of weight
   `danger`, else opens the action menu. `a` opens the action menu of the
   selection, `p` the page actions, `e` the field actions, `v` a text
-  selection (4.1.2), `esc` or `backspace` goes back, `r` reloads (and ends a reconnect
+  selection (4.1.2), `esc` or `backspace` closes the top page of the last
+  overlay, else of a drawn trailing region, that holds a page the user
+  opened (such as a detail panel), else goes back, else gives the menu
+  the keyboard, `r` reloads (and ends a reconnect
   wait), `q` quits, after asking first when an edit is unsaved. An action's `key` hint runs it directly on the selection, unless
   it clashes with one of these.
 - Accelerators: a menu of actions (`p`, `a`, `e`, bulk, mark and group
@@ -325,7 +328,10 @@ on the view's cursor. A change of the passage closes the view.
   Regions with the same id, type and path keep their stack when the
   screen changes (`shell.RegionKeep`); while the top page loads, the
   regions stay. Leading regions draw in the left pane, trailing regions
-  in a right column, several on one side one above the other. An `open`
+  in a right column, several on one side one above the other. A right
+  column that shows a page the user opened, such as a detail panel, takes
+  up to 40% of the width (at most 80 cells) while the menu and 70 cells of
+  the main column still fit. An `open`
   action with `region` uses `shell.RegionOpen`. Navigation and outcomes
   from a region page use `shell.RegionNavigate` with the region's rule;
   a dismiss closes the top page. An outcome applies only while its page

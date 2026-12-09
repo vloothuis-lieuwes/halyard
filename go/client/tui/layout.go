@@ -27,7 +27,10 @@ import (
 // readable on a wide terminal. When side columns would leave the main
 // column fewer than mainMin cells, a left column that holds only the menu
 // steps aside until it has the keyboard, and the trailing and overlay
-// columns narrow to sideMin.
+// columns narrow to sideMin. A trailing column that shows a page the user
+// opened, such as a detail panel, is wider than one that shows only its
+// region's path: up to detailShare percent of the width and detailMax
+// cells, while the left column and mainMin cells of the main column fit.
 const (
 	minWidth, minHeight = 40, 10
 	narrowWidth         = 100
@@ -35,6 +38,8 @@ const (
 	readWidth           = 100
 	mainMin             = 70
 	sideMin             = 24
+	detailShare         = 40
+	detailMax           = 80
 )
 
 func (m *model) render() string {
@@ -68,6 +73,16 @@ func (m *model) render() string {
 	rightW, overW := 0, 0
 	if showTrail {
 		rightW = sideW
+		// A trailing column that shows a page the user opened, such as a
+		// detail panel, takes up to detailShare of the width, as long as
+		// the left and main columns keep their room.
+		if slices.ContainsFunc(trail, func(rg *region) bool { return len(rg.paths) > 0 }) {
+			room := m.width - mainMin - 3
+			if leftW > 0 {
+				room -= leftW + 2
+			}
+			rightW = max(sideW, min(detailMax, m.width*detailShare/100, room))
+		}
 	}
 	if showOver {
 		overW = sideW
