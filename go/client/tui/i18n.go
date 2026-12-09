@@ -30,16 +30,22 @@ func pickLang(tag string) string {
 	return "en"
 }
 
+// deviceZone is the device's zone: time.Local, which follows TZ. Tests
+// swap it instead of time.Local, which the runtime reads unguarded.
+var deviceZone atomic.Pointer[time.Location]
+
+func init() { deviceZone.Store(time.Local) }
+
 // pickZone answers the IANA zone name, or the device's zone when the name
-// is empty or unknown. The device's zone is time.Local, which follows TZ:
-// it is also the starting zone before the shell arrives (spec 10).
+// is empty or unknown. The device's zone is also the starting zone before
+// the shell arrives (spec 10).
 func pickZone(name string) *time.Location {
 	if name == "" {
-		return time.Local
+		return deviceZone.Load()
 	}
 	loc, err := time.LoadLocation(name)
 	if err != nil || loc.String() == "Local" {
-		return time.Local
+		return deviceZone.Load()
 	}
 	return loc
 }
@@ -110,7 +116,7 @@ func Zone() *time.Location {
 	if loc := curZone.Load(); loc != nil {
 		return loc
 	}
-	return time.Local
+	return deviceZone.Load()
 }
 
 var nl = map[string]string{
