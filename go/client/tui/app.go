@@ -966,7 +966,7 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.block != nil {
 		acts := pv.res.BlockActions(r.block.ID)
 		if lc, ok := pv.lens.(LensControls); ok {
-			acts = slices.DeleteFunc(slices.Clone(acts), lc.Controls)
+			acts = slices.DeleteFunc(slices.Clone(acts), func(a *halyard.Action) bool { return lc.Controls(a, r.block.ID) })
 		}
 		return acts
 	}

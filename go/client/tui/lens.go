@@ -106,12 +106,13 @@ type LensView interface {
 
 // LensControls is a [LensView] that offers some actions through controls
 // of its own, such as the checkboxes that send a tick
-// (halyard-components 5.3). The app leaves an action the lens controls out
+// (halyard-components 5.3). Controls reports whether the lens offers
+// action a on block subject. The app leaves an action the lens controls out
 // of the selection's menus, the key bar, the e fallback and the sole
 // action enter runs, so the action has one way in. The lens still runs it
 // through [LensEnv.Submit] or [LensEnv.Perform].
 type LensControls interface {
-	Controls(a *halyard.Action) bool
+	Controls(a *halyard.Action, subject string) bool
 }
 
 type lensReg struct {

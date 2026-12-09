@@ -10,7 +10,9 @@ import (
 // with checkboxes does.
 type tickLens struct{ testLens }
 
-func (*tickLens) Controls(a *halyard.Action) bool { return a.ID == "tick" }
+func (*tickLens) Controls(a *halyard.Action, subject string) bool {
+	return a.ID == "tick" && subject == "a"
+}
 
 // An action the lens controls stays out of the app's menus and the e
 // fallback: with the tick left out, e runs the one edit there is.
