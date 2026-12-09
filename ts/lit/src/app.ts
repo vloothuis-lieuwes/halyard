@@ -1721,10 +1721,15 @@ export class HalyardAppElement extends LitElement {
     </dialog>`;
   }
 
-  /** Main page actions as buttons, the rest in a menu (spec 6.1.5). */
+  /**
+   * Main page actions as buttons, the rest in a menu (spec 6.1.5). The
+   * menu is a labelled button; with no main button beside it, it is drawn
+   * as the main button.
+   */
   private pageActions(ctx: PageContext): TemplateResult {
     const all = headerActions(ctx);
-    return html`${actionButtons(ctx, all.filter((a) => a.weight === "main"))}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, msg("pageActions"))}`;
+    const main = all.filter((a) => a.weight === "main");
+    return html`${actionButtons(ctx, main)}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, msg("actions"), [], { text: true, main: main.length === 0 })}`;
   }
 
   private header(s: ScreenState, leave: TemplateResult | typeof nothing): TemplateResult {

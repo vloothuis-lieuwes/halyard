@@ -206,6 +206,32 @@ halyard-app summary.hy-icon-button::-webkit-details-marker {
   display: none;
 }
 
+halyard-app summary.hy-menu-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  list-style: none;
+  border: 1px solid var(--hy-border);
+  border-radius: var(--hy-radius);
+  background: var(--hy-surface);
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+
+halyard-app summary.hy-menu-text::-webkit-details-marker {
+  display: none;
+}
+
+halyard-app summary.hy-menu-text.hy-main {
+  background: var(--hy-accent);
+  border-color: var(--hy-accent);
+  color: var(--hy-bg);
+}
+
+.hy-menu-chevron {
+  font-size: 0.75em;
+}
+
 .hy-badge {
   font-size: 0.75rem;
   padding: 0.1rem 0.5rem;

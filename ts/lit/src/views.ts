@@ -152,7 +152,15 @@ function closeMenu(e: Event): void {
  * of a drop gesture lists its targets. After the actions come the block's
  * marks, by label, each with its actions, even when it has none (spec 3.1).
  */
-export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions"), marks: readonly MarkItem[] = []): View {
+/** How {@link actionMenu} draws its button. */
+export interface MenuLook {
+  /** A button with the label as its text, instead of "⋯". */
+  text?: boolean;
+  /** Draw the text button as the main button. */
+  main?: boolean;
+}
+
+export function actionMenu(ctx: PageContext, actions: Action[], subject?: string, label = msg("actions"), marks: readonly MarkItem[] = [], look: MenuLook = {}): View {
   if (actions.length === 0 && marks.length === 0) return nothing;
   const markup = ctx.session.page?.markup ?? [];
   const item = (a: Action): TemplateResult => {
@@ -183,8 +191,11 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
     return html`<button type="button" role="menuitem" class=${cls} title=${a.help ?? nothing}
       @click=${(e: Event) => (closeMenu(e), ctx.perform(a, subject))}>${t(a.label)}${ctx.isRunning(a.id) ? html` <span class="hy-caption">…</span>` : nothing}</button>`;
   };
+  const button = look.text
+    ? html`<summary class="hy-menu-text ${look.main ? "hy-main" : ""}">${label}<span class="hy-menu-chevron" aria-hidden="true">▾</span></summary>`
+    : html`<summary class="hy-icon-button" aria-label=${label} title=${label}>⋯</summary>`;
   return html`<details class="hy-menu">
-    <summary class="hy-icon-button" aria-label=${label} title=${label}>⋯</summary>
+    ${button}
     <div class="hy-menu-list" role="menu">${actions.map(item)}${marks.map(
       ({ mark, actions: acts }) => html`<div class="hy-menu-group" role="group" aria-label=${mark.label}>
         <div class="hy-menu-heading hy-mark-heading">${t(mark.label)}</div>
