@@ -427,6 +427,18 @@ func (m *model) focusedRegion() *region {
 	return m.regionByID(m.focus)
 }
 
+// formFocused reports whether an open form takes keys: the pane it
+// belongs to has the focus. The nav counts as the main column.
+func (m *model) formFocused() bool {
+	if m.form == nil {
+		return false
+	}
+	if rg := m.focusedRegion(); rg != nil {
+		return m.form.owner() == rg.entry.ID
+	}
+	return m.form.owner() == ""
+}
+
 // focusedPV returns the page view that has the focus, or nil for the nav.
 func (m *model) focusedPV() *pageView {
 	if m.focus == focusNav {

@@ -23,12 +23,16 @@ import (
 // keyboard, in the main column's place; below tinyWidth the nav column is
 // drawn the same way. Below the minimum size the app asks for a bigger
 // window. A list page is at most readWidth cells wide, so text stays
-// readable on a wide terminal.
+// readable on a wide terminal. When side columns would leave the main
+// column fewer than mainMin cells, the nav steps aside until it has the
+// keyboard, and the trailing and overlay columns narrow to sideMin.
 const (
 	minWidth, minHeight = 40, 10
 	narrowWidth         = 100
 	tinyWidth           = 80
 	readWidth           = 100
+	mainMin             = 70
+	sideMin             = 24
 )
 
 func (m *model) render() string {
@@ -53,7 +57,7 @@ func (m *model) render() string {
 
 	// Widths: each shown column and its separator, the main column takes
 	// the rest; a column drawn in main's place takes main's room.
-	sideW := min(40, max(22, m.width/4))
+	sideW := min(40, max(sideMin, m.width/4))
 	leftW := 0
 	if showLeft {
 		if len(lead) > 0 {
@@ -69,11 +73,31 @@ func (m *model) render() string {
 	if showOver {
 		overW = sideW
 	}
-	used := 0
-	for _, w := range []int{leftW, rightW, overW} {
-		if w > 0 {
-			used += w + 2
+	// The separators: "│ " after the left and overlay columns, " │ "
+	// between the main and trailing columns.
+	usedBy := func() int {
+		used := 0
+		for _, w := range []int{leftW, overW, rightW} {
+			if w > 0 {
+				used += w + 2
+			}
 		}
+		if rightW > 0 && showMain {
+			used++
+		}
+		return used
+	}
+	used := usedBy()
+	if showMain && m.width-used < mainMin {
+		if showLeft && len(lead) == 0 && !leftFocused && (showTrail || showOver) {
+			showLeft, leftW = false, 0
+		}
+		for _, w := range []*int{&overW, &rightW} {
+			if short := mainMin - (m.width - usedBy()); short > 0 && *w > sideMin {
+				*w = max(sideMin, *w-short)
+			}
+		}
+		used = usedBy()
 	}
 	mainW := 0
 	switch {
@@ -142,11 +166,14 @@ func (m *model) render() string {
 		main = head + "\n" + rule + "\n" + lipgloss.NewStyle().MaxWidth(mainW).Height(pageH).MaxHeight(pageH).Render(body)
 		main = lipgloss.NewStyle().Width(mainW).Height(bodyH).MaxHeight(bodyH).Render(main)
 	}
-	sep := func(focused bool) string {
+	// sep is a separator column: pre, the rule and post on every line.
+	sep := func(focused bool, pre, post string) string {
+		st := Styles.Dim
 		if focused {
-			return Styles.Marker.Render(strings.Repeat("│\n", bodyH-1) + "│")
+			st = Styles.Marker
 		}
-		return Styles.Dim.Render(strings.Repeat("│\n", bodyH-1) + "│")
+		line := pre + st.Render("│") + post
+		return strings.Repeat(line+"\n", bodyH-1) + line
 	}
 	// x is where the column that holds the keyboard starts, for boxes.
 	x, boxW := 0, mainW
@@ -157,7 +184,7 @@ func (m *model) render() string {
 			row = right
 			boxW = rightW
 		} else {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, row, " "+sep(rg != nil && rg.place == Trailing)+" ", right)
+			row = lipgloss.JoinHorizontal(lipgloss.Top, row, sep(rg != nil && rg.place == Trailing, " ", " "), right)
 		}
 	}
 	if overW > 0 {
@@ -166,7 +193,7 @@ func (m *model) render() string {
 			row = o
 			boxW = overW
 		} else {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay)+" ", row)
+			row = lipgloss.JoinHorizontal(lipgloss.Top, o, sep(rg != nil && rg.place == Overlay, "", " "), row)
 			if mainW > 0 {
 				x += overW + 2
 			}
@@ -178,7 +205,7 @@ func (m *model) render() string {
 			row = left
 			boxW = leftW
 		} else {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(leftFocused)+" ", row)
+			row = lipgloss.JoinHorizontal(lipgloss.Top, left, sep(leftFocused, "", " "), row)
 			if mainW > 0 {
 				x += leftW + 2
 			}

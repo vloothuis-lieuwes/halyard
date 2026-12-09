@@ -59,7 +59,9 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   middle the screens of the stack, the page actions of weight `main` with
   their keys (the toolbar, core 6.1.5), the filter line (the first query form of the page,
   with the page's current query; `/` opens its inputs), then the page;
-  the trailing regions on the right.
+  the trailing regions on the right. When side columns would leave the
+  main column fewer than 70 cells, the nav steps aside until it has the
+  keyboard, and the trailing and overlay columns narrow to 24 cells.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected row, else its only action that is not
   a gesture when that is a core `open` or `submit` and not of weight

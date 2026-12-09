@@ -680,6 +680,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case openFormMsg:
+		if msg.form.page == nil && m.focusedRegion() != nil {
+			msg.form.region = m.focus
+		}
 		m.form = msg.form
 		return m, m.form.focusCmd()
 	case editedMsg:
@@ -740,8 +743,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.help = false
 			return m, m.openFind()
 		}
-		// With a region focused, an open form waits.
-		if m.form != nil && m.focusedRegion() == nil {
+		// An open form waits while another pane has the focus.
+		if m.formFocused() {
 			done, cmd := m.form.update(m, msg)
 			if done {
 				m.form = nil

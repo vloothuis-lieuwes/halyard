@@ -317,7 +317,7 @@ func (m *model) footer() string {
 		return fit(m.width, left, []hint{{key: "j/k", label: T("scroll")}, {label: T("any other key closes")}}, nil)
 	case m.menu != nil:
 		return fit(m.width, left, m.menu.hints(), nil)
-	case m.form != nil && m.focusedRegion() == nil:
+	case m.formFocused():
 		return fit(m.width, left, []hint{{label: m.form.hint()}}, nil)
 	case m.textSel != nil:
 		return fit(m.width, left, m.selectHints(), helpHint())
@@ -520,7 +520,7 @@ func (m *model) keyHints() []hint {
 	default:
 		hs = append(hs, hint{key: "esc", label: T("back")})
 	}
-	if m.form != nil && m.focusedRegion() != nil {
+	if m.form != nil && !m.formFocused() {
 		hs = append(hs, hint{key: "f6", label: T("form")})
 	}
 	return append(hs, tail...)
