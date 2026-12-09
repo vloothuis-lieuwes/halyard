@@ -875,6 +875,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 				return m.closeFrom(rg, len(rg.paths)-1)
 			}
 			m.focus = ""
+		case m.escRegion() != nil:
+			// An open overlay or detail page closes before the screen
+			// goes back or the menu takes the keyboard.
+			rg := m.escRegion()
+			return m.closeFrom(rg, len(rg.paths)-1)
 		case len(m.stack) <= 1:
 			m.back()
 		default:
