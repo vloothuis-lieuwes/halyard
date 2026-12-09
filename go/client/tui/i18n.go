@@ -302,6 +302,8 @@ var nl = map[string]string{
 	"esc cancel":              "esc annuleren",
 	"esc undo or close":       "esc ongedaan maken of sluiten",
 	"quote":                   "citeren",
+	"enter or ctrl+t browse":  "enter of ctrl+t bladeren",
+	"up":                      "omhoog",
 	"ctrl+t browse":           "ctrl+t bladeren",
 	"space toggle":            "spatie aan/uit",
 	"tab next":                "tab volgende",

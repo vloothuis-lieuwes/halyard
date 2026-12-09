@@ -271,6 +271,9 @@ func btoi(b bool) int {
 
 // hints are the keys of the menu, for the key bar.
 func (mn *menu) hints() []hint {
+	if mn.back != nil && !mn.typeahead {
+		return []hint{{key: "enter", label: T("choose")}, {key: "/", label: T("filter")}, {key: "backspace", label: T("up")}, {key: "esc", label: T("cancel")}}
+	}
 	switch {
 	case mn.typeahead:
 		return []hint{{label: T("type to filter")}, {key: "↑/↓", label: T("move")}, {key: "enter", label: T("choose")}, {key: "esc", label: T("cancel")}}

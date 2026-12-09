@@ -884,6 +884,8 @@ func (f *form) hint() string {
 			parts = append(parts, T("←/→ choose"))
 		case fd.in.Type == "multichoice" || fd.in.Type == "boolean":
 			parts = append(parts, T("space toggle"))
+		case fd.in.Type == "file" && fd.text.Value() == "":
+			parts = append(parts, T("enter or ctrl+t browse"), T("ctrl+s submit"))
 		case fd.in.Type == "file":
 			parts = append(parts, T("ctrl+t browse"))
 		case fd.in.Type == "longtext":
@@ -897,7 +899,7 @@ func (f *form) hint() string {
 				parts = append(parts, T("ctrl+s submit"))
 			}
 		}
-		if fd.in.Type != "longtext" {
+		if fd.in.Type != "longtext" && !(fd.in.Type == "file" && fd.text.Value() == "") {
 			if auto {
 				parts = append(parts, T("enter save"))
 			} else {
