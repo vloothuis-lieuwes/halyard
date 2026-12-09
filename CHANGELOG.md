@@ -3,6 +3,9 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Lit inspector: the toolbar and panel always draw above the outline.
+  An item a lens draws itself reports `render.by` `lens` ("drawn by the
+  lens") instead of `unknown`, and the health note says this is normal.
 - `halyard conform` checks `maxItems`, `maxLength`, `minimum`,
   `maximum` and `minProperties`. It reported them as unsupported, so a
   manifest with a `fallback` list failed the manifests check.

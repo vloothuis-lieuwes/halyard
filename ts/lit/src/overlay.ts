@@ -31,7 +31,10 @@ const ANY_SELECTOR = `${ITEM_SELECTOR},${AREA_SELECTOR}`;
 
 const STYLE = `
 :host { all: initial; }
-.layer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.layer, .ui { position: fixed; inset: 0; pointer-events: none; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* The toolbar and panel always sit above the outline. */
+.layer { z-index: 2147483646; }
+.ui { z-index: 2147483647; }
 .box { position: fixed; box-sizing: border-box; border: 1px solid var(--c); }
 .box.missing { border-style: dashed; }
 .box.picked { border-width: 2px; background: color-mix(in srgb, var(--c) 12%, transparent); }
@@ -68,7 +71,10 @@ const PICK_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"
 /** The `<hy-inspect-overlay>` element: one per document. */
 export class HyInspectOverlayElement extends HTMLElement {
   private readonly root: ShadowRoot;
+  /** The outline and picked boxes, below {@link ui}. */
   private readonly layer: HTMLDivElement;
+  /** The toolbar and the panel, above the outline. */
+  private readonly ui: HTMLDivElement;
   /** The outline and picked boxes; redrawn each frame, apart from the panel so it keeps focus and scroll. */
   private readonly boxes: HTMLDivElement;
   /** The panel's host while it is open. */
@@ -139,6 +145,8 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.layer.className = "layer";
     this.boxes = document.createElement("div");
     this.layer.append(this.boxes);
+    this.ui = document.createElement("div");
+    this.ui.className = "ui";
     // A constructed sheet, so a policy without 'unsafe-inline' styles allows it.
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLE);
@@ -179,7 +187,8 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.showButton.setAttribute("aria-label", "Show the Halyard toolbar");
     this.showButton.hidden = true;
 
-    this.root.append(this.layer, this.bar, this.showButton);
+    this.ui.append(this.bar, this.showButton);
+    this.root.append(this.layer, this.ui);
   }
 
   /** Lets the handle move the toolbar, by pointer or arrow keys. */
@@ -440,7 +449,7 @@ export class HyInspectOverlayElement extends HTMLElement {
       e.stopPropagation();
       this.closePanel();
     });
-    this.layer.append(panel);
+    this.ui.append(panel);
     this.panel = panel;
     return panel;
   }
