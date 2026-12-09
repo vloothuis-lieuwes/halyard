@@ -1680,7 +1680,9 @@ export class HalyardAppElement extends LitElement {
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented || !this.nav) return;
     const target = e.target as HTMLElement | null;
-    const typing = !!target?.closest("input,textarea,select,[contenteditable]");
+    // Inside a shadow root, such as the inspector's panel, the target is the host: the first element on the path is the real one.
+    const inner = e.composedPath()[0];
+    const typing = !!(inner instanceof Element ? inner : target)?.closest("input,textarea,select,[contenteditable]");
     // An open dialog takes Escape first.
     if (e.key === "Escape" && this.presenting && !this.querySelector("dialog[open]")) {
       e.preventDefault();
@@ -2034,6 +2036,33 @@ export class HalyardAppElement extends LitElement {
     const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
     const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
     return view ? inspection(view, el, opts.brief) : { none: true };
+  }
+
+  /**
+   * The page context of the view that holds el, or null. For the
+   * inspector's edit mode, which edits the view's page session.
+   */
+  inspectContext(el: Element): PageContext | null {
+    if (closestDeep(el, ".hy-leaving")) return null;
+    const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
+    const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
+    return view?.ctx ?? null;
+  }
+
+  /** The drawn views of the last render, each with its root element, once per context. For developer tools. */
+  inspectViews(): { key: string; ctx: PageContext; root: Element; dialog?: true }[] {
+    const out: { key: string; ctx: PageContext; root: Element; dialog?: true }[] = [];
+    const seen = new Set<PageContext>();
+    for (const [dialog, views] of [[false, this.drawn], [true, this.drawnDialogs]] as const) {
+      for (const v of views.values()) {
+        if (seen.has(v.ctx)) continue;
+        const root = this.querySelector(`[${dialog ? "data-hy-for" : "data-hy-screen"}="${CSS.escape(v.key)}"]`);
+        if (!root || root.closest(".hy-leaving")) continue;
+        seen.add(v.ctx);
+        out.push(dialog ? { key: v.key, ctx: v.ctx, root, dialog: true } : { key: v.key, ctx: v.ctx, root });
+      }
+    }
+    return out;
   }
 
   /**

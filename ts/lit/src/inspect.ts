@@ -1,5 +1,6 @@
 import {
   FIELD_LIST,
+  Resolver as BaseResolver,
   isLayout,
   isTypeName,
   menuEntries,
@@ -24,6 +25,7 @@ import {
   type TreeNode,
 } from "@sourcehaven/halyard";
 import type { PageContext } from "./context.js";
+import { diffOf, editsOf, lensDiff, type MemberDiff } from "./edit.js";
 import type { Renderers } from "./renderers.js";
 
 /**
@@ -78,7 +80,9 @@ export interface Selected {
   /** The block a mark belongs to. */
   block?: string;
   links?: Link[];
-  /** The item as sent. */
+  /** The inspector's local edits of the item, per changed member (spec/design/inspector-edit.md). */
+  edited?: MemberDiff[];
+  /** The item as drawn: as sent, with the inspector's edits when it has any. */
   item: Block | Markup | Mark;
 }
 
@@ -179,6 +183,8 @@ export interface ActionRow {
   running?: true;
   /** For a drop gesture: the markup ids the item may be dropped on. */
   drops?: string[];
+  /** Offered only because of the inspector's edits: the page as sent does not offer it here. */
+  byEdit?: true;
 }
 
 export interface ClassInfo extends Class {
@@ -230,6 +236,10 @@ export interface PageInfo {
   actions?: ActionRow[];
   /** What is wrong with the page as this client sees it. */
   health?: Finding[];
+  /** How many items the inspector's edits change; the page shows local edits and sends no submit. */
+  edited?: number;
+  /** The inspector's edit of the page's lens. */
+  lensEdit?: MemberDiff;
 }
 
 /** One problem of a page as this client sees it, for the toolbar's health badge. */
@@ -241,6 +251,8 @@ export interface Finding {
   message: string;
   /** On a `truncated` finding: the errors and warnings among the findings left out. */
   more?: { error: number; warning: number };
+  /** About an item the inspector edited: it may come from the edit, so the toolbar's badge does not count it. */
+  edited?: true;
 }
 
 /** The findings of one drawn view. */
@@ -376,6 +388,12 @@ function info(view: DrawnView, page: Page | null): PageInfo {
   }
   const h = health(view);
   if (h.length) i.health = h;
+  const edits = editsOf(s);
+  if (edits) {
+    i.edited = edits.items.size;
+    const l = lensDiff(s);
+    if (l) i.lensEdit = l;
+  }
   return i;
 }
 
@@ -408,8 +426,10 @@ export function health(view: DrawnView): Finding[] {
     drawn = { page, version: ctx.drawnAs.version, findings: findingsOfDraw(ctx, page) };
     drawFindings.set(ctx, drawn);
   }
+  const edits = editsOf(ctx.session);
+  const tag = (list: Finding[]): Finding[] => (edits ? list.map((f) => (f.id && edits.items.has(f.id) ? { ...f, edited: true } : f)) : list);
   const refused = ctx.session.problems.map((p): Finding => ({ level: "info", code: "refused", ...(p.subject ? { id: p.subject } : {}), message: `refused: ${p.code}${p.detail ? `: ${p.detail}` : ""}` }));
-  const all = [...drawn.findings, ...fixed.findings, ...refused];
+  const all = tag([...drawn.findings, ...fixed.findings, ...refused]);
   const rank = { error: 0, warning: 1, info: 2 };
   all.sort((a, b) => rank[a.level] - rank[b.level]);
   if (all.length <= MAX_FINDINGS) return all;
@@ -507,6 +527,7 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
     if (ms.length) s.marks = ms;
     const links = (Array.isArray(page.links) ? page.links : []).filter((l) => l && (l.from === id || l.to === id));
     if (links.length) s.links = links;
+    markEdits(ctx, s);
     return s;
   }
   const m = (page.markup ?? []).find((x) => x.id === id);
@@ -528,6 +549,7 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
     const decor = decorRows(ctx.renderers, "markup", m.kind, m.decor);
     if (decor) s.decor = decor;
     if (m.v && Object.keys(m.v).length) s.v = m.v;
+    markEdits(ctx, s);
     return s;
   }
   for (const b of page.blocks) {
@@ -550,6 +572,33 @@ function selected(view: DrawnView, page: Page, el: Element | null): Selected | n
     return s;
   }
   return null;
+}
+
+/** The resolver of each base page, to tell which actions only an edit offers. */
+const baseResolvers = new WeakMap<Page, Resolver | null>();
+
+/** Adds the item's edits to s, and marks the actions offered only because of the page's edits. */
+function markEdits(ctx: PageContext, s: Selected): void {
+  const session = ctx.session;
+  const diff = diffOf(session, s.id);
+  if (diff.length) s.edited = diff;
+  const base = session.overlaid ? session.base : null;
+  if (!base) return;
+  let r = baseResolvers.get(base);
+  if (r === undefined) {
+    try {
+      r = new BaseResolver(base);
+    } catch {
+      r = null;
+    }
+    baseResolvers.set(base, r);
+  }
+  const offered = new Set<string>();
+  if (r && s.kind === "block") {
+    for (const a of r.blockActions(s.id)) offered.add(a.id);
+    for (const a of Array.isArray(base.actions) ? base.actions : []) if (a?.scope?.level === "field") for (const f of r.fieldActions(s.id, a.scope.field ?? "")) offered.add(f.id);
+  } else if (r) for (const a of r.markupActions(s.id)) offered.add(a.id);
+  for (const a of s.actions) if (a.offered && !offered.has(a.id)) a.byEdit = true;
 }
 
 /**

@@ -18,11 +18,25 @@
  * on import. `inspectOverlay().toggle()` and `.pick()` drive it from code.
  * Page text is only ever set as text content.
  */
-import type { Page } from "@sourcehaven/halyard";
+import { MAX_HELD_FRAMES, type Page, type PageSession } from "@sourcehaven/halyard";
 import { render } from "lit";
 import type { HalyardAppElement } from "./app.js";
-import { closestDeep, ITEM_SELECTOR, type Inspection, type ViewHealth } from "./inspect.js";
-import { healthPanelView, PANEL_STYLE, panelView, problemCount, type PanelHandlers } from "./panel.js";
+import type { PageContext } from "./context.js";
+import { conflicts, editCount, editsOf, resetAll } from "./edit.js";
+import type { EditorHost } from "./editor.js";
+import { closestDeep, ITEM_SELECTOR, type Inspection, type Selected, type ViewHealth } from "./inspect.js";
+import { editsPanelView, healthPanelView, PANEL_STYLE, panelView, problemCount, type EditedView, type PanelEditor, type PanelHandlers } from "./panel.js";
+
+/**
+ * Edit mode for the toolbar, added by `@sourcehaven/halyard-lit/inspect-edit`
+ * (spec/design/inspector-edit.md). Without it the inspector only reads.
+ */
+export interface InspectEditor {
+  /** The panel editor for the picked item, or for the picked view when sel is absent. */
+  panel(host: EditorHost, sel: Selected | undefined): PanelEditor;
+  /** Styles of the editor, added to the overlay's shadow root. */
+  style: string;
+}
 
 /** Elements that stand for an area: a screen, a region column, an empty region, the menu page. */
 const AREA_SELECTOR = "[data-hy-screen],.hy-region-empty";
@@ -62,6 +76,16 @@ button { font: inherit; }
 .bar button.health[data-level="error"] { background: #8e1c1c; border-color: #e05252; }
 .bar button.health[hidden] { display: none; }
 .bar button[aria-pressed="true"] { background: #1d6fd8; border-color: #1d6fd8; color: #fff; }
+.bar button.edits { background: #7a0d62; border-color: #e04fc0; color: #fff; }
+.bar button.edits[data-conflict="true"] { background: #6b4a00; border-color: #c88a00; }
+.bar button.edits[hidden] { display: none; }
+.box.edited { --c: #b0128c; border-style: dashed; border-width: 2px; }
+.box.edited.conflict { --c: #a15c00; }
+.box.edited > .tag { pointer-events: none; top: auto; bottom: -1px; left: auto; right: -1px; }
+.banner { position: fixed; pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 2px 6px; box-sizing: border-box;
+  background: #7a0d62; color: #fff; font: 12px/1.4 system-ui, sans-serif; opacity: 0.94; }
+.banner button { border: 1px solid #fff8; border-radius: 4px; padding: 0 6px; background: transparent; color: #fff; cursor: pointer; font: inherit; }
+.banner .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar button:focus-visible, .show:focus-visible { outline: 2px solid #6aa6ff; outline-offset: 1px; }
 ${PANEL_STYLE}`;
 
@@ -105,6 +129,21 @@ export class HyInspectOverlayElement extends HTMLElement {
   private healthDirty = true;
   /** Whether the panel shows the page health, which then follows each count. */
   private healthOpen = false;
+  /** Edit mode, when the app loaded it. */
+  private editor: InspectEditor | null = null;
+  /** Whether the editor shows in the panel; kept across picks. */
+  private editing = false;
+  /** The id of the shown item ("" for an area) and its view, to find it again when the app redraws it. */
+  private shownId = "";
+  private shownView: [string, string] | null = null;
+  private shownApp: HalyardAppElement | null = null;
+  /** Whether the panel shows the list of edits, which then follows each draw. */
+  private editsOpen = false;
+  private refreshing = false;
+  /** Sessions whose changes redraw the overlay, for the banner's count of held updates. */
+  private readonly followed = new WeakSet<PageSession>();
+  /** The toolbar's edits badge: hidden while nothing is edited. */
+  private readonly editsButton: HTMLButtonElement;
   /** The toolbar's health badge: hidden while no page has errors or warnings. */
   private readonly healthButton: HTMLButtonElement;
   /** Whether the document changed since items were last marked. */
@@ -178,7 +217,10 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.healthButton = button("", () => this.showHealth());
     this.healthButton.className = "health";
     this.healthButton.hidden = true;
-    this.bar.append(name, this.outlineButton, this.pickButton, this.healthButton, hide);
+    this.editsButton = button("", () => this.showEdits());
+    this.editsButton.className = "edits";
+    this.editsButton.hidden = true;
+    this.bar.append(name, this.outlineButton, this.pickButton, this.healthButton, this.editsButton, hide);
     this.showButton = button("HY", () => {
       this.setHidden(false);
       this.outlineButton.focus();
@@ -282,6 +324,16 @@ export class HyInspectOverlayElement extends HTMLElement {
     return on;
   }
 
+  /** Adds edit mode to the panel. `@sourcehaven/halyard-lit/inspect-edit` calls it on import. */
+  useEditor(editor: InspectEditor): void {
+    if (this.editor) return;
+    this.editor = editor;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(editor.style);
+    this.root.adoptedStyleSheets = [...this.root.adoptedStyleSheets, sheet];
+    this.schedule();
+  }
+
   private setHidden(hidden: boolean): void {
     if (hidden) {
       this.pick(false);
@@ -350,6 +402,7 @@ export class HyInspectOverlayElement extends HTMLElement {
       shownBox.classList.add("picked");
       boxes.push(shownBox);
     }
+    if (this.editor) boxes.push(...this.editMarks());
     this.boxes.replaceChildren(...boxes);
     if (this.healthDirty && !this.bar.hidden) {
       this.healthDirty = false;
@@ -363,9 +416,15 @@ export class HyInspectOverlayElement extends HTMLElement {
       this.healthButton.setAttribute("aria-label", text);
       if (this.healthOpen) this.redrawPanel?.(false);
     }
+    // An edit or a redraw may replace the shown element with a new one for the same item.
+    if (panel && this.shown && !this.shown.isConnected) this.shown = this.anchor() ?? this.shown;
     if (panel && this.shown && !this.gone && this.moved(this.shown)) {
-      this.gone = true;
-      this.redrawPanel?.(true);
+      // While editing, the panel follows its item to the new page, so a live frame does not freeze the editor.
+      if (this.editing && this.editor && this.shownId && this.anchor()) this.refreshShown();
+      else {
+        this.gone = true;
+        this.redrawPanel?.(true);
+      }
     }
     // A modal dialog makes everything outside it inert and draws over it, so the toolbar moves into it.
     const home = modal ?? document.body;
@@ -427,12 +486,44 @@ export class HyInspectOverlayElement extends HTMLElement {
   }
 
   /** Shows what app says about el in the panel. */
-  private showFor(app: HalyardAppElement, el: Element): void {
+  private showFor(app: HalyardAppElement, el: Element, focus = true): void {
     this.shown = el;
+    this.shownApp = app;
+    this.shownView = viewKey(el);
+    this.shownId = el.matches(ANY_SELECTOR) && !el.matches(AREA_SELECTOR) ? (el.getAttribute("data-hy-mark") || el.getAttribute("data-hy-id") || el.getAttribute("data-hy-input") || el.getAttribute("data-hy-form") || "") : "";
     const i = app.inspect(el);
     this.shownPosition = i["1 page"]?.position ?? "";
     this.shownPath = i["1 page"]?.path ?? "";
-    this.show(i, el);
+    this.show(i, el, focus);
+  }
+
+  /** The element that now stands for the shown item or view, or null when its view shows none. */
+  private anchor(): Element | null {
+    const app = this.shownApp;
+    if (!app?.isConnected || !this.shownView) return null;
+    const view = findView(app, this.shownView);
+    if (!view) return null;
+    return this.shownId ? (itemsIn(view).get(this.shownId) ?? null) : view;
+  }
+
+  /** Shows the shown item again, once the app has drawn an edit, without taking focus from the panel. */
+  private refreshShown(): void {
+    if (this.refreshing) return;
+    this.refreshing = true;
+    const app = this.shownApp;
+    void (async () => {
+      await app?.updateComplete;
+      // A lens may draw its items a frame later.
+      await new Promise((r) => requestAnimationFrame(r));
+      this.refreshing = false;
+      if (!this.panel || this.healthOpen || this.editsOpen) return;
+      const el = this.anchor();
+      if (app && el) this.showFor(app, el, false);
+      else if (!this.gone) {
+        this.gone = true;
+        this.redrawPanel?.(true);
+      }
+    })();
   }
 
   /** Shows an inspection in the panel; a pick in it shows another item of the same view. */
@@ -444,9 +535,10 @@ export class HyInspectOverlayElement extends HTMLElement {
     const panel = document.createElement("div");
     panel.className = "panel-host";
     panel.addEventListener("keydown", (e) => {
+      // Keys typed in the panel are not the app's shortcuts.
+      e.stopPropagation();
       if (e.key !== "Escape") return;
       e.preventDefault();
-      e.stopPropagation();
       this.closePanel();
     });
     this.ui.append(panel);
@@ -517,10 +609,22 @@ export class HyInspectOverlayElement extends HTMLElement {
   }
 
   /** Shows an inspection in the panel; a pick in it shows another item of the same view. */
-  private show(i: Inspection, el?: Element): void {
+  private show(i: Inspection, el?: Element, focus = true): void {
     const panel = this.panelHost();
     this.healthOpen = false;
+    this.editsOpen = false;
     const { h, refresh } = this.handlers(el);
+    const ctx = this.editor && el && !i.leaving ? appOf(el)?.inspectContext?.(el) : null;
+    if (this.editor && ctx) {
+      const host: EditorHost = {
+        ctx,
+        open: this.editing,
+        setOpen: (on) => (this.editing = on),
+        refresh: () => this.refreshShown(),
+        copy: h.copy,
+      };
+      h.editor = this.editor.panel(host, i["0 selected"]);
+    }
     const draw = (gone: boolean): void => {
       if (!gone) refresh();
       render(panelView(i, h, gone), panel);
@@ -529,7 +633,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.redrawPanel = draw;
     draw(false);
     this.schedule();
-    panel.querySelector<HTMLButtonElement>("button.close")?.focus();
+    if (focus) panel.querySelector<HTMLButtonElement>("button.close")?.focus();
   }
 
   /** Shows the health of every drawn page in the panel. */
@@ -542,6 +646,7 @@ export class HyInspectOverlayElement extends HTMLElement {
       render(healthPanelView(this.healthNow(), h), panel);
     };
     this.healthOpen = true;
+    this.editsOpen = false;
     this.gone = false;
     this.redrawPanel = draw;
     draw();
@@ -555,6 +660,110 @@ export class HyInspectOverlayElement extends HTMLElement {
     );
   }
 
+  /** The drawn views with edits, in every app; each screen key names its app by index. */
+  private editedNow(): (EditedView & { ctx: PageContext; root: Element })[] {
+    const out: (EditedView & { ctx: PageContext; root: Element })[] = [];
+    [...document.querySelectorAll<HalyardAppElement>("halyard-app")].forEach((app, n) => {
+      if (typeof app.inspectViews !== "function") return;
+      for (const v of app.inspectViews()) {
+        const s = v.ctx.session;
+        const set = editsOf(s);
+        if (!set) continue;
+        // A held frame changes nothing on screen, so the banner's count follows the session itself.
+        if (!this.followed.has(s)) {
+          this.followed.add(s);
+          s.subscribe(() => this.schedule());
+        }
+        const bad = new Set(conflicts(s));
+        const view: EditedView & { ctx: PageContext; root: Element } = {
+          screen: `${n}\n${v.key}`,
+          path: s.page?.path ?? s.path,
+          items: [...set.items.keys()].map((id) => (bad.has(id) ? { id, conflict: true as const } : { id })),
+          ctx: v.ctx,
+          root: v.root,
+          reset: () => this.resetView(v.ctx),
+        };
+        if (set.lens) view.lens = true;
+        out.push(view);
+      }
+    });
+    return out;
+  }
+
+  /** Removes the edits of a view and what the user typed under them. */
+  private resetView(ctx: PageContext): void {
+    // The page context forgets drafts typed under the edits.
+    resetAll(ctx.session);
+    if (this.editsOpen) queueMicrotask(() => this.editsOpen && this.redrawPanel?.(false));
+    else if (this.shownApp) this.refreshShown();
+  }
+
+  /** The banners of edited views and the boxes of edited items, and the badge's count. */
+  private editMarks(): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    let count = 0;
+    let conflict = false;
+    for (const v of this.editedNow()) {
+      count += editCount(v.ctx.session);
+      const r = v.root.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const banner = document.createElement("div");
+      banner.className = "banner";
+      Object.assign(banner.style, { left: `${Math.max(0, r.left)}px`, top: `${Math.max(0, r.top)}px`, width: `${Math.min(r.width, innerWidth)}px` });
+      const text = document.createElement("span");
+      text.className = "grow";
+      const held = v.ctx.session.held;
+      text.textContent = `Inspector edits are shown. Submits are off on this page. ${held === null ? "Live updates go on." : held === 0 ? "Live updates are paused." : `Live updates are paused: ${held > MAX_HELD_FRAMES ? `more than ${MAX_HELD_FRAMES}` : held} waiting.`}`;
+      banner.append(text);
+      // Applying the held updates keeps the edits; an update that changes an edited item marks it.
+      if (held) banner.append(button("Apply updates", () => void v.ctx.session.flush()));
+      banner.append(button("Reset all", () => this.resetView(v.ctx)));
+      out.push(banner);
+      const els = itemsIn(v.root);
+      for (const it of v.items) {
+        if (it.conflict) conflict = true;
+        const el = els.get(it.id);
+        if (!el) continue;
+        const b = el.getBoundingClientRect();
+        if (b.bottom < 0 || b.top > innerHeight) continue;
+        const box = document.createElement("div");
+        box.className = `box edited${it.conflict ? " conflict" : ""}`;
+        Object.assign(box.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = it.conflict ? `edited ${it.id} · server changed it` : `edited ${it.id}`;
+        box.append(tag);
+        out.push(box);
+      }
+    }
+    this.editsButton.hidden = count === 0;
+    this.editsButton.textContent = `✎ ${count}`;
+    this.editsButton.dataset["conflict"] = String(conflict);
+    const label = `${count} local edit${count === 1 ? "" : "s"}${conflict ? ", some changed by the server since" : ""}: show them`;
+    this.editsButton.title = label;
+    this.editsButton.setAttribute("aria-label", label);
+    if (this.editsOpen && !count) this.closePanel(false);
+    return out;
+  }
+
+  /** Shows the list of local edits in the panel. */
+  showEdits(): void {
+    const panel = this.panelHost();
+    this.shown = null;
+    this.shownApp = null;
+    const { h, refresh } = this.handlers();
+    const draw = (): void => {
+      refresh();
+      render(editsPanelView(this.editedNow(), h), panel);
+    };
+    this.healthOpen = false;
+    this.editsOpen = true;
+    this.gone = false;
+    this.redrawPanel = draw;
+    draw();
+    panel.querySelector<HTMLButtonElement>("button.close")?.focus();
+  }
+
   /** Closes the panel and, when focus says so, gives focus back. */
   private closePanel(focus = true): void {
     if (!this.panel) return;
@@ -562,7 +771,9 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.panel = null;
     this.redrawPanel = null;
     this.healthOpen = false;
+    this.editsOpen = false;
     this.shown = null;
+    this.shownApp = null;
     this.schedule();
     const back = this.focusBack;
     this.focusBack = null;

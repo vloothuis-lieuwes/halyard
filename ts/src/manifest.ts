@@ -529,6 +529,12 @@ export class Catalog {
     return this.owner.get(name)?.kind ?? null;
   }
 
+  /** The definition of the type of kind k named name, or null when the catalog has no such type. For tools that show a type's props. */
+  def(k: Kind, name: string): TypeDef | null {
+    const o = this.owner.get(name);
+    return o && o.kind === k ? typeDef(o.m, k, name) : null;
+  }
+
   /** Decodes props against the type of kind k named name. Null when the catalog has no such type. */
   decode<T = Record<string, unknown>>(k: Kind, name: string, props: unknown): DecodeResult<T> | null {
     const o = this.owner.get(name);
