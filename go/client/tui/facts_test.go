@@ -28,25 +28,44 @@ func screenLines(h *harness) []string {
 	return strings.Split(plain(h.m.render()), "\n")
 }
 
+// mainCol is the part of a framed screen line inside the main column, the
+// rightmost box, without its padding.
+func mainCol(line string) string {
+	parts := strings.Split(line, "│")
+	if len(parts) < 3 {
+		return ""
+	}
+	return strings.TrimSpace(parts[len(parts)-2])
+}
+
 func TestFactsOnSecondHeaderLine(t *testing.T) {
 	h := newHarness(t, factsPage(), nil)
 	h.untilStatic()
 	lines := screenLines(h)
-	if !strings.Contains(lines[0], "Personeelsadministratie") || strings.Contains(lines[0], "In review") {
-		t.Fatalf("title line %q", lines[0])
+	// Line 0 is the top border of the frames; the header starts on line 1.
+	if title := mainCol(lines[1]); !strings.HasSuffix(title, "Personeelsadministratie") || strings.Contains(title, "In review") {
+		t.Fatalf("title line %q", lines[1])
 	}
-	if got := strings.TrimRight(lines[1], " "); !strings.HasSuffix(got, "[In review]  Deadline 3 dec. 2026") {
-		t.Fatalf("facts line %q", got)
+	if got := mainCol(lines[2]); got != "[In review]  Deadline 3 dec. 2026" {
+		t.Fatalf("facts line %q", lines[2])
 	}
-	if !strings.HasPrefix(strings.TrimLeft(lines[2], " │"), "───") {
-		t.Fatalf("rule not under the facts: %q", lines[2])
+	if !strings.HasPrefix(mainCol(lines[3]), "───") {
+		t.Fatalf("rule not under the facts: %q", lines[3])
 	}
 	if len(lines) != 30 {
 		t.Fatalf("screen has %d lines, want 30", len(lines))
 	}
-	// The header takes no focus: the fact's action is in the page menu.
+	// The header takes no focus: the fact's action is in the page menu,
+	// which opens below the facts and the rule.
 	h.key("p")
 	h.until("Change status")
+	lines = screenLines(h)
+	if mainCol(lines[2]) != "[In review]  Deadline 3 dec. 2026" || !strings.HasPrefix(mainCol(lines[3]), "───") {
+		t.Fatalf("menu covers the facts:\n%s", strings.Join(lines[:8], "\n"))
+	}
+	if !strings.Contains(lines[4], "╭") || !strings.Contains(strings.Join(lines[5:8], "\n"), "Change status") {
+		t.Fatalf("menu not under the rule:\n%s", strings.Join(lines[:8], "\n"))
+	}
 }
 
 func TestFactLinesWrapAndStyle(t *testing.T) {
@@ -143,13 +162,15 @@ func TestFactsClipOnlyOverBudget(t *testing.T) {
 		return l
 	}
 	factLinesOf := func(h *harness) []string {
+		// Line 0 is the top border, line 1 the title line.
 		lines := screenLines(h)
 		var out []string
-		for _, l := range lines[1:] {
-			if strings.HasPrefix(strings.TrimLeft(l, " │"), "───") {
+		for _, l := range lines[2:] {
+			c := mainCol(l)
+			if strings.HasPrefix(c, "───") {
 				break
 			}
-			out = append(out, strings.TrimRight(l, " │"))
+			out = append(out, c)
 		}
 		return out
 	}
