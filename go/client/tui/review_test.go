@@ -236,7 +236,8 @@ func TestReviewCaptureOfTheNav(t *testing.T) {
 		t.Fatalf("target %v", tg)
 	}
 	rect := rec["rect"].(map[string]any)
-	if y := int(rect["y"].(float64)); !strings.Contains(lines[y], "Home") || rect["x"] != 0.0 {
+	// The nav starts after its frame's edge and padding.
+	if y := int(rect["y"].(float64)); !strings.Contains(lines[y], "Home") || rect["x"] != float64(2+navPad) {
 		t.Fatalf("rect %v on %q", rect, lines[y])
 	}
 }

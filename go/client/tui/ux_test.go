@@ -420,7 +420,7 @@ func TestScrollBetweenFarStops(t *testing.T) {
 	for _, l := range strings.Split(first+"\n"+h.m.render(), "\n") {
 		l = ansi.Strip(l)
 		if i := strings.Index(l, "History line "); i >= 0 {
-			seen[strings.TrimSpace(l[i:])] = true
+			seen[strings.TrimRight(l[i:], " │")] = true
 		}
 	}
 	for range 20 {
@@ -430,7 +430,7 @@ func TestScrollBetweenFarStops(t *testing.T) {
 		for _, l := range strings.Split(h.m.render(), "\n") {
 			l = ansi.Strip(l)
 			if i := strings.Index(l, "History line "); i >= 0 {
-				seen[strings.TrimSpace(l[i:])] = true
+				seen[strings.TrimRight(l[i:], " │")] = true
 			}
 		}
 		if pv.selectedID() == "last" {
@@ -836,4 +836,15 @@ func TestEnterOnLongTextOpensTheUsersEditor(t *testing.T) {
 	if v := s.lastSubmit().Values["content"]; v != "typed" {
 		t.Fatalf("sent %q", v)
 	}
+}
+
+// The reload notice goes away once the reload has finished.
+func TestReloadNoticeClears(t *testing.T) {
+	h := newHarness(t, testPage("/p", "P", entry("e", "Entry")), nil)
+	h.until("Entry")
+	h.key("r")
+	if h.m.status != T("Reloading…") {
+		t.Fatalf("status %q", h.m.status)
+	}
+	h.wait(func() bool { return h.m.status == "" })
 }

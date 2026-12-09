@@ -100,9 +100,11 @@ func TestRegionFormTakesKeys(t *testing.T) {
 	}
 }
 
-// Every line of a separator has its rule in the same cell.
+// In the flat layout, every line of a separator has its rule in the same
+// cell.
 func TestSeparatorsLineUp(t *testing.T) {
 	h := newMulti(t, columnsServer(), overlayRenderers())
+	h.m.flat = true
 	h.until("Gamma")
 	h.key("o")
 	h.until("Row a1")

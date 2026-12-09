@@ -108,7 +108,7 @@ func (m *model) bulkMenu(pv *pageView) {
 	var items []menuItem
 	for _, ap := range pv.res.BulkActions(ids) {
 		a, subs := ap.Action, ap.Subjects
-		it := m.itemFor(pv, a, "")
+		it := itemFor(pv, a, "")
 		it.label = bulkLabel(a.Label, len(subs), len(ids))
 		if action.IsDrop(a) {
 			it.run = func(m *model) tea.Cmd { return m.zoneMenu(pv, a, ids) }
@@ -121,7 +121,7 @@ func (m *model) bulkMenu(pv *pageView) {
 		m.setInfo(T("No action applies to the selection."))
 		return
 	}
-	m.menu = &menu{title: fmt.Sprintf("%d selected", len(ids)), items: items}
+	m.menu = actionsMenu(fmt.Sprintf("%d selected", len(ids)), items)
 }
 
 // zoneMenu asks for the drop zone of bulk drop a, among the zones at least

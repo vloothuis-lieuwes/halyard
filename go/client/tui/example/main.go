@@ -24,6 +24,7 @@ func main() {
 	server := flag.String("server", "http://127.0.0.1:7730/halyard", "Halyard server `URL`")
 	insecure := flag.Bool("insecure", false, "allow plain http to a host that is not loopback")
 	logFile := flag.String("log", "", "report unsupported types to `FILE`")
+	flat := flag.Bool("flat", false, "separate the columns with a rule instead of boxes")
 	baseline := flag.Bool("baseline", false, "draw the baseline only, to see how pages degrade")
 	flag.Parse()
 
@@ -42,7 +43,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	err := tui.Run(ctx, tui.Config{Server: *server, Token: os.Getenv("HALYARD_TOKEN"), Renderers: r, Insecure: *insecure})
+	err := tui.Run(ctx, tui.Config{Server: *server, Token: os.Getenv("HALYARD_TOKEN"), Renderers: r, Insecure: *insecure, Flat: *flat})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

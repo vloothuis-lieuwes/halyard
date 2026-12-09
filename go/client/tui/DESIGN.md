@@ -62,6 +62,16 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   the trailing regions on the right. When side columns would leave the
   main column fewer than 70 cells, the nav steps aside until it has the
   keyboard, and the trailing and overlay columns narrow to 24 cells.
+- Frames: each column, and each region in a column, is drawn in a
+  rounded box with its title (the shell title, or the region's page
+  title) in the top edge and one cell of padding inside; the nav has
+  a cell more, and a blank row under the top edge. The box that
+  has the keyboard has an accent border; the others are dim. Frames show
+  where each column ends and which one takes the keys, which a plain
+  rule between columns did not. They cost two rows, and the main column
+  three cells. `Config.Flat` draws the older layout: columns separated
+  by a rule, nothing around them. Frames use the terminal's own
+  background, so they never fight its theme.
 - Keys: `j`/`k` or arrows move the selection, `enter` runs the first
   navigation action of the selected row, else its only action that is not
   a gesture when that is a core `open` or `submit` and not of weight
@@ -70,6 +80,15 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   selection (4.1.2), `esc` or `backspace` goes back, `r` reloads (and ends a reconnect
   wait), `q` quits, after asking first when an edit is unsaved. An action's `key` hint runs it directly on the selection, unless
   it clashes with one of these.
+- Accelerators: a menu of actions (`p`, `a`, `e`, bulk, mark and group
+  menus) gives each entry without a key of its own a letter the client
+  picks, underlined in its label. The letter runs the entry, so `p` then
+  a letter is a chord. Letters come from the first letters of the
+  label's words, then its other letters, then a to z, in menu order;
+  `j`, `k`, `q` and the menu's one-letter server keys are never picked.
+  Danger entries get none, and letters are off while the menu filters.
+  The toolbar shows a main action without a key as `p·x Label`.
+  Confirmation menus have no accelerators. The protocol is unchanged.
 - Cursor stops. The cursor of a list stops only on rows the user can act
   on: form buttons, editable inputs, blocks with an action (a gesture
   included), a field action, a mark with actions or a bulk action that

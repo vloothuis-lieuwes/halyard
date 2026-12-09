@@ -40,6 +40,9 @@ type shellMsg struct {
 
 type changedMsg struct{ pv *pageView }
 
+// reloadedMsg reports that a reload the user asked for has finished.
+type reloadedMsg struct{}
+
 type submittedMsg struct {
 	pv     *pageView
 	action *halyard.Action
@@ -220,6 +223,9 @@ type model struct {
 	// focus is what has the keyboard: "" the main screen, focusNav the
 	// shell nav, else the id of a region.
 	focus string
+	// flat separates the columns with a rule instead of drawing each in
+	// a titled box (Config.Flat).
+	flat bool
 
 	// regions are the regions of the current screen (spec 10.2), in
 	// display order.
@@ -647,6 +653,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case loadTickMsg:
 		return m, nil
+	case reloadedMsg:
+		// Clear the notice unless something newer has replaced it.
+		if m.status == T("Reloading…") {
+			m.setInfo("")
+		}
+		return m, nil
 	case submittedMsg:
 		return m, m.submitted(msg)
 	case watchFailedMsg:
@@ -872,7 +884,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			if err := pv.sess.Load(m.ctx); err != nil {
 				return submittedMsg{pv: pv, err: err}
 			}
-			return nil
+			return reloadedMsg{}
 		}
 	case "enter":
 		if act, ok := pv.lens.(LensActivator); ok {
@@ -1066,13 +1078,13 @@ func (m *model) hotkey(pv *pageView, s string) tea.Cmd {
 	return nil
 }
 
-func (m *model) itemFor(pv *pageView, a *halyard.Action, subject string) menuItem {
+func itemFor(pv *pageView, a *halyard.Action, subject string) menuItem {
 	key := a.Key
 	if slices.Contains(reserved, key) {
 		key = ""
 	}
 	return menuItem{
-		label: a.Label, key: key, help: a.Help, decline: isDanger(a),
+		label: a.Label, key: key, help: a.Help, decline: isDanger(a), action: a,
 		run: func(m *model) tea.Cmd { return m.perform(pv, a, subject) },
 	}
 }
@@ -1121,7 +1133,7 @@ func (m *model) markItems(pv *pageView, b *halyard.Block) []menuItem {
 				return nil
 			}
 			// Opened after the current menu closes.
-			return func() tea.Msg { return openMenuMsg{&menu{title: mk.Label, items: acts}} }
+			return func() tea.Msg { return openMenuMsg{actionsMenu(mk.Label, acts)} }
 		}})
 	}
 	return items
@@ -1145,7 +1157,7 @@ func (m *model) fieldItems(pv *pageView, b *halyard.Block) []menuItem {
 	var items []menuItem
 	for _, f := range cls.Edit {
 		for _, a := range pv.res.FieldActions(b.ID, f) {
-			it := m.itemFor(pv, a, b.ID)
+			it := itemFor(pv, a, b.ID)
 			it.label = a.Label
 			if lbl := fieldLabel(b, f); lbl != "" && !strings.EqualFold(lbl, a.Label) {
 				it.label = lbl + ": " + a.Label
@@ -1170,7 +1182,7 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 		return nil
 	}
 	if items := m.fieldItems(pv, r.block); len(items) > 0 {
-		m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+		m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
 		return nil
 	}
 	acts := pv.editActions(r)
@@ -1183,9 +1195,9 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 	}
 	var items []menuItem
 	for _, a := range acts {
-		items = append(items, m.itemFor(pv, a, r.id()))
+		items = append(items, itemFor(pv, a, r.id()))
 	}
-	m.menu = &menu{title: T("Edit ") + r.block.Name(), items: items}
+	m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
 	return nil
 }
 
