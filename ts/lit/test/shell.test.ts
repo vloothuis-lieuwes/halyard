@@ -1743,6 +1743,182 @@ describe("<halyard-app> shell", () => {
       expect(server.submits.at(-1)!.values).toBeUndefined();
     });
   });
+  describe("in a narrow window (spec 10, on a phone)", () => {
+    /** The change listeners of the stubbed media query, to change the width. */
+    let width: { matches: boolean; listeners: (() => void)[] };
+
+    beforeEach(() => {
+      width = { matches: true, listeners: [] };
+      vi.stubGlobal("matchMedia", (q: string) => ({
+        media: q,
+        get matches() {
+          return width.matches;
+        },
+        addEventListener: (_: string, fn: () => void) => width.listeners.push(fn),
+        removeEventListener: () => {},
+      }));
+      vi.stubGlobal("scrollTo", () => {});
+      // An earlier test may leave the document at about:blank, where links have no origin.
+      (window as unknown as { happyDOM?: { setURL(u: string): void } }).happyDOM?.setURL("http://localhost/list");
+    });
+
+    const setWidth = async (narrow: boolean): Promise<void> => {
+      width.matches = narrow;
+      for (const fn of width.listeners) fn();
+      await settle(app);
+    };
+    const tabs = (): string[] => [...app.querySelectorAll(".hy-tabbar .hy-tab")].map((x) => `${x.textContent!.trim()}${x.getAttribute("aria-current") ? "*" : ""}`);
+    const menuTab = (): HTMLButtonElement => app.querySelector<HTMLButtonElement>(".hy-tab-menu")!;
+    const main = (): HTMLElement => app.querySelector<HTMLElement>(".hy-main-area")!;
+
+    it("shows a tab bar of Home, the main entries, Menu and Search, and no sidebar", async () => {
+      server.shell = { ...shell, search: "/find?q={q}" };
+      server.pages["/_menu"] = menuPage([
+        { label: "List", path: "/list" },
+        { label: "Other", path: "/other" },
+        { label: "Mine", path: "/mine" },
+      ]);
+      server.pages["/_menu"]!.actions = server.pages["/_menu"]!.actions!.map((a) => ({ ...a, weight: "main" }));
+      await mount();
+      expect(app.querySelector(".hy-app")!.classList.contains("hy-narrow")).toBe(true);
+      expect(app.querySelector(".hy-sidebar")).toBeNull();
+      expect(app.querySelector(".hy-tabbar")!.getAttribute("aria-label")).toBe("Main navigation");
+      // List leads to home, which Home already reaches.
+      expect(tabs()).toEqual(["Home*", "Other", "Mine", "Menu", "Search"]);
+      expect(app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab:nth-child(2)")!.getAttribute("href")).toBe("/other");
+      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab:nth-child(2)")!.click();
+      await settle(app);
+      expect(titles(app)).toEqual(["Other"]);
+      expect(tabs()).toEqual(["Home", "Other*", "Mine", "Menu", "Search"]);
+      app.querySelector<HTMLButtonElement>(".hy-tab-search")!.click();
+      await settle(app);
+      expect(app.querySelector("dialog.hy-palette")).not.toBeNull();
+    });
+
+    it("opens the menu view from the Menu tab, closes it on Escape and gives focus back", async () => {
+      server.shell = { ...shell, search: "/find?q={q}" };
+      await mount();
+      expect(menuTab().getAttribute("aria-expanded")).toBe("false");
+      menuTab().click();
+      await settle(app);
+      const view = app.querySelector<HTMLElement>(".hy-menu-view")!;
+      expect(view.querySelector("[data-hy-menu]")).not.toBeNull();
+      expect(main().hidden).toBe(true);
+      expect(menuTab().getAttribute("aria-expanded")).toBe("true");
+      expect(tabs()).toContain("Menu*");
+      expect(document.activeElement).toBe(view.querySelector(".hy-shell-title"));
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await settle(app);
+      expect(app.querySelector(".hy-menu-view")).toBeNull();
+      expect(main().hidden).toBe(false);
+      expect(document.activeElement).toBe(menuTab());
+    });
+
+    it("closes the menu view when an entry is chosen, and marks Menu for a screen the menu reached", async () => {
+      server.shell = { ...shell, search: "/find?q={q}" };
+      await mount();
+      menuTab().click();
+      await settle(app);
+      entry("Other").click();
+      await settle(app);
+      expect(app.querySelector(".hy-menu-view")).toBeNull();
+      expect(titles(app)).toEqual(["Other"]);
+      expect(tabs()).toEqual(["Home", "Menu*", "Search"]);
+      // Home resets the stack to home.
+      app.querySelector<HTMLAnchorElement>(".hy-tabbar a.hy-tab")!.click();
+      await settle(app);
+      expect(titles(app)).toEqual(["/list"]);
+      expect(tabs()).toEqual(["Home*", "Menu", "Search"]);
+    });
+
+    it("offers the menu from the header when there would be only Home and Menu", async () => {
+      await mount();
+      expect(app.querySelector(".hy-tabbar")).toBeNull();
+      const button = app.querySelector<HTMLButtonElement>(".hy-header .hy-menu-button")!;
+      expect(button.getAttribute("aria-label")).toBe("Menu");
+      button.click();
+      await settle(app);
+      expect(app.querySelector(".hy-menu-view")).not.toBeNull();
+      app.querySelector<HTMLButtonElement>(".hy-menu-view .hy-close")!.click();
+      await settle(app);
+      expect(app.querySelector(".hy-menu-view")).toBeNull();
+      expect(document.activeElement).toBe(app.querySelector(".hy-header .hy-menu-button"));
+    });
+
+    it("shows a trailing region as a modal sheet behind a header button, and gives focus back when it closes", async () => {
+      server.shell = { ...shell, search: "/find?q={q}" };
+      server.pages["/list"]!.regions = [{ id: "detail", type: "panes.inspector@1", props: { label: "Details" } }];
+      server.pages["/list"]!.actions![0] = { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "detail" };
+      await mount((a) => {
+        a.renderers = new Renderers()
+          .vocabulary(panes)
+          .region("panes.inspector@1", { placement: "trailing", rule: "push", sheetLabel: (p) => (p as { label?: string } | undefined)?.label });
+      });
+      expect(app.querySelector(".hy-sheet-open")).toBeNull();
+      const open = app.querySelector<HTMLElement>('[data-hy-id="a"] .hy-open')!;
+      open.focus();
+      open.click();
+      await settle(app);
+      const sheet = app.querySelector<HTMLElement>(".hy-sheet")!;
+      expect(sheet.getAttribute("role")).toBe("dialog");
+      expect(sheet.getAttribute("aria-modal")).toBe("true");
+      expect(sheet.getAttribute("aria-label")).toBe("Details");
+      expect(sheet.textContent).toContain("Item A");
+      expect(app.querySelector(".hy-regions-trailing")).toBeNull();
+      expect(main().inert).toBe(true);
+      expect(app.querySelector<HTMLElement>(".hy-tabbar")!.inert).toBe(true);
+      expect(document.activeElement).toBe(sheet);
+      sheet.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await settle(app);
+      expect(app.querySelector(".hy-sheet")).toBeNull();
+      expect(main().inert).toBe(false);
+      expect(document.activeElement).toBe(open);
+      // The region keeps its page: the header button shows it again, and gets focus back.
+      const button = app.querySelector<HTMLButtonElement>('.hy-header .hy-sheet-open[data-hy-for="detail"]')!;
+      expect(button.textContent!.trim()).toBe("Details");
+      button.click();
+      await settle(app);
+      expect(app.querySelector(".hy-sheet")?.textContent).toContain("Item A");
+      app.querySelector<HTMLButtonElement>(".hy-sheet .hy-sheet-close")!.click();
+      await settle(app);
+      expect(document.activeElement).toBe(app.querySelector('.hy-sheet-open[data-hy-for="detail"]'));
+      // Closing the region's page closes its sheet and drops the button.
+      button.click();
+      await settle(app);
+      app.querySelector<HTMLButtonElement>('.hy-sheet [data-hy-region="detail"] .hy-close')!.click();
+      await settle(app);
+      expect(app.querySelector(".hy-sheet")).toBeNull();
+      expect(app.querySelector(".hy-sheet-open")).toBeNull();
+    });
+
+    it("closes the menu view and sheets when the window grows, and draws the wide layout", async () => {
+      server.shell = { ...shell, search: "/find?q={q}" };
+      await mount();
+      menuTab().click();
+      await settle(app);
+      await setWidth(false);
+      expect(app.querySelector(".hy-app")!.classList.contains("hy-narrow")).toBe(false);
+      expect(app.querySelector(".hy-tabbar")).toBeNull();
+      expect(app.querySelector(".hy-sidebar [data-hy-menu]")).not.toBeNull();
+      expect(main().hidden).toBe(false);
+      await setWidth(true);
+      expect(app.querySelector(".hy-menu-view")).toBeNull();
+      expect(tabs()).toEqual(["Home*", "Menu", "Search"]);
+    });
+
+    it("keeps 1 main page action as a button and moves the others into the actions menu", async () => {
+      server.pages["/list"]!.actions!.push(
+        { id: "m1", kind: "open", label: "First", scope: { level: "page" }, to: "/other", weight: "main" },
+        { id: "m2", kind: "open", label: "Second", scope: { level: "page" }, to: "/other", weight: "main" },
+      );
+      await mount();
+      const header = app.querySelector(".hy-header")!;
+      const buttons = [...header.querySelectorAll("button, a")].filter((b) => !b.closest("details")).map((b) => b.textContent!.trim());
+      expect(buttons).toContain("First");
+      expect(buttons).not.toContain("Second");
+      expect(header.querySelector("details.hy-menu")!.textContent).toContain("Second");
+    });
+  });
 });
 
 describe("inspect", () => {
