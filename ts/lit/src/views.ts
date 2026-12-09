@@ -307,6 +307,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
       console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
   }
+  ctx.drawnAs.set(b.id, v === null ? "unsupported" : "view");
   if (v === null) {
     if (draw) console.debug(`halyard: unsupported block type ${name}`);
     v = unsupported(b.label || b.id, b.type);
@@ -431,6 +432,7 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): View {
   if (r.draws("markup", name)) {
     try {
       v = r.views.markup.get(name)!(m, hostFor(ctx));
+      ctx.drawnAs.set(m.id, v == null ? "label" : "view");
       if (v == null && repeatsTitle(ctx, m)) {
         return actions.length ? html`<div class="hy-markup-header"><div class="hy-content"></div>${actionMenu(ctx, actions, m.id)}</div>` : nothing;
       }
@@ -439,7 +441,10 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): View {
       console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
   }
-  v ??= unsupported(m.label || m.id, m.kind);
+  if (v == null) {
+    ctx.drawnAs.set(m.id, "unsupported");
+    v = unsupported(m.label || m.id, m.kind);
+  }
   return html`<div class="hy-markup-header" role="heading" aria-level=${Math.min(level + 2, 6)}>
     <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor)}</div>
     ${actionMenu(ctx, actions, m.id)}
@@ -692,13 +697,18 @@ export function headerActions(ctx: PageContext): import("@sourcehaven/halyard").
 }
 
 function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyard").Resolver): View {
+  ctx.drawnAs.clear();
+  ctx.drawnWith = "list";
   if (page.lens) {
     const name = page.lens;
     const lens = ctx.renderers.draws("lens", name) ? ctx.renderers.views.lens.get(name) : undefined;
     if (lens) {
       try {
         const v = lens(page, r.root, hostFor(ctx));
-        if (v !== null) return v;
+        if (v !== null) {
+          ctx.drawnWith = "lens";
+          return v;
+        }
       } catch (e) {
         console.warn(`halyard: lens ${name} failed: ${errorName(e)}`);
       }
@@ -707,7 +717,10 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
   for (const layout of ctx.renderers.layouts) {
     try {
       const v = layout(page, r.root, hostFor(ctx), (root) => listLayout(ctx, page, root));
-      if (v !== null) return v;
+      if (v !== null) {
+        ctx.drawnWith = "layout";
+        return v;
+      }
     } catch (e) {
       console.warn(`halyard: layout failed: ${errorName(e)}`);
     }

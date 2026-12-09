@@ -1858,18 +1858,21 @@ export class HalyardAppElement extends LitElement {
   }
 
   /**
-   * What el shows: the block, markup entry or mark under it, the actions the
-   * client offers there, and the page of its view, as a plain JSON copy.
-   * For developer tools; it never includes the token or form drafts.
+   * What el shows: the block, markup entry or mark under it, how the client
+   * drew it, every action of its levels with whether the client offers it
+   * and why not, and the page of its view, as a plain JSON copy.
+   * For developer tools; it never includes the token or form drafts. A
+   * brief inspection has only the page's identity and JSON, which is shared
+   * between calls and must not be changed.
    */
-  inspect(el: Element): Inspection {
+  inspect(el: Element, opts: { brief?: boolean } = {}): Inspection {
     this.markItems();
     if (closestDeep(el, ".hy-leaving")) return { leaving: true };
     const nav = this.shell?.nav?.[Number(closestDeep(el, NAV_SELECTOR)?.getAttribute("data-hy-nav") ?? NaN)];
     if (nav) return JSON.parse(JSON.stringify({ "0 nav": nav })) as Inspection;
     const forKey = closestDeep(el, "[data-hy-for]")?.getAttribute("data-hy-for");
     const view = forKey ? this.drawnDialogs.get(forKey) : this.drawn.get(closestDeep(el, "[data-hy-screen]")?.getAttribute("data-hy-screen") ?? "");
-    return view ? inspection(view, el) : { none: true };
+    return view ? inspection(view, el, opts.brief) : { none: true };
   }
 
   /**
