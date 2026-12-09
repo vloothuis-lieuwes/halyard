@@ -197,7 +197,10 @@ it while the page has the same lens.
   tab and `q`, and the selection's actions. The lens gets the other keys
   first, such as arrows, and reports the selected block or markup id.
   Optional `LensActivator` handles enter on a row that is not a block or
-  markup, such as a download.
+  markup, such as a download. Optional `LensControls` names the actions
+  the lens offers through controls of its own, such as the checkboxes of
+  a tick; the app leaves those out of the selection's menus, the key bar,
+  the `e` fallback and the sole action enter runs.
 - `SetPage` keeps the selection on the same id, so an edit frame does not
   move the user. A lens draws only what is on screen and caches per change.
 - `tui.Zone()` answers the time zone the app shows times in: the shell's
