@@ -30,6 +30,19 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   carry `data-hy-nav`; `inspect` describes them as `0 nav`. `ts/devtools`
   is a browser extension that shows `inspect` for the selected element and
   toggles the overlay. Marks carry `data-hy-mark`.
+- Lit: `inspect(el)` describes the item in Halyard's terms: how the
+  client drew it (registered view, core, label only, unsupported and why,
+  with decode problems), props and typed fields, decorations drawn or
+  ignored and why, its place in the tree, every action of its levels with
+  whether it is offered and why not, class, version tokens and marks; the
+  page part adds facts, warnings, problems the client reported and page
+  actions. `Selected.actions` is now a list of rows; `within`,
+  `fieldActions` and `dropTargets` give way to `tree` and the rows.
+  `inspect(el, { brief: true })` gives only the page's identity and JSON.
+  The toolbar's panel shows all this as sections, picks parents,
+  children, marks and links, and keeps the raw JSON behind a disclosure
+  with a copy button. TypeScript: `Resolver.applies`, `whyNotRun` and
+  `whyNotUsable` explain the action lists, for developer tools.
 - Lit: the page menu is a labelled button ("Actions") instead of "⋯".
   With no main page action beside it, it is drawn as the main button.
 - A decoration may colour the chosen value of a `choice` input (core

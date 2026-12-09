@@ -19,8 +19,10 @@
  * Page text is only ever set as text content.
  */
 import type { Page } from "@sourcehaven/halyard";
+import { render } from "lit";
 import type { HalyardAppElement } from "./app.js";
-import { ITEM_SELECTOR, type Inspection } from "./inspect.js";
+import { closestDeep, ITEM_SELECTOR, type Inspection } from "./inspect.js";
+import { PANEL_STYLE, panelView } from "./panel.js";
 
 /** Elements that stand for an area: a screen, a region column, an empty region, the menu page. */
 const AREA_SELECTOR = "[data-hy-screen],.hy-region-empty";
@@ -45,10 +47,6 @@ const STYLE = `
 .area { --c: #00838f; border-style: dotted; border-width: 2px; }
 .area > .tag { top: auto; bottom: -1px; }
 .area.picked { border-style: solid; }
-.panel { position: fixed; right: 12px; bottom: 12px; width: min(520px, 90vw); max-height: 60vh; overflow: auto; pointer-events: auto;
-  background: #fff; color: #111; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
-.panel header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; background: #eee; }
-.panel pre { margin: 0; padding: 8px; white-space: pre-wrap; word-break: break-word; }
 .bar, .show { position: fixed; left: 12px; bottom: 12px; pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 4px;
   background: #1e1e1e; color: #eee; border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.3); }
 .bar[hidden], .show[hidden] { display: none; }
@@ -59,11 +57,7 @@ button { font: inherit; }
 .bar button, .show { border: 1px solid #555; border-radius: 4px; padding: 2px 8px; background: #333; color: #eee; cursor: pointer; }
 .bar button[aria-pressed="true"] { background: #1d6fd8; border-color: #1d6fd8; color: #fff; }
 .bar button:focus-visible, .show:focus-visible { outline: 2px solid #6aa6ff; outline-offset: 1px; }
-@media (prefers-color-scheme: dark) {
-  .panel { background: #1e1e1e; color: #eee; border-color: #555; }
-  .panel header { background: #333; }
-}
-`;
+${PANEL_STYLE}`;
 
 /** Events a pick takes from the page, so the app does not act on them. */
 const PICK_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"] as const;
@@ -72,6 +66,17 @@ const PICK_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"
 export class HyInspectOverlayElement extends HTMLElement {
   private readonly root: ShadowRoot;
   private readonly layer: HTMLDivElement;
+  /** The outline and picked boxes; redrawn each frame, apart from the panel so it keeps focus and scroll. */
+  private readonly boxes: HTMLDivElement;
+  /** The panel's host while it is open. */
+  private panel: HTMLDivElement | null = null;
+  /** Redraws the open panel, such as to mark it gone. */
+  private redrawPanel: ((gone: boolean) => void) | null = null;
+  /** Whether the panel was marked as showing an item that left the screen. */
+  private gone = false;
+  /** The page position and path of the shown item, to notice a new frame. */
+  private shownPosition = "";
+  private shownPath = "";
   private readonly bar: HTMLDivElement;
   private readonly showButton: HTMLButtonElement;
   private readonly outlineButton: HTMLButtonElement;
@@ -79,6 +84,10 @@ export class HyInspectOverlayElement extends HTMLElement {
   private outlining = false;
   private picking = false;
   private hover: Element | null = null;
+  /** The element the panel describes, outlined while the panel is open. */
+  private shown: Element | null = null;
+  /** Where focus was before the panel took it. */
+  private focusBack: HTMLElement | null = null;
   private frame = 0;
   /** Where the user moved the toolbar, or null for its corner. */
   private place: { x: number; y: number } | null = null;
@@ -105,7 +114,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     const el = itemIn(e);
     const app = el && appOf(el);
     this.pick(false);
-    if (app) this.show(app.inspect(el));
+    if (app && el) this.showFor(app, el);
   };
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
@@ -119,6 +128,8 @@ export class HyInspectOverlayElement extends HTMLElement {
     this.root = this.attachShadow({ mode: "open" });
     this.layer = document.createElement("div");
     this.layer.className = "layer";
+    this.boxes = document.createElement("div");
+    this.layer.append(this.boxes);
     // A constructed sheet, so a policy without 'unsafe-inline' styles allows it.
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLE);
@@ -254,6 +265,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     if (hidden) {
       this.pick(false);
       this.toggle(false);
+      this.closePanel(false);
     }
     this.bar.hidden = hidden;
     this.showButton.hidden = !hidden;
@@ -274,7 +286,7 @@ export class HyInspectOverlayElement extends HTMLElement {
 
   /** Draws the outline and the picked item, and follows the open modal. */
   private draw(): void {
-    const panel = this.layer.querySelector(".panel");
+    const panel = this.panel;
     const boxes: Node[] = [];
     // While a modal dialog is open, only what it holds can be used, so only that is outlined.
     const modal = [...document.querySelectorAll("dialog")].filter((d) => d.matches(":modal")).at(-1) ?? null;
@@ -306,7 +318,17 @@ export class HyInspectOverlayElement extends HTMLElement {
       picked.classList.add("picked");
       boxes.push(picked);
     }
-    this.layer.replaceChildren(...boxes, ...(panel ? [panel] : []));
+    const shownApp = panel && this.shown?.isConnected && this.shown !== this.hover ? appOf(this.shown) : null;
+    const shownBox = shownApp ? this.box(shownApp, this.shown!, this.shown!.getBoundingClientRect(), pages) : null;
+    if (shownBox) {
+      shownBox.classList.add("picked");
+      boxes.push(shownBox);
+    }
+    this.boxes.replaceChildren(...boxes);
+    if (panel && this.shown && !this.gone && this.moved(this.shown)) {
+      this.gone = true;
+      this.redrawPanel?.(true);
+    }
     // A modal dialog makes everything outside it inert and draws over it, so the toolbar moves into it.
     const home = modal ?? document.body;
     if (this.parentNode !== home) home.append(this);
@@ -322,7 +344,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     const tag = button(d.label, (e) => {
       e.preventDefault();
       e.stopPropagation();
-      this.show(app.inspect(el));
+      this.showFor(app, el);
     });
     tag.className = "tag";
     tag.title = d.label;
@@ -334,7 +356,7 @@ export class HyInspectOverlayElement extends HTMLElement {
   private describe(app: HalyardAppElement, el: Element, pages: Map<Element, Map<string, string>>): { kind: string; label: string; missing?: boolean } | null {
     if (el.matches(".hy-region-empty")) return { kind: "area", label: `region ${el.getAttribute("data-hy-region") ?? ""}  (empty)` };
     if (el.matches("[data-hy-screen]")) {
-      const page = app.inspect(el)["1 page"];
+      const page = app.inspect(el, { brief: true })["1 page"];
       if (!page) return null;
       const where = page.menu ? "menu" : page.region ? `region ${page.region}` : "screen";
       return { kind: "area", label: `${where} ${page.path}${page.lens ? `  lens ${page.lens}` : ""}${page.stale ? "  (held)" : ""}` };
@@ -347,7 +369,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     // One page lookup per view, not per element.
     let types = pages.get(view);
     if (!types) {
-      types = typesOf(app.inspect(view)["4 json"]);
+      types = typesOf(app.inspect(view, { brief: true })["4 json"]);
       pages.set(view, types);
     }
     const markIds = el.getAttribute("data-hy-mark");
@@ -358,27 +380,122 @@ export class HyInspectOverlayElement extends HTMLElement {
     return { kind, label: `${id}  ${type}${missing ? "  (not drawn)" : ""}`, missing };
   }
 
-  /** Shows an inspection in the panel, without the whole page. */
-  private show(i: Inspection): void {
-    this.layer.querySelector(".panel")?.remove();
-    const panel = document.createElement("section");
-    panel.className = "panel";
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", "Halyard inspection");
-    const head = document.createElement("header");
-    const title = document.createElement("strong");
-    title.textContent = i["0 selected"]
-      ? `${i["0 selected"].kind} ${(i["0 selected"].item as { id: string }).id}`
-      : (i["1 page"]?.title ?? "");
-    const close = button("Close", () => panel.remove());
-    head.append(title, close);
-    const pre = document.createElement("pre");
-    const { "4 json": _page, "2 outline": _outline, ...rest } = i;
-    pre.textContent = JSON.stringify(rest, null, 2);
-    panel.append(head, pre);
-    this.layer.append(panel);
-    close.focus();
+  /** Whether the shown element left the screen, or its page changed since it was shown. */
+  private moved(el: Element): boolean {
+    if (!el.isConnected) return true;
+    const app = appOf(el);
+    const now = app?.inspect(el, { brief: true })["1 page"];
+    return !now || now.position !== this.shownPosition || now.path !== this.shownPath;
   }
+
+  /** Shows what app says about el in the panel. */
+  private showFor(app: HalyardAppElement, el: Element): void {
+    this.shown = el;
+    const i = app.inspect(el);
+    this.shownPosition = i["1 page"]?.position ?? "";
+    this.shownPath = i["1 page"]?.path ?? "";
+    this.show(i, app, el);
+  }
+
+  /** Shows an inspection in the panel; a pick in it shows another item of the same view. */
+  private show(i: Inspection, app?: HalyardAppElement, el?: Element): void {
+    let panel = this.panel;
+    if (!panel) {
+      const active = document.activeElement;
+      this.focusBack = active instanceof HTMLElement && !this.contains(active) ? active : null;
+      panel = document.createElement("div");
+      panel.className = "panel-host";
+      panel.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePanel();
+      });
+      this.layer.append(panel);
+      this.panel = panel;
+    }
+    // The view is found again on each pick, since a new frame may replace its elements.
+    const key = viewKey(el);
+    const items = (): Map<string, Element> => {
+      const view = app && key ? findView(app, key) : null;
+      return view ? itemsIn(view) : new Map();
+    };
+    let known = items();
+    const draw = (gone: boolean): void => {
+      if (!gone) known = items();
+      render(
+        panelView(
+          i,
+          {
+            has: (id) => known.has(id),
+            pick: (id) => {
+              const target = items().get(id);
+              if (app && target) this.showFor(app, target);
+            },
+            close: () => this.closePanel(),
+            copy: async (text) => {
+              try {
+                await navigator.clipboard.writeText(text);
+                return true;
+              } catch {
+                return false;
+              }
+            },
+          },
+          gone,
+        ),
+        panel,
+      );
+    };
+    this.gone = false;
+    this.redrawPanel = draw;
+    draw(false);
+    this.schedule();
+    panel.querySelector<HTMLButtonElement>("button.close")?.focus();
+  }
+
+  /** Closes the panel and, when focus says so, gives focus back. */
+  private closePanel(focus = true): void {
+    if (!this.panel) return;
+    this.panel.remove();
+    this.panel = null;
+    this.redrawPanel = null;
+    this.shown = null;
+    this.schedule();
+    const back = this.focusBack;
+    this.focusBack = null;
+    if (!focus) return;
+    if (back?.isConnected) back.focus();
+    else (this.bar.hidden ? this.showButton : this.pickButton).focus();
+  }
+}
+
+/** The attribute and value that name the view of el: its screen, or the view a dialog acts for. */
+function viewKey(el: Element | undefined): [string, string] | null {
+  const view = el ? closestDeep(el, "[data-hy-screen],[data-hy-for]") : null;
+  if (!view) return null;
+  const attr = view.hasAttribute("data-hy-for") ? "data-hy-for" : "data-hy-screen";
+  return [attr, view.getAttribute(attr)!];
+}
+
+function findView(app: HalyardAppElement, [attr, value]: [string, string]): Element | null {
+  return app.querySelector(`[${attr}="${CSS.escape(value)}"]`);
+}
+
+/** The item elements of a view by id, the first of each, looking into open shadow roots. */
+function itemsIn(view: Element): Map<string, Element> {
+  const out = new Map<string, Element>();
+  const walk = (root: Element | ShadowRoot): void => {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.matches(ITEM_SELECTOR)) {
+        const id = el.getAttribute("data-hy-mark") || el.getAttribute("data-hy-id") || el.getAttribute("data-hy-input") || el.getAttribute("data-hy-form");
+        if (id && !out.has(id)) out.set(id, el);
+      }
+      if (el.shadowRoot) walk(el.shadowRoot);
+    }
+  };
+  walk(view);
+  return out;
 }
 
 function button(text: string, onClick: (e: MouseEvent) => void): HTMLButtonElement {

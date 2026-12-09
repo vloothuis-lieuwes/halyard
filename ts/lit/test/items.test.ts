@@ -294,7 +294,7 @@ describe("items a third-party lens draws", () => {
 
   it("lets the inspector find the item under an element", () => {
     const card = screen().querySelector(".x-card")!;
-    expect(app.inspect(card)["0 selected"]).toMatchObject({ kind: "block", item: { id: "c1" }, within: ["col"] });
+    expect(app.inspect(card)["0 selected"]).toMatchObject({ kind: "block", item: { id: "c1" }, tree: { parents: [{ id: "col" }] } });
     expect(app.inspect(screen().querySelectorAll(".x-row")[1]!)["0 selected"]).toMatchObject({ kind: "block", item: { id: "r2" } });
     expect(app.inspect(screen().querySelector(".x-col h3")!)["0 selected"]).toMatchObject({ kind: "markup", item: { id: "col" } });
   });

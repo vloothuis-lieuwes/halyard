@@ -1,6 +1,6 @@
 import { tree, validate, type TreeNode } from "./tree.js";
 import { baselineCatalog, type Catalog } from "./manifest.js";
-import { isTypeName } from "./typename.js";
+import { isCoreWord, isTypeName } from "./typename.js";
 import { initialValue, MAX_PATH, queryValues, submitValue, type ChangeResult, type FormValuesResult, type QueryResult } from "./query.js";
 import { decodeInputV1, type InputV1 } from "./baseline.gen.js";
 import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
@@ -116,33 +116,53 @@ export class Resolver {
    * `open` or `submit`, and a quote gesture only with `submit` (spec 6.4).
    */
   runs(a: Action): boolean {
+    return this.whyNotRun(a) === null;
+  }
+
+  /** Why the client does not run action a, as {@link Resolver.runs} decides, or null when it does. For developer tools. */
+  whyNotRun(a: Action): string | null {
     const k: unknown = a.kind;
-    if (typeof k !== "string") return false;
-    if (a.scope.level === "gesture" && k !== "open" && k !== "submit") return false;
-    if (a.scope.level === "gesture" && a.scope.gesture === "quote" && k !== "submit") return false;
-    if (k === "open") return !!a.to;
-    if (k === "submit" || k === "dismiss") return true;
-    if (!isTypeName(k)) return false;
+    if (typeof k !== "string") return "no kind";
+    if (a.scope.level === "gesture" && k !== "open" && k !== "submit") return "a gesture runs only open or submit";
+    if (a.scope.level === "gesture" && a.scope.gesture === "quote" && k !== "submit") return "a quote runs only submit";
+    if (k === "open") return a.to ? null : "open without to";
+    if (k === "submit" || k === "dismiss") return null;
+    if (!isTypeName(k)) return isCoreWord(k) ? "unknown core kind" : "kind is neither a core word nor a type name";
     const name = k;
-    if (!this.hasCap(name) || this.catalog.kind(name) !== "action") return false;
+    if (!this.hasCap(name)) return "vocabulary kind not in the caps";
+    if (this.catalog.kind(name) !== "action") return "vocabulary kind not in the catalog";
     let ok = this.decoded.get(a);
     if (ok === undefined) {
       ok = this.catalog.decode("action", name, a.props)?.ok ?? false;
       this.decoded.set(a, ok);
     }
-    return ok;
+    return ok ? null : "props do not decode";
   }
 
   private usable(a: Action, subject: string, target: string): boolean {
-    if (!this.runs(a)) return false;
-    if (a.kind === "dismiss" && a.until && this.fillUntil(a, subject, target) === null) return false;
+    return this.whyNotUsable(a, subject, target) === null;
+  }
+
+  /**
+   * Why action a cannot be used on subject, or on drop target target, or
+   * null when it can: it does not run, a placeholder has no value, or a
+   * form cannot be sent (spec 6.5, 6.5.1, 6.6). It does not check scope,
+   * target or class; the action lists do. For developer tools.
+   */
+  whyNotUsable(a: Action, subject: string, target = ""): string | null {
+    const no = this.whyNotRun(a);
+    if (no) return no;
+    if (a.kind === "dismiss" && a.until && this.fillUntil(a, subject, target) === null) return "until has a placeholder with no value";
     const form = this.isFormAction(a, subject);
-    if (form && !this.formInputs(subject)) return false;
-    if ((a.kind !== "open" && a.kind !== "dismiss") || !a.to) return true;
+    if (form && !this.formInputs(subject)) return "form cannot be sent";
+    if ((a.kind !== "open" && a.kind !== "dismiss") || !a.to) return null;
     const filled = this.fill(a, subject, target);
-    if (filled === null) return false;
+    if (filled === null) return "to has a placeholder with no value";
+    if (!form) return null;
     // A query form (spec 6.5.1): no `#` in the filled `to`, no file input.
-    return !form || (!filled.includes("#") && !this.formInputs(subject)!.some((i) => i.props.input === "file"));
+    if (filled.includes("#")) return "query form whose to has #";
+    if (this.formInputs(subject)!.some((i) => i.props.input === "file")) return "query form with a file input";
+    return null;
   }
 
   /** Reports whether id is form markup (spec 6.5). */
@@ -256,6 +276,29 @@ export class Resolver {
       }
     }
     return Object.fromEntries(out);
+  }
+
+  /**
+   * Reports whether action a is about item id by its scope alone: its level
+   * fits the item and its target matches it (spec 6.2). Kind, class and
+   * placeholders are not checked, so a may still not be offered. A block
+   * fits levels `block`, `field` and `gesture` (every drop gesture fits, as
+   * its targets decide), markup that is not layout fits `markup`, a kept
+   * mark fits `mark`, and "" fits `page`. For developer tools.
+   */
+  applies(a: Action, id: string): boolean {
+    const level = a.scope.level;
+    if (id === "") return level === "page";
+    const b = this.blocks.get(id);
+    if (b) {
+      if (level === "gesture" && a.scope.gesture === "drop") return true;
+      if (level === "block" || level === "field") return this.matchBlock(a.scope.target, b);
+      return level === "gesture" && (a.scope.gesture === "drag" || a.scope.gesture === "quote") && this.matchBlock(a.scope.target, b);
+    }
+    const m = this.markup.get(id);
+    if (m) return level === "markup" && this.matchMarkup(a.scope.target, m);
+    const found = this.marks.get(id);
+    return !!found && level === "mark" && this.matchBlock(a.scope.target, found.block);
   }
 
   /** Returns the page-level actions. */
