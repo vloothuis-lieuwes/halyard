@@ -25,9 +25,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Lit: `HalyardAppElement.inspect(el)` describes the block, markup entry or
   mark under an element and the page of its view, as a JSON copy. The
   development toolbar `@sourcehaven/halyard-lit/inspect` outlines every
-  item with its id and type and each area (screens, regions, the shell
-  navigation), and picks one to show its data. Shell navigation entries
-  carry `data-hy-nav`; `inspect` describes them as `0 nav`. `ts/devtools`
+  item with its id and type and each area (screens, regions, the menu
+  page), and picks one to show its data. On the menu page `inspect`
+  describes a menu entry as `0 entry`. `ts/devtools`
   is a browser extension that shows `inspect` for the selected element and
   toggles the overlay. Marks carry `data-hy-mark`.
 - Lit: `inspect(el)` describes the item in Halyard's terms: how the
