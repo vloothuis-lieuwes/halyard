@@ -238,6 +238,13 @@ describe("<halyard-app>", () => {
     expect(Object.values(server.submits[0]!.values as Record<string, unknown>)).not.toContain("Acceptatiecriteria:");
   });
 
+  it("passes the placeholder to the colour control", async () => {
+    app.renderers.input("spectra.color", colorInput);
+    setInputs(server.pages["/new"]!, [{ label: "Accent", props: { name: "color", input: "spectra.color", placeholder: "#rrggbb" } }]);
+    const form = await openNew(app);
+    expect(form.querySelector('hy-color input[type="text"]')?.getAttribute("placeholder")).toBe("#rrggbb");
+  });
+
   it("keeps what the user typed when a frame replaces the input block", async () => {
     const form = await openNew(app);
     const input = form.querySelector<HTMLInputElement>("input")!;
