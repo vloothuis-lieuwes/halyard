@@ -421,6 +421,33 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-toast")?.textContent).toContain("No name.");
   });
 
+  it("shows and announces the notice of a stored outcome as plain text", async () => {
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    server.answer = async () => ({ outcome: "stored", dismiss: true, notice: "Saved <b>x</b>." });
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Save").click();
+    await settle(app);
+    const toast = app.querySelector(".hy-toasts[aria-live=polite] .hy-toast");
+    expect(toast?.textContent).toContain("Saved <b>x</b>.");
+    expect(toast?.querySelector("b")).toBeNull();
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), 8000);
+  });
+
+  it("does not announce the notice of a submit from a closed page", async () => {
+    menuItem(app, app.querySelector(".hy-header")!, "Add").click();
+    await settle(app);
+    let release!: (o: Outcome) => void;
+    server.answer = () => new Promise((r) => (release = r));
+    menuItem(app, app.querySelector("dialog.hy-task")!, "Save").click();
+    await settle(app);
+    app.querySelector<HTMLButtonElement>("dialog.hy-task .hy-close")!.click();
+    await settle(app);
+    release({ outcome: "stored", notice: "Saved." });
+    await settle(app);
+    expect(app.querySelector(".hy-toasts")?.textContent).not.toContain("Saved.");
+  });
+
   it("refuses to follow a path to another origin", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     menuItem(app, app.querySelector(".hy-header")!, "Evil").click();

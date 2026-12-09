@@ -598,7 +598,8 @@ export class HalyardAppElement extends LitElement {
   }
 
   private sessionOptions(): SessionOptions {
-    return { types: this.renderers.catalog.propTypes, kinds: this.renderers.kinds };
+    // The toasts are a polite live region, so a notice shown there is also announced.
+    return { types: this.renderers.catalog.propTypes, kinds: this.renderers.kinds, onNotice: (n) => this.notice(n, []) };
   }
 
   /** Drops the unsaved-edit marks of a screen that goes away: its forms go with it. */
