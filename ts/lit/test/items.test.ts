@@ -85,6 +85,33 @@ describe("markItems", () => {
     expect(root.querySelector("p")!.getAttribute("data-hy-id")).toBe("own");
   });
 
+  it("takes no numbers that are depths, rows or single values for ids, and no copy inside another block", () => {
+    render(
+      html`<table data-depth="1"><tr data-depth="2" data-row="1"><td data-row="1">x</td></tr><tr data-depth="2" data-row="2"></tr></table>
+        <ol data-hy-block="3"><li data-step="1"></li><li data-step="2"></li></ol><p data-n="3"></p>
+        <div data-hy-block="1"></div><div data-hy-block="2"></div>`,
+      root,
+    );
+    markItems(root, page(["1", "2", "3"]));
+    expect([...root.querySelectorAll("[data-hy-id]")].map((el) => [el.tagName, el.getAttribute("data-hy-id")])).toEqual([
+      ["OL", "3"],
+      ["DIV", "1"],
+      ["DIV", "2"],
+    ]);
+  });
+
+  it("skips copies in hidden panels, and keeps the lens's element around a host.block part", () => {
+    render(
+      html`<div style="display: none"><p data-hy-block="a"></p></div>
+        <div class="row" data-row-id="b">${item("b", html`<p><button>b</button></p>`)}</div><div data-row-id="a"></div>`,
+      root,
+    );
+    markItems(root, page(["a", "b"]));
+    expect(root.querySelector("p[data-hy-block]")!.hasAttribute("data-hy-id")).toBe(false);
+    expect(root.querySelector(".row")!.getAttribute("data-hy-id")).toBe("b");
+    expect(root.querySelector(".row p")!.hasAttribute("data-hy-id")).toBe(false);
+  });
+
   it("leaves the items of another view alone", () => {
     render(html`<div data-hy-screen="t"><article data-x="a"></article></div>`, root);
     markItems(root, page(["a"]));
@@ -246,6 +273,25 @@ describe("items a third-party lens draws", () => {
     expect(order).toEqual(["c1", "r1", "r2", "r2"]);
   });
 
+  it("stops arrow keys once per item: at a found block's own focusable element, not at markup without a tab stop", async () => {
+    const p = boardPage();
+    for (const b of p.blocks) b.type = "x.card@1";
+    server.pages["/board"] = p;
+    const r = vocabulary();
+    r.lens("x.board@1", ok, (it) =>
+      html`<div class="x-wrap">${it.root.children.flatMap((n) => n.children).map((c) => html`<div class="x-wrap-row" data-row-id=${c.block!.id}>${it.host.block(c.block!)}</div>`)}</div>`,
+    );
+    app.renderers = r;
+    await settle(app);
+    const order: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      await settle(app);
+      order.push((document.activeElement as HTMLElement).closest("[data-hy-id]")?.getAttribute("data-hy-id") ?? "");
+    }
+    expect(order).toEqual(["c1", "r1", "r2"]);
+  });
+
   it("lets the inspector find the item under an element", () => {
     const card = screen().querySelector(".x-card")!;
     expect(app.inspect(card)["0 selected"]).toMatchObject({ kind: "block", item: { id: "c1" }, within: ["col"] });
@@ -267,5 +313,21 @@ describe("items a third-party lens draws", () => {
     const active = document.activeElement as HTMLElement;
     expect(active.classList.contains("x-row")).toBe(true);
     expect(active.getAttribute("data-hy-id")).toBe("r1");
+  });
+
+  it("keeps core's list stops: rows, not markup headers with actions", async () => {
+    const p = boardPage();
+    delete p.lens;
+    p.actions = [...(p.actions ?? []), { id: "rename", kind: "open", label: "Rename", scope: { level: "markup", target: "col" }, to: "/board" }];
+    server.pages["/board"] = p;
+    app.renderers = new Renderers();
+    await settle(app);
+    const order: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      await settle(app);
+      order.push((document.activeElement as HTMLElement).getAttribute("data-hy-id") ?? "");
+    }
+    expect(order).toEqual(["c1", "r1", "r2", "r2"]);
   });
 });

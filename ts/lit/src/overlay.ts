@@ -82,7 +82,9 @@ export class HyInspectOverlayElement extends HTMLElement {
   private frame = 0;
   /** Where the user moved the toolbar, or null for its corner. */
   private place: { x: number; y: number } | null = null;
-  private readonly observer = new MutationObserver(() => this.schedule());
+  private readonly observer = new MutationObserver(() => ((this.changed = true), this.schedule()));
+  /** Whether the document changed since items were last marked. */
+  private changed = true;
   private readonly onMove = (): void => {
     if (this.place && !this.bar.hidden) this.moveTo(this.place.x, this.place.y);
     this.schedule();
@@ -278,7 +280,10 @@ export class HyInspectOverlayElement extends HTMLElement {
     const modal = [...document.querySelectorAll("dialog")].filter((d) => d.matches(":modal")).at(-1) ?? null;
     const pages = new Map<Element, Map<string, string>>();
     // Items a vocabulary renderer drew get their data-hy-id here; picking reads it too.
-    if (this.outlining || this.picking) for (const app of document.querySelectorAll<HalyardAppElement>("halyard-app")) app.markItems?.();
+    if ((this.outlining || this.picking) && this.changed) {
+      this.changed = false;
+      for (const app of document.querySelectorAll<HalyardAppElement>("halyard-app")) app.markItems?.();
+    }
     if (this.outlining) {
       for (const app of document.querySelectorAll<HalyardAppElement>("halyard-app")) {
         if (typeof app.inspect !== "function") continue;

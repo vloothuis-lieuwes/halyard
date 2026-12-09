@@ -48,6 +48,9 @@ const VIEW_SELECTOR = "[data-hy-screen],[data-hy-for]";
 /** Elements whose content is not shown to the user: copies there stand for nothing. */
 const HIDDEN_SELECTOR = "[aria-hidden=true],[hidden],[inert]";
 
+/** A value that is a whole number. */
+const NUMERIC = /^\d+$/;
+
 /** What a user can focus. */
 export const FOCUSABLE = "button,a[href],input,select,textarea,summary,[tabindex]";
 
@@ -100,33 +103,47 @@ export const item = directive(ItemDirective);
  */
 export function markItems(root: Element, page: Page | null | undefined): void {
   const ids = new Set<string>();
-  for (const b of page?.blocks ?? []) ids.add(b.id);
+  const blocks = new Set<string>();
+  for (const b of page?.blocks ?? []) ids.add(b.id), blocks.add(b.id);
   for (const m of page?.markup ?? []) ids.add(m.id);
   const inView = (n: Node): boolean => {
     const v = (n instanceof Element ? n : n.parentElement)?.closest(VIEW_SELECTOR);
     return !v || v === root;
   };
   const shown = (el: Element): boolean => {
-    const h = el.closest(HIDDEN_SELECTOR);
-    return !h || !root.contains(h) || h === root;
+    for (let n: Element | null = el; n && n !== root; n = n.parentElement) {
+      if (n.matches(HIDDEN_SELECTOR) || (n as HTMLElement).style?.display === "none") return false;
+    }
+    return true;
   };
   const all = [...root.querySelectorAll("*")].filter(inView);
   const want = new Map<Element, string>();
   // 1. Inference. An attribute name counts only when every value it has in the view is an item id.
-  const names = new Map<string, boolean>();
+  const seen = new Map<string, { ok: boolean; n: number; values: Set<string> }>();
   for (const el of all) {
     for (const a of el.attributes) {
       if (!a.name.startsWith("data-") || CORE_ATTRS.has(a.name)) continue;
-      names.set(a.name, (names.get(a.name) ?? true) && ids.has(a.value));
+      const v = seen.get(a.name) ?? { ok: true, n: 0, values: new Set<string>() };
+      v.ok &&= ids.has(a.value);
+      v.n++;
+      v.values.add(a.value);
+      seen.set(a.name, v);
     }
+  }
+  const names = new Set<string>();
+  for (const [name, v] of seen) {
+    if (!v.ok) continue;
+    // Numbers are also depths, rows, columns and steps: numeric values count only when each names one element, and there are two or more.
+    if ([...v.values].every((x) => NUMERIC.test(x)) && (v.values.size < 2 || v.values.size < v.n)) continue;
+    names.add(name);
   }
   // In document order, so an ancestor is seen before its descendants.
   for (const el of all) {
     if ((el.hasAttribute("data-hy-id") && !el.hasAttribute(FOUND)) || !shown(el)) continue;
     let id: string | null = null;
-    for (const a of el.attributes) if (names.get(a.name)) id ??= a.value;
-    // The outermost element of an item stands for it; one inside it is a part.
-    if (id !== null && !stands(el.parentElement, root, id, want)) want.set(el, id);
+    for (const a of el.attributes) if (names.has(a.name)) id ??= a.value;
+    // The outermost element of an item stands for it; one inside it is a part. Nothing stands for an item inside another block.
+    if (id !== null && !within(el.parentElement, root, id, blocks, want)) want.set(el, id);
   }
   // 2. Parts of host.block. Core drew the block there, so they override inference.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
@@ -140,7 +157,11 @@ export function markItems(root: Element, page: Page | null | undefined): void {
       // A view with no element of its own: its parent stands for the block when it holds nothing else.
       els.push(parent);
     }
-    for (const el of els) if ((!el.hasAttribute("data-hy-id") || el.hasAttribute(FOUND)) && shown(el)) want.set(el, p.id);
+    for (const el of els) {
+      // An element a lens drew around the part already stands for the block.
+      if (standsFor(el.parentElement, root, p.id, want)) continue;
+      if ((!el.hasAttribute("data-hy-id") || el.hasAttribute(FOUND)) && shown(el)) want.set(el, p.id);
+    }
   }
   for (const [el, id] of want) {
     if (el.getAttribute("data-hy-id") !== id) el.setAttribute("data-hy-id", id);
@@ -164,31 +185,26 @@ function soleContent(parent: Element, start: Node, end: Node | null): boolean {
   return true;
 }
 
-/** Whether el or an ancestor below root already stands for id, as drawn or as found in this pass. */
-function stands(el: Element | null, root: Element, id: string, want: ReadonlyMap<Element, string>): boolean {
-  for (let n = el; n && n !== root; n = n.parentElement) {
-    const w = want.get(n);
-    if (w !== undefined ? w === id : n.getAttribute("data-hy-id") === id && !n.hasAttribute(FOUND)) return true;
-  }
+/** The id el stands for: found in this pass, or drawn; undefined for none. */
+function idOf(el: Element, want: ReadonlyMap<Element, string>): string | undefined {
+  const w = want.get(el);
+  if (w !== undefined) return w;
+  return el.hasAttribute(FOUND) ? undefined : (el.getAttribute("data-hy-id") ?? undefined);
+}
+
+/** Whether el or an ancestor below root stands for id. */
+function standsFor(el: Element | null, root: Element, id: string, want: ReadonlyMap<Element, string>): boolean {
+  for (let n = el; n && n !== root; n = n.parentElement) if (idOf(n, want) === id) return true;
   return false;
 }
 
-/**
- * The elements that stand for items under root, after marking it: the
- * outermost element of each item, in document order, one per id.
- */
-export function itemElements(root: Element, page: Page | null | undefined): HTMLElement[] {
-  markItems(root, page);
-  const seen = new Set<string>();
-  const out: HTMLElement[] = [];
-  for (const el of root.querySelectorAll<HTMLElement>("[data-hy-id]")) {
-    const id = el.getAttribute("data-hy-id")!;
-    const v = el.closest(VIEW_SELECTOR);
-    if (seen.has(id) || (v && v !== root)) continue;
-    seen.add(id);
-    out.push(el);
+/** Whether el or an ancestor below root stands for id, or for a block other than id. */
+function within(el: Element | null, root: Element, id: string, blocks: ReadonlySet<string>, want: ReadonlyMap<Element, string>): boolean {
+  for (let n = el; n && n !== root; n = n.parentElement) {
+    const at = idOf(n, want);
+    if (at !== undefined && (at === id || blocks.has(at))) return true;
   }
-  return out;
+  return false;
 }
 
 /** The element that stands for item id under root, after marking root, or null. */
@@ -204,6 +220,33 @@ export function itemElement(root: Element, page: Page | null | undefined, id: st
 /** What takes the keyboard focus for an item element: itself, else its first focusable descendant; null when it has none. */
 export function focusTarget(el: HTMLElement): HTMLElement | null {
   return el.matches(FOCUSABLE) ? el : el.querySelector<HTMLElement>(FOCUSABLE);
+}
+
+/**
+ * The arrow-key stops of the items under root, after marking it, one per
+ * item in document order. An element with `data-hy-id` and a `tabindex`
+ * stops, as core's rows do. An element core found for a block stops at its
+ * first focusable element that belongs to no other item.
+ */
+export function keyStops(root: Element, page: Page | null | undefined): { id: string; to: HTMLElement }[] {
+  markItems(root, page);
+  const blocks = new Set((page?.blocks ?? []).map((b) => b.id));
+  const seen = new Set<string>();
+  const out: { id: string; to: HTMLElement }[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>("[data-hy-id]")) {
+    const id = el.getAttribute("data-hy-id")!;
+    const v = el.closest(VIEW_SELECTOR);
+    if (seen.has(id) || (v && v !== root)) continue;
+    let to: HTMLElement | null = el.hasAttribute("tabindex") ? el : null;
+    if (!to && el.hasAttribute(FOUND) && blocks.has(id)) {
+      const f = focusTarget(el);
+      if (f && f.closest("[data-hy-id]")?.getAttribute("data-hy-id") === id) to = f;
+    }
+    if (!to) continue;
+    seen.add(id);
+    out.push({ id, to });
+  }
+  return out;
 }
 
 /**

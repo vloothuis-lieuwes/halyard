@@ -1,6 +1,6 @@
 import type { Action, Performance } from "@sourcehaven/halyard";
 import type { PageContext } from "./context.js";
-import { focusTarget, itemElements } from "./items.js";
+import { keyStops } from "./items.js";
 
 /**
  * The actions an action `key` may run, nearest scope first: the selected
@@ -68,11 +68,8 @@ export function ancestors(markup: readonly { id: string; parent?: string }[], fi
 
 /** Moves the keyboard focus to the next or previous item of the screen root, and selects it. */
 export function moveFocus(root: HTMLElement, ctx: PageContext, step: 1 | -1): void {
-  // One stop per item, at its first element that can take the focus and is not part of another item.
-  const items = itemElements(root, ctx.session.page).flatMap((el) => {
-    const to = focusTarget(el);
-    return to && to.closest("[data-hy-id]") === el ? [{ id: el.getAttribute("data-hy-id")!, to }] : [];
-  });
+  // One stop per item, whatever drew it (design item-elements).
+  const items = keyStops(root, ctx.session.page);
   if (!items.length) return;
   const at = items.findIndex((x) => x.id === ctx.selection);
   const next = items[at < 0 ? 0 : Math.max(0, Math.min(items.length - 1, at + step))]!;
