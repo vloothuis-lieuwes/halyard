@@ -152,6 +152,9 @@ type form struct {
 	// is the id of its form markup.
 	page *pageView
 	fid  string
+	// region is the id of the region the form was opened from, for a form
+	// that is not a page form; "" for the main column.
+	region string
 	// The full-screen editor (editor.go): saving while its save waits for
 	// the outcome, problem the last refusal, auto when it opened by itself
 	// on a page that asked for input, direct while the user's own editor
@@ -160,6 +163,15 @@ type form struct {
 	problem string
 	auto    bool
 	direct  bool
+}
+
+// owner is the id of the region the form belongs to, or "" for the main
+// column. The form takes keys only while its owner has the focus.
+func (f *form) owner() string {
+	if f.page != nil {
+		return f.page.region
+	}
+	return f.region
 }
 
 // autosave reports whether the form is a page form with an autosave
