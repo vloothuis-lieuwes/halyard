@@ -1,0 +1,18 @@
+      T\u{001B}[31m
+        path      /p
+        position  1
+      ~ (row halyard.row@1)
+        # S  (s halyard.section@1)
+0 ┌─      - A  (a halyard.entry@1 class=c decor=card)
+  │         > hello world
+  │         props {"text":"hello world"}
+  │         ' m1 "hi" [0,5) class=mc
+  │           ! q "Quote" submit
+  │         ! x "X" submit
+1 └     - B\u{202E}  (b x.thing@1 match=7)
+2     - (c halyard.entry@1)
+  ◆   # Empty  (e halyard.section@1 empty)
+      unused actions
+        ! l "L" submit  on markup row: targets layout markup
+        ! v "V" acme.do@1  on any page: vocabulary kind, not resolved without its manifest
+      link related: a -> b  (k halyard.related@1)

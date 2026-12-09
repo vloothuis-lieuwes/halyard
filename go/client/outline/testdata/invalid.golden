@@ -1,0 +1,9 @@
+     Bad
+       path      /p
+       position  1
+     invalid page: reversed_range (m)
+0 ┌  - (a t@1)
+1 └  - (b t@1)
+     # M  (m k@1 range=b..a)
+     # N  (n k@1 range=a..b)
+unplaced range m: b..a

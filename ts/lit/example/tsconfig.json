@@ -8,7 +8,8 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@sourcehaven/halyard-lit": ["../src/index.ts"],
-      "@sourcehaven/halyard-lit/app": ["../src/app.ts"]
+      "@sourcehaven/halyard-lit/app": ["../src/app.ts"],
+      "@sourcehaven/halyard-lit/inspect": ["../src/overlay.ts"]
     }
   },
   "include": ["."]

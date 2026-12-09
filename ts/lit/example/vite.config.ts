@@ -35,6 +35,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@sourcehaven\/halyard-lit\/app$/, replacement: src("app.ts") },
+      { find: /^@sourcehaven\/halyard-lit\/inspect$/, replacement: src("overlay.ts") },
       { find: /^@sourcehaven\/halyard-lit\/style\.css$/, replacement: fileURLToPath(new URL("../style.css", import.meta.url)) },
       { find: /^@sourcehaven\/halyard-lit$/, replacement: src("index.ts") },
     ],

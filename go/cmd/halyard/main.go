@@ -22,7 +22,9 @@ func main() {
 
 const usage = `usage:
   halyard gen [-go FILE -package NAME] [-ts FILE -ts-import PATH] [-swift FILE -swift-name NAME] [-tui FILE -tui-types PATH [-tui-package NAME]] [-lit FILE -lit-types PATH] [-check] MANIFEST
+  halyard bundle [-check] DIR OUT
   halyard diff RELEASED CURRENT
+  halyard show [-ranges] [-props] [FILE]
   halyard conform [-path PATH] [-fixture] [-token TOKEN] [-timeout D] [-budget D] [-load N] [-strict] BASE-URL
   halyard scenarios [-addr ADDR] [-dir DIR] [-quiet D] [-step-timeout D]
 `
@@ -43,6 +45,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runConform(args[1:], stdout, stderr)
 	case "scenarios":
 		return runScenarios(args[1:], stdout, stderr)
+	case "show":
+		return runShow(args[1:], os.Stdin, stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2

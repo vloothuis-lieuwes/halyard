@@ -4,3 +4,6 @@ import "./example.css";
 import { tasks } from "./renderers.js";
 
 document.querySelector("#app")!.append(createApp({ vocabularies: [tasks], server: "/halyard" }));
+
+// The inspection toolbar, in development only.
+if (import.meta.env.DEV) void import("@sourcehaven/halyard-lit/inspect");

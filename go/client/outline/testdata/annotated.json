@@ -1,0 +1,19 @@
+{"halyard":"2.1","path":"/p","title":"T\u001b[31m","position":"1",
+ "blocks":[
+  {"id":"a","type":"halyard.entry@1","label":"A","class":"c","props":{"text":"hello world"},"marks":[{"id":"m1","start":0,"end":5,"label":"hi","class":"mc"}],"decor":[{"name":"card"}]},
+  {"id":"b","type":"x.thing@1","label":"B‮","match":7},
+  {"id":"c","type":"halyard.entry@1"}
+ ],
+ "markup":[
+  {"id":"row","kind":"halyard.row@1","start":"a","end":"b"},
+  {"id":"s","kind":"halyard.section@1","label":"S","parent":"row","start":"a","end":"a"},
+  {"id":"e","kind":"halyard.section@1","label":"Empty"}
+ ],
+ "actions":[
+  {"id":"x","label":"X","kind":"submit","scope":{"level":"block","target":{"type":"halyard.entry@1"}}},
+  {"id":"q","label":"Quote","kind":"submit","scope":{"level":"mark"}},
+  {"id":"l","label":"L","kind":"submit","scope":{"level":"markup","target":"row"}},
+  {"id":"v","label":"V","kind":"acme.do@1","scope":{"level":"page"}}
+ ],
+ "classes":{"c":{"actions":["x"]},"mc":{"actions":["q"]}},
+ "links":[{"id":"k","kind":"halyard.related@1","from":"a","to":"b"}]}
