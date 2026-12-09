@@ -54,27 +54,3 @@ func RegionProblems(rs []Region) []string {
 	}
 	return out
 }
-
-// NavRegionProblems lists the nav entries of s whose region breaks the id
-// grammar or names no region of the shell, for a library's strict check
-// (spec 10.2.3). It holds no values.
-func NavRegionProblems(s *Shell) []string {
-	if s == nil {
-		return nil
-	}
-	ids := map[string]bool{}
-	for _, r := range s.Regions {
-		ids[r.ID] = true
-	}
-	var out []string
-	for _, n := range s.Nav {
-		switch {
-		case n.Region == "":
-		case !ValidRegionID(n.Region):
-			out = append(out, "nav: a region id breaks the grammar")
-		case !ids[n.Region]:
-			out = append(out, "nav: a region names no region of the shell")
-		}
-	}
-	return out
-}

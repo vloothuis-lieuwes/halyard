@@ -143,18 +143,6 @@ func RegionInPlace(regions []halyard.Region, stacks RegionStacks, from string, d
 	return nil, false
 }
 
-// NavOpen applies the user's activation of shell nav entry e (spec 10.2.3,
-// nav entries). regions are the current screen's entries; task is true when
-// the current entry of the screen stack is a task. It returns the new
-// stacks of every region in regions and true; or nil and false when the
-// client resets the screen stack to e.Path instead. stacks is not changed.
-func NavOpen(regions []halyard.Region, stacks RegionStacks, e halyard.NavItem, task bool) (RegionStacks, bool) {
-	if task || e.Region == "" {
-		return nil, false
-	}
-	return RegionOpen(regions, stacks, "", &halyard.Action{Kind: halyard.KindOpen, Label: e.Label, To: e.Path, Region: e.Region})
-}
-
 // RegionNavigate applies navigation n from a page in a region whose type
 // has navigation rule rule (spec 10.2.5). It returns the new screen stack
 // and whether the region's top page closes. A dismiss closes it; until has

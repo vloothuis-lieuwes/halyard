@@ -147,7 +147,7 @@ defmodule Halyard.PlugTest do
   end
 
   test "shell, catalog and manifests" do
-    assert get("/shell") |> assert_json(200) == ~s({"halyard":"2.0","title":"T","nav":[]}\n)
+    assert get("/shell") |> assert_json(200) == ~s({"halyard":"2.0","title":"T"}\n)
     assert get("/catalog") |> assert_json(200) == Catalog.catalog_json(Catalog.baseline())
     assert get("/manifests") |> assert_json(200) == Catalog.manifests_json(Catalog.baseline())
   end

@@ -62,7 +62,7 @@ const unknownAction = "halyard-conform-no-such-action"
 func runConform(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("conform", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	path := fs.String("path", "", "a page to test; default: the shell's home, else its first nav entry")
+	path := fs.String("path", "", "a page to test; default: the shell's home, else its first menu entry")
 	fixture := fs.Bool("fixture", false, "the server serves the conformance fixture under /conform/")
 	token := fs.String("token", "", "bearer token sent in Authorization")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long to wait for each answer and frame")
@@ -201,7 +201,7 @@ func (r *conformer) run() {
 	r.check("shell", r.checkShell)
 	r.check("catalog and manifests", r.checkCatalog)
 	r.check("page", r.checkPage)
-	r.check("page: other nav entries", r.checkNav)
+	r.check("page: menu and its entries", r.checkMenu)
 	r.check("page: shell search", r.checkSearch)
 	r.check("page: 404 with not_found", r.checkMissing)
 	for _, c := range badCaps() {
@@ -408,10 +408,34 @@ func (r *conformer) livePath() (string, error) {
 		return "", skip("no shell")
 	case r.shell.Home != "":
 		return r.shell.Home, nil
-	case len(r.shell.Nav) > 0:
-		return r.shell.Nav[0].Path, nil
 	}
-	return "", skip("the shell has no home and no nav; pass -path")
+	if es, err := r.menuEntries(); err == nil && len(es) > 0 {
+		return es[0].Path, nil
+	}
+	return "", skip("the shell has no home and no menu entries; pass -path")
+}
+
+// menuEntries fetches the shell's menu page and returns its entries (spec
+// 10.6). A shell without a menu gives none.
+func (r *conformer) menuEntries() ([]action.MenuEntry, error) {
+	if r.shell == nil || r.shell.Menu == "" {
+		return nil, nil
+	}
+	if !halyard.ValidPath(r.shell.Menu) {
+		return nil, fmt.Errorf("menu %q breaks the path rules of 10.1", r.shell.Menu)
+	}
+	p, err := r.getPage(r.shell.Menu, "")
+	if err != nil {
+		return nil, fmt.Errorf("%s: %v", r.shell.Menu, err)
+	}
+	if probs := server.CheckMenu(p); len(probs) > 0 {
+		return nil, fmt.Errorf("%s: %s", r.shell.Menu, strings.Join(probs, "; "))
+	}
+	res, err := action.NewResolver(p)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %v", r.shell.Menu, err)
+	}
+	return res.MenuEntries(), nil
 }
 
 // getPage fetches a page and checks it against the schema and, with the
@@ -475,15 +499,21 @@ func (r *conformer) checkPage() error {
 	return err
 }
 
-func (r *conformer) checkNav() error {
-	if r.shell == nil || len(r.shell.Nav) == 0 {
-		return skip("no nav entries")
+// checkMenu fetches the shell's menu page and the pages of its entries
+// (spec 10.6).
+func (r *conformer) checkMenu() error {
+	if r.shell == nil || r.shell.Menu == "" {
+		return skip("no menu")
+	}
+	es, err := r.menuEntries()
+	if err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	if r.page != nil {
 		seen[r.page.Path] = true
 	}
-	for _, n := range r.shell.Nav {
+	for _, n := range es {
 		if seen[n.Path] || len(seen) > 20 {
 			continue
 		}

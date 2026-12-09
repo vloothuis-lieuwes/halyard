@@ -104,18 +104,41 @@ type provider struct {
 }
 
 func (p provider) Shell(context.Context) (*halyard.Shell, error) {
-	return &halyard.Shell{Halyard: halyard.Version, Title: "Tasks", Home: "/board", Nav: []halyard.NavItem{
-		{Label: "Board", Path: "/board", Group: "Work"},
-		{Label: "Gallery", Path: "/gallery", Group: "Showcase"},
-		{Label: "Stories", Path: "/stories", Group: "Showcase"},
-		{Label: "Deck", Path: "/deck", Group: "Showcase"},
-		{Label: "About", Path: "/about", Group: "Help"},
-	}, Lang: os.Getenv("HALYARD_DEMO_LANG"), TimeZone: os.Getenv("HALYARD_DEMO_TZ")}, nil
+	return &halyard.Shell{Halyard: halyard.Version, Title: "Tasks", Home: "/board", Menu: "/_menu",
+		Lang: os.Getenv("HALYARD_DEMO_LANG"), TimeZone: os.Getenv("HALYARD_DEMO_TZ")}, nil
 }
 
-// Topics makes /about and the showcase pages static: they never change.
+// menu is the menu page (spec 10.6): one entry per place, grouped in
+// sections. Each entry opens its path with a key; the board is a main
+// entry.
+func menu() *halyard.Page {
+	p := &halyard.Page{Halyard: halyard.Version, Path: "/_menu", Title: "Tasks", Position: "1"}
+	for _, g := range []struct {
+		id, label string
+		entries   []struct{ id, label, key string }
+	}{
+		{"work", "Work", []struct{ id, label, key string }{{"board", "Board", "b"}}},
+		{"showcase", "Showcase", []struct{ id, label, key string }{{"gallery", "Gallery", "g"}, {"stories", "Stories", "s"}, {"deck", "Deck", "d"}}},
+		{"help", "Help", []struct{ id, label, key string }{{"about", "About", "a"}}},
+	} {
+		for _, e := range g.entries {
+			p.Blocks = append(p.Blocks, halyard.Block{ID: e.id, Type: "halyard.entry@1", Label: e.label})
+			a := halyard.Action{ID: "go-" + e.id, Kind: halyard.KindOpen, Label: "Open", To: "/" + e.id, Key: e.key,
+				Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: e.id}}}
+			if e.id == "board" {
+				a.Weight = "main"
+			}
+			p.Actions = append(p.Actions, a)
+		}
+		p.Markup = append(p.Markup, halyard.Markup{ID: g.id, Kind: "halyard.section@1", Label: g.label,
+			Start: g.entries[0].id, End: g.entries[len(g.entries)-1].id})
+	}
+	return p
+}
+
+// Topics makes the menu, /about and the showcase pages static: they never change.
 func (p provider) Topics(_ context.Context, path string) ([]string, error) {
-	if path == "/about" || isShowcase(path) && !(p.vanish != nil && strings.HasPrefix(path, "/poster/")) {
+	if path == "/_menu" || path == "/about" || isShowcase(path) && !(p.vanish != nil && strings.HasPrefix(path, "/poster/")) {
 		return nil, server.ErrStatic
 	}
 	return nil, nil
@@ -125,6 +148,8 @@ func (p provider) Page(_ context.Context, path string, caps manifest.Caps) (*hal
 	p.s.mu.Lock()
 	defer p.s.mu.Unlock()
 	switch {
+	case path == "/_menu":
+		return menu(), nil
 	case path == "/board":
 		return p.s.board(caps), nil
 	case path == "/about":

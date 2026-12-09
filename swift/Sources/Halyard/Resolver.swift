@@ -191,10 +191,10 @@ public struct Resolver: Sendable {
     }
 
     /// The paths a client may fetch early (spec 10.3), from the offered
-    /// actions of the page and the shell's nav entries, each with its highest
-    /// level. Only the first 16 actions that can count are read, which bounds
+    /// actions of the page, each with its highest level. Each page a client
+    /// shows, the menu page and region pages included, gives its own. Only the first 16 actions that can count are read, which bounds
     /// the result by the page size.
-    public func prefetchPaths(_ shell: Shell? = nil) -> [String: PrefetchLevel] {
+    public func prefetchPaths() -> [String: PrefetchLevel] {
         var out: [String: PrefetchLevel] = [:]
         func add(_ path: String, _ level: PrefetchLevel?) {
             guard let level, level.rank > (out[path]?.rank ?? 0), path.utf8.count <= maxPath, validPath(path) else { return }
@@ -220,7 +220,6 @@ public struct Resolver: Sendable {
                 if let path = fillPath(a.to ?? "", s, "", max: maxPath) { add(path, a.prefetch) }
             }
         }
-        for item in shell?.nav ?? [] { add(item.path, item.prefetch) }
         return out
     }
 

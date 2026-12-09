@@ -1,8 +1,8 @@
 import Halyard
 import SwiftUI
 
-/// A main destination of a phone's tab bar (spec 10): a menu entry or a
-/// shell `nav` entry with weight `main`. Its tab starts a stack at its path.
+/// A main entry in a phone's tab bar (spec 10, 10.6). Its tab starts a
+/// stack at its path.
 public struct PhoneTab: Identifiable, Hashable, Sendable {
     public var id: String
     public var label: String
@@ -65,7 +65,12 @@ public struct PhoneSwitcher: Hashable, Sendable {
     }
 }
 
-/// What a menu page gives a phone's tab bar (spec 10, vocabulary 17.1).
+/// What a phone's tab bar shows beside Home, Menu and Search (spec 10). The
+/// main tabs are the main entries of the menu page (spec 10.6). The lens of
+/// the menu page may report a `PhoneTabs` with `phoneTabs(_:)`: its
+/// switcher and quick actions show, and the symbol and badge of each of its
+/// `main` tabs apply to the main entry with the same path. Its `main` tabs
+/// add no tab.
 public struct PhoneTabs: Hashable, Sendable {
     /// The most main destinations a client honours.
     public static let maxMain = 3
@@ -95,18 +100,9 @@ public struct PhoneTabs: Hashable, Sendable {
     }
 }
 
-/// The shell `nav` entries with weight `main` as main destinations (spec 10).
-/// An entry that opens in a region is no destination of its own.
-func shellMains(_ shell: Shell?) -> [PhoneTab] {
-    let items = (shell?.nav ?? []).filter { $0.weight == "main" && $0.region == nil && validPath($0.path) }
-    return items.prefix(PhoneTabs.maxMain).enumerated().map { i, item in
-        PhoneTab(id: item.path, label: item.label, symbol: "\(i + 1).circle", path: item.path)
-    }
-}
-
 extension View {
-    /// Gives a phone's tab bar from a leading region's page: a lens of a
-    /// region type registered with `tabs` calls it with what its page offers.
+    /// Adds to a phone's tab bar from the menu page (spec 10): the lens of
+    /// the menu page calls it with what its page offers. See `PhoneTabs`.
     public func phoneTabs(_ tabs: PhoneTabs?) -> some View {
         modifier(PhoneTabsReport(tabs: tabs))
     }
@@ -121,7 +117,7 @@ private struct PhoneTabsReport: ViewModifier {
     }
 }
 
-/// Takes the tabs a region's page gives.
+/// Takes the tabs the menu page's lens gives.
 struct PhoneTabsSink {
     let take: (PhoneTabs?) -> Void
 }
@@ -140,7 +136,7 @@ extension EnvironmentValues {
     /// True on the menu page a phone's Menu tab shows: it leaves out the
     /// switcher, which the title menu holds, and folds headed sections.
     @Entry public var halyardTabbed: Bool = false
-    /// Takes the tabs a region's page gives.
+    /// Takes the tabs the menu page's lens gives.
     @Entry var halyardPhoneTabs: PhoneTabsSink? = nil
     /// The chrome the root screen of a phone's tab adds.
     @Entry var halyardPhoneRoot: PhoneRoot? = nil
@@ -220,6 +216,13 @@ final class PhoneStacks {
     var selected = PhoneStacks.home
     /// Counts the space switches, so a tab's views start afresh after one.
     private(set) var generation = 0
+    /// The menu the Menu and main tabs follow: that of the Home tab's
+    /// screen, once no unsaved edits keep the old one (spec 10).
+    private(set) var menu: String?
+    /// The last page of `menu`, for the main entries and keys.
+    private(set) var menuPage: Page?
+    /// What the lens of `menu` adds to the tabs.
+    private(set) var provided: PhoneTabs?
     @ObservationIgnored private var navigators: [String: Navigator] = [:]
     @ObservationIgnored private let make: (Bool) -> Navigator
 
@@ -252,6 +255,29 @@ final class PhoneStacks {
         navigators = [:]
         selected = Self.home
         generation += 1
+    }
+
+    /// The Menu and main tabs follow menu: their stacks start afresh.
+    func follow(_ menu: String?) {
+        navigators = navigators.filter { !Self.isMenuTab($0.key) }
+        self.menu = menu
+        menuPage = nil
+        provided = nil
+    }
+
+    /// Whether the Menu tab or a main tab holds unsaved edits.
+    var menuTabsHoldEdits: Bool { navigators.contains { Self.isMenuTab($0.key) && $0.value.hasEdits } }
+
+    private static func isMenuTab(_ key: String) -> Bool { key.hasPrefix(Self.menu) || key.hasPrefix("main:") }
+
+    /// Records the page of the menu at path.
+    func menuShown(_ page: Page, path: String) {
+        if path == menu { menuPage = page }
+    }
+
+    /// Records what the lens of the menu at path adds to the tabs.
+    func lensTabs(_ tabs: PhoneTabs?, path: String) {
+        if path == menu, let tabs { provided = tabs }
     }
 
     /// Forgets the stacks of tabs that went away. A stack with unsaved
@@ -334,11 +360,7 @@ struct PhoneShell: View {
     let shell: Shell?
     let tabs: PhoneTabs
     let stacks: PhoneStacks
-    /// The menu page's path, or nil: the Menu tab then lists the shell `nav`.
-    let menuPath: String?
     let settings: (() -> Void)?
-    /// Called after a space switch reset the stacks.
-    var switched: () -> Void = {}
     /// A host for another navigator.
     let host: (Navigator) -> Host
     let decorate: (Host, AnyView) -> AnyView
@@ -397,28 +419,21 @@ struct PhoneShell: View {
         return keys
     }
 
-    private var menuKey: String { menuPath.map { PhoneStacks.menu + ":" + $0 } ?? PhoneStacks.menu }
+    private var menuKey: String { stacks.menu.map { PhoneStacks.menu + ":" + $0 } ?? PhoneStacks.menu }
 
-    private var hasMenu: Bool { menuPath != nil || !(shell?.nav ?? []).isEmpty }
+    private var hasMenu: Bool { stacks.menu != nil }
     private var hasSearch: Bool { searchPath(shell, query: "x") != nil }
 
     @ViewBuilder
     private var menuTab: some View {
         let root = PhoneRoot(switcher: tabs.switcher, switchTo: switchSpace, settings: settings)
         let nav = navigator(of: PhoneStacks.menu)
-        if menuPath != nil {
-            // The menu page is the stack's bottom screen; an entry opens over it.
-            TabStack(host: host(nav), decorate: decorate)
-                .environment(\.halyardTabbed, true)
-                .environment(\.halyardPhoneRoot, root)
-                // The menu marks the entry whose page shows above it.
-                .environment(\.halyardCurrentPath, nav.stack.count > 1 ? base(nav.stack[1].path) : "")
-        } else {
-            TabStack(host: host(nav), root: AnyView(
-                ShellNav(shell: shell, navigator: nav, prefetcher: home.prefetcher, open: { nav.open($0) })
-                    .modifier(PhoneRootChrome())
-                    .environment(\.halyardPhoneRoot, root)), decorate: decorate)
-        }
+        // The menu page is the stack's bottom screen; an entry opens over it (spec 10.6).
+        TabStack(host: host(nav), decorate: decorate)
+            .environment(\.halyardTabbed, true)
+            .environment(\.halyardPhoneRoot, root)
+            // The menu marks the entry whose page shows above it.
+            .environment(\.halyardCurrentPath, nav.stack.count > 1 ? base(nav.stack[1].path) : "")
     }
 
     private var searchTab: some View {
@@ -444,8 +459,7 @@ struct PhoneShell: View {
         case PhoneStacks.home:
             return home.navigator
         case PhoneStacks.menu:
-            if let menuPath { return stacks.navigator(menuKey, shell: shell, home: menuPath) }
-            return stacks.navigator(PhoneStacks.menu, shell: shell, home: nil, rooted: true)
+            return stacks.navigator(menuKey, shell: shell, home: stacks.menu)
         case PhoneStacks.search:
             return stacks.navigator(PhoneStacks.search, shell: shell, home: nil, rooted: true)
         default:
@@ -479,7 +493,6 @@ struct PhoneShell: View {
         // Home's root is the new place too, so a dismiss of its bottom
         // screen stays there.
         if let shell { home.navigator.start(shell, home: path) }
-        switched()
     }
 }
 #endif

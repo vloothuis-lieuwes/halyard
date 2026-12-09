@@ -4,7 +4,7 @@ import { isTypeName } from "./typename.js";
 import { initialValue, MAX_PATH, queryValues, submitValue, type ChangeResult, type FormValuesResult, type QueryResult } from "./query.js";
 import { decodeInputV1, type InputV1 } from "./baseline.gen.js";
 import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
-import type { Action, Block, Class, Markup, Page, PrefetchLevel, Shell, Target } from "./types.js";
+import type { Action, Block, Class, Markup, Page, PrefetchLevel, Target } from "./types.js";
 import { validPath } from "./nav.js";
 import { isLayout } from "./types.js";
 import { marks, type Mark } from "./marks.js";
@@ -210,10 +210,10 @@ export class Resolver {
 
   /**
    * The paths a client may fetch early (spec 10.3), from the offered actions
-   * of the page and the shell's nav entries, each with its highest level. Only the first 16 actions that can count are
+   * of the page, each with its highest level. Only the first 16 actions that can count are
    * read, and no path or `to` over MAX_PATH bytes, which bounds the result.
    */
-  prefetchPaths(shell?: Shell | null): Record<string, PrefetchLevel> {
+  prefetchPaths(): Record<string, PrefetchLevel> {
     const out = new Map<string, PrefetchLevel>();
     const add = (path: string | null, level: unknown): void => {
       if (path === null || encoder.encode(path).length > MAX_PATH || !validPath(path)) return;
@@ -255,7 +255,6 @@ export class Resolver {
         }
       }
     }
-    for (const n of shell?.nav ?? []) add(n.path, n.prefetch);
     return Object.fromEntries(out);
   }
 

@@ -1974,8 +1974,8 @@
       }
     },
     {
-      "name": "a nav entry opens in its region",
-      "op": "nav_open",
+      "name": "a menu entry opens in its region",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -1993,9 +1993,15 @@
           "/b"
         ]
       },
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "peek"
       },
       "expect": {
@@ -2006,8 +2012,8 @@
       }
     },
     {
-      "name": "a nav entry replaces the region stack even when it shows the path",
-      "op": "nav_open",
+      "name": "a menu entry replaces the region stack even when it shows the path",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2024,9 +2030,15 @@
           "/tasks/mine"
         ]
       },
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "peek"
       },
       "expect": {
@@ -2037,8 +2049,8 @@
       }
     },
     {
-      "name": "a nav entry keeps the other regions",
-      "op": "nav_open",
+      "name": "a menu entry keeps the other regions",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2055,9 +2067,15 @@
           "/x"
         ]
       },
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "peek"
       },
       "expect": {
@@ -2070,8 +2088,8 @@
       }
     },
     {
-      "name": "a nav entry whose region the screen lacks opens a screen",
-      "op": "nav_open",
+      "name": "a menu entry whose region the screen lacks opens a screen",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2083,16 +2101,22 @@
           "type": "x.pane@1"
         }
       ],
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "detail"
       },
       "expect": null
     },
     {
-      "name": "a nav entry without region opens a screen",
-      "op": "nav_open",
+      "name": "a menu entry without region opens a screen",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2104,15 +2128,21 @@
           "type": "x.pane@1"
         }
       ],
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine"
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        }
       },
       "expect": null
     },
     {
-      "name": "a nav entry with a bad region id opens a screen",
-      "op": "nav_open",
+      "name": "a menu entry with a bad region id opens a screen",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2124,16 +2154,22 @@
           "type": "x.pane@1"
         }
       ],
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "Peek!"
       },
       "expect": null
     },
     {
-      "name": "a nav entry opens a screen when a task is on top",
-      "op": "nav_open",
+      "name": "a menu entry opens a screen when a task is on top",
+      "op": "menu_open",
       "regions": [
         {
           "id": "nav",
@@ -2146,23 +2182,183 @@
         }
       ],
       "task": true,
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "peek"
       },
       "expect": null
     },
     {
-      "name": "a nav entry with no regions opens a screen",
-      "op": "nav_open",
+      "name": "a menu entry with no regions opens a screen",
+      "op": "menu_open",
       "regions": [],
-      "entry": {
+      "path": "/tasks/mine",
+      "action": {
+        "id": "go",
+        "kind": "open",
         "label": "My tasks",
-        "path": "/tasks/mine",
+        "to": "/tasks/mine",
+        "scope": {
+          "level": "block"
+        },
         "region": "peek"
       },
       "expect": null
+    },
+    {
+      "name": "a menu entry with intent task and a region opens in the region",
+      "op": "menu_open",
+      "regions": [
+        {
+          "id": "nav",
+          "type": "x.pane@1",
+          "path": "/_side"
+        },
+        {
+          "id": "peek",
+          "type": "x.pane@1"
+        }
+      ],
+      "path": "/tasks/new",
+      "action": {
+        "id": "go",
+        "kind": "open",
+        "label": "New",
+        "to": "/tasks/new",
+        "scope": {
+          "level": "block"
+        },
+        "intent": "task",
+        "region": "peek"
+      },
+      "expect": {
+        "nav": [],
+        "peek": [
+          "/tasks/new"
+        ]
+      }
+    },
+    {
+      "name": "a menu entry resets the screen stack",
+      "op": "menu_stack",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        }
+      ],
+      "path": "/b",
+      "action": {
+        "id": "go",
+        "kind": "open",
+        "label": "Go",
+        "to": "/b",
+        "scope": {
+          "level": "block"
+        }
+      },
+      "expect": [
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "a menu entry with intent task opens a task",
+      "op": "menu_stack",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        }
+      ],
+      "path": "/b",
+      "action": {
+        "id": "go",
+        "kind": "open",
+        "label": "Go",
+        "to": "/b",
+        "scope": {
+          "level": "block"
+        },
+        "intent": "task"
+      },
+      "expect": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        },
+        {
+          "path": "/b",
+          "intent": "task"
+        }
+      ]
+    },
+    {
+      "name": "a menu entry with intent replace still resets",
+      "op": "menu_stack",
+      "stack": [
+        {
+          "path": "/a"
+        },
+        {
+          "path": "/x"
+        }
+      ],
+      "path": "/b",
+      "action": {
+        "id": "go",
+        "kind": "open",
+        "label": "Go",
+        "to": "/b",
+        "scope": {
+          "level": "block"
+        },
+        "intent": "replace"
+      },
+      "expect": [
+        {
+          "path": "/b"
+        }
+      ]
+    },
+    {
+      "name": "a menu entry's region does not change the screen rule",
+      "op": "menu_stack",
+      "stack": [
+        {
+          "path": "/a"
+        }
+      ],
+      "path": "/b",
+      "action": {
+        "id": "go",
+        "kind": "open",
+        "label": "Go",
+        "to": "/b",
+        "scope": {
+          "level": "block"
+        },
+        "region": "peek"
+      },
+      "expect": [
+        {
+          "path": "/b"
+        }
+      ]
     }
   ]
 }

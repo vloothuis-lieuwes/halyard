@@ -9,7 +9,7 @@ import (
 
 // The help is a view of its own: it scrolls with the movement keys and
 // closes with any other key. It lists the keys of the focused pane first,
-// then the app's keys, then the nav keys.
+// then the app's keys, then the menu keys.
 
 // helpKey handles key k while the help is open.
 func (m *model) helpKey(k string) {
@@ -55,7 +55,7 @@ func (m *model) helpView(width, height int) string {
 		lines = append(lines, "")
 	}
 	head := len(lines)
-	for l := range strings.SplitSeq(T(helpText)+m.navKeysHelp(), "\n") {
+	for l := range strings.SplitSeq(T(helpText)+m.menuKeysHelp(), "\n") {
 		lines = append(lines, helpLines(l, width)...)
 	}
 	// The help text's first line is its heading.

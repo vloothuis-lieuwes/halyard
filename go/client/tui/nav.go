@@ -48,8 +48,8 @@ func (m *model) follow(n halyard.Nav) {
 		revealed = false
 	}
 	m.focus = ""
-	if len(m.stack) == 0 && m.hasNav() {
-		m.focus = focusNav
+	if len(m.stack) == 0 && m.hasMenu() {
+		m.focus = menuID
 	}
 	if n.To == "" {
 		m.focusRegion(ret)
@@ -133,7 +133,7 @@ func (m *model) reload(pv *pageView) {
 	go func() { _ = pv.sess.Load(m.ctx) }()
 }
 
-// home is the shell's home path, else its first navigation entry.
+// home is the shell's home path, else the first entry of the menu.
 func (m *model) home() string {
 	if m.shell == nil {
 		return ""
@@ -141,8 +141,8 @@ func (m *model) home() string {
 	if m.shell.Home != "" {
 		return m.shell.Home
 	}
-	if len(m.shell.Nav) > 0 {
-		return m.shell.Nav[0].Path
+	if es := m.menuEntries(); len(es) > 0 {
+		return es[0].Path
 	}
 	return ""
 }

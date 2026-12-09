@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   marks,
-  navKeys,
+  menuEntries,
+  mainEntries,
+  menuKeys,
+  menuOf,
+  menuOpen,
+  menuNavigate,
   pair,
   parseRaw,
   applyFallback,
@@ -44,7 +49,6 @@ import {
   regionNavigate,
   regionOpen,
   regionInPlace,
-  navOpen,
   regionsOf,
   parseQuery,
   refreshPreconditions,
@@ -237,15 +241,17 @@ function run(c: VectorCase): unknown {
     case "nav_fallback_action":
       return navFallbackAction(c.item as Action);
     case "prefetch_paths":
-      return new Resolver(c.page).prefetchPaths(c.shell);
+      return new Resolver(c.page).prefetchPaths();
     case "regions_of":
       return regionsOf(c.page, c.shell);
     case "region_open":
       return regionOpen(c.regions!, c.stacks ?? {}, c.from ?? null, c.open!, c.from_depth);
     case "region_in_place":
       return regionInPlace(c.regions!, c.stacks ?? {}, c.from!, c.to!, c.from_depth);
-    case "nav_open":
-      return navOpen(c.regions!, c.stacks ?? {}, c.entry!, c.task ?? false);
+    case "menu_open":
+      return menuOpen(c.regions!, c.stacks ?? {}, { path: c.path!, action: c.action as unknown as Action }, c.task ?? false);
+    case "menu_stack":
+      return menuNavigate(c.stack!, { path: c.path!, action: c.action as unknown as Action });
     case "region_navigate":
       return regionNavigate(c.rule, c.stack!, c.nav!);
     case "region_keep":
@@ -254,8 +260,14 @@ function run(c: VectorCase): unknown {
       return capsFallbackPage(c.page, parseCaps(c.caps!)!);
     case "caps_fallback_shell":
       return capsFallbackShell(c.shell!, parseCaps(c.caps!)!);
-    case "nav_keys":
-      return Object.fromEntries(navKeys(c.shell));
+    case "menu_entries":
+      return menuEntries(r()).map(({ id, label, path }) => ({ id, label, path }));
+    case "menu_main":
+      return mainEntries(r()).map((e) => e.id);
+    case "menu_keys":
+      return Object.fromEntries(menuKeys(r()));
+    case "menu_of":
+      return menuOf(c.shell, c.page);
     case "relation_path":
       return relationPath(c.source, c.text!);
     case "create_entries":

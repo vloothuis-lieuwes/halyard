@@ -49,23 +49,24 @@ tui.Block(r, tasks.TypeTaskV1, tasks.DecodeTaskV1, func(it tui.Item[tasks.TaskV1
 tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderers: r})
 ```
 
-- The app loads the shell and shows its navigation on the left, grouped.
-  The page shows on the right. `tab` moves focus between them.
+- The app loads the shell, then fetches the first page and the menu page
+  at once (core 10.6). The menu shows on the left, the page on the right.
+  `tab` moves focus between them.
 - A page is drawn as a list: blocks in tree order, a header per markup,
   nested markup indented, then links. A page whose lens is registered and
   whose shape passes the lens's check is drawn by the lens instead
   (section 4.1). An unknown lens or a failed check draws the list.
-- Layout: the leading regions (or the shell nav) on the left; in the
+- Layout: the menu, then the leading regions, on the left; in the
   middle the screens of the stack, the page actions of weight `main` with
   their keys (the toolbar, core 6.1.5), the filter line (the first query form of the page,
   with the page's current query; `/` opens its inputs), then the page;
   the trailing regions on the right. When side columns would leave the
-  main column fewer than 70 cells, the nav steps aside until it has the
-  keyboard, and the trailing and overlay columns narrow to 24 cells.
+  main column fewer than 70 cells, a left column that holds only the menu
+  steps aside until it has the keyboard, and the trailing and overlay
+  columns narrow to 24 cells.
 - Frames: each column, and each region in a column, is drawn in a
-  rounded box with its title (the shell title, or the region's page
-  title) in the top edge and one cell of padding inside; the nav has
-  a cell more, and a blank row under the top edge. The box that
+  rounded box with its title (the region's page title, the menu's
+  included) in the top edge and one cell of padding inside. The box that
   has the keyboard has an accent border; the others are dim. Frames show
   where each column ends and which one takes the keys, which a plain
   rule between columns did not. They cost two rows, and the main column
@@ -314,7 +315,7 @@ on the view's cursor. A change of the passage closes the view.
   `RegionPages(2)` is accepted, but a terminal draws only the top page.
   `Transient()` closes the region when the last non-task screen changes,
   except for a same-page replace. Overlay regions draw in a column after
-  the left pane while they hold a page; the shell nav stays. A same-page
+  the left pane while they hold a page; the menu stays. A same-page
   `open` or query from a region page updates it in place
   (`shell.RegionInPlace`). Only registered
   types go into caps; none is registered by default. Region entries of
@@ -330,7 +331,7 @@ on the view's cursor. A change of the passage closes the view.
   a dismiss closes the top page. An outcome applies only while its page
   is still the top of its region stack. Region submits send no stack. `esc` in
   a focused region closes its top page; `tab`, `shift+tab`, `ctrl+b` and
-  `f6` (also from a form) cycle the focus through the nav or leading regions,
+  `f6` (also from a form) cycle the focus through the menu and the leading regions,
   the main screen and the trailing regions. A region page that is gone
   (403, 404, 410 or a `gone` frame) is removed from its stack; when it
   was the region's `path`, the region stays empty until the regions
@@ -339,17 +340,40 @@ on the view's cursor. A change of the passage closes the view.
 - Overlay toggle and focus (core 10.2.3): each page of an overlay's stack
   keeps its opener, aligned with the stack of paths: the `open` action
   (id, the block or form it acts on, the pane and page it is on) or the
-  shell nav entry, with the pane and row that had the cursor. Running the
+  menu entry, with the pane and row that had the cursor. Running the
   same opener again, by its key, enter on the same row or `g` and the
   entry's key, closes that page and the pages above it, after asking
   about unsaved edits, instead of opening it again or fetching it anew.
-  An update in place keeps the opener. The find box offers no nav
+  An update in place keeps the opener. The find box offers no menu
   entries, so it cannot toggle. After `esc`, a dismiss or a toggle closes
   an overlay page, the focus moves to the opener's pane and the cursor to
   its row, while that page and row are still shown (the cursor waits for
   a page that still loads); else the focus moves to the page left in the
   overlay, else to the main screen. The terminal reads no mouse input, so
   the outside click rule does not apply.
+- Menu (core 10.6): the shell's `menu`, or the `menu` of the top
+  screen's page (`shell.MenuOf`), is drawn as a region with the id
+  `_menu`, which breaks the region id grammar, so no entry or action can
+  name it. It uses the region code: placement `Leading` before every other
+  region, rule `reset`, one page, not transient, its own stream. It is
+  left out of the stacks the region rules see, so no action opens a page
+  in it; a same-page `open` or query from the menu page updates it in
+  place until the menu path changes. While the top screen's menu path is
+  the same, the menu keeps its page view and stream. A menu page that
+  fails, with any problem, shows it in its place with `r try again`; `r`
+  there starts a new page view, since a gone session stays gone. The
+  menu is drawn like any page: the list, or its lens (`LensState.Current`
+  is the current path). In the list, the current entry
+  (`shell.CurrentEntry`) has a `•` marker. Enter on an entry, or `g` and
+  its key (the menu's `MenuKeys`, read when the key is pressed), follows
+  "Choosing an entry" (`shell.MenuOpen`, `shell.MenuStack`): its region
+  when the screen has it and no task is on top, else a task for intent
+  `task`, else a new stack, fetched again. Other actions of the menu page
+  are ordinary region actions. The key bar lists the main entries that
+  have a key (`MainEntries`) as `g key label`; after `g` it lists every
+  menu key, and the help ends with them. Without a home, the app opens
+  the first menu entry after a dismiss of the last screen; at start it
+  focuses the menu.
 - Bulk actions (core 6.8, `many@1`): when the page has bulk actions, space
   marks blocks, `a` offers the bulk actions that apply to every marked
   block, and the submit sends `subjects`. No optimistic change.

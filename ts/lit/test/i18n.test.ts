@@ -51,7 +51,7 @@ describe("client texts", () => {
 
 describe("<halyard-app> with an nl shell", () => {
   it("writes its own texts in Dutch and sets lang", async () => {
-    const shell: Shell = { halyard: "2.1", title: "Taken", lang: "nl", timeZone: "Europe/Amsterdam", home: "/e", nav: [] };
+    const shell: Shell = { halyard: "2.1", title: "Taken", lang: "nl", timeZone: "Europe/Amsterdam", home: "/e" };
     const page: Page = { halyard: "2.1", path: "/e", title: "E", position: "1", blocks: [] };
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       const u = new URL(String(input));
@@ -122,7 +122,7 @@ describe("<halyard-app> before the shell", () => {
   });
 
   it("uses the host's time zone until the shell's replaces it, and keeps it for a bad one", async () => {
-    let shell: Shell = { halyard: "2.1", title: "T", timeZone: "Asia/Tokyo", home: "/e", nav: [] };
+    let shell: Shell = { halyard: "2.1", title: "T", timeZone: "Asia/Tokyo", home: "/e" };
     const page: Page = { halyard: "2.1", path: "/e", title: "E", position: "1", blocks: [] };
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
@@ -152,7 +152,7 @@ describe("<halyard-app> before the shell", () => {
     await settle(app);
     expect(formatRaw("instant", "2026-12-03T14:00:00Z")).toContain("23:00");
     app.remove();
-    shell = { halyard: "2.1", title: "T", timeZone: "Not/AZone", home: "/e", nav: [] };
+    shell = { halyard: "2.1", title: "T", timeZone: "Not/AZone", home: "/e" };
     app = mountZone();
     await settle(app);
     expect(formatRaw("instant", "2026-12-03T14:00:00Z")).toContain("09:00");
@@ -166,7 +166,7 @@ describe("<halyard-app> before the shell", () => {
   });
 
   it("lets the shell's lang replace the starting language, and keeps it without one", async () => {
-    let shell: Shell = { halyard: "2.1", title: "T", lang: "en", home: "/e", nav: [] };
+    let shell: Shell = { halyard: "2.1", title: "T", lang: "en", home: "/e" };
     const page: Page = { halyard: "2.1", path: "/e", title: "E", position: "1", blocks: [] };
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       const u = new URL(String(input));
@@ -179,7 +179,7 @@ describe("<halyard-app> before the shell", () => {
     expect(app.getAttribute("lang")).toBe("en");
     expect(msg("cancel")).toBe("Cancel");
     app.remove();
-    shell = { halyard: "2.1", title: "T", home: "/e", nav: [] };
+    shell = { halyard: "2.1", title: "T", home: "/e" };
     app = mount("nl");
     await settle(app);
     expect(app.getAttribute("lang")).toBe("nl");

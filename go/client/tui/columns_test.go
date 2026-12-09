@@ -11,7 +11,7 @@ import (
 )
 
 // columnsServer has a main page /p whose row action show opens /e/{id}
-// in the trailing region peek, a shell nav, and an overlay region fly.
+// in the trailing region peek, a menu, and an overlay region fly.
 func columnsServer() *server {
 	s := overlayServer()
 	p := s.pages["/p"]
@@ -19,7 +19,7 @@ func columnsServer() *server {
 	peek.Region, peek.Key = "peek", "o"
 	p.Actions = append(p.Actions, peek)
 	s.shell.Regions = append(s.shell.Regions, halyard.Region{ID: "peek", Type: "t.peek@1"})
-	s.shell.Nav = []halyard.NavItem{{Label: "Navigation entry", Path: "/p"}}
+	withMenu(s, testEntry{label: "Navigation entry", path: "/p"})
 	return s
 }
 
@@ -41,12 +41,13 @@ func TestColumnsFitTheTerminal(t *testing.T) {
 	}
 }
 
-func TestNavStepsAsideForSideColumns(t *testing.T) {
+func TestMenuStepsAsideForSideColumns(t *testing.T) {
 	h := newMulti(t, columnsServer(), overlayRenderers())
 	h.until("Gamma")
+	h.until("Navigation entry")
 	h.m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	if !strings.Contains(h.m.render(), "Navigation entry") {
-		t.Fatalf("nav hidden without side columns:\n%s", h.m.render())
+		t.Fatalf("menu hidden without side columns:\n%s", h.m.render())
 	}
 	h.key("o")
 	h.until("Row a1")
@@ -54,15 +55,15 @@ func TestNavStepsAsideForSideColumns(t *testing.T) {
 	h.wait(func() bool { return h.m.regionByID("fly").pv != nil && h.m.regionByID("fly").pv.page != nil })
 	out := h.m.render()
 	if strings.Contains(out, "Navigation entry") {
-		t.Fatalf("nav still drawn beside two side columns:\n%s", out)
+		t.Fatalf("menu still drawn beside two side columns:\n%s", out)
 	}
 	if !strings.Contains(out, "Gamma") {
 		t.Fatalf("main column lost:\n%s", out)
 	}
-	// With the keyboard, the nav comes back.
-	h.m.focus = focusNav
+	// With the keyboard, the menu comes back.
+	h.m.focus = menuID
 	if !strings.Contains(h.m.render(), "Navigation entry") {
-		t.Fatalf("focused nav hidden:\n%s", h.m.render())
+		t.Fatalf("focused menu hidden:\n%s", h.m.render())
 	}
 }
 

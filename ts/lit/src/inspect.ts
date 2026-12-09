@@ -1,4 +1,4 @@
-import { outline, tree, validate, type Action, type Block, type Link, type Markup, type Mark, type NavItem, type Page, type TreeNode } from "@sourcehaven/halyard";
+import { menuEntries, menuKeys, outline, tree, validate, type Action, type Block, type Link, type Markup, type Mark, type Page, type TreeNode } from "@sourcehaven/halyard";
 import type { PageContext } from "./context.js";
 
 /**
@@ -9,8 +9,8 @@ import type { PageContext } from "./context.js";
  */
 export interface Inspection {
   "0 selected"?: Selected;
-  /** The shell navigation entry under the element. */
-  "0 nav"?: NavItem;
+  /** The menu entry under the element, when it is on the menu page (spec 10.6). */
+  "0 entry"?: EntryInfo;
   "1 page"?: PageInfo;
   "2 outline"?: string;
   "3 invalid"?: string;
@@ -35,6 +35,21 @@ export interface Selected {
   within: string[];
 }
 
+/** A menu entry as the client reads it (spec 10.4, 10.6). */
+export interface EntryInfo {
+  id: string;
+  label: string;
+  path: string;
+  /** The entry action's id. */
+  action: string;
+  region?: string;
+  intent?: string;
+  /** Its usable navigation key. */
+  key?: string;
+  /** It is marked as the current entry. */
+  current?: true;
+}
+
 export interface PageInfo {
   title: string;
   path: string;
@@ -43,6 +58,8 @@ export interface PageInfo {
   /** The data-hy-screen key of the view. */
   screen: string;
   region?: string;
+  /** The view is the menu page (spec 10.6). */
+  menu?: true;
   /** The view shows a page that is not the live one, such as a held page while another loads. */
   stale?: true;
 }
@@ -52,14 +69,15 @@ export interface DrawnView {
   key: string;
   ctx: PageContext;
   region?: string;
+  menu?: boolean;
   stale?: boolean;
 }
 
 /** Selector of the elements that stand for one item on the page. */
 export const ITEM_SELECTOR = "[data-hy-mark],[data-hy-id],[data-hy-input],[data-hy-form]";
 
-/** Selector of the elements that stand for one shell navigation entry. */
-export const NAV_SELECTOR = "[data-hy-nav]";
+/** Selector of the menu page's area (spec 10.6). */
+export const MENU_SELECTOR = "[data-hy-menu]";
 
 /**
  * The nearest element at or above el that matches selector, walking out of
@@ -83,6 +101,8 @@ export function inspection(view: DrawnView, el: Element | null): Inspection {
   const out: Inspection = {};
   const sel = selected(view.ctx, page, el);
   if (sel) out["0 selected"] = sel;
+  const entry = view.menu && sel?.kind === "block" ? entryInfo(view.ctx, (sel.item as Block).id) : null;
+  if (entry) out["0 entry"] = entry;
   out["1 page"] = info(view, page);
   const bad = validate(page);
   out["2 outline"] = bad ? "" : outline(page);
@@ -100,8 +120,25 @@ function info(view: DrawnView, page: Page | null): PageInfo {
   };
   if (page?.lens) i.lens = page.lens;
   if (view.region) i.region = view.region;
+  if (view.menu) i.menu = true;
   if (view.stale) i.stale = true;
   return i;
+}
+
+/** The menu entry of block id on the menu page ctx shows, or null when the block is no entry. */
+function entryInfo(ctx: PageContext, id: string): EntryInfo | null {
+  const r = ctx.resolver;
+  if (!r) return null;
+  const entries = menuEntries(r);
+  const e = entries.find((x) => x.id === id);
+  if (!e) return null;
+  const out: EntryInfo = { id: e.id, label: e.label, path: e.path, action: e.action.id };
+  if (e.action.region) out.region = e.action.region;
+  if (e.action.intent) out.intent = e.action.intent;
+  const key = [...menuKeys(entries)].find(([k, p]) => k === e.action.key && p === e.path)?.[0];
+  if (key) out.key = key;
+  if (ctx.currentEntry === id) out.current = true;
+  return out;
 }
 
 /** The item el stands for, with what the client offers on it. */

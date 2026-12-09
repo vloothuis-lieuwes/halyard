@@ -7,11 +7,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
-// focusNav is the focus value of the shell nav. It is not a region id.
-const focusNav = "_nav"
+// menuID is the id of the region that shows the menu page (spec 10.6),
+// and the focus value of its pane. It breaks the region id grammar, so no
+// region entry and no action can name it.
+const menuID = "_menu"
 
 // maxRegionStack is the most pages a region stack keeps (spec 10.2.3).
 const maxRegionStack = 16
@@ -37,23 +40,22 @@ type region struct {
 }
 
 // opener is what the user activated to open a page in a region: an open
-// action on a page, or a shell nav entry (spec 10.2.3, Toggle).
+// action on a page, or a menu entry (spec 10.2.3, Toggle).
 type opener struct {
 	// action and subject are the open action's id and the block or form it
-	// acts on. nav is the path of a nav entry. One of action and nav is
-	// set.
-	action, subject, nav string
-	// pane had the focus: "" for the main screen, a region id, or
-	// focusNav. page is the path of the page in pane, and row the id of
-	// its selected row, or the nav entry's path in the nav.
+	// acts on. entry is the path of a menu entry. One of action and entry
+	// is set.
+	action, subject, entry string
+	// pane had the focus: "" for the main screen or a region id. page is
+	// the path of the page in pane, and row the id of its selected row.
 	pane, page, row string
 }
 
 // same reports whether o and p are the same opener. An action is the same
 // on the same page with another query.
 func (o *opener) same(p *opener) bool {
-	if o.nav != "" || p.nav != "" {
-		return o.nav == p.nav
+	if o.entry != "" || p.entry != "" {
+		return o.entry == p.entry
 	}
 	return o.action == p.action && o.subject == p.subject && o.pane == p.pane && shell.SamePage(o.page, p.page)
 }
@@ -68,17 +70,12 @@ func actionOpener(pv *pageView, id, subject string) *opener {
 	return &opener{action: id, subject: subject, pane: pv.region, page: pv.sess.Path(), row: row}
 }
 
-// navOpener is the opener of nav entry path, activated with the focus
-// where it is now.
-func (m *model) navOpener(path string) *opener {
-	op := &opener{nav: path, pane: m.focus}
-	switch {
-	case m.focus == focusNav:
-		op.row = path
-	default:
-		if pv := m.focusedPV(); pv != nil {
-			op.page, op.row = pv.sess.Path(), pv.selectedID()
-		}
+// entryOpener is the opener of the menu entry with path, activated with
+// the focus where it is now.
+func (m *model) entryOpener(path string) *opener {
+	op := &opener{entry: path, pane: m.focus}
+	if pv := m.focusedPV(); pv != nil {
+		op.page, op.row = pv.sess.Path(), pv.selectedID()
 	}
 	return op
 }
@@ -153,16 +150,6 @@ func (m *model) returnFocus(rg *region, op *opener) {
 // focusOpener moves the focus and the cursor to where op was activated,
 // when that page is still shown. It reports whether it did.
 func (m *model) focusOpener(op *opener) bool {
-	if op.pane == focusNav {
-		if !m.hasNav() {
-			return false
-		}
-		if j := slices.IndexFunc(m.shell.Nav, func(n halyard.NavItem) bool { return n.Path == op.row }); j >= 0 {
-			m.navSel = j
-		}
-		m.focus = focusNav
-		return true
-	}
 	var pv *pageView
 	if op.pane == "" {
 		pv = m.top()
@@ -281,22 +268,64 @@ func (m *model) regionByID(id string) *region {
 	return nil
 }
 
-// entries returns the region entries of the current regions.
+// entries returns the region entries of the current regions, without the
+// menu, which no action opens a page in.
 func (m *model) entries() []halyard.Region {
-	out := make([]halyard.Region, len(m.regions))
-	for i, rg := range m.regions {
-		out[i] = rg.entry
+	var out []halyard.Region
+	for _, rg := range m.regions {
+		if rg.entry.ID != menuID {
+			out = append(out, rg.entry)
+		}
 	}
 	return out
 }
 
-// stacks returns the region stacks of the current regions.
+// stacks returns the region stacks of the current regions, without the
+// menu.
 func (m *model) stacks() shell.RegionStacks {
 	out := shell.RegionStacks{}
 	for _, rg := range m.regions {
-		out[rg.entry.ID] = rg.paths
+		if rg.entry.ID != menuID {
+			out[rg.entry.ID] = rg.paths
+		}
 	}
 	return out
+}
+
+// menuRegion returns the region that shows the menu, or nil.
+func (m *model) menuRegion() *region {
+	return m.regionByID(menuID)
+}
+
+// hasMenu reports whether the menu shows.
+func (m *model) hasMenu() bool {
+	rg := m.menuRegion()
+	return rg != nil && rg.pv != nil
+}
+
+// syncMenu makes path the menu of the screen (spec 10.6). The menu is
+// drawn as the first leading region, with rule reset, showing 1 page. With
+// the same path it keeps its page, its stream and an update in place;
+// another path shows the new menu; "" closes it.
+func (m *model) syncMenu(path string) {
+	rg := m.menuRegion()
+	if rg != nil && rg.entry.Path == path {
+		return
+	}
+	if rg != nil {
+		if rg.pv != nil {
+			rg.pv.close()
+			rg.pv = nil
+		}
+		m.regions = slices.DeleteFunc(m.regions, func(r *region) bool { return r == rg })
+	}
+	if path == "" {
+		m.fixFocus()
+		return
+	}
+	rg = &region{entry: halyard.Region{ID: menuID, Path: path}, place: Leading, rule: shell.RegionReset}
+	m.regions = append([]*region{rg}, m.regions...)
+	m.show(rg)
 }
 
 // syncRegions follows the regions of the top screen (spec 10.2.4): the
@@ -311,6 +340,7 @@ func (m *model) syncRegions() {
 	if top.snap.Page == nil && top.snap.Gone == nil && top.snap.Err == nil {
 		return
 	}
+	m.syncMenu(shell.MenuOf(m.shell, top.snap.Page))
 	var after []halyard.Region
 	for _, e := range shell.RegionsOf(top.snap.Page, m.shell) {
 		reg, ok := m.r.regions[e.Type]
@@ -327,10 +357,14 @@ func (m *model) syncRegions() {
 	}
 	kept := shell.RegionKeep(m.entries(), after, m.stacks())
 	old := map[string]*region{}
+	var next []*region
 	for _, rg := range m.regions {
+		if rg.entry.ID == menuID {
+			next = append(next, rg)
+			continue
+		}
 		old[rg.entry.ID] = rg
 	}
-	var next []*region
 	for _, e := range after {
 		if rg := old[e.ID]; rg != nil && rg.entry.Type == e.Type && rg.entry.Path == e.Path {
 			delete(old, e.ID)
@@ -366,20 +400,12 @@ func (m *model) shownRegions(place Placement) []*region {
 	return out
 }
 
-// hasNav reports whether the shell nav shows: when no leading region does.
-func (m *model) hasNav() bool {
-	return len(m.shownRegions(Leading)) == 0 && m.shell != nil && len(m.shell.Nav) > 0
-}
-
 // focusTargets lists what tab cycles through: the left pane, the overlay
 // regions, the main screen, then the trailing regions.
 func (m *model) focusTargets() []string {
 	var out []string
 	for _, rg := range m.shownRegions(Leading) {
 		out = append(out, rg.entry.ID)
-	}
-	if m.hasNav() {
-		out = append(out, focusNav)
 	}
 	for _, rg := range m.shownRegions(Overlay) {
 		out = append(out, rg.entry.ID)
@@ -413,22 +439,22 @@ func (m *model) fixFocus() {
 	}
 	if !slices.Contains(m.focusTargets(), m.focus) {
 		m.focus = ""
-		if len(m.stack) == 0 && m.hasNav() {
-			m.focus = focusNav
+		if len(m.stack) == 0 && m.hasMenu() {
+			m.focus = menuID
 		}
 	}
 }
 
 // focusedRegion returns the region that has the focus, or nil.
 func (m *model) focusedRegion() *region {
-	if m.focus == "" || m.focus == focusNav {
+	if m.focus == "" {
 		return nil
 	}
 	return m.regionByID(m.focus)
 }
 
 // formFocused reports whether an open form takes keys: the pane it
-// belongs to has the focus. The nav counts as the main column.
+// belongs to has the focus.
 func (m *model) formFocused() bool {
 	if m.form == nil {
 		return false
@@ -439,11 +465,8 @@ func (m *model) formFocused() bool {
 	return m.form.owner() == ""
 }
 
-// focusedPV returns the page view that has the focus, or nil for the nav.
+// focusedPV returns the page view that has the focus, or nil.
 func (m *model) focusedPV() *pageView {
-	if m.focus == focusNav {
-		return nil
-	}
 	if rg := m.focusedRegion(); rg != nil {
 		return rg.pv
 	}
@@ -503,6 +526,9 @@ func (m *model) setScreens(sc []halyard.Screen) {
 // region again, shows its page anew.
 func (m *model) setStacks(st shell.RegionStacks, again string) {
 	for _, rg := range m.regions {
+		if rg.entry.ID == menuID {
+			continue
+		}
 		if !slices.Equal(rg.paths, st[rg.entry.ID]) || rg.entry.ID == again {
 			next := st[rg.entry.ID]
 			rg.openers = alignOpeners(rg.paths, rg.openers, next)
@@ -515,27 +541,82 @@ func (m *model) setStacks(st shell.RegionStacks, again string) {
 	}
 }
 
-// openEntry opens shell entry n: in its region when the current screen has
-// it and no task is on top, else as a new stack, after asking about unsaved
-// edits (spec 10.2.3, nav entries). Choosing it again fetches the region
-// page anew, except in an overlay, where it closes the page it opened.
-func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
+// openEntry opens menu entry e as 10.6 says under "Choosing an entry":
+// in its region when the current screen has it and no task is on top,
+// else as a task with intent task, else as a new stack, after asking
+// about unsaved edits. Choosing it again fetches the region page or the
+// screen anew, except in an overlay, where it closes the page it opened.
+func (m *model) openEntry(e action.MenuEntry) tea.Cmd {
 	task := m.top() != nil && m.top().intent == halyard.IntentTask
-	if st, ok := shell.NavOpen(m.entries(), m.stacks(), n, task); ok {
-		op := m.navOpener(n.Path)
-		if cmd, ok := m.toggle(n.Region, op); ok {
+	if st, ok := shell.MenuOpen(m.entries(), m.stacks(), e.Path, e.Action, task); ok {
+		op := m.entryOpener(e.Path)
+		if cmd, ok := m.toggle(e.Action.Region, op); ok {
 			return cmd
 		}
 		return m.askDirty(func(m *model) {
-			m.setStacks(st, n.Region)
-			m.setOpener(n.Region, op)
+			m.setStacks(st, e.Action.Region)
+			m.setOpener(e.Action.Region, op)
 			m.focus = ""
 		})
 	}
+	if e.Action.Intent == halyard.IntentTask {
+		return m.askDirty(func(m *model) {
+			m.setScreens(shell.MenuStack(m.screens(), e.Path, e.Action))
+		})
+	}
 	return m.askLeave(m.stack, T("Discard and open"), func(m *model) {
-		m.openNav(n.Path)
+		m.openNav(e.Path)
 		m.focus = ""
 	})
+}
+
+// menuPage holds what a client reads from the menu page (spec 10.4,
+// 10.6): its entries in block order, its main entries and its keys.
+type menuPage struct {
+	entries, main []action.MenuEntry
+	keys          map[string]string
+}
+
+// shownMenu returns what the menu page shows, or nothing while it has no
+// page.
+func (m *model) shownMenu() menuPage {
+	if rg := m.menuRegion(); rg != nil && rg.pv != nil {
+		return rg.pv.menu
+	}
+	return menuPage{}
+}
+
+// menuEntries returns the entries of the menu page, or nil while it has
+// none.
+func (m *model) menuEntries() []action.MenuEntry {
+	return m.shownMenu().entries
+}
+
+// currentEntry returns the block id of the entry of menu page pv to mark
+// as current for the top screen (spec 10.6), or "".
+func (m *model) currentEntry(pv *pageView) string {
+	top := m.top()
+	if top == nil {
+		return ""
+	}
+	if i := shell.CurrentEntry(pv.menu.entries, top.sess.Path()); i >= 0 {
+		return pv.menu.entries[i].ID
+	}
+	return ""
+}
+
+// entryOf returns the menu entry whose block is subject when a, an action
+// of the menu page pv, is its entry action.
+func (m *model) entryOf(pv *pageView, a *halyard.Action, subject string) (action.MenuEntry, bool) {
+	if pv.region != menuID {
+		return action.MenuEntry{}, false
+	}
+	for _, e := range pv.menu.entries {
+		if e.ID == subject && e.Action.ID == a.ID {
+			return e, true
+		}
+	}
+	return action.MenuEntry{}, false
 }
 
 // goTo opens path from page view pv. in is the region the action names,
@@ -544,6 +625,9 @@ func (m *model) openEntry(n halyard.NavItem) tea.Cmd {
 // 10.2.5). Activating the opener of a page of an overlay again closes that
 // page (spec 10.2.3).
 func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
+	if in == menuID {
+		in = ""
+	}
 	if in != "" {
 		if cmd, ok := m.toggle(in, op); ok {
 			return cmd
@@ -562,6 +646,13 @@ func (m *model) goTo(pv *pageView, path, in string, op *opener) tea.Cmd {
 		}
 	}
 	if rg := m.regionOf(pv); rg != nil {
+		// The same page with another query updates the menu page in place
+		// until the menu of the screen changes (spec 10.6).
+		if rg.entry.ID == menuID && in == "" && shell.SamePage(pv.sess.Path(), path) {
+			rg.paths, rg.openers = []string{path}, []*opener{nil}
+			m.show(rg)
+			return nil
+		}
 		// The same page with another query updates the region page in place (spec 10.2.3).
 		if in == "" {
 			if st, ok := shell.RegionInPlace(m.entries(), m.stacks(), rg.entry.ID, len(rg.paths)-1, path); ok {
@@ -653,7 +744,7 @@ func (m *model) quit() tea.Cmd {
 	return func() tea.Msg { return openMenuMsg{mn} }
 }
 
-// resetFrom replaces the whole stack with path, as a shell nav entry does,
+// resetFrom replaces the whole stack with path, as a menu entry does,
 // for page view pv. When an open form has unsaved edits it asks first. A
 // region page keeps the focus.
 func (m *model) resetFrom(pv *pageView, path string) tea.Cmd {

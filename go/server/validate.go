@@ -22,8 +22,9 @@ import (
 // query form whose input name is already a query key in its `to`, are
 // reported too (spec 6.5, 6.5.1), as are
 // bad region entries and region props (10.2.1), many on an action that is not a
-// bulk action (6.8), a relation input with a bad source (6.5.2) and facts a
-// client drops, cuts or reports (2.2, 19).
+// bulk action (6.8), a relation input with a bad source (6.5.2), facts a
+// client drops, cuts or reports (2.2, 19) and a menu that breaks the path
+// rules (10.6).
 func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []string {
 	var out []string
 	if err := page.Validate(p); err != nil {
@@ -39,6 +40,9 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	for i := range p.Links {
 		l := &p.Links[i]
 		out = append(out, checkItem(cat, caps, manifest.KindLink, "link "+l.ID, l.Kind, l.Props)...)
+	}
+	if p.Menu != "" && !halyard.ValidPath(p.Menu) {
+		out = append(out, "page: menu breaks the path rules")
 	}
 	out = append(out, halyard.RegionProblems(p.Regions)...)
 	for i := range p.Regions {
@@ -77,17 +81,30 @@ func checkFacts(p *halyard.Page) []string {
 }
 
 // CheckShell checks a shell after the caps fallback against the catalog
-// and the caps (spec/manifest.md 4.4): bad region entries and region props
-// (10.2.1). Check nav entries whose region breaks the id grammar or names
-// no region of the shell (10.2.3) with halyard.NavRegionProblems on the
-// shell before the fallback. It returns one line per problem, for logs only.
+// and the caps (spec/manifest.md 4.4): a menu that breaks the path rules
+// (10.6), bad region entries and region props (10.2.1). It returns one
+// line per problem, for logs only.
 func CheckShell(cat *manifest.Catalog, caps manifest.Caps, s *halyard.Shell) []string {
-	out := halyard.RegionProblems(s.Regions)
+	var out []string
+	if s.Menu != "" && !halyard.ValidPath(s.Menu) {
+		out = append(out, "shell: menu breaks the path rules")
+	}
+	out = append(out, halyard.RegionProblems(s.Regions)...)
 	for i := range s.Regions {
 		rg := &s.Regions[i]
 		out = append(out, checkItem(cat, caps, manifest.KindRegion, "region "+rg.ID, rg.Type, rg.Props)...)
 	}
 	return out
+}
+
+// CheckMenu checks a page served as a menu page (spec 10.6): more than 3
+// main entries. It returns one line per problem, for logs only.
+func CheckMenu(p *halyard.Page) []string {
+	r, err := action.NewResolver(p)
+	if err != nil {
+		return nil
+	}
+	return r.MenuProblems()
 }
 
 // checkMany reports a bulk flag on an action that cannot be a bulk action

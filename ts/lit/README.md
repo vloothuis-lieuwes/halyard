@@ -113,9 +113,10 @@ defines them:
 r.vocabulary(ui.manifest).region("halyard-ui.sidebar@1", { placement: "leading", rule: "reset" });
 ```
 
-Only registered region types go in the caps. Leading regions show in the
-sidebar instead of the shell's `nav`; trailing regions show after the main
-screen. `overlay` regions show beside the sidebar, over the main screen,
+Only registered region types go in the caps. The menu page (spec 10.6)
+shows first in the sidebar, as a `<nav class="hy-menu-page" data-hy-menu>`
+landmark; leading regions show after it; trailing regions show after the
+main screen. `overlay` regions show beside the sidebar, over the main screen,
 while they hold a page; Escape closes their top page. Two more options
 come from the vocabulary: `pages: 2` draws the two top pages side by side,
 and `transient: true` closes the region when the screen changes:

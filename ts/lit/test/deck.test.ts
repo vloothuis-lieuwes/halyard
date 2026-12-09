@@ -54,7 +54,7 @@ describe("deck lens", () => {
     focus = "";
     vi.stubGlobal("fetch", async (input: RequestInfo | URL): Promise<Response> => {
       const u = new URL(String(input));
-      if (u.pathname === "/h/shell") return json({ halyard: "2.1", title: "T", home: "/deck", search: "/search", nav: [{ label: "Other", path: "/other" }] });
+      if (u.pathname === "/h/shell") return json({ halyard: "2.1", title: "T", home: "/deck", search: "/search" });
       if (u.pathname === "/h/page") return json(pages[u.searchParams.get("path")!]);
       if (u.pathname === "/h/submit") return json(focus ? { outcome: "stored", focus } : { outcome: "refused", refused: [{ code: "invalid", detail: "No." }] });
       return new Response(null, { status: 204 });

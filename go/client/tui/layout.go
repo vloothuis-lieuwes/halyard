@@ -10,24 +10,24 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
-	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/baseline"
 )
 
-// The layout follows the web shell: the leading regions (or the shell nav)
-// on the left; in the middle the page title with the toolbar's key hints,
+// The layout follows the web shell: the menu and the leading regions on
+// the left; in the middle the page title with the toolbar's key hints,
 // the filter line, then the page; the trailing regions on the right; a
 // status line at the bottom.
 //
 // The columns never take more than the terminal's width. Below
 // narrowWidth a trailing or overlay region is drawn only while it has the
-// keyboard, in the main column's place; below tinyWidth the nav column is
-// drawn the same way. Below the minimum size the app asks for a bigger
+// keyboard, in the main column's place; below tinyWidth the left column
+// is drawn the same way. Below the minimum size the app asks for a bigger
 // window. A list page is at most readWidth cells wide, so text stays
 // readable on a wide terminal. When side columns would leave the main
-// column fewer than mainMin cells, the nav steps aside until it has the
-// keyboard, and the trailing and overlay columns narrow to sideMin.
+// column fewer than mainMin cells, a left column that holds only the menu
+// steps aside until it has the keyboard, and the trailing and overlay
+// columns narrow to sideMin.
 const (
 	minWidth, minHeight = 40, 10
 	narrowWidth         = 100
@@ -35,9 +35,6 @@ const (
 	readWidth           = 100
 	mainMin             = 70
 	sideMin             = 24
-	// navPad is the nav's padding inside its frame, beyond the frame's
-	// own: a row under the top edge and a cell either side.
-	navPad = 1
 )
 
 func (m *model) render() string {
@@ -52,9 +49,10 @@ func (m *model) render() string {
 	lead, trail := m.shownRegions(Leading), m.shownRegions(Trailing)
 	over := m.shownRegions(Overlay)
 	rg := m.focusedRegion()
-	leftFocused := m.focus == focusNav || rg != nil && rg.place == Leading
+	leftFocused := rg != nil && rg.place == Leading
 	sideFocused := rg != nil && rg.place != Leading
-	hasLeft := len(lead) > 0 || m.hasNav()
+	hasLeft := len(lead) > 0
+	onlyMenu := len(lead) == 1 && lead[0].entry.ID == menuID
 	showLeft := hasLeft && (m.width >= tinyWidth || leftFocused)
 	showTrail := len(trail) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Trailing)
 	showOver := len(over) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Overlay)
@@ -65,16 +63,7 @@ func (m *model) render() string {
 	sideW := min(40, max(sideMin, m.width/4))
 	leftW := 0
 	if showLeft {
-		if len(lead) > 0 {
-			leftW = min(34, max(22, m.width/4))
-		} else {
-			leftW = lipgloss.Width(m.renderNav())
-			if m.flat {
-				leftW++ // a blank cell before the separator
-			} else {
-				leftW += 2 + 2*navPad // the padding inside the frame
-			}
-		}
+		leftW = min(34, max(22, m.width/4))
 	}
 	rightW, overW := 0, 0
 	if showTrail {
@@ -99,7 +88,7 @@ func (m *model) render() string {
 	}
 	used := usedBy()
 	if showMain && m.width-used < mainMin {
-		if showLeft && len(lead) == 0 && !leftFocused && (showTrail || showOver) {
+		if showLeft && onlyMenu && !leftFocused && (showTrail || showOver) {
 			showLeft, leftW = false, 0
 		}
 		for _, w := range []*int{&overW, &rightW} {
@@ -114,7 +103,7 @@ func (m *model) render() string {
 	case showMain:
 		mainW = max(20, m.width-used)
 	case leftFocused:
-		// The nav column takes the main column's place.
+		// The left column takes the main column's place.
 		leftW, rightW, overW = m.width, 0, 0
 	case rg.place == Trailing:
 		rightW += m.width - used
@@ -144,9 +133,9 @@ func (m *model) render() string {
 	var left string
 	if leftW > 0 {
 		switch {
-		case len(lead) > 0 && !m.flat:
+		case !m.flat:
 			left = m.framedRegions(lead, leftW+2, bodyH)
-		case len(lead) > 0:
+		default:
 			title := "Halyard"
 			if m.shell != nil && m.shell.Title != "" {
 				title = m.shell.Title
@@ -155,15 +144,6 @@ func (m *model) render() string {
 			// One blank cell before the separator, so a badge never
 			// touches it.
 			left = head + "\n" + m.renderRegions(lead, max(1, leftW-1), bodyH-1)
-		case !m.flat:
-			title := "Halyard"
-			if m.shell != nil && m.shell.Title != "" {
-				title = m.shell.Title
-			}
-			nav := lipgloss.NewStyle().Padding(navPad, navPad).Render(m.renderNav())
-			left = frame(nav, title, leftW+2, bodyH, m.focus == focusNav)
-		default:
-			left = m.renderNav()
 		}
 	}
 
@@ -612,18 +592,12 @@ func (m *model) renderRegions(rs []*region, width, height int) string {
 	return strings.Join(parts, "\n"+Styles.Dim.Render(strings.Repeat("─", width))+"\n")
 }
 
-// navKeysHelp lists the shell's navigation keys (spec 10.4).
-func (m *model) navKeysHelp() string {
-	if m.shell == nil {
-		return ""
-	}
-	keys := shell.NavKeys(m.shell)
+// menuKeysHelp lists the keys of the menu with their entry labels (spec
+// 10.4).
+func (m *model) menuKeysHelp() string {
 	var b strings.Builder
-	for _, n := range m.shell.Nav {
-		if keys[n.Key] == n.Path && n.Key != "" {
-			fmt.Fprintf(&b, "\n  g %s          %s", n.Key, Line(n.Label))
-			delete(keys, n.Key)
-		}
+	for _, h := range m.menuKeyHints() {
+		fmt.Fprintf(&b, "\n  g %s          %s", h.key, h.label)
 	}
 	if b.Len() == 0 {
 		return ""

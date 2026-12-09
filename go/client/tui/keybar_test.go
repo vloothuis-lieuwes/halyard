@@ -243,10 +243,11 @@ func TestBarInDutch(t *testing.T) {
 
 func TestBarPerFocus(t *testing.T) {
 	s := &server{pages: map[string]*halyard.Page{"/p": keyPage()}}
-	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
-		Nav: []halyard.NavItem{{Label: "Home", Path: "/p", Key: "h"}}}
+	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
+	withMenu(s, testEntry{label: "Home", path: "/p", key: "h"})
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
+	h.until("Home")
 	h.key("?")
 	if f := h.footer(); !strings.Contains(f, "any other key closes") || strings.Contains(f, "? help") {
 		t.Fatalf("help footer %q", f)
@@ -258,8 +259,11 @@ func TestBarPerFocus(t *testing.T) {
 	}
 	h.key("j")
 	h.key("tab")
-	if f := h.footer(); !strings.Contains(f, "enter open") || !strings.Contains(f, "g… go to") {
-		t.Fatalf("nav footer %q", f)
+	if h.m.focus != menuID {
+		t.Fatalf("focus %q", h.m.focus)
+	}
+	if f := h.footer(); !strings.Contains(f, "enter open") {
+		t.Fatalf("menu pane footer %q", f)
 	}
 	h.key("tab")
 	h.key("p")

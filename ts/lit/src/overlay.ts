@@ -20,12 +20,12 @@
  */
 import type { Page } from "@sourcehaven/halyard";
 import type { HalyardAppElement } from "./app.js";
-import { ITEM_SELECTOR, NAV_SELECTOR, type Inspection } from "./inspect.js";
+import { ITEM_SELECTOR, type Inspection } from "./inspect.js";
 
-/** Elements that stand for an area: a screen, a region column, an empty region, the shell navigation. */
-const AREA_SELECTOR = "[data-hy-screen],.hy-region-empty,.hy-sidebar";
+/** Elements that stand for an area: a screen, a region column, an empty region, the menu page. */
+const AREA_SELECTOR = "[data-hy-screen],.hy-region-empty";
 /** Everything the toolbar can outline or pick. */
-const ANY_SELECTOR = `${ITEM_SELECTOR},${NAV_SELECTOR},${AREA_SELECTOR}`;
+const ANY_SELECTOR = `${ITEM_SELECTOR},${AREA_SELECTOR}`;
 
 const STYLE = `
 :host { all: initial; }
@@ -282,8 +282,6 @@ export class HyInspectOverlayElement extends HTMLElement {
         if (typeof app.inspect !== "function") continue;
         for (const el of app.querySelectorAll(ANY_SELECTOR)) {
           if (el.closest(".hy-leaving") || (modal && !modal.contains(el))) continue;
-          // The sidebar is an area only while it shows the shell navigation; leading regions outline themselves.
-          if (el.matches(".hy-sidebar") && !el.querySelector(NAV_SELECTOR)) continue;
           // An input control inside its own block row is the same item.
           const input = el.getAttribute("data-hy-input");
           if (input !== null && el.parentElement?.closest(`[data-hy-id="${CSS.escape(input)}"]`)) continue;
@@ -307,7 +305,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     if (this.parentNode !== home) home.append(this);
   }
 
-  /** A box with a tag for one item, nav entry or area element, or null when it names nothing. */
+  /** A box with a tag for one item, menu entry or area element, or null when it names nothing. */
   private box(app: HalyardAppElement, el: Element, r: DOMRect, pages: Map<Element, Map<string, string>>): HTMLElement | null {
     const d = this.describe(app, el, pages);
     if (!d) return null;
@@ -327,20 +325,18 @@ export class HyInspectOverlayElement extends HTMLElement {
 
   /** The kind and tag text of an element. */
   private describe(app: HalyardAppElement, el: Element, pages: Map<Element, Map<string, string>>): { kind: string; label: string; missing?: boolean } | null {
-    if (el.matches(NAV_SELECTOR)) {
-      const nav = app.inspect(el)["0 nav"];
-      return nav ? { kind: "nav", label: `nav ${nav.path}${nav.region ? ` in ${nav.region}` : ""}${nav.key ? `  [${nav.key}]` : ""}` } : null;
-    }
-    if (el.matches(".hy-sidebar")) return { kind: "area", label: "shell navigation" };
     if (el.matches(".hy-region-empty")) return { kind: "area", label: `region ${el.getAttribute("data-hy-region") ?? ""}  (empty)` };
     if (el.matches("[data-hy-screen]")) {
       const page = app.inspect(el)["1 page"];
       if (!page) return null;
-      const where = page.region ? `region ${page.region}` : "screen";
+      const where = page.menu ? "menu" : page.region ? `region ${page.region}` : "screen";
       return { kind: "area", label: `${where} ${page.path}${page.lens ? `  lens ${page.lens}` : ""}${page.stale ? "  (held)" : ""}` };
     }
     const view = el.closest("[data-hy-screen],[data-hy-for]");
     if (!view) return null;
+    // A menu entry tells where it leads (spec 10.6).
+    const entry = view.matches("[data-hy-menu]") && el.hasAttribute("data-hy-id") ? app.inspect(el)["0 entry"] : undefined;
+    if (entry) return { kind: "nav", label: `entry ${entry.path}${entry.region ? ` in ${entry.region}` : ""}${entry.key ? `  [${entry.key}]` : ""}` };
     // One page lookup per view, not per element.
     let types = pages.get(view);
     if (!types) {
@@ -366,9 +362,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     const title = document.createElement("strong");
     title.textContent = i["0 selected"]
       ? `${i["0 selected"].kind} ${(i["0 selected"].item as { id: string }).id}`
-      : i["0 nav"]
-        ? `nav ${i["0 nav"].path}`
-        : (i["1 page"]?.title ?? "");
+      : (i["1 page"]?.title ?? "");
     const close = button("Close", () => panel.remove());
     head.append(title, close);
     const pre = document.createElement("pre");
@@ -388,12 +382,12 @@ function button(text: string, onClick: (e: MouseEvent) => void): HTMLButtonEleme
   return b;
 }
 
-/** The innermost item, nav entry or area element on an event's path inside a `<halyard-app>`. */
+/** The innermost item or area element on an event's path inside a `<halyard-app>`. */
 function itemIn(e: Event): Element | null {
   for (const n of e.composedPath()) {
     if (!(n instanceof Element)) continue;
     if (n.localName === "halyard-app") return null;
-    if (!n.matches(ANY_SELECTOR) || (n.matches(".hy-sidebar") && !n.querySelector(NAV_SELECTOR))) continue;
+    if (!n.matches(ANY_SELECTOR)) continue;
     return appOf(n) ? n : null;
   }
   return null;

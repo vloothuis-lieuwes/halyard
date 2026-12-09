@@ -72,7 +72,7 @@ describe("relation inputs", () => {
 
 describe("regions", () => {
   const client = { page: async (path: string): Promise<Page> => ({ ...list(), path }), submit: async (): Promise<Outcome> => ({ outcome: "stored" }) };
-  const shell = { halyard: "2.1", title: "App", nav: [], regions: [{ id: "nav", type: "x.pane@1", path: "/_side" }] };
+  const shell = { halyard: "2.1", title: "App", regions: [{ id: "nav", type: "x.pane@1", path: "/_side" }] };
   const open = (to: string, region: string) => ({ id: "o", kind: "open" as const, label: "O", scope: { level: "block" as const }, to, region });
 
   it("keeps a region session while id, type and path stay", () => {
@@ -149,7 +149,7 @@ describe("regions", () => {
     const s = { ...shell, regions: [{ id: "a", type: "x.pane@2" }, { id: "b", type: "x.dock@1" }] };
     const fb = applyShellFallback(new Catalog([m]), ["x.pane@1"], s);
     expect(fb.regions).toEqual([{ id: "a", type: "x.pane@1" }]);
-    expect(capsFallbackShell(s, [])).toEqual({ halyard: "2.1", title: "App", nav: [] });
+    expect(capsFallbackShell(s, [])).toEqual({ halyard: "2.1", title: "App" });
   });
 });
 
@@ -162,7 +162,7 @@ describe("client", () => {
         if (calls.length > 2) return new Response(JSON.stringify({ code: "invalid" }), { status: 413 });
         return new Response(JSON.stringify({ id: "u1" }), { status: 200 });
       }
-      return new Response(JSON.stringify({ halyard: "2.1", title: "T", nav: [], regions: [{ id: "nav", type: "x.pane@1" }] }), { status: 200 });
+      return new Response(JSON.stringify({ halyard: "2.1", title: "T", regions: [{ id: "nav", type: "x.pane@1" }] }), { status: 200 });
     }) as typeof globalThis.fetch;
     const c = new HalyardClient({ base: "http://x/h/", token: "tok", fetch, caps: ["x.pane@1"] });
     expect((await c.shell()).regions?.[0]?.id).toBe("nav");
@@ -181,7 +181,7 @@ describe("client", () => {
 
 describe("regionsOf with wrong types (spec 10.2.1)", () => {
   it("drops entries of the wrong type and never throws", () => {
-    const shell = { halyard: "2.1", title: "A", nav: [] } as unknown as Shell;
+    const shell = { halyard: "2.1", title: "A" } as unknown as Shell;
     const bad = (regions: unknown) => regionsOf({ halyard: "2.1", path: "/x", title: "X", position: "1", blocks: [], regions } as unknown as Page, shell);
     expect(bad({})).toEqual([]);
     expect(bad([null, 5, "x", [], { id: 5, type: "x.pane@1" }, { id: "a", type: 5 }, { id: "b", type: "x.pane@1", path: 5 }, { id: "ok", type: "x.pane@1" }]))

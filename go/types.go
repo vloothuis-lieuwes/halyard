@@ -35,6 +35,9 @@ type Page struct {
 	// Regions are the regions of this screen (spec 10.2). Nil: the
 	// shell's. Empty: none.
 	Regions []Region `json:"regions,omitzero"`
+	// Menu is the path of the menu page of this screen (spec 10.6). Empty:
+	// the shell's. It counts only on the page of a screen.
+	Menu string `json:"menu,omitempty"`
 }
 
 // Choice is one value with its label, as an input's choices and an
@@ -323,10 +326,11 @@ type Patch struct {
 
 // Shell is what a client loads first.
 type Shell struct {
-	Halyard string    `json:"halyard"`
-	Title   string    `json:"title"`
-	Home    string    `json:"home,omitempty"`
-	Nav     []NavItem `json:"nav"`
+	Halyard string `json:"halyard"`
+	Title   string `json:"title"`
+	Home    string `json:"home,omitempty"`
+	// Menu is the path of the menu page (spec 10.6). See [Page.Menu].
+	Menu string `json:"menu,omitempty"`
 	// Regions are the regions of screens whose page declares none (spec
 	// 10.2).
 	Regions []Region `json:"regions,omitempty"`
@@ -339,22 +343,6 @@ type Shell struct {
 	// Search is the path of a page that finds items by text (spec 10.5).
 	// A client fetches it with the text as query q.
 	Search string `json:"search,omitempty"`
-}
-
-// NavItem is one navigation entry.
-type NavItem struct {
-	Label string `json:"label"`
-	Path  string `json:"path"`
-	Group string `json:"group,omitempty"`
-	// Prefetch lets the client fetch Path early (spec 10.3).
-	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
-	// Key names the entry for the keyboard (spec 10.4).
-	Key string `json:"key,omitempty"`
-	// Weight "main" keeps the entry in reach on a small screen (spec 10).
-	Weight string `json:"weight,omitempty"`
-	// Region is the id of a region of the current screen to open Path in
-	// (spec 10.2.3). Without that region the entry opens as a screen.
-	Region string `json:"region,omitempty"`
 }
 
 func orID(label, id string) string {

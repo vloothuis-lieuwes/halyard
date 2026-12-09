@@ -109,8 +109,11 @@ HalyardApp(server: url, renderers: renderers)
   does not draw or whose props fail to decode, and keeps one region stack
   per region with `regionOpen` and `regionKeep`. Each region shows its top
   page, or its own path, as a live page with its own session; hidden pages
-  have no view, so their streams close. Leading regions fill the sidebar;
-  without them it is the shell `nav`. Trailing regions show in an
+  have no view, so their streams close. The menu page (spec 10.6) heads
+  the sidebar, then the leading regions; it is a live page that behaves as
+  a leading region with no id, kept while the screen's menu path stays, and
+  shows its problem with a retry when it fails. A phone shows it as the Menu
+  tab, and its main entries as tabs. Trailing regions show in an
   inspector: a column on wide screens, a sheet on compact ones. A close
   button closes the top page of a non-empty region stack. A region page
   sends no stack; its navigation goes through `regionNavigate`, and only
@@ -119,16 +122,16 @@ HalyardApp(server: url, renderers: renderers)
   Overlay regions (spec 10.2.3) float beside the sidebar over the detail
   column on iPad and macOS, and show in a sheet on a phone. The `Navigator`
   keeps the opener of each page of a region stack beside it: the `open`
-  action's id, the block it acts on and the page it is on, or the shell
-  `nav` entry's path. A close or cut drops openers with their pages; an
+  action's id, the block it acts on and the page it is on, or the menu
+  entry's path. A close or cut drops openers with their pages; an
   update in place keeps them. In an overlay region, activating a page's
   opener again closes that page and the pages above it, and asks first
   about unsaved edits, instead of fetching it again. A second activation within the double
   click interval does nothing. A query form keeps no opener, so sending it
   again shows new results. After Escape, the close button, an outside
   click or a toggle, the opener's block gets focus back: its page scrolls
-  to it, highlights it for a moment and moves VoiceOver to it; a nav entry
-  in the sidebar gets VoiceOver focus. SwiftUI has no way to name the view
+  to it, highlights it for a moment and moves VoiceOver to it; a menu entry
+  in the sidebar gets VoiceOver focus through its lens. SwiftUI has no way to name the view
   that held keyboard focus, so keyboard focus is left to the system, as it
   is when the opener's block or page is no longer on screen. On the
   floating panel, a clear layer under the panel covers the detail column

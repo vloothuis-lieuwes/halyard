@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -399,31 +400,41 @@ func (m *model) footerStatus() string {
 	return m.status
 }
 
-// keyHints are the hints for the focused pane, most useful first.
-func (m *model) keyHints() []hint {
-	tail := []hint{{key: "tab", label: T("pane")}, {key: "q", label: T("quit")}}
-	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second && m.shell != nil {
-		var hs []hint
-		keys := shell.NavKeys(m.shell)
-		for _, n := range m.shell.Nav {
-			if n.Key != "" && keys[n.Key] == n.Path {
-				hs = append(hs, hint{key: n.Key, label: barLabel(n.Label)})
-				delete(keys, n.Key)
-			}
-		}
-		if len(hs) > 0 {
-			return hs
+// menuKeyHints are the usable keys of the menu (spec 10.4), with their
+// entry labels, in block order.
+func (m *model) menuKeyHints() []hint {
+	mp := m.shownMenu()
+	keys := maps.Clone(mp.keys)
+	var hs []hint
+	for _, e := range mp.entries {
+		if k := e.Action.Key; k != "" && keys[k] == e.Path {
+			hs = append(hs, hint{key: k, label: barLabel(e.Label)})
+			delete(keys, k)
 		}
 	}
-	if m.focus == focusNav {
-		hs := []hint{{key: "enter", label: T("open")}}
-		if m.shell != nil && len(shell.NavKeys(m.shell)) > 0 {
-			hs = append(hs, hint{key: "g…", label: T("go to")})
+	return hs
+}
+
+// mainHints are the main entries of the menu that have a usable key, as
+// "g key" hints (spec 10): a terminal keeps them in reach in its key bar.
+func (m *model) mainHints() []hint {
+	mp := m.shownMenu()
+	var hs []hint
+	for _, e := range mp.main {
+		if k := e.Action.Key; k != "" && mp.keys[k] == e.Path {
+			hs = append(hs, hint{key: "g " + k, label: barLabel(e.Label)})
 		}
-		if len(m.stack) > 0 {
-			hs = append(hs, hint{key: "esc", label: T("page")})
+	}
+	return hs
+}
+
+// keyHints are the hints for the focused pane, most useful first.
+func (m *model) keyHints() []hint {
+	tail := append(m.mainHints(), hint{key: "tab", label: T("pane")}, hint{key: "q", label: T("quit")})
+	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
+		if hs := m.menuKeyHints(); len(hs) > 0 {
+			return hs
 		}
-		return append(hs, tail...)
 	}
 	pv := m.focusedPV()
 	if pv == nil || pv.res == nil || pv.page == nil {

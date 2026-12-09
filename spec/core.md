@@ -2355,7 +2355,8 @@ page's `menu`, else the shell's. Only the page of a screen counts: a
 `menu` on a region page or on a menu page is ignored. A `menu` that breaks
 the path rules of 10.1 counts as absent; the client reports it to
 developers, and a library's strict check reports it to the server's
-developers.
+developers. While a task is on top of the screen stack, the menu is that
+of the anchor (10.2.4), so opening a task does not change the menu.
 
 The name says what the page is: the list of what the app offers. It
 stays the menu whether a client draws it as a column, a tab or a list.

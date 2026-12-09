@@ -140,6 +140,13 @@ type pageView struct {
 	// factsOver: the facts are over the server budget, so the header may
 	// clip them (spec 2.2).
 	factsOver bool
+	// menu holds the entries of the menu page, per change, when this page
+	// view shows the menu (spec 10.6). They come from the page as the
+	// server sent it.
+	menu menuPage
+	// current is the block id of the menu entry marked as current, when
+	// this page view shows the menu.
+	current string
 	// factsClipped is the position of the page whose clipped facts are in
 	// the log, so each page logs that once.
 	factsClipped string
@@ -176,8 +183,8 @@ type pageView struct {
 }
 
 type drawKey struct {
-	row, width, height int
-	selected, marked   bool
+	row, width, height        int
+	selected, marked, current bool
 }
 
 // row is one drawn item of a page. A row with action is a form action,
@@ -231,10 +238,9 @@ type model struct {
 	width  int
 	height int
 
-	shell  *halyard.Shell
-	navSel int
-	// focus is what has the keyboard: "" the main screen, focusNav the
-	// shell nav, else the id of a region.
+	shell *halyard.Shell
+	// focus is what has the keyboard: "" the main screen, menuID the
+	// menu, else the id of a region.
 	focus string
 	// flat separates the columns with a rule instead of drawing each in
 	// a titled box (Config.Flat).
@@ -258,7 +264,7 @@ type model struct {
 	browser *browser
 	form    *form
 	help    bool
-	// gAt is when the user last pressed g, to open a nav entry by its key
+	// gAt is when the user last pressed g, to open a menu entry by its key
 	// next (spec 10.4).
 	gAt time.Time
 
@@ -406,8 +412,8 @@ func (m *model) hold(pv, prev *pageView, crumbs []string) {
 
 func (m *model) back() {
 	if len(m.stack) <= 1 {
-		if m.hasNav() {
-			m.focus = focusNav
+		if m.hasMenu() {
+			m.focus = menuID
 		}
 		return
 	}
@@ -450,6 +456,7 @@ func (m *model) refresh(pv *pageView) {
 		}
 	}()
 	pv.page, pv.res, pv.rows, pv.stops, pv.facts, pv.factsOver = nil, nil, nil, nil, nil, false
+	pv.menu = menuPage{}
 	if pv.snap.Page == nil {
 		return
 	}
@@ -465,6 +472,9 @@ func (m *model) refresh(pv *pageView) {
 		return
 	}
 	pv.page, pv.res, pv.raw = p, res, raw
+	if pv.region == menuID {
+		pv.menu = menuPage{entries: raw.MenuEntries(), main: raw.MainEntries(), keys: raw.MenuKeys()}
+	}
 	var factProbs []manifest.Problem
 	pv.facts, factProbs = page.Facts(p)
 	pv.factsOver = slices.ContainsFunc(factProbs, func(pr manifest.Problem) bool { return pr.Code == page.CodeBudget })
@@ -630,10 +640,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		s := *msg.shell
 		s.Title = Line(s.Title)
-		s.Nav = slices.Clone(s.Nav)
-		for i := range s.Nav {
-			s.Nav[i].Label, s.Nav[i].Group = Line(s.Nav[i].Label), Line(s.Nav[i].Group)
-		}
 		m.shell = &s
 		// A shell without lang keeps the starting language (spec 10).
 		lang := s.Lang
@@ -642,26 +648,24 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		setLocale(lang, s.TimeZone)
 		home := s.Home
-		if home == "" && len(s.Nav) > 0 {
-			home = s.Nav[0].Path
-		}
 		if m.start != "" {
 			home = m.start
 		}
-		if i := slices.IndexFunc(s.Nav, func(n halyard.NavItem) bool { return n.Path == home }); i >= 0 {
-			m.navSel = i
-		}
+		// The first page and the shell's menu load at once (spec 10.6).
+		m.syncMenu(shell.MenuOf(&s, nil))
 		if home != "" {
 			m.open(home, false)
-		} else {
-			m.focus = focusNav
+		} else if m.hasMenu() {
+			m.focus = menuID
 		}
 		return m, nil
 	case changedMsg:
 		msg.pv.notified.Store(false)
 		if rg := m.regionOf(msg.pv); rg != nil {
 			m.refresh(msg.pv)
-			if msg.pv.snap.Gone != nil {
+			// A menu that fails shows its problem in its place, with a
+			// retry (spec 10.6).
+			if msg.pv.snap.Gone != nil && rg.entry.ID != menuID {
 				m.failed(rg)
 			}
 		} else if slices.Contains(m.stack, msg.pv) {
@@ -807,11 +811,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	s := k.String()
 	if !m.gAt.IsZero() && time.Since(m.gAt) < 2*time.Second {
 		m.gAt = time.Time{}
-		if path, ok := shell.NavKeys(m.shell)[s]; ok {
-			for _, n := range m.shell.Nav {
-				if n.Key == s && n.Path == path {
-					return m.openEntry(n)
-				}
+		for _, e := range m.menuEntries() {
+			if e.Action.Key == s && halyard.ValidNavKey(s) {
+				// The first entry with the key wins (spec 10.4).
+				return m.openEntry(e)
 			}
 		}
 	} else {
@@ -832,9 +835,6 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "shift+tab":
 		m.cycleFocus(-1)
 		return nil
-	}
-	if m.focus == focusNav {
-		return m.navKey(s)
 	}
 	pv := m.focusedPV()
 	if pv == nil {
@@ -900,6 +900,12 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			m.scroll(pv, n)
 		}
 	case "r":
+		if rg := m.regionOf(pv); rg != nil && rg.entry.ID == menuID && (pv.snap.Gone != nil || pv.page == nil) {
+			// A failed menu starts afresh: a gone page stays gone in its
+			// session (spec 10.6).
+			m.show(rg)
+			return nil
+		}
 		m.setInfo(T("Reloading…"))
 		pv.sess.Retry()
 		return func() tea.Msg {
@@ -925,26 +931,6 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.edit(pv)
 	default:
 		return m.hotkey(pv, s)
-	}
-	return nil
-}
-
-func (m *model) navKey(s string) tea.Cmd {
-	n := len(m.shell.Nav)
-	if n == 0 {
-		return nil
-	}
-	switch s {
-	case "up", "k":
-		m.navSel = (m.navSel - 1 + n) % n
-	case "down", "j":
-		m.navSel = (m.navSel + 1) % n
-	case "enter", "right", "l":
-		return m.openEntry(m.shell.Nav[m.navSel])
-	case "esc":
-		if len(m.stack) > 0 {
-			m.focus = ""
-		}
 	}
 	return nil
 }
@@ -1387,6 +1373,9 @@ func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string
 	if !ok {
 		return nil
 	}
+	if e, ok := m.entryOf(pv, raw, subject); ok {
+		return m.openEntry(e)
+	}
 	if raw.Region == "" && m.regionOf(pv) == nil {
 		m.follow(halyard.Nav{To: to, Intent: raw.Intent})
 		return nil
@@ -1540,50 +1529,27 @@ func (m *model) View() tea.View {
 	return v
 }
 
-func (m *model) renderNav() string {
-	var lines []string
-	group := ""
-	for i, n := range m.shell.Nav {
-		if n.Group != group && n.Group != "" {
-			if len(lines) > 0 {
-				lines = append(lines, "")
-			}
-			lines = append(lines, Styles.Dim.Render(n.Group))
-		}
-		group = n.Group
-		label := n.Label
-		active := len(m.stack) > 0 && m.stack[0].sess.Path() == n.Path
-		switch {
-		case m.focus == focusNav && i == m.navSel:
-			label = Styles.Marker.Render("› ") + Styles.NavActive.Render(label)
-		case active:
-			label = "  " + Styles.NavActive.Render(label)
-		default:
-			label = "  " + Styles.Nav.Render(label)
-		}
-		lines = append(lines, label)
-		if m.mark != nil && m.mark.pv == nil && m.focus == focusNav && i == m.navSel {
-			m.markLine(lines, len(lines)-1, 1, 28)
-		}
-	}
-	return lipgloss.NewStyle().MaxWidth(28).Render(strings.Join(lines, "\n"))
-}
-
 // renderPage draws the page rows, scrolled so the selection shows. Only the
 // rows on screen are drawn, so the work per frame does not grow with the
 // page.
 func (m *model) renderPage(pv *pageView, width, height int) string {
+	// The menu never goes empty without a sign: it shows its problem
+	// with a way to try again (spec 10.6).
+	retry := ""
+	if pv.region == menuID {
+		retry = "\n" + Styles.Key.Render("r") + " " + Styles.Dim.Render(T("try again"))
+	}
 	if pv.snap.Gone != nil {
 		g := pv.snap.Gone
 		msg := T("This page is no longer available.")
 		if g.Detail != "" {
 			msg = Clean(clip(g.Detail, maxText))
 		}
-		return Styles.Problem.Render(msg)
+		return lipgloss.NewStyle().MaxWidth(width).Render(Styles.Problem.Render(msg) + retry)
 	}
 	if pv.page == nil {
 		if pv.snap.Err != nil {
-			return Styles.Problem.Render(errText(pv.snap.Err))
+			return lipgloss.NewStyle().MaxWidth(width).Render(Styles.Problem.Render(errText(pv.snap.Err)) + retry)
 		}
 		// Nothing was on view before this page: a placeholder, only once
 		// it is slow.
@@ -1591,6 +1557,9 @@ func (m *model) renderPage(pv *pageView, width, height int) string {
 			return Styles.Dim.Render(T("Loading…"))
 		}
 		return ""
+	}
+	if pv.region == menuID {
+		pv.current = m.currentEntry(pv)
 	}
 	problems := m.renderProblems(pv, width)
 	listH := height
@@ -1673,6 +1642,7 @@ func dimMarker(lines []string) []string {
 	out := make([]string, len(lines))
 	for j, l := range lines {
 		l = strings.Replace(l, Styles.Marker.Render("▌◆"), Styles.Dim.Render("▌")+Styles.Marker.Render("◆"), 1)
+		l = strings.Replace(l, Styles.Marker.Render("▌•"), Styles.Dim.Render("▌")+Styles.Marker.Render("•"), 1)
 		out[j] = strings.Replace(l, Styles.Marker.Render("▌ "), Styles.Dim.Render("▌ "), 1)
 	}
 	return out
@@ -1694,7 +1664,8 @@ func (pv *pageView) titled(i int) bool {
 // rowLines draws row i, at most height lines, with a blank line before a
 // markup header or the first link.
 func (m *model) rowLines(pv *pageView, i, width, height int) []string {
-	key := drawKey{i, width, height, i == pv.sel, pv.rows[i].block != nil && pv.marked[pv.rows[i].block.ID]}
+	b := pv.rows[i].block
+	key := drawKey{i, width, height, i == pv.sel, b != nil && pv.marked[b.ID], b != nil && b.ID == pv.current}
 	out, ok := pv.drawn[key]
 	if !ok {
 		out = m.drawRow(pv, i, width, height)
@@ -1764,7 +1735,12 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		out = append(out, "")
 	}
 	marker := "  "
+	current := r.block != nil && r.block.ID == pv.current
 	switch {
+	case current && i == pv.sel:
+		marker = Styles.Marker.Render("▌•")
+	case current:
+		marker = Styles.Marker.Render(" •")
 	case r.block != nil && pv.marked[r.block.ID] && i == pv.sel:
 		marker = Styles.Marker.Render("▌◆")
 	case r.block != nil && pv.marked[r.block.ID]:
