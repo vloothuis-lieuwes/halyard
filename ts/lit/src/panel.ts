@@ -19,6 +19,21 @@ export interface PanelHandlers {
   logView(v: ViewRef): void;
   close(): void;
   copy(text: string): Promise<boolean>;
+  /** Edit mode, when the app loaded it (`@sourcehaven/halyard-lit/inspect-edit`). */
+  editor?: PanelEditor;
+}
+
+/** The inspector's edit mode in the panel. */
+export interface PanelEditor {
+  /** Whether the selected item can be edited: a block or markup entry of a live view. */
+  can: boolean;
+  /** Whether the editor shows. */
+  open: boolean;
+  toggle(): void;
+  /** The editor of the selected item, drawn in place of its Props and Decorations while open. */
+  item(sel: Selected): TemplateResult;
+  /** The edit controls of the page: its lens and the reset of every edit. */
+  page(p: PageInfo): TemplateResult;
 }
 
 /** Styles of the panel, for the overlay's shadow root. */
@@ -37,7 +52,8 @@ export const PANEL_STYLE = `
 .panel td, .panel th, .panel code, .panel .chip, .panel .link, .panel .sub, .panel li { unicode-bidi: isolate; }
 .panel .badge { padding: 0 6px; border-radius: 3px; color: #fff; font-weight: 600; }
 .panel .k-block { background: #1d6fd8; } .panel .k-markup { background: #c46a00; } .panel .k-mark { background: #8b3fc7; }
-.panel .k-page { background: #00838f; }
+.panel .k-page { background: #00838f; } .panel .k-edits { background: #b0128c; }
+.panel .body .tools button { border: 1px solid #999; border-radius: 4px; padding: 1px 8px; background: var(--bg); color: var(--fg); cursor: pointer; font: inherit; }
 .panel .chip { display: inline-block; padding: 0 5px; margin: 1px 2px 1px 0; border: 1px solid var(--line); border-radius: 9px; white-space: nowrap; }
 .panel .chip.ok { color: var(--ok); border-color: currentColor; } .panel .chip.bad { color: var(--bad); border-color: currentColor; }
 .panel .chip.warn { color: var(--warn); border-color: currentColor; } .panel .chip.off { color: var(--muted); text-decoration: line-through; }
@@ -53,6 +69,8 @@ export const PANEL_STYLE = `
 .panel .lvl.error { color: var(--bad); } .panel .lvl.warning { color: var(--warn); } .panel .lvl.info { color: var(--muted); }
 .panel .gone { color: var(--warn); font-weight: 600; }
 .panel .muted { color: var(--muted); }
+.panel .chip.edited { color: #b0128c; border-color: currentColor; } .panel .chip.edited.conflict { color: var(--warn); }
+.panel .tools button.edit[aria-pressed="true"] { background: #b0128c; border-color: #b0128c; color: #fff; }
 .panel ul { margin: 2px 0; padding-left: 16px; }
 .panel .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .panel .link { border: 0; background: none; padding: 0 2px; color: var(--code); cursor: pointer; font: inherit; text-decoration: underline dotted; }
@@ -76,9 +94,10 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
     <header>
       <div class="top">
         ${sel
-          ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${t(sel.type)}</code>` : nothing}${renderChip(sel)}`
+          ? html`<span class="badge k-${sel.kind}">${sel.kind}</span>${sel.type ? html`<code>${t(sel.type)}</code>` : nothing}${renderChip(sel)}${sel.edited ? html`<span class="chip edited ${sel.edited.some((d) => d.conflict) ? "conflict" : ""}" title=${sel.edited.some((d) => d.conflict) ? "Edited locally; the server changed this item since" : "Edited locally in the inspector"}>edited</span>` : nothing}`
           : html`<span class="badge k-page">page</span><strong>${t(pg?.title ?? (i.leaving ? "leaving view" : "no Halyard view"))}</strong>`}
         <span class="tools">
+          ${sel && h.editor?.can ? html`<button type="button" class="edit" aria-pressed=${String(h.editor.open)} title="Change this item locally; while edits show, the page sends no submit or upload" @click=${h.editor.toggle}>Edit</button>` : nothing}
           ${sel || pg ? html`<button type="button" title="Copy this item as context for a coding agent" @click=${(e: Event) => copyTo(e, h, agentText(i))}>Copy for agent</button>` : nothing}
           <button type="button" @click=${(e: Event) => copyTo(e, h, json)}>Copy JSON</button>
           <button type="button" class="close" @click=${h.close}>Close</button>
@@ -91,6 +110,7 @@ export function panelView(i: Inspection, h: PanelHandlers, gone = false): Templa
     </header>
     <div class="body">
       ${sel ? selectedView(sel, h) : nothing}
+      ${!sel && pg && h.editor ? h.editor.page(pg) : nothing}
       ${entry ? section("Menu entry", null, entryView(entry)) : nothing}
       ${i.leaving ? html`<p class="muted">The element belongs to a view that is leaving the screen.</p>` : nothing}
       ${i.none ? html`<p class="muted">No Halyard view holds the element.</p>` : nothing}
@@ -133,10 +153,12 @@ async function copyTo(e: Event, h: PanelHandlers, text: string): Promise<void> {
 }
 
 function selectedView(sel: Selected, h: PanelHandlers): TemplateResult {
+  const editing = h.editor?.can && h.editor.open;
   return html`
-    ${sel.props.length || sel.kind !== "mark" ? section("Props", sel.props.length, propsView(sel.props)) : nothing}
+    ${editing ? h.editor!.item(sel) : nothing}
+    ${!editing && (sel.props.length || sel.kind !== "mark") ? section("Props", sel.props.length, propsView(sel.props)) : nothing}
     ${sel.fields?.length ? section("Fields", sel.fields.length, fieldsView(sel.fields)) : nothing}
-    ${sel.decor?.length ? section("Decorations", sel.decor.length, html`<div>${sel.decor.map((d) => decorChip(d, h))}</div>`) : nothing}
+    ${!editing && sel.decor?.length ? section("Decorations", sel.decor.length, html`<div>${sel.decor.map((d) => decorChip(d, h))}</div>`) : nothing}
     ${section("Tree", sel.tree.children.length || null, treeView(sel, h))}
     ${section("Actions", sel.actions.length, actionsView(sel.actions))}
     ${sel.class || sel.v ? section("Class and versions", null, classView(sel)) : nothing}
@@ -250,6 +272,7 @@ function actionRow(a: ActionRow): TemplateResult {
     <th><span class="chip ${a.offered ? "ok" : "off"}" title=${a.offered ? "offered" : "not offered"}>${a.offered ? "✓" : "✗"}</span></th>
     <td>
       <strong>${t(a.label)}</strong> <code>${t(a.id)}</code> <span class="chip">${t(a.kind)}</span><span class="chip">${t(where)}${target ? html` → <span class="mono">${t(target)}</span>` : nothing}</span>
+      ${a.byEdit ? html`<span class="chip edited" title="The page as sent does not offer it here; an inspector edit does. Nothing is sent while edits are shown.">only with edits</span>` : nothing}
       ${a.weight ? html`<span class="chip">${t(a.weight)}</span>` : nothing}${a.key ? html`<span class="chip">key ${t(a.key)}</span>` : nothing}${a.running ? html`<span class="chip warn">running</span>` : nothing}
       ${a.to ? html`<div class="mono">to ${t(a.to)}${a.filled ? html` = ${t(a.filled)}` : ""}${a.intent ? html` · ${t(a.intent)}` : ""}${a.region ? html` · region ${t(a.region)}` : ""}</div>` : nothing}
       ${a.confirm ? html`<div>confirm: ${t(a.confirm)}</div>` : nothing}
@@ -316,7 +339,7 @@ function findingsView(list: Finding[], h: PanelHandlers, screen?: string): Templ
     (f) => html`<tr class="level-${f.level}">
       <th><span class="lvl ${f.level}" title=${f.level} aria-label=${f.level}>${LEVEL_ICON[f.level]}</span></th>
       <td class="mono">${t(f.code)}</td>
-      <td>${t(f.message)}${f.id ? html` · ${pickButton(f.id, f.id, h, "", "", screen)}` : nothing}</td>
+      <td>${t(f.message)}${f.id ? html` · ${pickButton(f.id, f.id, h, "", "", screen)}` : nothing}${f.edited ? html` <span class="chip edited" title="About an item edited in the inspector: not counted in the toolbar badge">edited</span>` : nothing}</td>
     </tr>`,
   )}</table>`;
 }
@@ -327,6 +350,8 @@ export function problemCount(list: readonly ViewHealth[]): { count: number; wors
   let worst: Finding["level"] | null = null;
   for (const v of list) {
     for (const f of v.findings) {
+      // A finding about an edited item may come from the edit, not from the server.
+      if (f.edited) continue;
       if (f.more) {
         count += f.more.error + f.more.warning;
         if (f.more.error) worst = "error";
@@ -362,6 +387,46 @@ export function healthPanelView(list: readonly ViewHealth[], h: PanelHandlers): 
             </details>`;
           })
         : html`<p class="muted">Nothing to report.</p>`}
+    </div>
+  </section>`;
+}
+
+/** A view with local edits, for the list of edits. */
+export interface EditedView {
+  /** The view's screen key, naming its app by index as in {@link healthPanelView}. */
+  screen: string;
+  path: string;
+  items: { id: string; conflict?: true }[];
+  /** The page's lens is edited. */
+  lens?: true;
+  /** Removes the view's edits. */
+  reset(): void;
+}
+
+/** The panel listing the local edits of every drawn page. */
+export function editsPanelView(list: readonly EditedView[], h: PanelHandlers): TemplateResult {
+  return html`<section class="panel" role="dialog" aria-label="Halyard local edits">
+    <header>
+      <div class="top">
+        <span class="badge k-edits">edits</span><strong>Local edits</strong>
+        <span class="tools"><button type="button" class="close" @click=${h.close}>Close</button></span>
+      </div>
+      <div class="sub">Changes made in the inspector. They are shown only in this tab, and pages with edits send no submit.</div>
+    </header>
+    <div class="body">
+      ${list.length
+        ? list.map(
+            (v) => html`<details open><summary>${t(v.path)} <span class="n">(${v.items.length + (v.lens ? 1 : 0)})</span></summary>
+              <table>
+                ${v.lens ? html`<tr><th>lens</th><td class="muted">the page's lens is edited</td></tr>` : nothing}
+                ${v.items.map(
+                  (it) => html`<tr><th>${pickButton(it.id, it.id, h, "", "", v.screen)}</th><td>${it.conflict ? html`<span class="chip warn">server changed it</span>` : html`<span class="chip edited">edited</span>`}</td></tr>`,
+                )}
+              </table>
+              <div class="tools"><button type="button" class="reset" @click=${v.reset}>Reset all on this page</button></div>
+            </details>`,
+          )
+        : html`<p class="muted">No local edits.</p>`}
     </div>
   </section>`;
 }

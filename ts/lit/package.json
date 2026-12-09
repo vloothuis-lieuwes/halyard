@@ -17,6 +17,10 @@
       "types": "./dist/overlay.d.ts",
       "import": "./dist/overlay.js"
     },
+    "./inspect-edit": {
+      "types": "./dist/inspect-edit.d.ts",
+      "import": "./dist/inspect-edit.js"
+    },
     "./style.css": "./style.css"
   },
   "main": "./dist/index.js",
@@ -29,9 +33,11 @@
     "./dist/app.js",
     "./dist/controls.js",
     "./dist/overlay.js",
+    "./dist/inspect-edit.js",
     "./src/app.ts",
     "./src/controls.ts",
     "./src/overlay.ts",
+    "./src/inspect-edit.ts",
     "./style.css",
     "./example/*.css"
   ],

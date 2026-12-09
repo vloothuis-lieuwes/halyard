@@ -12,6 +12,7 @@ import {
   type Page,
   type Screen,
   type Submit,
+  MAX_HELD_FRAMES,
 } from "../src/index.js";
 import { loadVectors } from "./vectors.js";
 
@@ -1082,5 +1083,73 @@ describe("autosave changes (spec 6.5.4)", () => {
     await s.apply(formFrame("t5", "s5"));
     await s.submit(s.page!.actions![0]!, { subject: "f", values: { title: "b" }, read });
     expect(c.submits[0]!.preconditions).toEqual({ title: "t1" });
+  });
+
+  it("shows an overlay, keeps the base, and sends no submit while it is set", async () => {
+    const c = new FakeClient();
+    c.pages = [board()];
+    const s = open(c);
+    await s.load();
+    const base = s.page!;
+    const id = base.blocks[0]!.id;
+    s.setOverlay((p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? { ...b, label: "edited" } : b)) }));
+    expect(s.overlaid).toBe(true);
+    expect(s.page!.blocks[0]!.label).toBe("edited");
+    expect(s.base!.blocks[0]!.label).not.toBe("edited");
+    expect(s.read()!.page.blocks[0]!.label).not.toBe("edited");
+    const err = await s.submit(base.actions![1]!, { subject: id, values: { priority: "low" } }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SubmitDropped);
+    expect((err as SubmitDropped).reason).toBe("sandboxed");
+    expect(c.submits).toEqual([]);
+    s.setOverlay(null);
+    expect(s.overlaid).toBe(false);
+    expect(s.page).toBe(s.base);
+    await s.submit(base.actions![1]!, { subject: id, values: { priority: "low" } });
+    expect(c.submits.length).toBe(1);
+  });
+
+  it("holds stream frames in order, applies them on flush and release, and never holds gone", async () => {
+    const c = new FakeClient();
+    c.pages = [board(), { ...board(), position: "p9" }];
+    const s = open(c);
+    await s.load();
+    expect(s.held).toBeNull();
+    await s.hold(true);
+    await s.apply({ position: "p2", base: "p1", patch: { blocks: [{ id: "A", type: "entry@1", label: "Alpha 2" }] } });
+    await s.apply({ position: "p3", base: "p2", patch: { blocks: [{ id: "A", type: "entry@1", label: "Alpha 3" }] } });
+    expect(s.held).toBe(2);
+    expect(s.page!.position).toBe("p1");
+    await s.flush();
+    expect(s.page!.position).toBe("p3");
+    expect(titleOf(s.page, "A")).toBe("Alpha 3");
+    expect(s.held).toBe(0);
+    await s.apply({ position: "p4", base: "p3", patch: { blocks: [{ id: "A", type: "entry@1", label: "Alpha 4" }] } });
+    expect(s.held).toBe(1);
+    await s.hold(false);
+    expect(s.held).toBeNull();
+    expect(titleOf(s.page, "A")).toBe("Alpha 4");
+    await s.hold(true);
+    for (let i = 0; i <= MAX_HELD_FRAMES; i++) await s.apply({ position: `q${i}`, reload: true });
+    expect(s.held).toBe(MAX_HELD_FRAMES + 1);
+    await s.hold(false);
+    expect(c.fetches).toBe(2);
+    expect(s.page!.position).toBe("p9");
+    await s.hold(true);
+    await s.apply({ position: "p10", gone: { code: "forbidden" } });
+    expect(s.gone?.code).toBe("forbidden");
+  });
+
+  it("fetches again instead of replaying held frames when a fetch installed a newer page meanwhile", async () => {
+    const c = new FakeClient();
+    c.pages = [board(), { ...board(), position: "p5" }, { ...board(), position: "p6" }];
+    const s = open(c);
+    await s.load();
+    await s.hold(true);
+    await s.apply({ position: "p2", page: { ...board(), position: "p2" } });
+    await s.load();
+    expect(s.page!.position).toBe("p5");
+    await s.hold(false);
+    expect(s.page!.position).toBe("p6");
+    expect(c.fetches).toBe(3);
   });
 });

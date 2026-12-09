@@ -28,6 +28,7 @@ import {
   type QuoteValues,
   type ReadPoint,
   type Screen,
+  SubmitDropped,
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
 import { checkInputs, SAVING_MS } from "./form.js";
@@ -163,6 +164,8 @@ export class PageContext {
   /** The autosave state of each input block, by block id (spec 6.5.4). */
   auto = new Map<string, AutoState>();
   private ids = new Map<string, string>();
+  /** The app's file transport, wrapped to refuse uploads while inspector edits are shown. */
+  private guarded: { from: FileTransport; files: FileTransport } | null = null;
   targets: TargetRequest | null = null;
   /** Marks the user activated, to pick one and an action (spec 3.1). */
   markChoice: MarkItem[] | null = null;
@@ -198,7 +201,14 @@ export class PageContext {
     readonly session: PageSession,
     readonly renderers: Renderers,
     private readonly host: ScreenHost,
-  ) {}
+  ) {
+    // When inspector edits end, by any route, drafts typed under them go: they may fit only the edited inputs.
+    let overlaid = session.overlaid;
+    session.subscribe?.((s) => {
+      if (overlaid && !s.overlaid) this.forgetDrafts();
+      overlaid = s.overlaid;
+    });
+  }
 
   update(): void {
     this.host.update();
@@ -365,7 +375,14 @@ export class PageContext {
 
   /** How files move, or null. */
   get files(): FileTransport | null {
-    return this.host.files;
+    const f = this.host.files;
+    if (!f) return f;
+    if (this.guarded?.from === f) return this.guarded.files;
+    // While inspector edits are shown, nothing built from them may reach the server: an edit can make an input a file input.
+    // Checked at each upload, since a control keeps the transport it was drawn with.
+    const files: FileTransport = { ...f, upload: (file, signal) => (this.session.overlaid ? Promise.reject(new Error(msg("sandboxed"))) : f.upload(file, signal)) };
+    this.guarded = { from: f, files };
+    return files;
   }
 
   /** The URL of a server path for an image, or null. */
@@ -617,7 +634,7 @@ export class PageContext {
       out = await this.session.submit(a, perf);
     } catch (e) {
       // Dropped, timed out or unknown: never sent again without a new edit (spec 7.3, rule 5).
-      failed = e instanceof DOMException && e.name === "TimeoutError" ? msg("noAnswer") : msg("notSent");
+      failed = e instanceof DOMException && e.name === "TimeoutError" ? msg("noAnswer") : sandboxed(e) ? msg("sandboxed") : msg("notSent");
     } finally {
       this.sending--;
       const i = st.pending.findIndex((v) => same(v, value));
@@ -674,6 +691,25 @@ export class PageContext {
   /** The keys of this screen's forms with unsaved edits, for the app. */
   dirtyIds(): string[] {
     return [...this.forms.keys()].map((f) => this.dirtyId(f));
+  }
+
+  /**
+   * Forgets every draft of the page: what the user typed, autosave states,
+   * relation labels, and an open confirm question, drop target list or
+   * mark choice, which hold values from when they opened. It runs when
+   * inspector edits end, so nothing made under an edit is sent.
+   */
+  forgetDrafts(): void {
+    const ask = this.confirming;
+    this.confirming = null;
+    ask?.cancel?.();
+    this.targets = null;
+    this.markChoice = null;
+    this.clearTyped();
+    for (const st of this.auto.values()) if (st.timer) clearTimeout(st.timer);
+    this.auto.clear();
+    this.relationLabels.clear();
+    this.update();
   }
 
   /** Forgets what the user typed in form id, or in every form. */
@@ -759,6 +795,8 @@ export class PageContext {
 
   /** Takes over what the user typed on the screen this one replaced, so typing goes on in the same elements (spec 6.5.1). */
   adoptTyped(from: PageContext): void {
+    // Values typed under inspector edits may fit only the edited inputs.
+    if (from.session.overlaid) return;
     this.typed = from.typed;
     this.forms = from.forms;
     this.ids = from.ids;
@@ -815,7 +853,7 @@ export class PageContext {
       out = await this.session.submit(action, stack.length ? { ...perf, stack } : perf);
     } catch (e) {
       const timeout = e instanceof DOMException && e.name === "TimeoutError";
-      this.fail(timeout ? msg("noAnswer") : msg("notSent"));
+      this.fail(timeout ? msg("noAnswer") : sandboxed(e) ? msg("sandboxed") : msg("notSent"));
       return null;
     } finally {
       this.sending--;
@@ -891,4 +929,9 @@ export class PageContext {
     }
     return null;
   }
+}
+
+/** Whether e is a submit the session refused because inspector edits are shown. */
+function sandboxed(e: unknown): boolean {
+  return e instanceof SubmitDropped && e.reason === "sandboxed";
 }

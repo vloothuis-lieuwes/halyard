@@ -12,7 +12,9 @@ A browser extension for developers of Halyard apps that use the Lit client
   not, the page's title, path, position, facts, warnings and reported
   problems, its outline and the whole page as JSON.
 - a **Halyard** panel with a button that toggles the overlay of
-  `@sourcehaven/halyard-lit/inspect`, when the app loads it.
+  `@sourcehaven/halyard-lit/inspect`, when the app loads it. The overlay's
+  edit mode (`@sourcehaven/halyard-lit/inspect-edit`) is in the page, not
+  in this pane.
 
 The extension asks for no permissions. It evaluates two fixed expressions
 in the inspected page and shows the answers in the browser's own object

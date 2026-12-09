@@ -56,6 +56,9 @@ const defaultBackoff = (n: number): number => Math.min(30_000, 500 * 2 ** n);
 /** A step's follow-up: a fetch it requested, awaited outside the serial order. */
 type Step = { wait: Promise<void> } | null;
 
+/** The most stream frames a session holds (see {@link PageSession.hold}); past it the page is fetched again on release. */
+export const MAX_HELD_FRAMES = 256;
+
 /**
  * Holds one page and keeps it fresh (spec 7.3). It keeps the confirmed page
  * and the submits that are not confirmed yet; `page` is the confirmed page
@@ -71,6 +74,15 @@ export class PageSession {
   confirmed: Page | null = null;
   /** The page to show: {@link PageSession.confirmed} with the pending changes. */
   page: Page | null = null;
+  private basePage: Page | null = null;
+  /** Stream frames held while {@link PageSession.hold} is on, in arrival order; null when not holding. */
+  private heldFrames: Frame[] | null = null;
+  /** More frames arrived while holding than {@link MAX_HELD_FRAMES}: the page is fetched again on release. */
+  private heldOver = false;
+  /** Counts pages installed from a fetch or an outcome; a release replays held frames only when none came in since they were held. */
+  private installs = 0;
+  private installsAtHold = 0;
+  private overlay: ((base: Page) => Page) | null = null;
   /** Set when the page is no longer available (spec 9); the session then neither streams nor submits. */
   gone: Problem | null = null;
   /** The id the last outcome asked to select, while it is on the page. See {@link PageSession.takeFocus}. */
@@ -153,8 +165,91 @@ export class PageSession {
   }
 
   private changed(): void {
-    this.page = this.confirmed && display(this.confirmed, this.pending, { kinds: this.kinds, types: this.types });
+    this.basePage = this.confirmed && display(this.confirmed, this.pending, { kinds: this.kinds, types: this.types });
+    this.page = this.basePage && this.overlay ? this.overlay(this.basePage) : this.basePage;
+    this.notify();
+  }
+
+  /** Tells the listeners about a change that leaves the page as it is, such as a held frame. */
+  private notify(): void {
     for (const fn of this.listeners) fn(this);
+  }
+
+  /**
+   * Sets a function that turns the base page into the page to show, or
+   * null to show the base page. Development tools use it to show local
+   * edits. While one is set the session sends no submit: {@link
+   * PageSession.submit} throws {@link SubmitDropped} with reason
+   * `sandboxed`. Preconditions and {@link PageSession.read} never see it.
+   */
+  setOverlay(fn: ((base: Page) => Page) | null): void {
+    this.overlay = fn;
+    this.changed();
+  }
+
+  /**
+   * Holds stream frames instead of applying them, or applies the held
+   * frames in order and stops holding. Development tools hold frames while
+   * the user edits the page locally, so the page does not change under the
+   * edit. A `gone` frame is never held. Past {@link MAX_HELD_FRAMES} held
+   * frames, the page is fetched again on release instead.
+   */
+  async hold(on: boolean): Promise<void> {
+    if (on) {
+      if (!this.heldFrames) {
+        this.heldFrames = [];
+        this.installsAtHold = this.installs;
+        this.notify();
+      }
+      return;
+    }
+    await this.release(false);
+  }
+
+  /** Applies the held frames in order and keeps holding. */
+  async flush(): Promise<void> {
+    await this.release(true);
+  }
+
+  /** Applies the held frames, then holds again when keep is set. */
+  private async release(keep: boolean): Promise<void> {
+    const frames = this.heldFrames;
+    if (!frames) return;
+    // A fetch or an outcome installed a newer page while frames were held: replaying older frames on it could roll it back.
+    const any = this.heldOver || frames.length > 0;
+    const over = this.heldOver || this.installs !== this.installsAtHold;
+    this.heldFrames = null;
+    this.heldOver = false;
+    // apply enters its serial queue at once, so the held frames keep their order ahead of new ones.
+    const run = over ? (this.confirmed && any ? [this.apply({ position: this.confirmed.position, reload: true })] : []) : frames.map((f) => this.apply(f));
+    if (keep) {
+      this.heldFrames = [];
+      this.installsAtHold = this.installs;
+    }
+    this.notify();
+    try {
+      await Promise.all(run);
+    } catch (e) {
+      // As the stream loop does with a frame it could not apply.
+      this.streamError = e;
+      this.notify();
+    }
+  }
+
+  /** How many stream frames wait while held, or null when the session does not hold frames. More than {@link MAX_HELD_FRAMES} counts as that number plus one. */
+  get held(): number | null {
+    if (!this.heldFrames) return null;
+    return this.heldOver ? MAX_HELD_FRAMES + 1 : this.heldFrames.length;
+  }
+
+  /** Whether an overlay is set: see {@link PageSession.setOverlay}. */
+  get overlaid(): boolean {
+    return this.overlay !== null;
+  }
+
+  /** The page before the overlay: the confirmed page with the pending changes. Equal to `page` when no overlay is set. */
+  get base(): Page | null {
+    return this.basePage;
   }
 
   /** Runs fn after every earlier frame, fetch and outcome of this page. */
@@ -174,6 +269,7 @@ export class PageSession {
    */
   private install(p: Page, settle: readonly QueuedSubmit[], src: { fetched: number } | { from: QueuedSubmit } | "stream"): void {
     this.confirmed = p;
+    if (src !== "stream") this.installs++;
     const now = this.queue.tick();
     if (src === "stream") this.newestSeq = Math.max(this.newestSeq, now);
     else if ("fetched" in src) {
@@ -255,6 +351,16 @@ export class PageSession {
    * that arrives while a fetch waits is covered by that fetch.
    */
   async apply(frame: Frame): Promise<void> {
+    // A gone frame is never held: the page is no longer the user's to see.
+    if (this.heldFrames && !frame.gone) {
+      if (this.heldFrames.length < MAX_HELD_FRAMES && !this.heldOver) this.heldFrames.push(frame);
+      else {
+        this.heldOver = true;
+        this.heldFrames = [];
+      }
+      this.notify();
+      return;
+    }
     const step = await this.serial((): Step => {
       if (this.gone) return null;
       const conf = this.confirmed;
@@ -414,6 +520,8 @@ export class PageSession {
     if (!page) throw new Error("halyard session: no page loaded");
     if (action.kind !== "submit") throw new Error(`halyard session: action ${action.id} is not of kind submit`);
     const s: Submit = { path: page.path, position: page.position, action: action.id };
+    // Local edits are shown: nothing built from them may reach the server.
+    if (this.overlay) throw new SubmitDropped("sandboxed", s);
     if (perf.subjects?.length) {
       s.subjects = [...perf.subjects];
       if (perf.target) s.target = perf.target;

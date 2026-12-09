@@ -24,7 +24,8 @@ export interface QueueOptions {
 }
 
 /** Why a submit was not sent (spec 7.3). */
-export type DropReason = "refused" | "unknown" | "gone" | "cancelled" | "closed";
+/** `sandboxed`: the session shows local edits (`PageSession.setOverlay`), so it sends nothing. */
+export type DropReason = "refused" | "unknown" | "gone" | "cancelled" | "closed" | "sandboxed";
 
 /** What became of a submit. */
 export type SubmitResult =

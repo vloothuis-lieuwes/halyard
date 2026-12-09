@@ -163,6 +163,16 @@ session then stops streaming and refuses submits. A 204 answer means the
 page is static: `watch` ends without a reconnect, `stream` goes back to
 `idle` and the page stays as fetched.
 
+Development tools can show local edits with `setOverlay(fn)`: `page` is
+then `fn(base)`, where `base` is the page without them, and `overlaid` is
+true. `confirmed` and `read()` never see the edits. While an overlay is
+set, `submit` throws `SubmitDropped` with reason `sandboxed`. `hold(true)`
+holds stream frames instead of applying them; `held` counts them,
+`flush()` applies them and keeps holding, and `hold(false)` applies them
+and stops. A `gone` frame is never held. Past `MAX_HELD_FRAMES`, or when a
+fetch or outcome installed a newer page meanwhile, the release fetches
+the page again instead of replaying the frames.
+
 ## Scripts
 
 `npm run build`, `npm test`, `npm run typecheck`.
