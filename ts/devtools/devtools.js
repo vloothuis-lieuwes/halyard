@@ -21,5 +21,5 @@ chrome.devtools.panels.elements.createSidebarPane("Halyard", (pane) => {
 });
 
 // The Halyard panel has one control: the overlay of the Lit client, when the
-// app loads it (@sourcehaven/halyard-lit/inspect).
+// app loads it (@sourcehaven/halyard/lit/inspect).
 chrome.devtools.panels.create("Halyard", "", "panel.html");

@@ -15,7 +15,7 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   also in a control a lens draws. A query carries the latest value of
   every input of its form, and a newer update in place replaces an older
   one still loading.
-- Lit inspector: edit mode (`@sourcehaven/halyard-lit/inspect-edit`, an
+- Lit inspector: edit mode (`@sourcehaven/halyard/lit/inspect-edit`, an
   opt-in module). After a pick, Edit changes the item's label, type or
   kind, props and decorations, and the page's lens, guided by the
   manifests, and the client draws the result. Edits stay in the tab: a
@@ -61,7 +61,7 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   gutter with the markup ranges as sent. Go: `outline.Annotated`.
 - Lit: `HalyardAppElement.inspect(el)` describes the block, markup entry or
   mark under an element and the page of its view, as a JSON copy. The
-  development toolbar `@sourcehaven/halyard-lit/inspect` outlines every
+  development toolbar `@sourcehaven/halyard/lit/inspect` outlines every
   item with its id and type and each area (screens, regions, the menu
   page), and picks one to show its data. On the menu page `inspect`
   describes a menu entry as `0 entry`. `ts/devtools`
