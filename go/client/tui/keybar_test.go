@@ -141,7 +141,7 @@ func TestBarFitsManyActions(t *testing.T) {
 	h := newMulti(t, s, nil)
 	h.until("Alpha")
 	f := h.footer()
-	if !strings.HasSuffix(f, "? help") || lipgloss.Width(f) > 120 {
+	if !strings.HasSuffix(f, "? help") || lipgloss.Width(f) > h.m.width {
 		t.Fatalf("footer %q", f)
 	}
 }
@@ -358,7 +358,7 @@ func TestBarWorstCaseTime(t *testing.T) {
 	if d := time.Since(start) / 20; d > 50*time.Millisecond {
 		t.Fatalf("a frame took %v", d)
 	}
-	if f := h.footer(); lipgloss.Width(f) > 120 || !strings.HasSuffix(f, "? help") {
+	if f := h.footer(); lipgloss.Width(f) > h.m.width || !strings.HasSuffix(f, "? help") {
 		t.Fatalf("footer %q", f)
 	}
 }

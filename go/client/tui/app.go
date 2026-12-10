@@ -29,10 +29,10 @@ const maxDepth = 64
 
 // Keys the app uses itself. An action whose key clashes is still in its
 // menu, without the key.
-var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k"}
+var reserved = []string{"j", "k", "up", "down", "enter", "a", "p", "e", "r", "q", "esc", "backspace", "tab", "shift+tab", "?", "g", "G", "ctrl+c", "space", "/", "ctrl+b", "f6", "v", "pgup", "pgdown", "ctrl+d", "ctrl+u", "home", "end", ":", "ctrl+k", "m", "[", "]", "alt+left", "alt+right"}
 
 // appKeys are the keys the app handles before a lens sees them.
-var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v"}
+var appKeys = []string{"enter", "a", "p", "e", "r", "esc", "backspace", "space", "/", "v", "m", "alt+left", "alt+right"}
 
 type shellMsg struct {
 	shell *halyard.Shell
@@ -267,6 +267,14 @@ type model struct {
 	browser *browser
 	form    *form
 	help    bool
+	// menuFrom is the pane that had the keyboard before m or esc gave
+	// it to the menu, so closing the menu gives it back.
+	menuFrom string
+	// forward holds the paths of the screens the user left with back,
+	// newest last, for forward (nav.go).
+	forward []string
+	// leftShown reports whether the last frame drew the left column.
+	leftShown bool
 	// gAt is when the user last pressed g, to open a menu entry by its key
 	// next (spec 10.4).
 	gAt time.Time
@@ -336,6 +344,7 @@ func (m *model) open(path string, replace bool) {
 		m.stack[len(m.stack)-1] = pv
 	} else {
 		m.stack = append(m.stack, pv)
+		m.forward = nil
 	}
 	m.focus = ""
 	m.status = ""
@@ -415,8 +424,8 @@ func (m *model) hold(pv, prev *pageView, crumbs []string) {
 
 func (m *model) back() {
 	if len(m.stack) <= 1 {
-		if m.hasMenu() {
-			m.focus = menuID
+		if m.hasMenu() && m.focus != menuID {
+			m.menuFrom, m.focus = m.focus, menuID
 		}
 		return
 	}
@@ -812,7 +821,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.helpKey(msg.String())
 			return m, nil
 		}
-		return m, m.key(msg)
+		// A choice in the menu box that opens a region page closes the
+		// box; one that changes the screen already moves the keyboard.
+		boxed := m.focus == menuID && m.menuBoxed()
+		before := fmt.Sprint(m.stacks())
+		cmd := m.key(msg)
+		if boxed && m.focus == menuID && fmt.Sprint(m.stacks()) != before {
+			m.leaveMenu()
+		}
+		return m, cmd
 	}
 	if m.form != nil {
 		_, cmd := m.form.update(m, msg)
@@ -846,6 +863,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "tab":
 		m.cycleFocus(1)
 		return nil
+	case "m":
+		m.toggleMenu()
+		return nil
 	case "shift+tab":
 		m.cycleFocus(-1)
 		return nil
@@ -871,6 +891,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		case pv.region != "":
 			// esc closes the top page of the region stack, asking first
 			// about unsaved edits, or leaves the region.
+			if pv.region == menuID && m.menuBoxed() {
+				m.leaveMenu()
+				break
+			}
 			if rg := m.regionOf(pv); rg != nil && len(rg.paths) > 0 {
 				return m.closeFrom(rg, len(rg.paths)-1)
 			}
@@ -883,8 +907,14 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		case len(m.stack) <= 1:
 			m.back()
 		default:
-			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).back)
+			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
 		}
+	case "[", "alt+left":
+		if pv.region == "" && len(m.stack) > 1 {
+			return m.askLeave([]*pageView{m.top()}, T("Discard and go back"), (*model).userBack)
+		}
+	case "]", "alt+right":
+		return m.goForward()
 	case "space":
 		m.toggleMark(pv)
 	case "v":
@@ -1855,8 +1885,11 @@ const helpText = `Keys
   /            filter
   : or ctrl+k  search items
   r            reload
-  esc          back, or clear the selection; in a region,
-               close its top page
+  esc          close an open overlay or detail page, else
+               back; on the first screen, open the menu; in a
+               region, close its top page
+  [ and ]      back and forward (alt+←/→ too)
+  m            menu: open it, or close it again
   tab, f6      next pane: nav, regions, main (f6 also from
                a form; ctrl+b works too)
   shift+tab    previous pane

@@ -62,10 +62,10 @@ func TestEscClosesDetailBeforeMenu(t *testing.T) {
 // column that shows only its region's path, and leaves the menu and
 // mainMin cells of the main column.
 func TestDetailColumnWidth(t *testing.T) {
-	// The box is the column and its separator. At 120 the menu steps
-	// aside and the column keeps the side width; at 160 it gives way to
+	// The box is the column and its separator. At 120 the menu is behind
+	// m, so the column takes what mainMin leaves; at 160 it gives way to
 	// the menu and the main column; at 220 it reaches detailMax.
-	for w, want := range map[int]int{120: 32, 160: 53, 220: detailMax + 2} {
+	for w, want := range map[int]int{120: 49, 160: 53, 220: detailMax + 2} {
 		h := newMulti(t, detailServer(), regionRenderers())
 		h.m.Update(tea.WindowSizeMsg{Width: w, Height: 40})
 		h.until("Gamma")

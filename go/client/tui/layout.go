@@ -19,6 +19,10 @@ import (
 // the filter line, then the page; the trailing regions on the right; a
 // status line at the bottom.
 //
+// Below menuColumnWidth a left column that holds only the menu is not
+// drawn: m opens the menu as a box over the page, at most menuBoxMax cells
+// wide, so the page keeps the whole width.
+//
 // The columns never take more than the terminal's width. Below
 // narrowWidth a trailing or overlay region is drawn only while it has the
 // keyboard, in the main column's place; below tinyWidth the left column
@@ -36,6 +40,8 @@ const (
 	narrowWidth         = 100
 	tinyWidth           = 80
 	readWidth           = 100
+	menuColumnWidth     = 140
+	menuBoxMax          = 60
 	mainMin             = 70
 	sideMin             = 24
 	detailShare         = 40
@@ -58,10 +64,11 @@ func (m *model) render() string {
 	sideFocused := rg != nil && rg.place != Leading
 	hasLeft := len(lead) > 0
 	onlyMenu := len(lead) == 1 && lead[0].entry.ID == menuID
-	showLeft := hasLeft && (m.width >= tinyWidth || leftFocused)
+	boxed := onlyMenu && m.width < menuColumnWidth
+	showLeft := hasLeft && !boxed && (m.width >= tinyWidth || leftFocused)
 	showTrail := len(trail) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Trailing)
 	showOver := len(over) > 0 && (m.width >= narrowWidth || sideFocused && rg.place == Overlay)
-	showMain := !(m.width < tinyWidth && leftFocused) && !(m.width < narrowWidth && sideFocused)
+	showMain := !(m.width < tinyWidth && leftFocused && !boxed) && !(m.width < narrowWidth && sideFocused)
 
 	// Widths: each shown column and its separator, the main column takes
 	// the rest; a column drawn in main's place takes main's room.
@@ -162,6 +169,7 @@ func (m *model) render() string {
 		}
 	}
 
+	m.leftShown = leftW > 0
 	m.cursor = nil
 	selRow, selCol := -1, 0
 	var main string
@@ -269,6 +277,11 @@ func (m *model) render() string {
 			}
 		}
 	}
+	if boxed && leftFocused {
+		// The menu behind m: a box over the left of the page.
+		row = overlay(row, m.framedRegions(lead, min(menuBoxMax, m.width), bodyH), m.width, bodyH, 0, 0)
+		selRow = -1
+	}
 	if selRow >= 0 {
 		m.cursor = tea.NewCursor(x+inX+selCol, in+colH-pageH+selRow)
 	}
@@ -299,7 +312,7 @@ func (m *model) render() string {
 // of the page actions that have a key (the toolbar).
 func (m *model) header(width int) string {
 	title := "Halyard"
-	leading := len(m.shownRegions(Leading)) > 0
+	leading := m.leftShown
 	if m.shell != nil && m.shell.Title != "" && !leading {
 		title = m.shell.Title
 	}

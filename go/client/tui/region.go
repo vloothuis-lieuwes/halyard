@@ -560,6 +560,7 @@ func (m *model) setScreens(sc []halyard.Screen) {
 	}
 	m.focus = ""
 	m.status = ""
+	m.forward = nil
 	if revealed {
 		m.reveal(m.top())
 	}

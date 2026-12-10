@@ -248,6 +248,8 @@ var nl = map[string]string{
 	"search":                 "zoeken",
 	"Search":                 "Zoeken",
 	"close":                  "sluiten",
+	"forward":                "vooruit",
+	"menu":                   "menu",
 	"main":                   "hoofdvenster",
 	"back":                   "terug",
 	"form":                   "formulier",
@@ -338,8 +340,11 @@ var nl = map[string]string{
   /            filteren
   : of ctrl+k  items zoeken
   r            herladen
-  esc          terug, of de selectie wissen; in een regio
-               de bovenste pagina sluiten
+  esc          een open overlay- of detailpagina sluiten, anders
+               terug; op het eerste scherm het menu openen; in een
+               regio de bovenste pagina sluiten
+  [ en ]       terug en vooruit (ook alt+←/→)
+  m            menu: openen, of weer sluiten
   tab, f6      volgend venster: nav, regio's, hoofdvenster
                (f6 ook vanuit een formulier; ctrl+b werkt ook)
   shift+tab    vorig venster
