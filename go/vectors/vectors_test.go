@@ -209,7 +209,7 @@ func runCase(t *testing.T, c *vectorCase) {
 		}
 	case "query":
 		r := mustResolver(t, c.Page)
-		s, err := r.Query(findAction(t, c.Page, c.Action.ID), c.Subject, c.Values)
+		s, err := r.Query(findAction(t, c.Page, c.Action.ID), c.Values)
 		switch {
 		case err == nil:
 			got = s
@@ -239,6 +239,16 @@ func runCase(t *testing.T, c *vectorCase) {
 			got = "unchanged"
 		case !errors.Is(err, action.ErrNotOffered):
 			t.Fatal(err)
+		}
+	case "form_actions":
+		ids := []string{}
+		for _, a := range mustResolver(t, c.Page).FormActions(c.ID) {
+			ids = append(ids, a.ID)
+		}
+		got = ids
+	case "form_enter":
+		if a := mustResolver(t, c.Page).EnterAction(c.ID); a != nil {
+			got = a.ID
 		}
 	case "form_inputs":
 		ids := []string{}

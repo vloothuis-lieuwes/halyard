@@ -1,5 +1,5 @@
 import { isQuote, quoteProblem } from "./marks.js";
-import { Resolver } from "./resolver.js";
+import { actionForm, isFormAction, Resolver } from "./resolver.js";
 import type { Action, Page, Problem, Submit } from "./types.js";
 
 /** The caps name of a client that offers bulk actions (spec 6.8). */
@@ -10,7 +10,8 @@ export const MAX_SUBJECTS = 500;
 
 /** Whether a is a bulk action: kind `submit` with `many`, and block level or a drop gesture (spec 6.8). */
 export function isBulk(a: Action): boolean {
-  return a.many === true && a.kind === "submit" && (a.scope.level === "block" || isDrop(a));
+  // `many` has no effect on a form action (spec 6.8).
+  return a.many === true && !isFormAction(a) && a.kind === "submit" && (a.scope.level === "block" || isDrop(a));
 }
 
 /** Whether a is a bulk drop (spec 6.4, 6.8). */
@@ -139,6 +140,10 @@ export function check(page: Page, s: Submit): CheckResult {
   } else {
     candidates = [...r.blockActions(subject), ...r.markupActions(subject), ...r.markActions(subject)];
     if (subject === "" || subject === page.subject) candidates.push(...r.pageActions());
+    // A form action's subject is its form, wherever it is drawn (spec 6.5):
+    // only the form's actions match it.
+    candidates = candidates.filter((x) => !isFormAction(x));
+    candidates.push(...r.formActions(subject));
   }
   const a = candidates.find((x) => x.id === s.action && x.kind === "submit");
   if (!a) return unknown(s.subject);
@@ -151,22 +156,24 @@ export function check(page: Page, s: Submit): CheckResult {
 }
 
 /**
- * Refuses a change of an autosave action with no values, or with a value
- * whose name is not an input of the form, naming the first such name in
- * code-point order (spec 6.5.4). A client that does not know `commit` sends
- * the whole form, so several inputs and readonly inputs pass; the data
- * source never writes a readonly input. Null for any other submit.
+ * Refuses a submit of a form action with a value whose name is not an input
+ * of the form, naming the first such name in code-point order (spec 6.5),
+ * and a change of an autosave action with no values (spec 6.5.4). A client
+ * that does not know `commit` sends the whole form, so several inputs and
+ * readonly inputs pass; the data source never writes a readonly input. Null
+ * for any other submit.
  */
 function checkChange(r: Resolver, a: Action, s: Submit): Problem | null {
-  const form = s.subject ?? "";
-  if (r.autosaveAction(form)?.id !== a.id) return null;
+  const form = actionForm(a);
+  if (!form) return null;
+  const subject = s.subject ? { subject: s.subject } : {};
   const names = Object.keys(s.values ?? {}).sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
-  if (names.length === 0) return { code: "invalid", subject: form, detail: "A change sends an input." };
-  const inputs = r.formInputs(form)!;
+  if (names.length === 0 && r.autosaveAction(form)?.id === a.id) return { code: "invalid", ...subject, detail: "A change sends an input." };
+  const inputs = r.formInputs(form) ?? [];
   const bad = names.find((n) => !inputs.some((i) => i.props.name === n));
   if (bad === undefined) return null;
   const path = "/values/" + bad.replaceAll("~", "~0").replaceAll("/", "~1");
-  return { code: "invalid", path, subject: form, detail: "This form has no such input." };
+  return { code: "invalid", path, ...subject, detail: "This form has no such input." };
 }
 
 function bulkShape(s: Submit): string {

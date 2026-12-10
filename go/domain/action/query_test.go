@@ -28,7 +28,7 @@ func TestQueryWorstCase(t *testing.T) {
 		{ID: "q", Type: "halyard.input@1", Props: halyard.Props{"name": "q"}},
 		{ID: "m", Type: "halyard.input@1", Props: halyard.Props{"name": "m", "input": "multichoice"}},
 	}, Markup: []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Search", Start: "q", End: "m"}},
-		Actions: []halyard.Action{{ID: "s", Kind: halyard.KindOpen, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}, To: "/s"}}}
+		Actions: []halyard.Action{{ID: "s", Kind: halyard.KindOpen, Form: "f", Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}, To: "/s"}}}
 	r, err := NewResolver(p)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestQueryWorstCase(t *testing.T) {
 		{"q": strings.Repeat("é", 1<<20)},
 		{"m": many},
 	} {
-		if _, err := r.Query(&p.Actions[0], "f", values); !errors.Is(err, ErrTooLong) {
+		if _, err := r.Query(&p.Actions[0], values); !errors.Is(err, ErrTooLong) {
 			t.Fatalf("want ErrTooLong, got %v", err)
 		}
 	}

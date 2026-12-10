@@ -231,7 +231,9 @@ public final class PageContext {
     /// The resolver for what the page offers, or nil on a held page.
     private var offering: Resolver? { held ? nil : resolver }
 
-    var pageActions: [Action] { offering?.pageActions() ?? [] }
+    /// The page actions, a form's autosave action left out: it has no
+    /// control (spec 6.5.4).
+    var pageActions: [Action] { offering.map { r in r.pageActions().filter { !isAutosave($0, r) } } ?? [] }
     /// The page actions for the toolbar: those the page's lens does not draw itself.
     var toolbarActions: [Action] {
         guard let page = session.page else { return pageActions }
@@ -239,7 +241,15 @@ public final class PageContext {
         return claimed.isEmpty ? pageActions : pageActions.filter { !claimed.contains($0.id) }
     }
     func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
-    func markupActions(_ id: ID) -> [Action] { offering?.markupActions(id) ?? [] }
+    /// The markup actions of id, a form's autosave action left out (spec 6.5.4).
+    func markupActions(_ id: ID) -> [Action] {
+        offering.map { r in r.markupActions(id).filter { !isAutosave($0, r) } } ?? []
+    }
+
+    /// Whether a is the autosave action of the form it names (spec 6.5.4).
+    private func isAutosave(_ a: Action, _ r: Resolver) -> Bool {
+        a.formID.map { r.autosaveAction($0)?.id == a.id } ?? false
+    }
     func fieldActions(_ id: ID, _ field: ID) -> [Action] { offering?.fieldActions(id, field) ?? [] }
     func markActions(_ id: ID) -> [Action] { offering?.markActions(id) ?? [] }
     /// The kept marks of block id on the page (spec 3.1).
@@ -248,7 +258,7 @@ public final class PageContext {
     /// The path an action of kind `open` leads to as a screen, when it may be
     /// prefetched. A region opens no screen, so it is not prefetched.
     func prefetchPath(_ action: Action, subject: ID) -> String? {
-        guard action.kind == "open", let r = offering, !r.isQueryForm(action, subject),
+        guard action.kind == "open", let r = offering, !action.isQueryForm,
             !(action.region.map(hooks.hasRegion) ?? false),
             let path = r.fill(action, subject: subject), path != session.path,
             allowedPaths(r)[path] != nil
@@ -414,11 +424,8 @@ public final class PageContext {
         hooks.dirty(on)
     }
 
-    /// The form actions of form id, drawn after its last block (spec 6.5).
-    func formActions(_ id: ID) -> [Action] {
-        guard let r = offering else { return [] }
-        return r.markupActions(id).filter { r.isFormAction($0, id) }
-    }
+    /// The form's actions of form id, wherever they are drawn (spec 6.5).
+    func formActions(_ id: ID) -> [Action] { offering?.formActions(id) ?? [] }
 
     /// The autosave action of form id, which has no button (spec 6.5.4).
     func autosaveAction(_ form: ID) -> Action? { offering?.autosaveAction(form) }
@@ -496,21 +503,20 @@ public final class PageContext {
     }
 
     /// Whether form markup m only repeats the page title (trimmed, exact
-    /// text) and has no actions besides its form actions, as on a task page
+    /// text) and has no actions besides form actions, as on a task page
     /// that holds one form (spec 6.5). The navigation title already shows
     /// it, so the form gets no header.
     func repeatsTitle(_ m: Markup) -> Bool {
         let label = (m.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard TypeName.same(m.kind, formType), !label.isEmpty,
               label == (session.page?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
-        let form = Set(formActions(m.id).map(\.id))
-        return markupActions(m.id).allSatisfy { form.contains($0.id) }
+        return markupActions(m.id).allSatisfy(\.isFormAction)
     }
 
-    /// Runs the form's one action of weight `main`, as Enter in a one-line input does (spec 6.5).
+    /// Runs the form's Enter action: its one action of weight `main`, else
+    /// its only action, as Enter in a one-line input does (spec 6.5).
     func submitMain(_ form: ID) {
-        let main = formActions(form).filter { $0.weight == "main" }
-        if main.count == 1 { perform(main[0], subject: form) }
+        if let a = offering?.enterAction(form) { perform(a) }
     }
 
     /// Tracks the focus of input id; leaving it keeps it in an autosave form (spec 6.5.4).
@@ -557,8 +563,9 @@ public final class PageContext {
         values: [String: JSONValue] = [:], confirmed: Bool = false)
     {
         guard let resolver = offering else { return }
-        let subject = subject ?? resolver.page.subject ?? ""
-        if resolver.isQueryForm(action, subject) {
+        // A form action's subject is its form, wherever it is drawn (spec 6.5).
+        let subject = action.formID ?? subject ?? resolver.page.subject ?? ""
+        if action.isQueryForm {
             // A query form opens a path built from its values (spec 6.5.1).
             guard let v = formValues(subject, resolver) else { return }
             openQuery(action, Performance(subject: subject, values: v))
@@ -587,7 +594,7 @@ public final class PageContext {
         }
         let field = field ?? action.scope.field
         var perf = Performance(subject: subject.isEmpty ? nil : subject, target: target, field: field)
-        if resolver.isFormAction(action, subject) {
+        if action.isFormAction {
             guard let v = formValues(subject, resolver) else { return }
             perf.values = v
             send(action, perf, clear: resolver.formInputs(subject).map(\.id))
@@ -632,7 +639,7 @@ public final class PageContext {
     /// same page replaces the screen, so a filter bar does not grow the history.
     func openQuery(_ action: Action, _ perf: Performance) {
         guard let resolver = offering else { return }
-        switch resolver.query(action, subject: perf.subject ?? "", target: perf.target ?? "", values: perf.values ?? [:]) {
+        switch resolver.query(action, values: perf.values ?? [:]) {
         case .success(let path):
             // A query form with `region` opens its path in the region (spec 10.2.3).
             // A query form is no toggle: sending it again shows new results.
@@ -709,7 +716,7 @@ public final class PageContext {
         values: [String: JSONValue]) async -> Outcome?
     {
         guard let resolver = offering, action.kind == "submit" else { return nil }
-        let subject = subject ?? resolver.page.subject ?? ""
+        let subject = action.formID ?? subject ?? resolver.page.subject ?? ""
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil { return nil }
         if let q = action.confirm, !q.isEmpty {
             let yes = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
@@ -727,7 +734,7 @@ public final class PageContext {
     {
         var perf = Performance(subject: subject.isEmpty ? nil : subject, target: target, field: field ?? action.scope.field)
         var clear: [ID] = []
-        if resolver.isFormAction(action, subject) {
+        if action.isFormAction {
             // A form action sends its form's values, never others (spec 6.5).
             guard let v = formValues(subject, resolver) else { return nil }
             perf.values = v

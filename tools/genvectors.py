@@ -442,7 +442,7 @@ def frame_vectors():
     hinted = form_page("/board", [card("Z", "Zed")], [("f:order", [
         inp("f:order", "qty", "number", "Quantity", min="0", max="99", step="0.5"),
         inp("f:order", "code", "text", "Code", minLength=3, maxLength=8, pattern="[A-Z]{3}[0-9]*", help="Three letters."),
-    ], "Order")], [{"id": "order", "kind": "submit", "label": "Order", "scope": {"level": "markup", "target": "f:order"}, "submit": True}])
+    ], "Order")], [{"id": "order", "kind": "submit", "label": "Order", "form": "f:order", "scope": {"level": "markup", "target": "f:order"}, "submit": True}])
     hinted["position"] = "p9"
     f = lambda name, frame, expect: {"name": name, "op": "apply_frame", "page": p, "frame": frame, "expect": expect}
     write("frame", {"name": "frame", "description": "Applying frames (spec 9).", "cases": [
@@ -1321,7 +1321,7 @@ def form_page(path, before, forms, actions, after=()):
 
 def query_vectors():
     a = card("A", "Alpha", "c")
-    qa = lambda id, to, fid=None: {"id": id, "kind": "open", "label": id,
+    qa = lambda id, to, fid=None: {"id": id, "kind": "open", "label": id, "form": fid or "f:" + id,
                                    "scope": {"level": "markup", "target": fid or "f:" + id}, "to": to}
     F = []
     A = []
@@ -1356,24 +1356,24 @@ def query_vectors():
     F.append(("f:empty", [], "empty"))
     A.append(qa("empty", "/e"))
     p = form_page("/search", [a], F, A)
-    # a nested form: the outer form keeps its action and owns the inner inputs
+    # a nested form: neither form offers a form action
     p["blocks"].append(inp("f:outer", "o", label="o") | {"id": "f:outer/o"})
     p["blocks"].append(inp("f:inner", "i", label="i") | {"id": "f:inner/i"})
     p["markup"] += [{"id": "f:outer", "kind": "halyard.form@1", "label": "outer", "start": "f:outer/o", "end": "f:inner/i"},
                     {"id": "f:inner", "kind": "halyard.form@1", "label": "inner", "parent": "f:outer",
                      "start": "f:inner/i", "end": "f:inner/i"}]
     p["actions"] += [qa("outer", "/out"), qa("inner", "/in"),
-                     {"id": "new", "kind": "submit", "label": "new", "submit": True,
+                     {"id": "new", "kind": "submit", "label": "new", "submit": True, "form": "f:search",
                       "scope": {"level": "markup", "target": "f:search"}},
                      {"id": "plain", "kind": "open", "label": "plain", "scope": {"level": "page"}, "to": "/plain"}]
-    c = lambda name, action, values, expect, subject="": {
-        "name": name, "op": "query", "page": p, "action": action, "subject": subject or "f:" + action,
-        "values": values, "expect": expect}
+    c = lambda name, action, values, expect: {
+        "name": name, "op": "query", "page": p, "action": action, "values": values, "expect": expect}
     room = 2048 - len("/s?q=")
     write("query", {"name": "query", "description": "Query forms (spec 6.5.1).", "cases": [
         {"name": "a form offers its query form", "op": "markup_actions", "page": p, "id": "f:search", "expect": ["search", "new"]},
         {"name": "a form without a label offers nothing", "op": "markup_actions", "page": p, "id": "f:nolabel", "expect": []},
         {"name": "a nested form offers nothing", "op": "markup_actions", "page": p, "id": "f:inner", "expect": []},
+        {"name": "a form that holds a form offers nothing", "op": "markup_actions", "page": p, "id": "f:outer", "expect": []},
         {"name": "a duplicate name offers nothing", "op": "markup_actions", "page": p, "id": "f:dup", "expect": []},
         {"name": "the form inputs", "op": "form_inputs", "page": p, "id": "f:outer", "expect": ["f:outer/o", "f:inner/i"]},
         {"name": "page actions hold no query form", "op": "page_actions", "page": p, "expect": ["plain"]},
@@ -1408,12 +1408,12 @@ def query_vectors():
         c("required text given", "req", {"q": "a"}, "/r?q=a"),
         c("required boolean false", "reqbool", {"on": False}, "required"),
         c("required boolean true", "reqbool", {"on": True}, "/rb?on=true"),
-        c("a submit is not a query form", "new", {"q": "x"}, None, subject="f:search"),
-        c("a page open is not a query form", "plain", {}, None, subject=""),
+        c("a submit is not a query form", "new", {"q": "x"}, None),
+        c("a page open is not a query form", "plain", {}, None),
         c("a form with a file input hides", "file", {"q": "x"}, None),
         c("a form without a label hides", "nolabel", {"q": "x"}, None),
         c("a nested form hides", "inner", {"i": "x"}, None),
-        c("the outer form takes inner inputs", "outer", {"o": "1", "i": "2"}, "/out?o=1&i=2"),
+        c("a form that holds a form hides", "outer", {"o": "1", "i": "2"}, None),
         c("a readonly input sends its value", "ro", {}, "/ro?q=x"),
         c("a readonly input ignores user values", "ro", {"q": "y"}, "/ro?q=x"),
         c("an empty form opens to", "empty", {}, "/e"),
@@ -1596,8 +1596,8 @@ def caps_fallback_vectors():
     acts = [
         {"id": "close", "kind": "submit", "label": "Close", "scope": {"level": "block"}, "submit": True, "many": True},
         {"id": "single", "kind": "submit", "label": "Single", "scope": {"level": "block"}, "submit": True},
-        {"id": "attach", "kind": "submit", "label": "Attach", "scope": {"level": "markup", "target": "f:attach"}, "submit": True},
-        {"id": "link", "kind": "submit", "label": "Link", "scope": {"level": "markup", "target": "f:link"}, "submit": True},
+        {"id": "attach", "kind": "submit", "label": "Attach", "form": "f:attach", "scope": {"level": "markup", "target": "f:attach"}, "submit": True},
+        {"id": "link", "kind": "submit", "label": "Link", "form": "f:link", "scope": {"level": "markup", "target": "f:link"}, "submit": True},
         {"id": "new", "kind": "open", "label": "New", "scope": {"level": "page"}, "to": "/new", "intent": "task"},
     ]
     regions = [{"id": "nav", "type": "pane@1", "path": "/s/x/_side"}, {"id": "detail", "type": "pane@2", "props": {"title": "D"}}]
@@ -1614,7 +1614,7 @@ def caps_fallback_vectors():
         for a in q["actions"]:
             if not many:
                 a.pop("many", None)
-            if not upload and a["scope"].get("target") == "f:attach":
+            if not upload and a.get("form") == "f:attach":
                 continue
             if not nav:
                 a.pop("intent", None)
@@ -2151,6 +2151,77 @@ def raw_vectors():
     ]})
 
 
+def form_action_vectors():
+    """Form actions name their form; the scope only places them (spec 6.5)."""
+    I = lambda name, type="text", **kw: inp("f:new", name, type, **kw)
+    blocks = [I("title", required=True), I("due", "date"), card("hint", "Hint")]
+    markup = [{"id": "f:new", "kind": "halyard.form@1", "label": "New ticket", "start": "f:new/title", "end": "f:new/due",
+               "v": {"title": "t1"}},
+              {"id": "side", "kind": "x.aside@1", "label": "Actions", "start": "hint", "end": "hint"},
+              {"id": "bare", "kind": "x.aside@1", "at": "hint"}]
+    A = lambda id, scope, **kw: dict({"id": id, "kind": "submit", "label": id, "scope": scope}, **kw)
+    side = {"level": "markup", "target": "side"}
+    on_form = {"level": "markup", "target": "f:new"}
+    acts = [
+        A("create", side, form="f:new", weight="main", touches=["title"]),
+        A("draft", {"level": "page"}, form="f:new"),
+        A("plain", on_form),
+        A("cancel", side, kind="dismiss"),
+        A("row", {"level": "block"}, form="f:new"),
+        A("field", {"level": "field", "field": "x"}, form="f:new"),
+        A("dangling", side, form="f:none"),
+        A("notform", side, form="side"),
+        A("hidden", {"level": "markup", "target": "bare"}, form="f:new"),
+        A("drag", {"level": "gesture", "gesture": "drag"}, form="f:new"),
+        A("drop", {"level": "gesture", "gesture": "drop", "target": "side"}, form="f:new"),
+        {"id": "find", "kind": "open", "label": "Find", "form": "f:new", "to": "/find", "scope": {"level": "page"}},
+    ]
+    p = page("/new", blocks, markup)
+    p["actions"] = acts
+    p["classes"] = {"c": {"actions": ["row", "drag", "drop"], "drop": ["*"]}}
+    p["blocks"][2]["class"] = "c"
+    def variant(keep, **changes):
+        q = copy.deepcopy(p)
+        q["actions"] = [dict(a, **changes.get(a["id"], {})) for a in q["actions"] if a["id"] in keep]
+        return q
+    fa = lambda name, expect, pg=p: {"name": name, "op": "form_actions", "page": pg, "id": "f:new", "expect": expect}
+    fe = lambda name, expect, pg=p: {"name": name, "op": "form_enter", "page": pg, "id": "f:new", "expect": expect}
+    sub = lambda action, subject, values=None, **kw: dict({"path": "/new", "position": "p1", "action": action,
+                                                         "subject": subject}, **({"values": values} if values is not None else {}), **kw)
+    k = lambda name, s, expect: {"name": name, "op": "check", "page": p, "submit": s, "expect": expect}
+    write("form-actions", {"name": "form-actions", "description": "Form actions: form names the form, scope places the action (spec 6.5).", "cases": [
+        fa("the form's actions, wherever drawn", ["create", "draft", "find"]),
+        {"name": "an aside draws a form action", "op": "markup_actions", "page": p, "id": "side",
+         "expect": ["create", "cancel"]},
+        {"name": "a scope on the form without form is a plain markup action", "op": "markup_actions", "page": p,
+         "id": "f:new", "expect": ["plain"]},
+        {"name": "a page form action is a page action", "op": "page_actions", "page": p, "expect": ["draft", "find"]},
+        {"name": "a block-level or gesture form action is not offered", "op": "block_actions", "page": p, "id": "hint", "expect": []},
+        {"name": "a drop form action has no targets", "op": "drop_targets", "page": p, "id": "hint", "action": "drop", "expect": []},
+        {"name": "layout markup carries no form action", "op": "markup_actions", "page": p, "id": "bare", "expect": []},
+        fa("a field-level form action is not a form action", ["create", "draft", "find"]),
+        fe("enter runs the one main action", "create"),
+        fe("enter runs the only action", "draft", variant(["draft", "plain", "cancel"])),
+        fe("enter runs nothing with two actions and no main", None, variant(["create", "draft"], create={"weight": "other"})),
+        fe("enter keeps in an autosave form", None,
+           variant(["create", "draft"], draft={"commit": "change"})),
+        {"name": "a page query form opens", "op": "query", "page": p, "action": "find", "values": {"title": "x"},
+         "expect": "/find?title=x"},
+        {"name": "the preconditions come from the form", "op": "preconditions", "page": p, "id": "f:new",
+         "action": "create", "expect": {"title": "t1"}},
+        k("an aside action submits with the form as subject", sub("create", "f:new", {"title": "a", "due": ""}), {"action": "create"}),
+        k("a page form action submits with the form as subject", sub("draft", "f:new", {"title": "a"}), {"action": "draft"}),
+        k("the aside is not the subject", sub("create", "side", {"title": "a"}),
+          {"code": "unknown_action", "subject": "side"}),
+        k("a page form action without subject is unknown", sub("draft", "", {"title": "a"}),
+          {"code": "unknown_action"}),
+        k("a plain action on the form takes no form values", sub("plain", "f:new"), {"action": "plain"}),
+        k("a value that is no input is refused", sub("create", "f:new", {"title": "a", "x/y": "1"}),
+          {"code": "invalid", "path": "/values/x~1y", "subject": "f:new"}),
+        k("a dangling form is unknown", sub("dangling", "f:none", {}), {"code": "unknown_action", "subject": "f:none"}),
+    ]})
+
+
 def autosave_vectors():
     """Autosave forms (spec 6.5.4)."""
     I = lambda name, type="text", **kw: inp("f:task", name, type, **kw)
@@ -2161,9 +2232,9 @@ def autosave_vectors():
     markup = [{"id": "f:task", "kind": "halyard.form@1", "label": "Task", "start": "f:task/title", "end": "f:task/id",
                "v": {"title": "t1", "status": "s1", "tags": "g1", "urgent": "u1", "other": "o1"}}]
     save = {"id": "save", "kind": "submit", "label": "Save", "commit": "change",
-            "touches": ["title", "status", "tags", "urgent", "note", "other"],
+            "touches": ["title", "status", "tags", "urgent", "note", "other"], "form": "f:task",
             "scope": {"level": "markup", "target": "f:task"}}
-    button = {"id": "delete", "kind": "submit", "label": "Delete", "weight": "danger",
+    button = {"id": "delete", "kind": "submit", "label": "Delete", "weight": "danger", "form": "f:task",
               "scope": {"level": "markup", "target": "f:task"}}
     p = page("/t/1", blocks, markup)
     p["actions"] = [button, save]
@@ -2221,6 +2292,10 @@ def autosave_vectors():
           {"code": "invalid", "path": "/values/b", "subject": "f:task"}),
         k("a button of the same form sends the whole form", "delete", {"title": "x", "status": "done"},
           {"action": "delete"}),
+        k("a button refuses a name that is no input", "delete", {"title": "x", "zz": "y"},
+          {"code": "invalid", "path": "/values/zz", "subject": "f:task"}),
+        c("an autosave action scoped to the page", "status", "done", ok({"status": "done"}, {"status": "s1"}),
+          pg=variant([button, dict(save, scope={"level": "page"})])),
     ]})
 
 
@@ -2516,6 +2591,7 @@ if __name__ == "__main__":
     robust_vectors()
     scale_vectors()
     autosave_vectors()
+    form_action_vectors()
     marks_vectors()
     facts_vectors()
     print("wrote", sorted(os.listdir(OUT)))

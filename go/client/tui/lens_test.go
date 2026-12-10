@@ -532,7 +532,7 @@ func TestRegionOutcomes(t *testing.T) {
 func TestRegionNavigationAsksBeforeDiscardingEdits(t *testing.T) {
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("t", "Text", halyard.Props{"name": "t"}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "t", End: "t"}}
-	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_side": sidePage(), "/s1": testPage("/s1", "Bugs page")}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p",
 		Regions: []halyard.Region{{ID: "nav", Type: "t.pane@1", Path: "/_side"}}}
@@ -636,7 +636,7 @@ func TestBulkKeysCountsAndDrop(t *testing.T) {
 func TestRelationInput(t *testing.T) {
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("to", "Project", halyard.Props{"name": "to", "input": "relation", "source": "/_choices/project"}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Link", Start: "to", End: "to"}}
-	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	p.Actions = []halyard.Action{{ID: "link", Label: "Link", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p,
 		"/_choices/project": testPage("/_choices/project", "C", entry("PRJ-1", "Apollo"+evil), entry("PRJ-2", "Gemini"))}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
@@ -669,7 +669,7 @@ func TestFileInputUploads(t *testing.T) {
 	os.WriteFile(path, []byte("hello"), 0o600)
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("f", "File", halyard.Props{"name": "f", "input": "file", "required": true}))
 	p.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Attach", Start: "f", End: "f"}}
-	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: formScope("form")}}
+	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Form: "form", Scope: formScope("form")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
@@ -912,7 +912,7 @@ func TestMarkdownSuggestions(t *testing.T) {
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
 		"suggest": []any{map[string]any{"trigger": "@", "source": "/_m"}}}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
-	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
 	apollo := entry("PRJ-1", "Apollo"+evil)
 	apollo.Props = halyard.Props{"insert": "`PRJ-1`\u2028\u202e"}
 	s := &server{pages: map[string]*halyard.Page{"/p": p, "/_m": testPage("/_m", "M", apollo, entry("x", "No insert"))}}
@@ -958,7 +958,7 @@ func TestMarkdownSuggestionsFailWithAFixedText(t *testing.T) {
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("body", "Body", halyard.Props{"name": "body", "input": "longtext", "format": "markdown",
 		"suggest": []any{map[string]any{"trigger": "@", "source": "/_missing"}}}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "body", End: "body"}}
-	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	p.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)

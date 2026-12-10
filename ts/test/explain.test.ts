@@ -11,8 +11,10 @@ const actions: Action[] = [
   { id: "dragd", kind: "dismiss", label: "Drag", scope: { level: "gesture", gesture: "drag" } },
   { id: "quoteo", kind: "open", label: "Quote", scope: { level: "gesture", gesture: "quote" }, to: "/q" },
   { id: "until", kind: "dismiss", label: "Back", scope: { level: "block" }, until: "/x/{nope}" },
-  { id: "send", kind: "submit", label: "Send", scope: { level: "markup" } },
-  { id: "q", kind: "open", label: "Search", scope: { level: "markup" }, to: "/s#x" },
+  { id: "send", kind: "submit", label: "Send", form: "f", scope: { level: "markup" } },
+  { id: "q", kind: "open", label: "Search", form: "f", scope: { level: "markup" }, to: "/s#x" },
+  { id: "sendbare", kind: "submit", label: "Send", form: "bare-form", scope: { level: "page" } },
+  { id: "sendrow", kind: "submit", label: "Send", form: "f", scope: { level: "block" } },
 ];
 
 const page: Page = {
@@ -23,10 +25,11 @@ const page: Page = {
   blocks: [
     { id: "a", type: "halyard.entry@1" },
     { id: "in", type: "halyard.input@1", props: { name: "q" } },
+    { id: "in2", type: "halyard.input@1", props: { name: "q" } },
   ],
   markup: [
     { id: "f", kind: "halyard.form@1", label: "F", start: "in", end: "in" },
-    { id: "bare-form", kind: "halyard.form@1", start: "in", end: "in", parent: "f" },
+    { id: "bare-form", kind: "halyard.form@1", start: "in2", end: "in2" },
   ],
   actions,
 };
@@ -46,7 +49,8 @@ describe("Resolver.whyNotUsable", () => {
     expect(why("quoteo")).toBe("a quote runs only submit");
     expect(why("until")).toBe("until has a placeholder with no value");
     expect(why("send", "f")).toBeNull();
-    expect(why("send", "bare-form")).toBe("form cannot be sent");
+    expect(why("sendbare")).toBe("form cannot be sent");
+    expect(why("sendrow")).toBe("form action not at level page or markup");
     expect(why("q", "f")).toBe("query form whose to has #");
   });
 
@@ -61,9 +65,9 @@ describe("Resolver.whyNotUsable", () => {
 
   it("tells which actions are about an item by scope", () => {
     const ids = (id: string): string[] => actions.filter((a) => r.applies(a, id)).map((a) => a.id);
-    expect(ids("a")).toEqual(["open", "bare", "hole", "word", "bad", "vocab", "dragd", "quoteo", "until"]);
+    expect(ids("a")).toEqual(["open", "bare", "hole", "word", "bad", "vocab", "dragd", "quoteo", "until", "sendrow"]);
     expect(ids("f")).toEqual(["send", "q"]);
     expect(ids("bare-form")).toEqual([]);
-    expect(ids("")).toEqual([]);
+    expect(ids("")).toEqual(["sendbare"]);
   });
 });

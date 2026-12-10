@@ -36,7 +36,7 @@ func (sideProvider) Page(_ context.Context, path string, _ manifest.Caps) (*haly
 		Classes: map[string]halyard.Class{"c": {Actions: []string{"close"}}},
 		Actions: []halyard.Action{
 			{ID: "close", Label: "Close", Kind: halyard.KindSubmit, Scope: block, Many: true},
-			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f:attach"}}},
+			{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Form: "f:attach", Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f:attach"}}},
 		}}, nil
 }
 

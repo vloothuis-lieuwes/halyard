@@ -25,8 +25,8 @@ func autosavePage() *halyard.Page {
 			V: map[string]string{"t": "7a", "n": "3c", "d": "9"}}},
 		Actions: []halyard.Action{
 			{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Commit: action.CommitChange,
-				Touches: []string{"t", "n", "d"}, Scope: formScope("f")},
-			{ID: "archive", Label: "Archive", Kind: halyard.KindSubmit, Scope: formScope("f")},
+				Touches: []string{"t", "n", "d"}, Form: "f", Scope: formScope("f")},
+			{ID: "archive", Label: "Archive", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")},
 		},
 	}
 }

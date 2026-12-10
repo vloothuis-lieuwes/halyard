@@ -23,7 +23,7 @@ function newPage(): Page {
       { id: "note", type: "halyard.entry@1", label: "Note", props: { text: "plain" } },
     ],
     markup: [{ id: "f:new", kind: "halyard.form@1", label: "New item", start: "in:name", end: "in:name" }],
-    actions: [{ id: "name", kind: "submit", label: "Save", weight: "main", scope: { level: "markup", target: "f:new" } }],
+    actions: [{ id: "name", kind: "submit", label: "Save", weight: "main", form: "f:new", scope: { level: "markup", target: "f:new" } }],
   };
 }
 

@@ -271,7 +271,7 @@ public enum Baseline: Vocabulary {
           },
           "markup": {
             "form@1": {
-              "doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+              "doc": "A form: its range holds input blocks and other blocks (core 6.5). An action names it with form."
             },
             "section@1": {
               "doc": "A heading over a range of blocks."
@@ -488,7 +488,7 @@ public enum Baseline: Vocabulary {
         }
     }
 
-    /// The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it.
+    /// The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). An action names it with form.
     public struct FormV1: MarkupProps, Equatable {
         public static let typeName = "halyard.form@1"
         public static var vocabulary: Manifest { Baseline.manifest }

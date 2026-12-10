@@ -132,15 +132,20 @@ func (r *Resolver) class(b *halyard.Block) (halyard.Class, bool) {
 
 // usable reports whether the client runs a's kind and every path of the
 // kind fills (spec 6.1, 6.6). Members of other kinds are ignored. A form
-// action is usable only when its form offers form actions; a query form
-// also needs no file input and no `#` in the filled `to` (spec 6.5, 6.5.1).
+// action is usable only at scope level page or markup and when its form
+// offers form actions; its subject is the form. A query form also needs no
+// file input and no `#` in the filled `to` (spec 6.5, 6.5.1).
 func (r *Resolver) usable(a *halyard.Action, subject, target string) bool {
 	if !r.kinds.runs(a) {
 		return false
 	}
-	form := r.formTarget(a, subject)
+	form := IsFormAction(a)
 	var inputs []FormInput
 	if form {
+		if a.Scope.Level != halyard.LevelPage && a.Scope.Level != halyard.LevelMarkup {
+			return false
+		}
+		subject = a.Form
 		var ok bool
 		if inputs, ok = r.Form(subject); !ok {
 			return false
@@ -211,6 +216,10 @@ func (r *Resolver) BlockActions(id string) []*halyard.Action {
 				out = append(out, a)
 			}
 		case halyard.LevelGesture:
+			if IsFormAction(a) {
+				// A form action is offered only at page or markup level (spec 6.5).
+				continue
+			}
 			switch a.Scope.Gesture {
 			case halyard.GestureDrop:
 				if len(r.dropTargets(a, b)) > 0 {
@@ -278,7 +287,7 @@ func (r *Resolver) FieldActions(id, field string) []*halyard.Action {
 
 func (r *Resolver) dropTargets(a *halyard.Action, b *halyard.Block) []string {
 	cls, ok := r.class(b)
-	if !ok {
+	if !ok || IsFormAction(a) {
 		return nil
 	}
 	var out []string
@@ -415,10 +424,14 @@ func (r *Resolver) Preconditions(a *halyard.Action, subject string) map[string]s
 // nil: the inputs a change of an autosave action sends (spec 6.5.4).
 func (r *Resolver) PreconditionsFor(a *halyard.Action, subject string, fields []string) map[string]string {
 	var v map[string]string
-	if b, ok := r.blocks[subject]; ok {
-		v = b.V
-	} else if m, ok := r.markup[subject]; ok && r.formTarget(a, subject) {
+	if form := FormOf(a); form != "" {
+		m, ok := r.markup[form]
+		if !ok {
+			return nil
+		}
 		v = m.V
+	} else if b, ok := r.blocks[subject]; ok {
+		v = b.V
 	} else {
 		return nil
 	}

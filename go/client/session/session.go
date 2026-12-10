@@ -733,6 +733,10 @@ func (s *Session) Submit(ctx context.Context, a *halyard.Action, perf Performanc
 			}
 		}
 	}
+	// A form action's subject is its form, wherever it is drawn (spec 6.5).
+	if form := action.FormOf(a); form != "" && len(perf.Subjects) == 0 {
+		perf.Subject = form
+	}
 	// A change of an autosave action touches only its input's field, and its
 	// subject is the form and the input (spec 6.5.4).
 	var changed []string

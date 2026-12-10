@@ -163,7 +163,7 @@ export interface Action {
   optimistic?: "move" | "set" | (string & {});
   /** Kind `submit`: how the client sends this action's submits (spec 7.3): `queue` (default) or `any`. */
   order?: "queue" | "any" | (string & {});
-  /** Kind `submit` on a form: `change` sends each kept change on its own, with no button (spec 6.5.4). Absent or any other value: a button. */
+  /** Kind `submit` with `form`: `change` sends each kept change on its own, with no button (spec 6.5.4). Absent or any other value: a button. */
   commit?: "change" | (string & {});
   /** Kinds `open` (required) and `dismiss`. Takes placeholders (spec 6.6). */
   to?: string;
@@ -175,6 +175,12 @@ export interface Action {
   region?: string;
   /** Kind `open`: the client may fetch the filled `to` early (spec 10.3). Absent: no prefetch. */
   prefetch?: PrefetchLevel;
+  /**
+   * Kinds `submit` and `open`: the id of a form on the same page whose
+   * inputs the action sends (spec 6.5). With it, the action is a form action
+   * and its subject is that form, wherever its scope draws it.
+   */
+  form?: string;
   /** A bulk action: may be submitted with `subjects` (spec 6.8). Sent only when the caps hold `many@1`. */
   many?: boolean;
   props?: Props;

@@ -171,6 +171,7 @@ defmodule Halyard.Action do
       until: {"until", :string, :omitempty},
       region: {"region", :string, :omitempty},
       prefetch: {"prefetch", :any, :omitempty},
+      form: {"form", :string, :omitempty},
       many: {"many", :bool, :omitempty},
       props: {"props", :props, :omitempty}
     ]
@@ -193,6 +194,7 @@ defmodule Halyard.Action do
           until: String.t(),
           region: String.t(),
           prefetch: term(),
+          form: String.t(),
           many: boolean(),
           props: map()
         }

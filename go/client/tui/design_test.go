@@ -176,7 +176,7 @@ func TestQuitAsksAboutUnsavedEdits(t *testing.T) {
 	}
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("t", "Text", halyard.Props{"name": "t"}))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Note", Start: "t", End: "t"}}
-	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Scope: formScope("f")}}
+	p.Actions = []halyard.Action{{ID: "note", Label: "Note", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)
@@ -193,7 +193,7 @@ func TestQuitAsksAboutUnsavedEdits(t *testing.T) {
 func TestListPageStartsAfterItsFilter(t *testing.T) {
 	p := testPage("/p", "P", inputBlock("q", "Search", halyard.Props{"name": "q"}), entry("a", "Alpha"))
 	p.Markup = []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Filter", Start: "q", End: "q"}}
-	p.Actions = []halyard.Action{{ID: "find", Label: "Filter", Kind: halyard.KindOpen, To: "/p", Scope: formScope("f")}, nav("open", "/e/{id}")}
+	p.Actions = []halyard.Action{{ID: "find", Label: "Filter", Kind: halyard.KindOpen, To: "/p", Form: "f", Scope: formScope("f")}, nav("open", "/e/{id}")}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	h := newMulti(t, s, nil)

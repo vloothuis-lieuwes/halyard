@@ -139,7 +139,7 @@ function run(c: VectorCase): unknown {
     case "markup_actions":
       return r().markupActions(c.id!).map((a) => a.id);
     case "form_inputs":
-      return (r().formInputs(c.id!) ?? []).map((i) => i.block.id);
+      return r().formBlocks(c.id!).map((b) => b.id);
     case "block_actions":
       return r().blockActions(c.id!).map((a) => a.id);
     case "mark_actions":
@@ -157,9 +157,13 @@ function run(c: VectorCase): unknown {
     case "fill":
       return r().fill(findAction(c.page, c.action), c.subject ?? "", c.target ?? "");
     case "query": {
-      const q = r().query(findAction(c.page, c.action), c.subject ?? "", c.target ?? "", c.values ?? {});
+      const q = r().query(findAction(c.page, c.action), c.values ?? {});
       return q.ok ? q.path : q.reason === "not_offered" ? null : q.reason;
     }
+    case "form_actions":
+      return r().formActions(c.id!).map((a) => a.id);
+    case "form_enter":
+      return r().enterAction(c.id!)?.id ?? null;
     case "commit": {
       const a = r().autosaveAction(c.id!);
       if (!a) return null;

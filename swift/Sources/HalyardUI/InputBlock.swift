@@ -117,7 +117,7 @@ struct InputBlock: View {
     /// the stack, not in a query form (spec 6.5.2).
     private func createOffered(_ form: ID?) -> Bool {
         guard context.canCreate, let form else { return false }
-        return !context.formActions(form).contains { context.resolver?.isQueryForm($0, form) == true }
+        return !context.formActions(form).contains(where: \.isQueryForm)
     }
 
     /// The text of a Markdown input with suggestions (spec 6.5.2). SwiftUI

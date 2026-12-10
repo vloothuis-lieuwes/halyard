@@ -212,8 +212,7 @@ private func streamed(_ client: HalyardClient, _ path: String) async throws -> (
 
 @Test func decodesRegionsAndCoreTwoOne() throws {
     let json = #"{"halyard":"2.1","path":"/a","title":"A","position":"p","regions":[{"id":"nav","type":"halyard-ui.sidebar@1","path":"/s/x/_side"},{"id":7}],"blocks":[],"#
-        + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true,"#
-        + #""form":[{"name":"p","label":"P","type":"relation","source":"/pick"},{"name":"b","label":"B","type":"longtext","format":"markdown"}]}]}"#
+        + #""actions":[{"id":"e","label":"E","scope":{"level":"block"},"submit":true,"many":true}]}"#
     let p = try decodeJSON(Page.self, from: Data(json.utf8))
     #expect(p.regions?.first == Region(id: "nav", type: "halyard-ui.sidebar@1", path: "/s/x/_side"))
     #expect(regionsOf(p, nil).count == 1)

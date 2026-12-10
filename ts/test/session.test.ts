@@ -1012,7 +1012,7 @@ describe("autosave changes (spec 6.5.4)", () => {
       { id: "in:status", type: "halyard.input@1", label: "Status", props: { name: "status", value: "open" } },
     ],
     markup: [{ id: "f", kind: "halyard.form@1", label: "Task", start: "in:title", end: "in:status", v: { title, status } }],
-    actions: [{ id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], scope: { level: "markup", target: "f" } }],
+    actions: [{ id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], form: "f", scope: { level: "markup", target: "f" } }],
   });
   const formFrame = (title: string, status: string): Frame => ({
     base: "1",

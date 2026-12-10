@@ -20,7 +20,7 @@ Core functions:
 | `tree(page)` | 4.3 | The resolved tree. Throws `InvalidPage`. |
 | `validate(page)` | 12 | An `InvalidPage` with a `code`, or `null`. |
 | `flatten(root)` | 4.4 | `{blocks, markup}` from a tree. |
-| `new Resolver(page, {catalog, caps})` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `runs`, `applies`, `whyNotRun`, `whyNotUsable` (the last three for developer tools), `fill`, `query`, `preconditions`, and for forms (6.5) `isForm`, `isFormAction`, `isQueryForm`, `formOf`, `formInputs`, `formValues`. `catalog` (default: the baseline) and `caps` (a list of names or a predicate; default: none) say which vocabulary action kinds the client runs (6.1.1). |
+| `new Resolver(page, {catalog, caps})` | 6 | `pageActions`, `markupActions`, `blockActions`, `fieldActions`, `dropTargets`, `dropAction`, `runs`, `applies`, `whyNotRun`, `whyNotUsable` (the last three for developer tools), `fill`, `query`, `preconditions`, and for forms (6.5) `isForm`, `isFormAction`, `isQueryForm`, `formOf`, `formActions`, `enterAction`, `formBlocks`, `formInputs`, `formValues`, `autosaveAction`. The functions `actionForm`, `isFormAction` and `isQueryForm` read an action's `form` member. `catalog` (default: the baseline) and `caps` (a list of names or a predicate; default: none) say which vocabulary action kinds the client runs (6.1.1). |
 | `applyFrame(page, frame)` | 9 | The new page, `RELOAD` (`"reload"`) or `GONE` (`"gone"`; the problem is `frame.gone`). |
 | `diff(old, next)` | 9 | A `page` or `patch` frame. |
 | `optimisticMove(page, id, target)`, `optimisticSet(page, types, id, field, value)` | 6.7 | A new page. |

@@ -61,7 +61,7 @@ function form(label: string, inputs: { label: string; props: Record<string, unkn
   return {
     blocks,
     markup: [{ id: "f", kind: "halyard.form@1", label, start: blocks[0]!.id, end: blocks.at(-1)!.id }],
-    actions: actions.map((a) => ({ kind: "submit", label: "", id: "", scope: { level: "markup", target: "f" }, ...a }) as Action),
+    actions: actions.map((a) => ({ kind: "submit", label: "", id: "", form: "f", scope: { level: "markup", target: "f" }, ...a }) as Action),
   };
 }
 
@@ -201,7 +201,7 @@ describe("<halyard-app> shell", () => {
       actions: [
         { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", key: "o" },
         { id: "archive", kind: "submit", label: "Archive", scope: { level: "block" }, many: true },
-        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/list", intent: "replace" },
+        { id: "find", kind: "open", label: "Find", form: "f:find", scope: { level: "markup", target: "f:find" }, to: "/list", intent: "replace" },
       ],
       markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
       classes: { c: { actions: ["archive"] } },
@@ -492,7 +492,7 @@ describe("<halyard-app> shell", () => {
       ],
       actions: [
         { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" },
-        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
+        { id: "find", kind: "open", label: "Find", form: "f:find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
       ],
       markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
     });
@@ -612,7 +612,7 @@ describe("<halyard-app> shell", () => {
       ],
       actions: [
         { id: "open", kind: "open", label: "Open", scope: { level: "block" }, to: "/item/{id}", region: "peek" },
-        { id: "find", kind: "open", label: "Find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
+        { id: "find", kind: "open", label: "Find", form: "f:find", scope: { level: "markup", target: "f:find" }, to: "/tasks" },
       ],
       markup: [{ id: "f:find", kind: "halyard.form@1", label: "Find", start: "in:q", end: "in:q" }],
     });
@@ -1009,15 +1009,49 @@ describe("<halyard-app> shell", () => {
     expect(server.submits).toHaveLength(0);
   });
 
-  it("does not offer the form actions of a form in a form", async () => {
+  it("sends a form's values with the form as subject from a submit drawn in an aside", async () => {
+    const f = form("New ticket", [{ label: "Title", props: { name: "title" } }], []);
+    f.blocks!.push({ id: "hint", type: "halyard.entry@1", label: "Hint" });
+    f.markup!.push({ id: "side", kind: "x.aside@1", label: "Side", start: "hint", end: "hint" });
+    f.actions = [
+      { id: "create", kind: "submit", label: "Create", weight: "main", form: "f", scope: { level: "markup", target: "side" } },
+      { id: "draft", kind: "submit", label: "Draft", form: "f", scope: { level: "page" } },
+    ];
+    server.pages["/p"] = page("/p", f);
+    history.replaceState(null, "", "/p");
+    await mount();
+    // Neither is drawn under the form.
+    expect(app.querySelectorAll("form.hy-form .hy-buttons button")).toHaveLength(0);
+    type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "Leak");
+    const create = [...app.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === "Create");
+    expect(create?.closest("form")).toBeNull();
+    create!.click();
+    await settle(app);
+    expect(server.submits.at(-1)).toMatchObject({ action: "create", subject: "f", values: { title: "Leak" } });
+    // Enter in the form runs its main action, wherever it is drawn.
+    const again = app.querySelector<HTMLInputElement>("form.hy-form input")!;
+    type(again, "Two");
+    again.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settle(app);
+    expect(server.submits.map((s) => s.action)).toEqual(["create", "create"]);
+    expect(server.submits.at(-1)).toMatchObject({ subject: "f", values: { title: "Two" } });
+    // A page form action is drawn with the page's actions and sends the form too.
+    type(app.querySelector<HTMLInputElement>("form.hy-form input")!, "Three");
+    const draft = [...app.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.trim() === "Draft" && !b.closest("form"));
+    draft!.click();
+    await settle(app);
+    expect(server.submits.at(-1)).toMatchObject({ action: "draft", subject: "f", values: { title: "Three" } });
+  });
+
+  it("offers no form actions in a form that holds or lies in another form", async () => {
     const f = form("Outer", [{ label: "T", props: { name: "t" } }], [{ id: "save", label: "Save" }]);
     f.markup!.push({ id: "g", kind: "halyard.form@1", label: "Inner", parent: "f", start: "in:t", end: "in:t" });
-    f.actions!.push({ id: "inner", kind: "submit", label: "Inner", scope: { level: "markup", target: "g" } });
+    f.actions!.push({ id: "inner", kind: "submit", label: "Inner", form: "g", scope: { level: "markup", target: "g" } });
     server.pages["/p"] = page("/p", f);
     history.replaceState(null, "", "/p");
     await mount();
     expect(app.querySelectorAll("form.hy-form")).toHaveLength(1);
-    expect([...app.querySelectorAll("form.hy-form > .hy-buttons button")].map((b) => b.textContent?.trim())).toEqual(["Save"]);
+    expect(app.querySelectorAll("form.hy-form .hy-buttons button")).toHaveLength(0);
   });
 
   it("shows an input outside a form as read-only", async () => {

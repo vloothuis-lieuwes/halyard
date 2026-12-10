@@ -146,15 +146,21 @@ export class Resolver {
   /**
    * Why action a cannot be used on subject, or on drop target target, or
    * null when it can: it does not run, a placeholder has no value, or a
-   * form cannot be sent (spec 6.5, 6.5.1, 6.6). It does not check scope,
-   * target or class; the action lists do. For developer tools.
+   * form cannot be sent (spec 6.5, 6.5.1, 6.6). The subject of a form
+   * action is its form, and it is offered only at scope level `page` or
+   * `markup`. It does not check scope target or class; the action lists
+   * do. For developer tools.
    */
   whyNotUsable(a: Action, subject: string, target = ""): string | null {
     const no = this.whyNotRun(a);
     if (no) return no;
+    const form = isFormAction(a);
+    if (form) {
+      if (a.scope.level !== "page" && a.scope.level !== "markup") return "form action not at level page or markup";
+      subject = a.form!;
+      if (!this.formInputs(subject)) return "form cannot be sent";
+    }
     if (a.kind === "dismiss" && a.until && this.fillUntil(a, subject, target) === null) return "until has a placeholder with no value";
-    const form = this.isFormAction(a, subject);
-    if (form && !this.formInputs(subject)) return "form cannot be sent";
     if ((a.kind !== "open" && a.kind !== "dismiss") || !a.to) return null;
     const filled = this.fill(a, subject, target);
     if (filled === null) return "to has a placeholder with no value";
@@ -170,59 +176,103 @@ export class Resolver {
     return this.markup.get(id)?.kind === BASELINE_FORM;
   }
 
-  /**
-   * Reports whether a is a form action on subject: kind `submit` or `open`
-   * with markup scope, where subject is form markup (spec 6.5).
-   */
-  isFormAction(a: Action, subject: string): boolean {
-    return (a.kind === "submit" || a.kind === "open") && a.scope.level === "markup" && this.isForm(subject);
+  /** Reports whether a is a form action (spec 6.5). It does not say whether it is offered. */
+  isFormAction(a: Action): boolean {
+    return isFormAction(a);
   }
 
-  /** Reports whether a is a query form on subject: an open form action (spec 6.5.1). */
-  isQueryForm(a: Action, subject: string): boolean {
-    return a.kind === "open" && this.isFormAction(a, subject);
+  /** Reports whether a is a query form: an open form action (spec 6.5.1). */
+  isQueryForm(a: Action): boolean {
+    return isQueryForm(a);
   }
 
   /**
-   * Returns the form that holds block or markup id: its outermost form
-   * ancestor, or null (spec 6.5). The inputs of an inner form belong to the
-   * outer form.
+   * Returns the form that holds block or markup id: its nearest form
+   * ancestor, or null (spec 6.5). A form that holds or lies in another form
+   * offers no form action, so its inputs send nothing.
    */
   formOf(id: string): string | null {
-    let found: string | null = null;
-    for (let p = this.parent.get(id); p; p = this.parent.get(p)) if (this.isForm(p)) found = p;
-    return found;
+    for (let p = this.parent.get(id); p; p = this.parent.get(p)) if (this.isForm(p)) return p;
+    return null;
+  }
+
+  /** Reports whether markup below n is form markup. */
+  private holdsForm(n: TreeNode): boolean {
+    return n.children.some((c) => !!c.markup && (c.markup.kind === BASELINE_FORM || this.holdsForm(c)));
+  }
+
+  /**
+   * Returns the form's actions (spec 6.5): the offered form actions that
+   * name form, in action order, wherever their scope draws them. An action
+   * scoped at level markup counts when it applies to at least one markup
+   * entry that is not layout.
+   */
+  formActions(form: string): Action[] {
+    if (!form) return [];
+    return this.actions.filter((a) => {
+      if (actionForm(a) !== form || !this.usable(a, form, "")) return false;
+      if (a.scope.level === "page") return true;
+      return (this.page.markup ?? []).some(({ id }) => {
+        const m = this.markup.get(id);
+        return !!m && this.matchMarkup(a.scope.target, m);
+      });
+    });
+  }
+
+  /**
+   * Returns the action Enter in a one-line input of form runs (spec 6.5):
+   * the form's one action of weight `main`, else its only action. Null when
+   * there is none, or when the form has an autosave action, where Enter
+   * keeps the input (spec 6.5.4).
+   */
+  enterAction(form: string): Action | null {
+    if (this.autosaveAction(form)) return null;
+    const acts = this.formActions(form);
+    const main = acts.filter((a) => a.weight === "main");
+    if (main.length === 1) return main[0]!;
+    return acts.length === 1 ? acts[0]! : null;
+  }
+
+  /**
+   * Returns the input blocks in the subtree of markup id, in block order,
+   * whether or not it is a form that offers form actions (spec 6.5).
+   */
+  formBlocks(id: string): Block[] {
+    const out: Block[] = [];
+    const walk = (n: TreeNode | undefined): void => {
+      for (const c of n?.children ?? []) {
+        if (c.markup) walk(c);
+        else if (c.block?.type === BASELINE_INPUT) out.push(c.block);
+      }
+    };
+    walk(this.nodes.get(id));
+    return out;
   }
 
   /**
    * Returns the inputs of form id in block order, with their decoded props,
    * or null when the form offers no form action (spec 6.5): it is not form
-   * markup, has no label, has a form ancestor, has an empty or repeated
-   * input name, or an input whose props do not decode.
+   * markup, has no label, holds or lies in another form, has an empty or
+   * repeated input name, or an input whose props do not decode.
    */
   formInputs(id: string): FormInput[] | null {
     if (this.forms.has(id)) return this.forms.get(id)!;
     let out: FormInput[] | null = null;
     const m = this.markup.get(id);
-    if (m && m.kind === BASELINE_FORM && m.label && this.formOf(id) === null) {
+    if (m && m.kind === BASELINE_FORM && m.label && this.formOf(id) === null && !this.holdsForm(this.nodes.get(id)!)) {
       out = [];
       const seen = new Set<string>();
-      const walk = (n: TreeNode): boolean => {
-        for (const c of n.children) {
-          if (c.markup) {
-            if (!walk(c)) return false;
-          } else if (c.block?.type === BASELINE_INPUT) {
-            const d = decodeInputV1(c.block.props);
-            if (!d.ok || !d.value.name || seen.has(d.value.name)) return false;
-            seen.add(d.value.name);
-            // A file input has no initial value and is never readonly (spec 6.5.2).
-            const props = d.value.input === "file" ? { ...d.value, value: "", readonly: false } : d.value;
-            out!.push({ block: c.block, props });
-          }
+      for (const block of this.formBlocks(id)) {
+        const d = decodeInputV1(block.props);
+        if (!d.ok || !d.value.name || seen.has(d.value.name)) {
+          out = null;
+          break;
         }
-        return true;
-      };
-      if (!walk(this.nodes.get(id)!)) out = null;
+        seen.add(d.value.name);
+        // A file input has no initial value and is never readonly (spec 6.5.2).
+        const props = d.value.input === "file" ? { ...d.value, value: "", readonly: false } : d.value;
+        out.push({ block, props });
+      }
     }
     this.forms.set(id, out);
     return out;
@@ -243,6 +293,7 @@ export class Resolver {
       (a) =>
         (a.prefetch === "intent" || a.prefetch === "visible") &&
         a.kind === "open" &&
+        !isFormAction(a) &&
         !!a.to &&
         encoder.encode(a.to).length <= MAX_PATH &&
         ["page", "markup", "block", "field", "mark"].includes(a.scope.level),
@@ -261,7 +312,7 @@ export class Resolver {
       else if (level === "markup") {
         for (const { id } of this.page.markup ?? []) {
           const m = this.markup.get(id);
-          if (m && this.matchMarkup(target, m) && !this.isForm(id)) fill(a.to!, id, a.prefetch);
+          if (m && this.matchMarkup(target, m)) fill(a.to!, id, a.prefetch);
         }
       } else if (level === "block" || level === "field") {
         for (const { id } of this.page.blocks) {
@@ -328,9 +379,10 @@ export class Resolver {
       }
       if (a.scope.level !== "gesture") return false;
       if (a.scope.gesture === "drop") return this.targetsFor(a, b).length > 0;
+      // A form action at gesture level is not offered (spec 6.5).
       if (a.scope.gesture === "drag" || a.scope.gesture === "quote")
         return (
-          this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a)
+          this.matchBlock(a.scope.target, b) && !!cls?.actions?.includes(a.id) && this.runs(a) && !isFormAction(a)
         );
       return false;
     });
@@ -436,14 +488,15 @@ export class Resolver {
   }
 
   /**
-   * Builds the path query form a on form subject opens (spec 6.5.1). values
-   * holds what the user entered by input name. A name absent from values
-   * takes the input's initial value; null clears it. A `readonly` input
-   * always gives its initial value.
+   * Builds the path query form a opens (spec 6.5.1); its form is `a.form`.
+   * values holds what the user entered by input name. A name absent from
+   * values takes the input's initial value; null clears it. A `readonly`
+   * input always gives its initial value.
    */
-  query(a: Action, subject: string, target = "", values: Record<string, unknown> = {}): QueryResult {
-    if (!this.isQueryForm(a, subject) || !this.markupActions(subject).includes(a)) return { ok: false, reason: "not_offered" };
-    const filled = this.fill(a, subject, target)!;
+  query(a: Action, values: Record<string, unknown> = {}): QueryResult {
+    const subject = actionForm(a);
+    if (!isQueryForm(a) || !this.formActions(subject).includes(a)) return { ok: false, reason: "not_offered" };
+    const filled = this.fill(a, subject)!;
     // n is the byte length of the path so far. Pairs stop being encoded once
     // it passes MAX_PATH, so the work is bounded whatever the input size; an
     // escaped value is never shorter than the raw one.
@@ -494,15 +547,15 @@ export class Resolver {
   }
 
   /**
-   * Returns the autosave action of form id (spec 6.5.4): its one offered
-   * submit form action with `commit: "change"`. Null when it offers none or
-   * several, when that action has a `confirm`, or when the form holds a
-   * `file` input.
+   * Returns the autosave action of form id (spec 6.5.4): the one submit
+   * among the form's actions with `commit: "change"`, whatever its scope.
+   * Null when there is none or several, when that action has a `confirm`,
+   * or when the form holds a `file` input.
    */
   autosaveAction(id: string): Action | null {
     const inputs = this.formInputs(id);
     if (!inputs || inputs.some((i) => i.props.input === "file")) return null;
-    const auto = this.markupActions(id).filter((a) => a.kind === "submit" && a.commit === "change" && this.isFormAction(a, id));
+    const auto = this.formActions(id).filter((a) => a.kind === "submit" && a.commit === "change");
     return auto.length === 1 && !auto[0]!.confirm ? auto[0]! : null;
   }
 
@@ -533,13 +586,14 @@ export class Resolver {
 
   /**
    * Returns the subject's version tokens for the fields a submit action
-   * touches: of the subject block, or of the form markup for a form action
-   * (spec 6.5). With fields, only those fields: the inputs a change of an
-   * autosave action sends (spec 6.5.4).
+   * touches: of the subject block, or of the form for a form action, whatever
+   * subject is (spec 6.5). With fields, only those fields: the inputs a
+   * change of an autosave action sends (spec 6.5.4).
    */
   preconditions(a: Action, subject: string, fields?: readonly string[]): Record<string, string> {
     if (a.kind !== "submit") return {};
-    const b = this.blocks.get(subject) ?? this.markup.get(subject);
+    const form = actionForm(a);
+    const b = form ? this.markup.get(form) : this.blocks.get(subject);
     const out: Record<string, string> = {};
     for (const f of a.touches ?? []) {
       if (fields && !fields.includes(f)) continue;
@@ -548,6 +602,26 @@ export class Resolver {
     }
     return out;
   }
+}
+
+/**
+ * Returns the form a names when a is a form action (spec 6.5): an action of
+ * kind `submit` or `open` with a non-empty `form`. Returns "" for any other
+ * action.
+ */
+export function actionForm(a: Action | null | undefined): string {
+  if (!a || (a.kind !== "submit" && a.kind !== "open")) return "";
+  return typeof a.form === "string" ? a.form : "";
+}
+
+/** Reports whether a is a form action (spec 6.5). It does not say whether it is offered. */
+export function isFormAction(a: Action | null | undefined): boolean {
+  return actionForm(a) !== "";
+}
+
+/** Reports whether a is a query form: an open form action (spec 6.5.1). */
+export function isQueryForm(a: Action | null | undefined): boolean {
+  return !!a && a.kind === "open" && isFormAction(a);
 }
 
 /** One input of a form: its block and decoded props (spec 6.5). */

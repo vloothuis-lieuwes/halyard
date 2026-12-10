@@ -4,6 +4,7 @@ import type { Action, Frame, Page, Region, Shell } from "./types.js";
 import { UPLOAD_CAP } from "./upload.js";
 import { BASELINE_FORM, BASELINE_INPUT } from "./baseline.js";
 import { tree, type TreeNode } from "./tree.js";
+import { actionForm } from "./resolver.js";
 
 function has(caps: readonly string[], name: string): boolean {
   return caps.some((c) => c === name);
@@ -23,15 +24,9 @@ function fileForms(p: Page): Set<string> {
   return out;
 }
 
-/**
- * Reports whether a is a form action that may target a form in files. A
- * selector target counts when it may match form markup.
- */
+/** Reports whether a is a form action whose form is in files (spec 6.5, 6.5.2). */
 function onFileForm(a: Action, files: Set<string>): boolean {
-  if (files.size === 0 || a.scope.level !== "markup" || (a.kind !== "submit" && a.kind !== "open")) return false;
-  const t = a.scope.target;
-  if (typeof t === "string") return files.has(t);
-  return !t || t.kind === undefined || t.kind === BASELINE_FORM;
+  return files.size > 0 && files.has(actionForm(a));
 }
 
 /**

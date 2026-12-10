@@ -23,7 +23,7 @@ defmodule Halyard.CapsFallback do
 
     actions =
       for a <- p.actions,
-          not file_form_action?(a, p, file_forms),
+          not file_form_action?(a, file_forms),
           do: if(many, do: a, else: %{a | many: false})
 
     %{p | actions: actions}
@@ -47,14 +47,7 @@ defmodule Halyard.CapsFallback do
 
   defp file_input?(b), do: match?({:ok, %{input: "file"}}, Form.decode(b))
 
-  defp file_form_action?(a, p, ids) do
-    MapSet.size(ids) > 0 and
-      Enum.any?(p.markup, &(&1.id in ids and Resolver.form_action?(a, &1) and targets?(a, &1)))
-  end
-
-  defp targets?(%{scope: %{target: id}}, m) when is_binary(id), do: id == m.id
-  # A selector may match the form: leave the action out to be safe.
-  defp targets?(_a, _m), do: true
+  defp file_form_action?(a, ids), do: Resolver.form_of(a) in ids
 
   @doc "Returns the shell as a server sends it for the caps."
   @spec shell(Shell.t(), Caps.t()) :: Shell.t()

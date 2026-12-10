@@ -155,6 +155,9 @@ type Action struct {
 	// Prefetch lets the client fetch the filled To early (spec 10.3). Kind
 	// open.
 	Prefetch PrefetchLevel `json:"prefetch,omitempty"`
+	// Form is the id of the form whose inputs the action sends (spec
+	// 6.5). Kinds submit and open.
+	Form string `json:"form,omitempty"`
 	// Many marks a bulk action (spec 6.8). Kind submit only. Sent only
 	// when the caps hold ManyCap.
 	Many  bool           `json:"many,omitempty"`

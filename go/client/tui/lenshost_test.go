@@ -161,7 +161,7 @@ func laneFormPage(forms ...string) *halyard.Page {
 		in := "in-" + f
 		p.Blocks = append(p.Blocks, inputBlock(in, "Title", halyard.Props{"name": "title"}))
 		p.Markup = append(p.Markup, halyard.Markup{ID: f, Kind: "halyard.form@1", Label: "Add", Start: in, End: in})
-		p.Actions = append(p.Actions, halyard.Action{ID: "add-" + f, Label: "Add", Kind: halyard.KindSubmit, Scope: formScope(f)})
+		p.Actions = append(p.Actions, halyard.Action{ID: "add-" + f, Label: "Add", Kind: halyard.KindSubmit, Form: f, Scope: formScope(f)})
 	}
 	return p
 }

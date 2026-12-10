@@ -1,0 +1,3947 @@
+{
+  "name": "form-actions",
+  "description": "Form actions: form names the form, scope places the action (spec 6.5).",
+  "cases": [
+    {
+      "name": "the form's actions, wherever drawn",
+      "op": "form_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": [
+        "create",
+        "draft",
+        "find"
+      ]
+    },
+    {
+      "name": "an aside draws a form action",
+      "op": "markup_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "side",
+      "expect": [
+        "create",
+        "cancel"
+      ]
+    },
+    {
+      "name": "a scope on the form without form is a plain markup action",
+      "op": "markup_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": [
+        "plain"
+      ]
+    },
+    {
+      "name": "a page form action is a page action",
+      "op": "page_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "expect": [
+        "draft",
+        "find"
+      ]
+    },
+    {
+      "name": "a block-level or gesture form action is not offered",
+      "op": "block_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "hint",
+      "expect": []
+    },
+    {
+      "name": "a drop form action has no targets",
+      "op": "drop_targets",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "hint",
+      "action": "drop",
+      "expect": []
+    },
+    {
+      "name": "layout markup carries no form action",
+      "op": "markup_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "bare",
+      "expect": []
+    },
+    {
+      "name": "a field-level form action is not a form action",
+      "op": "form_actions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": [
+        "create",
+        "draft",
+        "find"
+      ]
+    },
+    {
+      "name": "enter runs the one main action",
+      "op": "form_enter",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": "create"
+    },
+    {
+      "name": "enter runs the only action",
+      "op": "form_enter",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": "draft"
+    },
+    {
+      "name": "enter runs nothing with two actions and no main",
+      "op": "form_enter",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "other",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": null
+    },
+    {
+      "name": "enter keeps in an autosave form",
+      "op": "form_enter",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new",
+            "commit": "change"
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "expect": null
+    },
+    {
+      "name": "a page query form opens",
+      "op": "query",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "action": "find",
+      "values": {
+        "title": "x"
+      },
+      "expect": "/find?title=x"
+    },
+    {
+      "name": "the preconditions come from the form",
+      "op": "preconditions",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "id": "f:new",
+      "action": "create",
+      "expect": {
+        "title": "t1"
+      }
+    },
+    {
+      "name": "an aside action submits with the form as subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "create",
+        "subject": "f:new",
+        "values": {
+          "title": "a",
+          "due": ""
+        }
+      },
+      "expect": {
+        "action": "create"
+      }
+    },
+    {
+      "name": "a page form action submits with the form as subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "draft",
+        "subject": "f:new",
+        "values": {
+          "title": "a"
+        }
+      },
+      "expect": {
+        "action": "draft"
+      }
+    },
+    {
+      "name": "the aside is not the subject",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "create",
+        "subject": "side",
+        "values": {
+          "title": "a"
+        }
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "side"
+      }
+    },
+    {
+      "name": "a page form action without subject is unknown",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "draft",
+        "subject": "",
+        "values": {
+          "title": "a"
+        }
+      },
+      "expect": {
+        "code": "unknown_action"
+      }
+    },
+    {
+      "name": "a plain action on the form takes no form values",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "plain",
+        "subject": "f:new"
+      },
+      "expect": {
+        "action": "plain"
+      }
+    },
+    {
+      "name": "a value that is no input is refused",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "create",
+        "subject": "f:new",
+        "values": {
+          "title": "a",
+          "x/y": "1"
+        }
+      },
+      "expect": {
+        "code": "invalid",
+        "path": "/values/x~1y",
+        "subject": "f:new"
+      }
+    },
+    {
+      "name": "a dangling form is unknown",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/new",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:new/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "required": true
+            }
+          },
+          {
+            "id": "f:new/due",
+            "type": "halyard.input@1",
+            "label": "due",
+            "props": {
+              "name": "due",
+              "input": "date"
+            }
+          },
+          {
+            "id": "hint",
+            "type": "halyard.entry@1",
+            "label": "Hint",
+            "class": "c"
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:new",
+            "kind": "halyard.form@1",
+            "label": "New ticket",
+            "start": "f:new/title",
+            "end": "f:new/due",
+            "v": {
+              "title": "t1"
+            }
+          },
+          {
+            "id": "side",
+            "kind": "x.aside@1",
+            "label": "Actions",
+            "start": "hint",
+            "end": "hint"
+          },
+          {
+            "id": "bare",
+            "kind": "x.aside@1",
+            "at": "hint"
+          }
+        ],
+        "actions": [
+          {
+            "id": "create",
+            "kind": "submit",
+            "label": "create",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:new",
+            "weight": "main",
+            "touches": [
+              "title"
+            ]
+          },
+          {
+            "id": "draft",
+            "kind": "submit",
+            "label": "draft",
+            "scope": {
+              "level": "page"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "plain",
+            "kind": "submit",
+            "label": "plain",
+            "scope": {
+              "level": "markup",
+              "target": "f:new"
+            }
+          },
+          {
+            "id": "cancel",
+            "kind": "dismiss",
+            "label": "cancel",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            }
+          },
+          {
+            "id": "row",
+            "kind": "submit",
+            "label": "row",
+            "scope": {
+              "level": "block"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "field",
+            "kind": "submit",
+            "label": "field",
+            "scope": {
+              "level": "field",
+              "field": "x"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "dangling",
+            "kind": "submit",
+            "label": "dangling",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "f:none"
+          },
+          {
+            "id": "notform",
+            "kind": "submit",
+            "label": "notform",
+            "scope": {
+              "level": "markup",
+              "target": "side"
+            },
+            "form": "side"
+          },
+          {
+            "id": "hidden",
+            "kind": "submit",
+            "label": "hidden",
+            "scope": {
+              "level": "markup",
+              "target": "bare"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drag",
+            "kind": "submit",
+            "label": "drag",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drag"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "drop",
+            "kind": "submit",
+            "label": "drop",
+            "scope": {
+              "level": "gesture",
+              "gesture": "drop",
+              "target": "side"
+            },
+            "form": "f:new"
+          },
+          {
+            "id": "find",
+            "kind": "open",
+            "label": "Find",
+            "form": "f:new",
+            "to": "/find",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ],
+        "classes": {
+          "c": {
+            "actions": [
+              "row",
+              "drag",
+              "drop"
+            ],
+            "drop": [
+              "*"
+            ]
+          }
+        }
+      },
+      "submit": {
+        "path": "/new",
+        "position": "p1",
+        "action": "dangling",
+        "subject": "f:none",
+        "values": {}
+      },
+      "expect": {
+        "code": "unknown_action",
+        "subject": "f:none"
+      }
+    }
+  ]
+}

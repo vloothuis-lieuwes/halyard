@@ -1033,8 +1033,8 @@ func (pv *pageView) repeatsTitle(mk, parent *halyard.Markup) bool {
 		parent != nil && parent.Kind == baseline.TypeSectionV1 && label == strings.TrimSpace(parent.Label)
 }
 
-// actionsOf returns the actions of the selected row. A form's actions are
-// drawn after the form, not here (spec 6.5). Actions the lens controls
+// actionsOf returns the actions of the selected row. A form action scoped
+// to its own form is drawn after the form, not here (spec 6.5). Actions the lens controls
 // (LensControls) are left out.
 func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.block != nil {
@@ -1047,7 +1047,7 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.markup != nil {
 		var out []*halyard.Action
 		for _, a := range pv.res.MarkupActions(r.markup.ID) {
-			if !pv.res.IsFormAction(a, r.markup.ID) {
+			if action.FormOf(a) != r.markup.ID {
 				out = append(out, a)
 			}
 		}
@@ -1360,8 +1360,8 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 		n := halyard.Nav{Dismiss: true, Until: raw.Until, To: raw.To, Intent: raw.Intent}
 		return m.askLeave([]*pageView{pv}, T("Discard and go back"), func(m *model) { m.follow(n) })
 	}
-	if pv.raw.IsFormAction(rawAction(pv, a), subject) {
-		return m.formAction(pv, a, subject)
+	if raw := rawAction(pv, a); action.IsFormAction(raw) {
+		return m.formAction(pv, a, raw.Form)
 	}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
@@ -1415,8 +1415,8 @@ func isDanger(a *halyard.Action) bool { return a.Weight == "danger" }
 // values (spec 6.5.1).
 func (m *model) navigate(pv *pageView, a *halyard.Action, subject, target string) tea.Cmd {
 	raw := rawAction(pv, a)
-	if pv.raw.IsFormAction(raw, subject) {
-		return m.formAction(pv, a, subject)
+	if action.IsFormAction(raw) {
+		return m.formAction(pv, a, raw.Form)
 	}
 	to, ok := pv.raw.Fill(raw, subject, target)
 	if !ok {
@@ -1443,9 +1443,10 @@ func rawAction(pv *pageView, a *halyard.Action) *halyard.Action {
 func (m *model) submit(pv *pageView, a *halyard.Action, perf session.Performance) tea.Cmd {
 	// Submit the raw action: the cleaned copy differs only in text.
 	raw := rawAction(pv, a)
-	form := ""
-	if pv.raw.IsFormAction(raw, perf.Subject) {
-		form = perf.Subject
+	form := action.FormOf(raw)
+	if form != "" {
+		// A form action's subject is its form (spec 6.5).
+		perf.Subject = form
 	}
 	m.setInfo(a.Label + "…")
 	perf.Stack = m.stackOf(pv)

@@ -102,6 +102,16 @@ defmodule Halyard.VectorsTest do
     end
   end
 
+  defp run(%{"op" => "form_actions"} = c),
+    do: resolver(c) |> Resolver.form_actions(c["id"]) |> Enum.map(& &1.id)
+
+  defp run(%{"op" => "form_enter"} = c) do
+    case Resolver.enter_action(resolver(c), c["id"]) do
+      nil -> nil
+      a -> a.id
+    end
+  end
+
   defp run(%{"op" => "form_inputs"} = c),
     do: resolver(c) |> Resolver.form_inputs(c["id"]) |> Enum.map(& &1.id)
 
@@ -164,13 +174,7 @@ defmodule Halyard.VectorsTest do
     p = page(c)
     {:ok, r} = Resolver.new(p)
 
-    case Resolver.query(
-           r,
-           action(p, c["action"]),
-           c["subject"] || "",
-           c["target"] || "",
-           c["values"]
-         ) do
+    case Resolver.query(r, action(p, c["action"]), c["values"]) do
       {:ok, s} -> s
       :error -> nil
       {:error, reason} -> Atom.to_string(reason)

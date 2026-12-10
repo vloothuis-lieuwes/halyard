@@ -548,8 +548,8 @@ func toolbar(pv *pageView) string {
 func findQuery(pv *pageView) (*halyard.Action, string) {
 	for i := range pv.page.Markup {
 		id := pv.page.Markup[i].ID
-		for _, a := range pv.formActions(id) {
-			if pv.res.IsQueryForm(a, id) {
+		for _, a := range pv.res.FormActions(id) {
+			if action.IsQueryForm(a) {
 				return a, id
 			}
 		}

@@ -38,7 +38,7 @@ func TestCheckPage(t *testing.T) {
 	formPage := func(to, label string, inputs ...halyard.Block) *halyard.Page {
 		return &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: inputs,
 			Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: label, Start: inputs[0].ID, End: inputs[len(inputs)-1].ID}},
-			Actions: []halyard.Action{{ID: "s", Kind: halyard.KindOpen, Label: "Go", To: to, Scope: halyard.Scope{Level: "markup", Target: &halyard.Target{ID: "f"}}}}}
+			Actions: []halyard.Action{{ID: "s", Kind: halyard.KindOpen, Label: "Go", To: to, Form: "f", Scope: halyard.Scope{Level: "markup", Target: &halyard.Target{ID: "f"}}}}}
 	}
 	cases := []struct {
 		name string
@@ -69,6 +69,23 @@ func TestCheckPage(t *testing.T) {
 		{"form without a name", full, formPage("/s", "Search", in("q", "", nil)), "has no name"},
 		{"form duplicate name", full, formPage("/s", "Search", in("a", "q", nil), in("b", "q", nil)), `input name "q" is used twice`},
 		{"form without a label", full, formPage("/s", "", in("q", "q", nil)), "has no label"},
+		{"form action on a block", full, func() *halyard.Page {
+			p := formPage("/s", "Search", in("q", "q", nil))
+			p.Actions[0].Scope = halyard.Scope{Level: "block"}
+			return p
+		}(), "a form action at scope level block"},
+		{"form names no form", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Form: "x", Scope: halyard.Scope{Level: "page"}}), "form x is not form markup"},
+		{"submit on a form without form", full, func() *halyard.Page {
+			p := formPage("/s", "Search", in("q", "q", nil))
+			p.Actions[0] = halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "markup", Target: &halyard.Target{ID: "f"}}}
+			return p
+		}(), "without form sends no values"},
+		{"form action in an aside", full, func() *halyard.Page {
+			p := formPage("/s", "Search", in("q", "q", nil))
+			p.Markup = append(p.Markup, halyard.Markup{ID: "side", Kind: "halyard.section@1", Label: "Side"})
+			p.Actions[0].Scope = halyard.Scope{Level: "markup", Target: &halyard.Target{ID: "side"}}
+			return p
+		}(), ""},
 		{"submit", full, acting(halyard.Action{ID: "s", Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: "page"}, Touches: []string{"x"}}), ""},
 		{"no kind", full, acting(halyard.Action{ID: "s", Scope: halyard.Scope{Level: "page"}}), "no kind"},
 		{"unknown kind", full, acting(halyard.Action{ID: "s", Kind: "teleport", Scope: halyard.Scope{Level: "page"}}), `unknown kind "teleport"`},

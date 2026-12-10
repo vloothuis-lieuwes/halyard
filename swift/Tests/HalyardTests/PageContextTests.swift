@@ -55,8 +55,10 @@ private func board() -> Page {
     var delete = Action(id: "delete", kind: "submit", label: "Delete", scope: Scope(level: "page"))
     delete.to = "/board"
     let markupScope = Scope(level: "markup", target: .string("find"))
-    let search = Action(id: "search", kind: "open", label: "Search", scope: markupScope, to: "/search")
+    var search = Action(id: "search", kind: "open", label: "Search", scope: markupScope, to: "/search")
+    search.form = "find"
     var save = Action(id: "save", kind: "submit", label: "Save", scope: markupScope)
+    save.form = "find"
     save.touches = ["q"]
     save.weight = "main"
     p.actions = [open, move, owner, edit, delete, search, save]
@@ -117,6 +119,32 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     #expect(c.typed.isEmpty)
 }
 
+@MainActor @Test func aPageFormActionSendsItsFormWithTheFormAsSubject() async throws {
+    var p = board()
+    // Only the page-scoped action names the form: it is the form's one action.
+    p.actions = p.actions?.filter { $0.id != "search" && $0.id != "save" }
+    var send = Action(id: "send", kind: "submit", label: "Send", scope: Scope(level: "page"))
+    send.form = "find"
+    send.touches = ["q"]
+    // Scoped to the form without `form`: a plain markup action.
+    let plain = Action(id: "plain", kind: "submit", label: "Plain", scope: Scope(level: "markup", target: .string("find")))
+    p.actions? += [send, plain]
+    let client = StubClient(p)
+    let (c, _) = try await context(client)
+    #expect(c.pageActions.map(\.id).contains("send"))
+    #expect(c.formActions("find").map(\.id) == ["send"])
+    #expect(c.markupActions("find").map(\.id) == ["plain"])
+    c.setTyped("in:q", .string("bug"))
+    // Enter runs the form's only action, wherever it is drawn.
+    c.submitMain("find")
+    try await until { await client.submits.first != nil }
+    let sent = try #require(await client.submits.first)
+    #expect(sent.action == "send")
+    #expect(sent.subject == "find")
+    #expect(sent.values == ["q": .string("bug"), "mode": .string("all")])
+    #expect(sent.preconditions == ["q": "7"])
+}
+
 @MainActor @Test func needsInputOpensATask() async throws {
     let client = StubClient(board())
     var out = Outcome(outcome: "refused", refused: [Problem(code: "needs_input", detail: "Why?")])
@@ -168,7 +196,9 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
 @MainActor @Test func aLensOpensAQueryWithItsOwnValues() async throws {
     var page = board()
     let markupScope = Scope(level: "markup", target: .string("find"))
-    page.actions?.append(Action(id: "filter", kind: "open", label: "Filter", scope: markupScope, to: "/board"))
+    var filter = Action(id: "filter", kind: "open", label: "Filter", scope: markupScope, to: "/board")
+    filter.form = "find"
+    page.actions?.append(filter)
     let client = StubClient(page)
     var navs: [Nav] = []
     let session = PageSession(client: client, path: "/board")
@@ -177,14 +207,14 @@ private func context(_ client: StubClient) async throws -> (PageContext, () -> [
     let lens = LensItem(page: page, props: (), root: TreeNode(), context: c)
     // Typed values do not count: the lens gives its own.
     c.setTyped("in:q", .string("typed"))
-    lens.query(try action(c, "search"), form: "find", values: ["q": .string("a b"), "mode": .string("mine")])
-    lens.query(try action(c, "filter"), form: "find", values: ["q": .string("x")])
+    lens.query(try action(c, "search"), values: ["q": .string("a b"), "mode": .string("mine")])
+    lens.query(try action(c, "filter"), values: ["q": .string("x")])
     #expect(navs == [Nav(to: "/search?q=a%20b&mode=all"), Nav(to: "/board?q=x&mode=all", intent: "replace")])
-    lens.query(try action(c, "filter"), form: "find", values: ["q": .null])
+    lens.query(try action(c, "filter"), values: ["q": .null])
     #expect(navs.count == 2)
     #expect(c.error != nil)
     c.error = nil
-    lens.query(try action(c, "save"), form: "find", values: ["q": .string("x")])
+    lens.query(try action(c, "save"), values: ["q": .string("x")])
     #expect(navs.count == 2)
     #expect(c.error != nil)
     #expect(await client.submits.isEmpty)

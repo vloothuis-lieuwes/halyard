@@ -116,16 +116,15 @@ func (pv *pageView) formFields(form string) []*field {
 	return out
 }
 
-// formActions returns the offered form actions of form, in action order.
-// An autosave action has no button (spec 6.5.4), so it is left out.
+// formActions returns the form actions drawn after form: those of its
+// actions scoped to the form itself, in action order (spec 6.5). Others
+// are drawn where their scope places them. An autosave action has no
+// button (spec 6.5.4), so it is left out.
 func (pv *pageView) formActions(form string) []*halyard.Action {
 	var out []*halyard.Action
 	auto := pv.res.AutosaveAction(form)
 	for _, a := range pv.res.MarkupActions(form) {
-		if a == auto {
-			continue
-		}
-		if pv.res.IsFormAction(a, form) {
+		if a != auto && action.FormOf(a) == form {
 			out = append(out, a)
 		}
 	}
@@ -133,22 +132,10 @@ func (pv *pageView) formActions(form string) []*halyard.Action {
 }
 
 // enterAction is the action Enter in a one-line input runs: the form's
-// sole action of weight main, else its sole action (spec 6.5).
+// sole action of weight main, else its sole action, wherever it is drawn
+// (spec 6.5).
 func (pv *pageView) enterAction(form string) *halyard.Action {
-	acts := pv.formActions(form)
-	var main []*halyard.Action
-	for _, a := range acts {
-		if a.Weight == "main" {
-			main = append(main, a)
-		}
-	}
-	switch {
-	case len(main) == 1:
-		return main[0]
-	case len(acts) == 1:
-		return acts[0]
-	}
-	return nil
+	return pv.res.EnterAction(form)
 }
 
 // editInput opens a box over the form of input block id, at that input.
@@ -222,7 +209,7 @@ func (m *model) formAction(pv *pageView, a *halyard.Action, form string) tea.Cmd
 		typed[fd.in.Name] = v
 	}
 	if raw.Kind == halyard.KindOpen {
-		to, err := pv.raw.Query(raw, form, typed)
+		to, err := pv.raw.Query(raw, typed)
 		switch {
 		case errors.Is(err, action.ErrTooLong):
 			m.setError(T("The input is too long."))

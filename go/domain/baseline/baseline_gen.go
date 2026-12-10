@@ -275,7 +275,7 @@ const manifestJSON = `{
 	},
 	"markup": {
 		"form@1": {
-			"doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+			"doc": "A form: its range holds input blocks and other blocks (core 6.5). An action names it with form."
 		},
 		"section@1": {
 			"doc": "A heading over a range of blocks."
@@ -626,7 +626,7 @@ func (v InputV1) Encode() map[string]any {
 	return m
 }
 
-// FormV1 holds the props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it.
+// FormV1 holds the props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). An action names it with form.
 type FormV1 struct {
 }
 

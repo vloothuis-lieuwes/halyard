@@ -64,7 +64,7 @@ func TestReadFolderCap(t *testing.T) {
 func fileServer() *server {
 	p := testPage("/p", "P", entry("a", "Alpha"), inputBlock("f", "File", halyard.Props{"name": "f", "input": "file", "required": true}))
 	p.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Attach", Start: "f", End: "f"}}
-	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Scope: formScope("form")}}
+	p.Actions = []halyard.Action{{ID: "attach", Label: "Attach", Kind: halyard.KindSubmit, Form: "form", Scope: formScope("form")}}
 	s := &server{pages: map[string]*halyard.Page{"/p": p}}
 	s.shell = halyard.Shell{Halyard: halyard.Version, Title: "S", Home: "/p"}
 	return s

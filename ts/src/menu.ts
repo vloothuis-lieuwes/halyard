@@ -46,7 +46,7 @@ export function menuPathProblems(x: { menu?: unknown } | null | undefined): stri
  */
 function entryAction(r: Resolver, id: string): Action | null {
   for (const a of r.blockActions(id)) {
-    if (a.kind === "open" && a.scope.level === "block" && !r.isQueryForm(a, id)) return a;
+    if (a.kind === "open" && a.scope.level === "block" && !r.isQueryForm(a)) return a;
   }
   return null;
 }

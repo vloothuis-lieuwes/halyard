@@ -3,6 +3,13 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 6.5: an action names the form it sends with `form`, the form's id,
+  as HTML `<button form>`. Its scope only places it: a page action, or a
+  markup action on the form, an aside or a section. Its subject stays the
+  form. An action scoped to a form without `form` sends no values. A form
+  action is offered only at scope level `page` or `markup`. A form that
+  holds or lies in another form offers nothing, either one. A server
+  refuses a value that names no input of the form for every form action.
 - Core 10.1: opening a query does not end the typing. Until the input
   loses focus and no pause runs, no page overwrites what the user typed,
   also in a control a lens draws. A query carries the latest value of

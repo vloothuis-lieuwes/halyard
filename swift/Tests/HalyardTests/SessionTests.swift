@@ -349,6 +349,7 @@ func autosavePage(_ position: String = "p1", status: String = "s1") -> Page {
     p.markup = [form]
     var save = Action(id: "save", kind: "submit", label: "Save", scope: Scope(level: "markup", target: .string("f")))
     save.commit = "change"
+    save.form = "f"
     save.touches = ["title", "status"]
     p.actions = [save]
     return p

@@ -18,7 +18,7 @@ func autosavePage() *halyard.Page {
 		Markup: []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Task", Start: "in:title", End: "in:id",
 			V: map[string]string{"title": "t1", "status": "s1"}}},
 		Actions: []halyard.Action{{ID: "save", Kind: halyard.KindSubmit, Label: "Save", Commit: action.CommitChange,
-			Touches: []string{"title", "status"}, Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}}},
+			Touches: []string{"title", "status"}, Form: "f", Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "f"}}}},
 	}
 }
 

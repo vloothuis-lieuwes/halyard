@@ -110,10 +110,14 @@ public struct Resolver: Sendable {
         if a.kind == "dismiss", !(a.until ?? "").isEmpty, fillUntil(a, subject: subject, target: target) == nil {
             return false
         }
-        let formAction = isFormAction(a, subject)
-        if formAction {
-            guard let inputs = form(subject) else { return false }
+        // A form action is offered only at level page or markup; its
+        // subject is its form, wherever it is drawn (spec 6.5).
+        var subject = subject
+        let formAction = a.isFormAction
+        if let f = a.formID {
+            guard a.scope.level == "page" || a.scope.level == "markup", let inputs = form(f) else { return false }
             if a.kind == "open" && inputs.contains(where: { $0.type == "file" }) { return false }
+            subject = f
         }
         if a.kind != "open" && a.kind != "dismiss" || (a.to ?? "").isEmpty { return true }
         guard let filled = fill(a, subject: subject, target: target) else { return false }
@@ -122,16 +126,31 @@ public struct Resolver: Sendable {
 
     private func isForm(_ m: Markup) -> Bool { TypeName.same(m.kind, formType) }
 
-    /// Reports whether a, offered on subject, is a form action: kind `submit`
-    /// or `open` with markup scope on form markup (spec 6.5).
-    public func isFormAction(_ a: Action, _ subject: ID) -> Bool {
-        guard a.scope.level == "markup", a.kind == "submit" || a.kind == "open", let m = markup[subject] else { return false }
-        return isForm(m)
+    /// The form's actions (spec 6.5): the offered form actions that name
+    /// form id, in action order, wherever their scope draws them. An action
+    /// at level markup counts when it applies to at least one markup entry.
+    public func formActions(_ id: ID) -> [Action] {
+        guard !id.isEmpty else { return [] }
+        return actions.filter { a in
+            guard a.formID == id, usable(a, id) else { return false }
+            switch a.scope.level {
+            case "page": return true
+            case "markup": return (page.markup ?? []).contains { e in markup[e.id].map { matches(a.scope.target, markup: $0) } ?? false }
+            default: return false
+            }
+        }
     }
 
-    /// Reports whether a, offered on subject, is a query form: an open form action (spec 6.5.1).
-    public func isQueryForm(_ a: Action, _ subject: ID) -> Bool {
-        a.kind == "open" && isFormAction(a, subject)
+    /// The action Enter in a one-line input of form id runs (spec 6.5): the
+    /// form's one action of weight `main`, else its only action. Nil when
+    /// there is none, or when the form has an autosave action, where Enter
+    /// keeps the input instead (spec 6.5.4).
+    public func enterAction(_ id: ID) -> Action? {
+        guard autosaveAction(id) == nil else { return nil }
+        let acts = formActions(id)
+        let main = acts.filter { $0.weight == "main" }
+        if main.count == 1 { return main[0] }
+        return acts.count == 1 ? acts[0] : nil
     }
 
     /// The input blocks in the subtree of markup id, in block order (spec 6.5).
@@ -152,8 +171,8 @@ public struct Resolver: Sendable {
     }
 
     /// The inputs of form id, or nil when the form offers no form actions:
-    /// it is not a labelled form, it has a form ancestor, an input name is
-    /// empty or used twice, or an input's props do not decode (spec 6.5).
+    /// it is not a labelled form, it holds or lies in another form, an input
+    /// name is empty or used twice, or an input's props do not decode (spec 6.5).
     public func form(_ id: ID) -> [FormInput]? {
         guard let m = markup[id], isForm(m), !(m.label ?? "").isEmpty else { return nil }
         var up = parent[id]
@@ -161,6 +180,7 @@ public struct Resolver: Sendable {
             if isForm(pm) { return nil }
             up = parent[p]
         }
+        if let n = nodes[id], holdsForm(n) { return nil }
         var seen: Set<ID> = []
         var out: [FormInput] = []
         for b in formInputs(id) {
@@ -170,24 +190,26 @@ public struct Resolver: Sendable {
         return out
     }
 
-    /// The form that holds input block id and offers form actions, if any.
-    public func formOf(_ id: ID) -> ID? {
-        var up = parent[id]
-        var outer: ID?
-        while let p = up, let m = markup[p] {
-            if isForm(m) { outer = p }
-            up = parent[p]
-        }
-        return outer.flatMap { form($0) == nil ? nil : $0 }
+    /// Reports whether markup below n is form markup.
+    private func holdsForm(_ n: TreeNode) -> Bool {
+        n.children.contains { c in c.block == nil && (c.markup.map(isForm) == true || holdsForm(c)) }
     }
 
-    /// Reports whether a is a markup action on a form that holds a `file` input (spec 6.5.2).
-    func targetsFileForm(_ a: Action) -> Bool {
-        guard a.scope.level == "markup", a.kind == "submit" || a.kind == "open" else { return false }
-        return markup.values.contains { m in
-            isForm(m) && matches(a.scope.target, markup: m)
-                && formInputs(m.id).contains { Baseline.InputV1.decode($0.props)?.input == "file" }
+    /// The form that holds input block id and offers form actions, if any.
+    /// A form that holds or lies in another form offers none (spec 6.5).
+    public func formOf(_ id: ID) -> ID? {
+        var up = parent[id]
+        while let p = up, let m = markup[p] {
+            if isForm(m) { return form(p) == nil ? nil : p }
+            up = parent[p]
         }
+        return nil
+    }
+
+    /// Reports whether a is a form action on a form that holds a `file` input (spec 6.5.2).
+    func targetsFileForm(_ a: Action) -> Bool {
+        guard let f = a.formID, let m = markup[f], isForm(m) else { return false }
+        return formInputs(f).contains { Baseline.InputV1.decode($0.props)?.input == "file" }
     }
 
     /// The paths a client may fetch early (spec 10.3), from the offered
@@ -201,7 +223,7 @@ public struct Resolver: Sendable {
             out[path] = level
         }
         let marked = actions.lazy.filter { a in
-            (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && !(a.to ?? "").isEmpty && (a.to ?? "").utf8.count <= maxPath
+            (a.prefetch?.rank ?? 0) > 0 && a.kind == "open" && !a.isFormAction && !(a.to ?? "").isEmpty && (a.to ?? "").utf8.count <= maxPath
                 && ["page", "markup", "block", "field", "mark"].contains(a.scope.level)
         }
         // At most 1000 paths are filled, subjects taken in page order.
@@ -209,7 +231,7 @@ public struct Resolver: Sendable {
         for a in marked.prefix(16) {
             let subjects: [ID] = switch a.scope.level {
             case "page": [page.subject ?? ""]
-            case "markup": (page.markup ?? []).compactMap { markup[$0.id] }.filter { matches(a.scope.target, markup: $0) && !isForm($0) }.map(\.id)
+            case "markup": (page.markup ?? []).compactMap { markup[$0.id] }.filter { matches(a.scope.target, markup: $0) }.map(\.id)
             case "block", "field": page.blocks.compactMap { blocks[$0.id] }.filter { matches(a.scope.target, block: $0) }.map(\.id)
             case "mark":
                 page.blocks.compactMap { blocks[$0.id] }.filter { matches(a.scope.target, block: $0) }.flatMap { marks($0).map(\.id) }
@@ -246,7 +268,7 @@ public struct Resolver: Sendable {
             case "gesture" where a.scope.gesture == "drop":
                 !targets(a, b).isEmpty
             case "gesture" where a.scope.gesture == "drag" || a.scope.gesture == "quote":
-                matches(a.scope.target, block: b) && allowed(a) && runs(a)
+                !a.isFormAction && matches(a.scope.target, block: b) && allowed(a) && runs(a)
             default: false
             }
         }
@@ -352,7 +374,7 @@ public struct Resolver: Sendable {
     /// With fields, only those fields: the input a change of an autosave
     /// action sends (spec 6.5.4).
     public func preconditions(_ a: Action, subject: ID, fields: [ID]? = nil) -> [ID: String] {
-        let v = blocks[subject]?.v ?? markup[subject]?.v
+        let v = a.formID.map { markup[$0]?.v } ?? (blocks[subject]?.v ?? markup[subject]?.v)
         var out: [ID: String] = [:]
         guard a.kind == "submit" else { return out }
         for field in a.touches ?? [] where fields?.contains(field) ?? true { out[field] = v?[field] }

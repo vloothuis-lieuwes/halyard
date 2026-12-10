@@ -1,5 +1,6 @@
 import { msg, formatNumber } from "./i18n.js";
 import {
+  actionForm,
   appInputType,
   baseline,
   initialValue,
@@ -182,7 +183,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
       if (readonly || relationPath(p.source, "") === null) break;
       const known = ctx.relationLabels.get(b.id) ?? p.choices.find((c) => c.value === text)?.label;
       // Create is offered on a screen of the stack, not in a query form (spec 6.5.2).
-      const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a, form))) ? p.create : [];
+      const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a))) ? p.create : [];
       return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source} .create=${create}
         .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known ?? text}
         @hy-create=${(e: CustomEvent<string>) => ctx.openCreate(b.id, e.detail)}
@@ -316,11 +317,23 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
 /** Milliseconds before a waiting submit says so, so quick answers do not flash it. */
 export const SAVING_MS = 400;
 
-/** The form actions of form markup id that are drawn, in action order (spec 6.5): all but its autosave action (spec 6.5.4). */
+/**
+ * The actions of form id that the user runs, in action order, wherever
+ * their scope draws them (spec 6.5): all but its autosave action (spec
+ * 6.5.4).
+ */
 export function formActions(ctx: PageContext, id: string): Action[] {
   const r = ctx.resolver;
   const auto = r?.autosaveAction(id);
-  return r ? ctx.markupActions(id).filter((a) => r.isFormAction(a, id) && a !== auto) : [];
+  return r ? r.formActions(id).filter((a) => a !== auto) : [];
+}
+
+/**
+ * The form actions drawn after the last block of form markup id: its markup
+ * actions that name it (spec 6.5). Other markup actions go in its header.
+ */
+export function drawnFormActions(ctx: PageContext, id: string): Action[] {
+  return ctx.markupActions(id).filter((a) => actionForm(a) === id);
 }
 
 /** The input block id a form event came from, or null. */
@@ -341,24 +354,26 @@ function partOf(el: Element | null): string | null {
 function liveQuery(ctx: PageContext, id: string, actions: Action[]): Action | null {
   const r = ctx.resolver;
   const a = actions.length === 1 ? actions[0]! : null;
-  if (!r || !a || !r.isQueryForm(a, id)) return null;
+  if (!r || !a || !r.isQueryForm(a)) return null;
   const to = r.fill(a, id);
   const base = (p: string): string => p.split("?")[0]!;
   return to !== null && base(to) === base(ctx.session.page?.path ?? "") ? a : null;
 }
 
 /**
- * Wraps the drawn blocks of form markup m in a form element, with the form's
- * actions after its last block (spec 6.5). Enter in a one-line input runs
- * the form's `main` action when it has exactly one. A form that refines its
- * own page applies its query while the user types: text after a pause, the
- * other inputs at once (spec 6.5.1).
+ * Wraps the drawn blocks of form markup m in a form element, with the form
+ * actions scoped to it after its last block (spec 6.5). Its actions scoped
+ * elsewhere are drawn there. Enter in a one-line input runs the form's
+ * Enter action, wherever it is drawn. A form that refines its own page
+ * applies its query while the user types: text after a pause, the other
+ * inputs at once (spec 6.5.1).
  */
 export function formElement(ctx: PageContext, m: Markup, body: unknown): TemplateResult {
-  const actions = formActions(ctx, m.id);
+  const actions = drawnFormActions(ctx, m.id);
   const st = ctx.formState(m.id);
-  const query = liveQuery(ctx, m.id, actions);
+  const query = liveQuery(ctx, m.id, formActions(ctx, m.id));
   const auto = ctx.resolver?.autosaveAction(m.id) ?? null;
+  const enter = (): Action | null => ctx.resolver?.enterAction(m.id) ?? null;
   const run = (a: Action, form: HTMLFormElement): void => ctx.performForm(a, m.id, form);
   const keep = (e: Event): void => {
     const id = inputOf(e);
@@ -366,6 +381,7 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
     if (id && !(e.type === "focusout" && (e.target as Element).closest("hy-relation"))) ctx.keep(id, e.currentTarget as HTMLFormElement);
   };
   return html`<form class="hy-form ${auto ? "hy-autosave-form" : ""}" novalidate data-hy-form=${m.id} aria-label=${m.label ?? nothing}
+    ${ref((el) => (st.el = el instanceof HTMLFormElement ? el : undefined))}
     role=${query ? "search" : nothing} autocomplete=${auto ? "off" : nothing}
     @submit=${(e: SubmitEvent) => e.preventDefault()}
     @change=${(e: Event) => {
@@ -400,8 +416,8 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       // Enter from a registered control (spec 6.5.4): keep in an autosave form, else the main action.
       if (auto) keep(e);
       else {
-        const main = actions.filter((a) => a.weight === "main");
-        if (main.length === 1) run(main[0]!, e.currentTarget as HTMLFormElement);
+        const a = enter();
+        if (a) run(a, e.currentTarget as HTMLFormElement);
       }
     }}
     @keydown=${(e: KeyboardEvent) => {
@@ -432,9 +448,9 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       }
       // Cmd or Ctrl Enter also runs it from a text area.
       if (!oneLine && !((e.metaKey || e.ctrlKey) && el instanceof HTMLTextAreaElement)) return;
-      const main = actions.filter((a) => a.weight === "main");
+      const a = enter();
       e.preventDefault();
-      if (main.length === 1) run(main[0]!, e.currentTarget as HTMLFormElement);
+      if (a) run(a, e.currentTarget as HTMLFormElement);
     }}>
     ${body}
     ${actions.length
