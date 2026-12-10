@@ -100,24 +100,11 @@ halyard-app :focus-visible {
   display: grid;
   grid-template-columns: var(--hy-sidebar) 1fr;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .hy-app.hy-has-trailing {
   grid-template-columns: var(--hy-sidebar) 1fr var(--hy-trailing);
-}
-
-@media (max-width: 40rem) {
-  .hy-app,
-  .hy-app.hy-has-trailing {
-    grid-template-columns: 1fr;
-  }
-
-  .hy-app > .hy-sidebar,
-  .hy-app > .hy-main-area,
-  .hy-app > .hy-regions-trailing {
-    grid-column: 1;
-    grid-row: auto;
-  }
 }
 
 .hy-sidebar {
@@ -891,23 +878,22 @@ halyard-app a.hy-open {
   border-left: 1px solid var(--hy-border);
 }
 
-@media (max-width: 40rem) {
-  .hy-regions-overlay {
-    position: fixed;
-    inset: 0;
-    height: auto;
-  }
+/* In a narrow window an overlay region is a full-screen sheet. */
+.hy-narrow > .hy-regions-overlay {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
 
-  .hy-regions-overlay > .hy-region:not(.hy-region-pages),
-  .hy-region-pages,
-  .hy-region-pages > .hy-region-column:last-child {
-    width: 100%;
-  }
+.hy-narrow > .hy-regions-overlay > .hy-region:not(.hy-region-pages),
+.hy-narrow .hy-region-pages,
+.hy-narrow .hy-region-pages > .hy-region-column:last-child {
+  width: 100%;
+}
 
-  /* Without room for 2, only the top page shows (core 10.2.3). */
-  .hy-region-pages > .hy-region-column:not(:last-child) {
-    display: none;
-  }
+/* Without room for 2, only the top page shows (core 10.2.3). */
+.hy-narrow .hy-region-pages > .hy-region-column:not(:last-child) {
+  display: none;
 }
 
 .hy-region-header {
@@ -1069,12 +1055,6 @@ halyard-app .hy-deck-exit {
   user-select: none;
 }
 
-@media (max-width: 40rem) {
-  .hy-sidebar-resize {
-    display: none;
-  }
-}
-
 /* Marks (core 3.1): emphasis only, the text stays as it is. */
 .hy-mark {
   background: var(--hy-accent-soft);
@@ -1105,4 +1085,207 @@ halyard-app .hy-deck-exit {
 
 .hy-placed > .hy-cell:not(.hy-row):first-child {
   border-top: 0;
+}
+
+/* A narrow window (core 10, "On a phone"): one column, a tab bar at the
+   bottom, the menu as a view in place of the main area, and regions as
+   full-screen sheets. The client sets .hy-narrow below 768px; style the
+   class, not the width, so the theme and the client agree. */
+.hy-app.hy-narrow {
+  --hy-tabbar: 3.5rem;
+  display: block;
+  overflow-x: clip;
+}
+
+.hy-narrow .hy-screen {
+  padding: 0.75rem max(0.75rem, env(safe-area-inset-right)) 2rem max(0.75rem, env(safe-area-inset-left));
+}
+
+.hy-narrow.hy-has-tabs > .hy-main-area,
+.hy-narrow.hy-has-tabs > .hy-menu-view {
+  padding-bottom: calc(var(--hy-tabbar) + env(safe-area-inset-bottom));
+}
+
+.hy-narrow > .hy-menu-view {
+  border-right: 0;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) 1rem max(0.75rem, env(safe-area-inset-left));
+}
+
+.hy-narrow > .hy-main-area[hidden] {
+  display: none;
+}
+
+.hy-menu-view-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.hy-menu-view-header > .hy-shell-title {
+  flex: 1;
+  margin: 0 0.5rem;
+}
+
+.hy-narrow .hy-header {
+  flex-wrap: wrap;
+}
+
+.hy-narrow .hy-heading {
+  flex: 1 1 12rem;
+}
+
+.hy-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  height: var(--hy-tabbar);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--hy-surface);
+  border-top: 1px solid var(--hy-border);
+}
+
+halyard-app .hy-tabbar-item {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0.25rem 0.15rem;
+  color: var(--hy-muted);
+  font-size: 0.7rem;
+  text-decoration: none;
+}
+
+halyard-app .hy-tabbar-item[aria-current="page"],
+halyard-app .hy-tabbar-item[aria-expanded="true"] {
+  color: var(--hy-accent);
+  font-weight: 600;
+}
+
+.hy-tabbar-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+
+.hy-tabbar-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The tab bar never rides on the on-screen keyboard. */
+.hy-narrow:has(input:focus, textarea:focus, select:focus, [contenteditable]:focus) > .hy-tabbar {
+  display: none;
+}
+
+/* In a short window, such as at 400% zoom, the tab bar ends the page instead of covering it. */
+@media (max-height: 30rem) {
+  .hy-tabbar {
+    position: static;
+  }
+
+  .hy-narrow.hy-has-tabs > .hy-main-area,
+  .hy-narrow.hy-has-tabs > .hy-menu-view {
+    padding-bottom: 0;
+  }
+}
+
+.hy-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--hy-bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.hy-sheet:focus {
+  outline: none;
+}
+
+.hy-sheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--hy-surface);
+  border-bottom: 1px solid var(--hy-border);
+}
+
+.hy-sheet-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hy-sheet > .hy-region {
+  padding: 0.75rem;
+}
+
+.hy-narrow > .hy-regions-overlay {
+  overscroll-behavior: contain;
+}
+
+.hy-narrow > .hy-toasts {
+  left: 0.75rem;
+  right: 0.75rem;
+}
+
+.hy-narrow.hy-has-tabs > .hy-toasts {
+  bottom: calc(var(--hy-tabbar) + env(safe-area-inset-bottom) + 0.75rem);
+}
+
+.hy-narrow .hy-palette {
+  width: calc(100vw - 1.5rem);
+  margin-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Touch targets of at least 44px in a narrow window. */
+.hy-narrow button,
+.hy-narrow summary.hy-icon-button,
+.hy-narrow summary.hy-menu-text {
+  min-height: 44px;
+}
+
+.hy-narrow .hy-icon-button {
+  min-width: 44px;
+}
+
+.hy-narrow .hy-menu-page .hy-row,
+.hy-narrow .hy-menu-view .hy-region .hy-row {
+  min-height: 44px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* Field labels take only their own width in a narrow window, so values keep room. */
+.hy-narrow .hy-field dt {
+  min-width: 0;
+}
+
+.hy-narrow .hy-field {
+  align-items: center;
 }

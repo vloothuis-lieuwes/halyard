@@ -136,6 +136,28 @@ its own query form calls `host.openQuery(action, form, values)` on the
 user's input, so a same-page query updates the page in place, also in a
 region.
 
+**Narrow windows.** Below 768px the app draws a phone layout and sets the
+class `hy-narrow` on `.hy-app`. A tab bar (`nav.hy-tabbar`) at the bottom
+holds Home, the main entries of the menu (spec 10.6), Menu and Search. It
+keeps one screen stack in the browser history, so back goes back a screen
+and a tab resets the stack as a menu entry does. A theme styles
+`.hy-narrow`, not the window width, so it switches with the client. The Menu tab shows the menu page and the
+regions whose narrow form is `menu` in a `.hy-menu-view` in place of the
+main screen. With only Home and Menu there is no tab bar, and the header
+gets a `.hy-menu-button` instead. A `leading` or `trailing` region whose
+narrow form is `sheet` shows as a full-screen modal `.hy-sheet` behind a
+`.hy-sheet-open` button in the screen header; the sheet closes on Escape,
+its close button and a change of the screen stack. An `overlay` region
+keeps its own form and covers the whole window while it holds a page. A vocabulary can set the narrow form and the button's name:
+
+```ts
+r.region("halyard-components.inspector@1", { placement: "trailing", rule: "push", sheetLabel: (p) => (p as { label?: string }).label });
+```
+
+`narrow` is `menu` or `sheet`; without it, `leading` regions go in the menu
+view and the others are sheets. For the safe-area insets around the tab
+bar, the host page needs `viewport-fit=cover` in its viewport meta tag.
+
 The sidebar has a drag handle on its edge (`.hy-sidebar-resize`, a
 `separator`). Drag it, or focus it and use the arrow keys (Shift for bigger
 steps, Home and End for the limits), to set a width from 160 to 560 CSS

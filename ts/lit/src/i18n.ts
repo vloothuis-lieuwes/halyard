@@ -88,6 +88,9 @@ const en = {
   useColor: "Use color",
   colorGuidance: "Enter a six-digit HEX color or choose a color.",
   noColor: "No color selected.",
+  home: "Home",
+  menu: "Menu",
+  tabs: "Main navigation",
 };
 
 export type MessageId = keyof typeof en;
@@ -179,6 +182,9 @@ const nl: Record<MessageId, string> = {
   useColor: "Kleur gebruiken",
   colorGuidance: "Vul een HEX-kleur van zes tekens in of kies een kleur.",
   noColor: "Geen kleur gekozen.",
+  home: "Start",
+  menu: "Menu",
+  tabs: "Hoofdnavigatie",
 };
 
 const tables: Record<string, Record<MessageId, string>> = { en, nl };

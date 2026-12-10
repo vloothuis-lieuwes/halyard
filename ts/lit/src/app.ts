@@ -3,6 +3,7 @@ import { leave } from "./leaving.js";
 import {
   currentEntry,
   HalyardClient,
+  mainEntries,
   menuEntries,
   menuKeys,
   menuOf,
@@ -47,7 +48,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
-import { Renderers, type RegionPlacement, type Vocabulary } from "./renderers.js";
+import { Renderers, type RegionOptions, type RegionPlacement, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
@@ -86,6 +87,19 @@ const ready = (ctx: PageContext): boolean => !!(ctx.session.page || ctx.session.
  * region id, so keys of two regions never meet.
  */
 const regionKey = (id: string, older = false): string => (older ? `hy-region-${id}~older` : `hy-region-${id}`);
+
+/** The window width below which the client draws the phone layout: tabs, a menu view and sheets. */
+const NARROW = "(max-width: 767.98px)";
+
+/** The client's own tab icons: stroked 24px paths. */
+const ICONS = {
+  home: "M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5",
+  entry: "M5 4h14v16H5zM9 9h6M9 13h6",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.8-4.8",
+};
+const tabIcon = (d: string): TemplateResult =>
+  html`<svg class="hy-tabbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
 
 /** The context key of the menu page (spec 10.6). It is never a stack entry or a region key. */
 const MENU_KEY = "hy-menu";
@@ -143,6 +157,7 @@ const DRAG_PX = 5;
 interface PaneRegion {
   id: string;
   type: string;
+  props?: unknown;
   depth: number;
   shown: string | null;
   /** The page below the top one, when the region shows 2. */
@@ -249,6 +264,18 @@ export class HalyardAppElement extends LitElement {
   private menuChecked: string | null = null;
   /** The last menu page shown, kept on view while the menu of a new screen loads. */
   private heldMenu: MenuView | null = null;
+  /** Whether the window is narrow, below {@link NARROW}: tabs, a menu view and sheets (spec 10, on a phone). */
+  private narrow = false;
+  private narrowQuery: MediaQueryList | null = null;
+  private readonly onNarrow = (): void => this.setNarrow(!!this.narrowQuery?.matches);
+  /** The menu view of a narrow window while it shows, with the window's scroll before it opened. */
+  private menuView: { scroll: number } | null = null;
+  /** The region a narrow window shows as a full-screen sheet, and the control that gets focus back when it closes. */
+  private sheet: { id: string; back: HTMLElement | null } | null = null;
+  /** The home of the place the user is in, when the menu is not the shell's; else the shell's `home` is. */
+  private placeHome: string | null = null;
+  /** The keys of the screen stack when the views of a narrow window last checked it: a change closes them. */
+  private stackSig = "";
   /** The views of the pages regions show, by {@link regionKey}. */
   private readonly regionViews = new Map<string, RegionView>();
   /**
@@ -345,6 +372,9 @@ export class HalyardAppElement extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.applySidebarWidth(readSidebarWidth());
+    this.narrowQuery = globalThis.matchMedia?.(NARROW) ?? null;
+    this.narrowQuery?.addEventListener?.("change", this.onNarrow);
+    this.narrow = !!this.narrowQuery?.matches;
     document.addEventListener("click", this.closeMenus);
     document.addEventListener("keydown", this.closeMenus);
     document.addEventListener("keydown", this.onKey);
@@ -360,6 +390,8 @@ export class HalyardAppElement extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     quotes.disconnect();
+    this.narrowQuery?.removeEventListener?.("change", this.onNarrow);
+    this.narrowQuery = null;
     this.stopQuotes?.();
     this.stopQuotes = null;
     document.removeEventListener("click", this.closeMenus);
@@ -572,6 +604,13 @@ export class HalyardAppElement extends LitElement {
   private sync(): void {
     const nav = this.nav;
     if (!nav || !this.queue) return;
+    // A change of the screen stack closes the menu view and a sheet of a narrow window.
+    const sig = nav.stack.map((e) => e.key).join(" ");
+    if (sig !== this.stackSig) {
+      this.stackSig = sig;
+      this.menuView = null;
+      this.sheet = null;
+    }
     this.restartTransient(nav.stack);
     const keys = new Set(nav.stack.map((e) => e.key));
     // A pending create ends when its create entry, or its screen, leaves the stack (spec 6.5.2).
@@ -832,6 +871,11 @@ export class HalyardAppElement extends LitElement {
       if (top >= 0) ops[top] = opener ?? null;
       this.openers.set(a.region, ops);
     }
+    // In a narrow window, a page the user opens in a region drawn as a sheet shows the sheet.
+    if (this.narrow && this.narrowForm(st.region.type) === "sheet" && !overlay && !this.sheet) {
+      const back = this.activation?.el ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      this.openSheet(a.region, back);
+    }
     this.syncRegions();
     return true;
   }
@@ -961,6 +1005,8 @@ export class HalyardAppElement extends LitElement {
       if (old?.ctx.session.page && !old.ctx.session.gone) this.heldMenu = old;
       if (path) this.menu = this.newMenu(path, path);
       else this.heldMenu = null;
+      // Another menu means another place: its home is where the user landed (narrow tabs).
+      this.placeHome = !path || path === menuOf(this.shell, null) ? null : (this.nav?.stack[0]?.path ?? null);
       this.requestUpdate();
     }
     this.watchMenu();
@@ -1228,6 +1274,7 @@ export class HalyardAppElement extends LitElement {
       return (this.tracker?.regions ?? []).map((st) => ({
         id: st.region.id,
         type: st.region.type,
+        props: st.region.props,
         depth: st.stack.length,
         shown: st.shown,
         older: st.older?.path ?? null,
@@ -1235,7 +1282,7 @@ export class HalyardAppElement extends LitElement {
     }
     const out: PaneRegion[] = regionsOf(null, this.shell)
       .filter((r) => this.renderers.regionOptions(r.type))
-      .map((r) => ({ id: r.id, type: r.type, depth: 0, shown: r.path ?? null, older: null }));
+      .map((r) => ({ id: r.id, type: r.type, props: r.props, depth: 0, shown: r.path ?? null, older: null }));
     for (const v of this.heldRegions.values()) {
       if (v.older || out.some((r) => r.id === v.id)) continue;
       out.push({ id: v.id, type: v.type, depth: 0, shown: v.ctx.session.path, older: null });
@@ -1360,6 +1407,8 @@ export class HalyardAppElement extends LitElement {
   }
 
   protected override updated(): void {
+    // A sheet whose region has no page any more, such as after its close control, is closed.
+    if (this.sheet && !this.sheetRegion(this.sheet.id)) this.closeSheet();
     // Presenting ends when its screen is left, or no longer draws the deck: gone, refused or a failed lens.
     const shown = this.presenting;
     if (shown && (this.visible()[0] !== shown || !this.querySelector(`[data-hy-screen="${CSS.escape(shown)}"] .hy-deck`))) this.stopPresenting();
@@ -1425,8 +1474,194 @@ export class HalyardAppElement extends LitElement {
     this.requestUpdate();
   }
 
+  /** Where regions of type go in a narrow window: the region type says, else `menu` for leading and `sheet` for the rest. */
+  private narrowForm(type: string): RegionOptions["narrow"] {
+    const o = this.renderers.regionOptions(type);
+    return o?.narrow ?? (o?.placement === "leading" ? "menu" : "sheet");
+  }
+
+  /**
+   * Switches between the wide and the narrow layout. Leaving the narrow
+   * layout closes the menu view and any sheet; focus that was in them
+   * moves to the current screen.
+   */
+  private setNarrow(on: boolean): void {
+    if (on === this.narrow) return;
+    this.narrow = on;
+    if (!on && (this.menuView || this.sheet)) {
+      const lost = this.querySelector(".hy-menu-view, .hy-sheet")?.contains(document.activeElement) ?? false;
+      this.menuView = null;
+      this.sheet = null;
+      if (lost) void this.updateComplete.then(() => this.focusScreen());
+    }
+    this.requestUpdate();
+  }
+
+  /** Moves focus to the current screen. */
+  private focusScreen(): void {
+    const key = this.nav?.current?.key;
+    const el = key ? this.querySelector<HTMLElement>(`[data-hy-screen="${CSS.escape(key)}"]`) : null;
+    if (!el) return;
+    if (!el.matches(FOCUSABLE)) el.setAttribute("tabindex", "-1");
+    el.focus({ preventScroll: true });
+  }
+
+  /** Region id as a narrow window draws it as a sheet, while it has a page to show or one loading; else undefined. */
+  private sheetRegion(id: string): { r: PaneRegion; ctx: PageContext | null; label: string } | undefined {
+    const r = this.paneRegions().find((x) => x.id === id);
+    if (!r || this.narrowForm(r.type) !== "sheet" || this.renderers.regionOptions(r.type)?.placement === "overlay" || (!r.depth && !r.shown)) return undefined;
+    return { r, ctx: this.paneContext(r), label: this.sheetLabel(r, this.paneContext(r)) };
+  }
+
+  /** The name of the button that shows region r as a sheet, and of the sheet. */
+  private sheetLabel(r: PaneRegion, ctx: PageContext | null): string {
+    const own = this.renderers.regionOptions(r.type)?.sheetLabel?.(r.props);
+    return (typeof own === "string" && own.trim()) || ctx?.session.page?.title || r.id;
+  }
+
+  /** The regions a narrow window draws as sheets behind a header button, each with the page it shows and the button's name. */
+  private sheetRegions(): { r: PaneRegion; ctx: PageContext; label: string }[] {
+    const out: { r: PaneRegion; ctx: PageContext; label: string }[] = [];
+    for (const placement of ["leading", "trailing"] as const) {
+      for (const { r, ctx } of this.placed(placement)) {
+        if (!ctx || this.narrowForm(r.type) !== "sheet") continue;
+        out.push({ r, ctx, label: this.sheetLabel(r, ctx) });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The menu view of a narrow window: the menu page, then the regions whose
+   * narrow form is `menu`, then the app's footer. It shows in place of the
+   * main area while the user has it open.
+   */
+  private menuViewPane(): TemplateResult | typeof nothing {
+    if (!this.menuView) return nothing;
+    const regions = (["leading", "trailing"] as const).flatMap((p) => this.placed(p).filter(({ r }) => this.narrowForm(r.type) === "menu"));
+    const covered = !!this.sheet || this.placed("overlay").length > 0;
+    return html`<div class="hy-sidebar hy-menu-view" id="hy-menu-view" ?inert=${!!this.presenting || covered}>
+      <div class="hy-menu-view-header">
+        <div class="hy-shell-title" tabindex="-1">${t(this.shell?.title)}</div>
+        <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeMenuView(true)}>✕</button>
+      </div>
+      ${this.menuPane()}
+      ${regions.map(({ r, ctx }) => this.regionPane(r, ctx))}
+      ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
+    </div>`;
+  }
+
+  /** Shows the menu view of a narrow window, with focus on its header. */
+  private openMenuView(): void {
+    if (this.menuView || !this.menu) return;
+    this.menuView = { scroll: globalThis.scrollY ?? 0 };
+    this.requestUpdate();
+    void this.updateComplete.then(() => {
+      globalThis.scrollTo?.(0, 0);
+      this.querySelector<HTMLElement>(".hy-menu-view .hy-shell-title")?.focus({ preventScroll: true });
+    });
+  }
+
+  /** Closes the menu view. With back, as the user asked: the page scrolls back and focus returns to the control that opens the menu. */
+  private closeMenuView(back: boolean): void {
+    const v = this.menuView;
+    if (!v) return;
+    this.menuView = null;
+    this.requestUpdate();
+    if (!back) return;
+    void this.updateComplete.then(() => {
+      globalThis.scrollTo?.(0, v.scroll);
+      this.querySelector<HTMLElement>(".hy-tabbar-menu, .hy-menu-button")?.focus({ preventScroll: true });
+    });
+  }
+
+  /** Shows region id as a sheet; focus moves into it, and back gets it when it closes. */
+  private openSheet(id: string, back: HTMLElement | null): void {
+    this.sheet = { id, back };
+    this.requestUpdate();
+    void this.updateComplete.then(() => this.querySelector<HTMLElement>(`.hy-sheet[data-hy-sheet="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
+  }
+
+  /** Closes the sheet; its region keeps its stack. Focus returns to the control that opened it, else its header button, else the screen. */
+  private closeSheet(): void {
+    const sh = this.sheet;
+    if (!sh) return;
+    this.sheet = null;
+    this.requestUpdate();
+    void this.updateComplete.then(() => {
+      const usable = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.isConnected && !el.closest("[inert],[hidden]");
+      const to = usable(sh.back) ? sh.back : this.querySelector<HTMLElement>(`.hy-sheet-open[data-hy-for="${CSS.escape(sh.id)}"]`);
+      if (usable(to)) to.focus({ preventScroll: true });
+      else this.focusScreen();
+    });
+  }
+
+  /** The home of the place the user is in (spec 10, on a phone). */
+  private homePath(): string {
+    return this.placeHome ?? this.shell?.home ?? "/";
+  }
+
+  /**
+   * The tabs of a narrow window (spec 10, "On a phone"): Home, the main
+   * entries, Menu and Search, with the key of the selected one. Null when
+   * there would be only Home and Menu: then the header offers the menu.
+   */
+  private tabs(): { home: string; mains: MenuEntry[]; search: boolean; selected: string } | null {
+    if (!this.narrow) return null;
+    const entries = this.menuEntries();
+    const home = this.homePath();
+    // Home already reaches a main entry that leads to home.
+    const mains = mainEntries(entries).filter((e) => e.path.split("?")[0] !== home.split("?")[0]);
+    const search = !!searchPath(this.shell, "x");
+    if (!mains.length && !search) return null;
+    let selected = "";
+    if (this.menuView) selected = "menu";
+    else {
+      const anchor = this.screens.get(this.visible()[0] ?? "")?.entry.path ?? "";
+      const homeEntry: MenuEntry = { id: "", label: "", path: home, action: { id: "", kind: "open", label: "", scope: { level: "page" } } };
+      const best = currentEntry([...entries, homeEntry], anchor);
+      if (best && best.path.split("?")[0] === home.split("?")[0]) selected = "home";
+      else if (best && mains.includes(best)) selected = `main:${best.id}`;
+      else if (best) selected = "menu";
+    }
+    return { home, mains, search, selected };
+  }
+
+  /** The tab bar of a narrow window: a navigation landmark with real links for Home and the main entries. */
+  private tabBar(tabs: { home: string; mains: MenuEntry[]; search: boolean; selected: string }, covered: boolean): TemplateResult {
+    const plain = (e: MouseEvent): boolean => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+    const link = (key: string, label: string | TemplateResult, icon: string, path: string, act: () => void): TemplateResult =>
+      html`<a class="hy-tabbar-item" href=${this.nav?.href(path) ?? nothing} aria-current=${tabs.selected === key ? "page" : nothing}
+        @click=${(e: MouseEvent) => {
+          if (!plain(e)) return;
+          e.preventDefault();
+          act();
+        }}>${tabIcon(icon)}<span class="hy-tabbar-label">${label}</span></a>`;
+    return html`<nav class="hy-tabbar" aria-label=${msg("tabs")} ?inert=${covered || !!this.presenting}>
+      ${link("home", msg("home"), ICONS.home, tabs.home, () => {
+        this.closeMenuView(false);
+        this.resetTo(tabs.home);
+      })}
+      ${tabs.mains.map((e) =>
+        link(`main:${e.id}`, t(e.label), ICONS.entry, e.path, () => {
+          this.closeMenuView(false);
+          this.chooseEntry(e);
+        }),
+      )}
+      ${this.menu
+        ? html`<button type="button" class="hy-tabbar-item hy-tabbar-menu" aria-expanded=${this.menuView ? "true" : "false"}
+            aria-current=${tabs.selected === "menu" ? "page" : nothing}
+            @click=${() => (this.menuView ? this.closeMenuView(true) : this.openMenuView())}>${tabIcon(ICONS.menu)}<span class="hy-tabbar-label">${msg("menu")}</span></button>`
+        : nothing}
+      ${tabs.search
+        ? html`<button type="button" class="hy-tabbar-item hy-tabbar-search" aria-haspopup="dialog" @click=${() => this.openPalette()}>${tabIcon(ICONS.search)}<span class="hy-tabbar-label">${msg("search")}</span></button>`
+        : nothing}
+    </nav>`;
+  }
+
   /** The sidebar: the menu page, then the leading regions (spec 10.2, 10.6). */
-  private sidebar(): TemplateResult {
+  private sidebar(): TemplateResult | typeof nothing {
+    if (this.narrow) return this.menuViewPane();
     const leading = this.placed("leading");
     return html`<div class="hy-sidebar" ?inert=${!!this.presenting}>
       <div class="hy-shell-title">${t(this.shell?.title)}</div>
@@ -1689,8 +1924,18 @@ export class HalyardAppElement extends LitElement {
       this.stopPresenting();
       return;
     }
+    if (e.key === "Escape" && this.sheet && !this.palette && !this.querySelector("dialog[open]")) {
+      e.preventDefault();
+      this.closeSheet();
+      return;
+    }
     if (e.key === "Escape" && this.escapeOverlay(target)) {
       e.preventDefault();
+      return;
+    }
+    if (e.key === "Escape" && this.menuView && !this.palette && !this.querySelector("dialog[open]")) {
+      e.preventDefault();
+      this.closeMenuView(true);
       return;
     }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -1701,7 +1946,7 @@ export class HalyardAppElement extends LitElement {
       if (busy?.targets || busy?.confirming || busy?.markChoice || [...this.regionViews.values()].some((v) => v.ctx.targets || v.ctx.confirming || v.ctx.markChoice)) return;
       e.preventDefault();
       if (this.palette) this.closePalette();
-      else this.palette = { query: "", at: 0, searched: "", results: [], searching: false, failed: false, timer: null, abort: null };
+      else this.openPalette();
       this.requestUpdate();
       return;
     }
@@ -1830,6 +2075,11 @@ export class HalyardAppElement extends LitElement {
     else nav.reset(path);
   }
 
+  private openPalette(): void {
+    this.palette = { query: "", at: 0, searched: "", results: [], searching: false, failed: false, timer: null, abort: null };
+    this.requestUpdate();
+  }
+
   private paletteDialog(): TemplateResult {
     const p = this.palette!;
     const items = p.searched === p.query ? p.results : [];
@@ -1909,17 +2159,30 @@ export class HalyardAppElement extends LitElement {
    */
   private pageActions(ctx: PageContext): TemplateResult {
     const all = headerActions(ctx);
-    const main = all.filter((a) => a.weight === "main");
-    return html`${actionButtons(ctx, main)}${actionMenu(ctx, all.filter((a) => a.weight !== "main"), undefined, msg("actions"), [], { text: true, main: main.length === 0 })}`;
+    // A narrow window keeps 1 main action as a button; the others go into the menu.
+    const main = all.filter((a) => a.weight === "main").slice(0, this.narrow ? 1 : undefined);
+    return html`${actionButtons(ctx, main)}${actionMenu(ctx, all.filter((a) => !main.includes(a)), undefined, msg("actions"), [], { text: !this.narrow || main.length === 0, main: main.length === 0 })}`;
   }
 
   /** The screen's header. held: the screen stays on view while another loads, so its facts run nothing. */
   private header(s: ScreenState, leave: TemplateResult | typeof nothing, held = false): TemplateResult {
     const page = s.ctx.session.page;
+    const narrow = this.narrow && s.entry.intent !== "task";
+    // Without a tab bar, a narrow window offers the menu from the header.
+    const menuButton =
+      narrow && this.menu && !this.tabs()
+        ? html`<button type="button" class="hy-icon-button hy-menu-button" aria-label=${msg("menu")} aria-expanded=${this.menuView ? "true" : "false"}
+            @click=${() => this.openMenuView()}>${tabIcon(ICONS.menu)}</button>`
+        : nothing;
+    const sheets = narrow ? this.sheetRegions() : [];
     return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
-      ${leave}
+      ${menuButton}${leave}
       <div class="hy-heading"><h1 class="hy-title">${t(page?.title ?? "")}</h1>${factsView(s.ctx, held)}</div>
       ${streamBadge(s.ctx)}
+      ${sheets.map(
+        ({ r, label }) => html`<button type="button" class="hy-sheet-open" data-hy-for=${r.id} aria-haspopup="dialog"
+          @click=${(e: Event) => this.openSheet(r.id, e.currentTarget as HTMLElement)}>${label}</button>`,
+      )}
       ${s.ctx.session.gone ? nothing : this.pageActions(s.ctx)}
     </header>
     ${connectionNotice(s.ctx)}`;
@@ -2136,9 +2399,16 @@ export class HalyardAppElement extends LitElement {
     const base = baseKey ? this.screens.get(baseKey) : undefined;
     const task = taskKey ? this.screens.get(taskKey) : undefined;
     const baseIsTask = base?.entry.intent === "task";
-    const trailing = this.placed("trailing");
+    const narrow = this.narrow;
+    // A narrow window draws trailing regions as sheets, one at a time (spec 10, on a phone).
+    const trailing = narrow ? [] : this.placed("trailing");
     const overlay = this.placed("overlay");
-    return html`<div class=${trailing.length ? "hy-app hy-has-trailing" : "hy-app"}>
+    const sheet = narrow && this.sheet ? this.sheetRegion(this.sheet.id) : undefined;
+    const tabs = narrow ? this.tabs() : null;
+    // A sheet or an overlay page covers everything else; dialogs stay outside, so they still work.
+    const covered = !!sheet || (narrow && overlay.length > 0);
+    const cls = ["hy-app", trailing.length ? "hy-has-trailing" : "", narrow ? "hy-narrow" : "", tabs ? "hy-has-tabs" : "", this.menuView ? "hy-menu-open" : ""];
+    return html`<div class=${cls.filter(Boolean).join(" ")}>
       ${this.progressBar()}
       ${this.palette ? this.paletteDialog() : nothing}
       ${this.shortcuts ? this.shortcutsDialog() : nothing}
@@ -2146,13 +2416,23 @@ export class HalyardAppElement extends LitElement {
         ? html`<button type="button" class="hy-deck-exit" @click=${() => this.stopPresenting()}>${msg("exitPresentation")}</button>`
         : nothing}
       ${this.sidebar()}
-      ${overlay.length ? html`<div class="hy-regions-overlay" ?inert=${!!this.presenting}>${overlay.map(({ r, ctx }) => this.regionPane(r, ctx))}</div>` : nothing}
-      <main class="hy-main-area">
+      ${overlay.length ? html`<div class="hy-regions-overlay" ?inert=${!!this.presenting || !!sheet}>${overlay.map(({ r, ctx }) => this.regionPane(r, ctx))}</div>` : nothing}
+      <main class="hy-main-area" ?hidden=${narrow && !!this.menuView} ?inert=${covered}>
         ${base && !baseIsTask ? this.screen(base, false) : nothing}
         ${base && baseIsTask ? this.taskSlot(base) : nothing}
         ${task ? this.taskSlot(task) : nothing}
       </main>
       ${trailing.length ? html`<aside class="hy-regions-trailing" ?inert=${!!this.presenting}>${trailing.map(({ r, ctx }) => this.regionPane(r, ctx))}</aside>` : nothing}
+      ${sheet
+        ? html`<div class="hy-sheet" role="dialog" aria-modal="true" aria-label=${sheet.label} data-hy-sheet=${sheet.r.id} tabindex="-1" ?inert=${!!this.presenting}>
+            <div class="hy-sheet-header">
+              <span class="hy-sheet-title">${sheet.label}</span>
+              <button type="button" class="hy-sheet-close" @click=${() => this.closeSheet()}>${msg("close")}</button>
+            </div>
+            ${this.regionPane(sheet.r, sheet.ctx)}
+          </div>`
+        : nothing}
+      ${tabs ? this.tabBar(tabs, covered) : nothing}
       ${base ? this.dialogs(base.ctx, base.entry.key) : nothing}
       ${task ? this.dialogs(task.ctx, task.entry.key) : nothing}
       ${[...this.regionViews.entries()].map(([k, v]) => this.dialogs(v.ctx, k))}

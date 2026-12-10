@@ -460,6 +460,18 @@ export interface RegionOptions {
   pages?: 1 | 2;
   /** Whether its regions close when the screen changes (spec 10.2.4). Default false. */
   transient?: boolean;
+  /**
+   * Where its regions go in a narrow window (spec 10.2): `menu` after the
+   * menu page in the menu view, `sheet` as a full-screen sheet. Default:
+   * `menu` for `leading`, else `sheet`.
+   */
+  narrow?: "menu" | "sheet";
+  /**
+   * The name of the button that opens a `trailing` region as a sheet in a
+   * narrow window, from the region's props, such as "Details". Default:
+   * the title of the region's page.
+   */
+  sheetLabel?: (props: unknown) => string | undefined;
 }
 
 /** A view function as an app registered it, kept for developer tools. */
