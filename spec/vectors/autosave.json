@@ -104,6 +104,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -122,6 +123,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -237,6 +239,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -255,6 +258,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -377,6 +381,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -395,6 +400,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -517,6 +523,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -535,6 +542,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -657,6 +665,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -675,6 +684,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -803,6 +813,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -821,6 +832,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -941,6 +953,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -954,6 +967,7 @@
             "touches": [
               "title"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1074,6 +1088,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1092,6 +1107,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1206,6 +1222,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1224,6 +1241,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1338,6 +1356,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1356,6 +1375,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1479,6 +1499,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1497,6 +1518,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1612,6 +1634,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1630,6 +1653,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1744,6 +1768,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1762,6 +1787,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1876,6 +1902,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -1894,6 +1921,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2008,6 +2036,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2026,6 +2055,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2140,6 +2170,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2158,6 +2189,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2272,6 +2304,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2290,6 +2323,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2308,6 +2342,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2422,6 +2457,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2440,6 +2476,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2564,6 +2601,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2582,6 +2620,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2696,6 +2735,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2714,6 +2754,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2836,6 +2877,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2854,6 +2896,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -2983,6 +3026,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3001,6 +3045,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3121,6 +3166,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3139,6 +3185,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3264,6 +3311,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3282,6 +3330,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3407,6 +3456,7 @@
             "kind": "submit",
             "label": "Delete",
             "weight": "danger",
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3425,6 +3475,7 @@
               "note",
               "other"
             ],
+            "form": "f:task",
             "scope": {
               "level": "markup",
               "target": "f:task"
@@ -3444,6 +3495,292 @@
       },
       "expect": {
         "action": "delete"
+      }
+    },
+    {
+      "name": "a button refuses a name that is no input",
+      "op": "check",
+      "page": {
+        "halyard": "2.0",
+        "path": "/t/1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:task/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "value": "Fix login",
+              "required": true
+            }
+          },
+          {
+            "id": "f:task/status",
+            "type": "halyard.input@1",
+            "label": "status",
+            "props": {
+              "name": "status",
+              "input": "choice",
+              "value": "open",
+              "choices": [
+                {
+                  "value": "open",
+                  "label": "Open"
+                },
+                {
+                  "value": "done",
+                  "label": "Done"
+                }
+              ]
+            }
+          },
+          {
+            "id": "f:task/tags",
+            "type": "halyard.input@1",
+            "label": "tags",
+            "props": {
+              "name": "tags",
+              "input": "multichoice",
+              "values": [
+                "a"
+              ]
+            }
+          },
+          {
+            "id": "f:task/urgent",
+            "type": "halyard.input@1",
+            "label": "urgent",
+            "props": {
+              "name": "urgent",
+              "input": "boolean"
+            }
+          },
+          {
+            "id": "f:task/note",
+            "type": "halyard.input@1",
+            "label": "note",
+            "props": {
+              "name": "note",
+              "input": "longtext"
+            }
+          },
+          {
+            "id": "f:task/id",
+            "type": "halyard.input@1",
+            "label": "id",
+            "props": {
+              "name": "id",
+              "value": "T-1",
+              "readonly": true
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:task",
+            "kind": "halyard.form@1",
+            "label": "Task",
+            "start": "f:task/title",
+            "end": "f:task/id",
+            "v": {
+              "title": "t1",
+              "status": "s1",
+              "tags": "g1",
+              "urgent": "u1",
+              "other": "o1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "form": "f:task",
+            "scope": {
+              "level": "markup",
+              "target": "f:task"
+            }
+          },
+          {
+            "id": "save",
+            "kind": "submit",
+            "label": "Save",
+            "commit": "change",
+            "touches": [
+              "title",
+              "status",
+              "tags",
+              "urgent",
+              "note",
+              "other"
+            ],
+            "form": "f:task",
+            "scope": {
+              "level": "markup",
+              "target": "f:task"
+            }
+          }
+        ]
+      },
+      "submit": {
+        "path": "/t/1",
+        "position": "p1",
+        "action": "delete",
+        "subject": "f:task",
+        "values": {
+          "title": "x",
+          "zz": "y"
+        }
+      },
+      "expect": {
+        "code": "invalid",
+        "path": "/values/zz",
+        "subject": "f:task"
+      }
+    },
+    {
+      "name": "an autosave action scoped to the page",
+      "op": "commit",
+      "page": {
+        "halyard": "2.0",
+        "path": "/t/1",
+        "title": "Board",
+        "position": "p1",
+        "blocks": [
+          {
+            "id": "f:task/title",
+            "type": "halyard.input@1",
+            "label": "title",
+            "props": {
+              "name": "title",
+              "value": "Fix login",
+              "required": true
+            }
+          },
+          {
+            "id": "f:task/status",
+            "type": "halyard.input@1",
+            "label": "status",
+            "props": {
+              "name": "status",
+              "input": "choice",
+              "value": "open",
+              "choices": [
+                {
+                  "value": "open",
+                  "label": "Open"
+                },
+                {
+                  "value": "done",
+                  "label": "Done"
+                }
+              ]
+            }
+          },
+          {
+            "id": "f:task/tags",
+            "type": "halyard.input@1",
+            "label": "tags",
+            "props": {
+              "name": "tags",
+              "input": "multichoice",
+              "values": [
+                "a"
+              ]
+            }
+          },
+          {
+            "id": "f:task/urgent",
+            "type": "halyard.input@1",
+            "label": "urgent",
+            "props": {
+              "name": "urgent",
+              "input": "boolean"
+            }
+          },
+          {
+            "id": "f:task/note",
+            "type": "halyard.input@1",
+            "label": "note",
+            "props": {
+              "name": "note",
+              "input": "longtext"
+            }
+          },
+          {
+            "id": "f:task/id",
+            "type": "halyard.input@1",
+            "label": "id",
+            "props": {
+              "name": "id",
+              "value": "T-1",
+              "readonly": true
+            }
+          }
+        ],
+        "markup": [
+          {
+            "id": "f:task",
+            "kind": "halyard.form@1",
+            "label": "Task",
+            "start": "f:task/title",
+            "end": "f:task/id",
+            "v": {
+              "title": "t1",
+              "status": "s1",
+              "tags": "g1",
+              "urgent": "u1",
+              "other": "o1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "delete",
+            "kind": "submit",
+            "label": "Delete",
+            "weight": "danger",
+            "form": "f:task",
+            "scope": {
+              "level": "markup",
+              "target": "f:task"
+            }
+          },
+          {
+            "id": "save",
+            "kind": "submit",
+            "label": "Save",
+            "commit": "change",
+            "touches": [
+              "title",
+              "status",
+              "tags",
+              "urgent",
+              "note",
+              "other"
+            ],
+            "form": "f:task",
+            "scope": {
+              "level": "page"
+            }
+          }
+        ]
+      },
+      "id": "f:task",
+      "input": "status",
+      "kept": "done",
+      "expect": {
+        "action": "save",
+        "values": {
+          "status": "done"
+        },
+        "preconditions": {
+          "status": "s1"
+        }
       }
     }
   ]

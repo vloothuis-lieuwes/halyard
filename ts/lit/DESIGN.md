@@ -87,9 +87,12 @@ app.server = "/halyard";
   Input blocks are drawn in it like other blocks, one per row, with their
   label, `help` and message: text, long text, choice as a select,
   multichoice as checkboxes, boolean as a checkbox, date and number as
-  native inputs. An input outside a form is read-only. The form's actions
-  are buttons after its last block, never in the header or a menu. Enter in
-  a one-line input runs the form's only `main` action. `min`, `max`,
+  native inputs. An input outside a form is read-only. A form action is
+  drawn where its scope places it: one scoped to its form is a button after
+  the form's last block; one scoped to other markup, such as an aside, is
+  in that markup's menu; a page one is with the page's actions. Wherever it
+  is drawn, it sends its own form's values with the form as subject. Enter
+  in a one-line input runs the form's Enter action (`enterAction`). `min`, `max`,
   `step`, `minLength` and `maxLength` are checked first, lengths in code
   points. `pattern` is ignored: browsers have no linear-time regular
   expression engine.

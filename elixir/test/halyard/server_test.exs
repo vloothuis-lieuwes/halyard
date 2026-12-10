@@ -108,6 +108,15 @@ defmodule Halyard.ServerTest do
        formed(%{to: "/s"}, [%{"name" => "f", "input" => "file"}]),
        "a query form with a file input"},
       {"submit form", full, formed(%{kind: "submit", to: ""}), ""},
+      {"submit form from the page", full,
+       formed(%{kind: "submit", to: "", scope: %Halyard.Scope{level: "page"}}), ""},
+      {"submit on a form without form", full, formed(%{kind: "submit", to: "", form: ""}),
+       "action s: a submit on form f without form sends no values"},
+      {"form action at block level", full,
+       formed(%{kind: "submit", to: "", scope: %Halyard.Scope{level: "block"}}),
+       "action s: a form action at scope level block"},
+      {"form that is not form markup", full, formed(%{kind: "submit", to: "", form: "in0"}),
+       "action s: form in0 is not form markup"},
       {"submit may reuse a key", full, formed(%{kind: "submit", to: "", touches: ["q"]}), ""},
       {"no kind", full, acting(%{kind: ""}), "action s: no kind"},
       {"unknown kind", full, acting(%{kind: "permission"}), ~s(unknown kind "permission")},
@@ -123,7 +132,6 @@ defmodule Halyard.ServerTest do
        acting(%{
          kind: "dismiss",
          to: "",
-         form: [],
          scope: %Halyard.Scope{level: "gesture", gesture: "drop"}
        }), ~s(a gesture of kind "dismiss")},
       {"vocabulary kind", full, vocab(%{}), ""},
@@ -175,7 +183,9 @@ defmodule Halyard.ServerTest do
       end: "in#{length(inputs) - 1}"
     }
 
-    p = acting(Map.put(fields, :scope, %Halyard.Scope{level: "markup", target: "f"}))
+    p =
+      acting(Map.merge(%{form: "f", scope: %Halyard.Scope{level: "markup", target: "f"}}, fields))
+
     %{p | blocks: blocks, markup: [form]}
   end
 
@@ -401,6 +411,7 @@ defmodule Halyard.ServerTest do
           label: "Save",
           commit: "change",
           touches: ["title", "status"],
+          form: "f",
           scope: %Scope{level: "markup", target: "f"}
         }
       ]

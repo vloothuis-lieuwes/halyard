@@ -478,14 +478,15 @@ The other members belong to kinds:
 
 | Kind | Members | Effect |
 |---|---|---|
-| `open` | `to` (required), `intent`, `region`, `prefetch` | Opens `to` (10.1), or opens it in a region (10.2.3). On a form, it is a query form (6.5.1). |
-| `submit` | `confirm`, `touches`, `optimistic`, `order`, `many`, `commit` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
+| `open` | `to` (required), `intent`, `region`, `prefetch`, `form` | Opens `to` (10.1), or opens it in a region (10.2.3). With `form`, it is a query form (6.5.1). |
+| `submit` | `confirm`, `touches`, `optimistic`, `order`, `many`, `commit`, `form` | Sends a submit (section 7). The outcome decides what follows (6.1.2). |
 | `dismiss` | `until`, `to`, `intent` | Dismisses the current screen, then opens `to`, if any (10.1). Gated by `nav@1`. |
 | a vocabulary kind | `props`, as its manifest declares | Runs on the client only (6.1.3). |
 
 | Member | Meaning |
 |---|---|
 | `to` | A path to open. |
+| `form` | The id of a form on the same page whose inputs the action sends (6.5). |
 | `confirm` | A question the client asks the user before it sends the submit (6.1.5). |
 | `touches` | Fields of the subject this action changes: of the subject block, or of the form for a form action (6.5). Drives preconditions. |
 | `optimistic` | `move`, `set`, a vocabulary kind of optimism, or absent (6.7). |
@@ -617,8 +618,7 @@ app. So:
 - `danger`: an action that destroys or loses data, such as Delete. A
   client MAY mark it, for example in red or with a warning icon.
 
-A client treats an unknown weight as `other`. A client draws a form action with its form
-(6.5), not in the header or a menu.
+A client treats an unknown weight as `other`.
 
 `confirm` is a question for the user, such as "Delete this task?". When a
 submit action has a non-empty `confirm`, the client asks it each time the
@@ -762,7 +762,7 @@ and MAY carry `prefetch` so the page opens at once (10.3).
  "markup": [{"id": "form:new", "kind": "halyard.form@1", "label": "New ticket",
              "start": "intro", "end": "in:due"}],
  "actions": [{"id": "create", "kind": "submit", "label": "Create", "weight": "main",
-              "scope": {"level": "markup", "target": "form:new"}}]}
+              "form": "form:new", "scope": {"level": "markup", "target": "form:new"}}]}
 ```
 
 An input block's `label` is the input's label. Its props (17):
@@ -809,24 +809,42 @@ edits, never when it loads or reformats the text. A read-only input keeps
 the client's own display.
 
 **The form's inputs** are every input block in the form's subtree (4.3),
-including blocks under child markup, in block order. A **form action** is
-an action of kind `submit` or `open` with scope `{"level": "markup",
-"target": ...}` whose target matches form markup. A form offers no form
-action when:
+including blocks under child markup, in block order.
 
-- its `label` is absent or empty: it is then layout markup (4.6);
-- it has a form ancestor: any markup of kind `halyard.form@1`, with a
-  label or without. A labelled outer form still works, and the inner
-  form's inputs belong to the outer form;
+A **form action** is an action of kind `submit` or `open` with a
+non-empty `form`: the id of the form whose inputs it sends, as the HTML
+attribute `<button form="f">`. Its **subject** is that form, wherever it
+is drawn: the submit's `subject` is the form id, placeholders fill from
+the form (6.6), and `touches` names fields of the form's `v`. Its scope
+decides only where the action is drawn and whether it is offered, as for
+any action: a page action in the header, a key bar or a menu, a markup
+action with its markup, such as the form itself, an aside or a section.
+Markup that carries an action has a label (4.6). An action scoped to form
+markup without `form` is an ordinary markup action and sends no values.
+
+A client resolves `form` among the markup of the action's own page, never
+by an id across pages or a document, since a screen and a region page
+(10.2) may use the same ids. A form action is not offered when:
+
+- its scope level is not `page` or `markup`;
+- `form` names no markup on the page, or markup of another kind;
+- the form's `label` is absent or empty: it is then layout markup (4.6);
+- the form holds another form, or lies in one: any markup of kind
+  `halyard.form@1`, with a label or without. Neither form offers a form
+  action;
 - an input `name` is empty, or two of its inputs share a name;
 - an input block's props do not decode (19).
+
+`many` has no effect on a form action (6.8).
 
 An input block outside a form reads as `readonly` and sends nothing.
 
 **Values.** A submit form action sends the values of its form's inputs as
 `values` (7), keyed by `name`, and only those: values never cross forms.
 A `readonly` input sends its `value`. A client MUST NOT send the form
-while a `required` input has no value (6.5.1). An open form action is a
+while a `required` input has no value (6.5.1). A server refuses with
+`invalid`, at `/values/<name>`, a submit of a form action with a value
+whose name is not an input of the form on the page as it now is. An open form action is a
 query form (6.5.1). An autosave action sends one input instead (6.5.4).
 
 **Typed values.** The client keeps what the user typed per input block
@@ -840,11 +858,16 @@ like a block (3). For a form action, the form is the subject: `touches`
 names fields of the form's `v`, and the client sends those tokens as
 `preconditions`.
 
-**Drawing.** A client draws a form's actions after the form's last
-block, in action order, and not in the page header or a menu. Pressing
-Enter in a one-line input runs the form's action of weight `main` when the
-form has exactly one, or else its only action when it has one. In a form
-with an autosave action, Enter keeps the input instead (6.5.4). Every input of a form MUST be reachable in block
+**Drawing.** A client draws a form action where its scope places it
+(6.1.5, 6.2). A form action scoped to its form is a markup action of the
+form, drawn with the form, such as after its last block. The **form's
+actions** are the offered form actions that name it, in action order,
+wherever they are drawn. Pressing Enter in a one-line input runs the
+form's action of weight `main` when the form has exactly one, or else its
+only action when it has one. In a form with an autosave action, Enter
+keeps the input instead (6.5.4). When a required input with no value, or
+a problem, blocks a send, the client SHOULD bring that input into view
+and focus it, also when a lens collapsed it. Every input of a form MUST be reachable in block
 order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
 trimming, as on a task page that holds one form, or the label of the
@@ -858,7 +881,7 @@ The `confirm` question (6.1.5) is not a form and stays on the action.
 ```json
 {"markup": [{"id": "form:search", "kind": "halyard.form@1", "label": "Search",
              "start": "in:q", "end": "in:mine"}],
- "actions": [{"id": "search", "kind": "open", "label": "Search",
+ "actions": [{"id": "search", "kind": "open", "label": "Search", "form": "form:search",
               "scope": {"level": "markup", "target": "form:search"}, "to": "/search"}]}
 ```
 
@@ -1135,15 +1158,16 @@ a time limit, and otherwise ignores the pattern.
 {"markup": [{"id": "form:task", "kind": "halyard.form@1", "label": "Details",
              "start": "in:title", "end": "in:status", "v": {"title": "7a", "status": "19bc"}}],
  "actions": [{"id": "save", "kind": "submit", "label": "Save", "commit": "change",
-              "touches": ["title", "status"], "scope": {"level": "markup", "target": "form:task"}}]}
+              "touches": ["title", "status"], "form": "form:task",
+              "scope": {"level": "markup", "target": "form:task"}}]}
 ```
 
 A submit form action with `"commit": "change"` is an **autosave
 action**. The client draws no control for it. Instead it sends a submit
 each time the user keeps a changed input, as a detail page that saves each
-field on its own. A form uses an autosave action only when it offers
-exactly one, the action has no `confirm`, and the form holds no `file`
-input. Otherwise the client reads `commit` as absent on all of them: each
+field on its own. A form uses an autosave action only when exactly one
+of the form's actions (6.5) is one, the action has no `confirm`, and the
+form holds no `file` input. Its scope decides only whether it is offered. Otherwise the client reads `commit` as absent on all of them: each
 is a button that sends the whole form. Its other form actions stay
 buttons that send the whole form.
 
@@ -1212,8 +1236,8 @@ when the app quits, may be lost.
 **Server.** A client sends one input per change, but a client that does
 not know `commit` sends the whole form, so a server accepts any non-empty
 set of the form's inputs. It refuses with `invalid` a change with no
-member in `values`, and, at `/values/<name>`, one that names something
-that is not an input of the form on the page as it now is. It writes only
+member in `values`, and, as for any form action (6.5), one that names
+something that is not an input of the form. It writes only
 the inputs sent, never a `readonly` one, and MUST NOT read the form's
 other inputs as cleared. It authorizes each field it writes, as for any
 submit (7.1). It checks rules that span inputs, such as a start before an
@@ -1274,8 +1298,8 @@ A **bulk action** is an action of kind `submit` with `many: true` that is
 either block-level or a `drop` gesture (6.4), a **bulk drop**. The client
 MAY submit it for several blocks at once: it sends `subjects`, a list of
 block ids, instead of `subject` (7). `many` on any other action has no
-effect. The twin of a bulk drop (6.4) is the same action, not a second
-one.
+effect, and so has `many` on a form action (6.5). The twin of a bulk
+drop (6.4) is the same action, not a second one.
 
 A submit that acts on one block, from a drag, a twin or a selection with
 one applicable subject, sends `subject` as in 7, with its preconditions.
@@ -2807,6 +2831,13 @@ libraries v0.2 still write `submit: true` on actions of kind `submit`.
   ones the server filled in. Every input whose value is sent is reachable
   in block order (6.5), so the user can see what is sent. The server still
   checks every value (7.1).
+- A form action may be drawn away from its form, such as in an aside or
+  the header. Its form is on the same page, and the client resolves the
+  form id only within that page (6.5), so values never cross pages. The
+  submit names the form only as its subject; the server reads the action's
+  `form` from the page as it now is and refuses a value that names no
+  input of that form, so a frame that changed `form` cannot route values
+  to another form.
 - State a server keeps between a `needs_input` refusal and the follow-up
   submit (7.2) is bound to the user and expires. The server checks
   authority again on the follow-up submit.

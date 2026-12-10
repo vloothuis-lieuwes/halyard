@@ -271,7 +271,7 @@ export const manifest: Manifest = {
   },
   "markup": {
     "form@1": {
-      "doc": "A form: its range holds input blocks and other blocks (core 6.5). Form actions target it."
+      "doc": "A form: its range holds input blocks and other blocks (core 6.5). An action names it with form."
     },
     "section@1": {
       "doc": "A heading over a range of blocks."
@@ -415,7 +415,7 @@ export function encodeInputV1(v: InputV1): Record<string, unknown> {
   return encodeProps(manifest, "block", "input@1", v);
 }
 
-/** The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). Form actions target it. */
+/** The props of markup form@1. A form: its range holds input blocks and other blocks (core 6.5). An action names it with form. */
 export interface FormV1 {
 }
 

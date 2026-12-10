@@ -20,9 +20,11 @@ defmodule Halyard.Server do
   naming the first subject the action does not apply to. Authorize each
   subject in the data source as well.
 
-  A change of an autosave action (spec 6.5.4) is refused as `invalid`
-  unless its `values` hold exactly one member that is a non-readonly input
-  of the form.
+  The subject of a form action is its form, wherever the action is drawn
+  (spec 6.5): a submit names it only with the form as `subject`. A submit
+  of a form action is refused as `invalid` when a value names no input of
+  the form, and a change of an autosave action (spec 6.5.4) also when it
+  sends no value.
   """
   @spec check(Page.t(), Submit.t()) :: {:ok, Action.t()} | {:error, Problem.t()}
   def check(%Page{} = p, %Submit{subjects: [_ | _]} = s) do
@@ -74,24 +76,30 @@ defmodule Halyard.Server do
     end
   end
 
-  # Refuses a change of an autosave action with no values, or with a value
-  # whose name is not an input of the form, naming the first such name in
-  # code-point order (spec 6.5.4). A client that does not know `commit` sends
-  # the whole form, so several inputs and readonly inputs pass; the data
-  # source never writes a readonly input.
-  defp check_change(r, a, %Submit{subject: form, values: values}) do
+  # Refuses a submit of a form action with a value whose name is not an
+  # input of the form, naming the first such name in code-point order (spec
+  # 6.5), and a change of an autosave action with no values (spec 6.5.4). A
+  # client that does not know `commit` sends the whole form, so several
+  # inputs and readonly inputs pass; the data source never writes a
+  # readonly input.
+  defp check_change(r, a, %Submit{subject: subject, values: values}) do
     values = values || %{}
+    form = Resolver.form_of(a)
 
     cond do
-      not match?(%Action{id: id} when id == a.id, Resolver.autosave_action(r, form)) ->
+      form == "" ->
         {:ok, a}
 
-      map_size(values) == 0 ->
-        {:error, %Problem{code: "invalid", subject: form, detail: "A change sends an input."}}
+      map_size(values) == 0 and
+          match?(%Action{id: id} when id == a.id, Resolver.autosave_action(r, form)) ->
+        {:error, %Problem{code: "invalid", subject: subject, detail: "A change sends an input."}}
 
       true ->
-        {:ok, fields} = Resolver.form_fields(r, form)
-        names = MapSet.new(fields, fn {_, i} -> i.name end)
+        names =
+          case Resolver.form_fields(r, form) do
+            {:ok, fields} -> MapSet.new(fields, fn {_, i} -> i.name end)
+            :error -> MapSet.new()
+          end
 
         case values |> Map.keys() |> Enum.sort() |> Enum.find(&(not MapSet.member?(names, &1))) do
           nil ->
@@ -102,7 +110,7 @@ defmodule Halyard.Server do
              %Problem{
                code: "invalid",
                path: "/values/" <> Halyard.Wire.escape(bad),
-               subject: form,
+               subject: subject,
                detail: "This form has no such input."
              }}
         end
@@ -183,7 +191,7 @@ defmodule Halyard.Server do
 
   # A change of an autosave action needs only its input's field (spec 6.5.4).
   defp change_fields(r, a, s) do
-    case Resolver.autosave_action(r, s.subject) do
+    case Resolver.autosave_action(r, Resolver.form_of(a)) do
       %Action{id: id} when id == a.id -> Map.keys(s.values || %{})
       _ -> nil
     end
@@ -273,7 +281,10 @@ defmodule Halyard.Server do
       Resolver.block_actions(r, s.subject) ++
         Resolver.markup_actions(r, s.subject) ++ Resolver.mark_actions(r, s.subject)
 
-    if s.subject in ["", p.subject], do: own ++ Resolver.page_actions(r), else: own
+    own = if s.subject in ["", p.subject], do: own ++ Resolver.page_actions(r), else: own
+    # A form action's subject is its form, wherever it is drawn (spec 6.5):
+    # only the form's actions match it.
+    Enum.reject(own, &Resolver.form_action?/1) ++ Resolver.form_actions(r, s.subject)
   end
 
   @doc """
@@ -365,8 +376,10 @@ defmodule Halyard.Server do
       else: []
   end
 
-  # Forms and input blocks (spec 6.5): a form that offers no form action,
-  # a relation input whose source a client ignores (6.5.2), a file input
+  # Forms and input blocks (spec 6.5): a form action at a scope level other
+  # than page or markup, or whose `form` is not form markup; a submit scoped
+  # to form markup without `form`; a form with actions that offers none; a
+  # relation input whose source a client ignores (6.5.2), a file input
   # without upload@1, and query forms whose `to` holds `#` or reuses an
   # input name as a query key, or that hold a file input (6.5.1).
   defp forms(caps, %Page{} = p) do
@@ -374,10 +387,12 @@ defmodule Halyard.Server do
       {:ok, r} ->
         inputs = Enum.flat_map(p.blocks, &input_block(caps, &1))
 
+        actions = Enum.flat_map(p.actions, &form_member(p, &1))
+
         forms =
           for m <- p.markup, Resolver.form?(m), msg <- form(r, p, m), do: msg
 
-        inputs ++ forms
+        inputs ++ actions ++ forms
 
       {:error, _} ->
         []
@@ -407,9 +422,34 @@ defmodule Halyard.Server do
     end
   end
 
+  defp form_member(p, %Action{} = a) do
+    at = "action " <> a.id <> ": "
+
+    case Resolver.form_of(a) do
+      "" ->
+        if a.kind == "submit" and a.scope.level == "markup" and is_binary(a.scope.target) and
+             form_markup?(p, a.scope.target),
+           do: [at <> "a submit on form " <> a.scope.target <> " without form sends no values"],
+           else: []
+
+      form ->
+        level =
+          if a.scope.level in ["page", "markup"],
+            do: [],
+            else: [at <> "a form action at scope level " <> a.scope.level]
+
+        markup =
+          if form_markup?(p, form), do: [], else: [at <> "form " <> form <> " is not form markup"]
+
+        level ++ markup
+    end
+  end
+
+  defp form_markup?(p, id), do: Enum.any?(p.markup, &(&1.id == id and Resolver.form?(&1)))
+
   defp form(r, p, m) do
     at = "markup " <> m.id <> ": "
-    acts = Enum.filter(p.actions, &(Resolver.form_action?(&1, m) and &1.scope.target == m.id))
+    acts = Enum.filter(p.actions, &(Resolver.form_of(&1) == m.id))
 
     cond do
       acts == [] ->
@@ -434,11 +474,29 @@ defmodule Halyard.Server do
       Halyard.Markup.layout?(m) ->
         " (no label)"
 
+      id =
+          Enum.find_value(r.markup, fn {id, c} ->
+            Resolver.form?(c) and below?(r, id, m.id) and id
+          end) ->
+        " (it holds form " <> id <> ")"
+
+      Enum.any?(r.markup, fn {id, c} -> Resolver.form?(c) and below?(r, m.id, id) end) ->
+        " (it lies in another form)"
+
       Resolver.form_inputs(r, m.id) |> Enum.any?(&(Halyard.Form.decode(&1) == :error)) ->
         " (an input whose props do not decode)"
 
       true ->
-        " (a nested form, or an empty or repeated input name)"
+        " (an empty or repeated input name)"
+    end
+  end
+
+  # Reports whether item `id` lies below markup `anc` in the resolved tree.
+  defp below?(r, id, anc) do
+    case Map.get(r.parent, id, "") do
+      "" -> false
+      ^anc -> true
+      p -> below?(r, p, anc)
     end
   end
 
@@ -481,8 +539,8 @@ defmodule Halyard.Server do
   # The members each kind takes besides the shared ones (spec 6.1). A
   # vocabulary kind takes none, and no `key`.
   @kind_members %{
-    "open" => [:to, :intent, :region, :prefetch],
-    "submit" => [:confirm, :touches, :optimistic, :order, :many],
+    "open" => [:to, :intent, :region, :prefetch, :form],
+    "submit" => [:confirm, :touches, :optimistic, :order, :many, :form],
     "dismiss" => [:until, :to, :intent]
   }
   @kind_only [
@@ -495,7 +553,8 @@ defmodule Halyard.Server do
     :intent,
     :until,
     :region,
-    :prefetch
+    :prefetch,
+    :form
   ]
   @member_names %{
     to: "to",
@@ -508,6 +567,7 @@ defmodule Halyard.Server do
     until: "until",
     region: "region",
     prefetch: "prefetch",
+    form: "form",
     key: "key"
   }
 

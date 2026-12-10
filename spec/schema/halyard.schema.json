@@ -286,11 +286,15 @@
           "type": "string"
         },
         "commit": {
-          "description": "Kind submit on a form: change sends each kept change on its own, with no button (6.5.4). Absent or any other value: a button.",
+          "description": "Kind submit with form: change sends each kept change on its own, with no button (6.5.4). Absent or any other value: a button.",
           "type": "string",
           "examples": [
             "change"
           ]
+        },
+        "form": {
+          "description": "Kinds submit and open: the id of the form on the same page whose inputs the action sends. The form is the subject; the scope only places the action (6.5).",
+          "type": "string"
         },
         "to": {
           "description": "Kinds open (required) and dismiss.",

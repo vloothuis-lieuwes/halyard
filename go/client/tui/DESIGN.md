@@ -137,9 +137,11 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   its label, value and `help`; `enter` on it opens a box over the form's
   inputs, focused there. The box shares the page's fields, so what the
   user typed stays when it closes and across frames, kept per input block
-  id until the form is submitted. Form actions are rows after the form's
-  last block, never in a menu or the toolbar. `enter` in a one-line input
-  runs the form's sole `main` action, else its sole action. The box's
+  id until the form is submitted. A form action scoped to its form is a
+  row after the form's last block; one scoped to other markup or the page
+  is drawn there, and sends its form with the form as subject. `enter` in
+  a one-line input runs the form's sole `main` action, else its sole
+  action, wherever it is drawn. The box's
   hint line lists only the keys that work for the focused input: in a long
   text `enter` is a new line and `ctrl+s` submits. An input
   outside a form that offers actions is read-only. A page with an input

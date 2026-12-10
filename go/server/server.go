@@ -686,6 +686,10 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 		if s.Subject == "" || s.Subject == p.Subject {
 			candidates = append(candidates, r.PageActions()...)
 		}
+		// A form action's subject is its form, wherever it is drawn (spec
+		// 6.5): only the form's actions match it.
+		candidates = slices.DeleteFunc(candidates, func(a *halyard.Action) bool { return action.IsFormAction(a) })
+		candidates = append(candidates, r.FormActions(s.Subject)...)
 	}
 	for _, a := range candidates {
 		if a.ID == s.Action && a.Kind == halyard.KindSubmit {
@@ -703,21 +707,21 @@ func Check(p *halyard.Page, s *halyard.Submit) (*halyard.Action, *halyard.Proble
 	return nil, unknown
 }
 
-// checkChange refuses a change of an autosave action with no values, or
-// with a value whose name is not an input of the form, naming the first such
-// name in code-point order (spec 6.5.4). A client that does not know commit
-// sends the whole form, so several inputs and readonly inputs pass; the
-// data source never writes a readonly input. It returns nil for any other
-// submit.
+// checkChange refuses a submit of a form action with a value whose name is
+// not an input of the form, naming the first such name in code-point order
+// (spec 6.5), and a change of an autosave action with no values (spec
+// 6.5.4). A client that does not know commit sends the whole form, so
+// several inputs and readonly inputs pass; the data source never writes a
+// readonly input. It returns nil for any other submit.
 func checkChange(r *action.Resolver, a *halyard.Action, s *halyard.Submit) *halyard.Problem {
-	auto := r.AutosaveAction(s.Subject)
-	if auto == nil || auto.ID != a.ID {
+	form := action.FormOf(a)
+	if form == "" {
 		return nil
 	}
-	if len(s.Values) == 0 {
+	if auto := r.AutosaveAction(form); auto != nil && auto.ID == a.ID && len(s.Values) == 0 {
 		return &halyard.Problem{Code: halyard.CodeInvalid, Subject: s.Subject, Detail: "A change sends an input."}
 	}
-	inputs, _ := r.Form(s.Subject)
+	inputs, _ := r.Form(form)
 	for _, name := range slices.Sorted(maps.Keys(s.Values)) {
 		if !slices.ContainsFunc(inputs, func(fi action.FormInput) bool { return fi.In.Name == name }) {
 			path := "/values/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)

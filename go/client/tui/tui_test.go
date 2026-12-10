@@ -59,7 +59,7 @@ func evilPage() *halyard.Page {
 			{ID: "fx", Kind: "halyard.form@1", Label: "F" + evil, Start: "in", End: "in"}},
 		Links: []halyard.Link{{ID: "l", Kind: "halyard.related@1", From: "b", To: "i" + evil}},
 		Actions: []halyard.Action{{ID: "fa", Label: "Edit" + evil, Kind: halyard.KindSubmit, Scope: halyard.Scope{Level: halyard.LevelField, Field: "f"}},
-			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Scope: formScope("fx"), Kind: halyard.KindSubmit}},
+			{ID: "a", Label: "A" + evil, Key: "x" + evil, Help: "H" + evil, Form: "fx", Scope: formScope("fx"), Kind: halyard.KindSubmit}},
 		Classes:  map[string]halyard.Class{"c": {Edit: []string{"f"}}},
 		Warnings: []halyard.Problem{{Code: "w", Detail: "D" + evil}},
 	}
@@ -441,7 +441,7 @@ func TestAppQueryForm(t *testing.T) {
 			inputBlock("n", "Count", halyard.Props{"name": "n", "input": "number"}),
 			inputBlock("mine", "Only mine", halyard.Props{"name": "mine", "input": "boolean"})},
 		Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Search", Start: "q", End: "mine"}},
-		Actions: []halyard.Action{{ID: "search", Kind: halyard.KindOpen, Label: "Search", To: "/search", Scope: formScope("f")}},
+		Actions: []halyard.Action{{ID: "search", Kind: halyard.KindOpen, Label: "Search", To: "/search", Form: "f", Scope: formScope("f")}},
 	}
 	h := newHarness(t, page, nil)
 	h.until("Alpha")
@@ -533,7 +533,7 @@ func TestFormLabelRepeatingTitle(t *testing.T) {
 		p := &halyard.Page{Halyard: halyard.Version, Path: "/t", Title: "Edit task", Position: "1",
 			Blocks:  []halyard.Block{inputBlock("n", "Name", halyard.Props{"name": "n"})},
 			Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: tc.label, Start: "n", End: "n"}},
-			Actions: append([]halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}, tc.extra...)}
+			Actions: append([]halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}, tc.extra...)}
 		h := newHarness(t, p, nil)
 		h.untilStatic()
 		var row bool
@@ -575,7 +575,7 @@ func TestFormLabelRepeatingSection(t *testing.T) {
 				{ID: "s", Kind: "halyard.section@1", Label: "Task details", Start: "n", End: "n"},
 				{ID: "f", Kind: "halyard.form@1", Label: tc.label, Parent: "s", Start: "n", End: "n"},
 			},
-			Actions: []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Scope: formScope("f")}}}
+			Actions: []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}}}
 		h := newHarness(t, p, nil)
 		h.untilStatic()
 		var kinds []string
@@ -653,7 +653,7 @@ func TestAppUnchangedFormValueGoesBackAsSent(t *testing.T) {
 			inputBlock("t", "Title", halyard.Props{"name": "t", "value": "t" + evil}),
 			inputBlock("n", "Note", halyard.Props{"name": "n", "input": "longtext", "value": "n\tx" + evil})},
 		Markup:  []halyard.Markup{{ID: "f", Kind: "halyard.form@1", Label: "Rename", Start: "t", End: "n"}},
-		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Scope: formScope("f")}},
+		Actions: []halyard.Action{{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")}},
 	}
 	var got halyard.Submit
 	h := newHarness(t, page, func(s *halyard.Submit) *halyard.Outcome {

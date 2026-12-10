@@ -1,7 +1,7 @@
 defmodule Halyard.Query do
   @moduledoc """
   Query forms (spec 6.5.1): the values an input gives and reading the
-  query of a path. `Halyard.Resolver.query/5` builds the path.
+  query of a path. `Halyard.Resolver.query/3` builds the path.
   """
 
   @max_path 2048

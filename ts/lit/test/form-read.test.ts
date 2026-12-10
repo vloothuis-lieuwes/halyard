@@ -14,7 +14,7 @@ const page = (): Page => ({
   ],
   markup: [{ id: "f", kind: "halyard.form@1", label: "Priority", start: "in:p", end: "in:p", v: { priority: "t1" } }],
   actions: [
-    { id: "prio", kind: "submit", label: "Priority", scope: { level: "markup", target: "f" }, touches: ["priority"] },
+    { id: "prio", kind: "submit", label: "Priority", form: "f", scope: { level: "markup", target: "f" }, touches: ["priority"] },
     { id: "edit", kind: "open", label: "Edit", scope: { level: "field", field: "priority" }, to: "/edit", intent: "task" },
   ],
 });

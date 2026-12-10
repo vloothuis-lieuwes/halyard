@@ -51,7 +51,7 @@ func bodyPages() (*halyard.Page, *halyard.Page) {
 	t.Classes = map[string]halyard.Class{"body": {Actions: []string{"edit", "quote"}}}
 	act := testPage("/act", "Edit description", inputBlock("content", "Description", halyard.Props{"name": "content", "input": "longtext", "format": "markdown", "value": "old"}))
 	act.Markup = []halyard.Markup{{ID: "form", Kind: "halyard.form@1", Label: "Edit description", Start: "content", End: "content"}}
-	act.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Weight: "main", Key: "Enter", Scope: formScope("form")}}
+	act.Actions = []halyard.Action{{ID: "save", Label: "Save", Kind: halyard.KindSubmit, Weight: "main", Key: "Enter", Form: "form", Scope: formScope("form")}}
 	return t, act
 }
 
@@ -337,7 +337,7 @@ func stopsPage() *halyard.Page {
 	p.Actions = []halyard.Action{
 		{ID: "open", Label: "Open", Kind: halyard.KindOpen, To: "/x", Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: "go"}}},
 		{ID: "add", Label: "Add comment", Kind: halyard.KindOpen, To: "/new", Key: "c", Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "sec"}}},
-		{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Scope: formScope("f")},
+		{ID: "rename", Label: "Rename", Kind: halyard.KindSubmit, Form: "f", Scope: formScope("f")},
 	}
 	return p
 }

@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
+	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
 
 // lensSubmit sends submit action a of pv's lens on subject with values
@@ -15,7 +16,7 @@ func (m *model) lensSubmit(pv *pageView, a *halyard.Action, subject string, valu
 	lens := pv.lens
 	none := func(m *model) tea.Cmd { return m.lensThen(pv, lens, then, nil) }
 	raw := rawAction(pv, a)
-	if raw.Kind != halyard.KindSubmit || !pv.offers(raw, subject) || pv.raw.IsFormAction(raw, subject) {
+	if raw.Kind != halyard.KindSubmit || !pv.offers(raw, subject) || action.IsFormAction(raw) {
 		m.setError(T("This action is not available here."))
 		return none(m)
 	}

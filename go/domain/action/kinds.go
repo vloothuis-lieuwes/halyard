@@ -96,6 +96,7 @@ func KindProblems(a *halyard.Action) []string {
 	wrong("optimistic", a.Optimistic != "", halyard.KindSubmit)
 	wrong("order", a.Order != "", halyard.KindSubmit)
 	wrong("many", a.Many, halyard.KindSubmit)
+	wrong("form", a.Form != "", halyard.KindSubmit, halyard.KindOpen)
 	wrong("intent", a.Intent != "", halyard.KindOpen, halyard.KindDismiss)
 	wrong("until", a.Until != "", halyard.KindDismiss)
 	wrong("region", a.Region != "", halyard.KindOpen)

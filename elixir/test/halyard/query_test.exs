@@ -14,6 +14,7 @@ defmodule Halyard.QueryTest do
       id: "s",
       kind: "open",
       label: "S",
+      form: "f",
       scope: %Scope{level: "markup", target: "f"},
       to: "/s"
     }
@@ -38,9 +39,9 @@ defmodule Halyard.QueryTest do
     {us, _} =
       :timer.tc(fn ->
         big = String.duplicate("é", 1_048_576)
-        assert Resolver.query(r, a, "f", "", %{"q" => big}) == {:error, :too_long}
+        assert Resolver.query(r, a, %{"q" => big}) == {:error, :too_long}
         many = List.duplicate("é", 100_000)
-        assert Resolver.query(r, a, "f", "", %{"m" => many}) == {:error, :too_long}
+        assert Resolver.query(r, a, %{"m" => many}) == {:error, :too_long}
         assert length(Query.parse("/b?" <> String.duplicate("a&", 1022))) == 1022
       end)
 
@@ -52,6 +53,7 @@ defmodule Halyard.QueryTest do
       id: "save",
       kind: "submit",
       label: "Save",
+      form: "f",
       scope: %Scope{level: "markup", target: "f"},
       touches: ["title"]
     }

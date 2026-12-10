@@ -20,13 +20,13 @@ describe("query forms", () => {
         { id: "m", type: "halyard.input@1", label: "M", props: { name: "m", input: "multichoice" } },
       ],
       markup: [{ id: "f", kind: "halyard.form@1", label: "F", start: "q", end: "m" }],
-      actions: [{ id: "s", kind: "open", label: "S", scope: { level: "markup", target: "f" }, to: "/s" }],
+      actions: [{ id: "s", kind: "open", label: "S", form: "f", scope: { level: "markup", target: "f" }, to: "/s" }],
     };
     const r = new Resolver(page);
     const a = page.actions![0]!;
     const start = performance.now();
-    expect(r.query(a, "f", "", { q: "é".repeat(1 << 20) })).toEqual({ ok: false, reason: "too_long" });
-    expect(r.query(a, "f", "", { m: Array(100000).fill("é") })).toEqual({ ok: false, reason: "too_long" });
+    expect(r.query(a, { q: "é".repeat(1 << 20) })).toEqual({ ok: false, reason: "too_long" });
+    expect(r.query(a, { m: Array(100000).fill("é") })).toEqual({ ok: false, reason: "too_long" });
     expect(parseQuery("/b?" + "a&".repeat(1022))).toHaveLength(1022);
     expect(performance.now() - start).toBeLessThan(1000);
   });
@@ -45,7 +45,7 @@ describe("query forms", () => {
         { id: "f", kind: "halyard.form@1", label: "F", start: "t", end: "r", v: { title: "v1" } },
         { id: "g", kind: "halyard.form@1", label: "G", start: "o", end: "o" },
       ],
-      actions: [{ id: "s", kind: "submit", label: "S", scope: { level: "markup", target: "f" }, touches: ["title"] }],
+      actions: [{ id: "s", kind: "submit", label: "S", form: "f", scope: { level: "markup", target: "f" }, touches: ["title"] }],
     };
     const r = new Resolver(page);
     expect(r.formValues("f", {})).toEqual({ ok: false, reason: "required" });

@@ -94,6 +94,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -104,6 +105,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -225,6 +227,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -336,6 +339,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -346,6 +350,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -467,6 +472,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -584,6 +590,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -594,6 +601,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -715,6 +723,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -839,6 +848,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -849,6 +859,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -971,6 +982,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1082,6 +1094,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -1092,6 +1105,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1213,6 +1227,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -1223,6 +1238,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1334,6 +1350,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -1344,6 +1361,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1465,6 +1483,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1577,6 +1596,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -1587,6 +1607,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"
@@ -1709,6 +1730,7 @@
             "id": "attach",
             "kind": "submit",
             "label": "Attach",
+            "form": "f:attach",
             "scope": {
               "level": "markup",
               "target": "f:attach"
@@ -1719,6 +1741,7 @@
             "id": "link",
             "kind": "submit",
             "label": "Link",
+            "form": "f:link",
             "scope": {
               "level": "markup",
               "target": "f:link"

@@ -24,8 +24,8 @@ function detail(): Page {
     ],
     markup: [{ id: "f", kind: "halyard.form@1", label: "Details", start: "in:title", end: "in:note", v: { title: "t1", status: "s1" } }],
     actions: [
-      { id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], scope: { level: "markup", target: "f" } },
-      { id: "delete", kind: "submit", label: "Delete", weight: "danger", scope: { level: "markup", target: "f" } },
+      { id: "save", kind: "submit", label: "Save", commit: "change", touches: ["title", "status"], form: "f", scope: { level: "markup", target: "f" } },
+      { id: "delete", kind: "submit", label: "Delete", weight: "danger", form: "f", scope: { level: "markup", target: "f" } },
     ],
   };
 }

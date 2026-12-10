@@ -107,14 +107,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -317,14 +310,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -527,14 +513,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -737,14 +716,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -947,14 +919,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -1157,14 +1122,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -1367,14 +1325,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -1577,14 +1528,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -1787,14 +1731,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -1997,14 +1934,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -2231,14 +2161,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -2463,14 +2386,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -2696,14 +2612,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -2915,14 +2824,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -3137,14 +3039,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -3347,14 +3242,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -3575,14 +3463,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",
@@ -3789,14 +3670,7 @@
               "level": "block"
             },
             "submit": true,
-            "many": true,
-            "form": [
-              {
-                "name": "who",
-                "label": "Who",
-                "type": "text"
-              }
-            ]
+            "many": true
           },
           {
             "id": "delete",

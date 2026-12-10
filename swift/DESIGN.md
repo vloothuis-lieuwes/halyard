@@ -69,9 +69,10 @@ HalyardApp(server: url, renderers: renderers)
 - A drop gesture's twin is a submenu or dialog of its targets. A field
   action of any kind needs `edit` in the block's class.
 - Forms (spec 6.5): input blocks draw their control in the list, with
-  `help` under it. Form actions are buttons after the form's last block,
-  never in the header. Enter in a one-line input runs the form's only
-  `main` action. Typed values are kept per input block id in the page
+  `help` under it. A form action is drawn where its scope places it:
+  after the last block of the markup it is scoped to, such as the form or
+  an aside, or in the toolbar for a page action. Enter in a one-line input
+  runs the form's only `main` action, wherever it is drawn. Typed values are kept per input block id in the page
   context until a stored submit; a frame does not overwrite them. A submit
   sends the form's values, `readonly` inputs with their server value, and
   preconditions from the form's `v`. An input outside a form is read-only.

@@ -86,8 +86,8 @@ func (r *Resolver) FormInputs(id string) []*halyard.Block {
 
 // Form returns the inputs of form id with their props. ok is false when
 // the form offers no form action (spec 6.5): id is not form markup, it has
-// no label, it has a form ancestor, an input name is empty or used twice,
-// or an input's props do not decode.
+// no label, it holds or lies in another form, an input name is empty or
+// used twice, or an input's props do not decode.
 func (r *Resolver) Form(id string) (inputs []FormInput, ok bool) {
 	m := r.markup[id]
 	if !IsForm(m) || m.Layout() {
@@ -97,6 +97,9 @@ func (r *Resolver) Form(id string) (inputs []FormInput, ok bool) {
 		if IsForm(r.markup[p]) {
 			return nil, false
 		}
+	}
+	if r.holdsForm(r.nodes[id]) {
+		return nil, false
 	}
 	seen := map[string]bool{}
 	for _, b := range r.FormInputs(id) {
@@ -110,40 +113,87 @@ func (r *Resolver) Form(id string) (inputs []FormInput, ok bool) {
 	return inputs, true
 }
 
-// formTarget reports whether a is a form action on subject: kind submit or
-// open, scope level markup and subject is form markup it targets.
-func (r *Resolver) formTarget(a *halyard.Action, subject string) bool {
-	if a.Kind != halyard.KindSubmit && a.Kind != halyard.KindOpen || a.Scope.Level != halyard.LevelMarkup {
+// holdsForm reports whether markup below n is form markup.
+func (r *Resolver) holdsForm(n *page.Node) bool {
+	if n == nil {
 		return false
 	}
-	m := r.markup[subject]
-	return IsForm(m) && r.matchMarkup(a.Scope.Target, m)
-}
-
-// IsFormAction reports whether a is a form action on markup subject (spec
-// 6.5). It does not say whether the form offers it.
-func (r *Resolver) IsFormAction(a *halyard.Action, subject string) bool {
-	return r.formTarget(a, subject)
-}
-
-// IsQueryForm reports whether a is an open form action on markup subject
-// (spec 6.5.1).
-func (r *Resolver) IsQueryForm(a *halyard.Action, subject string) bool {
-	return a.Kind == halyard.KindOpen && r.formTarget(a, subject)
-}
-
-// targetsForm reports whether a is an open or submit action at markup
-// level whose target matches any form markup of the page.
-func (r *Resolver) targetsForm(a *halyard.Action) bool {
-	if a.Kind != halyard.KindSubmit && a.Kind != halyard.KindOpen || a.Scope.Level != halyard.LevelMarkup {
-		return false
-	}
-	for _, m := range r.markup {
-		if IsForm(m) && r.matchMarkup(a.Scope.Target, m) {
+	for _, c := range n.Children {
+		if c.Block == nil && (IsForm(c.Markup) || r.holdsForm(c)) {
 			return true
 		}
 	}
 	return false
+}
+
+// FormOf returns the form a names when a is a form action (spec 6.5): an
+// action of kind submit or open with a non-empty Form. It returns "" for
+// any other action.
+func FormOf(a *halyard.Action) string {
+	if a == nil || a.Kind != halyard.KindSubmit && a.Kind != halyard.KindOpen {
+		return ""
+	}
+	return a.Form
+}
+
+// IsFormAction reports whether a is a form action (spec 6.5). It does not
+// say whether it is offered.
+func IsFormAction(a *halyard.Action) bool { return FormOf(a) != "" }
+
+// IsQueryForm reports whether a is an open form action (spec 6.5.1).
+func IsQueryForm(a *halyard.Action) bool { return a.Kind == halyard.KindOpen && IsFormAction(a) }
+
+// FormActions returns the form's actions (spec 6.5): the offered form
+// actions that name form, in action order, wherever their scope draws
+// them. An action scoped at level markup counts when it applies to at
+// least one markup entry.
+func (r *Resolver) FormActions(form string) []*halyard.Action {
+	if form == "" {
+		return nil
+	}
+	var out []*halyard.Action
+	for i := range r.p.Actions {
+		a := &r.p.Actions[i]
+		if FormOf(a) != form || !r.usable(a, form, "") {
+			continue
+		}
+		switch a.Scope.Level {
+		case halyard.LevelPage:
+			out = append(out, a)
+		case halyard.LevelMarkup:
+			for _, m := range r.p.Markup {
+				if !m.Layout() && r.matchMarkup(a.Scope.Target, &m) {
+					out = append(out, a)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+// EnterAction returns the action Enter in a one-line input of form runs
+// (spec 6.5): the form's one action of weight main, else its only action.
+// It returns nil when there is no such action, or when the form has an
+// autosave action, where Enter keeps the input (spec 6.5.4).
+func (r *Resolver) EnterAction(form string) *halyard.Action {
+	if r.AutosaveAction(form) != nil {
+		return nil
+	}
+	acts := r.FormActions(form)
+	var main []*halyard.Action
+	for _, a := range acts {
+		if a.Weight == "main" {
+			main = append(main, a)
+		}
+	}
+	switch {
+	case len(main) == 1:
+		return main[0]
+	case len(acts) == 1:
+		return acts[0]
+	}
+	return nil
 }
 
 func hasFile(inputs []FormInput) bool {
@@ -209,8 +259,8 @@ func (r *Resolver) AutosaveAction(id string) *halyard.Action {
 		return nil
 	}
 	var auto []*halyard.Action
-	for _, a := range r.MarkupActions(id) {
-		if a.Kind == halyard.KindSubmit && a.Commit == CommitChange && r.formTarget(a, id) {
+	for _, a := range r.FormActions(id) {
+		if a.Kind == halyard.KindSubmit && a.Commit == CommitChange {
 			auto = append(auto, a)
 		}
 	}
@@ -295,17 +345,13 @@ func Created(value, label string) *halyard.Outcome {
 // OnFileForm reports whether a is a form action on a form that holds a
 // file input (spec 6.5.2).
 func (r *Resolver) OnFileForm(a *halyard.Action) bool {
-	if !r.targetsForm(a) {
+	form := FormOf(a)
+	if !IsForm(r.markup[form]) {
 		return false
 	}
-	for id, m := range r.markup {
-		if !IsForm(m) || !r.matchMarkup(a.Scope.Target, m) {
-			continue
-		}
-		for _, b := range r.FormInputs(id) {
-			if in, _, _ := baseline.DecodeInputV1(b.Props); in.Input == InputFile {
-				return true
-			}
+	for _, b := range r.FormInputs(form) {
+		if in, _, _ := baseline.DecodeInputV1(b.Props); in.Input == InputFile {
+			return true
 		}
 	}
 	return false

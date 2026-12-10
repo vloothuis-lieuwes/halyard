@@ -70,6 +70,7 @@ defmodule Halyard.Core21Test do
         %Action{
           id: "attach",
           label: "Attach",
+          form: "f",
           scope: %Scope{level: "markup", target: "f"},
           kind: "submit"
         }

@@ -1,5 +1,5 @@
 import { msg, formatNumber, formatRaw } from "./i18n.js";
-import { BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, pageFacts, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
+import { actionForm, BASELINE_FORM, FIELD_LIST, linkName, markSegments, outline, pageFacts, problemList, VERSION, type Action, type baseline, type Block, type Markup, type Page, type Problem, type TreeNode } from "@sourcehaven/halyard";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -423,13 +423,15 @@ function repeatsTitle(ctx: PageContext, m: Markup): boolean {
 
 /**
  * The header of a markup entry: the registered view, or its label, with its
- * actions. A form whose label repeats the page title draws no label, only
- * its other actions.
+ * actions. A form draws its form actions after its last block instead
+ * (spec 6.5); other markup, such as an aside, draws form actions scoped to
+ * it here, as any markup action. A form whose label repeats the page title
+ * draws no label, only its other actions.
  */
 function markupHeader(ctx: PageContext, m: Markup, level: number): View {
   const r = ctx.renderers;
   const name = m.kind;
-  const actions = ctx.markupActions(m.id).filter((a) => !ctx.resolver?.isFormAction(a, m.id));
+  const actions = ctx.markupActions(m.id).filter((a) => !isOuterForm(ctx, m) || actionForm(a) !== m.id);
   let v: View | null = null;
   if (r.draws("markup", name)) {
     try {

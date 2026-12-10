@@ -2,6 +2,7 @@ package action
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -73,13 +74,14 @@ func QueryValues(typ string, v any) ([]string, bool) {
 	}
 }
 
-// Query builds the path the open form action a on form opens (spec
-// 6.5.1). values holds what the user entered by input name. A name absent
+// Query builds the path the open form action a opens (spec 6.5.1). Its
+// form is a.Form. values holds what the user entered by input name. A name absent
 // from values takes the input's initial value; a nil value clears it; a
 // readonly input always sends its initial value. It returns ErrNotOffered,
 // ErrRequired or ErrTooLong.
-func (r *Resolver) Query(a *halyard.Action, form string, values map[string]any) (string, error) {
-	if !r.IsQueryForm(a, form) || !r.usable(a, form, "") {
+func (r *Resolver) Query(a *halyard.Action, values map[string]any) (string, error) {
+	form := FormOf(a)
+	if !IsQueryForm(a) || !slices.ContainsFunc(r.FormActions(form), func(f *halyard.Action) bool { return f.ID == a.ID }) {
 		return "", ErrNotOffered
 	}
 	inputs, _ := r.Form(form)

@@ -54,6 +54,8 @@ private func run(_ c: VectorCase) throws -> JSONValue {
     case "page_actions": return ids(try resolver().pageActions().map(\.id))
     case "markup_actions": return ids(try resolver().markupActions(c.id("id")).map(\.id))
     case "form_inputs": return ids(try resolver().formInputs(c.id("id")).map(\.id))
+    case "form_actions": return ids(try resolver().formActions(c.id("id")).map(\.id))
+    case "form_enter": return try resolver().enterAction(c.id("id")).map { .string($0.id.string) } ?? .null
     case "block_actions": return ids(try resolver().blockActions(c.id("id")).map(\.id))
     case "mark_actions": return ids(try resolver().markActions(c.id("id")).map(\.id))
     case "marks":
@@ -141,7 +143,7 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         return .of(try chunks.flatMap { try parser.push(Array(try #require(Data(base64Encoded: $0)))) })
     case "query":
         let values: [String: JSONValue] = c.input["values"]?.objectValue ?? [:]
-        switch try resolver().query(action(), subject: c.id("subject"), target: c.id("target"), values: values) {
+        switch try resolver().query(action(), values: values) {
         case .success(let path): return .string(path)
         case .failure(.notOffered): return .null
         case .failure(let f): return .string(f.rawValue)

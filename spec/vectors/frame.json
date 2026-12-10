@@ -1524,6 +1524,7 @@
               "id": "order",
               "kind": "submit",
               "label": "Order",
+              "form": "f:order",
               "scope": {
                 "level": "markup",
                 "target": "f:order"
@@ -1583,6 +1584,7 @@
             "id": "order",
             "kind": "submit",
             "label": "Order",
+            "form": "f:order",
             "scope": {
               "level": "markup",
               "target": "f:order"

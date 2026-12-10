@@ -22,7 +22,7 @@ function pages(): Record<string, Page> {
       actions: [
         { id: "add", kind: "open", label: "Add", scope: { level: "page" }, to: "/new", intent: "task" },
         { id: "evil", kind: "open", label: "Evil", scope: { level: "page" }, to: "//evil.test/x" },
-        { id: "filter", kind: "open", label: "Filter", scope: { level: "markup", target: "f:filter" }, to: "/list", intent: "replace" },
+        { id: "filter", kind: "open", label: "Filter", form: "f:filter", scope: { level: "markup", target: "f:filter" }, to: "/list", intent: "replace" },
         { id: "open", kind: "open", label: "Open", scope: { level: "page" }, to: "/item" },
       ],
     },
@@ -36,7 +36,7 @@ function pages(): Record<string, Page> {
       markup: [{ id: "f:new", kind: "halyard.form@1", label: "New item", start: "in:name", end: "in:name" }],
       actions: [
         { id: "save", kind: "submit", label: "Save", scope: { level: "page" } },
-        { id: "name", kind: "submit", label: "Name", weight: "main", scope: { level: "markup", target: "f:new" } },
+        { id: "name", kind: "submit", label: "Name", weight: "main", form: "f:new", scope: { level: "markup", target: "f:new" } },
         { id: "cancel", kind: "dismiss", label: "Cancel", scope: { level: "page" } },
       ],
     },
@@ -693,7 +693,7 @@ describe("<halyard-app>", () => {
   });
 
   it("opens a query form for another page by its intent, so back returns", async () => {
-    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", scope: { level: "markup", target: "f:filter" }, to: "/search" }];
+    server.pages["/list"]!.actions = [{ id: "s", kind: "open", label: "Search", form: "f:filter", scope: { level: "markup", target: "f:filter" }, to: "/search" }];
     server.pages["/search?q=x"] = { halyard: "2.1", path: "/search?q=x", title: "Results", position: "1", blocks: [] };
     server.pages["/list"]!.actions.push({ id: "open", kind: "open", label: "Open", scope: { level: "page" }, to: "/item" });
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
@@ -957,7 +957,7 @@ describe("<halyard-app>", () => {
         { id: "st", kind: "x.stack@1", start: "s1", end: "s1", parent: "g" },
         { id: "sec", kind: "halyard.section@1", label: "More", start: "s2", end: "s2", parent: "g" },
       ],
-      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", scope: { level: "markup", target: "f" } }],
+      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", form: "f", scope: { level: "markup", target: "f" } }],
     };
     app.renderers = r;
     await settle(app);
@@ -1019,7 +1019,7 @@ describe("<halyard-app>", () => {
         { id: "e", type: "halyard.input@1", label: "E", props: { name: "e", input: "choice", value: "open", choices }, decor: [{ name: "x.boom@1", props: { tone: 5 } }] },
       ],
       markup: [{ id: "f", kind: "halyard.form@1", label: "Edit", start: "a", end: "e" }],
-      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", scope: { level: "markup", target: "f" } }],
+      actions: [{ id: "send", kind: "submit", label: "Send", weight: "main", form: "f", scope: { level: "markup", target: "f" } }],
     };
     app.renderers = r;
     await settle(app);

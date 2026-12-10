@@ -1,5 +1,6 @@
 import { msg } from "./i18n.js";
 import {
+  actionForm,
   applicableSubjects,
   bulkActions,
   isBulkDrop,
@@ -124,6 +125,8 @@ export interface FormState {
   action?: string;
   /** The pending apply of a query form, while the user types. */
   timer?: ReturnType<typeof setTimeout> | undefined;
+  /** The drawn form element, for a form action drawn away from it: its uploads and relation inputs. */
+  el?: HTMLFormElement | undefined;
 }
 
 /** The autosave state of one input block (spec 6.5.4). */
@@ -238,13 +241,19 @@ export class PageContext {
   }
 
   pageActions(): Action[] {
-    return this.resolver?.pageActions() ?? [];
+    return (this.resolver?.pageActions() ?? []).filter((a) => !this.isAutosave(a));
   }
   blockActions(id: string): Action[] {
     return this.resolver?.blockActions(id) ?? [];
   }
   markupActions(id: string): Action[] {
-    return this.resolver?.markupActions(id) ?? [];
+    return (this.resolver?.markupActions(id) ?? []).filter((a) => !this.isAutosave(a));
+  }
+
+  /** Whether a is the autosave action of its form, which draws no control wherever its scope places it (spec 6.5.4). */
+  private isAutosave(a: Action): boolean {
+    const form = actionForm(a);
+    return !!form && this.resolver?.autosaveAction(form) === a;
   }
   fieldActions(id: string, field: string): Action[] {
     return this.resolver?.fieldActions(id, field) ?? [];
@@ -290,7 +299,7 @@ export class PageContext {
 
   /** The URL a navigation action leads to, for a real link, or null when it has none or is not plain navigation. */
   actionHref(action: Action, subject: string): string | null {
-    if (action.kind !== "open" || !action.to || this.resolver?.isQueryForm(action, subject)) return null;
+    if (action.kind !== "open" || !action.to || this.resolver?.isQueryForm(action)) return null;
     const to = this.resolver?.fill(action, subject);
     return to ? this.host.href(to) : null;
   }
@@ -426,8 +435,9 @@ export class PageContext {
     if (!r) return;
     const subj = subject ?? r.page.subject ?? "";
     const target = opts.target;
-    if (r.isFormAction(action, subj)) {
-      this.performForm(action, subj);
+    // A form action sends its form, wherever it is drawn (spec 6.5).
+    if (r.isFormAction(action)) {
+      this.performForm(action, actionForm(action));
       return;
     }
     if (action.kind === "open" || action.kind === "dismiss") {
@@ -734,14 +744,16 @@ export class PageContext {
 
   /**
    * Runs form action on form id with the form's values (spec 6.5): checks
-   * them, then opens the query of a query form or sends the submit. el is
-   * the form element, for uploads and relation inputs.
+   * them, then opens the query of a query form or sends the submit with the
+   * form as subject. el is the form element, for uploads and relation
+   * inputs; absent, the form's drawn element.
    */
   performForm(action: Action, form: string, el?: HTMLFormElement | null, confirmed = false): void {
     const r = this.resolver;
     const inputs = r?.formInputs(form);
-    if (!r || !inputs || !r.markupActions(form).includes(action)) return;
+    if (!r || !inputs || actionForm(action) !== form || !r.formActions(form).includes(action)) return;
     const st = this.formState(form);
+    el ??= st.el?.isConnected ? st.el : null;
     if (st.busy) return;
     if (st.timer) clearTimeout(st.timer);
     st.timer = undefined;
@@ -806,7 +818,7 @@ export class PageContext {
   openQuery(action: Action, form: string, values: Record<string, unknown>): void {
     const r = this.resolver;
     if (!r) return;
-    const q = r.query(action, form, "", values);
+    const q = r.query(action, values);
     // A query form on its own page replaces the screen in place (spec 6.5.1).
     if (q.ok) this.go(action, q.path, form, undefined, queryIntent(action, this.session.page?.path ?? "", q.path), true);
     else this.fail(q.reason === "required" ? msg("fillRequired") : q.reason === "too_long" ? msg("tooLong") : msg("notAvailableAction"));

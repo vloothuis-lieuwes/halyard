@@ -176,6 +176,9 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
     public var submit: Bool?
     /// A bulk action: it may be submitted with `subjects` (spec 6.8). Needs `many@1`.
     public var many: Bool?
+    /// Kinds `submit` and `open`: the id of a form on the same page whose
+    /// inputs the action sends; the action is then a form action (spec 6.5).
+    public var form: ID?
     public var props: Props?
 
     public init(id: ID, kind: String, label: String, scope: Scope, to: String? = nil) {
@@ -185,6 +188,19 @@ public struct Action: Codable, Equatable, Sendable, Identifiable {
         self.scope = scope
         self.to = to
     }
+
+    /// The form this action names when it is a form action (spec 6.5): kind
+    /// `submit` or `open` with a non-empty `form`. Nil for any other action.
+    public var formID: ID? {
+        guard kind == "submit" || kind == "open", let form, !form.isEmpty else { return nil }
+        return form
+    }
+
+    /// Whether this is a form action (spec 6.5). It does not say whether it is offered.
+    public var isFormAction: Bool { formID != nil }
+
+    /// Whether this is a query form: an open form action (spec 6.5.1).
+    public var isQueryForm: Bool { kind == "open" && isFormAction }
 }
 
 /// How early a client may fetch a path (spec 10.3). Any value other than

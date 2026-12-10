@@ -122,15 +122,13 @@ public func parseQuery(_ path: String) -> [(name: String, value: String)] {
 }
 
 extension Resolver {
-    /// The path a query form opens (spec 6.5.1). values holds what the user
-    /// entered by input name. A name absent from values takes the input's
-    /// initial value; `.null` clears it.
-    public func query(_ a: Action, subject: ID, target: ID = "", values: [String: JSONValue] = [:])
-        -> Result<String, QueryFailure>
-    {
-        guard isQueryForm(a, subject), let inputs = form(subject), let filled = fill(a, subject: subject, target: target),
+    /// The path query form a opens (spec 6.5.1); its form is `a.form`.
+    /// values holds what the user entered by input name. A name absent from
+    /// values takes the input's initial value; `.null` clears it.
+    public func query(_ a: Action, values: [String: JSONValue] = [:]) -> Result<String, QueryFailure> {
+        guard a.isQueryForm, let subject = a.formID, let inputs = form(subject), let filled = fill(a, subject: subject),
             !filled.utf8.contains(UInt8(ascii: "#")), !inputs.contains(where: { $0.type == "file" }),
-            markupActions(subject).contains(where: { $0.id == a.id })
+            formActions(subject).contains(where: { $0.id == a.id })
         else {
             return .failure(.notOffered)
         }
@@ -200,7 +198,7 @@ extension Resolver {
     /// when that action has a `confirm`, or when the form holds a `file` input.
     public func autosaveAction(_ id: ID) -> Action? {
         guard let inputs = form(id), !inputs.contains(where: { $0.type == "file" }) else { return nil }
-        let auto = markupActions(id).filter { $0.kind == "submit" && $0.commit == commitChange && isFormAction($0, id) }
+        let auto = formActions(id).filter { $0.kind == "submit" && $0.commit == commitChange }
         guard auto.count == 1, (auto[0].confirm ?? "").isEmpty else { return nil }
         return auto[0]
     }

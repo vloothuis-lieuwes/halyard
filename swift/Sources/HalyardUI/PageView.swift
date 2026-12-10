@@ -332,7 +332,7 @@ struct ListLayout: View {
                     } else if let m = part.markup {
                         Section {
                             Nodes(nodes: part.nodes[0].children, depth: 0, level: 1, placedBy: m)
-                            FormActions(form: m.id)
+                            FormActions(markup: m.id)
                         } header: {
                             MarkupHeader(markup: m).id(m.id)
                         }
@@ -459,7 +459,7 @@ struct Nodes: View {
                 } else if let m = n.markup {
                     MarkupHeader(markup: m).padding(.leading, CGFloat(depth) * 16).id(m.id)
                     Nodes(nodes: n.children, depth: depth + 1, level: level + 1, placedBy: m)
-                    FormActions(form: m.id).padding(.leading, CGFloat(depth + 1) * 16)
+                    FormActions(markup: m.id).padding(.leading, CGFloat(depth + 1) * 16)
                 }
             }
         }
@@ -516,7 +516,7 @@ struct PlacedCell: View {
             VStack(alignment: .leading) {
                 MarkupHeader(markup: m).id(m.id)
                 Nodes(nodes: node.children, depth: 0, level: level + 1, placedBy: m)
-                FormActions(form: m.id)
+                FormActions(markup: m.id)
             }
         }
     }
@@ -529,9 +529,8 @@ struct MarkupHeader: View {
 
     var body: some View {
         let r = context.renderers
-        // Form actions are drawn after the form's last block, not here (spec 6.5).
-        let form = Set(context.formActions(markup.id).map(\.id))
-        let actions = context.markupActions(markup.id).filter { !form.contains($0.id) }
+        // Form actions on this markup are drawn after its last block, not here (spec 6.5).
+        let actions = context.markupActions(markup.id).filter { !$0.isFormAction }
         let custom = r.markup[markup.kind].flatMap { $0(markup, context) }
         if custom == nil && context.repeatsTitle(markup) {
             // The form's label repeats the page title (spec 6.5).
@@ -562,25 +561,26 @@ struct MarkupHeader: View {
     }
 }
 
-/// The actions of a form, after its last block, in action order (spec 6.5).
+/// The form actions scoped to markup, after its last block, in action
+/// order (spec 6.5). The markup may be their form or any other, such as an
+/// aside. Each sends the form it names.
 struct FormActions: View {
-    let form: ID
+    let markup: ID
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        // An autosave action has no button (spec 6.5.4).
-        let auto = context.autosaveAction(form)?.id
-        let actions = context.formActions(form).filter { $0.id != auto }
+        // An autosave action has no button (spec 6.5.4); markupActions leaves it out.
+        let actions = context.markupActions(markup).filter(\.isFormAction)
         if !actions.isEmpty {
             HStack {
                 ForEach(actions) { a in
                     if a.weight == "main" {
-                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a, subject: form) } label: {
+                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a) } label: {
                             Text(verbatim: a.label)
                         }
                         .buttonStyle(.borderedProminent)
                     } else {
-                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a, subject: form) } label: {
+                        Button(role: isDanger(a) ? .destructive : nil) { context.perform(a) } label: {
                             Text(verbatim: a.label)
                         }
                         .buttonStyle(.bordered)

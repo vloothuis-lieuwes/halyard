@@ -26,8 +26,8 @@ function detail(autosave = true): Page {
     ],
     markup: [{ id: "f", kind: "halyard.form@1", label: "Details", start: "in:body", end: "in:title" }],
     actions: autosave
-      ? [{ id: "save", kind: "submit", label: "Save", commit: "change", scope: { level: "markup", target: "f" } }]
-      : [{ id: "save", kind: "submit", label: "Save", weight: "main", scope: { level: "markup", target: "f" } }],
+      ? [{ id: "save", kind: "submit", label: "Save", commit: "change", form: "f", scope: { level: "markup", target: "f" } }]
+      : [{ id: "save", kind: "submit", label: "Save", weight: "main", form: "f", scope: { level: "markup", target: "f" } }],
   };
 }
 

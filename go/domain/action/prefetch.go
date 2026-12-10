@@ -26,7 +26,7 @@ func (r *Resolver) PrefetchPaths() map[string]halyard.PrefetchLevel {
 			break
 		}
 		a := &r.p.Actions[i]
-		if a.Prefetch.Rank() == 0 || a.Kind != halyard.KindOpen || r.targetsForm(a) || a.To == "" || len(a.To) > halyard.MaxPath {
+		if a.Prefetch.Rank() == 0 || a.Kind != halyard.KindOpen || IsFormAction(a) || a.To == "" || len(a.To) > halyard.MaxPath {
 			continue
 		}
 		switch a.Scope.Level {

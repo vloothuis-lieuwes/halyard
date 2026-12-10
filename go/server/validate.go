@@ -145,16 +145,37 @@ func checkInputs(blocks []halyard.Block) []string {
 	return out
 }
 
-// checkForms reports forms whose actions a client does not offer (spec
-// 6.5): no label, a form ancestor, an input without a name or a name used
-// twice. For a query form it also reports `#` in to and an input name that
-// is already a query key in to (spec 6.5.1).
+// checkForms reports form actions a client does not offer and forms
+// whose actions it does not offer (spec 6.5): a form action at a scope
+// level other than page or markup, or whose form is not form markup; a
+// submit scoped to form markup without form; a form with actions and no
+// label, a form that holds or lies in another form, an input without a
+// name or a name used twice. For a query form it also reports `#` in to
+// and an input name that is already a query key in to (spec 6.5.1).
 func checkForms(p *halyard.Page) []string {
 	r, err := action.NewResolver(p)
 	if err != nil {
 		return nil
 	}
 	var out []string
+	for j := range p.Actions {
+		a := &p.Actions[j]
+		aat := "action " + a.ID + ": "
+		form := action.FormOf(a)
+		if form == "" {
+			if a.Kind == halyard.KindSubmit && a.Scope.Level == halyard.LevelMarkup && a.Scope.Target != nil &&
+				a.Scope.Target.ID != "" && action.IsForm(markupByID(p, a.Scope.Target.ID)) {
+				out = append(out, aat+"a submit on form "+a.Scope.Target.ID+" without form sends no values")
+			}
+			continue
+		}
+		if a.Scope.Level != halyard.LevelPage && a.Scope.Level != halyard.LevelMarkup {
+			out = append(out, aat+"a form action at scope level "+a.Scope.Level)
+		}
+		if !action.IsForm(markupByID(p, form)) {
+			out = append(out, aat+"form "+form+" is not form markup")
+		}
+	}
 	for i := range p.Markup {
 		m := &p.Markup[i]
 		if !action.IsForm(m) {
@@ -163,15 +184,15 @@ func checkForms(p *halyard.Page) []string {
 		at := "markup " + m.ID + ": "
 		acts := 0
 		for j := range p.Actions {
-			a := &p.Actions[j]
-			if (a.Kind == halyard.KindOpen || a.Kind == halyard.KindSubmit) && a.Scope.Level == halyard.LevelMarkup && a.Scope.Target != nil && a.Scope.Target.ID == m.ID {
+			if action.FormOf(&p.Actions[j]) == m.ID {
 				acts++
 			}
 		}
+		if acts == 0 {
+			continue
+		}
 		if m.Label == "" {
-			if acts > 0 {
-				out = append(out, at+"a form with actions has no label")
-			}
+			out = append(out, at+"a form with actions has no label")
 			continue
 		}
 		for q := m.Parent; q != ""; {
@@ -184,6 +205,11 @@ func checkForms(p *halyard.Page) []string {
 				break
 			}
 			q = pm.Parent
+		}
+		for k := range p.Markup {
+			if c := &p.Markup[k]; action.IsForm(c) && c.ID != m.ID && inside(p, c, m.ID) {
+				out = append(out, at+"a form holds form "+c.ID)
+			}
 		}
 		seen := map[string]bool{}
 		var names []string
@@ -202,7 +228,7 @@ func checkForms(p *halyard.Page) []string {
 		}
 		for j := range p.Actions {
 			a := &p.Actions[j]
-			if !r.IsQueryForm(a, m.ID) {
+			if !action.IsQueryForm(a) || a.Form != m.ID {
 				continue
 			}
 			aat := "action " + a.ID + ": "
@@ -217,6 +243,21 @@ func checkForms(p *halyard.Page) []string {
 		}
 	}
 	return out
+}
+
+// inside reports whether markup c lies below markup id in the tree.
+func inside(p *halyard.Page, c *halyard.Markup, id string) bool {
+	for q, n := c.Parent, 0; q != "" && n <= len(p.Markup); n++ {
+		if q == id {
+			return true
+		}
+		pm := markupByID(p, q)
+		if pm == nil {
+			return false
+		}
+		q = pm.Parent
+	}
+	return false
 }
 
 func markupByID(p *halyard.Page, id string) *halyard.Markup {

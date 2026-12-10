@@ -240,9 +240,13 @@ func (s *store) newTask() *halyard.Page {
 		input("in:priority", "Priority", halyard.Props{"name": "priority", "input": "choice", "value": "normal",
 			"choices": choices([]string{"low", "normal", "high"})}),
 		input("in:due", "Due", halyard.Props{"name": "due", "input": "date"}),
+		{ID: "side:hint", Type: "halyard.entry@1", Label: "New tasks start in To do."},
 	}
-	p.Markup = []halyard.Markup{form("form:new", "New task", "in:title", "in:due")}
-	p.Actions = []halyard.Action{{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Scope: formScope("form:new")}}
+	// The button sits in a section beside the form; form names what it sends.
+	p.Markup = []halyard.Markup{form("form:new", "New task", "in:title", "in:due"),
+		{ID: "side", Kind: "halyard.section@1", Label: "Create", Start: "side:hint", End: "side:hint"}}
+	p.Actions = []halyard.Action{{ID: "add", Label: "Add task", Weight: "main", Kind: halyard.KindSubmit, Form: "form:new",
+		Scope: halyard.Scope{Level: halyard.LevelMarkup, Target: &halyard.Target{ID: "side"}}}}
 	return p
 }
 
@@ -257,7 +261,7 @@ func (s *store) ownerForm(t *task) *halyard.Page {
 	f.V = map[string]string{"owner": fmt.Sprint(t.version)}
 	p.Markup = []halyard.Markup{f}
 	p.Actions = []halyard.Action{{ID: "owner", Label: "Save", Weight: "main", Kind: halyard.KindSubmit, Touches: []string{"owner"},
-		Scope: formScope("form:owner")}}
+		Form: "form:owner", Scope: formScope("form:owner")}}
 	return p
 }
 
@@ -333,7 +337,7 @@ func (s *store) item(t *task, caps manifest.Caps) *halyard.Page {
 		{ID: "done", Label: "Mark done", Weight: "main", Kind: halyard.KindSubmit, Touches: []string{"status"},
 			Scope: halyard.Scope{Level: halyard.LevelBlock, Target: &halyard.Target{ID: t.id}}},
 		ownerAction(),
-		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Scope: formScope("form:note")},
+		{ID: "note", Label: "Add note", Kind: halyard.KindSubmit, Form: "form:note", Scope: formScope("form:note")},
 		{ID: "delete", Label: "Delete task", Weight: "danger", Confirm: "Delete this task?", Kind: halyard.KindSubmit,
 			Scope: halyard.Scope{Level: halyard.LevelPage}},
 	}
@@ -367,7 +371,7 @@ func (s *store) deck(caps manifest.Caps) *halyard.Page {
 		{ID: "quiz", Kind: "halyard.section@1", Label: "Quiz", Start: "question", End: "in:answer"},
 		answer,
 	}
-	p.Actions = []halyard.Action{{ID: "answer", Label: "Answer", Weight: "main", Kind: halyard.KindSubmit, Scope: formScope("form:answer")}}
+	p.Actions = []halyard.Action{{ID: "answer", Label: "Answer", Weight: "main", Kind: halyard.KindSubmit, Form: "form:answer", Scope: formScope("form:answer")}}
 	if caps.Has("tasks.deck@1") {
 		p.Lens = "tasks.deck@1"
 	}
