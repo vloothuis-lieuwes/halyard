@@ -9,7 +9,7 @@ const TOGGLE = `(() => {
 const TEXT = {
   on: "Overlay on.",
   off: "Overlay off.",
-  missing: "This page does not load @sourcehaven/halyard-lit/inspect.",
+  missing: "This page does not load @sourcehaven/halyard/lit/inspect.",
 };
 
 const state = document.getElementById("state");

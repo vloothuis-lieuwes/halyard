@@ -11,7 +11,7 @@
  * production builds:
  *
  * ```ts
- * if (import.meta.env.DEV) import("@sourcehaven/halyard-lit/inspect");
+ * if (import.meta.env.DEV) import("@sourcehaven/halyard/lit/inspect");
  * ```
  *
  * The toolbar is a `<hy-inspect-overlay>` element, added to the document
@@ -28,7 +28,7 @@ import { closestDeep, ITEM_SELECTOR, type Inspection, type Selected, type ViewHe
 import { editsPanelView, healthPanelView, PANEL_STYLE, panelView, problemCount, type EditedView, type PanelEditor, type PanelHandlers } from "./panel.js";
 
 /**
- * Edit mode for the toolbar, added by `@sourcehaven/halyard-lit/inspect-edit`.
+ * Edit mode for the toolbar, added by `@sourcehaven/halyard/lit/inspect-edit`.
  * Without it the inspector only reads.
  */
 export interface InspectEditor {
@@ -324,7 +324,7 @@ export class HyInspectOverlayElement extends HTMLElement {
     return on;
   }
 
-  /** Adds edit mode to the panel. `@sourcehaven/halyard-lit/inspect-edit` calls it on import. */
+  /** Adds edit mode to the panel. `@sourcehaven/halyard/lit/inspect-edit` calls it on import. */
   useEditor(editor: InspectEditor): void {
     if (this.editor) return;
     this.editor = editor;

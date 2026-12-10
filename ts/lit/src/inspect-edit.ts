@@ -6,7 +6,7 @@
  * no upload, and a reload removes them.
  *
  * ```ts
- * if (import.meta.env.DEV) import("@sourcehaven/halyard-lit/inspect-edit");
+ * if (import.meta.env.DEV) import("@sourcehaven/halyard/lit/inspect-edit");
  * ```
  */
 import { EDITOR_STYLE, panelEditor } from "./editor.js";

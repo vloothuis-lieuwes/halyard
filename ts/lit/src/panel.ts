@@ -19,7 +19,7 @@ export interface PanelHandlers {
   logView(v: ViewRef): void;
   close(): void;
   copy(text: string): Promise<boolean>;
-  /** Edit mode, when the app loaded it (`@sourcehaven/halyard-lit/inspect-edit`). */
+  /** Edit mode, when the app loaded it (`@sourcehaven/halyard/lit/inspect-edit`). */
   editor?: PanelEditor;
 }
 
