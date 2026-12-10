@@ -409,7 +409,7 @@ func TestAppSubmitAndFocus(t *testing.T) {
 		},
 		Markup: []halyard.Markup{{ID: "todo", Kind: "halyard.section@1", Label: "To do", Start: "a", End: "a"}, {ID: "done", Kind: "halyard.section@1", Label: "Done", Start: "b", End: "b"}},
 		Actions: []halyard.Action{
-			{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Key: "m",
+			{ID: "move", Label: "Move to", Kind: halyard.KindSubmit, Optimistic: "move", Key: "d",
 				Scope: halyard.Scope{Level: halyard.LevelGesture, Gesture: halyard.GestureDrop}},
 		},
 		Classes: map[string]halyard.Class{"c": {Drop: []string{"*"}}},
@@ -420,7 +420,7 @@ func TestAppSubmitAndFocus(t *testing.T) {
 		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}, Focus: "b"}
 	})
 	h.until("Alpha")
-	h.key("m") // the action's own key opens the drop twin
+	h.key("d") // the action's own key opens the drop twin
 	h.until("enter choose")
 	h.key("j")
 	h.key("enter")

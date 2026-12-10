@@ -523,15 +523,29 @@ func (m *model) keyHints() []hint {
 	if _, ok := shell.SearchPath(m.shell, "x"); ok {
 		hs = append(hs, hint{key: ":", label: T("search")})
 	}
+	if m.menuBoxed() && m.focus != menuID {
+		hs = append(hs, hint{key: "m", label: T("menu")})
+	}
 	switch rg := m.focusedRegion(); {
+	case rg != nil && rg.entry.ID == menuID && m.menuBoxed():
+		hs = append(hs, hint{key: "esc", label: T("close")})
 	case rg != nil && len(rg.paths) > 0:
 		hs = append(hs, hint{key: "esc", label: T("close")})
 	case rg != nil:
 		hs = append(hs, hint{key: "esc", label: T("main")})
 	case len(pv.marked) == 0 && m.escRegion() != nil:
 		hs = append(hs, hint{key: "esc", label: T("close")})
+	case len(pv.marked) == 0 && len(m.stack) <= 1 && m.hasMenu():
+		// esc gives the menu the keyboard; with the menu behind m, the
+		// m hint already says so.
+		if !m.menuBoxed() {
+			hs = append(hs, hint{key: "esc", label: T("menu")})
+		}
 	default:
 		hs = append(hs, hint{key: "esc", label: T("back")})
+	}
+	if len(m.forward) > 0 && m.focusedRegion() == nil {
+		hs = append(hs, hint{key: "]", label: T("forward")})
 	}
 	if m.form != nil && !m.formFocused() {
 		hs = append(hs, hint{key: "f6", label: T("form")})

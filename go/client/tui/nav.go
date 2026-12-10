@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"slices"
+
+	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 )
 
@@ -15,6 +18,9 @@ func (m *model) follow(n halyard.Nav) {
 	}
 	revealed := false
 	ret := ""
+	if n.Dismiss {
+		m.forward = nil
+	}
 	if n.Dismiss && len(m.stack) > 0 {
 		ret = m.top().returnFocus
 		revealed = m.dismiss(n.Until)
@@ -156,4 +162,72 @@ func (m *model) stackOf(pv *pageView) []halyard.Screen {
 		}
 	}
 	return nil
+}
+
+// maxForward is the number of screens forward remembers.
+const maxForward = 20
+
+// userBack goes back because the user asked to, with esc, backspace or
+// [. The screen it closes can be opened again with forward, unless it
+// was a task: a task belongs to its anchor (spec 10.2.4) and is not
+// replayed out of order.
+func (m *model) userBack() {
+	if len(m.stack) > 1 {
+		if top := m.top(); top.intent != halyard.IntentTask {
+			m.forward = append(m.forward, top.sess.Path())
+			if n := len(m.forward); n > maxForward {
+				m.forward = slices.Clone(m.forward[n-maxForward:])
+			}
+		}
+	}
+	m.back()
+}
+
+// goForward opens the screen the user last left with back, as a new
+// screen: the page is fetched again, so it shows current data and the
+// server checks access anew.
+func (m *model) goForward() tea.Cmd {
+	n := len(m.forward)
+	if n == 0 {
+		return nil
+	}
+	path, rest := m.forward[n-1], slices.Clone(m.forward[:n-1])
+	return m.askDirty(func(m *model) {
+		m.open(path, false)
+		m.forward = rest
+	})
+}
+
+// menuBoxed reports whether the menu is drawn behind a key: below
+// menuColumnWidth, when the left column would hold only the menu, it
+// opens as a box over the page (layout.go).
+func (m *model) menuBoxed() bool {
+	if m.width >= menuColumnWidth || !m.hasMenu() {
+		return false
+	}
+	lead := m.shownRegions(Leading)
+	return len(lead) == 1 && lead[0].entry.ID == menuID
+}
+
+// toggleMenu gives the menu the keyboard, or gives it back to the pane
+// that had it.
+func (m *model) toggleMenu() {
+	if !m.hasMenu() {
+		return
+	}
+	if m.focus == menuID {
+		m.leaveMenu()
+		return
+	}
+	m.menuFrom, m.focus = m.focus, menuID
+}
+
+// leaveMenu gives the keyboard back to the pane that had it before the
+// menu, or to the main screen.
+func (m *model) leaveMenu() {
+	m.focus = m.menuFrom
+	if m.focus == menuID {
+		m.focus = ""
+	}
+	m.fixFocus()
 }

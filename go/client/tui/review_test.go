@@ -220,6 +220,8 @@ func TestReviewCaptureInALens(t *testing.T) {
 
 func TestReviewCaptureOfTheMenu(t *testing.T) {
 	h := newHarness(t, capturePage(), nil)
+	// Wide enough for the menu column (menuColumnWidth).
+	h.m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
 	dir := t.TempDir()
 	h.m.reviewDir = dir
 	h.until("Beta")
