@@ -10,9 +10,10 @@ defmodule Halyard.Decor do
   one that is not a decoration of the catalog or does not apply to the
   item, and one whose props fail to decode.
   """
-  @spec decor_for(Catalog.t(), Caps.t(), :block | :markup | :page, String.t(), [Decoration.t()]) :: [
-          map()
-        ]
+  @spec decor_for(Catalog.t(), Caps.t(), :block | :markup | :page, String.t(), [Decoration.t()]) ::
+          [
+            map()
+          ]
   def decor_for(%Catalog{} = cat, %Caps{} = caps, kind, typ, decor) do
     for d <- decor,
         Caps.has?(caps, d.name),

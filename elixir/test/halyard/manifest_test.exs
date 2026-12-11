@@ -349,8 +349,10 @@ defmodule Halyard.ManifestTest do
 
   test "decoration applies" do
     m =
-      parse!(~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
-        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}, "logo@1": {"appliesTo": ["page"]}}}))
+      parse!(
+        ~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
+        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}, "logo@1": {"appliesTo": ["page"]}}})
+      )
 
     cat = Catalog.new!([m])
 
