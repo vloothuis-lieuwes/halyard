@@ -275,6 +275,14 @@ describe("checkInputs", () => {
     expect(checkInputs(inputs, () => [""])).toEqual({ "in:m": "Choose at least one." });
     expect(checkInputs(inputs, () => ["a"])).toEqual({});
   });
+
+  it("refuses a date that is not a real YYYY-MM-DD, as a replacing control may hold", () => {
+    const inputs = [input("d", { input: "date" }), input("r", { input: "date", required: true })];
+    expect(checkInputs(inputs, () => "")).toEqual({ "in:r": "Fill this in." });
+    expect(checkInputs(inputs, () => "2024-02-29")).toEqual({});
+    for (const v of ["31-02-2026", "2026-02-30", "2026-2-3", " 2026-01-01", "2026-01-01x", "x".repeat(10_000)])
+      expect(checkInputs(inputs, () => v), v).toEqual({ "in:d": "Enter a valid date.", "in:r": "Enter a valid date." });
+  });
 });
 
 describe("downloads", () => {

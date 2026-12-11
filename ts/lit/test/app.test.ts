@@ -337,7 +337,7 @@ describe("<halyard-app>", () => {
     expect(app.querySelector(".hy-refused")).toBeNull();
   });
 
-  it.each(["date", "color", "halyard.color", "a.b.c", "Acme.color"])("refuses %s as an input type a control may take", (type) => {
+  it.each(["number", "color", "halyard.color", "a.b.c", "Acme.color"])("refuses %s as an input type a control may take", (type) => {
     expect(() => app.renderers.input(type, colorInput)).toThrow();
   });
   it("marks a longtext textarea with its format", async () => {
