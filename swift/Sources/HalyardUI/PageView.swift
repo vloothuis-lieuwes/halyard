@@ -15,6 +15,7 @@ public struct PageView: View {
     /// False when another view of the same session follows its stream.
     private let watches: Bool
     @Environment(\.halyardActive) private var active
+    @Environment(\.halyardMenuHead) private var menuHead
     @Environment(\.openURL) private var systemOpen
 
     /// - Parameter navigate: Opens a path. `replace` is true when this page is gone and should leave the history.
@@ -107,9 +108,7 @@ public struct PageView: View {
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
         // Page decorations go with the title where it heads the screen, not
         // in a region (spec 20.4).
-        .modifier(DecoratedTitle(title: context.region == nil ? session.page.flatMap { page in
-            context.renderers.decoratePageTitle(AnyView(Text(verbatim: page.title).font(.headline).lineLimit(1)), page.decor)
-        } : nil))
+        .modifier(DecoratedTitle(title: decoratedTitle(session.page)))
         .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active, watches else { return }
@@ -203,6 +202,24 @@ public struct PageView: View {
             return .handled
         })
         .environment(context)
+    }
+}
+
+extension PageView {
+    /// The title of page inside its page decorations, where it heads the
+    /// screen; on the menu page at the head of a sidebar, the app's name
+    /// (spec 20.4). Nil in a region, or when no decoration draws.
+    fileprivate func decoratedTitle(_ page: Page?) -> AnyView? {
+        guard let page else { return nil }
+        let title: String
+        if context.region == nil {
+            title = page.title
+        } else if let menuHead {
+            title = menuHead
+        } else {
+            return nil
+        }
+        return context.renderers.decoratePageTitle(AnyView(Text(verbatim: title).font(.headline).lineLimit(1)), page.decor)
     }
 }
 
