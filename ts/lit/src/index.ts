@@ -1,5 +1,5 @@
 export { Renderers, BlockItem, MarkupItem, LinkItem, LensItem, PlaceItem } from "./renderers.js";
-export type { Vocabulary, RenderersOptions, View, Decode, PerformOptions, MarkItem, Host, LensOptions, Layout, InputRenderer, InputControl, InputSuggest, InputOptions, RegionOptions, RegionPlacement, Placement, PlaceStyle } from "./renderers.js";
+export type { Vocabulary, RenderersOptions, View, Decode, DecorTarget, PerformOptions, MarkItem, Host, LensOptions, Layout, InputRenderer, InputControl, InputSuggest, InputOptions, RegionOptions, RegionPlacement, Placement, PlaceStyle } from "./renderers.js";
 export { t, describe, humanize, MAX_DEPTH, pathLink, actionMenu, notices, pageNotices, bulkBar, genericBlock, fieldLine, blockRow, unsupported } from "./views.js";
 export { deckLens, deckOptions } from "./deck.js";
 export { checkInputs, today } from "./form.js";

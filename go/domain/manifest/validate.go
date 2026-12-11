@@ -223,9 +223,9 @@ func (v *validator) appliesTo(k Kind, where string, t *Type) {
 		switch {
 		case seen[a]:
 			v.fail(where, "appliesTo lists %q twice", a)
-		case a == TargetBlock || a == TargetMarkup:
+		case a == TargetBlock || a == TargetMarkup || a == TargetPage:
 		case !IsTypeName(a):
-			v.fail(where, "appliesTo entry %q is neither block, markup nor a full type name", a)
+			v.fail(where, "appliesTo entry %q is neither block, markup, page nor a full type name", a)
 		}
 		seen[a] = true
 	}

@@ -327,6 +327,7 @@ defmodule Halyard.Server do
       lens ++
       blocks(cat, caps, p.blocks) ++
       markup(cat, caps, p.markup) ++
+      decor(cat, caps, :page, "page", "", p.decor) ++
       links ++
       regions(cat, caps, p.regions) ++
       Enum.flat_map(p.actions, &(action(cat, caps, &1) ++ many(&1))) ++
@@ -667,9 +668,11 @@ defmodule Halyard.Server do
 
       case Catalog.lookup(cat, d.name) do
         {:ok, :decoration, _} ->
-          if Catalog.decoration_applies?(cat, d.name, kind, typ),
-            do: out,
-            else: out ++ ["#{at}: decoration #{q(d.name)} does not apply to #{kind} #{q(typ)}"]
+          cond do
+            Catalog.decoration_applies?(cat, d.name, kind, typ) -> out
+            kind == :page -> out ++ ["#{at}: decoration #{q(d.name)} does not apply to a page"]
+            true -> out ++ ["#{at}: decoration #{q(d.name)} does not apply to #{kind} #{q(typ)}"]
+          end
 
         _ ->
           out

@@ -301,7 +301,8 @@ defmodule Halyard.Page do
       warnings: {"warnings", {:list, {:value, Halyard.Problem}}, :omitempty},
       facts: {"facts", {:entries, Halyard.Fact}, :omitempty},
       regions: {"regions", {:nil_list, {:value, Halyard.Region}}, :omitnil},
-      menu: {"menu", :string, :omitempty}
+      menu: {"menu", :string, :omitempty},
+      decor: {"decor", {:list, {:value, Halyard.Decoration}}, :omitempty}
     ]
 
   @typedoc """
@@ -331,7 +332,8 @@ defmodule Halyard.Page do
           warnings: [Halyard.Problem.t()],
           facts: [Halyard.Fact.t() | term()],
           regions: [Halyard.Region.t()] | nil,
-          menu: String.t()
+          menu: String.t(),
+          decor: [Halyard.Decoration.t()]
         }
 end
 

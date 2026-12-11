@@ -38,6 +38,9 @@ type Page struct {
 	// Menu is the path of the menu page of this screen (spec 10.6). Empty:
 	// the shell's. It counts only on the page of a screen.
 	Menu string `json:"menu,omitempty"`
+	// Decor holds decorations of the page, drawn with its title (spec
+	// 20.4).
+	Decor []Decoration `json:"decor,omitempty"`
 }
 
 // Choice is one value with its label, as an input's choices and an
@@ -89,7 +92,7 @@ type Markup struct {
 	Decor []Decoration      `json:"decor,omitempty"`
 }
 
-// Decoration is a presentation effect on a block or markup (spec 20). A
+// Decoration is a presentation effect on a block, markup or page (spec 20). A
 // client may always ignore one.
 type Decoration struct {
 	Name  string `json:"name"`

@@ -4,13 +4,13 @@ defmodule Halyard.Decor do
   alias Halyard.{Caps, Catalog, Decoration, Page}
 
   @doc """
-  Returns the decorations a client draws on an item of `kind` (`:block`
-  or `:markup`) and type `typ`, outermost first, as `%{"name" =>
+  Returns the decorations a client draws on an item of `kind` (`:block`,
+  `:markup` or `:page`, with `typ` "") and type `typ`, outermost first, as `%{"name" =>
   name, "props" => decoded props}`. It drops a decoration outside the caps,
   one that is not a decoration of the catalog or does not apply to the
   item, and one whose props fail to decode.
   """
-  @spec decor_for(Catalog.t(), Caps.t(), :block | :markup, String.t(), [Decoration.t()]) :: [
+  @spec decor_for(Catalog.t(), Caps.t(), :block | :markup | :page, String.t(), [Decoration.t()]) :: [
           map()
         ]
   def decor_for(%Catalog{} = cat, %Caps{} = caps, kind, typ, decor) do
@@ -22,7 +22,7 @@ defmodule Halyard.Decor do
   end
 
   @doc """
-  Removes from the blocks and markup of the page every decoration that is
+  Removes from the page, its blocks and its markup every decoration that is
   outside the caps, is not a decoration of the catalog, or does not apply
   to its item. A server calls it after it has chosen the types of a page.
   """
@@ -37,7 +37,8 @@ defmodule Halyard.Decor do
 
     %{
       p
-      | blocks: Enum.map(p.blocks, &%{&1 | decor: keep.(:block, &1.type, &1.decor)}),
+      | decor: keep.(:page, "", p.decor),
+        blocks: Enum.map(p.blocks, &%{&1 | decor: keep.(:block, &1.type, &1.decor)}),
         markup: Enum.map(p.markup, &%{&1 | decor: keep.(:markup, &1.kind, &1.decor)})
     }
   end

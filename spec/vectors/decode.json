@@ -212,6 +212,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -379,6 +392,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -552,6 +578,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -721,6 +760,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -894,6 +946,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1096,6 +1161,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -1264,6 +1342,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1441,6 +1532,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -1609,6 +1713,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1838,6 +1955,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2032,6 +2162,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2205,6 +2348,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2361,6 +2517,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2515,6 +2684,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2667,6 +2849,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -2834,6 +3029,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -3006,6 +3214,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -3304,6 +3525,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -3456,6 +3690,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }

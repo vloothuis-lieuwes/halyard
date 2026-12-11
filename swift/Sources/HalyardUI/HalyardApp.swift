@@ -391,6 +391,10 @@ private struct HalyardRoot: View {
     private func sidebar(_ host: Host) -> some View {
         regionColumn(host, placed(.leading), menu: true)
             .navigationTitle(Text(verbatim: shell?.title ?? ""))
+            // The menu page's decorations go with the app's name (spec 20.4).
+            .modifier(DecoratedTitle(title: navigator.menuPage.flatMap { page in
+                host.renderers.decoratePageTitle(AnyView(Text(verbatim: shell?.title ?? "").font(.headline).lineLimit(1)), page.decor)
+            }))
     }
 
     /// The regions of list in a column; with menu, the menu page comes first.

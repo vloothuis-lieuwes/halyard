@@ -112,6 +112,14 @@ describe("generated code", () => {
     expect(cat.decorationApplies("demo.edge@1", "markup", "halyard.section@1")).toBe(false);
     expect(cat.decorationApplies("demo.glow@1", "link", "halyard.related@1")).toBe(false);
     expect(cat.decorationApplies("demo.card@1", "block", "demo.card@1")).toBe(false);
+    // A page decoration names `page`; an absent appliesTo leaves pages out.
+    expect(cat.decorationApplies("demo.glow@1", "page", "")).toBe(false);
+    const pages = new Catalog([
+      { halyardManifest: 1, vocabulary: "logo", decorations: { "mark@1": { appliesTo: ["page"] }, "any@1": {} } },
+    ]);
+    expect(pages.decorationApplies("logo.mark@1", "page", "")).toBe(true);
+    expect(pages.decorationApplies("logo.mark@1", "block", "halyard.entry@1")).toBe(false);
+    expect(pages.decorationApplies("logo.any@1", "page", "")).toBe(false);
   });
 
   it("reports a missing core member", () => {

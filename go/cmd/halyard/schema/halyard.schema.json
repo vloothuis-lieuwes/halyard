@@ -493,6 +493,9 @@
         "menu": {
           "type": "string",
           "description": "The path of this screen's menu page, in place of the shell's (10.6). A path that breaks the path rules counts as absent."
+        },
+        "decor": {
+          "$ref": "#/$defs/decor"
         }
       }
     },

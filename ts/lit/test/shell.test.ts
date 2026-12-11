@@ -223,6 +223,42 @@ describe("<halyard-app> shell", () => {
     history.replaceState(null, "", "/");
   });
 
+  it("draws page decorations with the page title and the menu page's at the app name", async () => {
+    const manifest: Manifest = {
+      halyardManifest: 1,
+      vocabulary: "acme",
+      decorations: {
+        "logo@1": { appliesTo: ["page"], props: { path: { type: "string", role: "core" } } },
+        "glow@1": { props: {} },
+      },
+    };
+    server.pages["/_menu"] = { ...menuPage(defaultMenu), decor: [{ name: "acme.logo@1", props: { path: "/img/app.png" } }] };
+    server.pages["/list"] = page("/list", {
+      title: "List",
+      decor: [{ name: "acme.logo@1", props: { path: "/img/client.png" } }, { name: "acme.glow@1" }],
+    });
+    const seen: string[] = [];
+    await mount((a) => {
+      a.asset = (path) => `http://localhost/h${path}`;
+      a.renderers
+        .vocabulary(manifest)
+        .decoration("acme.logo@1", (p) => ({ ok: true, value: p as { path: string }, problems: [] }), (title, p, at) => {
+          seen.push(at.on);
+          return html`<img class="x-logo" src=${at.asset(p.path) ?? ""} alt="" />${title}`;
+        })
+        .decoration("acme.glow@1", (p) => ({ ok: true, value: p, problems: [] }), (v) => html`<i class="x-glow">${v}</i>`);
+    });
+    const head = app.querySelector(".hy-sidebar .hy-shell-title")!;
+    expect(head.querySelector<HTMLImageElement>(".x-logo")!.getAttribute("src")).toBe("http://localhost/h/img/app.png");
+    expect(head.textContent).toContain("Test");
+    const title = app.querySelector(".hy-main-area .hy-title")!;
+    expect(title.querySelector<HTMLImageElement>(".x-logo")!.getAttribute("src")).toBe("http://localhost/h/img/client.png");
+    expect(title.textContent).toContain("List");
+    // A decoration that does not name `page` is left out on a page.
+    expect(title.querySelector(".x-glow")).toBeNull();
+    expect(new Set(seen)).toEqual(new Set(["page"]));
+  });
+
   it("resizes the sidebar with the keyboard, clamps it and remembers it", async () => {
     localStorage.removeItem("halyard.sidebarWidth");
     await mount();

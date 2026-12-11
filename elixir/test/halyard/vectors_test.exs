@@ -326,7 +326,7 @@ defmodule Halyard.VectorsTest do
 
   defp run(%{"op" => "decor"} = c) do
     {:ok, caps} = Caps.parse(c["caps"])
-    {:ok, kind} = Manifest.kind(c["kind"])
+    {:ok, kind} = if c["kind"] == "page", do: {:ok, :page}, else: Manifest.kind(c["kind"])
 
     decor =
       for d <- c["decor"] || [] do

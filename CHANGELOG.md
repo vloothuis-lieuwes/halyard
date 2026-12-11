@@ -3,6 +3,16 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 20: a page may carry `decor`. A decoration applies to pages only
+  when its `appliesTo` names the new target `page`. The client draws a
+  page's decorations with its title where it heads the screen, and the
+  menu page's at the app name at the head of the menu, such as a logo.
+  Validation, trimming to the caps and `decorFor` take the kind `page`.
+  Lit: a decoration's view gets a third argument, `DecorTarget`, with what
+  it wraps and `asset`; `Renderers.decorate` takes `"page"` and an asset
+  resolver. Swift: `Renderers.pageDecoration` draws one with a page title,
+  in the middle of the navigation bar; `Catalog.decorationAppliesToPage`
+  and `pageDecorFor`.
 - Core 6.5: an action names the form it sends with `form`, the form's id,
   as HTML `<button form>`. Its scope only places it: a page action, or a
   markup action on the form, an aside or a section. Its subject stays the

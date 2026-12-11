@@ -331,7 +331,7 @@ defmodule Halyard.Manifest.Validator do
             MapSet.member?(seen, a) ->
               fail(errs, m, where, "appliesTo lists #{inspect(a)} twice")
 
-            a in ["block", "markup"] ->
+            a in ["block", "markup", "page"] ->
               errs
 
             not TypeName.valid?(a) ->
@@ -339,7 +339,7 @@ defmodule Halyard.Manifest.Validator do
                 errs,
                 m,
                 where,
-                "appliesTo entry #{inspect(a)} is neither block, markup nor a full type name vocab.name@major"
+                "appliesTo entry #{inspect(a)} is neither block, markup, page nor a full type name vocab.name@major"
               )
 
             true ->

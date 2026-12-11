@@ -159,11 +159,11 @@
         "props": {"$ref": "#/$defs/members"},
         "reserved": {"$ref": "#/$defs/reserved"},
         "appliesTo": {
-          "description": "The targets: block, markup and type names. Absent: every block and markup.",
+          "description": "The targets: block, markup, page and type names. Absent: every block and markup, no page.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {"anyOf": [{"enum": ["block", "markup"]}, {"$ref": "#/$defs/typeName"}]}
+          "items": {"anyOf": [{"enum": ["block", "markup", "page"]}, {"$ref": "#/$defs/typeName"}]}
         }
       }
     }

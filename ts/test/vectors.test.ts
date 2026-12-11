@@ -216,7 +216,7 @@ function run(c: VectorCase): unknown {
       return parseCaps(c.caps!);
     case "decor": {
       const caps = new Set(parseCaps(c.caps ?? ""));
-      return decorFor(new Catalog(c.manifests), (n) => caps.has(n), c.kind as "block" | "markup", c.type!, c.decor);
+      return decorFor(new Catalog(c.manifests), (n) => caps.has(n), c.kind as "block" | "markup" | "page", c.type!, c.decor);
     }
     case "format_caps":
       return formatCaps(c.names!);

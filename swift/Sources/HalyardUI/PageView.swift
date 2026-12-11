@@ -105,6 +105,11 @@ public struct PageView: View {
         .environment(\.editMode, .constant(context.selecting ? .active : .inactive))
         #endif
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
+        // Page decorations go with the title where it heads the screen, not
+        // in a region (spec 20.4).
+        .modifier(DecoratedTitle(title: context.region == nil ? session.page.flatMap { page in
+            context.renderers.decoratePageTitle(AnyView(Text(verbatim: page.title).font(.headline).lineLimit(1)), page.decor)
+        } : nil))
         .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active, watches else { return }
@@ -198,6 +203,27 @@ public struct PageView: View {
             return .handled
         })
         .environment(context)
+    }
+}
+
+/// Shows a page title drawn inside its page decorations in the middle of
+/// the navigation bar (spec 20.4). The plain title stays the navigation
+/// title, for back buttons and the window. Without one, nothing changes.
+struct DecoratedTitle: ViewModifier {
+    let title: AnyView?
+
+    func body(content: Content) -> some View {
+        if let title {
+            content
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .principal) { title.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) }
+            }
+        } else {
+            content
+        }
     }
 }
 

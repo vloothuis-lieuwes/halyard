@@ -48,7 +48,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
-import { Renderers, type RegionOptions, type RegionPlacement, type Vocabulary } from "./renderers.js";
+import { Renderers, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
@@ -1542,7 +1542,7 @@ export class HalyardAppElement extends LitElement {
     const covered = !!this.sheet || this.placed("overlay").length > 0;
     return html`<div class="hy-sidebar hy-menu-view" id="hy-menu-view" ?inert=${!!this.presenting || covered}>
       <div class="hy-menu-view-header">
-        <div class="hy-shell-title" tabindex="-1">${t(this.shell?.title)}</div>
+        <div class="hy-shell-title" tabindex="-1">${this.appTitle()}</div>
         <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeMenuView(true)}>✕</button>
       </div>
       ${this.menuPane()}
@@ -1664,7 +1664,7 @@ export class HalyardAppElement extends LitElement {
     if (this.narrow) return this.menuViewPane();
     const leading = this.placed("leading");
     return html`<div class="hy-sidebar" ?inert=${!!this.presenting}>
-      <div class="hy-shell-title">${t(this.shell?.title)}</div>
+      <div class="hy-shell-title">${this.appTitle()}</div>
       ${this.menuPane()}
       ${leading.map(({ r, ctx }) => this.regionPane(r, ctx))}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
@@ -1729,6 +1729,18 @@ export class HalyardAppElement extends LitElement {
    * with a way to try again; the page shown before stays while a new menu
    * loads.
    */
+  /**
+   * The name of the app at the head of the menu, inside the decorations of
+   * the menu page it shows (spec 20.4).
+   */
+  private appTitle(): View {
+    const title = t(this.shell?.title);
+    const v = this.menu;
+    const ctx = v && !v.ctx.session.page && this.heldMenu ? this.heldMenu.ctx : v?.ctx;
+    const page = ctx?.session.page;
+    return ctx && page?.decor ? ctx.renderers.decorate(title, "page", "", page.decor, (p) => ctx.asset(p)) : title;
+  }
+
   private menuPane(): TemplateResult | typeof nothing {
     const v = this.menu;
     if (!v) return nothing;
@@ -2177,7 +2189,7 @@ export class HalyardAppElement extends LitElement {
     const sheets = narrow ? this.sheetRegions() : [];
     return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
       ${menuButton}${leave}
-      <div class="hy-heading"><h1 class="hy-title">${t(page?.title ?? "")}</h1>${factsView(s.ctx, held)}</div>
+      <div class="hy-heading"><h1 class="hy-title">${page ? s.ctx.renderers.decorate(t(page.title), "page", "", page.decor, (p) => s.ctx.asset(p)) : ""}</h1>${factsView(s.ctx, held)}</div>
       ${streamBadge(s.ctx)}
       ${sheets.map(
         ({ r, label }) => html`<button type="button" class="hy-sheet-open" data-hy-for=${r.id} aria-haspopup="dialog"

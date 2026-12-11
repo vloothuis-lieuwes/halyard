@@ -275,6 +275,13 @@ public struct Catalog: Sendable {
         return targets.contains { $0 == kind.rawValue || TypeName.same($0, type) }
     }
 
+    /// Reports whether a decoration applies to a page (spec 20.4): only when
+    /// its `appliesTo` names `page`.
+    public func decorationAppliesToPage(_ name: String) -> Bool {
+        guard let o = owner[name], o.kind == .decoration else { return false }
+        return o.type.appliesTo?.contains("page") ?? false
+    }
+
     public var propTypes: PropTypes {
         { blockType in
             guard let o = owner[blockType], o.kind == .block else { return nil }

@@ -761,6 +761,8 @@ DEMO = {
             "tone": {"type": "enum", "values": ["neutral", "warning"], "default": "neutral", "doc": "Tone."}}},
         "edge@1": {"doc": "An edge on lanes and blocks.", "appliesTo": ["block", "lane@1"], "props": {
             "width": {"type": "integer", "role": "core", "doc": "Width."}}},
+        "badge@1": {"doc": "An image beside a page title.", "appliesTo": ["page"], "props": {
+            "path": {"type": "string", "role": "core", "doc": "Image path."}}},
     },
 }
 
@@ -861,6 +863,10 @@ def decor_vectors():
         c("bad core prop is dropped", "block", "entry@1", [{"name": "edge@1", "props": {"width": "wide"}}, {"name": "edge@1"}], []),
         c("bad optional prop reads its default", "markup", "section@1", [{"name": "glow@1", "props": {"tone": 5, "x": 1}}], [glow()]),
         c("without the manifest a client draws none", "block", "entry@1", [{"name": "glow@1"}], [], manifests=False),
+        c("a page decoration draws on a page", "page", "", [{"name": "badge@1", "props": {"path": "/logo.png"}}, {"name": "glow@1"}],
+          [{"name": "badge@1", "props": {"path": "/logo.png"}}], caps="glow@1,badge@1"),
+        c("a page decoration is dropped on a block", "block", "entry@1", [{"name": "badge@1", "props": {"path": "/logo.png"}}], [],
+          caps="badge@1"),
     ]})
 
 

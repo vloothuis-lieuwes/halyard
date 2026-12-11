@@ -474,6 +474,14 @@ export interface RegionOptions {
   sheetLabel?: (props: unknown) => string | undefined;
 }
 
+/** What a decoration wraps (spec 20.4), and how it loads a server image. */
+export interface DecorTarget {
+  /** A block, a markup entry, or the title of a page where it heads the screen. */
+  on: "block" | "markup" | "page";
+  /** The URL of a server path for an image, or null (as {@link Host.asset}). */
+  asset(path: string): string | null;
+}
+
 /** A view function as an app registered it, kept for developer tools. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ViewFunction = (...args: any[]) => unknown;
@@ -491,7 +499,7 @@ export class Renderers {
     markup: new Map<string, Draw<Markup>>(),
     link: new Map<string, ((l: Link, from: string, to: string, host: Host) => View | null) | null>(),
     lens: new Map<string, (page: Page, root: TreeNode, host: Host) => View | null>(),
-    decoration: new Map<string, (content: View, props: Props) => View>(),
+    decoration: new Map<string, (content: View, props: Props, at: DecorTarget) => View>(),
     region: new Map<string, RegionOptions>(),
     place: new Map<string, (m: Markup, children: readonly TreeNode[]) => Placement | null>(),
   };
@@ -677,13 +685,17 @@ export class Renderers {
     return this;
   }
 
-  /** Draws decoration name around the blocks and markup it applies to. */
-  decoration<P>(name: string, decode: Decode<P>, wrap: (content: View, props: P) => View): this {
+  /**
+   * Draws decoration name around the blocks, markup and page titles it
+   * applies to. at says which one it wraps; on a page, content is the
+   * page's title (spec 20.4).
+   */
+  decoration<P>(name: string, decode: Decode<P>, wrap: (content: View, props: P, at: DecorTarget) => View): this {
     this.choiceColors.delete(name);
     this.source("decoration", this.need("decoration", name), wrap);
-    this.views.decoration.set(this.need("decoration", name), (content, props) => {
+    this.views.decoration.set(this.need("decoration", name), (content, props, at) => {
       const r = decode(props);
-      return r.ok ? wrap(content, r.value) : content;
+      return r.ok ? wrap(content, r.value, at) : content;
     });
     return this;
   }
@@ -804,12 +816,17 @@ export class Renderers {
     return k !== "action" && this.views[k].has(n) && this.cat.kind(n) === k;
   }
 
-  /** Wraps content in the decorations the client draws, outermost first (spec 20.3). */
-  decorate(content: View, k: "block" | "markup", type: string, decor: Block["decor"]): View {
+  /**
+   * Wraps content in the decorations the client draws, outermost first
+   * (spec 20.3). For a page, k is "page", type is "" and content is its
+   * title. asset loads a server image, as {@link Host.asset}.
+   */
+  decorate(content: View, k: "block" | "markup" | "page", type: string, decor: Block["decor"], asset: (path: string) => string | null): View {
     const list = decorFor(this.cat, (n) => this.draws("decoration", n), k, type, decor);
+    const at: DecorTarget = { on: k, asset };
     return list.reduceRight((v, d) => {
       try {
-        return this.views.decoration.get(d.name)?.(v, d.props) ?? v;
+        return this.views.decoration.get(d.name)?.(v, d.props, at) ?? v;
       } catch (e) {
         // A decoration never carries information, so a failing one is left out (spec 20).
         console.warn(`halyard: decoration ${d.name} failed: ${e instanceof Error ? e.name : typeof e}`);

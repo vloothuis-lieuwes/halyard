@@ -16,7 +16,7 @@ export interface Decorated {
 export function decorFor(
   catalog: Catalog,
   renders: (name: string) => boolean,
-  k: "block" | "markup",
+  k: "block" | "markup" | "page",
   typ: string,
   decor: readonly Decoration[] | undefined,
 ): Decorated[] {

@@ -27,12 +27,15 @@ const (
 	KindMarkup Kind = "markup"
 	KindLink   Kind = "link"
 	KindLens   Kind = "lens"
-	// KindDecoration is a presentation effect on a block or markup.
+	// KindDecoration is a presentation effect on a block, markup or page.
 	KindDecoration Kind = "decoration"
 	// KindAction is an action kind that runs on the client (core 6.1.3).
 	KindAction Kind = "action"
 	// KindRegion is a region type (core 10.2).
 	KindRegion Kind = "region"
+	// KindPage is not a kind of type: it names a page as the item a
+	// decoration applies to (core 20.4). It is not in Kinds.
+	KindPage Kind = "page"
 )
 
 // Kinds lists every kind in catalog order.
@@ -71,7 +74,8 @@ type Type struct {
 	Markup   []string           `json:"markup,omitempty"`
 	Links    []string           `json:"links,omitempty"`
 	// AppliesTo is for decorations only: the targets, as the categories
-	// "block" and "markup" and type names. Nil: every block and markup.
+	// "block", "markup" and "page" and type names. Nil: every block and
+	// markup, no page.
 	AppliesTo []string `json:"appliesTo,omitempty"`
 	// Fallback is for block types, markup kinds and link kinds only: how
 	// the type becomes an older type, most preferred first.
@@ -82,11 +86,15 @@ type Type struct {
 const (
 	TargetBlock  = "block"
 	TargetMarkup = "markup"
+	TargetPage   = "page"
 )
 
-// Applies reports whether decoration t applies to an item of kind k (block
-// or markup) and type typ.
+// Applies reports whether decoration t applies to an item of kind k (block,
+// markup or page) and type typ. A page has no type: typ is ignored.
 func (t *Type) Applies(k Kind, typ string) bool {
+	if k == KindPage {
+		return slices.Contains(t.AppliesTo, TargetPage)
+	}
 	if k != KindBlock && k != KindMarkup {
 		return false
 	}

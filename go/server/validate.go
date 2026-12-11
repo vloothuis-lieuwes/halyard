@@ -37,6 +37,7 @@ func CheckPage(cat *manifest.Catalog, caps manifest.Caps, p *halyard.Page) []str
 	}
 	out = append(out, checkBlocks(cat, caps, p.Blocks)...)
 	out = append(out, checkMarkup(cat, caps, p.Markup)...)
+	out = append(out, checkDecor(cat, caps, manifest.KindPage, "page", "", p.Decor)...)
 	for i := range p.Links {
 		l := &p.Links[i]
 		out = append(out, checkItem(cat, caps, manifest.KindLink, "link "+l.ID, l.Kind, l.Props)...)
@@ -330,7 +331,11 @@ func checkDecor(cat *manifest.Catalog, caps manifest.Caps, k manifest.Kind, wher
 		at := fmt.Sprintf("%s: decor %d", where, i)
 		out = append(out, checkItem(cat, caps, manifest.KindDecoration, at, d.Name, d.Props)...)
 		if kind, _, ok := cat.Lookup(d.Name); ok && kind == manifest.KindDecoration && !cat.DecorationApplies(d.Name, k, typ) {
-			out = append(out, fmt.Sprintf("%s: decoration %q does not apply to %s %q", at, d.Name, k, typ))
+			if k == manifest.KindPage {
+				out = append(out, fmt.Sprintf("%s: decoration %q does not apply to a page", at, d.Name))
+			} else {
+				out = append(out, fmt.Sprintf("%s: decoration %q does not apply to %s %q", at, d.Name, k, typ))
+			}
 		}
 	}
 	return out
