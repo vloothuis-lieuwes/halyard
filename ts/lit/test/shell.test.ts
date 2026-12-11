@@ -238,12 +238,14 @@ describe("<halyard-app> shell", () => {
       decor: [{ name: "acme.logo@1", props: { path: "/img/client.png" } }, { name: "acme.glow@1" }],
     });
     const seen: string[] = [];
+    let asset: ((path: string) => string | null) | undefined;
     await mount((a) => {
       a.asset = (path) => `http://localhost/h${path}`;
       a.renderers
         .vocabulary(manifest)
         .decoration("acme.logo@1", (p) => ({ ok: true, value: p as { path: string }, problems: [] }), (title, p, at) => {
           seen.push(at.on);
+          asset = at.asset;
           return html`<img class="x-logo" src=${at.asset(p.path) ?? ""} alt="" />${title}`;
         })
         .decoration("acme.glow@1", (p) => ({ ok: true, value: p, problems: [] }), (v) => html`<i class="x-glow">${v}</i>`);
@@ -257,6 +259,10 @@ describe("<halyard-app> shell", () => {
     // A decoration that does not name `page` is left out on a page.
     expect(title.querySelector(".x-glow")).toBeNull();
     expect(new Set(seen)).toEqual(new Set(["page"]));
+    // The asset resolver a page decoration gets refuses anything but a server path.
+    for (const bad of ["//evil.example/x.png", "https://evil.example/x.png", "/\\evil.example/x.png", "/a\u0000b.png", "javascript:alert(1)", "img.png"]) {
+      expect(asset!(bad), bad).toBeNull();
+    }
   });
 
   it("resizes the sidebar with the keyboard, clamps it and remembers it", async () => {
