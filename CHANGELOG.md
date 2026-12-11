@@ -21,7 +21,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `InputControl` gains `values` and `setValues` for
   `multichoice` (code that builds an `InputControl` adds them); a date or multichoice control calls `set` or `setValues`, and `keep`,
   itself, its inner input events are not the value, and its draft
-  applies a form that applies as the user types at once. The form check
+  applies a form that applies as the user types at once. A multichoice
+  control names itself with `aria-labelledby` to `labelId`. The form check
   says "Enter a valid date." for such a draft. Swift keeps its controls.
 - Core 6.5: an action names the form it sends with `form`, the form's id,
   as HTML `<button form>`. Its scope only places it: a page action, or a

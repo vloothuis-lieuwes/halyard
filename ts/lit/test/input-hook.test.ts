@@ -299,9 +299,11 @@ describe("registered date and multichoice controls", () => {
     expect(seen.get("in:due")!.values).toEqual([]);
     expect(seen.get("in:tags")!.values).toEqual(["b"]);
     const tags = seen.get("in:tags")!;
-    const label = app.querySelector(`label[for="${CSS.escape(tags.id)}"]`)!;
-    expect(label.id).toBe(tags.labelId);
+    // A list control may be a group, so the label has no for: the control points at it.
+    const label = app.querySelector(`#${CSS.escape(tags.labelId)}`)!;
+    expect(label.localName).toBe("span");
     expect(label.textContent).toContain("Tags");
+    expect(app.querySelector(`[for="${CSS.escape(tags.id)}"]`)).toBeNull();
     // A read-only multichoice keeps the core display, named as a group.
     expect(seen.has("in:ro")).toBe(false);
     expect(app.querySelector('[data-hy-input="in:ro"][type=checkbox]')).not.toBeNull();

@@ -47,7 +47,7 @@ export type Decode<P> = (props: unknown) => DecodeResult<P>;
 export interface InputControl {
   /** The id for the control's focusable element, so the label names it and core can focus it. */
   id: string;
-  /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>` sets `aria-labelledby` to it. */
+  /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>`, and every `multichoice` control, sets `aria-labelledby` to it. */
   labelId: string;
   /** The value of `data-hy-input-part` for a part of the control drawn outside its template. */
   part: string;

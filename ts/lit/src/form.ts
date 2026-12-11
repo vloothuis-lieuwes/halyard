@@ -335,9 +335,12 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const id = ctx.elementId(b.id);
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
   const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
-  // The core multichoice is a group named by its label; a registered control has one element the label names.
-  const group = p.input === "multichoice" && (readonly || !ctx.renderers.inputFor(p));
-  const label = group ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label id=${`${id}-label`} for=${id}>${text}</label>`;
+  // A multichoice may be a group, which a <label for> cannot name: the core group takes the label's id, a registered control aria-labelledby.
+  const custom = p.input === "multichoice" && !readonly && !!ctx.renderers.inputFor(p);
+  const label =
+    p.input !== "multichoice"
+      ? html`<label id=${`${id}-label`} for=${id}>${text}</label>`
+      : html`<span class="hy-input-label" id=${custom ? `${id}-label` : id}>${text}</span>`;
   const c = control(ctx, b, p, id, value, readonly, form);
   const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
   const state =
