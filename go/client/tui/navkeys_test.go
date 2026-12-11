@@ -37,7 +37,8 @@ func TestMenuBehindKey(t *testing.T) {
 		t.Fatalf("key bar does not offer m:\n%s", screen)
 	}
 	h.key("m")
-	screen = plain(h.m.render())
+	// The menu page loads apart from the screen; wait until it shows.
+	screen = plain(h.until("Queue"))
 	if h.m.focus != menuID || !strings.Contains(screen, "Queue") || !strings.Contains(screen, "esc close") {
 		t.Fatalf("m: focus %q\n%s", h.m.focus, screen)
 	}

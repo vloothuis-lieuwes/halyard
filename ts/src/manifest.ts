@@ -30,7 +30,7 @@ export interface TypeDef {
   blocks?: string[];
   markup?: string[];
   links?: string[];
-  /** Decorations only: `block`, `markup` and type names. Absent: every block and markup. */
+  /** Decorations only: `block`, `markup`, `page` and type names. Absent: every block and markup, no page. */
   appliesTo?: string[];
   /**
    * Block types, markup kinds, link kinds and region types only: how the type becomes an
@@ -430,7 +430,7 @@ export class Catalog {
           for (const n of t.links ?? []) this.checkRef(m, `${where}: links`, n, "link");
         }
         for (const a of t.appliesTo ?? []) {
-          if (a === "block" || a === "markup") continue;
+          if (a === "block" || a === "markup" || a === "page") continue;
           if (!isTypeName(a)) throw new Error(`${where}: appliesTo ${JSON.stringify(a)} is not a full type name`);
           const o = this.owner.get(a);
           if (o && o.kind !== "block" && o.kind !== "markup") throw new Error(`${where}: appliesTo ${a} is a ${o.kind}`);
@@ -541,10 +541,16 @@ export class Catalog {
     return o && o.kind === k ? decodeProps<T>(o.m, k, name, props, this.lookup) : null;
   }
 
-  /** Reports whether name is a decoration of the catalog that applies to an item of kind k and type typ (spec 20). */
-  decorationApplies(name: string, k: Kind, typ: string): boolean {
+  /**
+   * Reports whether name is a decoration of the catalog that applies to an
+   * item of kind k and type typ (spec 20). A page has no type: typ is
+   * ignored, and only an explicit `page` target matches it.
+   */
+  decorationApplies(name: string, k: Kind | "page", typ: string): boolean {
     const o = this.owner.get(name);
-    if (!o || o.kind !== "decoration" || (k !== "block" && k !== "markup")) return false;
+    if (!o || o.kind !== "decoration") return false;
+    if (k === "page") return (o.t.appliesTo ?? []).includes("page");
+    if (k !== "block" && k !== "markup") return false;
     const targets = o.t.appliesTo;
     if (!targets) return true;
     return targets.some((a) => a === k || a === typ);

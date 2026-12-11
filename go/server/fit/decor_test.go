@@ -32,3 +32,19 @@ func TestTrimDecor(t *testing.T) {
 		t.Fatalf("baseline caps keep %v %v", p.Blocks[0].Decor, p.Markup[0].Decor)
 	}
 }
+
+func TestTrimDecorPage(t *testing.T) {
+	m := manifest.MustParse([]byte(`{"halyardManifest": 1, "vocabulary": "d",
+	  "decorations": {"glow@1": {}, "logo@1": {"appliesTo": ["page", "block"]}}}`))
+	cat := manifest.MustCatalog(m)
+	caps, _ := manifest.NewCaps("d.glow@1", "d.logo@1")
+	p := &halyard.Page{Decor: []halyard.Decoration{{Name: "d.glow@1"}, {Name: "d.logo@1"}}}
+	TrimDecor(p, cat, caps)
+	if want := []halyard.Decoration{{Name: "d.logo@1"}}; !reflect.DeepEqual(p.Decor, want) {
+		t.Fatalf("page: %v", p.Decor)
+	}
+	TrimDecor(p, cat, manifest.Caps{})
+	if p.Decor != nil {
+		t.Fatalf("baseline caps keep %v", p.Decor)
+	}
+}

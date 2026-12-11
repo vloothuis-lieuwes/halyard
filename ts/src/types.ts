@@ -27,6 +27,8 @@ export interface Page {
   regions?: Region[];
   /** The path of this screen's menu page (spec 10.6). Absent: the shell's. Ignored on a region or menu page. */
   menu?: string;
+  /** Decorations of the page, drawn with its title where it heads the screen (spec 20.4). */
+  decor?: Decoration[];
 }
 
 /** The state a value is in, for emphasis (spec 17). An unknown tone reads as `neutral`. */

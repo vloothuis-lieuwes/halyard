@@ -85,6 +85,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | `warnings` | no | Problems the user should see (section 8). |
 | `regions` | no | Places beside this screen where the client shows live pages, such as a panel of details (10.2). |
 | `menu` | no | The path of the menu page of this screen, in place of the shell's (10.6). |
+| `decor` | no | Decorations of the page, drawn with its title (section 20). |
 
 An absent optional list or map means the same as an empty one, everywhere in
 this specification.
@@ -1703,7 +1704,7 @@ and 9.1 permits it; else `page`.
 A patch and an edit carry blocks, markup and classes only. So a server
 sends a `page` frame when any page-level member other than `position`
 differs: `halyard`, `path`, `title`, `subject`, `facts`, `lens`, `props`,
-`links`, `actions`, `warnings` or `regions`. A change to the facts after a
+`links`, `actions`, `warnings`, `regions`, `menu` or `decor`. A change to the facts after a
 submit, such as a new status, therefore reaches the client.
 
 Frames on a stream follow the caps of the stream request (section 18).
@@ -3284,8 +3285,9 @@ Reports are for developers. A client does not show them to the user.
 
 ## 20. Decorations
 
-A decoration is a presentation effect on a block or markup, such as a card
-surface with a background, a border and an inset. Decorations compose: an
+A decoration is a presentation effect on a block, a markup entry or a
+page, such as a card surface with a background, a border and an inset, or
+an image beside a page's title. Decorations compose: an
 item may carry several.
 
 **A client may always ignore a decoration.** That is what makes decorations
@@ -3295,8 +3297,8 @@ the props of its item.
 
 ### 20.1 Wire format
 
-Blocks and markup carry an optional `decor`: a list of decorations,
-outermost first.
+Blocks, markup and pages carry an optional `decor`: a list of
+decorations, outermost first.
 
 ```json
 {"id": "blocked", "kind": "halyard-ui.lane@1", "label": "Blocked",
@@ -3311,8 +3313,8 @@ outermost first.
 Links have no `decor`. Decorations do not nest.
 
 A vocabulary declares its decorations in its manifest (`manifest.md` 2.2).
-Each decoration says which items it applies to: blocks, markup, or
-specific types. The baseline has no decorations.
+Each decoration says which items it applies to: blocks, markup, pages,
+or specific types. A decoration applies to a page only when it says so. The baseline has no decorations.
 
 ### 20.2 Negotiation
 
@@ -3325,7 +3327,9 @@ caps (18.2). A server:
 - SHOULD leave out a decoration rather than fall back: a decoration has no
   fallback.
 
-A patch frame MAY change an item's `decor`. It is not structure (section 9).
+A patch frame MAY change the `decor` of a block or markup entry. It is not
+structure (section 9). A change to the page's `decor` needs a `page` frame
+(section 9).
 
 ### 20.3 Client rules
 
@@ -3350,6 +3354,15 @@ A decoration covers what the lens draws for its item:
   a decorated lane is the entire column.
 - On range markup that has no region of its own: the drawn extent of its
   range.
+- On a page: the page's title where it heads the screen, such as the
+  header of a screen or task or the navigation bar of a phone. A client
+  does not draw them where the title only labels the page, such as a back
+  button, a history list, a window title or the head of a region. On the
+  menu page (10.6), they go at the head of the menu, beside the name of
+  the app the client draws there, and on a phone in the bar of the Menu
+  tab. A client that draws no such heading leaves the page's decorations
+  out. A page decoration never replaces or hides the title text, and a
+  client never draws its own controls or indicators inside it.
 
 Every lens MUST either apply decorations to the markup it draws or ignore
 them. Decorations are listed outermost first: the first wraps the others.

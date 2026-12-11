@@ -163,6 +163,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -341,6 +354,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -500,6 +526,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -653,6 +692,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -827,6 +879,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -984,6 +1049,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1151,6 +1229,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -1308,6 +1399,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1479,6 +1583,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -1646,6 +1763,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -1820,6 +1950,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -1983,6 +2126,19 @@
                   "type": "integer",
                   "role": "core",
                   "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
                 }
               }
             }
@@ -2155,6 +2311,19 @@
                   "doc": "Width."
                 }
               }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
             }
           }
         }
@@ -2172,6 +2341,366 @@
         }
       ],
       "expect": []
+    },
+    {
+      "name": "a page decoration draws on a page",
+      "op": "decor",
+      "kind": "page",
+      "type": "",
+      "caps": "demo.glow@1,demo.badge@1",
+      "decor": [
+        {
+          "name": "demo.badge@1",
+          "props": {
+            "path": "/logo.png"
+          }
+        },
+        {
+          "name": "demo.glow@1"
+        }
+      ],
+      "expect": [
+        {
+          "name": "demo.badge@1",
+          "props": {
+            "path": "/logo.png"
+          }
+        }
+      ],
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "demo",
+          "doc": "A vocabulary for the vectors.",
+          "structs": {
+            "span": {
+              "doc": "A time span.",
+              "members": {
+                "start": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "First day."
+                },
+                "end": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Last day."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "card@1": {
+              "doc": "A card.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Who owns it."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Fields."
+                },
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                },
+                "count": {
+                  "type": "integer",
+                  "default": -1,
+                  "doc": "A count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "A ratio."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "span": {
+                  "type": "span",
+                  "doc": "When."
+                },
+                "spans": {
+                  "type": "list<span>",
+                  "default": [],
+                  "doc": "More spans."
+                },
+                "tags": {
+                  "type": "list<enum>",
+                  "values": [
+                    "a",
+                    "b"
+                  ],
+                  "default": [],
+                  "doc": "Tags."
+                }
+              }
+            }
+          },
+          "markup": {
+            "lane@1": {
+              "doc": "A lane.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": -1
+                }
+              }
+            }
+          },
+          "links": {
+            "depends@1": {
+              "doc": "Waits for."
+            }
+          },
+          "lenses": {
+            "board@1": {
+              "doc": "A board.",
+              "props": {
+                "columns": {
+                  "type": "list<string>",
+                  "default": []
+                }
+              },
+              "blocks": [
+                "demo.card@1"
+              ],
+              "markup": [
+                "demo.lane@1"
+              ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "demo.lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a page decoration is dropped on a block",
+      "op": "decor",
+      "kind": "block",
+      "type": "halyard.entry@1",
+      "caps": "demo.badge@1",
+      "decor": [
+        {
+          "name": "demo.badge@1",
+          "props": {
+            "path": "/logo.png"
+          }
+        }
+      ],
+      "expect": [],
+      "manifests": [
+        {
+          "halyardManifest": 1,
+          "vocabulary": "demo",
+          "doc": "A vocabulary for the vectors.",
+          "structs": {
+            "span": {
+              "doc": "A time span.",
+              "members": {
+                "start": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "First day."
+                },
+                "end": {
+                  "type": "string",
+                  "default": "",
+                  "doc": "Last day."
+                }
+              }
+            }
+          },
+          "blocks": {
+            "card@1": {
+              "doc": "A card.",
+              "props": {
+                "owner": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Who owns it."
+                },
+                "facts": {
+                  "type": "list<halyard.field>",
+                  "default": [],
+                  "doc": "Fields."
+                },
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                },
+                "count": {
+                  "type": "integer",
+                  "default": -1,
+                  "doc": "A count."
+                },
+                "ratio": {
+                  "type": "number",
+                  "default": 0.5,
+                  "doc": "A ratio."
+                },
+                "done": {
+                  "type": "boolean",
+                  "default": false,
+                  "doc": "Done."
+                },
+                "span": {
+                  "type": "span",
+                  "doc": "When."
+                },
+                "spans": {
+                  "type": "list<span>",
+                  "default": [],
+                  "doc": "More spans."
+                },
+                "tags": {
+                  "type": "list<enum>",
+                  "values": [
+                    "a",
+                    "b"
+                  ],
+                  "default": [],
+                  "doc": "Tags."
+                }
+              }
+            }
+          },
+          "markup": {
+            "lane@1": {
+              "doc": "A lane.",
+              "props": {
+                "count": {
+                  "type": "integer",
+                  "default": -1
+                }
+              }
+            }
+          },
+          "links": {
+            "depends@1": {
+              "doc": "Waits for."
+            }
+          },
+          "lenses": {
+            "board@1": {
+              "doc": "A board.",
+              "props": {
+                "columns": {
+                  "type": "list<string>",
+                  "default": []
+                }
+              },
+              "blocks": [
+                "demo.card@1"
+              ],
+              "markup": [
+                "demo.lane@1"
+              ]
+            }
+          },
+          "decorations": {
+            "glow@1": {
+              "doc": "A glow around anything.",
+              "props": {
+                "tone": {
+                  "type": "enum",
+                  "values": [
+                    "neutral",
+                    "warning"
+                  ],
+                  "default": "neutral",
+                  "doc": "Tone."
+                }
+              }
+            },
+            "edge@1": {
+              "doc": "An edge on lanes and blocks.",
+              "appliesTo": [
+                "block",
+                "demo.lane@1"
+              ],
+              "props": {
+                "width": {
+                  "type": "integer",
+                  "role": "core",
+                  "doc": "Width."
+                }
+              }
+            },
+            "badge@1": {
+              "doc": "An image beside a page title.",
+              "appliesTo": [
+                "page"
+              ],
+              "props": {
+                "path": {
+                  "type": "string",
+                  "role": "core",
+                  "doc": "Image path."
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

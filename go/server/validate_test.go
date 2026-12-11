@@ -13,11 +13,11 @@ func TestCheckPage(t *testing.T) {
 	  "blocks": {"card@1": {"props": {"owner": {"type": "string", "role": "core"}}}},
 	  "lenses": {"board@1": {"props": {"n": {"type": "integer", "default": 0}}}},
 	  "decorations": {"glow@1": {"props": {"tone": {"type": "enum", "values": ["a", "b"], "default": "a"}}},
-	    "edge@1": {"appliesTo": ["markup"]}},
+	    "edge@1": {"appliesTo": ["markup"]}, "logo@1": {"appliesTo": ["page"]}},
 	  "actions": {"permission@1": {"doc": "Asks for a permission.", "props": {"permission": {"type": "string", "role": "core"}}}},
 	  "regions": {"pane@1": {"doc": "A pane.", "props": {"label": {"type": "string", "default": ""}}}}}`))
 	cat := manifest.MustCatalog(m)
-	full, _ := manifest.NewCaps("d.card@1", "d.board@1", "d.glow@1", "d.edge@1", "d.permission@1", "d.pane@1")
+	full, _ := manifest.NewCaps("d.card@1", "d.board@1", "d.glow@1", "d.edge@1", "d.logo@1", "d.permission@1", "d.pane@1")
 	noGlow, _ := manifest.NewCaps("d.card@1")
 	decorated := func(ds ...halyard.Decoration) halyard.Block {
 		return halyard.Block{ID: "a", Type: "halyard.entry@1", Decor: ds}
@@ -62,6 +62,9 @@ func TestCheckPage(t *testing.T) {
 		{"decoration undeclared prop", full, page(decorated(halyard.Decoration{Name: "d.glow@1", Props: halyard.Props{"x": 1}})), `prop "x" is not declared`},
 		{"markup decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{{ID: "a", Type: "halyard.entry@1"}},
 			Markup: []halyard.Markup{{ID: "s", Kind: "halyard.section@1", Start: "a", End: "a", Decor: []halyard.Decoration{{Name: "d.edge@1"}}}}}, ""},
+		{"page decoration", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Decor: []halyard.Decoration{{Name: "d.logo@1"}}}, ""},
+		{"page decoration outside appliesTo", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Decor: []halyard.Decoration{{Name: "d.glow@1"}}}, `page: decor 0: decoration "d.glow@1" does not apply to a page`},
+		{"block decoration for pages only", full, page(decorated(halyard.Decoration{Name: "d.logo@1"})), `does not apply to block "halyard.entry@1"`},
 		{"lens props", full, &halyard.Page{Halyard: halyard.Version, Path: "/p", Position: "1", Blocks: []halyard.Block{}, Lens: "d.board@1", Props: halyard.Props{"n": "x"}}, "prop /n: type"},
 		{"query form", full, formPage("/s?view=all", "Search", in("q", "q", nil)), ""},
 		{"query form reuses a key", full, formPage("/s?q=all", "Search", in("q", "q", nil)), `input "q" is already a query key`},

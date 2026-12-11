@@ -130,6 +130,10 @@ private func run(_ c: VectorCase) throws -> JSONValue {
         }
     case "decor":
         let caps = Set(Caps.parse(c.text("caps")) ?? [])
+        if c.text("kind") == "page" {
+            return .of(try pageDecorFor(catalog(), renders: { caps.contains($0) },
+                c.input["decor"] == nil ? nil : c.get("decor")))
+        }
         let kind = try #require(Kind(rawValue: c.text("kind")))
         return .of(try decorFor(catalog(), renders: { caps.contains($0) }, kind, c.text("type"),
             c.input["decor"] == nil ? nil : c.get("decor")))

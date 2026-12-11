@@ -312,7 +312,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
     if (draw) console.debug(`halyard: unsupported block type ${name}`);
     v = unsupported(b.label || b.id, b.type);
   }
-  return r.decorate(v, "block", b.type, b.decor);
+  return r.decorate(v, "block", b.type, b.decor, (p) => ctx.asset(p));
 }
 
 /** One block: its view inside its decorations, with its actions. */
@@ -450,7 +450,7 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): View {
     v = unsupported(m.label || m.id, m.kind);
   }
   return html`<div class="hy-markup-header" role="heading" aria-level=${Math.min(level + 2, 6)}>
-    <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor)}</div>
+    <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor, (p) => ctx.asset(p))}</div>
     ${actionMenu(ctx, actions, m.id)}
   </div>`;
 }
@@ -504,7 +504,7 @@ function markupNode(ctx: PageContext, n: TreeNode, depth: number, nest: number):
     // this depth, inside its decorations. Layout nested deeper than
     // MAX_DEPTH is drawn flat.
     if (nest + depth >= MAX_DEPTH) return flatBlocks(ctx, n.children);
-    return ctx.renderers.decorate(children(ctx, m, n.children, depth, nest + 1), "markup", m.kind, m.decor);
+    return ctx.renderers.decorate(children(ctx, m, n.children, depth, nest + 1), "markup", m.kind, m.decor, (p) => ctx.asset(p));
   }
   if (nest + depth >= MAX_DEPTH) {
     const flat = html`${markupHeader(ctx, m, depth)}${flatBlocks(ctx, n.children)}`;

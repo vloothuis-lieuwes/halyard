@@ -28,6 +28,9 @@ public struct Page: Codable, Equatable, Sendable {
     /// The path of this screen's menu page, in place of the shell's (spec
     /// 10.6). `menuOf` gives the menu a client uses.
     public var menu: String?
+    /// Decorations of the page, drawn with its title where it heads the
+    /// screen (spec 20.4). A list that does not decode reads as absent.
+    public var decor: [Decoration]?
 
     public init(
         halyard: String = halyardVersion, path: String, title: String, position: String, blocks: [Block] = []
@@ -57,6 +60,7 @@ public struct Page: Codable, Equatable, Sendable {
         facts = (try? c.decodeIfPresent(JSONValue.self, forKey: .facts))?.arrayValue
         regions = try c.decodeIfPresent([Region].self, forKey: .regions)
         menu = (try? c.decodeIfPresent(String.self, forKey: .menu)) ?? nil
+        decor = (try? c.decodeIfPresent([Decoration].self, forKey: .decor)) ?? nil
     }
 }
 

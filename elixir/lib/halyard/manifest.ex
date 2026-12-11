@@ -47,7 +47,8 @@ defmodule Halyard.Manifest.Type do
   @moduledoc """
   A block type, markup kind, link kind, lens, decoration, action kind or
   region type (manifest.md 2.2).
-  `applies_to` is for decorations only; nil means every block and markup.
+  `applies_to` is for decorations only; nil means every block and markup,
+  no page.
   `fallback` is for block types, markup kinds, link kinds and region types only
   (manifest.md 6); nil when absent.
   """
@@ -75,8 +76,13 @@ defmodule Halyard.Manifest.Type do
           fallback: [Halyard.Manifest.Fallback.t() | nil] | nil
         }
 
-  @doc "Reports whether decoration `t` applies to an item of kind `kind` (`:block` or `:markup`) and type `typ`."
-  @spec applies?(t(), Halyard.Manifest.kind(), String.t()) :: boolean()
+  @doc """
+  Reports whether decoration `t` applies to an item of kind `kind`
+  (`:block`, `:markup` or `:page`) and type `typ`. A page has no type, and
+  only an explicit `page` target matches it.
+  """
+  @spec applies?(t(), Halyard.Manifest.kind() | :page, String.t()) :: boolean()
+  def applies?(%__MODULE__{applies_to: targets}, :page, _typ), do: "page" in (targets || [])
   def applies?(%__MODULE__{}, kind, _typ) when kind not in [:block, :markup], do: false
   def applies?(%__MODULE__{applies_to: nil}, _kind, _typ), do: true
 

@@ -349,7 +349,7 @@ defmodule Halyard.Catalog do
   end
 
   @doc "Reports whether `name` is a decoration of the catalog that applies to an item of `kind` and type `typ`."
-  @spec decoration_applies?(t(), String.t(), Manifest.kind(), String.t()) :: boolean()
+  @spec decoration_applies?(t(), String.t(), Manifest.kind() | :page, String.t()) :: boolean()
   def decoration_applies?(c, name, kind, typ) do
     case lookup(c, name) do
       {:ok, :decoration, t} -> Manifest.Type.applies?(t, kind, typ)

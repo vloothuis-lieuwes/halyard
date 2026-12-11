@@ -105,11 +105,12 @@ or resets it (core 10.2.5).
 #### 2.2.1 appliesTo
 
 `appliesTo` is a list of targets. A target is `block` (every block), `markup`
-(every markup entry), or a full type name, such as `demo.lane@1`.
+(every markup entry), `page` (every page, core 20.4), or a full type name,
+such as `demo.lane@1`.
 The decoration applies to an item when a target matches it. When
 `appliesTo` is absent, the decoration applies to every block and every
-markup entry. A decoration never applies to a link, a lens or another
-decoration.
+markup entry, and to no page. A decoration never applies to a link, a lens
+or another decoration.
 
 The list MUST NOT be empty and MUST NOT list a target twice. A type name in
 it MAY belong to any vocabulary, also one that is not in `requires`: a

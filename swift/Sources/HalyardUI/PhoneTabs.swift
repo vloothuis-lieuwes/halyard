@@ -136,6 +136,10 @@ extension EnvironmentValues {
     /// True on the menu page a phone's Menu tab shows: it leaves out the
     /// switcher, which the title menu holds, and folds headed sections.
     @Entry public var halyardTabbed: Bool = false
+    /// The name of the app at the head of the menu, when the menu page shows
+    /// there, as in a sidebar; nil elsewhere. The menu page draws its
+    /// decorations with it (spec 20.4).
+    @Entry var halyardMenuHead: String? = nil
     /// Takes the tabs the menu page's lens gives.
     @Entry var halyardPhoneTabs: PhoneTabsSink? = nil
     /// The chrome the root screen of a phone's tab adds.

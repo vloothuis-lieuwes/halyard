@@ -23,6 +23,8 @@ public struct Renderers {
     /// The page actions each lens draws itself, by lens name.
     var lensClaims: [String: (Page) -> Set<ID>] = [:]
     var decorations: [String: (AnyView, Props) -> AnyView] = [:]
+    /// Decorations drawn with the title of a page (spec 20.4), by name.
+    var pageDecorations: [String: (AnyView, Props) -> AnyView] = [:]
     var links: [String: (Halyard.Link, PageContext) -> AnyView?] = [:]
     var kinds: [String: OptimisticKind] = [:]
     var regionTypes: [String: RegionStyle] = [:]
@@ -122,6 +124,15 @@ public struct Renderers {
     ) {
         decorations[P.typeName] = { content, props in AnyView(view(content, P(props))) }
         choiceColors[P.typeName] = nil
+    }
+
+    /// Draws decoration P with the title of a page it applies to, where the
+    /// title heads the screen (spec 20.4): content is the title. A
+    /// decoration registered only here is claimed in the caps too.
+    public mutating func pageDecoration<P: DecorationProps, V: View>(
+        _ type: P.Type, @ViewBuilder _ view: @escaping (AnyView, P) -> V
+    ) {
+        pageDecorations[P.typeName] = { content, props in AnyView(view(content, P(props))) }
     }
 
     /// Lets decoration P colour the chosen value of a `choice` input (spec
@@ -224,7 +235,7 @@ public struct Renderers {
             switch ref.kind {
             case .block, .markup, .link: true
             case .lens: lenses[ref.name] != nil
-            case .decoration: decorations[ref.name] != nil
+            case .decoration: decorations[ref.name] != nil || pageDecorations[ref.name] != nil
             // This client runs no vocabulary action kinds (spec 6.1.3).
             case .action: false
             case .region: regionTypes[ref.name] != nil
@@ -239,7 +250,7 @@ public struct Renderers {
     func draws(_ kind: Kind, _ type: String) -> Bool {
         switch kind {
         case .lens: lenses[type] != nil
-        case .decoration: decorations[type] != nil
+        case .decoration: decorations[type] != nil || pageDecorations[type] != nil
         default: catalog.kind(type) == kind
         }
     }
@@ -248,6 +259,14 @@ public struct Renderers {
         decorFor(catalog, renders: { draws(.decoration, $0) }, kind, type, decor).reversed().reduce(content) {
             view, d in decorations[d.name].map { $0(view, d.props) } ?? view
         }
+    }
+
+    /// title inside the page decorations the client draws for decor, or nil
+    /// when it draws none (spec 20.4).
+    func decoratePageTitle(_ title: AnyView, _ decor: [Decoration]?) -> AnyView? {
+        let list = pageDecorFor(catalog, renders: { pageDecorations[$0] != nil && draws(.decoration, $0) }, decor)
+        guard !list.isEmpty else { return nil }
+        return list.reversed().reduce(title) { view, d in pageDecorations[d.name].map { $0(view, d.props) } ?? view }
     }
 }
 

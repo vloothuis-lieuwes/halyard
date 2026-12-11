@@ -349,8 +349,10 @@ defmodule Halyard.ManifestTest do
 
   test "decoration applies" do
     m =
-      parse!(~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
-        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}}}))
+      parse!(
+        ~s({"halyardManifest": 1, "vocabulary": "d", "markup": {"lane@1": {}},
+        "decorations": {"all@1": {}, "lanes@1": {"appliesTo": ["d.lane@1", "block"]}, "logo@1": {"appliesTo": ["page"]}}})
+      )
 
     cat = Catalog.new!([m])
 
@@ -364,7 +366,10 @@ defmodule Halyard.ManifestTest do
           {"d.lanes@1", :markup, "halyard.section@1", false},
           {"d.lanes@1", :block, "x.anything@3", true},
           {"d.lane@1", :markup, "d.lane@1", false},
-          {"d.nope@1", :block, "halyard.entry@1", false}
+          {"d.nope@1", :block, "halyard.entry@1", false},
+          {"d.logo@1", :page, "", true},
+          {"d.logo@1", :block, "halyard.entry@1", false},
+          {"d.all@1", :page, "", false}
         ] do
       assert Catalog.decoration_applies?(cat, decor, kind, typ) == want, decor
     end

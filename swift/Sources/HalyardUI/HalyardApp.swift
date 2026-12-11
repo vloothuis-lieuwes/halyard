@@ -400,7 +400,8 @@ private struct HalyardRoot: View {
     {
         let withMenu = menu && host.navigator.menu != nil
         VStack(spacing: 0) {
-            if withMenu { MenuPane(host: host) }
+            // The menu page draws its decorations with the app's name (spec 20.4).
+            if withMenu { MenuPane(host: host).environment(\.halyardMenuHead, shell?.title ?? "") }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
                 if i > 0 || withMenu { Divider() }
                 RegionPane(host: host, region: r, wide: wide, olderWidth: olderWidth)
