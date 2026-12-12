@@ -89,8 +89,8 @@ func cleanProps(p halyard.Props) halyard.Props {
 
 // cleanPage returns a copy of p with every string a user may see cleaned:
 // titles, labels, props, action and form text, key hints, and problems.
-// An empty label is filled with the cleaned name it falls back to (the id,
-// or a link's kind), so Name() never returns raw server text. Ids, types
+// An empty label of a block or markup stays empty: an id is never shown
+// (spec 3); a link's empty label is filled with its cleaned kind. Ids, types
 // and paths are left as they are, because they go back to the server; the
 // app cleans them when it shows them.
 func cleanPage(p *halyard.Page) *halyard.Page {

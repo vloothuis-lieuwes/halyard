@@ -400,7 +400,9 @@ An expression gives one JSON value, or nothing. Its input is
   absent or empty, the empty string for a block or markup entry and the
   name part of the kind for a link (core 3, 4, 5). An id is never a
   label (core 3). A region entry has no label; its effective label is the
-  empty string, and a fallback cannot change it.
+  empty string, and a fallback cannot change it. A template that adds
+  text to an empty label, such as `"{/label}: {/props/title}"`, gives a
+  label; the item then has a name (core 3).
 - `props` is the item's props decoded against its type (section 4).
 
 An expression is an object with exactly one of these members:

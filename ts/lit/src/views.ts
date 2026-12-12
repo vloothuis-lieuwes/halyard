@@ -244,7 +244,6 @@ export function notices(problems: Problem[], refused: boolean): View {
   </ul>`;
 }
 
-/** A block or markup the client cannot draw (spec 18.4). */
 /** An unsupported placeholder: the label, when there is one, and the type. Never the id (spec 3, 18.4). */
 export function unsupported(label: string | undefined, type: string): TemplateResult {
   return html`<div class="hy-unsupported">
@@ -686,7 +685,7 @@ export function pageBody(ctx: PageContext): View {
   // A page with a newer major version is drawn as its outline (spec 14).
   if (typeof page.halyard === "string" && Number(page.halyard.split(".")[0]) > Number(VERSION.split(".")[0])) {
     return html`<p class="hy-notices hy-warnings" role="status">${msg("newerPage")}</p>
-      <pre class="hy-outline">${outline(page)}</pre>`;
+      <pre class="hy-outline">${outline(page, { forUser: true, item: msg("item") })}</pre>`;
   }
   const r = ctx.resolver;
   if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">${msg("cannotShow")}</div></div>`;

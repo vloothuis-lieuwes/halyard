@@ -77,7 +77,9 @@ struct InputBlock: View {
     /// The text of relation value id: its known label, else a neutral text,
     /// never the id (spec 3, 6.5.2).
     private func relationText(_ id: String) -> String {
-        context.relationLabels[block.id] ?? input.props.choices.first { $0.value == id }?.label ?? s(.selectedItem)
+        if let l = context.relationLabels[block.id], !l.isEmpty { return l }
+        if let l = input.props.choices.first(where: { $0.value == id })?.label, !l.isEmpty { return l }
+        return s(.selectedItem)
     }
 
     /// The server value as text, for a read-only input.

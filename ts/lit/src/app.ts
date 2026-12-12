@@ -1341,7 +1341,7 @@ export class HalyardAppElement extends LitElement {
    */
   private regionPane(r: PaneRegion, ctx: PageContext | null): TemplateResult {
     if (!ctx) {
-      return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${r.id} aria-busy="true"></section>`;
+      return html`<section class="hy-region hy-region-empty" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${msg("panel")} aria-busy="true"></section>`;
     }
     // A held top page that is now the older one is drawn alone until the new top page arrives.
     const older = r.older && !samePage(ctx.session.path, r.older) ? this.paneContext(r, true) : null;
@@ -1349,15 +1349,15 @@ export class HalyardAppElement extends LitElement {
     if (older) this.drawView(r.id, true, older);
     if (!older) {
       const title = ctx.session.page?.title ?? "";
-      return html`<section class="hy-region" data-hy-region=${r.id} data-hy-region-type=${r.type} data-hy-screen=${regionKey(r.id)} aria-label=${title || r.id} ?inert=${!this.liveView(r.id, false, ctx)}>
+      return html`<section class="hy-region" data-hy-region=${r.id} data-hy-region-type=${r.type} data-hy-screen=${regionKey(r.id)} aria-label=${title || msg("panel")} ?inert=${!this.liveView(r.id, false, ctx)}>
         ${this.regionPage(r, ctx, false, r.depth - 1)}
       </section>`;
     }
-    return html`<section class="hy-region hy-region-pages" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${ctx.session.page?.title || r.id}>
-      <div class="hy-region-column" data-hy-screen=${regionKey(r.id, true)} aria-label=${older.session.page?.title || r.id} ?inert=${!this.liveView(r.id, true, older)}>
+    return html`<section class="hy-region hy-region-pages" data-hy-region=${r.id} data-hy-region-type=${r.type} aria-label=${ctx.session.page?.title || msg("panel")}>
+      <div class="hy-region-column" data-hy-screen=${regionKey(r.id, true)} aria-label=${older.session.page?.title || msg("panel")} ?inert=${!this.liveView(r.id, true, older)}>
         ${this.regionPage(r, older, true, r.depth - 2)}
       </div>
-      <div class="hy-region-column" data-hy-screen=${regionKey(r.id)} aria-label=${ctx.session.page?.title || r.id} ?inert=${!this.liveView(r.id, false, ctx)}>
+      <div class="hy-region-column" data-hy-screen=${regionKey(r.id)} aria-label=${ctx.session.page?.title || msg("panel")} ?inert=${!this.liveView(r.id, false, ctx)}>
         ${this.regionPage(r, ctx, false, r.depth - 1)}
       </div>
     </section>`;
@@ -1522,7 +1522,7 @@ export class HalyardAppElement extends LitElement {
   /** The name of the button that shows region r as a sheet, and of the sheet. */
   private sheetLabel(r: PaneRegion, ctx: PageContext | null): string {
     const own = this.renderers.regionOptions(r.type)?.sheetLabel?.(r.props);
-    return (typeof own === "string" && own.trim()) || ctx?.session.page?.title || r.id;
+    return (typeof own === "string" && own.trim()) || ctx?.session.page?.title || msg("panel");
   }
 
   /** The regions a narrow window draws as sheets behind a header button, each with the page it shows and the button's name. */

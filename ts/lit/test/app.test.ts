@@ -165,19 +165,27 @@ describe("<halyard-app>", () => {
         { id: "zz-odd", type: "acme.unknown@1" },
         { id: "zz-in", type: "halyard.input@1", props: { name: "zz-name" } },
         { id: "zz-rel", type: "halyard.input@1", label: "Project", props: { name: "project", input: "relation", source: "/pick", value: "zz-value", readonly: true } },
+        { id: "zz-rel2", type: "halyard.input@1", label: "Owner", props: { name: "owner", input: "relation", source: "/pick", value: "zz-owner", choices: [{ value: "zz-owner", label: "" }] } },
       ],
-      markup: [{ id: "f:x", kind: "halyard.form@1", label: "Edit", start: "zz-in", end: "zz-rel" }],
+      markup: [{ id: "f:x", kind: "halyard.form@1", label: "Edit", start: "zz-in", end: "zz-rel2" }],
+      actions: [
+        { id: "go", kind: "open", label: "Go", scope: { level: "block", target: "zz-entry" }, to: "/list" },
+        { id: "save", kind: "submit", label: "Save", form: "f:x", scope: { level: "markup", target: "f:x" } },
+      ],
       links: [{ id: "l1", kind: "halyard.related@1", from: "zz-entry", to: "zz-odd" }],
-      actions: [{ id: "go", kind: "open", label: "Go", scope: { level: "block", target: "zz-entry" }, to: "/list" }],
     };
     menuItem(app, app.querySelector(".hy-header")!, "Open").click();
     await settle(app);
     const main = app.querySelector("main") ?? app;
     expect(main.textContent).toContain("Body text");
     expect(main.textContent).not.toMatch(/zz-/);
-    const named = [...main.querySelectorAll("*")].map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("title") ?? ""} ${(e as HTMLInputElement).value ?? ""}`).join(" ");
+    const named = [...main.querySelectorAll("*")].map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("title") ?? ""} ${e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement ? e.value : ""}`).join(" ");
     expect(named).not.toMatch(/zz-/);
     expect(main.querySelector<HTMLInputElement>('[data-hy-input="zz-rel"]')!.value).toBe("Selected item");
+    // An editable relation whose value has no label shows the neutral text as a placeholder, so it is never searched for.
+    const rel = main.querySelector('hy-relation[data-hy-input="zz-rel2"] input')!;
+    expect((rel as HTMLInputElement).value).toBe("");
+    expect(rel.getAttribute("placeholder")).toBe("Selected item");
     expect(main.querySelector(".hy-open")!.getAttribute("aria-label")).toBe("Go: Item");
     expect(main.querySelector('label[for] .hy-visually-hidden')!.textContent).toBe("Field");
   });

@@ -217,17 +217,19 @@ Version tokens SHOULD be per field, not per row: a write to one field
 changes only that field's token. With per-row tokens, a quick edit of a
 second field after an edit of the first is refused as `stale` (7.3).
 
-`label` is a core member, not a prop, because every block needs an
-accessible name. Keyboard and screen-reader use, the drop twin (6.4),
-focus and problems all name a block by its label.
+`label` is a core member, not a prop, because the label is how a user
+knows a block: keyboard and screen-reader use, the drop twin (6.4), focus
+and problems name a block by its label when it has one.
 
 **Name.** A block's name is its `label`. A block whose `label` is absent
 or the empty string has no name. The test is on the string as sent, as
 for markup (4.6); a server SHOULD NOT send a label of only white space.
 
 An id is a key for the server, the outline text (13) and developer tools
-such as an inspector. A client MUST NOT show or announce a block's id to
-the user, as a name or in any other place. For a block without a name:
+such as an inspector. A client MUST NOT show or announce an id to the
+user, as a name or in any other place. This holds for the ids of blocks,
+markup, marks, links and regions, and for values that are ids, such as a
+relation value. For a block without a name:
 
 - The client draws its content with no caption, and sets no accessible
   name from the label. The content names it where it can.
@@ -1011,8 +1013,10 @@ It offers the blocks of the fetched page as choices: the block id is the
 value, and the block label is the text shown. A block without a label
 (3) is not offered. `choices` SHOULD hold the current value with its
 label, so the client can show it before it fetches. When the client
-knows no label for the current value, it shows a neutral text such as
-"Selected item", never the value. The client treats the input as `text` when `source` is
+knows no label for the current value, or the label is empty, it shows a
+neutral text such as "Selected item", never the value. A relation input
+the client treats as `text` (below) shows its value as text, so a server
+MUST give a relation input a usable `source`. The client treats the input as `text` when `source` is
 absent, breaks the path rules of 10.1 or contains `#`, or when the built
 path is longer than 2048 bytes. A client that does not know `relation` uses
 `text` too. A server MUST NOT use a `source` that already has the query key
@@ -3286,8 +3290,8 @@ Nothing fails.
   vocabularies it registered, never by hand, and lists caps for a
   vocabulary only when it also has every vocabulary in its `requires`.
 - A block type, markup kind or link kind the client does not render is
-  drawn as an unsupported placeholder that shows its label, or a neutral
-  text such as "Unsupported item" when it has none (section 3). The client
+  drawn as an unsupported placeholder that shows its type, and its label
+  when it has one (section 3). The client
   reports it, for example in a console or log. With caps in use, this
   points to a server bug.
 - A lens the client does not render gives the outline.

@@ -6,7 +6,7 @@ public let maxMainEntries = 3
 public struct MenuEntry: Equatable, Sendable {
     /// The block's id.
     public var id: ID
-    /// The block's label, else its id.
+    /// The block's label; a block without one is no entry (spec 3).
     public var label: String
     /// The filled `to` of the entry action.
     public var path: String

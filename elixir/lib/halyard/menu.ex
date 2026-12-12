@@ -12,7 +12,7 @@ defmodule Halyard.Menu do
   defmodule Entry do
     @moduledoc """
     One entry of a menu page (spec 10.6): the block `id`, its `label`
-    (default its id), the filled `to` of the entry action as `path`, and
+    (a block without one is no entry, spec 3), the filled `to` of the entry action as `path`, and
     the entry `action`, whose region, intent, key, weight and prefetch
     apply to the entry.
     """

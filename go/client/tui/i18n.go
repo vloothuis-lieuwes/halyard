@@ -138,6 +138,7 @@ var nl = map[string]string{
 	"Edit ":                              "Bewerk ",
 	"Item":                               "Item",
 	"Field":                              "Veld",
+	"Selected item":                      "Gekozen item",
 	"Nowhere to move it.":                "Kan nergens heen.",
 	"Cancel":                             "Annuleren",
 	"Refused.":                           "Geweigerd.",

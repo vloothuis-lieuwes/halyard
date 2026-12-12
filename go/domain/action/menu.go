@@ -12,7 +12,7 @@ const weightMain = "main"
 type MenuEntry struct {
 	// ID is the id of the entry's block.
 	ID string `json:"id"`
-	// Label is the block's label, default its id.
+	// Label is the block's label; a block without one is no entry (spec 3).
 	Label string `json:"label"`
 	// Path is the filled to of the entry action.
 	Path string `json:"path"`

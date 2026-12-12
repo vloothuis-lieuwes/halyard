@@ -542,7 +542,7 @@ export class PageContext {
     const form = r?.formOf(id);
     const input = form ? r!.formInputs(form)?.find((i) => i.block.id === id) : undefined;
     if (!form || !input || input.props.input !== "relation" || input.props.readonly) return;
-    this.relationLabels.set(id, choice.label || msg("selectedItem"));
+    this.relationLabels.set(id, choice.label);
     this.setTyped(id, choice.value);
     if (r!.autosaveAction(form)) this.keep(id, null);
     this.update();

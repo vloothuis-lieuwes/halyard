@@ -191,11 +191,11 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
     case "relation": {
       // Without a usable source, a relation input is text (spec 6.5.2).
       if (readonly || relationPath(p.source, "") === null) break;
-      const known = ctx.relationLabels.get(b.id) ?? p.choices.find((c) => c.value === text)?.label;
+      const known = ctx.relationLabels.get(b.id) || p.choices.find((c) => c.value === text)?.label || "";
       // Create is offered on a screen of the stack, not in a query form (spec 6.5.2).
       const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a))) ? p.create : [];
       return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source} .create=${create}
-        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known ?? (text ? msg("selectedItem") : "")}
+        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known} .unnamed=${msg("selectedItem")}
         @hy-create=${(e: CustomEvent<string>) => ctx.openCreate(b.id, e.detail)}
         @input=${(e: Event) => {
           const el = e.currentTarget as HyRelationElement;
@@ -212,7 +212,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   // A read-only relation shows the label of its value, never the value, which is an id (spec 3, 6.5.2).
   const shown =
     p.input === "relation" && readonly && relationPath(p.source, "") !== null && text
-      ? (ctx.relationLabels.get(b.id) ?? p.choices.find((c) => c.value === text)?.label ?? msg("selectedItem"))
+      ? ctx.relationLabels.get(b.id) || p.choices.find((c) => c.value === text)?.label || msg("selectedItem")
       : text;
   return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} placeholder=${hint}
     .value=${live(shown)} @input=${onText} />`;
