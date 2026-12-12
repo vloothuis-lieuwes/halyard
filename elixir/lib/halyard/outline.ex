@@ -31,8 +31,8 @@ defmodule Halyard.Outline do
   defp section(m, c, ind, depth) do
     head =
       if TypeName.same?(m.kind, Halyard.Baseline.SectionV1.type_name()) or Resolver.form?(m),
-        do: [ind, "# ", Markup.name(m), "\n"],
-        else: [ind, "# ! ", m.kind, ": ", Markup.name(m), "\n"]
+        do: [ind, "# ", outline_label(m), "\n"],
+        else: [ind, "# ! ", m.kind, ": ", outline_label(m), "\n"]
 
     [head, nodes(c, depth + 1)]
   end
@@ -48,26 +48,26 @@ defmodule Halyard.Outline do
   # Typed text never shows: the line prints the value the server sent.
   defp input(b, i, ind) do
     case Query.values(i.input, Form.initial(i)) do
-      {:ok, [_ | _] = vs} -> [ind, "- ", Block.name(b), ": ", Enum.join(vs, ", "), "\n"]
-      _ -> [ind, "- ", Block.name(b), "\n"]
+      {:ok, [_ | _] = vs} -> [ind, "- ", outline_label(b), ": ", Enum.join(vs, ", "), "\n"]
+      _ -> [ind, "- ", outline_label(b), "\n"]
     end
   end
 
-  defp unsupported(b, ind), do: [ind, "- ! ", b.type, ": ", Block.name(b), "\n"]
+  defp unsupported(b, ind), do: [ind, "- ! ", b.type, ": ", outline_label(b), "\n"]
 
   defp entry(%Block{} = b, ind) do
     with true <- TypeName.same?(b.type, Halyard.Baseline.EntryV1.type_name()),
          {:ok, e, _} <- EntryV1.decode(b.props) do
       fields = for f <- e.fields, f.value != "", do: [ind, "  ", f.label, ": ", f.value, "\n"]
       text = if e.text != "", do: [ind, "  > ", e.text, "\n"], else: []
-      [ind, "- ", Block.name(b), "\n", fields, text]
+      [ind, "- ", outline_label(b), "\n", fields, text]
     else
       _ -> unsupported(b, ind)
     end
   end
 
   defp links(p) do
-    names = Map.new(p.blocks, &{&1.id, Block.name(&1)})
+    names = Map.new(p.blocks, &{&1.id, outline_label(&1)})
 
     for l <- p.links, Map.has_key?(names, l.from), Map.has_key?(names, l.to) do
       head =
@@ -78,4 +78,10 @@ defmodule Halyard.Outline do
       [head, ": ", names[l.from], " -> ", names[l.to], "\n"]
     end
   end
+
+  # The label of an item in the outline text: its label, or its id when the
+  # label is empty. Only the outline does this; it is for tests, agents and
+  # developer tools, never shown to the user (spec 3, 13).
+  defp outline_label(%{label: label, id: id}) when label in [nil, ""], do: id
+  defp outline_label(%{label: label}), do: label
 end

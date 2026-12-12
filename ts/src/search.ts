@@ -1,6 +1,6 @@
 import { validPath } from "./nav.js";
 import type { Resolver } from "./resolver.js";
-import { nameOf, type Shell } from "./types.js";
+import type { Shell } from "./types.js";
 import { relationPath } from "./upload.js";
 
 /** The most results a client shows from a search page (spec 10.5). */
@@ -39,11 +39,13 @@ export function searchResults(r: Resolver): SearchResult[] {
   const out: SearchResult[] = [];
   for (const b of r.page.blocks) {
     if (out.length === MAX_SEARCH_RESULTS) break;
+    // A block without a label gives no result: ids are never shown (spec 3).
+    if (!b.label) continue;
     for (const a of r.blockActions(b.id)) {
       if (a.kind !== "open" || a.scope.level !== "block") continue;
       const to = r.fill(a, b.id);
       if (to === null || !validPath(to)) continue;
-      const res: SearchResult = { path: to, label: nameOf(b) };
+      const res: SearchResult = { path: to, label: b.label };
       const text = b.type === "halyard.entry@1" ? (b.props as Record<string, unknown> | undefined)?.text : undefined;
       if (typeof text === "string" && text) res.detail = text;
       out.push(res);

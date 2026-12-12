@@ -71,9 +71,6 @@ type Block struct {
 	Marks MarkList `json:"marks,omitempty"`
 }
 
-// Name returns the label, or the id when the label is empty.
-func (b *Block) Name() string { return orID(b.Label, b.ID) }
-
 // Markup is a stand-off annotation over a range of blocks.
 type Markup struct {
 	ID    string `json:"id"`
@@ -349,11 +346,4 @@ type Shell struct {
 	// Search is the path of a page that finds items by text (spec 10.5).
 	// A client fetches it with the text as query q.
 	Search string `json:"search,omitempty"`
-}
-
-func orID(label, id string) string {
-	if label != "" {
-		return label
-	}
-	return id
 }

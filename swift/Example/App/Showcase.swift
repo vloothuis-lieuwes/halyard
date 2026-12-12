@@ -107,7 +107,7 @@ struct PosterView: View {
                     PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 44)
                         .frame(height: 150)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    Text(verbatim: item.label).font(.headline)
+                    Text(verbatim: (item.name ?? "")).font(.headline)
                     if !p.subtitle.isEmpty {
                         Text(verbatim: p.subtitle).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -117,7 +117,7 @@ struct PosterView: View {
         case .hero:
             ZStack {
                 PosterArt(palette: p.palette.rawValue, symbol: p.symbol.rawValue, iconSize: 120)
-                HeroTitle(title: item.label, subtitle: p.subtitle, settles: true)
+                HeroTitle(title: (item.name ?? ""), subtitle: p.subtitle, settles: true)
             }
             .frame(height: 420)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -128,7 +128,7 @@ struct PosterView: View {
             .opacity(showing ? 0 : 1)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .fullScreenCover(isPresented: $showing) {
-                Slideshow(label: item.label, subtitle: p.subtitle, first: (p.palette.rawValue, p.symbol.rawValue), shots: shots, source: frame)
+                Slideshow(label: (item.name ?? ""), subtitle: p.subtitle, first: (p.palette.rawValue, p.symbol.rawValue), shots: shots, source: frame)
                     .presentationBackground(.clear)
             }
             .onChange(of: shots.isEmpty) { _, empty in if empty { showing = false } }
@@ -380,7 +380,7 @@ struct HeadlineView: View {
                         Text(verbatim: p.kicker.uppercased()).font(.caption2.weight(.bold)).tracking(1.2)
                             .foregroundStyle(colors[0])
                     }
-                    Text(verbatim: item.label).font(.title3.weight(.semibold))
+                    Text(verbatim: (item.name ?? "")).font(.title3.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
@@ -395,7 +395,7 @@ struct HeadlineView: View {
                 // The hue drifts slowly and never flashes; it stands still with reduced motion.
                 TimelineView(.animation(paused: reduceMotion)) { context in
                     let t = context.date.timeIntervalSinceReferenceDate
-                    Text(verbatim: item.label)
+                    Text(verbatim: (item.name ?? ""))
                         .font(.system(size: 54, weight: .black, design: .serif))
                         .italic()
                         .lineSpacing(-6)

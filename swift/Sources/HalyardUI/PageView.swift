@@ -612,7 +612,7 @@ struct MarkupHeader: View {
                 if let v = custom {
                     v
                 } else if r.draws(.markup, markup.kind) {
-                    Text(verbatim: markup.name)
+                    Text(verbatim: markup.name ?? "")
                 } else {
                     Unsupported(label: markup.name, type: markup.kind)
                 }
@@ -672,7 +672,8 @@ struct Links: View {
     @Environment(PageContext.self) private var context
 
     var body: some View {
-        let names = Dictionary(page.blocks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        // A block without a label is the neutral word, never its id (spec 3).
+        let names = Dictionary(page.blocks.map { ($0.id, $0.name ?? s(.item)) }, uniquingKeysWith: { a, _ in a })
         let links = (page.links ?? []).filter { names[$0.from] != nil && names[$0.to] != nil }
         if !links.isEmpty {
             Section(s(.links)) {

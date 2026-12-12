@@ -189,7 +189,7 @@
       "expect": "/s?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     {
-      "name": "each block opens its first open action",
+      "name": "each labelled block opens its first open action",
       "op": "search_results",
       "page": {
         "halyard": "2.1",
@@ -237,10 +237,6 @@
           "path": "/tickets/T1",
           "label": "Fix login",
           "detail": "TKT-1 · Open"
-        },
-        {
-          "path": "/tickets/T2",
-          "label": "T2"
         }
       ]
     },
@@ -563,103 +559,128 @@
         "blocks": [
           {
             "id": "T00",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 00"
           },
           {
             "id": "T01",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 01"
           },
           {
             "id": "T02",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 02"
           },
           {
             "id": "T03",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 03"
           },
           {
             "id": "T04",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 04"
           },
           {
             "id": "T05",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 05"
           },
           {
             "id": "T06",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 06"
           },
           {
             "id": "T07",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 07"
           },
           {
             "id": "T08",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 08"
           },
           {
             "id": "T09",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 09"
           },
           {
             "id": "T10",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 10"
           },
           {
             "id": "T11",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 11"
           },
           {
             "id": "T12",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 12"
           },
           {
             "id": "T13",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 13"
           },
           {
             "id": "T14",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 14"
           },
           {
             "id": "T15",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 15"
           },
           {
             "id": "T16",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 16"
           },
           {
             "id": "T17",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 17"
           },
           {
             "id": "T18",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 18"
           },
           {
             "id": "T19",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 19"
           },
           {
             "id": "T20",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 20"
           },
           {
             "id": "T21",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 21"
           },
           {
             "id": "T22",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 22"
           },
           {
             "id": "T23",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 23"
           },
           {
             "id": "T24",
-            "type": "halyard.entry@1"
+            "type": "halyard.entry@1",
+            "label": "Item 24"
           }
         ],
         "markup": [],
@@ -678,83 +699,83 @@
       "expect": [
         {
           "path": "/t/T00",
-          "label": "T00"
+          "label": "Item 00"
         },
         {
           "path": "/t/T01",
-          "label": "T01"
+          "label": "Item 01"
         },
         {
           "path": "/t/T02",
-          "label": "T02"
+          "label": "Item 02"
         },
         {
           "path": "/t/T03",
-          "label": "T03"
+          "label": "Item 03"
         },
         {
           "path": "/t/T04",
-          "label": "T04"
+          "label": "Item 04"
         },
         {
           "path": "/t/T05",
-          "label": "T05"
+          "label": "Item 05"
         },
         {
           "path": "/t/T06",
-          "label": "T06"
+          "label": "Item 06"
         },
         {
           "path": "/t/T07",
-          "label": "T07"
+          "label": "Item 07"
         },
         {
           "path": "/t/T08",
-          "label": "T08"
+          "label": "Item 08"
         },
         {
           "path": "/t/T09",
-          "label": "T09"
+          "label": "Item 09"
         },
         {
           "path": "/t/T10",
-          "label": "T10"
+          "label": "Item 10"
         },
         {
           "path": "/t/T11",
-          "label": "T11"
+          "label": "Item 11"
         },
         {
           "path": "/t/T12",
-          "label": "T12"
+          "label": "Item 12"
         },
         {
           "path": "/t/T13",
-          "label": "T13"
+          "label": "Item 13"
         },
         {
           "path": "/t/T14",
-          "label": "T14"
+          "label": "Item 14"
         },
         {
           "path": "/t/T15",
-          "label": "T15"
+          "label": "Item 15"
         },
         {
           "path": "/t/T16",
-          "label": "T16"
+          "label": "Item 16"
         },
         {
           "path": "/t/T17",
-          "label": "T17"
+          "label": "Item 17"
         },
         {
           "path": "/t/T18",
-          "label": "T18"
+          "label": "Item 18"
         },
         {
           "path": "/t/T19",
-          "label": "T19"
+          "label": "Item 19"
         }
       ]
     }

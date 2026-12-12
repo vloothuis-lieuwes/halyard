@@ -99,13 +99,13 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 	out.Props = cleanProps(out.Props)
 	for i := range out.Blocks {
 		b := &out.Blocks[i]
-		b.Label = Line(b.Name())
+		b.Label = Line(b.Label)
 		b.Marks = cleanMarks(b)
 		b.Props = cleanProps(b.Props)
 	}
 	for i := range out.Markup {
 		m := &out.Markup[i]
-		m.Label = Line(m.Name())
+		m.Label = Line(m.Label)
 		m.Props = cleanProps(m.Props)
 	}
 	for i := range out.Links {

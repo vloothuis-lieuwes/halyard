@@ -11,7 +11,7 @@ struct TaskView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: icon(task.status)).foregroundStyle(color(task.status))
-                Text(verbatim: item.label).font(.headline).strikethrough(task.status == .done)
+                Text(verbatim: (item.name ?? "")).font(.headline).strikethrough(task.status == .done)
                 Spacer()
                 if task.priority == .high {
                     Text("High").font(.caption.bold()).padding(.horizontal, 6).padding(.vertical, 2)

@@ -12,6 +12,7 @@ public enum Msg: String, CaseIterable, Sendable {
     case noLongerApplies, waitForUpload, fillRequired, searchTooLong, actionNotAvailable
     case earlierRefused, earlierFailed, noAnswer, notSent
     case saving, saved, fillThisIn, nothingFound, home, menu, search
+    case item, field, selectedItem
 }
 
 /// The client's own texts in the shell's language, and the locale and time
@@ -109,6 +110,7 @@ private let tables: [String: [Msg: String]] = [
         .noAnswer: "No answer from the server. The change may or may not be saved; the page was reloaded.",
         .notSent: "The action could not be sent. Try again.",
         .saving: "Saving", .saved: "Saved", .fillThisIn: "Fill this in.", .home: "Home", .menu: "Menu", .search: "Search",
+        .item: "Item", .field: "Field", .selectedItem: "Selected item",
     ],
     "nl": [
         .settings: "Instellingen", .cannotReach: "Server niet bereikbaar", .tryAgain: "Opnieuw",
@@ -132,6 +134,7 @@ private let tables: [String: [Msg: String]] = [
         .noAnswer: "Geen antwoord van de server. De wijziging is misschien opgeslagen; de pagina is opnieuw geladen.",
         .notSent: "De actie kon niet worden verstuurd. Probeer het opnieuw.",
         .saving: "Opslaan…", .saved: "Opgeslagen", .fillThisIn: "Vul dit in.", .home: "Start", .menu: "Menu", .search: "Zoeken",
+        .item: "Item", .field: "Veld", .selectedItem: "Gekozen item",
     ],
 ]
 

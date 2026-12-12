@@ -145,7 +145,7 @@ function {{.View}}(it: MarkupItem<{{$.Alias}}.{{.TSName}}>) {
 {{- range .Props}}
   // it.props.{{.}}
 {{- end}}
-  return html` + "`${it.label}`" + `;
+  return html` + "`${it.name ?? \"\"}`" + `;
 }
 {{end}}
 {{- range .Links}}

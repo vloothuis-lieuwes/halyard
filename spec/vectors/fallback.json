@@ -2342,7 +2342,7 @@
           {
             "id": "T3",
             "type": "fb.task@1",
-            "label": "T3: Ship",
+            "label": ": Ship",
             "props": {
               "status": "blocked",
               "facts": [],
@@ -2691,7 +2691,7 @@
           {
             "id": "T3",
             "type": "fb.task@2",
-            "label": "T3: Ship",
+            "label": ": Ship",
             "props": {
               "status": "late",
               "owners": [],
@@ -4488,7 +4488,7 @@
           {
             "id": "m2",
             "kind": "halyard.section@1",
-            "label": "m2 (0, 0.5)",
+            "label": " (0, 0.5)",
             "at": "B"
           }
         ],
@@ -4914,7 +4914,7 @@
           {
             "id": "m1",
             "kind": "halyard.section@1",
-            "label": "m1 (0, 0.5)",
+            "label": " (0, 0.5)",
             "at": "T2"
           }
         ],
@@ -5805,7 +5805,7 @@
           {
             "id": "m1",
             "kind": "halyard.section@1",
-            "label": "m1 (0, 0.5)",
+            "label": " (0, 0.5)",
             "at": "T2"
           }
         ],

@@ -31,9 +31,9 @@ function isWellFormed(s: string): boolean {
   return !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
 }
 
-/** The choices a relation input offers from its source page: each block's id as value, its label (default the id) as text (spec 6.5.2). */
+/** The choices a relation input offers from its source page: each labelled block's id as value, its label as text (spec 6.5.2). A block without a label is not offered (spec 3). */
 export function relationChoices(page: Page): Choice[] {
-  return page.blocks.map((b) => ({ value: b.id, label: b.label || b.id }));
+  return page.blocks.flatMap((b) => (b.label ? [{ value: b.id, label: b.label }] : []));
 }
 
 /** A create control of a relation input: its label and the path it opens (spec 6.5.2). */
@@ -121,8 +121,8 @@ export function suggestChoices(page: Page): SuggestChoice[] {
     if (typeof raw !== "string") continue;
     const insert = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
     const n = Array.from(insert).length;
-    if (n === 0 || n > MAX_SUGGEST_INSERT) continue;
-    out.push({ value: b.id, label: b.label || b.id, insert });
+    if (n === 0 || n > MAX_SUGGEST_INSERT || !b.label) continue;
+    out.push({ value: b.id, label: b.label, insert });
   }
   return out;
 }

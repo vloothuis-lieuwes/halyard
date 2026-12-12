@@ -228,9 +228,9 @@ const LAST_RESORT: Record<ItemKind, string | null> = { block: BASELINE_ENTRY, ma
 
 type ItemKind = "block" | "markup" | "link" | "region";
 
-/** The label an item shows when its label is absent: the id, or for a link the name part of its kind (core 3, 4, 5). */
-function defaultLabel(k: ItemKind, id: string, typ: string): string {
-  return k === "link" ? (namePart(typ) ?? typ) : id;
+/** The label an item has when its label is absent: for a link the name part of its kind, else none; an id is never a label (core 3, 4, 5). */
+function defaultLabel(k: ItemKind, typ: string): string {
+  return k === "link" ? (namePart(typ) ?? typ) : "";
 }
 
 interface Item {
@@ -266,7 +266,7 @@ class Run {
   rewrite(it: Item): void {
     if (this.renders(it.typ)) return;
     it.rewritten = true;
-    const effective = it.label || defaultLabel(it.kind, it.id, it.typ);
+    const effective = it.label || defaultLabel(it.kind, it.typ);
     const typ = it.typ;
     let budget = MAX_APPLICATIONS;
     let fail: { reason: FallbackReason; from: string; to: string } = { reason: "no_route", from: typ, to: "" };
@@ -339,7 +339,7 @@ class Run {
 function set(it: Item, typ: string, label: string, props: Props | undefined): void {
   it.newTyp = typ;
   it.newProps = props;
-  it.newLabel = it.label === "" && label === defaultLabel(it.kind, it.id, typ) ? "" : label;
+  it.newLabel = it.label === "" && label === defaultLabel(it.kind, typ) ? "" : label;
 }
 
 function item(kind: ItemKind, id: string, typ: string, label: string | undefined, props: Props | undefined): Item {

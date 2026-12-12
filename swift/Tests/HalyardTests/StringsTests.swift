@@ -48,8 +48,8 @@ import Testing
 
     @Test func everyMessageHasDutch() {
         let en = UIStrings.en, nl = UIStrings(lang: "nl", timeZone: nil)
-        // "Links" and "Menu" are the same word in both.
-        for m in Msg.allCases where m != .links && m != .menu {
+        // "Links", "Menu" and "Item" are the same word in both.
+        for m in Msg.allCases where m != .links && m != .menu && m != .item {
             #expect(nl(m) != en(m), "\(m)")
         }
     }

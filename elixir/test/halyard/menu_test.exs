@@ -130,4 +130,18 @@ defmodule Halyard.MenuTest do
                500
     end)
   end
+
+  test "a block without a label is no entry and is reported (spec 3)" do
+    p = entry_page(2)
+    p = %{p | blocks: [hd(p.blocks), %Block{id: "b2", type: "halyard.entry@1"}]}
+    r = resolver(p)
+    assert Enum.map(Menu.entries(r), & &1.label) == ["B1"]
+    assert Menu.problems(r) == ["menu: an entry has no label"]
+  end
+
+  test "a block's name is its label, never its id" do
+    assert Block.name(%Block{id: "secret", type: "halyard.entry@1"}) == nil
+    assert Block.name(%Block{id: "secret", type: "halyard.entry@1", label: ""}) == nil
+    assert Block.name(%Block{id: "secret", type: "halyard.entry@1", label: "Fix"}) == "Fix"
+  end
 end

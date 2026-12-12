@@ -129,10 +129,11 @@ func SuggestChoices(p *halyard.Page) []SuggestChoice {
 			}
 			return r
 		}, raw)
-		if n := utf8.RuneCountInString(ins); n == 0 || n > MaxSuggestInsert {
+		// A block without a label is not offered: ids are never shown (spec 3).
+		if n := utf8.RuneCountInString(ins); n == 0 || n > MaxSuggestInsert || b.Label == "" {
 			continue
 		}
-		out = append(out, SuggestChoice{Value: b.ID, Label: b.Name(), Insert: ins})
+		out = append(out, SuggestChoice{Value: b.ID, Label: b.Label, Insert: ins})
 	}
 	return out
 }

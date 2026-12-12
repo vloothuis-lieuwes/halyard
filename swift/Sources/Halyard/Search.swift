@@ -35,12 +35,14 @@ extension Resolver {
     /// client may follow; a block without one gives no result.
     public func searchResults() -> [SearchResult] {
         var out: [SearchResult] = []
+        // A block without a label gives no result: ids are never shown (spec 3).
         for b in page.blocks where out.count < maxSearchResults {
+            guard let label = b.name else { continue }
             for a in blockActions(b.id) where a.kind == "open" && a.scope.level == "block" {
                 guard let to = fill(a, subject: b.id), validPath(to) else { continue }
                 var detail: String?
                 if b.type == "halyard.entry@1", let t = b.props?["text"]?.stringValue, !t.isEmpty { detail = t }
-                out.append(SearchResult(path: to, label: b.name, detail: detail))
+                out.append(SearchResult(path: to, label: label, detail: detail))
                 break
             }
         }

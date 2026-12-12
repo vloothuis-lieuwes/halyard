@@ -35,9 +35,12 @@ defmodule Halyard.Block do
           marks: term()
         }
 
-  @doc "Returns the label, or the id when the label is empty."
-  @spec name(t()) :: String.t()
-  def name(%__MODULE__{label: "", id: id}), do: id
+  @doc """
+  Returns the block's name: its label, or nil when it has none. An id is
+  never a name (spec 3).
+  """
+  @spec name(t()) :: String.t() | nil
+  def name(%__MODULE__{label: label}) when label in [nil, ""], do: nil
   def name(%__MODULE__{label: label}), do: label
 end
 
@@ -76,11 +79,6 @@ defmodule Halyard.Markup do
   @spec empty?(t()) :: boolean()
   def empty?(%__MODULE__{start: "", end: ""}), do: true
   def empty?(%__MODULE__{}), do: false
-
-  @doc "Returns the label, or the id when the label is empty."
-  @spec name(t()) :: String.t()
-  def name(%__MODULE__{label: "", id: id}), do: id
-  def name(%__MODULE__{label: label}), do: label
 
   @doc "Reports whether the markup is layout: it has no label (spec 4)."
   @spec layout?(t()) :: boolean()

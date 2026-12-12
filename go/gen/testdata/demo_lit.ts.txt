@@ -41,7 +41,7 @@ function viewDemoCardV1(it: BlockItem<gen.CardV1>) {
 /** Markup "demo.lane@1". A lane. The layout draws its children. */
 function viewDemoLaneV1(it: MarkupItem<gen.LaneV1>) {
   // it.props.count: number
-  return html`${it.label}`;
+  return html`${it.name ?? ""}`;
 }
 
 /** Link "demo.depends@1". Waits for. */

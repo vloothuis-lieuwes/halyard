@@ -61,12 +61,8 @@ describe("bulk actions", () => {
 });
 
 describe("relation inputs", () => {
-  it("offers the source page's blocks as choices", () => {
-    expect(relationChoices(list())).toEqual([
-      { value: "A", label: "Alpha" },
-      { value: "B", label: "B" },
-      { value: "C", label: "C" },
-    ]);
+  it("offers the source page's labelled blocks as choices, never an id as text", () => {
+    expect(relationChoices(list())).toEqual([{ value: "A", label: "Alpha" }]);
   });
 });
 

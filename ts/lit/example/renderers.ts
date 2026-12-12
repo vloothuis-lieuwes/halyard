@@ -34,7 +34,7 @@ function viewTasksTaskV1(it: BlockItem<gen.TaskV1>) {
   const p = it.props;
   return html`<div class="task">
     <div class="task-title">
-      <span class="hy-label"><bdi>${it.label}</bdi></span>
+      <span class="hy-label"><bdi>${it.name ?? ""}</bdi></span>
       ${p.priority !== "normal" ? html`<span class="tag tag-${p.priority}">${p.priority}</span>` : nothing}
     </div>
     ${p.due ? html`<div class="hy-caption">Due <bdi>${p.due}</bdi></div>` : nothing}

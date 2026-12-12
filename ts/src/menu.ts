@@ -1,7 +1,7 @@
 import { navigate, validNavKey, validPath } from "./nav.js";
 import { regionOpen, type RegionStacks } from "./regions.js";
 import type { Resolver } from "./resolver.js";
-import { nameOf, type Action, type Page, type Region, type Screen, type Shell } from "./types.js";
+import { type Action, type Page, type Region, type Screen, type Shell } from "./types.js";
 
 /** The most main entries a client honours (spec 10.6). */
 export const MAX_MAIN_ENTRIES = 3;
@@ -10,7 +10,7 @@ export const MAX_MAIN_ENTRIES = 3;
 export interface MenuEntry {
   /** The id of the block. */
   id: string;
-  /** The block label, else its id. */
+  /** The block label; a block without one is no entry (spec 3). */
   label: string;
   /** The filled `to` of the entry action. */
   path: string;
@@ -62,8 +62,8 @@ export function menuEntries(r: Resolver): MenuEntry[] {
     const a = entryAction(r, b.id);
     if (!a) continue;
     const path = r.fill(a, b.id);
-    if (path === null || !validPath(path)) continue;
-    out.push({ id: b.id, label: nameOf(b), path, action: a });
+    if (path === null || !validPath(path) || !b.label) continue;
+    out.push({ id: b.id, label: b.label, path, action: a });
   }
   return out;
 }
@@ -116,6 +116,7 @@ export function menuProblems(r: Resolver): string[] {
     if (!a) continue;
     const path = r.fill(a, b.id);
     if (path !== null && !validPath(path)) out.push("menu: an entry path breaks the path rules");
+    else if (path !== null && !b.label) out.push("menu: an entry has no label");
   }
   if (tooManyMainEntries(r)) out.push("menu: more than 3 main entries");
   return out;

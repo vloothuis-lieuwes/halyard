@@ -122,7 +122,9 @@ defmodule Halyard.Upload do
         is_binary(raw),
         cps = raw |> String.to_charlist() |> Enum.reject(&control?/1),
         cps != [] and length(cps) <= @max_insert,
-        do: %{"value" => b.id, "label" => Halyard.Block.name(b), "insert" => List.to_string(cps)}
+        label = Halyard.Block.name(b),
+        label != nil,
+        do: %{"value" => b.id, "label" => label, "insert" => List.to_string(cps)}
   end
 
   defp control?(c), do: c <= 0x1F or c in 0x7F..0x9F

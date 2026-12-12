@@ -3,7 +3,16 @@ import { initialValue, queryValues } from "./query.js";
 import { tree, type TreeNode } from "./tree.js";
 import { pageFacts } from "./facts.js";
 import { BASELINE_ENTRY, BASELINE_FORM, BASELINE_INPUT, BASELINE_RELATED, BASELINE_SECTION } from "./baseline.js";
-import { isLayout, linkName, nameOf, type Block, type Page } from "./types.js";
+import { isLayout, linkName, type Block, type Page } from "./types.js";
+
+/**
+ * The label of an item in the outline text: its label, or its id when the
+ * label is empty. Only the outline does this; it is for tests, agents and
+ * developer tools, never shown to the user (spec 3, 13).
+ */
+function nameOf(x: { id: string; label?: string }): string {
+  return x.label || x.id;
+}
 
 /**
  * Renders the page's canonical outline over the baseline (spec 13). Types

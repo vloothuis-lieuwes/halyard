@@ -168,7 +168,7 @@ func (l *linesLens) View(width, height int, st LensState) string {
 		if i == l.sel {
 			mark = "> "
 		}
-		out = append(out, mark+b.Name())
+		out = append(out, mark+b.Label)
 	}
 	return strings.Join(out, "\n")
 }

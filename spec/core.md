@@ -205,7 +205,7 @@ is not an error of section 12.
 |---|---|---|
 | `id` | yes | Unique among the page's blocks, markup and marks. |
 | `type` | yes | A type name (2.1). |
-| `label` | no | Plain text. The block's accessible name. Default: the id. |
+| `label` | no | Plain text. The block's name and accessible name. No default: see Name below. |
 | `match` | no | Opaque string. Items with equal `match` stand for the same thing (4.5). |
 | `props` | no | Data for the type, as its manifest declares. |
 | `class` | no | A key of `Page.classes`. |
@@ -220,6 +220,31 @@ second field after an edit of the first is refused as `stale` (7.3).
 `label` is a core member, not a prop, because every block needs an
 accessible name. Keyboard and screen-reader use, the drop twin (6.4),
 focus and problems all name a block by its label.
+
+**Name.** A block's name is its `label`. A block whose `label` is absent
+or the empty string has no name. The test is on the string as sent, as
+for markup (4.6); a server SHOULD NOT send a label of only white space.
+
+An id is a key for the server, the outline text (13) and developer tools
+such as an inspector. A client MUST NOT show or announce a block's id to
+the user, as a name or in any other place. For a block without a name:
+
+- The client draws its content with no caption, and sets no accessible
+  name from the label. The content names it where it can.
+- A control that stands for the block, such as a link, a button or a
+  drag handle, still gets an accessible name: a neutral word in the
+  user's language, such as "Item".
+- A message about the block, such as a problem or an announcement, uses
+  the same neutral word. The client also shows a problem on the block
+  itself.
+- The client leaves it out where the user picks a block by its name:
+  relation choices and suggestions (6.5.2), search results (10.5) and
+  menu entries (10.6).
+
+A server SHOULD label every block that a user must find or pick. Ids
+still reach the client in pages, paths and values, so this rule keeps
+ids off the screen but does not hide them: a server MUST NOT put a
+secret in an id.
 
 ### 3.1 Marks
 
@@ -983,9 +1008,11 @@ logged (section 15).
 at `source` with that text as query `q`. It builds the path as for a query
 form (6.5.1) with one `text` input named `q`, so empty text adds no query.
 It offers the blocks of the fetched page as choices: the block id is the
-value, and the block label (default the id) is the text shown. `choices`
-MAY hold the current value with its label, so the client can show it
-before it fetches. The client treats the input as `text` when `source` is
+value, and the block label is the text shown. A block without a label
+(3) is not offered. `choices` SHOULD hold the current value with its
+label, so the client can show it before it fetches. When the client
+knows no label for the current value, it shows a neutral text such as
+"Selected item", never the value. The client treats the input as `text` when `source` is
 absent, breaks the path rules of 10.1 or contains `#`, or when the built
 path is longer than 2048 bytes. A client that does not know `relation` uses
 `text` too. A server MUST NOT use a `source` that already has the query key
@@ -2359,7 +2386,7 @@ no result.
 | Result | Value |
 |---|---|
 | path | The filled `to`. |
-| label | The block label, default the id. |
+| label | The block label. A block without a label (3) gives no result. |
 | detail | For a block of type `halyard.entry@1`: its `text` prop, when not empty. Otherwise none. |
 
 The client shows at most the first 20 results. Label and detail are plain text. The
@@ -2406,8 +2433,10 @@ stays the menu whether a client draws it as a column, a tab or a list.
 first action of the page, in page order, that is offered on the block
 (6.3, 6.6), has kind `open`, is not a query form (6.5.1) and has scope
 level `block`. A block with an entry action whose filled `to` follows the
-path rules of 10.1 is a **menu entry**. Its **label** is the block's
-label (section 13); its **path** is the filled `to`. A block whose entry
+path rules of 10.1 is a **menu entry**, when the block has a label
+(section 3). Its **label** is the block's label; its **path** is the
+filled `to`. The client leaves out a block that would be an entry but
+has no label, and reports it; a library's strict check reports it too. A block whose entry
 action breaks the path rules is not an entry, and the client reports it;
 it does not fall back to a later action. The block's other actions are
 ordinary actions.
@@ -2689,8 +2718,13 @@ at depth 0). For each node:
 
 The outline ignores decorations (section 20) and marks (3.1).
 
-A block's label is its `label`, or its id when `label` is absent or
-empty. A markup line uses the markup's `label` as sent.
+In the outline, a block's label is its `label`, or its id when `label` is
+absent or empty. This is the one place where an id stands in for a
+block's name: the outline text is for tests, agents and developer tools,
+and a client does not show it to the user. A client that draws a page
+as the outline for the user (14, 18.4) draws the same tree with the
+names of section 3, so it shows no ids. A markup line uses the markup's
+`label` as sent.
 A type or kind is written in canonical form when it is a valid type name,
 and as sent otherwise.
 
@@ -3252,7 +3286,8 @@ Nothing fails.
   vocabularies it registered, never by hand, and lists caps for a
   vocabulary only when it also has every vocabulary in its `requires`.
 - A block type, markup kind or link kind the client does not render is
-  drawn as an unsupported placeholder that shows its label. The client
+  drawn as an unsupported placeholder that shows its label, or a neutral
+  text such as "Unsupported item" when it has none (section 3). The client
   reports it, for example in a console or log. With caps in use, this
   points to a server bug.
 - A lens the client does not render gives the outline.

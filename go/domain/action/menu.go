@@ -32,8 +32,9 @@ func (r *Resolver) MenuEntries() []MenuEntry {
 }
 
 // BadMenuEntries returns the ids of the blocks of a menu page whose entry
-// action has a filled to that breaks the path rules, in block order: a
-// client reports them to developers (spec 10.6).
+// action has a filled to that breaks the path rules, or that have no
+// label, in block order: a client reports them to developers (spec 3,
+// 10.6).
 func (r *Resolver) BadMenuEntries() []string {
 	_, bad := r.menuEntries()
 	return bad
@@ -47,8 +48,8 @@ func (r *Resolver) menuEntries() (es []MenuEntry, bad []string) {
 			if a.Kind != halyard.KindOpen || a.Scope.Level != halyard.LevelBlock {
 				continue
 			}
-			if to, ok := r.Fill(a, b.ID, ""); ok && halyard.ValidPath(to) {
-				es = append(es, MenuEntry{ID: b.ID, Label: b.Name(), Path: to, Action: a})
+			if to, ok := r.Fill(a, b.ID, ""); ok && halyard.ValidPath(to) && b.Label != "" {
+				es = append(es, MenuEntry{ID: b.ID, Label: b.Label, Path: to, Action: a})
 			} else {
 				bad = append(bad, b.ID)
 			}
@@ -97,13 +98,30 @@ func (r *Resolver) MenuKeys() map[string]string {
 }
 
 // MenuProblems lists what is wrong with a page served as a menu page, for
-// a library's strict check (spec 10.6): more than MaxMainEntries main
-// entries (see TooManyMain). It holds no values.
+// a library's strict check (spec 3, 10.6): an entry without a label, and
+// more than MaxMainEntries main entries (see TooManyMain). It holds no
+// values.
 func (r *Resolver) MenuProblems() []string {
-	if r.TooManyMain() {
-		return []string{"menu: more than 3 main entries"}
+	var out []string
+	for i := range r.p.Blocks {
+		b := &r.p.Blocks[i]
+		if b.Label != "" {
+			continue
+		}
+		for _, a := range r.BlockActions(b.ID) {
+			if a.Kind != halyard.KindOpen || a.Scope.Level != halyard.LevelBlock {
+				continue
+			}
+			if to, ok := r.Fill(a, b.ID, ""); ok && halyard.ValidPath(to) {
+				out = append(out, "menu: an entry has no label")
+			}
+			break
+		}
 	}
-	return nil
+	if r.TooManyMain() {
+		out = append(out, "menu: more than 3 main entries")
+	}
+	return out
 }
 
 // TooManyMain reports whether more than MaxMainEntries entries of a menu

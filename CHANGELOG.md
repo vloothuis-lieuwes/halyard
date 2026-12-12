@@ -10,6 +10,22 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   hide button, a show button and Ctrl-\ / ⌘\, remembered in
   `localStorage` (`halyard.sidebarHidden`). Swift: `Renderers.lens` takes
   `head`, a view in place of the app's name at the head of the sidebar.
+- Core 3: a block's id is never shown to the user. A block without a
+  label has no name: no caption, no accessible name from the label. A
+  control for it is named with a neutral word ("Item", an input
+  "Field"), and a relation value without a known label shows "Selected
+  item". Menu entries, search results, relation choices and suggestions
+  leave out unlabelled blocks; a menu page with one fails the strict
+  check. The outline text keeps ids (core 13). Fallback (manifest 6.2):
+  the effective label of a block, markup or region is its label or
+  empty, never the id. TS: `nameOf` is removed. Lit: `BlockItem.label`
+  and `MarkupItem.label` become `name`, undefined without a label;
+  `unsupported` takes an optional label. Go: `Block.Name()` is removed;
+  `Resolver.MenuProblems` reports unlabelled entries. Swift:
+  `Block.name` and `Markup.name` are `String?`, nil without a label;
+  `BlockItem.label` and `MarkupItem.label` become `name`;
+  `LinkItem.blockLabel` becomes `blockName`. Elixir: `Block.name/1`
+  returns nil without a label; `Markup.name/1` is removed.
 - Core 20: a page may carry `decor`. A decoration applies to pages only
   when its `appliesTo` names the new target `page`. The client draws a
   page's decorations with its title where it heads the screen, and the

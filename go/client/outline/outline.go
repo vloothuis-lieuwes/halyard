@@ -52,10 +52,10 @@ func writeBlock(sb *strings.Builder, b *halyard.Block, ind string) {
 	if b.Type == baseline.TypeInputV1 {
 		in, _, ok := baseline.DecodeInputV1(b.Props)
 		if !ok {
-			sb.WriteString(ind + "- ! " + b.Type + ": " + b.Name() + "\n")
+			sb.WriteString(ind + "- ! " + b.Type + ": " + outlineName(b) + "\n")
 			return
 		}
-		line := ind + "- " + b.Name()
+		line := ind + "- " + outlineName(b)
 		if vs := action.InputPairs(in); len(vs) > 0 {
 			line += ": " + strings.Join(vs, ", ")
 		}
@@ -68,10 +68,10 @@ func writeBlock(sb *strings.Builder, b *halyard.Block, ind string) {
 		e, _, ok = baseline.DecodeEntryV1(b.Props)
 	}
 	if !ok {
-		sb.WriteString(ind + "- ! " + b.Type + ": " + b.Name() + "\n")
+		sb.WriteString(ind + "- ! " + b.Type + ": " + outlineName(b) + "\n")
 		return
 	}
-	sb.WriteString(ind + "- " + b.Name() + "\n")
+	sb.WriteString(ind + "- " + outlineName(b) + "\n")
 	for _, f := range e.Fields {
 		if f.Value != "" {
 			sb.WriteString(ind + "  " + f.Label + ": " + f.Value + "\n")
@@ -85,7 +85,7 @@ func writeBlock(sb *strings.Builder, b *halyard.Block, ind string) {
 func writeLinks(sb *strings.Builder, p *halyard.Page) {
 	names := map[string]string{}
 	for i := range p.Blocks {
-		names[p.Blocks[i].ID] = p.Blocks[i].Name()
+		names[p.Blocks[i].ID] = outlineName(&p.Blocks[i])
 	}
 	for i := range p.Links {
 		l := &p.Links[i]
@@ -100,4 +100,14 @@ func writeLinks(sb *strings.Builder, p *halyard.Page) {
 		}
 		sb.WriteString(head + ": " + from + " -> " + to + "\n")
 	}
+}
+
+// outlineName is a block's label in the outline text: its label, or its id
+// when the label is empty. Only the outline does this; it is for tests,
+// agents and developer tools, never shown to the user (spec 3, 13).
+func outlineName(b *halyard.Block) string {
+	if b.Label != "" {
+		return b.Label
+	}
+	return b.ID
 }

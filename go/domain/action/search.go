@@ -24,6 +24,10 @@ func (r *Resolver) SearchResults() []SearchResult {
 			break
 		}
 		b := &r.p.Blocks[i]
+		// A block without a label gives no result: ids are never shown (spec 3).
+		if b.Label == "" {
+			continue
+		}
 		for _, a := range r.BlockActions(b.ID) {
 			if a.Kind != halyard.KindOpen || a.Scope.Level != halyard.LevelBlock {
 				continue
@@ -32,7 +36,7 @@ func (r *Resolver) SearchResults() []SearchResult {
 			if !ok || !halyard.ValidPath(to) {
 				continue
 			}
-			res := SearchResult{Path: to, Label: b.Name()}
+			res := SearchResult{Path: to, Label: b.Label}
 			if b.Type == "halyard.entry@1" {
 				res.Detail, _ = b.Props["text"].(string)
 			}

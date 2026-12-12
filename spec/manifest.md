@@ -397,9 +397,10 @@ An expression gives one JSON value, or nothing. Its input is
 `{"label": <label>, "props": <props>}`:
 
 - `label` is the item's effective label: its `label`, or when that is
-  absent or empty, the id for a block or markup entry and the name part of
-  the kind for a link (core 3, 4, 5). A region entry has no label; its
-  effective label is its `id`, and a fallback cannot change it.
+  absent or empty, the empty string for a block or markup entry and the
+  name part of the kind for a link (core 3, 4, 5). An id is never a
+  label (core 3). A region entry has no label; its effective label is the
+  empty string, and a fallback cannot change it.
 - `props` is the item's props decoded against its type (section 4).
 
 An expression is an object with exactly one of these members:

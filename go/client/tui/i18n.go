@@ -136,6 +136,8 @@ var nl = map[string]string{
 	"This page has no actions.":          "Deze pagina heeft geen acties.",
 	"No fields to edit on %s.":           "Geen velden om te bewerken op %s.",
 	"Edit ":                              "Bewerk ",
+	"Item":                               "Item",
+	"Field":                              "Veld",
 	"Nowhere to move it.":                "Kan nergens heen.",
 	"Cancel":                             "Annuleren",
 	"Refused.":                           "Geweigerd.",

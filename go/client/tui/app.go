@@ -486,10 +486,10 @@ func (m *model) refresh(pv *pageView) {
 	pv.page, pv.res, pv.raw = p, res, raw
 	if pv.region == menuID {
 		pv.menu = menuPage{entries: raw.MenuEntries(), main: raw.MainEntries(), keys: raw.MenuKeys()}
-		// Entries whose path breaks the rules are reported (spec 10.6).
+		// Entries whose path breaks the rules or that have no label are reported (spec 3, 10.6).
 		if bad := raw.BadMenuEntries(); len(bad) > 0 && pv.menuLogged != p.Position {
 			pv.menuLogged = p.Position
-			m.r.log.Warn("menu entries with a bad path", "path", Line(clip(pv.sess.Path(), 512)), "blocks", len(bad))
+			m.r.log.Warn("menu entries with a bad path or no label", "path", Line(clip(pv.sess.Path(), 512)), "blocks", len(bad))
 		}
 	}
 	var factProbs []manifest.Problem
@@ -505,7 +505,7 @@ func (m *model) refresh(pv *pageView) {
 	pv.blockByID = make(map[string]*halyard.Block, len(p.Blocks))
 	pv.markupByID = make(map[string]*halyard.Markup, len(p.Markup))
 	for i := range p.Blocks {
-		pv.names[p.Blocks[i].ID] = p.Blocks[i].Name()
+		pv.names[p.Blocks[i].ID] = nameOrItem(&p.Blocks[i])
 		pv.blockByID[p.Blocks[i].ID] = &p.Blocks[i]
 	}
 	for i := range p.Markup {
@@ -1167,7 +1167,7 @@ func (m *model) actionMenu(pv *pageView) {
 	}
 	name := ""
 	if r.block != nil {
-		name = r.block.Name()
+		name = nameOrItem(r.block)
 	} else {
 		name = r.markup.Name()
 	}
@@ -1239,13 +1239,13 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 		return nil
 	}
 	if items := m.fieldItems(pv, r.block); len(items) > 0 {
-		m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
+		m.menu = actionsMenu(T("Edit ")+nameOrItem(r.block), items)
 		return nil
 	}
 	acts := pv.editActions(r)
 	switch len(acts) {
 	case 0:
-		m.setInfo(fmt.Sprintf(T("No fields to edit on %s."), r.block.Name()))
+		m.setInfo(fmt.Sprintf(T("No fields to edit on %s."), nameOrItem(r.block)))
 		return nil
 	case 1:
 		return m.perform(pv, acts[0], r.id())
@@ -1254,7 +1254,7 @@ func (m *model) edit(pv *pageView) tea.Cmd {
 	for _, a := range acts {
 		items = append(items, itemFor(pv, a, r.id()))
 	}
-	m.menu = actionsMenu(T("Edit ")+r.block.Name(), items)
+	m.menu = actionsMenu(T("Edit ")+nameOrItem(r.block), items)
 	return nil
 }
 
@@ -1333,9 +1333,10 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 		var items []menuItem
 		for _, t := range pv.res.DropTargets(a.ID, subject) {
 			target := t
-			label := target
-			if i := slices.IndexFunc(pv.page.Markup, func(mk halyard.Markup) bool { return mk.ID == target }); i >= 0 {
-				label = pv.page.Markup[i].Name()
+			// A drop target is labelled markup; never show its id (spec 3).
+			label := T("Item")
+			if i := slices.IndexFunc(pv.page.Markup, func(mk halyard.Markup) bool { return mk.ID == target }); i >= 0 && pv.page.Markup[i].Label != "" {
+				label = pv.page.Markup[i].Label
 			}
 			items = append(items, menuItem{label: Line(label), run: func(m *model) tea.Cmd {
 				return m.ask(pv, a, session.Performance{Subject: subject, Target: target})
@@ -1705,7 +1706,7 @@ func (pv *pageView) titled(i int) bool {
 		return false
 	}
 	h, b := pv.rows[i-1], pv.rows[i]
-	if h.markup == nil || h.markup.Layout() || b.depth != h.depth+1 || h.markup.Name() != b.block.Name() {
+	if h.markup == nil || h.markup.Layout() || b.depth != h.depth+1 || h.markup.Name() != b.block.Label {
 		return false
 	}
 	return i+1 >= len(pv.rows) || pv.rows[i+1].depth <= h.depth

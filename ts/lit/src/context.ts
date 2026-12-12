@@ -458,7 +458,7 @@ export class PageContext {
       const markup = r.page.markup ?? [];
       const targets = r.dropTargets(action.id, subj).map((id) => {
         const m = markup.find((x) => x.id === id);
-        return { id, label: m?.label || id };
+        return { id, label: m?.label || msg("item") };
       });
       this.targets = { action, subject: subj, targets };
       this.update();
@@ -542,7 +542,7 @@ export class PageContext {
     const form = r?.formOf(id);
     const input = form ? r!.formInputs(form)?.find((i) => i.block.id === id) : undefined;
     if (!form || !input || input.props.input !== "relation" || input.props.readonly) return;
-    this.relationLabels.set(id, choice.label || choice.value);
+    this.relationLabels.set(id, choice.label || msg("selectedItem"));
     this.setTyped(id, choice.value);
     if (r!.autosaveAction(form)) this.keep(id, null);
     this.update();

@@ -130,7 +130,7 @@ func newTextSel(b *halyard.Block, plines []PassageLine) *textSel {
 	text, _ := b.Props["text"].(string)
 	textLen := len([]rune(text))
 	covered := markCover(halyard.Marks(b), textLen)
-	s := &textSel{id: b.ID, label: Line(clip(b.Name(), 200)), anchor: -1, col: -1, styles: []lipgloss.Style{{}}}
+	s := &textSel{id: b.ID, label: Line(clip(nameOrItem(b), 200)), anchor: -1, col: -1, styles: []lipgloss.Style{{}}}
 	var key strings.Builder
 	gap := false
 	for _, pl := range plines {

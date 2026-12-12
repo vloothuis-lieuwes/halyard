@@ -160,9 +160,9 @@ func (l *testLens) SetPage(p *LensPage) {
 func (l *testLens) View(width, height int, st LensState) string {
 	var parts []string
 	for i, b := range l.p.Page.Blocks {
-		s := "[" + b.Name() + "]"
+		s := "[" + b.Label + "]"
 		if i == l.sel {
-			s = "{" + b.Name() + "}"
+			s = "{" + b.Label + "}"
 		}
 		if st.Marked[b.ID] {
 			s = "*" + s
