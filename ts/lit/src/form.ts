@@ -134,8 +134,9 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   const label = b.label || msg("field");
   // Example text inside the empty input; never a value (spec 6.5). A read-only input shows none.
   const hint = p.placeholder && !readonly ? p.placeholder : nothing;
-  const custom = readonly ? undefined : ctx.renderers.inputFor(p);
-  if (custom) return customControl(ctx, b, p, id, value, form, custom);
+  // A read-only input keeps the core display, except an app type: its raw value is the control's to show (spec 6.5).
+  const custom = readonly && !appInputType(p.input) ? undefined : ctx.renderers.inputFor(p);
+  if (custom) return customControl(ctx, b, p, id, value, readonly, form, custom);
   switch (p.input) {
     case "longtext": {
       // Suggestions in a Markdown input that can be edited (spec 6.5.2).
@@ -263,7 +264,7 @@ function suggester(ctx: PageContext, id: string): Suggester {
 }
 
 /** A registered control of input block b (spec 6.5), in a wrapper that carries the input's id for the form's keys and focus. */
-function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, form: string | null, render: InputRenderer): TemplateResult {
+function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, readonly: boolean, form: string | null, render: InputRenderer): TemplateResult {
   let wrapper: Element | undefined;
   const multi = p.input === "multichoice";
   const text = typeof value === "string" ? value : "";
@@ -291,15 +292,16 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
     props: p,
     value: text,
     values,
+    readonly,
     set: (v) => {
-      if (multi || typeof v !== "string") return;
+      if (readonly || multi || typeof v !== "string") return;
       // Loading or reformatting the shown text is not an edit.
       if (!ctx.typed.has(b.id) && v === text) return;
       ctx.setTyped(b.id, v);
       changed();
     },
     setValues: (v) => {
-      if (!multi || !Array.isArray(v) || !v.every((x) => typeof x === "string")) return;
+      if (readonly || !multi || !Array.isArray(v) || !v.every((x) => typeof x === "string")) return;
       // Choice values only, once each, in choice order, as the core control sets them.
       const all = p.choices.map((c) => c.value);
       const list = all.filter((x) => v.includes(x));
@@ -311,14 +313,16 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
     },
     // A pick keeps the input of an autosave form (spec 6.5.4).
     keep: () => {
-      if (auto()) ctx.keep(b.id, wrapper?.closest("form"));
+      if (!readonly && auto()) ctx.keep(b.id, wrapper?.closest("form"));
     },
-    enter: () => wrapper?.dispatchEvent(new CustomEvent("hy-enter", { bubbles: true })),
+    enter: () => {
+      if (!readonly) wrapper?.dispatchEvent(new CustomEvent("hy-enter", { bubbles: true }));
+    },
     suggest,
   };
   // A one-line <input> inside sets the draft with its input events; other elements fire input without a value.
   const onInput = (e: Event): void => {
-    if (!textLike) return;
+    if (!textLike || readonly) return;
     const v = (e.target as { value?: unknown }).value;
     if (typeof v === "string") control.set(v);
   };
@@ -351,7 +355,9 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
   const state =
     auto === "saving" ? msg("saving") : auto === "saved" ? msg("saved") : auto === "error" && !err ? msg("notSaved") : "";
-  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""}">
+  // An empty input has no value to read, so a style that draws inputs as text can still show the field.
+  const empty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+  return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
     ${p.input === "boolean" ? html`${c}${label}` : html`${label}${c}`}
     ${auto !== null ? html`<span class="hy-save-state ${auto ? `hy-state-${auto}` : ""}" aria-live="polite">${state}</span>` : nothing}
     ${p.help ? html`<div class="hy-help">${t(p.help)}</div>` : nothing}

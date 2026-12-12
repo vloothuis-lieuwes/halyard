@@ -414,3 +414,62 @@ describe("registered date and multichoice controls", () => {
     expect(server.submits.map((s) => s.values)).toEqual([{ due: "2026-12-24" }]);
   });
 });
+
+describe("a registered app type control", () => {
+  let server: FakeServer;
+  let app: HalyardAppElement;
+  let seen: Map<string, InputControl>;
+
+  beforeEach(async () => {
+    server = new FakeServer();
+    server.page = {
+      halyard: "2.1",
+      path: "/t/1",
+      title: "Task",
+      position: "1",
+      blocks: [
+        { id: "in:col", type: "halyard.input@1", label: "Colour", props: { name: "col", input: "acme.color", value: "red" } },
+        { id: "in:fix", type: "halyard.input@1", label: "Fixed", props: { name: "fix", input: "acme.color", value: "blue", readonly: true } },
+        { id: "in:note", type: "halyard.input@1", label: "Note", props: { name: "note", value: "" } },
+      ],
+      markup: [{ id: "f", kind: "halyard.form@1", label: "Details", start: "in:col", end: "in:note" }],
+      actions: [{ id: "save", kind: "submit", label: "Save", weight: "main", form: "f", scope: { level: "markup", target: "f" } }],
+    };
+    vi.stubGlobal("fetch", server.fetch);
+    seen = new Map();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    app.renderers = new Renderers().input("acme.color", (c) => {
+      seen.set(c.part, c);
+      return html`<span class="swatch" id=${c.id}>${c.value}</span>`;
+    });
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+  });
+
+  afterEach(() => {
+    app.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("draws a read-only input of the type too, and lets it change nothing", async () => {
+    expect(seen.get("in:col")!.readonly).toBe(false);
+    const fix = seen.get("in:fix")!;
+    expect(fix.readonly).toBe(true);
+    expect(app.querySelector('[data-hy-input="in:fix"] .swatch')?.textContent).toBe("blue");
+    fix.set("green");
+    fix.keep();
+    seen.get("in:col")!.set("pink");
+    await settle(app);
+    (app.querySelector(".hy-form .hy-buttons button") as HTMLButtonElement).click();
+    await settle(app);
+    expect(server.submits.at(-1)?.values).toEqual({ col: "pink", fix: "blue", note: "" });
+  });
+
+  it("marks an input without a value as empty", () => {
+    const wrapper = (id: string): Element => app.querySelector(`[data-hy-input="${id}"]`)!.closest(".hy-input")!;
+    expect(wrapper("in:note").classList.contains("hy-empty")).toBe(true);
+    expect(wrapper("in:col").classList.contains("hy-empty")).toBe(false);
+  });
+});

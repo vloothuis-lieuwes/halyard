@@ -69,6 +69,13 @@ export interface InputControl {
    */
   values: readonly string[];
   /**
+   * True for a read-only input of an app type (spec 6.5): show the value and
+   * let the user change nothing. {@link set}, {@link setValues},
+   * {@link keep} and {@link enter} then do nothing. A read-only input of a
+   * core type keeps the core display, so its control never sees true.
+   */
+  readonly: boolean;
+  /**
    * Records the draft. Call it only for changes the user made, never when
    * the editor loads or reformats the text: a call with the shown text and
    * no draft does nothing. Call it before {@link keep}, {@link enter} or
@@ -567,7 +574,8 @@ export class Renderers {
    * Other core types keep their own controls: it throws for them. A
    * `longtext` with a format that has no control of its own uses the plain
    * `longtext` control, except `markdown`, which keeps the core one. A
-   * read-only input keeps the core display.
+   * read-only input keeps the core display, except an app type: its
+   * control draws it, with {@link InputControl.readonly} set.
    */
   input(type: string, render: InputRenderer, opts: InputOptions = {}): this {
     this.inputs.set(inputKey(type, opts.format), render);

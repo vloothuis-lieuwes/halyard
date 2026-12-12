@@ -189,7 +189,8 @@ public struct Renderers {
     /// It traps for any other core type, which keeps its own control. A
     /// `longtext` with a format that has no control of its own uses the plain
     /// `longtext` control, except `markdown`, which keeps the core one. A
-    /// read-only input keeps the core display.
+    /// read-only input keeps the core display, except an app type: its
+    /// control draws it, with `InputControl.readonly` set.
     public mutating func input<V: View>(_ type: String, format: String? = nil, @ViewBuilder _ view: @escaping (InputControl) -> V) {
         guard let key = inputKey(type, format) else {
             preconditionFailure("halyard: no control may replace input \(type)\(format.map { " with format \($0)" } ?? "")")
