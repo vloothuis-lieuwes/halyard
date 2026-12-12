@@ -809,23 +809,25 @@ An input block's `label` is the input's label. Its props (17):
 | hints | `min`, `max`, `step`, `minLength`, `maxLength`, `pattern` (6.5.3). |
 | `source`, `format`, `create`, `suggest` | For `relation` and `longtext` (6.5.2). |
 
-**App input types.** A vocabulary MAY define its own input types, such
-as a colour picker. An **app type** is an `input` value of the form
+**App input types.** A vocabulary MAY define its own input types, such as
+a colour picker. An **app type** is an `input` value of the form
 `vocab.name`: a vocabulary name, one `.`, and a name part, each matching
 `[a-z][a-z0-9-]*` as in 2.1, such as `halyard-components.color`. It is
 not a type name (2.1): it has no `@` and no version, and a new value form
 is a new name. A core input type never contains a `.`, and the vocabulary
 `halyard` defines no app type, so an app type never clashes with one the
-core adds later. The vocabulary defines the value: one string, in a form a
-user can type, because a client without a control for the type uses
+core adds later. The vocabulary defines the value: one string, in a form
+a user can type, because a client without a control for the type uses
 `text`. Values, query pairs and keeping (6.5.4) are as for `text`, and so
 are the hints `minLength`, `maxLength` and `pattern` (6.5.3). A client
 draws an app type with a control only when the app registers one for that
-name. An app control never replaces the control of a core type with a
-value form of its own, such as `choice`, `relation` or `file`, and an
-`input` value that is neither a core type nor an app type reads as `text`.
-A decoration that colours the chosen value of a `choice` (20.5) does not
-replace the control.
+name. That control also draws a `readonly` input of the type: it shows
+the value and lets the user change nothing, since the value form need not
+read well as text. An app control never replaces the control of a core
+type with a value form of its own, such as `choice`, `relation` or
+`file`, and an `input` value that is neither a core type nor an app type
+reads as `text`. A decoration that colours the chosen value of a `choice`
+(20.5) does not replace the control.
 
 **Replacing a core control.** A client library MAY let an app replace the
 control of `text`, of `longtext`, of `longtext` with one `format`, of

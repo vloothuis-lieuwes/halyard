@@ -706,14 +706,14 @@ halyard-app .hy-indent {
   }
 }
 
+/* The state keeps its line while empty: text appearing under the input
+   would move the buttons below it between press and release, and the
+   click would miss. */
 .hy-save-state {
+  display: block;
   color: var(--hy-muted);
   font-size: 0.85rem;
   min-height: 1lh;
-}
-
-.hy-save-state:empty {
-  display: none;
 }
 
 .hy-save-state.hy-state-error {

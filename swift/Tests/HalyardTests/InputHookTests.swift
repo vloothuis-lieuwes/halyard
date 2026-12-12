@@ -91,3 +91,22 @@ private actor Keeper: SessionClient {
     #expect(await client.submits.map(\.values) == [["title": .string("Fix it")]])
     #expect(control.suggest == nil && control.preview == nil)
 }
+
+@MainActor @Test func aReadOnlyControlChangesNothing() async throws {
+    let client = Keeper(autosavePage())
+    let session = PageSession(client: client, path: "/task")
+    try await session.load()
+    let c = PageContext(session: session, renderers: Renderers()) { _, _ in }
+    let block = session.page!.blocks[0]
+    let control = makeInputControl(c, block: block, input: FormInput(block)!, form: "f", autosave: true, readonly: true) { $0 }
+    #expect(control.readonly)
+    control.focusChanged(true)
+    control.value.wrappedValue = "Draft"
+    #expect(c.typed[block.id] == nil)
+    #expect(control.value.wrappedValue == "Fix")
+    #expect(!control.dropDraft())
+    control.focusChanged(false)
+    control.keep()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(await client.submits.isEmpty)
+}

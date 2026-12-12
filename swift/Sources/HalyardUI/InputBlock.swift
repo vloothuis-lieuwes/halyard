@@ -28,7 +28,10 @@ struct InputBlock: View {
         let readonly = input.readonly || form == nil || context.held
         let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
         VStack(alignment: .leading, spacing: 4) {
-            if readonly {
+            if readonly, appInputType(input.type), let custom = context.renderers.inputFor(input.props) {
+                // An app type's value is the control's to show, also read-only (spec 6.5).
+                custom(makeInputControl(context, block: block, input: input, form: form, autosave: false, readonly: true) { $0 })
+            } else if readonly {
                 LabeledContent {
                     HStack(spacing: 6) {
                         if input.type == "choice", let c = choiceColor { ChoiceDot(color: c) }
@@ -330,7 +333,7 @@ struct InputBlock: View {
 /// The control a registered view gets for input block of context (spec
 /// 6.5). apply makes a view the control's text field.
 @MainActor
-func makeInputControl(_ context: PageContext, block: Block, input: FormInput, form: ID?, autosave: Bool,
+func makeInputControl(_ context: PageContext, block: Block, input: FormInput, form: ID?, autosave: Bool, readonly: Bool = false,
     apply: @escaping (AnyView) -> AnyView) -> InputControl
 {
     let id = block.id
@@ -338,16 +341,17 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
     let markdown = input.type == "longtext" && input.props.format == "markdown"
     let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
     return InputControl(
-        label: input.label.isEmpty ? context.strings(.field) : input.label, required: input.required, props: input.props,
-        value: Binding(get: { (context.typed[id] ?? input.initial).stringValue ?? "" }, set: { v in
-            // Loading or reformatting the shown text is not an edit.
-            if context.typed[id] == nil, v == page { return }
+        label: input.label.isEmpty ? context.strings(.field) : input.label, required: input.required, readonly: readonly,
+        props: input.props,
+        value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
+            // A read-only input takes no edit; loading or reformatting the shown text is not one either.
+            if readonly || (context.typed[id] == nil && v == page) { return }
             context.setTyped(id, .string(v))
         }),
-        keep: { context.keep(id) },
-        enter: { if let form { context.enter(id, form: form) } },
-        focusChanged: { context.inputFocus(id, $0, autosave: autosave) },
-        dropDraft: { context.dropDraft(id) },
+        keep: { if !readonly { context.keep(id) } },
+        enter: { if !readonly, let form { context.enter(id, form: form) } },
+        focusChanged: { if !readonly { context.inputFocus(id, $0, autosave: autosave) } },
+        dropDraft: { readonly ? false : context.dropDraft(id) },
         suggest: entries.isEmpty ? nil : InputSuggest(entries: entries) { try await context.suggestions($0, query: $1) },
         preview: markdown ? Binding(get: { context.preview.contains(id) },
             set: { if $0 { context.preview.insert(id) } else { context.preview.remove(id) } }) : nil,
@@ -370,6 +374,11 @@ public struct InputControl {
     /// The input block's label.
     public let label: String
     public let required: Bool
+    /// True for a read-only input of an app type (spec 6.5): show the value
+    /// and let the user change nothing. Setting `value`, `keep`, `enter` and
+    /// `dropDraft` then do nothing. A read-only input of a core type keeps
+    /// the core display, so its control never sees true.
+    public let readonly: Bool
     /// The decoded props of the input block.
     public let props: Baseline.InputV1
     /// The draft, else the server value. It changes when the draft is dropped

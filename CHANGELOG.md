@@ -3,6 +3,14 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 6.5: the control of an app input type also draws a `readonly`
+  input of that type, since its value form need not read well as text.
+  Lit and Swift: `InputControl.readonly`; while it is set, the control's
+  edits, keep and enter do nothing.
+- Lit: an input without a value has the class `hy-empty`, so a style
+  that draws inputs as text can still show an empty field. The autosave
+  state keeps its line while empty: text appearing under an input moved
+  the buttons below it between press and release, and the click missed.
 - Core 10.6: the head of the menu. A vocabulary may let the menu page's
   lens draw something in place of the app's name, such as a place switch;
   the page's decorations go around it (20.4). The user may hide the menu
