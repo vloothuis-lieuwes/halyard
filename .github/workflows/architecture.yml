@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 env:
-  # archplan v26.12.13
-  ARCHPLAN_SHA: dcec0de7872a2c0eccf1643d4f57188420886cc4
+  # archplan develop with trace-go (vloothuis/archplan#49)
+  ARCHPLAN_SHA: 6eddae0843b10da480c1e4c277afc8d63c740373
 
 jobs:
   archplan:

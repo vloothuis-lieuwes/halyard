@@ -4,7 +4,7 @@
   "export": [
     "archplan export-elixir -C elixir -o {out}",
     {
-      "cmd": "archplan-go -C go -o {out}",
+      "cmd": "archplan-go -C go -steps '.archplan/sequences-go/*.json' -o {out}",
       "prefix": "go"
     },
     "archplan export-lite swift --language swift -o {out}"

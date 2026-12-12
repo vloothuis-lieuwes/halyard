@@ -11,3 +11,4 @@ suggest-state.json
 parts/
 agents/
 sequences/
+sequences-go/
