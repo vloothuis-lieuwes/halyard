@@ -1,0 +1,103 @@
+name: Architecture
+
+# Runs archplan ci on each pull request: new findings, the ratchet and a
+# diagram of the dependencies that changed. The check job runs the pull
+# request's code with a read-only token and no secrets; the comment job
+# posts the summary and does not run that code. See
+# https://github.com/vloothuis/archplan/blob/develop/docs/ci.md.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # archplan v26.12.13
+  ARCHPLAN_SHA: dcec0de7872a2c0eccf1643d4f57188420886cc4
+
+jobs:
+  archplan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - name: Install archplan
+        run: |
+          git clone --quiet https://github.com/vloothuis/archplan "$RUNNER_TEMP/archplan"
+          git -C "$RUNNER_TEMP/archplan" checkout --quiet "$ARCHPLAN_SHA"
+          go build -C "$RUNNER_TEMP/archplan/exporters/archplan-go" -o "$RUNNER_TEMP/bin/archplan-go" .
+          echo "$RUNNER_TEMP/archplan/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # The Elixir exporter reads the compiled modules. On a cold build it
+      # assigns some files to other components, so compile both sides first.
+      - name: Export the base
+        run: |
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach --quiet "$base" "$(git merge-base "origin/$BASE_REF" HEAD)"
+          rm -rf "$base/.archplan"
+          cp -R .archplan "$base/.archplan"
+          rm -rf "$base/.archplan/sequences" "$base/.archplan/model.archmodel.json"
+          (cd "$base/elixir" && mix deps.get && mix compile)
+          rc=0
+          (cd "$base" && archplan ci --no-diagram --summary /dev/null) || rc=$?
+          test "$rc" -le 1
+          test -s "$base/.archplan/model.archmodel.json"
+        env:
+          ARCHPLAN_CI_TRUST: "1"
+          BASE_REF: ${{ github.base_ref }}
+      # Export the head from the same state as the base: no model file.
+      - name: Compile the head
+        run: |
+          rm -f .archplan/model.archmodel.json
+          (cd elixir && mix deps.get && mix compile)
+      - name: archplan ci
+        run: >
+          archplan ci --base "origin/$BASE_REF"
+          --base-model "$RUNNER_TEMP/base/.archplan/model.archmodel.json"
+          --format github --summary archplan-summary.md --diagram-dir archplan-diagrams
+        env:
+          ARCHPLAN_CI_TRUST: "1"
+          BASE_REF: ${{ github.base_ref }}
+      - if: always()
+        run: test -f archplan-summary.md && cat archplan-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: archplan
+          if-no-files-found: ignore
+          path: |
+            archplan-summary.md
+            archplan-diagrams/
+
+  comment:
+    needs: archplan
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archplan
+      - run: >
+          test -f archplan-summary.md &&
+          gh pr comment "$PR" --repo "$REPO" --body-file archplan-summary.md
+          --edit-last --create-if-none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}

@@ -8,6 +8,14 @@
   "target": ".archplan/target.archmodel.json",
   "warnings": [],
   "planned_refactors": [],
-  "open_questions": [],
+  "open_questions": [
+    {
+      "thread": "th-3cde3dec",
+      "anchor": "suggest",
+      "target": "suggest",
+      "text": "Auto mode is on.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+      "blocks": null
+    }
+  ],
   "tasks": []
 }
