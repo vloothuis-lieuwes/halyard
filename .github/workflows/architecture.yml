@@ -59,9 +59,11 @@ jobs:
         env:
           ARCHPLAN_CI_TRUST: "1"
           BASE_REF: ${{ github.base_ref }}
+      # Export the head from the same state as the base: no model file.
       - name: Compile the head
-        working-directory: elixir
-        run: mix deps.get && mix compile
+        run: |
+          rm -f .archplan/model.archmodel.json
+          (cd elixir && mix deps.get && mix compile)
       - name: archplan ci
         run: >
           archplan ci --base "origin/$BASE_REF"
