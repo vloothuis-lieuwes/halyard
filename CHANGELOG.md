@@ -13,6 +13,17 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   resolver. Swift: `Renderers.pageDecoration` draws one with a page title,
   in the middle of the navigation bar; `Catalog.decorationAppliesToPage`
   and `pageDecorFor`.
+- Core 6.5: a library may also replace the control of `date` and of
+  `multichoice`, such as a date field in the user's language or a list
+  that opens. The value form stays: `YYYY-MM-DD` or empty, and a list of
+  choice values. A client never sends a `date` draft that is not a real
+  date in that form. Lit: `Renderers.input("date" | "multichoice")`;
+  `InputControl` gains `values` and `setValues` for
+  `multichoice` (code that builds an `InputControl` adds them); a date or multichoice control calls `set` or `setValues`, and `keep`,
+  itself, its inner input events are not the value, and its draft
+  applies a form that applies as the user types at once. A multichoice
+  control names itself with `aria-labelledby` to `labelId`. The form check
+  says "Enter a valid date." for such a draft. Swift keeps its controls.
 - Core 6.5: an action names the form it sends with `form`, the form's id,
   as HTML `<button form>`. Its scope only places it: a page action, or a
   markup action on the form, an aside or a section. Its subject stays the

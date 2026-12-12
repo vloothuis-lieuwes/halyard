@@ -4,6 +4,7 @@ import {
   appInputType,
   baseline,
   initialValue,
+  parseRaw,
   QUERY_DEBOUNCE_MS,
   relationPath,
   suggestChoices,
@@ -71,6 +72,14 @@ export function checkInputs(
       case "multichoice":
         if (p.required && !(Array.isArray(v) && v.some((x) => x !== ""))) errors[id] = msg("chooseAtLeastOne");
         continue;
+      case "date": {
+        // A replacing control may hold text that is not a date; it is never sent (spec 6.5). The server's own value is its to check.
+        const text = typeof v === "string" ? v : "";
+        if (text === "") {
+          if (p.required) errors[id] = msg("fillThisIn");
+        } else if (text !== p.value && parseRaw("date", text) === "malformed") errors[id] = msg("enterDate");
+        continue;
+      }
       case "number": {
         const text = typeof v === "string" ? v.trim() : "";
         if (text === "") {
@@ -125,7 +134,7 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   // Example text inside the empty input; never a value (spec 6.5). A read-only input shows none.
   const hint = p.placeholder && !readonly ? p.placeholder : nothing;
   const custom = readonly ? undefined : ctx.renderers.inputFor(p);
-  if (custom) return customControl(ctx, b, p, id, text, form, custom);
+  if (custom) return customControl(ctx, b, p, id, value, form, custom);
   switch (p.input) {
     case "longtext": {
       // Suggestions in a Markdown input that can be edited (spec 6.5.2).
@@ -248,8 +257,17 @@ function suggester(ctx: PageContext, id: string): Suggester {
 }
 
 /** A registered control of input block b (spec 6.5), in a wrapper that carries the input's id for the form's keys and focus. */
-function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, text: string, form: string | null, render: InputRenderer): TemplateResult {
+function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, value: unknown, form: string | null, render: InputRenderer): TemplateResult {
   let wrapper: Element | undefined;
+  const multi = p.input === "multichoice";
+  const text = typeof value === "string" ? value : "";
+  const values: readonly string[] = multi && Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+  // Text-like controls may set the draft with a one-line <input>; a date or multichoice control calls set itself.
+  const textLike = p.input === "text" || p.input === "longtext" || appInputType(p.input);
+  // A date or multichoice draft applies a form that applies as the user types at once (spec 6.5.1); text waits for the input event.
+  const changed = (): void => {
+    if (!textLike) wrapper?.dispatchEvent(new Event("input", { bubbles: true }));
+  };
   const auto = (): boolean => !!form && !!ctx.resolver?.autosaveAction(form);
   const entries = p.input === "longtext" && p.format === "markdown" ? suggestEntries(p.suggest) : [];
   const suggest: InputSuggest | null = entries.length
@@ -266,10 +284,24 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
     label: b.label || b.id,
     props: p,
     value: text,
+    values,
     set: (v) => {
+      if (multi || typeof v !== "string") return;
       // Loading or reformatting the shown text is not an edit.
       if (!ctx.typed.has(b.id) && v === text) return;
       ctx.setTyped(b.id, v);
+      changed();
+    },
+    setValues: (v) => {
+      if (!multi || !Array.isArray(v) || !v.every((x) => typeof x === "string")) return;
+      // Choice values only, once each, in choice order, as the core control sets them.
+      const all = p.choices.map((c) => c.value);
+      const list = all.filter((x) => v.includes(x));
+      const shown = all.filter((x) => values.includes(x));
+      // Loading the shown list is not an edit.
+      if (!ctx.typed.has(b.id) && list.length === shown.length && list.every((x, i) => x === shown[i])) return;
+      ctx.setTyped(b.id, list);
+      changed();
     },
     // A pick keeps the input of an autosave form (spec 6.5.4).
     keep: () => {
@@ -280,10 +312,12 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
   };
   // A one-line <input> inside sets the draft with its input events; other elements fire input without a value.
   const onInput = (e: Event): void => {
+    if (!textLike) return;
     const v = (e.target as { value?: unknown }).value;
     if (typeof v === "string") control.set(v);
   };
-  return html`<div class="hy-custom-input" data-hy-input=${b.id} ${ref((el) => (wrapper = el))} @input=${onInput}>${render(control)}</div>`;
+  // A form that applies as the user types waits for a pause only after typing (spec 6.5.1).
+  return html`<div class="hy-custom-input" data-hy-input=${b.id} data-hy-typing=${textLike ? "" : nothing} ${ref((el) => (wrapper = el))} @input=${onInput}>${render(control)}</div>`;
 }
 
 /**
@@ -301,7 +335,12 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const id = ctx.elementId(b.id);
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
   const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
-  const label = p.input === "multichoice" ? html`<span class="hy-input-label" id=${id}>${text}</span>` : html`<label id=${`${id}-label`} for=${id}>${text}</label>`;
+  // A multichoice may be a group, which a <label for> cannot name: the core group takes the label's id, a registered control aria-labelledby.
+  const custom = p.input === "multichoice" && !readonly && !!ctx.renderers.inputFor(p);
+  const label =
+    p.input !== "multichoice"
+      ? html`<label id=${`${id}-label`} for=${id}>${text}</label>`
+      : html`<span class="hy-input-label" id=${custom ? `${id}-label` : id}>${text}</span>`;
   const c = control(ctx, b, p, id, value, readonly, form);
   const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
   const state =
@@ -408,7 +447,7 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
       // The timer lives on the form state, so a redraw between keys does not lose it.
       if (st.timer) clearTimeout(st.timer);
       st.timer = undefined;
-      const typing = (el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement || !!el.closest(".hy-custom-input");
+      const typing = (el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement || !!el.closest(".hy-custom-input[data-hy-typing]");
       if (typing) st.timer = setTimeout(() => run(query, form), QUERY_DEBOUNCE_MS);
       else run(query, form);
     }}

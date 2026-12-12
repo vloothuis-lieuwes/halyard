@@ -800,14 +800,20 @@ value form of its own, such as `choice`, `relation` or `file`, and an
 A decoration that colours the chosen value of a `choice` (20.5) does not
 replace the control.
 
-**Replacing a text control.** A client library MAY let an app replace the
-control of `text`, of `longtext`, or of `longtext` with one `format`, such
-as a rich Markdown editor for `format: "markdown"`. The value stays the
-input's text. The replacing control follows the same rules as the core
-one: keeping (6.5.4), Escape, Enter, focus, the display rules of the
-format and the suggestions of 6.5.2. It sets a draft only for the user's
-edits, never when it loads or reformats the text. A read-only input keeps
-the client's own display.
+**Replacing a core control.** A client library MAY let an app replace the
+control of `text`, of `longtext`, of `longtext` with one `format`, of
+`date` or of `multichoice`, such as a rich Markdown editor for `format:
+"markdown"`, a date field in the user's language, or a list that opens.
+The value form stays: the input's text, a `date` as `YYYY-MM-DD` or empty,
+and a `multichoice` as a list of choice values. The replacing control
+follows the same rules as the core one: keeping (6.5.4), Escape, Enter,
+focus, and, where they apply, the display rules of the format and the
+suggestions of 6.5.2. It sets a draft only for the user's edits, never
+when it loads or reformats the value. A client checks a `date` draft
+before it sends it: a value that is not a real date in that form (17) is
+not sent. Of a `multichoice` list, the client keeps only choice values,
+once each. A read-only input keeps the client's own display. The other
+core types keep their own controls.
 
 **The form's inputs** are every input block in the form's subtree (4.3),
 including blocks under child markup, in block order.

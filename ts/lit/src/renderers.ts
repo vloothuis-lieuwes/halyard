@@ -41,13 +41,13 @@ export type Decode<P> = (props: unknown) => DecodeResult<P>;
 
 /**
  * What a registered input control gets (spec 6.5): a control for an app
- * input type, or one that replaces the core control of `text` or
- * `longtext` with a format (see {@link Renderers.input}).
+ * input type, or one that replaces the core control of `text`, `longtext`
+ * with a format, `date` or `multichoice` (see {@link Renderers.input}).
  */
 export interface InputControl {
   /** The id for the control's focusable element, so the label names it and core can focus it. */
   id: string;
-  /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>` sets `aria-labelledby` to it. */
+  /** The id of the label element. A control whose focusable element is not an `<input>` or `<textarea>`, and every `multichoice` control, sets `aria-labelledby` to it. */
   labelId: string;
   /** The value of `data-hy-input-part` for a part of the control drawn outside its template. */
   part: string;
@@ -63,12 +63,30 @@ export interface InputControl {
    */
   value: string;
   /**
+   * For `multichoice`: the chosen values, the draft or the server's, in the
+   * order given. Like {@link value}, it changes when the draft is dropped,
+   * cleared after a save, or the page changes. Empty for other types.
+   */
+  values: readonly string[];
+  /**
    * Records the draft. Call it only for changes the user made, never when
    * the editor loads or reformats the text: a call with the shown text and
    * no draft does nothing. Call it before {@link keep}, {@link enter} or
    * focus leaving, so the last edit is in the draft.
+   *
+   * A `date` control passes `YYYY-MM-DD`, empty, or the text the user typed
+   * when it is not a date, which the form then refuses to send (spec 6.5).
+   * A `multichoice` control calls {@link setValues} instead; there `set`
+   * does nothing.
    */
   set(value: string): void;
+  /**
+   * For `multichoice`: records the chosen choice values as the draft, as
+   * {@link set} does for text. The draft keeps choice values only, once
+   * each, in choice order. A call with the shown list and no draft does
+   * nothing. Other types ignore it.
+   */
+  setValues(values: readonly string[]): void;
   /** Keeps the input in an autosave form, as a pick does (spec 6.5.4). */
   keep(): void;
   /**
@@ -114,9 +132,12 @@ export interface InputOptions {
 
 /**
  * A registered input control. Draw the focusable element with
- * {@link InputControl.id}. A one-line control may use an `<input>`: its
- * bubbling `input` events set the draft. Any other control calls
- * {@link InputControl.set}. Keys the control handles itself, such as Enter
+ * {@link InputControl.id}. A one-line control for text or an app type may
+ * use an `<input>`: its bubbling `input` events set the draft. Any other
+ * control, and every `date` and `multichoice` control, calls
+ * {@link InputControl.set} or {@link InputControl.setValues}, which also
+ * applies a form that applies as the user types (spec 6.5.1); it calls {@link InputControl.keep} after a pick
+ * or a toggle (spec 6.5.4). Keys the control handles itself, such as Enter
  * or Escape while its own list is open, must call `preventDefault`. Keep
  * every focusable part inside the drawn template, or mark a part drawn
  * elsewhere, such as a list attached to the body, with the attribute
@@ -523,7 +544,8 @@ export class Renderers {
    * - an app input type, such as `acme.color`;
    * - `text`, or `longtext` with no format, or with `opts.format`
    *   `markdown` or an app format (`x-...`), such as
-   *   `input("longtext", render, { format: "markdown" })`.
+   *   `input("longtext", render, { format: "markdown" })`;
+   * - `date` or `multichoice`. The value form stays (spec 6.5).
    *
    * Other core types keep their own controls: it throws for them. A
    * `longtext` with a format that has no control of its own uses the plain
@@ -545,7 +567,7 @@ export class Renderers {
       }
       return this.inputs.get("longtext");
     }
-    return p.input === "text" || appInputType(p.input) ? this.inputs.get(p.input) : undefined;
+    return REPLACEABLE.has(p.input) || appInputType(p.input) ? this.inputs.get(p.input) : undefined;
   }
 
   constructor(opts: RenderersOptions = {}) {
@@ -844,10 +866,13 @@ function appFormat(f: string | undefined): f is string {
   return !!f && f.length > 2 && f.startsWith("x-");
 }
 
+/** Core input types, other than `longtext`, whose control an app may replace (spec 6.5). */
+const REPLACEABLE: ReadonlySet<string> = new Set(["text", "date", "multichoice"]);
+
 /** The registry key of a control for type and format; throws for a type or format no control may take. */
 function inputKey(type: string, format: string | undefined): string {
   if (appInputType(type) && format === undefined) return type;
-  if (type === "text" && format === undefined) return type;
+  if (REPLACEABLE.has(type) && format === undefined) return type;
   if (type === "longtext") {
     if (format === undefined) return type;
     if (format === "markdown" || appFormat(format)) return `longtext/${format}`;

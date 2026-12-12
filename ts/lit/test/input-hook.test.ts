@@ -97,7 +97,7 @@ function editor(seen: Map<string, InputControl>, tag: string): InputRenderer {
 }
 
 describe("registered controls for core inputs (spec 6.5)", () => {
-  it("accepts text and longtext with markdown or an app format, and refuses other core types", () => {
+  it("accepts text, longtext with markdown or an app format, date and multichoice, and refuses other core types", () => {
     const r = new Renderers();
     const draw: InputRenderer = () => html``;
     expect(() => r.input("text", draw)).not.toThrow();
@@ -105,7 +105,9 @@ describe("registered controls for core inputs (spec 6.5)", () => {
     expect(() => r.input("longtext", draw, { format: "markdown" })).not.toThrow();
     expect(() => r.input("longtext", draw, { format: "x-acme" })).not.toThrow();
     expect(() => r.input("acme.color", draw)).not.toThrow();
-    for (const [type, format] of [["choice"], ["relation"], ["file"], ["boolean"], ["date"], ["number"], ["multichoice"], ["longtext", "html"], ["longtext", "x-"], ["text", "markdown"], ["acme.color", "markdown"]] as const)
+    expect(() => r.input("date", draw)).not.toThrow();
+    expect(() => r.input("multichoice", draw)).not.toThrow();
+    for (const [type, format] of [["choice"], ["relation"], ["file"], ["boolean"], ["number"], ["date", "x-a"], ["multichoice", "markdown"], ["longtext", "html"], ["longtext", "x-"], ["text", "markdown"], ["acme.color", "markdown"]] as const)
       expect(() => r.input(type, draw, format ? { format } : {}), `${type} ${format ?? ""}`).toThrow();
   });
 });
@@ -233,5 +235,182 @@ describe("a registered markdown control", () => {
     const aborted = s.choices({ trigger: "@", query: "b", start: 3 }, ctl.signal);
     ctl.abort();
     expect(await aborted).toBeNull();
+  });
+});
+
+function picks(): Page {
+  return {
+    halyard: "2.1",
+    path: "/t/1",
+    title: "Task",
+    position: "1",
+    blocks: [
+      { id: "in:due", type: "halyard.input@1", label: "Due", props: { name: "due", input: "date", value: "2026-12-12" } },
+      {
+        id: "in:tags",
+        type: "halyard.input@1",
+        label: "Tags",
+        props: { name: "tags", input: "multichoice", values: ["b"], choices: [{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }] },
+      },
+      { id: "in:ro", type: "halyard.input@1", label: "Fixed", props: { name: "ro", input: "multichoice", readonly: true, values: ["a"], choices: [{ value: "a", label: "A" }] } },
+    ],
+    markup: [{ id: "f", kind: "halyard.form@1", label: "Details", start: "in:due", end: "in:ro" }],
+    actions: [{ id: "save", kind: "submit", label: "Save", commit: "change", form: "f", scope: { level: "markup", target: "f" } }],
+  };
+}
+
+describe("registered date and multichoice controls", () => {
+  let server: FakeServer;
+  let app: HalyardAppElement;
+  let seen: Map<string, InputControl>;
+  const wrap = (id: string): HTMLElement => app.querySelector<HTMLElement>(`.hy-custom-input[data-hy-input="${id}"]`)!;
+
+  async function mount(): Promise<void> {
+    server.page = picks();
+    seen = new Map();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    const draw: InputRenderer = (c) => {
+      seen.set(c.part, c);
+      return html`<input class="own" id=${c.id} type="text" .value=${c.value} />`;
+    };
+    app.renderers = new Renderers().input("date", draw).input("multichoice", (c) => {
+      seen.set(c.part, c);
+      return html`<button class="own" id=${c.id} type="button" aria-labelledby=${c.labelId}>${c.values.join(", ")}</button>`;
+    });
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+  }
+
+  beforeEach(() => {
+    server = new FakeServer();
+    vi.stubGlobal("fetch", server.fetch);
+  });
+
+  afterEach(() => {
+    app.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("hands over the value form of the type and names the control with the label", async () => {
+    await mount();
+    expect(seen.get("in:due")!.value).toBe("2026-12-12");
+    expect(seen.get("in:due")!.values).toEqual([]);
+    expect(seen.get("in:tags")!.values).toEqual(["b"]);
+    const tags = seen.get("in:tags")!;
+    // A list control may be a group, so the label has no for: the control points at it.
+    const label = app.querySelector(`#${CSS.escape(tags.labelId)}`)!;
+    expect(label.localName).toBe("span");
+    expect(label.textContent).toContain("Tags");
+    expect(app.querySelector(`[for="${CSS.escape(tags.id)}"]`)).toBeNull();
+    // A read-only multichoice keeps the core display, named as a group.
+    expect(seen.has("in:ro")).toBe(false);
+    expect(app.querySelector('[data-hy-input="in:ro"][type=checkbox]')).not.toBeNull();
+    // Only text-like controls are typing for a form that applies as the user types.
+    expect(wrap("in:due").hasAttribute("data-hy-typing")).toBe(false);
+    expect(wrap("in:tags").hasAttribute("data-hy-typing")).toBe(false);
+  });
+
+  it("sends a list from a multichoice control, ignores a load of the shown list and values of the wrong form", async () => {
+    await mount();
+    const tags = seen.get("in:tags")!;
+    tags.setValues(["b"]);
+    tags.set("b");
+    tags.setValues([1 as unknown as string]);
+    tags.setValues("ab" as unknown as string[]);
+    tags.keep();
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    seen.get("in:tags")!.setValues(["a", "b"]);
+    seen.get("in:tags")!.keep();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ tags: ["a", "b"] }]);
+  });
+
+  it("keeps choice values only, once each, in choice order", async () => {
+    await mount();
+    const tags = seen.get("in:tags")!;
+    // The shown list in another order, or doubled, is no edit.
+    tags.setValues(["b", "b"]);
+    tags.keep();
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    seen.get("in:tags")!.setValues(["c", "zz", "a", "c"]);
+    seen.get("in:tags")!.keep();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ tags: ["a", "c"] }]);
+  });
+
+  it("drops a list draft on Escape", async () => {
+    await mount();
+    seen.get("in:tags")!.setValues(["a"]);
+    await settle(app);
+    const esc = key(wrap("in:tags").querySelector("button")!, "Escape");
+    expect(esc.defaultPrevented).toBe(true);
+    await settle(app);
+    seen.get("in:tags")!.keep();
+    await settle(app);
+    expect(server.submits).toEqual([]);
+  });
+
+  it("applies a form that refines its own page at once when a date or list is set", async () => {
+    const page = picks();
+    page.actions = [{ id: "q", kind: "open", label: "Filter", form: "f", scope: { level: "markup", target: "f" }, to: "/t/1", intent: "replace" }];
+    server.page = page;
+    seen = new Map();
+    app = document.createElement("halyard-app");
+    app.routing = "memory";
+    const draw: InputRenderer = (c) => (seen.set(c.part, c), html`<button class="own" id=${c.id} type="button">x</button>`);
+    app.renderers = new Renderers().input("date", draw).input("multichoice", draw);
+    app.server = "http://127.0.0.1:1/h";
+    document.body.append(app);
+    await settle(app);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      seen.get("in:tags")!.setValues(["a"]);
+      seen.get("in:due")!.set("2026-12-24");
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle(app);
+    // No pause: the debounce timer was never run.
+    expect(server.fetched.filter((p) => p.includes("?")).at(-1)).toBe("/t/1?due=2026-12-24&tags=a&ro=a");
+  });
+
+  it("leaves the server's own date to the server", async () => {
+    const page = picks();
+    (page.blocks[0]!.props as Record<string, unknown>).value = "2026-1-5";
+    server.page = page;
+    await mount();
+    server.page = page;
+    seen.get("in:tags")!.setValues(["a"]);
+    seen.get("in:tags")!.keep();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ tags: ["a"] }]);
+  });
+
+  it("does not take a date or multichoice control's inner input events as the value", async () => {
+    await mount();
+    const own = wrap("in:due").querySelector<HTMLInputElement>("input.own")!;
+    own.value = "24-12-2026";
+    own.dispatchEvent(new Event("input", { bubbles: true }));
+    own.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await settle(app);
+    expect(server.submits).toEqual([]);
+  });
+
+  it("sends a date the control sets, and never text that is not a date", async () => {
+    await mount();
+    seen.get("in:due")!.set("31-02-2026");
+    seen.get("in:due")!.keep();
+    await settle(app);
+    expect(server.submits).toEqual([]);
+    expect(app.querySelector(".hy-error")?.textContent).toBe("Enter a valid date.");
+    seen.get("in:due")!.setValues(["2026-12-24"]);
+    seen.get("in:due")!.set("2026-12-24");
+    seen.get("in:due")!.keep();
+    await settle(app);
+    expect(server.submits.map((s) => s.values)).toEqual([{ due: "2026-12-24" }]);
   });
 });
