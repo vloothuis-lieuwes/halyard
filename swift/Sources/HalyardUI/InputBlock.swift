@@ -28,7 +28,8 @@ struct InputBlock: View {
         let readonly = input.readonly || form == nil || context.held
         let autosave = !readonly && form.map { context.autosaveAction($0) != nil } == true
         VStack(alignment: .leading, spacing: 4) {
-            if readonly, appInputType(input.type), let custom = context.renderers.inputFor(input.props) {
+            // `input.type` is "text" for an app type; the app type is props.input.
+            if readonly, appInputType(input.props.input), let custom = context.renderers.inputFor(input.props) {
                 // An app type's value is the control's to show, also read-only (spec 6.5).
                 custom(makeInputControl(context, block: block, input: input, form: form, autosave: false, readonly: true) { $0 })
             } else if readonly {
@@ -43,7 +44,12 @@ struct InputBlock: View {
             } else if autosave {
                 HStack(alignment: .firstTextBaseline) {
                     field(form, autosave: true)
-                    AutosaveMark(state: context.auto[block.id])
+                    // A fixed slot, so the field keeps its width while the
+                    // mark comes and goes.
+                    ZStack {
+                        Color.clear.frame(width: 22, height: 1)
+                        AutosaveMark(state: context.auto[block.id])
+                    }
                 }
             } else {
                 field(form, autosave: false)
