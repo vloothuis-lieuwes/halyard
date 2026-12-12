@@ -22,6 +22,8 @@ public struct Renderers {
     var lenses: [String: (Page, TreeNode, PageContext) -> AnyView?] = [:]
     /// The page actions each lens draws itself, by lens name.
     var lensClaims: [String: (Page) -> Set<ID>] = [:]
+    /// What each lens draws at the head of the sidebar in place of the app's name, by lens name.
+    var lensHeads: [String: @MainActor (Page, TreeNode, PageContext) -> MenuHead?] = [:]
     var decorations: [String: (AnyView, Props) -> AnyView] = [:]
     /// Decorations drawn with the title of a page (spec 20.4), by name.
     var pageDecorations: [String: (AnyView, Props) -> AnyView] = [:]
@@ -87,19 +89,39 @@ public struct Renderers {
     /// Draws whole pages whose lens is P. Other pages use the list layout.
     /// claims returns the ids of the page actions the lens draws itself,
     /// such as period steps or a composer; the toolbar leaves them out.
+    /// head returns what the lens draws at the head of the sidebar in place
+    /// of the app's name, when it draws the menu page there (spec 10.6),
+    /// or nil for the name. Where the client draws it, `halyardMenuHead` is
+    /// set, and the lens leaves it out of the page. head must decide as the
+    /// view does, so the two never disagree.
     public mutating func lens<P: LensProps, V: View>(
         _ type: P.Type, claims: ((Page) -> Set<ID>)? = nil,
+        head: (@MainActor (LensItem<P>) -> MenuHead?)? = nil,
         @ViewBuilder _ view: @escaping (LensItem<P>) -> V
     ) {
         lenses[P.typeName] = { page, root, context in
             guard let props = P.decode(page.props) else { return nil }
             return AnyView(view(LensItem(page: page, props: props, root: root, context: context)))
         }
+        if let head {
+            lensHeads[P.typeName] = { page, root, context in
+                guard let props = P.decode(page.props) else { return nil }
+                return head(LensItem(page: page, props: props, root: root, context: context))
+            }
+        } else {
+            lensHeads[P.typeName] = nil
+        }
         if let claims {
             lensClaims[P.typeName] = { page in P.decode(page.props) == nil ? [] : claims(page) }
         } else {
             lensClaims[P.typeName] = nil
         }
+    }
+
+    /// What the lens of page draws at the head of the sidebar, or nil for the app's name.
+    func menuHead(_ page: Page, _ context: PageContext) -> MenuHead? {
+        guard let name = page.lens, lenses[name] != nil, let head = lensHeads[name], let root = context.resolver?.root else { return nil }
+        return head(page, root, context)
     }
 
     /// The page actions the lens of page draws itself, or none.
@@ -267,6 +289,20 @@ public struct Renderers {
         let list = pageDecorFor(catalog, renders: { pageDecorations[$0] != nil && draws(.decoration, $0) }, decor)
         guard !list.isEmpty else { return nil }
         return list.reversed().reduce(title) { view, d in pageDecorations[d.name].map { $0(view, d.props) } ?? view }
+    }
+}
+
+/// What a lens draws at the head of the sidebar, in place of the app's
+/// name (spec 10.6), such as a place switcher. The menu page's decorations
+/// go around title (spec 20.4); after, such as a menu of page actions,
+/// follows them.
+public struct MenuHead {
+    public var title: AnyView
+    public var after: AnyView?
+
+    public init(title: AnyView, after: AnyView? = nil) {
+        self.title = title
+        self.after = after
     }
 }
 

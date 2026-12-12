@@ -288,6 +288,127 @@ describe("<halyard-app> shell", () => {
     expect(localStorage.getItem("halyard.sidebarWidth")).toBeNull();
   });
 
+  it("hides and shows the sidebar by button and by Ctrl-\\, and remembers it", async () => {
+    localStorage.removeItem("halyard.sidebarHidden");
+    await mount();
+    const sidebar = app.querySelector<HTMLElement>(".hy-sidebar")!;
+    const hide = app.querySelector<HTMLButtonElement>(".hy-sidebar-head .hy-sidebar-toggle")!;
+    expect(hide.getAttribute("aria-label")).toBe("Hide sidebar");
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    expect(hide.getAttribute("aria-controls")).toBe(sidebar.id);
+    expect(app.querySelector(".hy-sidebar-show")).toBeNull();
+    hide.click();
+    await settle(app);
+    expect(sidebar.hidden).toBe(true);
+    expect(app.querySelector<HTMLElement>(".hy-sidebar-resize")!.hidden).toBe(true);
+    expect(app.querySelector(".hy-app")!.classList.contains("hy-sidebar-hidden")).toBe(true);
+    const show = app.querySelector<HTMLButtonElement>(".hy-sidebar-show")!;
+    expect(show.getAttribute("aria-label")).toBe("Show sidebar");
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(show);
+    expect(localStorage.getItem("halyard.sidebarHidden")).toBe("1");
+    // The menu page stays drawn, so it stays live.
+    expect(sidebar.querySelector(".hy-menu-page")).not.toBeNull();
+    // It stays hidden after a reload.
+    app.remove();
+    await mount();
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(true);
+    // Ctrl-\ shows it again, with focus on the hide button; typing in a field leaves it alone.
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(false);
+    expect(document.activeElement).toBe(app.querySelector(".hy-sidebar-toggle"));
+    expect(localStorage.getItem("halyard.sidebarHidden")).toBeNull();
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true, bubbles: true }));
+    await settle(app);
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(false);
+    field.remove();
+    // A stored value other than "1" does not hide it.
+    app.remove();
+    localStorage.setItem("halyard.sidebarHidden", "true");
+    await mount();
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(false);
+    localStorage.removeItem("halyard.sidebarHidden");
+  });
+
+  it("shows a hidden sidebar again when a leading region gets a page, and marks a failed menu", async () => {
+    localStorage.setItem("halyard.sidebarHidden", "1");
+    server.pages["/item/a"]!.regions = [{ id: "nav", type: "panes.sidebar@1", path: "/menu" }];
+    server.pages["/menu"] = page("/menu", { blocks: [{ id: "go", type: "halyard.entry@1", label: "Go other" }] });
+    delete server.pages["/_menu"];
+    await mount((a) => (a.renderers = regionRenderers()));
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(true);
+    const show = app.querySelector<HTMLElement>(".hy-sidebar-show")!;
+    expect(show.hasAttribute("data-hy-problem")).toBe(true);
+    expect(show.getAttribute("aria-description")).toBe("The menu cannot load.");
+    app.querySelector<HTMLAnchorElement>('[data-hy-id="a"] a.hy-open')!.click();
+    await settle(app);
+    expect(app.querySelector<HTMLElement>(".hy-sidebar")!.hidden).toBe(false);
+    expect(app.querySelector('.hy-sidebar [data-hy-region="nav"]')?.textContent).toContain("Go other");
+    localStorage.removeItem("halyard.sidebarHidden");
+  });
+
+  it("draws the head a menu lens offers in place of the app name, inside the menu page's decorations", async () => {
+    const manifest: Manifest = {
+      halyardManifest: 1,
+      vocabulary: "acme",
+      lenses: { "side@1": {} },
+      decorations: { "logo@1": { appliesTo: ["page"], props: {} } },
+    };
+    const asked: boolean[] = [];
+    let fail = false;
+    server.pages["/_menu"] = { ...menuPage(defaultMenu), lens: "acme.side@1", decor: [{ name: "acme.logo@1" }] };
+    server.pages["/other"]!.lens = "acme.side@1";
+    await mount((a) => {
+      a.renderers
+        .vocabulary(manifest)
+        .decoration("acme.logo@1", (p) => ({ ok: true, value: p, problems: [] }), (title) => html`<span class="x-logo"><i class="x-mark"></i>${title}</span>`)
+        .lens("acme.side@1", (p) => ({ ok: true, value: p, problems: [] }), (it) => {
+          const headed = it.host.menuHead({ title: html`<button class="x-switch">Space ▾</button>`, after: html`<button class="x-plus">+</button>` });
+          asked.push(headed);
+          if (fail) throw new Error("boom");
+          return html`<div class="x-body">${headed ? "" : "SWITCH"}${it.host.tree(it.root.children)}</div>`;
+        });
+    });
+    const head = app.querySelector<HTMLElement>(".hy-sidebar nav[data-hy-menu] > .hy-menu-page-head")!;
+    expect(head.querySelector(".x-logo .x-switch")).not.toBeNull();
+    // Controls after the title stay outside the decorations (spec 20.4).
+    expect(head.querySelector(".x-logo .x-plus")).toBeNull();
+    expect(head.querySelector(":scope > .x-plus")).not.toBeNull();
+    expect(app.querySelector(".hy-sidebar .x-body")!.textContent).not.toContain("SWITCH");
+    // The app name stays for screen readers; the hide button floats on the head's row.
+    const name = app.querySelector<HTMLElement>(".hy-sidebar .hy-shell-title")!;
+    expect(name.classList.contains("hy-visually-hidden")).toBe(true);
+    expect(name.textContent).toBe("Test");
+    expect(app.querySelector(".hy-sidebar-head")!.classList.contains("hy-head-over")).toBe(true);
+    expect(asked).toContain(true);
+    // The same lens on a screen gets false, and its offer is not drawn.
+    asked.length = 0;
+    entry("Other").click();
+    await settle(app);
+    expect(asked.at(-1)).toBe(false);
+    expect(app.querySelector(".hy-main-area .x-body")!.textContent).toContain("SWITCH");
+    expect(app.querySelectorAll(".hy-menu-page-head")).toHaveLength(1);
+    // A lens that fails after its offer draws no head: the list and the app name show.
+    fail = true;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    app.remove();
+    await mount((a) => {
+      a.renderers
+        .vocabulary(manifest)
+        .decoration("acme.logo@1", (p) => ({ ok: true, value: p, problems: [] }), (title) => html`<span class="x-logo">${title}</span>`)
+        .lens("acme.side@1", (p) => ({ ok: true, value: p, problems: [] }), (it) => {
+          it.host.menuHead({ title: html`<button class="x-switch">Space</button>` });
+          throw new Error("boom");
+        });
+    });
+    expect(app.querySelector(".hy-menu-page-head")).toBeNull();
+    expect(app.querySelector(".hy-sidebar .hy-shell-title")!.classList.contains("hy-visually-hidden")).toBe(false);
+    expect(app.querySelector(".hy-sidebar .hy-shell-title .x-logo")?.textContent).toBe("Test");
+  });
+
   it("restores a stored sidebar width, clamped, and ignores one that is not a number", async () => {
     localStorage.setItem("halyard.sidebarWidth", "9999");
     await mount();
