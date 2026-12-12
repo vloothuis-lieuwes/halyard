@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "intent": "",
+  "base": {
+    "repo": "vloothuis-lieuwes/halyard",
+    "commit": "3c8c6e6"
+  },
+  "target": ".archplan/target.archmodel.json",
+  "warnings": [],
+  "planned_refactors": [],
+  "open_questions": [],
+  "tasks": []
+}

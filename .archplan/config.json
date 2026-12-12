@@ -1,0 +1,10 @@
+{
+  "name": "halyard",
+  "model": ".archplan/model.archmodel.json",
+  "export": [
+    "archplan export-elixir -C elixir -o {out}",
+    { "cmd": "archplan-go -C go -o {out}", "prefix": "go" },
+    "archplan export-lite swift --language swift -o {out}"
+  ],
+  "port": 8765
+}
