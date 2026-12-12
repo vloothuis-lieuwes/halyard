@@ -400,7 +400,7 @@ func (r *Renderers) blockTitled(b *halyard.Block, width int, selected, titled bo
 	}
 	if !ok {
 		r.log.Warn("unsupported block", "type", Line(b.Type))
-		return unsupported(Line(b.Type), b.Name(), width)
+		return unsupported(Line(b.Type), b.Label, width)
 	}
 	return out
 }

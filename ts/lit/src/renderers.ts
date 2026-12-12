@@ -278,9 +278,9 @@ export class BlockItem<P> {
     return this.block.id;
   }
 
-  /** The label, or the id when it is empty. */
-  get label(): string {
-    return this.block.label || this.block.id;
+  /** The block's name: its label, or undefined when it has none. Never the id (spec 3). */
+  get name(): string | undefined {
+    return this.block.label || undefined;
   }
 
   /** The block's actions, including the twins of gestures. */
@@ -331,8 +331,9 @@ export class MarkupItem<P> {
     return this.markup.id;
   }
 
-  get label(): string {
-    return this.markup.label || this.markup.id;
+  /** The markup's label, or undefined for layout markup. Never the id (spec 3). */
+  get name(): string | undefined {
+    return this.markup.label || undefined;
   }
 
   get actions(): Action[] {

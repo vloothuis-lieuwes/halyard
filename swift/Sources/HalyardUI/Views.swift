@@ -99,7 +99,7 @@ struct GenericBlock: View {
         let types = catalog.propTypes(block.type) ?? [:]
         let names = types.keys.sorted { order($0) < order($1) }
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: block.name).font(.headline)
+            if let name = block.name { Text(verbatim: name).font(.headline) }
             ForEach(names, id: \.self) { name in
                 if types[name] == fieldList {
                     ForEach(Array(props[name].list.enumerated()), id: \.offset) { _, entry in
@@ -164,12 +164,13 @@ public struct FieldLine: View {
 /// A block or markup the client cannot draw (spec 18.4).
 struct Unsupported: View {
     @Environment(\.halyardStrings) private var s
-    let label: String
+    /// The label, when the item has one; never the id (spec 3, 18.4).
+    let label: String?
     let type: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: label).font(.headline)
+            if let label { Text(verbatim: label).font(.headline) }
             Text(verbatim: "\(s(.unsupported)): \(type)").font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -204,6 +205,7 @@ public struct ActionMenu: View {
 /// Then each mark of the block, by label in mark order, as a menu of its
 /// actions, or as a disabled item when it has none (spec 3.1).
 struct ActionButtons: View {
+    @Environment(\.halyardStrings) private var s
     let actions: [Action]
     var subject: ID?
     var marks: [Mark] = []
@@ -257,7 +259,7 @@ struct ActionButtons: View {
             Menu {
                 ForEach(targets, id: \.self) { t in
                     Button { context.perform(a, subject: subject, target: t) } label: {
-                        Text(verbatim: context.session.page?.markup?.first { $0.id == t }?.name ?? t.string)
+                        Text(verbatim: context.session.page?.markup?.first { $0.id == t }?.name ?? s(.item))
                     }
                 }
             } label: {

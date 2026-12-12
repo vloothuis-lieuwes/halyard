@@ -230,12 +230,13 @@ defmodule Halyard.Fallback do
   defp trim_decor(o, kind, typ, decor),
     do: Enum.filter(decor, &Catalog.decoration_applies?(o.cat, &1.name, kind, typ))
 
-  # The label an item of `kind` and type `typ` shows when its label is
-  # absent (core 3, 4, 5).
+  # The label an item of `kind` and type `typ` has when its label is
+  # absent: the name part of the kind for a link, else none. An id is never
+  # a label (core 3, 4, 5).
   defp default_label(:link, _id, typ),
     do: TypeName.name_part(typ)
 
-  defp default_label(_kind, id, _typ), do: id
+  defp default_label(_kind, _id, _typ), do: ""
 
   # Applies the fallback to one item (manifest.md 6.3, 6.4).
   defp rewrite(o, it) do

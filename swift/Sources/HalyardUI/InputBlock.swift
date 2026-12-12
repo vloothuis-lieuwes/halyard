@@ -35,7 +35,7 @@ struct InputBlock: View {
                         Text(verbatim: shown)
                     }
                 } label: {
-                    Text(verbatim: input.label)
+                    Text(verbatim: name)
                 }
             } else if autosave {
                 HStack(alignment: .firstTextBaseline) {
@@ -70,9 +70,24 @@ struct InputBlock: View {
         return context.session.problems.filter { $0.path == "/values/" + input.name }.map { $0.detail ?? $0.code }
     }
 
+    /// The input's label, or the neutral word when it has none; never its
+    /// id or name (spec 3).
+    private var name: String { input.label.isEmpty ? s(.field) : input.label }
+
+    /// The text of relation value id: its known label, else a neutral text,
+    /// never the id (spec 3, 6.5.2).
+    private func relationText(_ id: String) -> String {
+        if let l = context.relationLabels[block.id], !l.isEmpty { return l }
+        if let l = input.props.choices.first(where: { $0.value == id })?.label, !l.isEmpty { return l }
+        return s(.selectedItem)
+    }
+
     /// The server value as text, for a read-only input.
     private var shown: String {
         let v = queryValues(input.type, input.initial) ?? []
+        if input.type == "relation", relationPath(input.props.source, query: "") != nil {
+            return v.first.map(relationText) ?? ""
+        }
         if input.type == "choice" || input.type == "multichoice" {
             return v.map { s in input.props.choices.first { $0.value == s }?.label ?? s }.joined(separator: ", ")
         }
@@ -170,9 +185,9 @@ struct InputBlock: View {
 
     @ViewBuilder
     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
-        let label = Text(verbatim: input.label + (input.required ? " *" : ""))
+        let label = Text(verbatim: name + (input.required ? " *" : ""))
         // The placeholder is example text inside the empty field; never a value (spec 6.5).
-        let prompt = Text(verbatim: input.props.placeholder.isEmpty ? input.label : input.props.placeholder)
+        let prompt = Text(verbatim: input.props.placeholder.isEmpty ? name : input.props.placeholder)
         switch input.type == "relation" && relationPath(input.props.source, query: "") == nil ? "text" : input.type {
         case "longtext" where input.props.format == "markdown":
             VStack(alignment: .leading) {
@@ -205,8 +220,8 @@ struct InputBlock: View {
                 LabeledContent {
                     let id = value.stringValue ?? ""
                     HStack(spacing: 4) {
-                        Text(verbatim: context.relationLabels[block.id]
-                            ?? input.props.choices.first { $0.value == id }?.label ?? (id.isEmpty ? s(.none) : id))
+                        // The value is an id: without a known label it shows a neutral text (spec 3, 6.5.2).
+                        Text(verbatim: id.isEmpty ? s(.none) : relationText(id))
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                 } label: {
@@ -323,7 +338,7 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
     let markdown = input.type == "longtext" && input.props.format == "markdown"
     let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
     return InputControl(
-        label: input.label, required: input.required, props: input.props,
+        label: input.label.isEmpty ? context.strings(.field) : input.label, required: input.required, props: input.props,
         value: Binding(get: { (context.typed[id] ?? input.initial).stringValue ?? "" }, set: { v in
             // Loading or reformatting the shown text is not an edit.
             if context.typed[id] == nil, v == page { return }
@@ -585,7 +600,7 @@ struct RelationPicker: View {
             }
         }
         .searchable(text: $query)
-        .navigationTitle(Text(verbatim: input.label))
+        .navigationTitle(Text(verbatim: input.label.isEmpty ? s(.field) : input.label))
         .task(id: query) {
             // Wait for a pause in typing before fetching.
             if !query.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }

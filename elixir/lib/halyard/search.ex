@@ -43,6 +43,9 @@ defmodule Halyard.Search do
     |> Enum.take(@max_results)
   end
 
+  # A block without a label gives no result: ids are never shown (spec 3).
+  defp result(_r, %Block{label: label}) when label in [nil, ""], do: nil
+
   defp result(r, %Block{} = b) do
     to =
       r

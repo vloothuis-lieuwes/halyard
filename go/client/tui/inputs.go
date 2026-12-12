@@ -38,8 +38,12 @@ func (m *model) fetchRelation(fd *field, q string, seq int) tea.Cmd {
 				break
 			}
 			b := &p.Blocks[i]
+			// A block without a label is not offered (spec 3, 6.5.2).
+			if b.Label == "" {
+				continue
+			}
 			// The id goes back as sent; the label is cleaned to be shown.
-			cs = append(cs, choice{Value: b.ID, Label: Line(clip(b.Name(), 256))})
+			cs = append(cs, choice{Value: b.ID, Label: Line(clip(b.Label, 256))})
 		}
 		return relationMsg{fd: fd, seq: seq, choices: cs}
 	}

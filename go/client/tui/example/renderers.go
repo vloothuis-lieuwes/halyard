@@ -31,9 +31,9 @@ func viewTasksNoteV1(it tui.Item[tasks.NoteV1]) string {
 // scaffold.
 func viewTasksTaskV1(it tui.Item[tasks.TaskV1]) string {
 	badge := map[string]string{"todo": "○", "doing": "◐", "done": "●"}[it.Props.Status]
-	title := tui.Styles.Label.Render(it.Block.Name())
+	title := tui.Styles.Label.Render(it.Block.Label)
 	if it.Selected {
-		title = tui.Styles.Selected.Bold(true).Render(it.Block.Name())
+		title = tui.Styles.Selected.Bold(true).Render(it.Block.Label)
 	}
 	line := badge + " " + title
 	switch it.Props.Priority {

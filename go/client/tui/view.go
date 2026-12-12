@@ -123,14 +123,18 @@ func Marked(s string, marks []halyard.Mark) string {
 }
 
 // Card draws a block: its name, then rows. It is the shape of the generic
-// view and of the generated scaffold.
+// view and of the generated scaffold. A block without a label has no name
+// line, unless nothing else would show; then it shows the neutral word,
+// never its id (spec 3).
 func Card(b *halyard.Block, width int, selected bool, rows ...Row) string {
 	var lines []string
-	name := Styles.Label.Render(b.Name())
-	if selected {
-		name = Styles.Selected.Bold(true).Render(b.Name())
+	if b.Label != "" || len(rows) == 0 {
+		name := Styles.Label.Render(nameOrItem(b))
+		if selected {
+			name = Styles.Selected.Bold(true).Render(nameOrItem(b))
+		}
+		lines = append(lines, name)
 	}
-	lines = append(lines, name)
 	inner := max(10, width-2)
 	for _, r := range rows {
 		switch {
@@ -206,5 +210,17 @@ func viewEntry(it Item[baseline.EntryV1]) string {
 }
 
 func unsupported(typ, name string, _ int) string {
+	if name == "" {
+		return Styles.Dim.Render("! " + typ)
+	}
 	return Styles.Dim.Render("! "+typ+": ") + name
+}
+
+// nameOrItem is a block's name for a control or a message: its label, or
+// the neutral word for a block without one, never its id (spec 3).
+func nameOrItem(b *halyard.Block) string {
+	if b.Label != "" {
+		return b.Label
+	}
+	return T("Item")
 }

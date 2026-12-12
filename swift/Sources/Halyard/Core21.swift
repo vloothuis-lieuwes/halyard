@@ -143,10 +143,11 @@ public func relationPath(_ source: String?, query text: String) -> String? {
     return out.utf8.count <= maxPath ? out : nil
 }
 
-/// The choices a relation input offers from its source page: each block's
-/// id as value, its label (default the id) as text (spec 6.5.2).
+/// The choices a relation input offers from its source page: each labelled
+/// block's id as value, its label as text (spec 6.5.2). A block without a
+/// label is not offered (spec 3).
 public func relationChoices(_ page: Page) -> [Choice] {
-    page.blocks.map { Choice(value: $0.id.string, label: $0.name) }
+    page.blocks.compactMap { b in b.name.map { Choice(value: b.id.string, label: $0) } }
 }
 
 /// A create control of a relation input: its label and the path it opens (spec 6.5.2).
@@ -236,11 +237,11 @@ public struct SuggestChoice: Codable, Equatable, Sendable {
 /// string `insert`, without control characters, of 1 to 1024 code points.
 public func suggestChoices(_ page: Page) -> [SuggestChoice] {
     page.blocks.compactMap { b in
-        guard case .string(let raw)? = b.props?["insert"] else { return nil }
+        guard case .string(let raw)? = b.props?["insert"], let label = b.name else { return nil }
         var ins = String.UnicodeScalarView()
         ins.append(contentsOf: raw.unicodeScalars.filter { !($0.value <= 0x1F || (0x7F...0x9F).contains($0.value)) })
         guard !ins.isEmpty, ins.count <= maxSuggestInsert else { return nil }
-        return SuggestChoice(value: b.id.string, label: b.name, insert: String(ins))
+        return SuggestChoice(value: b.id.string, label: label, insert: String(ins))
     }
 }
 

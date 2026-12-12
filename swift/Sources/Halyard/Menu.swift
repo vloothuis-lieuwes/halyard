@@ -6,7 +6,7 @@ public let maxMainEntries = 3
 public struct MenuEntry: Equatable, Sendable {
     /// The block's id.
     public var id: ID
-    /// The block's label, else its id.
+    /// The block's label; a block without one is no entry (spec 3).
     public var label: String
     /// The filled `to` of the entry action.
     public var path: String
@@ -45,9 +45,11 @@ extension Resolver {
         var out: [MenuEntry] = []
         for b in page.blocks {
             guard let a = blockActions(b.id).first(where: { $0.kind == "open" && $0.scope.level == "block" }),
-                let to = fill(a, subject: b.id), validPath(to)
+                let to = fill(a, subject: b.id), validPath(to),
+                // A block without a label is no entry: an id is never shown (spec 3).
+                let label = b.name
             else { continue }
-            out.append(MenuEntry(id: b.id, label: b.name, path: to, action: a))
+            out.append(MenuEntry(id: b.id, label: label, path: to, action: a))
         }
         return out
     }
@@ -105,13 +107,25 @@ extension Resolver {
         return best?.entry
     }
 
+    /// The blocks of a menu page that would be entries but have no label
+    /// (spec 3, 10.6). They are left out; a client reports them.
+    public func unnamedMenuEntries() -> [ID] {
+        page.blocks.compactMap { b in
+            guard b.name == nil, let a = blockActions(b.id).first(where: { $0.kind == "open" && $0.scope.level == "block" }),
+                let to = fill(a, subject: b.id), validPath(to)
+            else { return nil }
+            return b.id
+        }
+    }
+
     /// The problems a library's strict check reports for a menu page (spec
-    /// 10.6): too many main entries, and blocks whose entry action breaks
-    /// the path rules.
+    /// 10.6): too many main entries, blocks whose entry action breaks the
+    /// path rules, and entries without a label.
     public func menuProblems() -> [String] {
         var out: [String] = []
         if tooManyMainEntries() { out.append("menu page has more than \(maxMainEntries) main entries") }
         for id in badMenuEntries() { out.append("menu block \(id.string): entry action breaks the path rules") }
+        for id in unnamedMenuEntries() { out.append("menu block \(id.string): entry has no label") }
         return out
     }
 }

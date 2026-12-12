@@ -65,7 +65,12 @@ func (pv *pageView) blockInput(b *halyard.Block) (input, bool) {
 	if !ok {
 		return input{}, false
 	}
-	in := inputOf(b.Name(), props)
+	label := b.Label
+	if label == "" {
+		// An input without a label is named by the neutral word, never its id (spec 3).
+		label = T("Field")
+	}
+	in := inputOf(label, props)
 	if in.Type == "choice" && pv.rs != nil {
 		in.Tags = pv.rs.choiceTags(b, in.Choices)
 	}

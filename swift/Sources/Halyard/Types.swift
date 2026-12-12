@@ -405,17 +405,19 @@ public struct Region: Codable, Equatable, Sendable {
     }
 }
 
-/// The label, or the id when the label is empty.
-func nameOf(_ id: ID, _ label: String?) -> String {
-    if let label, !label.isEmpty { label } else { id.string }
+/// The label when it is not empty, else nil. An id is never a name (spec 3).
+func nameOf(_ label: String?) -> String? {
+    if let label, !label.isEmpty { label } else { nil }
 }
 
 extension Block {
-    public var name: String { nameOf(id, label) }
+    /// The block's name: its label, or nil when it has none. Never the id (spec 3).
+    public var name: String? { nameOf(label) }
 }
 
 extension Markup {
-    public var name: String { nameOf(id, label) }
+    /// The markup's label, or nil for layout markup. Never the id (spec 3).
+    public var name: String? { nameOf(label) }
     /// Layout markup has no label (spec 4): no outline line, no depth, no actions.
     public var isLayout: Bool { label?.isEmpty ?? true }
 }

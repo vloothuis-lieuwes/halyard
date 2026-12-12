@@ -250,7 +250,8 @@ func newField(in input, width int) *field {
 		fd.text.Placeholder = T("type to search")
 		fd.raw = initial
 		if initial != "" {
-			fd.relID, fd.relLabel = initial, Line(initial)
+			// The value is an id: without a known label, show the neutral text (spec 3, 6.5.2).
+			fd.relID, fd.relLabel = initial, T("Selected item")
 			if i := choiceIndex(in.Choices, initial); i >= 0 && in.Choices[i].Label != "" {
 				fd.relLabel = Line(in.Choices[i].Label)
 			}

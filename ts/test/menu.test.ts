@@ -30,6 +30,12 @@ describe("menu (spec 10.6)", () => {
     expect(menuProblems(menu([go("a", "//x")]))).toEqual(["menu: an entry path breaks the path rules"]);
   });
 
+  it("leaves out and reports a block without a label: an id is never an entry's label (spec 3)", () => {
+    const r = new Resolver({ halyard: "2.1", path: "/_menu", title: "Menu", position: "1", blocks: [entry("a"), { id: "b", type: "halyard.entry@1" }], actions: [go("a", "/a"), go("b", "/b")] });
+    expect(menuEntries(r).map((e) => e.label)).toEqual(["A"]);
+    expect(menuProblems(r)).toEqual(["menu: an entry has no label"]);
+  });
+
   it("marks the exact or longest-prefix entry as current, never a region entry", () => {
     const es = menuEntries(menu([go("a", "/tasks"), go("b", "/tasks/mine?x=1"), go("c", "/tasks/mine", { region: "peek" }), go("d", "/")]));
     expect(currentEntry(es, "/tasks/mine/7")?.id).toBe("b");

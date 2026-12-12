@@ -12,7 +12,7 @@ defmodule Halyard.Menu do
   defmodule Entry do
     @moduledoc """
     One entry of a menu page (spec 10.6): the block `id`, its `label`
-    (default its id), the filled `to` of the entry action as `path`, and
+    (a block without one is no entry, spec 3), the filled `to` of the entry action as `path`, and
     the entry `action`, whose region, intent, key, weight and prefetch
     apply to the entry.
     """
@@ -55,7 +55,9 @@ defmodule Halyard.Menu do
         a != nil,
         {:ok, path} <- [Resolver.fill(r, a, b.id, "")],
         Nav.valid_path?(path),
-        do: %Entry{id: b.id, label: Block.name(b), path: path, action: a}
+        label = Block.name(b),
+        label != nil,
+        do: %Entry{id: b.id, label: label, path: path, action: a}
   end
 
   defp entry_action(r, b),
@@ -106,7 +108,16 @@ defmodule Halyard.Menu do
   """
   @spec problems(Resolver.t()) :: [String.t()]
   def problems(%Resolver{} = r) do
-    if too_many_main?(r), do: ["menu: more than 3 main entries"], else: []
+    unnamed =
+      for %Block{} = b <- r.page.blocks,
+          Block.name(b) == nil,
+          a = entry_action(r, b),
+          a != nil,
+          {:ok, path} <- [Resolver.fill(r, a, b.id, "")],
+          Nav.valid_path?(path),
+          do: "menu: an entry has no label"
+
+    unnamed ++ if too_many_main?(r), do: ["menu: more than 3 main entries"], else: []
   end
 
   @doc "Reports whether a menu page has more than `max_main/0` main entries, as `problems/1` counts them."

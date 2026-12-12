@@ -393,7 +393,7 @@ public final class PageContext {
         guard !held, let resolver else { return }
         if isBulkDrop(action), target == nil {
             let list = resolver.dropZones(action.id, subjects).map { z in
-                (z.target, bulkLabel(resolver.page.markup?.first { $0.id == z.target }?.name ?? z.target.string,
+                (z.target, bulkLabel(resolver.page.markup?.first { $0.id == z.target }?.name ?? strings(.item),
                     z.subjects.count))
             }
             targets = TargetRequest(action: action, subject: "", targets: list, subjects: subjects)
@@ -587,7 +587,7 @@ public final class PageContext {
         }
         if action.scope.level == "gesture", action.scope.gesture == "drop", target == nil {
             let list = resolver.dropTargets(action.id, subject).map { id in
-                (id, resolver.page.markup?.first { $0.id == id }?.name ?? id.string)
+                (id, resolver.page.markup?.first { $0.id == id }?.name ?? strings(.item))
             }
             targets = TargetRequest(action: action, subject: subject, targets: list)
             return
@@ -791,7 +791,7 @@ public final class PageContext {
         guard let r = offering, let form = r.formOf(id), let input = r.form(form)?.first(where: { $0.id == id }),
             input.type == "relation", !input.readonly
         else { return }
-        relationLabels[id] = c.label.isEmpty ? c.value : c.label
+        relationLabels[id] = c.label.isEmpty ? strings(.selectedItem) : c.label
         setTyped(id, .string(c.value))
         keep(id)
     }
@@ -804,7 +804,8 @@ public final class PageContext {
 
     func relationChoices(_ source: String, query: String) async throws -> [(id: ID, label: String)] {
         guard let client, let path = relationPath(source, query: query) else { return [] }
-        return try await client.page(path).blocks.map { ($0.id, $0.name) }
+        // Only labelled blocks are choices: an id is never shown (spec 3, 6.5.2).
+        return Halyard.relationChoices(try await client.page(path)).map { (ID($0.value), $0.label) }
     }
 
     /// Asks the user before opening an external address in the browser:

@@ -149,7 +149,7 @@ function vocabulary(): Renderers {
     blocks: { "card@1": { props: {} } },
     regions: { "flyout@1": { props: {} } },
   });
-  r.block("x.card@1", ok, (it) => html`<div class="x-card" tabindex="0">${it.label}</div>`);
+  r.block("x.card@1", ok, (it) => html`<div class="x-card" tabindex="0">${it.name ?? ""}</div>`);
   r.region("x.flyout@1", { placement: "overlay", rule: "reset", transient: true });
   r.lens("x.board@1", ok, (it) => {
     const col = (n: TreeNode): unknown => {

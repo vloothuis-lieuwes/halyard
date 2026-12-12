@@ -176,7 +176,7 @@ export function actionMenu(ctx: PageContext, actions: Action[], subject?: string
         ${targets.map(
           (id) => html`<button type="button" role="menuitem" class="hy-menu-item hy-indent"
             @click=${(e: Event) => (closeMenu(e), ctx.perform(a, subject, { target: id }))}>
-            ${t(markup.find((m) => m.id === id)?.label || id)}
+            ${t(markup.find((m) => m.id === id)?.label || msg("item"))}
           </button>`,
         )}
       </div>`;
@@ -244,10 +244,10 @@ export function notices(problems: Problem[], refused: boolean): View {
   </ul>`;
 }
 
-/** A block or markup the client cannot draw (spec 18.4). */
-export function unsupported(label: string, type: string): TemplateResult {
+/** An unsupported placeholder: the label, when there is one, and the type. Never the id (spec 3, 18.4). */
+export function unsupported(label: string | undefined, type: string): TemplateResult {
   return html`<div class="hy-unsupported">
-    <div class="hy-label">${t(label)}</div>
+    ${label ? html`<div class="hy-label">${t(label)}</div>` : nothing}
     <div class="hy-caption">Unsupported: ${t(type)}</div>
   </div>`;
 }
@@ -260,7 +260,7 @@ export function genericBlock(ctx: PageContext, b: Block): View {
   const order = (n: string): number => (n === "text" ? 0 : types[n] === FIELD_LIST ? 2 : 1);
   const names = Object.keys(types).sort((x, y) => order(x) - order(y) || (x < y ? -1 : x > y ? 1 : 0));
   return html`<div class="hy-generic">
-    <div class="hy-label">${t(b.label || b.id)}</div>
+    ${b.label ? html`<div class="hy-label">${t(b.label)}</div>` : nothing}
     ${names.map((n) => {
       if (types[n] === FIELD_LIST) {
         const list = (props[n] as baseline.Field[] | undefined) ?? [];
@@ -314,7 +314,7 @@ function drawBlock(ctx: PageContext, b: Block): View {
   ctx.drawnAs.set(b.id, v === null ? "unsupported" : "view");
   if (v === null) {
     if (draw) console.debug(`halyard: unsupported block type ${name}`);
-    v = unsupported(b.label || b.id, b.type);
+    v = unsupported(b.label, b.type);
   }
   return r.decorate(v, "block", b.type, b.decor, (p) => ctx.asset(p));
 }
@@ -346,7 +346,8 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
   const bulk = ctx.selectKey(b.id) !== null;
   const chosen = ctx.chosen.includes(b.id);
   const url = primary ? ctx.actionHref(primary, b.id) : null;
-  const name = b.label || b.id;
+  // A control needs a name; a block without a label gets the neutral word, never its id (spec 3).
+  const name = b.label || msg("item");
   return html`<li class=${classes.filter(Boolean).join(" ")} ${cell ? cssVars(cell.style) : nothing} data-hy-id=${b.id} tabindex="0" aria-invalid=${problem ? "true" : nothing}
     aria-current=${ctx.currentEntry === b.id ? "page" : nothing}
     aria-busy=${busy ? "true" : nothing}
@@ -444,14 +445,14 @@ function markupHeader(ctx: PageContext, m: Markup, level: number): View {
       if (v == null && repeatsTitle(ctx, m)) {
         return actions.length ? html`<div class="hy-markup-header"><div class="hy-content"></div>${actionMenu(ctx, actions, m.id)}</div>` : nothing;
       }
-      v ??= t(m.label || m.id);
+      v ??= t(m.label ?? "");
     } catch (e) {
       console.warn(`halyard: renderer of ${name} failed: ${errorName(e)}`);
     }
   }
   if (v == null) {
     ctx.drawnAs.set(m.id, "unsupported");
-    v = unsupported(m.label || m.id, m.kind);
+    v = unsupported(m.label, m.kind);
   }
   return html`<div class="hy-markup-header" role="heading" aria-level=${Math.min(level + 2, 6)}>
     <div class="hy-content">${r.decorate(v, "markup", m.kind, m.decor, (p) => ctx.asset(p))}</div>
@@ -604,7 +605,7 @@ function flatBlocks(ctx: PageContext, list: TreeNode[]): TemplateResult {
 
 /** The page's links, with the labels of their ends. */
 function links(ctx: PageContext, page: Page): View {
-  const names = new Map(page.blocks.map((b) => [b.id, b.label || b.id]));
+  const names = new Map(page.blocks.map((b) => [b.id, b.label || msg("item")]));
   const list = (page.links ?? []).filter((l) => names.has(l.from) && names.has(l.to));
   if (list.length === 0) return nothing;
   const r = ctx.renderers;
@@ -684,7 +685,7 @@ export function pageBody(ctx: PageContext): View {
   // A page with a newer major version is drawn as its outline (spec 14).
   if (typeof page.halyard === "string" && Number(page.halyard.split(".")[0]) > Number(VERSION.split(".")[0])) {
     return html`<p class="hy-notices hy-warnings" role="status">${msg("newerPage")}</p>
-      <pre class="hy-outline">${outline(page)}</pre>`;
+      <pre class="hy-outline">${outline(page, { forUser: true, item: msg("item") })}</pre>`;
   }
   const r = ctx.resolver;
   if (!r) return html`<div class="hy-unavailable" role="alert"><div class="hy-label">${msg("cannotShow")}</div></div>`;

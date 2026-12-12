@@ -319,10 +319,6 @@ export function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
-/** Returns the label of a block or markup, or its id when the label is empty. */
-export function nameOf(x: { id: string; label?: string }): string {
-  return x.label || x.id;
-}
 
 /** Reports whether markup is layout: it has no label (spec 4). */
 export function isLayout(m: { label?: string }): boolean {

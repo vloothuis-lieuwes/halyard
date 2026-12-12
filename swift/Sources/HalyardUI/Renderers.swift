@@ -327,8 +327,8 @@ public struct BlockItem<P> {
     let context: PageContext
 
     public var id: ID { block.id }
-    /// The label, or the id when it is empty.
-    public var label: String { block.name }
+    /// The block's name: its label, or nil when it has none. Never the id (spec 3).
+    public var name: String? { block.name }
     /// The block's actions, including the twins of gestures.
     public var actions: [Action] { context.blockActions(block.id) }
 
@@ -407,9 +407,9 @@ public struct LinkItem<P> {
     let context: PageContext
 
     public var label: String { link.name }
-    /// The label of a block on the page, or its id.
-    public func blockLabel(_ id: ID) -> String {
-        context.session.page?.blocks.first { $0.id == id }?.name ?? id.string
+    /// The name of a block on the page, or nil when it has no label. Never the id (spec 3).
+    public func blockName(_ id: ID) -> String? {
+        context.session.page?.blocks.first { $0.id == id }?.name
     }
     /// Fetches a path under the server base with the user's credentials.
     /// Paths that break the path rules of spec 10.1 fail.
@@ -426,7 +426,8 @@ public struct MarkupItem<P> {
     let context: PageContext
 
     public var id: ID { markup.id }
-    public var label: String { markup.name }
+    /// The markup's label, or nil for layout markup. Never the id (spec 3).
+    public var name: String? { markup.name }
     public var actions: [Action] { context.markupActions(markup.id) }
     public func perform(_ action: Action) { context.perform(action, subject: markup.id) }
 }

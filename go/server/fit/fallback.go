@@ -106,19 +106,17 @@ func (f *Fallback) problem(p FallbackProblem) error {
 	return nil
 }
 
-// defaultLabel is the label an item of kind k and type typ shows when its
-// label is absent (core 3, 4, 5).
-func defaultLabel(k manifest.Kind, id, typ string) string {
-	if k == manifest.KindRegion {
-		return id
-	}
+// defaultLabel is the label an item of kind k and type typ has when its
+// label is absent: for a link the name part of its kind, else none. An id
+// is never a label (core 3, 4, 5).
+func defaultLabel(k manifest.Kind, typ string) string {
 	if k == manifest.KindLink {
 		if name := manifest.NamePart(typ); name != "" {
 			return name
 		}
 		return typ
 	}
-	return id
+	return ""
 }
 
 type fbItem struct {
@@ -140,7 +138,7 @@ func (f *Fallback) rewrite(ctx context.Context, caps manifest.Caps, memo map[str
 	it.rewritten = true
 	effective := it.label
 	if effective == "" {
-		effective = defaultLabel(it.kind, it.id, it.typ)
+		effective = defaultLabel(it.kind, it.typ)
 	}
 	cands, cached := memo[it.typ]
 	if !cached {
@@ -183,7 +181,7 @@ candidates:
 // absent when the new type's default label equals the new label.
 func (it *fbItem) set(typ, label string, props halyard.Props) {
 	it.newTyp, it.newProps, it.newLabel = typ, props, label
-	if it.label == "" && label == defaultLabel(it.kind, it.id, typ) {
+	if it.label == "" && label == defaultLabel(it.kind, typ) {
 		it.newLabel = ""
 	}
 }

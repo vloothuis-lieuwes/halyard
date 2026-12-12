@@ -370,7 +370,7 @@ function formView(
     <table class="props">
       <tr>
         <th>label</th>
-        <td><input type="text" .defaultValue=${item.label ?? ""} placeholder="absent: the id names it" @input=${(e: Event) => {
+        <td><input type="text" .defaultValue=${item.label ?? ""} placeholder="absent: no name" @input=${(e: Event) => {
           const x = (e.target as HTMLInputElement).value;
           later(`label\n${id}`, () => set("label", x));
         }} /></td>

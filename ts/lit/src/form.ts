@@ -130,7 +130,8 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
   const set = (v: unknown): void => ctx.setTyped(b.id, v);
   const text = typeof value === "string" ? value : "";
   const onText = (e: Event): void => set((e.target as HTMLInputElement).value);
-  const label = b.label || b.id;
+  // An input without a label is named by the neutral word, never its id or name (spec 3).
+  const label = b.label || msg("field");
   // Example text inside the empty input; never a value (spec 6.5). A read-only input shows none.
   const hint = p.placeholder && !readonly ? p.placeholder : nothing;
   const custom = readonly ? undefined : ctx.renderers.inputFor(p);
@@ -190,11 +191,11 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
     case "relation": {
       // Without a usable source, a relation input is text (spec 6.5.2).
       if (readonly || relationPath(p.source, "") === null) break;
-      const known = ctx.relationLabels.get(b.id) ?? p.choices.find((c) => c.value === text)?.label;
+      const known = ctx.relationLabels.get(b.id) || p.choices.find((c) => c.value === text)?.label || "";
       // Create is offered on a screen of the stack, not in a query form (spec 6.5.2).
       const create = ctx.canCreate && !(form && formActions(ctx, form).some((a) => ctx.resolver!.isQueryForm(a))) ? p.create : [];
       return html`<hy-relation id=${id} data-hy-input=${b.id} .label=${label} .source=${p.source} .create=${create}
-        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known ?? text}
+        .fetchPage=${(path: string, sig?: AbortSignal) => ctx.fetchPage(path, sig)} .value=${text} .text=${known} .unnamed=${msg("selectedItem")}
         @hy-create=${(e: CustomEvent<string>) => ctx.openCreate(b.id, e.detail)}
         @input=${(e: Event) => {
           const el = e.currentTarget as HyRelationElement;
@@ -208,8 +209,13 @@ function control(ctx: PageContext, b: Block, p: baseline.InputV1, id: string, va
         }}></hy-relation>`;
     }
   }
+  // A read-only relation shows the label of its value, never the value, which is an id (spec 3, 6.5.2).
+  const shown =
+    p.input === "relation" && readonly && relationPath(p.source, "") !== null && text
+      ? ctx.relationLabels.get(b.id) || p.choices.find((c) => c.value === text)?.label || msg("selectedItem")
+      : text;
   return html`<input id=${id} type="text" data-hy-input=${b.id} ?required=${required} ?readonly=${readonly} placeholder=${hint}
-    .value=${live(text)} @input=${onText} />`;
+    .value=${live(shown)} @input=${onText} />`;
 }
 
 /** The pause before a registered control's suggestions are fetched, as for the core list (spec 6.5.2). */
@@ -281,7 +287,7 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
     id,
     labelId: `${id}-label`,
     part: b.id,
-    label: b.label || b.id,
+    label: b.label || msg("field"),
     props: p,
     value: text,
     values,
@@ -327,14 +333,14 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
  */
 export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
   const d = baseline.decodeInputV1(b.props);
-  if (!d.ok) return unsupported(b.label || b.id, b.type);
+  if (!d.ok) return unsupported(b.label, b.type);
   const p = d.value;
   const form = ctx.resolver?.formOf(b.id) ?? null;
   const readonly = p.readonly || form === null;
   const value = !readonly && ctx.typed.has(b.id) ? ctx.typed.get(b.id) : initialValue(p);
   const id = ctx.elementId(b.id);
   const err = form ? ctx.formState(form).errors[b.id] : undefined;
-  const text = html`${t(b.label || b.id)}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
+  const text = html`${b.label ? t(b.label) : html`<span class="hy-visually-hidden">${msg("field")}</span>`}${p.required && !readonly ? html`<span aria-hidden="true"> *</span>` : nothing}`;
   // A multichoice may be a group, which a <label for> cannot name: the core group takes the label's id, a registered control aria-labelledby.
   const custom = p.input === "multichoice" && !readonly && !!ctx.renderers.inputFor(p);
   const label =

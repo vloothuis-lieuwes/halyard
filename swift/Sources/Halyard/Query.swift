@@ -40,7 +40,7 @@ public struct FormInput: Equatable, Sendable {
     public init?(_ b: Block) {
         guard TypeName.same(b.type, inputType), let props = Baseline.InputV1.decode(b.props) else { return nil }
         id = b.id
-        label = b.name
+        label = b.name ?? ""
         self.props = props
     }
 
