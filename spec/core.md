@@ -2430,6 +2430,14 @@ its lens, or as the outline (section 13), like any page, and where the
 platform has one, as a navigation landmark. When the current screen is the
 menu page itself, the client MAY leave the menu out.
 
+**Head.** A web or desktop client draws the name of the app (the shell's
+`title`) at the head of the menu. A vocabulary MAY let the menu page's
+lens draw something in its place, such as a switch between places. The
+app's name then stays available to assistive technology, and the window
+title still names the app. Whether the column shows is the user's own
+state: a client MAY let the user hide it and remember that on the device,
+and it shows the column again when a leading region (10.2) gets a page.
+
 The menu is not a region and has no region `id`, so no action opens a
 page in it. It behaves as a region of placement `leading` that comes
 before every other region, shows 1 page and has navigation rule `reset`
@@ -3365,10 +3373,11 @@ A decoration covers what the lens draws for its item:
   does not draw them where the title only labels the page, such as a back
   button, a history list, a window title or the head of a region. On the
   menu page (10.6), they go at the head of the menu, beside the name of
-  the app the client draws there, and on a phone in the bar of the Menu
-  tab. A client that draws no such heading leaves the page's decorations
-  out. A page decoration never replaces or hides the title text, and a
-  client never draws its own controls or indicators inside it.
+  the app the client draws there or what the lens draws in its place,
+  and on a phone in the bar of the Menu tab. A client that draws no
+  such heading leaves the page's decorations out. A page decoration
+  never replaces or hides the title text, and a client never draws its
+  own controls or indicators inside it.
 
 Every lens MUST either apply decorations to the markup it draws or ignore
 them. Decorations are listed outermost first: the first wraps the others.

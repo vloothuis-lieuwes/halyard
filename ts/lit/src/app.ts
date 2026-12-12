@@ -48,7 +48,7 @@ import { keyActions, moveFocus } from "./keys.js";
 import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.js";
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
-import { Renderers, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
+import { Renderers, type MenuHead, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
 import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
@@ -97,9 +97,12 @@ const ICONS = {
   entry: "M5 4h14v16H5zM9 9h6M9 13h6",
   menu: "M4 6h16M4 12h16M4 18h16",
   search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.8-4.8",
+  sidebar: "M4 5h16v14H4zM9.5 5v14",
 };
-const tabIcon = (d: string): TemplateResult =>
-  html`<svg class="hy-tabbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
+/** One of the app's own icons; cls names where it is drawn. Never server data. */
+const chromeIcon = (d: string, cls: string): TemplateResult =>
+  html`<svg class="hy-icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
+const tabIcon = (d: string): TemplateResult => chromeIcon(d, "hy-tabbar-icon");
 
 /** The context key of the menu page (spec 10.6). It is never a stack entry or a region key. */
 const MENU_KEY = "hy-menu";
@@ -372,6 +375,7 @@ export class HalyardAppElement extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.applySidebarWidth(readSidebarWidth());
+    this.sidebarHidden = readSidebarHidden();
     this.narrowQuery = globalThis.matchMedia?.(NARROW) ?? null;
     this.narrowQuery?.addEventListener?.("change", this.onNarrow);
     this.narrow = !!this.narrowQuery?.matches;
@@ -1015,6 +1019,8 @@ export class HalyardAppElement extends LitElement {
   private newMenu(base: string, path: string): MenuView {
     const session = new PageSession(this.queue!, path, this.sessionOptions());
     const v: MenuView = { base, ctx: new PageContext(MENU_KEY, session, this.renderers, this.menuHost(session)), watch: null };
+    // The app draws the lens's head at the head of the menu (spec 10.6, 20.4).
+    v.ctx.menuHead = true;
     session.subscribe(() => {
       if (this.menu === v && this.heldMenu && ready(v.ctx)) this.heldMenu = null;
       this.requestUpdate();
@@ -1540,12 +1546,13 @@ export class HalyardAppElement extends LitElement {
     if (!this.menuView) return nothing;
     const regions = (["leading", "trailing"] as const).flatMap((p) => this.placed(p).filter(({ r }) => this.narrowForm(r.type) === "menu"));
     const covered = !!this.sheet || this.placed("overlay").length > 0;
+    const menu = this.menuPane();
     return html`<div class="hy-sidebar hy-menu-view" id="hy-menu-view" ?inert=${!!this.presenting || covered}>
-      <div class="hy-menu-view-header">
-        <div class="hy-shell-title" tabindex="-1">${this.appTitle()}</div>
+      <div class=${menu.headed ? "hy-menu-view-header hy-head-over" : "hy-menu-view-header"}>
+        ${this.shellTitle(menu.headed, true)}
         <button type="button" class="hy-icon-button hy-close" aria-label=${msg("close")} @click=${() => this.closeMenuView(true)}>✕</button>
       </div>
-      ${this.menuPane()}
+      ${menu.view}
       ${regions.map(({ r, ctx }) => this.regionPane(r, ctx))}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </div>`;
@@ -1663,15 +1670,65 @@ export class HalyardAppElement extends LitElement {
   private sidebar(): TemplateResult | typeof nothing {
     if (this.narrow) return this.menuViewPane();
     const leading = this.placed("leading");
-    return html`<div class="hy-sidebar" ?inert=${!!this.presenting}>
-      <div class="hy-shell-title">${this.appTitle()}</div>
-      ${this.menuPane()}
+    this.showForLeading(leading);
+    const hidden = this.sidebarHidden;
+    const menu = this.menuPane();
+    // A hidden sidebar stays drawn, so its pages stay live; hidden keeps focus and screen readers out.
+    return html`<div class="hy-sidebar" id="hy-sidebar" ?hidden=${hidden} ?inert=${!!this.presenting}>
+      <div class=${menu.headed ? "hy-sidebar-head hy-head-over" : "hy-sidebar-head"}>
+        ${this.shellTitle(menu.headed, false)}
+        <button type="button" class="hy-icon-button hy-sidebar-toggle" aria-label=${msg("hideSidebar")} title=${`${msg("hideSidebar")} (${SIDEBAR_KEYS})`}
+          aria-expanded="true" aria-controls="hy-sidebar" aria-keyshortcuts=${SIDEBAR_ARIA_KEYS} @click=${() => this.setSidebarHidden(true)}>${chromeIcon(ICONS.sidebar, "hy-sidebar-icon")}</button>
+      </div>
+      ${menu.view}
       ${leading.map(({ r, ctx }) => this.regionPane(r, ctx))}
       ${this.footer ? html`<div class="hy-sidebar-footer">${this.footer()}</div>` : nothing}
     </div>
-    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label=${msg("resizeSidebar")} ?inert=${!!this.presenting}
+    <div class="hy-sidebar-resize" role="separator" aria-orientation="vertical" aria-label=${msg("resizeSidebar")} ?hidden=${hidden} ?inert=${!!this.presenting}
       tabindex="0" aria-valuemin=${SIDEBAR_MIN} aria-valuemax=${SIDEBAR_MAX} aria-valuenow=${this.sidebarWidth ?? nothing}
-      @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>`;
+      @pointerdown=${this.onResizeStart} @keydown=${this.onResizeKey} @dblclick=${() => this.setSidebarWidth(undefined)}></div>
+    ${hidden
+      ? html`<button type="button" class="hy-icon-button hy-sidebar-show" aria-label=${msg("showSidebar")} title=${`${msg("showSidebar")} (${SIDEBAR_KEYS})`}
+          aria-expanded="false" aria-controls="hy-sidebar" aria-keyshortcuts=${SIDEBAR_ARIA_KEYS} ?inert=${!!this.presenting}
+          ?data-hy-problem=${menu.failed} aria-description=${menu.failed ? msg("menuFailed") : nothing}
+          @click=${() => this.setSidebarHidden(false)}>${chromeIcon(ICONS.sidebar, "hy-sidebar-icon")}</button>`
+      : nothing}`;
+  }
+
+  /** The ids of the leading regions that held a page at the last draw; undefined before the first. */
+  private leadingHeld: Set<string> | undefined;
+
+  /** A hidden sidebar shows again when a leading region gets a page, so the page the user opened does not open out of sight. */
+  private showForLeading(leading: { r: PaneRegion; ctx: PageContext | null }[]): void {
+    const now = new Set(leading.filter(({ ctx }) => ctx).map(({ r }) => r.id));
+    const before = this.leadingHeld;
+    this.leadingHeld = now;
+    if (!this.sidebarHidden || !before || [...now].every((id) => before.has(id))) return;
+    queueMicrotask(() => this.setSidebarHidden(false, false));
+  }
+
+  /**
+   * The app's name at the head of the menu. When the menu page's lens draws
+   * its own head in its place, the name stays for screen readers only, so
+   * the head never loses the app's own name. focus: the menu view moves
+   * focus here when it opens.
+   */
+  private shellTitle(headed: boolean, focus: boolean): TemplateResult {
+    const name = t(this.shell?.title);
+    return html`<div class=${headed ? "hy-shell-title hy-visually-hidden" : "hy-shell-title"} tabindex=${focus ? "-1" : nothing}>${headed ? name : this.appTitle()}</div>`;
+  }
+
+  /** Whether the user hid the sidebar of a wide window. Their own state: remembered on this device. */
+  private sidebarHidden = false;
+
+  /** Hides or shows the sidebar and remembers it. With focus, as the user asked, focus moves to the button that undoes it. */
+  private setSidebarHidden(on: boolean, focus = true): void {
+    if (this.sidebarHidden === on) return;
+    this.sidebarHidden = on;
+    writeSidebarHidden(on);
+    this.requestUpdate();
+    if (!focus) return;
+    void this.updateComplete.then(() => this.querySelector<HTMLElement>(on ? ".hy-sidebar-show" : ".hy-sidebar-toggle")?.focus({ preventScroll: true }));
   }
 
   /** The sidebar width in CSS pixels the user chose, or undefined for the stylesheet's width. */
@@ -1723,47 +1780,61 @@ export class HalyardAppElement extends LitElement {
     e.stopPropagation();
   };
 
+  /** The menu page to draw: the live one, or the one held on view while a new menu loads; failed when the new one is gone or cannot load. */
+  private menuState(): { v: MenuView; ctx: PageContext; failed: boolean; held: boolean } | null {
+    const v = this.menu;
+    if (!v) return null;
+    const s = v.ctx.session;
+    const failed = !!s.gone || (!s.page && !!s.streamError);
+    const held = !failed && !s.page && !!this.heldMenu;
+    return { v, ctx: held ? this.heldMenu!.ctx : v.ctx, failed, held };
+  }
+
+  /**
+   * The name of the app at the head of the menu, inside the decorations of
+   * the menu page it shows (spec 20.4). A failed menu page shows the name alone.
+   */
+  private appTitle(): View {
+    const title = t(this.shell?.title);
+    const m = this.menuState();
+    const page = m && !m.failed ? m.ctx.session.page : undefined;
+    return m && page?.decor ? m.ctx.renderers.decorate(title, "page", "", page.decor, (p) => m.ctx.asset(p)) : title;
+  }
+
   /**
    * The menu page as a navigation landmark (spec 10.6), drawn like a region
    * page. Its current entry is marked. A failed menu page shows the problem
    * with a way to try again; the page shown before stays while a new menu
-   * loads.
+   * loads. When its lens offers a head ({@link Host.menuHead}), the head
+   * leads the landmark in place of the app's name, inside the page's
+   * decorations; headed says so.
    */
-  /**
-   * The name of the app at the head of the menu, inside the decorations of
-   * the menu page it shows (spec 20.4).
-   */
-  private appTitle(): View {
-    const title = t(this.shell?.title);
-    const v = this.menu;
-    const ctx = v && !v.ctx.session.page && this.heldMenu ? this.heldMenu.ctx : v?.ctx;
-    const page = ctx?.session.page;
-    return ctx && page?.decor ? ctx.renderers.decorate(title, "page", "", page.decor, (p) => ctx.asset(p)) : title;
-  }
-
-  private menuPane(): TemplateResult | typeof nothing {
-    const v = this.menu;
-    if (!v) return nothing;
+  private menuPane(): { view: TemplateResult | typeof nothing; headed: boolean; failed: boolean } {
+    const m = this.menuState();
+    if (!m) return { view: nothing, headed: false, failed: false };
+    const { v, ctx, failed, held } = m;
     const s = v.ctx.session;
-    const failed = !!s.gone || (!s.page && !!s.streamError);
-    const held = !failed && !s.page && this.heldMenu ? this.heldMenu : null;
-    const ctx = held ? held.ctx : v.ctx;
     const page = ctx.session.page;
     const base = this.screens.get(this.visible()[0] ?? "")?.entry.path ?? "";
     ctx.currentEntry = page && ctx.resolver ? (currentEntry(menuEntries(ctx.resolver), base)?.id ?? null) : null;
-    this.drawn.set(MENU_KEY, { key: MENU_KEY, ctx, menu: true, stale: !!held });
-    return html`<nav class="hy-region hy-menu-page" data-hy-menu data-hy-screen=${MENU_KEY} aria-label=${page?.title || msg("navigation")} ?inert=${!!held}>
+    this.drawn.set(MENU_KEY, { key: MENU_KEY, ctx, menu: true, stale: held });
+    // The lens offers its head while it draws the body, so the body is drawn first.
+    ctx.head = null;
+    const body = !failed && ready(ctx) ? pageBody(ctx) : nothing;
+    // Read back what pageBody set: the type checker cannot see it change.
+    const head = !failed && page ? (ctx.head as MenuHead | null) : null;
+    const title = head && page?.decor ? ctx.renderers.decorate(head.title, "page", "", page.decor, (p) => ctx.asset(p)) : head?.title;
+    const view = html`<nav class="hy-region hy-menu-page" data-hy-menu data-hy-screen=${MENU_KEY} aria-label=${page?.title || msg("navigation")} ?inert=${held}>
+      ${head ? html`<div class="hy-menu-page-head">${title}${head.after ?? nothing}</div>` : nothing}
       ${failed
         ? html`<div class="hy-unavailable" role="alert">
             <div class="hy-label">${s.gone ? msg("notAvailable") : msg("cannotLoad")}</div>
             ${s.gone?.detail ? html`<p>${t(s.gone.detail)}</p>` : nothing}
             <button type="button" @click=${() => this.retryMenu()}>${msg("tryAgain")}</button>
           </div>`
-        : keyed(
-            MENU_KEY + ctx.session.path.split("?")[0],
-            html`<div class="hy-region-page" aria-busy=${ready(ctx) ? nothing : "true"}>${ready(ctx) ? pageBody(ctx) : nothing}</div>`,
-          )}
+        : keyed(MENU_KEY + ctx.session.path.split("?")[0], html`<div class="hy-region-page" aria-busy=${ready(ctx) ? nothing : "true"}>${body}</div>`)}
     </nav>`;
+    return { view, headed: !!head, failed };
   }
 
   /** The context of the screen that takes keys: the task on top, or the current screen. */
@@ -1962,6 +2033,14 @@ export class HalyardAppElement extends LitElement {
       this.requestUpdate();
       return;
     }
+    if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+      // Alt and Shift may be down: some keyboard layouts need them for the backslash.
+      // Ctrl-\ or ⌘\ hides or shows the sidebar of a wide window; never while typing or over a dialog.
+      if (this.narrow || this.presenting || this.palette || typing || this.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      this.setSidebarHidden(!this.sidebarHidden);
+      return;
+    }
     if (this.palette || this.shortcuts || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = this.keyScreen();
     if (!s || s.ctx.targets || s.ctx.confirming || s.ctx.markChoice) return;
@@ -2156,6 +2235,7 @@ export class HalyardAppElement extends LitElement {
         ${row("Esc", msg("keyClear"))}
         ${searchPath(this.shell, "x") ? row("⌘K / Ctrl K", msg("find")) : nothing}
         ${row("?", msg("keyThis"))}
+        ${this.narrow ? nothing : row(SIDEBAR_KEYS, msg("keySidebar"))}
         ${this.hasQueryInput(s) ? row("/", msg("keySearch")) : nothing}
         ${[...menuKeys(entries)].map(([k, path]) => row(`g ${k}`, t(entries.find((x) => x.action.key === k && x.path === path)!.label)))}
         ${own.map(([a]) => row(a.key!, t(a.label)))}
@@ -2419,7 +2499,7 @@ export class HalyardAppElement extends LitElement {
     const tabs = narrow ? this.tabs() : null;
     // A sheet or an overlay page covers everything else; dialogs stay outside, so they still work.
     const covered = !!sheet || (narrow && overlay.length > 0);
-    const cls = ["hy-app", trailing.length ? "hy-has-trailing" : "", narrow ? "hy-narrow" : "", tabs ? "hy-has-tabs" : "", this.menuView ? "hy-menu-open" : ""];
+    const cls = ["hy-app", trailing.length ? "hy-has-trailing" : "", narrow ? "hy-narrow" : "", !narrow && this.sidebarHidden ? "hy-sidebar-hidden" : "", tabs ? "hy-has-tabs" : "", this.menuView ? "hy-menu-open" : ""];
     return html`<div class=${cls.filter(Boolean).join(" ")}>
       ${this.progressBar()}
       ${this.palette ? this.paletteDialog() : nothing}
@@ -2548,6 +2628,29 @@ function readSidebarWidth(): number | undefined {
     return Number.isFinite(n) ? clampSidebar(n) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+const SIDEBAR_HIDDEN_KEY = "halyard.sidebarHidden";
+/** The keys that hide or show the sidebar, as the shortcuts list and tooltips name them, and for aria-keyshortcuts. */
+const SIDEBAR_KEYS = "⌘\\ / Ctrl \\";
+const SIDEBAR_ARIA_KEYS = "Control+\\ Meta+\\";
+
+/** Whether the user hid the sidebar: only the stored value "1" counts. False when storage is unavailable. */
+function readSidebarHidden(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(SIDEBAR_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarHidden(on: boolean): void {
+  try {
+    if (on) globalThis.localStorage?.setItem(SIDEBAR_HIDDEN_KEY, "1");
+    else globalThis.localStorage?.removeItem(SIDEBAR_HIDDEN_KEY);
+  } catch {
+    // Storage may be full or blocked; the choice still applies for this page.
   }
 }
 

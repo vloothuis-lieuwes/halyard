@@ -33,7 +33,7 @@ import {
 } from "@sourcehaven/halyard";
 import type { FileTransport } from "./files.js";
 import { checkInputs, SAVING_MS } from "./form.js";
-import type { MarkItem, PerformOptions, Renderers } from "./renderers.js";
+import type { MarkItem, MenuHead, PerformOptions, Renderers } from "./renderers.js";
 import { quotes } from "./quote.js";
 
 /**
@@ -177,6 +177,10 @@ export class PageContext {
   highlighted: string | null = null;
   /** The block of the current menu entry, marked with `aria-current` (spec 10.6). Only the menu page has one. */
   currentEntry: string | null = null;
+  /** Whether the app draws a head of the menu above this page (spec 10.6). Only the menu page's context, in the app. */
+  menuHead = false;
+  /** What the lens offered, in its last draw, to show in place of the app's name. */
+  head: MenuHead | null = null;
   /** The current step of a deck lens. */
   readonly deck = { id: "", at: 0 };
   /** The block being dragged, for drop targets. */

@@ -165,6 +165,21 @@ pixels; double-click resets it. The app sets `--hy-sidebar` on itself and
 keeps the width in `localStorage` under `halyard.sidebarWidth`, a layout
 preference only. A stored value that is not a number is ignored.
 
+The head of the sidebar shows the app's name and a hide button
+(`.hy-sidebar-toggle`). Hidden, the sidebar stays drawn but `hidden`, and
+a show button (`.hy-sidebar-show`) leads the main area. Ctrl-\ or ⌘\
+toggles it. The choice is kept in `localStorage` under
+`halyard.sidebarHidden` (`"1"` or absent). The sidebar shows again when a
+leading region gets a page.
+
+A lens that draws the menu page may draw the head itself: while it draws,
+it calls `host.menuHead({ title, after })`. When that returns true (the
+menu page in the app's sidebar or menu view), the app draws `title` inside
+the menu page's decorations, then `after`, at the top of the menu's
+`<nav>`, and keeps the app's name for screen readers only. The lens then
+leaves them out of the page. `host.menuHead()` without an argument only
+asks.
+
 A renderer gets an item with the typed props, the block, its actions,
 `perform`, `open`, `field` and `generic`; `item.host` has the lens hooks.
 Show server text only through Lit text bindings: never `unsafeHTML` or

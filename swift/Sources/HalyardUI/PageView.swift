@@ -108,7 +108,7 @@ public struct PageView: View {
         .navigationTitle(Text(verbatim: session.page?.title ?? ""))
         // Page decorations go with the title where it heads the screen, not
         // in a region (spec 20.4).
-        .modifier(DecoratedTitle(title: decoratedTitle(session.page)))
+        .modifier(decoratedTitle(session.page))
         .toolbar { if context.region == nil { PageToolbar(held: held) } }
         .task(id: TaskKey(epoch: epoch, active: active)) {
             guard active, watches else { return }
@@ -207,19 +207,33 @@ public struct PageView: View {
 
 extension PageView {
     /// The title of page inside its page decorations, where it heads the
-    /// screen; on the menu page at the head of a sidebar, the app's name
-    /// (spec 20.4). Nil in a region, or when no decoration draws.
-    fileprivate func decoratedTitle(_ page: Page?) -> AnyView? {
-        guard let page else { return nil }
+    /// screen; on the menu page at the head of a sidebar, the app's name, or
+    /// the head the lens draws in its place (spec 10.6, 20.4). No title in a
+    /// region, or when no decoration draws.
+    fileprivate func decoratedTitle(_ page: Page?) -> DecoratedTitle {
+        guard let page else { return DecoratedTitle(title: nil) }
         let title: String
         if context.region == nil {
             title = page.title
         } else if let menuHead {
+            if let head = context.renderers.menuHead(page, context) {
+                let inner = context.renderers.decoratePageTitle(head.title, page.decor) ?? head.title
+                // The head holds controls: it is no single header element.
+                return DecoratedTitle(title: AnyView(HStack(spacing: 6) {
+                    // The app's name stays for VoiceOver, as the head's header (spec 10.6).
+                    Color.clear.frame(width: 0, height: 0)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: menuHead))
+                        .accessibilityAddTraits(.isHeader)
+                    inner
+                    if let after = head.after { after }
+                }), header: false)
+            }
             title = menuHead
         } else {
-            return nil
+            return DecoratedTitle(title: nil)
         }
-        return context.renderers.decoratePageTitle(AnyView(Text(verbatim: title).font(.headline).lineLimit(1)), page.decor)
+        return DecoratedTitle(title: context.renderers.decoratePageTitle(AnyView(Text(verbatim: title).font(.headline).lineLimit(1)), page.decor))
     }
 }
 
@@ -228,6 +242,8 @@ extension PageView {
 /// title, for back buttons and the window. Without one, nothing changes.
 struct DecoratedTitle: ViewModifier {
     let title: AnyView?
+    /// The title is one header element; false when it holds controls, so each stays reachable.
+    var header = true
 
     func body(content: Content) -> some View {
         if let title {
@@ -236,7 +252,13 @@ struct DecoratedTitle: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .principal) { title.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) }
+                ToolbarItem(placement: .principal) {
+                    if header {
+                        title.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    } else {
+                        title
+                    }
+                }
             }
         } else {
             content

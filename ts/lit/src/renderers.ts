@@ -222,6 +222,14 @@ export interface Host {
   notices(): View;
   /** The path of the current screen, for active menu entries. */
   current(): string;
+  /**
+   * Whether the app draws a head of the menu above this page: true only for
+   * the menu page in the app's sidebar or menu view (spec 10.6). There it
+   * shows the app's name. A lens may offer head, while it draws the page,
+   * to show in place of the name; when this returns true, the app draws it
+   * and the lens leaves it out of the page. The last offer of a draw wins.
+   */
+  menuHead(head?: MenuHead): boolean;
   /** How files move, or null when the app has none. */
   files(): FileTransport | null;
   /** The URL of a server path for an image, or null. */
@@ -423,6 +431,14 @@ export interface LensOptions<P> {
   check?: (page: Page, root: TreeNode, props: P) => boolean;
   /** The ids of the page actions the lens draws itself, such as a composer or period controls. The header and filter bar leave them out. */
   claims?: (page: Page) => ReadonlySet<string>;
+}
+
+/** What a lens draws at the head of the menu, in place of the app's name. See {@link Host.menuHead}. */
+export interface MenuHead {
+  /** Takes the place of the app's name, such as a place switcher. The menu page's decorations go around it (spec 20.4). */
+  title: View;
+  /** Controls after the decorations, such as a menu of page actions. */
+  after?: View;
 }
 
 /**

@@ -87,6 +87,10 @@ export function hostFor(ctx: PageContext): Host {
     bulkBar: () => bulkBar(ctx),
     notices: () => (ctx.session.page ? pageNotices(ctx, ctx.session.page) : nothing),
     current: () => ctx.current(),
+    menuHead: (head) => {
+      if (head && ctx.menuHead) ctx.head = head;
+      return ctx.menuHead;
+    },
     files: () => ctx.files,
     asset: (p) => ctx.asset(p),
     dirty: (id, on) => ctx.dirty(id, on),
@@ -660,6 +664,8 @@ export function bulkBar(ctx: PageContext): View {
 
 /** The body of a screen: the problem, a lens, or the list layout. */
 export function pageBody(ctx: PageContext): View {
+  // The lens offers a head of the menu again on every draw.
+  ctx.head = null;
   const s = ctx.session;
   if (s.gone) {
     return html`<div class="hy-unavailable" role="alert">
@@ -714,6 +720,8 @@ function lensOrList(ctx: PageContext, page: Page, r: import("@sourcehaven/halyar
           return v;
         }
       } catch (e) {
+        // A failed lens offers no head: the list draws the whole page.
+        ctx.head = null;
         console.warn(`halyard: lens ${name} failed: ${errorName(e)}`);
       }
     }

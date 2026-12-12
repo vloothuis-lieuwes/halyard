@@ -3,6 +3,13 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 10.6: the head of the menu. A vocabulary may let the menu page's
+  lens draw something in place of the app's name, such as a place switch;
+  the page's decorations go around it (20.4). The user may hide the menu
+  column. Lit: `Host.menuHead(head?)` and `MenuHead`; the sidebar has a
+  hide button, a show button and Ctrl-\ / ⌘\, remembered in
+  `localStorage` (`halyard.sidebarHidden`). Swift: `Renderers.lens` takes
+  `head`, a view in place of the app's name at the head of the sidebar.
 - Core 20: a page may carry `decor`. A decoration applies to pages only
   when its `appliesTo` names the new target `page`. The client draws a
   page's decorations with its title where it heads the screen, and the

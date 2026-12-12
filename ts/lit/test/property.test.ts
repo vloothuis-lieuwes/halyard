@@ -55,7 +55,8 @@ function page(r: () => number): Page {
   } as Page;
 }
 
-const forbidden = "script, img, iframe, object, embed, style, link, svg, base, meta, form[action]";
+// The app's own icons (svg.hy-icon) are not server data.
+const forbidden = "script, img, iframe, object, embed, style, link, svg:not(.hy-icon), base, meta, form[action]";
 
 async function settle(app: HalyardAppElement): Promise<void> {
   for (let i = 0; i < 10; i++) {

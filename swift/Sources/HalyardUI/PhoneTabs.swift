@@ -138,8 +138,10 @@ extension EnvironmentValues {
     @Entry public var halyardTabbed: Bool = false
     /// The name of the app at the head of the menu, when the menu page shows
     /// there, as in a sidebar; nil elsewhere. The menu page draws its
-    /// decorations with it (spec 20.4).
-    @Entry var halyardMenuHead: String? = nil
+    /// decorations with it (spec 20.4). Where it is set, the client draws a
+    /// lens's head (`Renderers.lens`, head) in place of the name, and the
+    /// lens leaves that head out of the page.
+    @Entry public var halyardMenuHead: String? = nil
     /// Takes the tabs the menu page's lens gives.
     @Entry var halyardPhoneTabs: PhoneTabsSink? = nil
     /// The chrome the root screen of a phone's tab adds.

@@ -108,6 +108,28 @@ private func context(_ client: RecordingClient, renderers: Renderers = Renderers
     #expect(plain.toolbarActions.map(\.id) == ["prev", "add"])
 }
 
+@MainActor @Test func aLensHeadTakesThePlaceOfTheAppNameOnlyForItsOwnPages() async throws {
+    var r = Renderers(vocabularies: [Demo.self])
+    r.lens(Demo.BoardV1.self, head: { item in
+        item.page.blocks.isEmpty ? nil : MenuHead(title: AnyView(Text(verbatim: "Space")), after: AnyView(EmptyView()))
+    }) { _ in EmptyView() }
+    @MainActor func head(_ page: Page) async throws -> MenuHead? {
+        let c = try await context(RecordingClient(page), renderers: r)
+        let shown = try #require(c.session.page)
+        return r.menuHead(shown, c)
+    }
+    var page = tasks()
+    page.lens = "demo.board@1"
+    page.props = ["columns": .array([])]
+    #expect(try await head(page)?.after != nil)
+    // A page without the lens keeps the app's name.
+    #expect(try await head(tasks()) == nil)
+    // The lens decides: nil keeps the name.
+    var empty = page
+    empty.blocks = []
+    #expect(try await head(empty) == nil)
+}
+
 @Test func thumbnailsAreBoundedAndOnlyImages() throws {
     #expect(decodeThumbnail(Data("not an image".utf8), maxPixelSize: 64) == nil)
     let png = try pngData(width: 300, height: 100)
