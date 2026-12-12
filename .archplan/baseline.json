@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "findings": {},
+  "labels": {
+    "types.synonyms-fa6728847035": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:49Z"
+    },
+    "types.synonyms-f5e698315bea": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:50Z"
+    },
+    "types.synonyms-cbbb4b687b89": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:50Z"
+    },
+    "types.synonyms-785c027c25b5": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:51Z"
+    },
+    "types.synonyms-f5eb1980c47f": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:52Z"
+    },
+    "types.synonyms-d22bc73ad9e6": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:52Z"
+    },
+    "types.synonyms-c10498a06ee6": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:53Z"
+    },
+    "types.synonyms-28038354c533": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:53Z"
+    },
+    "types.synonyms-75c77a4006ac": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:54Z"
+    },
+    "types.synonyms-a99b598ef8b8": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:54Z"
+    },
+    "types.synonyms-a08a664ef6af": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:55Z"
+    },
+    "types.synonyms-85c96f0aec55": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:55Z"
+    },
+    "types.synonyms-7a2675fc40f9": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:56Z"
+    },
+    "types.synonyms-c7743b3c175d": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:57Z"
+    },
+    "types.synonyms-fb5b77b8b198": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:58Z"
+    },
+    "types.synonyms-1ea16b4ff6c9": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:58Z"
+    },
+    "types.synonyms-93180f747e57": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:59Z"
+    },
+    "types.synonyms-e09a9b8f73f1": {
+      "label": "intended",
+      "note": "Halyard implements one protocol in Elixir, Go, TypeScript and Swift. Each client has its own copy of the wire type on purpose; the spec manifests are the shared source.",
+      "at": "2026-12-12T13:26:59Z"
+    }
+  }
+}

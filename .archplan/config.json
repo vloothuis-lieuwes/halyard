@@ -3,8 +3,55 @@
   "model": ".archplan/model.archmodel.json",
   "export": [
     "archplan export-elixir -C elixir -o {out}",
-    { "cmd": "archplan-go -C go -o {out}", "prefix": "go" },
+    {
+      "cmd": "archplan-go -C go -o {out}",
+      "prefix": "go"
+    },
     "archplan export-lite swift --language swift -o {out}"
   ],
-  "port": 8765
+  "port": 8765,
+  "suggest": {
+    "auto": true,
+    "count": 3
+  },
+  "subprojects": {
+    "spec": {
+      "name": "Protocol spec",
+      "kind": "spec",
+      "match": [
+        "spec/**"
+      ]
+    },
+    "elixir": {
+      "name": "Elixir server",
+      "kind": "server",
+      "match": [
+        "elixir/**"
+      ],
+      "implements": "spec"
+    },
+    "go": {
+      "name": "Go server, client and generator",
+      "kind": "library",
+      "implements": "spec"
+    },
+    "swift": {
+      "name": "Swift client",
+      "kind": "client",
+      "match": [
+        "swift/Sources/**"
+      ],
+      "implements": "spec"
+    },
+    "swift-example": {
+      "name": "Swift example app",
+      "kind": "client",
+      "match": [
+        "swift/Example/**"
+      ],
+      "uses": [
+        "swift"
+      ]
+    }
+  }
 }

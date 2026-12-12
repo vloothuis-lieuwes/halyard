@@ -1,0 +1,83 @@
+{
+  "version": 2,
+  "suggestions": [
+    {
+      "id": "sg-96af1672",
+      "kind": "refactor",
+      "thread": "th-3cde3dec",
+      "note": "Cut the back-edges into Halyard so its helpers stop forming a tangle",
+      "ops": [
+        {
+          "op": "remove_dependency",
+          "from": "Halyard.Caps",
+          "to": "Halyard"
+        },
+        {
+          "op": "remove_dependency",
+          "from": "Halyard.Baseline",
+          "to": "Halyard"
+        },
+        {
+          "op": "remove_dependency",
+          "from": "Halyard.Fallback",
+          "to": "Halyard"
+        }
+      ],
+      "created": "2026-12-12T13:26:26Z",
+      "status": "pending",
+      "accepted": [],
+      "decided": null,
+      "title": "Cut the back-edges into Halyard so its helpers stop forming a tangle",
+      "rationale": "Halyard and 6 sibling components form one tangle (structure.tangle-267e0a457145: 13 cycles). The back-edges are single references to leaf helpers that live in the catch-all Halyard component: caps.ex:104 calls Halyard.TypeName, fallback.ex:231 uses Halyard.Catalog, baseline.ex:6 uses the Halyard.Vocabulary macro. Give TypeName, Vocabulary and Wire a leaf home that depends on nothing in Halyard (for example Halyard.Kernel), so Caps, Fallback and Baseline depend on it instead of on Halyard. Traces confirm Caps -> Halyard runs in 57 sequences, so the moves need the full test suite.",
+      "fixes": [
+        "structure.tangle-267e0a457145"
+      ],
+      "verified": {
+        "fixed": [],
+        "introduced": [],
+        "shrunk": [],
+        "claimed": [],
+        "unverified": [
+          "structure.tangle-267e0a457145"
+        ]
+      },
+      "effort": "M",
+      "risk": "med",
+      "opportunity": "opp-612e110607"
+    },
+    {
+      "id": "sg-325fe2a3",
+      "kind": "refactor",
+      "thread": "th-3cde3dec",
+      "note": "Move Halyard.InvalidPage out of tree.ex into its own file",
+      "ops": [
+        {
+          "op": "set_doc",
+          "type": "Halyard.InvalidPage",
+          "doc": "Why a page tree cannot be built (spec 12). Lives in invalid_page.ex, not in tree.ex."
+        }
+      ],
+      "created": "2026-12-12T13:26:41Z",
+      "status": "pending",
+      "accepted": [],
+      "decided": null,
+      "title": "Move Halyard.InvalidPage out of tree.ex into its own file",
+      "rationale": "elixir/lib/halyard/tree.ex defines three modules: Halyard.InvalidPage (line 1), Halyard.Tree.Node and Halyard.Tree. InvalidPage is the error of the whole page check (spec 12) and belongs to the Halyard component, so the file is split across two components and boundaries.misplaced_file-6ff786e7f3c9 reports it. Moving InvalidPage to elixir/lib/halyard/invalid_page.ex gives tree.ex one owner. No behaviour changes.",
+      "fixes": [
+        "boundaries.misplaced_file-6ff786e7f3c9"
+      ],
+      "verified": {
+        "fixed": [],
+        "introduced": [],
+        "shrunk": [],
+        "claimed": [
+          "boundaries.misplaced_file-6ff786e7f3c9"
+        ],
+        "unverified": []
+      },
+      "effort": "S",
+      "risk": "low",
+      "opportunity": "opp-e0818c50b4"
+    }
+  ]
+}
