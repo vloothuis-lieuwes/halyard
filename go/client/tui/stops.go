@@ -242,9 +242,10 @@ func (m *model) linesBetween(pv *pageView, a, b int) int {
 	return n
 }
 
-// scroll moves the top of the list by about n lines (down when n > 0),
-// never past the point where the last row is at the bottom. A selection
-// that leaves the screen clears.
+// scroll moves the top of the list by at most n lines (down when n > 0),
+// but at least one row, and never past the point where the last row is at
+// the bottom. So a high row that is cut at the bottom, such as a text with
+// an image, is not skipped. A selection that leaves the screen clears.
 func (m *model) scroll(pv *pageView, n int) {
 	if len(pv.rows) == 0 || pv.viewH <= 0 {
 		return
@@ -259,11 +260,15 @@ func (m *model) scroll(pv *pageView, n int) {
 		if next < 0 || next > maxTop {
 			break
 		}
+		row := next
 		if n > 0 {
-			moved += len(m.rowLines(pv, top, pv.viewW, pv.viewH))
-		} else {
-			moved += len(m.rowLines(pv, next, pv.viewW, pv.viewH))
+			row = top
 		}
+		h := len(m.rowLines(pv, row, pv.viewW, pv.viewH))
+		if moved > 0 && moved+h > abs(n) {
+			break
+		}
+		moved += h
 		top = next
 	}
 	pv.top = top

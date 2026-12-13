@@ -98,6 +98,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - `halyard conform` checks `maxItems`, `maxLength`, `minimum`,
   `maximum` and `minProperties`. It reported them as unsupported, so a
   manifest with a `fallback` list failed the manifests check.
+- TUI: `Item.Images` draws images of the server as text, with the labels
+  of an SVG as real characters. `Config.NoImages` turns it off. `pgdown`
+  and `ctrl+d` no longer skip a high row that was cut at the bottom.
 - TUI: an `open` action of intent `task` on a region page or the menu
   opens a task over the screen. It used to follow the region's rule.
 - The shell's `nav` list is gone. The shell carries `menu`, the path of

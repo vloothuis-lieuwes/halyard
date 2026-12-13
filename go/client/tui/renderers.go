@@ -27,6 +27,8 @@ type Item[P any] struct {
 	// it: the header of a section that holds only this block and has the
 	// same name. A view may then leave its own title out.
 	Titled bool
+	// Images draws images of the server, or is nil.
+	Images *Images
 }
 
 // MarkupItem is what a markup renderer gets. It draws the header only; the
@@ -73,7 +75,9 @@ type Renderers struct {
 	// decorations holds decorations that block views read from
 	// [halyard.Block.Decor] themselves, by name.
 	decorations map[string]bool
-	log         *slog.Logger
+	// images draws images for block views; nil draws none.
+	images *Images
+	log    *slog.Logger
 }
 
 // NewRenderers returns renderers for the baseline.
@@ -134,7 +138,7 @@ func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []ma
 		if !ok {
 			return "", false
 		}
-		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled}), true
+		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled, Images: r.images}), true
 	}
 }
 
