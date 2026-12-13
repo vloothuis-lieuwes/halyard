@@ -105,8 +105,9 @@ type field struct {
 	text    textinput.Model
 	area    textarea.Model
 	choice  int          // choice: the chosen index, -1 for none
+	order   []int        // ordered choice list: the placed indexes; never changed in place
 	multi   map[int]bool // multichoice: the chosen indexes
-	cur     int          // multichoice and choice list: the option under the cursor
+	cur     int          // multichoice: the option under the cursor; choice list: the row (rows)
 	on      bool         // boolean
 	err     string
 	// raw is the initial text as the server sent it and shown its cleaned
@@ -116,6 +117,7 @@ type field struct {
 	preview    mdPreview // longtext with format markdown
 	// The starting state, to tell unsaved edits.
 	initChoice int
+	initOrder  []int
 	initOn     bool
 	initMulti  map[int]bool
 	// relation: the choices of the last fetch, the one under the cursor,
@@ -354,7 +356,7 @@ func (fd *field) dirty() bool {
 			return true
 		}
 	case "choice":
-		if fd.choice != fd.initChoice {
+		if fd.choice != fd.initChoice || !slices.Equal(fd.order, fd.initOrder) {
 			return true
 		}
 	case "multichoice":
@@ -551,6 +553,9 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 			return false, nil
 		case "multichoice":
 			n := len(fd.in.Choices)
+			if fd.choiceList() {
+				n = len(fd.rows())
+			}
 			switch k.String() {
 			case "up", "k":
 				if fd.cur > 0 {
@@ -683,6 +688,15 @@ func (fd *field) value(query bool) (any, string) {
 	case "boolean":
 		return fd.on, ""
 	case "choice":
+		if fd.ordered() {
+			if len(fd.order) == 0 && in.Required {
+				return nil, T("Choose at least one.")
+			}
+			if len(fd.order) == 0 {
+				return nil, ""
+			}
+			return fd.orderValue(), ""
+		}
 		if fd.choice < 0 || fd.choice >= len(in.Choices) {
 			if in.Required {
 				return nil, T("Choose one.")
@@ -938,7 +952,11 @@ func (f *form) hint() string {
 		switch {
 		case fd.in.Readonly:
 		case fd.choiceList():
-			parts = append(parts, T("enter choose"))
+			if fd.ordered() {
+				parts = append(parts, T("enter place, take back"))
+			} else {
+				parts = append(parts, T("enter choose"))
+			}
 			if !auto {
 				parts = append(parts, T("ctrl+s submit"))
 			}

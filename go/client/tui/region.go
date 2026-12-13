@@ -902,7 +902,7 @@ func (m *model) claimsInputs(pv *pageView, name string, l lensReg) bool {
 
 func (m *model) lensEnv(pv *pageView) LensEnv {
 	return LensEnv{
-		Renderers: m.r,
+		Renderers: pv.rs,
 		Perform:   func(a *halyard.Action, subject string) tea.Cmd { return m.perform(pv, a, subject) },
 		Open:      func(path string) tea.Cmd { return m.goTo(pv, path, "", "", nil) },
 		Reset: func(path string) tea.Cmd {

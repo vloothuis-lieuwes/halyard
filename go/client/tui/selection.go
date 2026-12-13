@@ -86,7 +86,7 @@ func (pv *pageView) quoteActions(id string) []*halyard.Action {
 		return nil
 	}
 	var out []*halyard.Action
-	for _, a := range pv.res.BlockActions(id) {
+	for _, a := range pv.controlOffers(pv.blockByID[id], pv.res.BlockActions(id)) {
 		if action.IsQuote(a) && a.Kind == halyard.KindSubmit {
 			out = append(out, a)
 		}

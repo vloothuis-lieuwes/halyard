@@ -30,6 +30,8 @@ type Item[P any] struct {
 	Titled bool
 	// Images draws images of the server, or is nil.
 	Images *Images
+	// State is the state of a block type with a [BlockControl], else nil.
+	State any
 }
 
 // MarkupItem is what a markup renderer gets. It draws the header only; the
@@ -55,7 +57,8 @@ type LinkItem struct {
 // so a path in its props is not cleaned; nil when l offers nothing.
 type LinkEnterFunc func(l *halyard.Link) func(LensEnv) tea.Cmd
 
-type blockView func(b *halyard.Block, width int, selected, titled bool) (string, bool)
+// blockView draws a block for r, the renderers of its page.
+type blockView func(r *Renderers, b *halyard.Block, width int, selected, titled bool) (string, bool)
 
 // Renderers is the set of types the client draws and how. Caps come from
 // here, so the client never claims a type it cannot draw.
@@ -65,6 +68,7 @@ type Renderers struct {
 	blocks    map[string]blockView
 	passages  map[string]func(*halyard.Block) ([]PassageLine, bool)
 	headings  map[string]bool // block types drawn [WithHeading]
+	controls  map[string]blockControl
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
 	enters    map[string]LinkEnterFunc
@@ -80,6 +84,9 @@ type Renderers struct {
 	decorations map[string]bool
 	// images draws images for block views; nil draws none.
 	images *Images
+	// states holds the states of the block controls of one page, by block
+	// id; nil outside a page (control.go).
+	states map[string]controlState
 	log    *slog.Logger
 }
 
@@ -89,6 +96,7 @@ func NewRenderers() *Renderers {
 		blocks:   map[string]blockView{},
 		passages: map[string]func(*halyard.Block) ([]PassageLine, bool){},
 		headings: map[string]bool{},
+		controls: map[string]blockControl{},
 		markup:   map[string]func(MarkupItem) string{},
 		links:    map[string]func(LinkItem) string{},
 		enters:   map[string]LinkEnterFunc{},
@@ -135,16 +143,20 @@ func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []ma
 		opt(&o)
 	}
 	delete(r.passages, name)
+	delete(r.controls, name)
+	if o.control != nil {
+		r.controls[name] = controlOpt(decode, *o.control)
+	}
 	if o.passage != nil {
 		r.passages[name] = passageOpt(decode, o.passage)
 	}
 	r.headings[name] = o.heading
-	r.blocks[name] = func(b *halyard.Block, width int, selected, titled bool) (string, bool) {
+	r.blocks[name] = func(r *Renderers, b *halyard.Block, width int, selected, titled bool) (string, bool) {
 		p, _, ok := decode(b.Props)
 		if !ok {
 			return "", false
 		}
-		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled, Images: r.images}), true
+		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled, Images: r.images, State: r.state(b)}), true
 	}
 }
 
@@ -199,6 +211,13 @@ type InputControl struct {
 	// autosave form sends at once (spec 6.5.4). An input without choices
 	// stays a text field.
 	Choices bool
+	// Ordered, when set with Choices, puts the choices in an order instead
+	// of taking one. The value is the placed choices joined by ",", so no
+	// choice value may hold a comma. An unknown or repeated value in the
+	// page's value is left out. The placed choices come first, each with its
+	// number; taking a choice places it at the end, or takes a placed one
+	// back. Each change is a pick. Read-only, only the order shows.
+	Ordered bool
 	// Marks, when set with Choices, gives marks to draw with choices, by
 	// value, from the decorations of the input block the client draws
 	// (spec 6.5), such as a verdict. Claim such a decoration with
@@ -346,6 +365,7 @@ func (r *Renderers) Remove(name string) {
 	delete(r.blocks, n)
 	delete(r.passages, n)
 	delete(r.headings, n)
+	delete(r.controls, n)
 	delete(r.markup, n)
 	delete(r.links, n)
 	delete(r.enters, n)
@@ -423,7 +443,7 @@ func (r *Renderers) blockTitled(b *halyard.Block, width int, selected, titled bo
 					r.log.Error("renderer panicked", "type", Line(b.Type))
 				}
 			}()
-			out, ok = view(b, width, selected, titled)
+			out, ok = view(r, b, width, selected, titled)
 		}()
 	}
 	if !ok {

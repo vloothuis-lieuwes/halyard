@@ -49,6 +49,7 @@ type BlockOption[P any] func(*blockOpts[P])
 type blockOpts[P any] struct {
 	passage func(Item[P]) []PassageLine
 	heading bool
+	control *BlockControl[P]
 }
 
 // WithHeading says that the view draws the block's label as a heading over
