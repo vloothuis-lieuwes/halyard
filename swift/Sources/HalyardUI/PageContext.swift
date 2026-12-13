@@ -248,6 +248,22 @@ public final class PageContext {
         return claimed.isEmpty ? pageActions : pageActions.filter { !claimed.contains($0.id) }
     }
     func blockActions(_ id: ID) -> [Action] { offering?.blockActions(id) ?? [] }
+    /// Whether the view of block id draws its controls itself, so nothing
+    /// around the block offers its actions or marks (`Renderers.block`).
+    func ownsControls(_ id: ID) -> Bool {
+        guard !renderers.ownControls.isEmpty else { return false }
+        return session.page?.blocks.first { $0.id == id }.map(renderers.ownsControls) ?? false
+    }
+    /// The actions offered around block id, by its row or its lens.
+    func rowActions(_ id: ID) -> [Action] {
+        let all = blockActions(id)
+        return all.isEmpty || ownsControls(id) ? [] : all
+    }
+    /// The marks offered around block id, by its row or its lens.
+    func rowMarks(_ id: ID) -> [Mark] {
+        let all = marks(id)
+        return all.isEmpty || ownsControls(id) ? [] : all
+    }
     /// The markup actions of id, a form's autosave action left out (spec 6.5.4).
     func markupActions(_ id: ID) -> [Action] {
         offering.map { r in r.markupActions(id).filter { !isAutosave($0, r) } } ?? []
@@ -276,7 +292,7 @@ public final class PageContext {
     /// The path of the primary action of block row id, when it may be
     /// prefetched because the row is on screen (spec 10.3).
     func visiblePath(_ id: ID) -> String? {
-        guard region == nil, let r = offering, let primary = primaryOpen(blockActions(id)),
+        guard region == nil, let r = offering, let primary = primaryOpen(rowActions(id)),
             let path = prefetchPath(primary, subject: id)
         else { return nil }
         return allowedPaths(r)[path] == .visible ? path : nil

@@ -12,8 +12,9 @@ struct BlockRow: View {
     @Environment(\.halyardCurrentEntry) private var current
 
     var body: some View {
-        let actions = context.blockActions(block.id)
-        let marks = context.marks(block.id)
+        // None for a block that draws its own controls.
+        let actions = context.rowActions(block.id)
+        let marks = context.rowMarks(block.id)
         let primary = primaryOpen(actions)
         // The row itself opens the primary action, so the menu leaves it out.
         let more = actions.filter { $0.id != primary?.id }
@@ -28,7 +29,7 @@ struct BlockRow: View {
         }
         .modifier(MoveSource(key: context.keys.blocks[block.id]))
         .modifier(VisibleRow(block: block.id))
-        .contextMenu { ActionButtons(actions: actions, subject: block.id, marks: marks) }
+        .modifier(RowMenu(block: block.id, actions: actions, marks: marks, off: context.renderers.ownsControls(block)))
         .listRowBackground(context.highlighted == block.id || current == block.id ? Color.accentColor.opacity(0.15) : nil)
         .accessibilityAddTraits(current == block.id ? .isSelected : [])
         .selectionDisabled(!context.canSelect(block.id))
@@ -38,6 +39,22 @@ struct BlockRow: View {
         .id(block.id)
     }
 
+}
+
+/// The context menu of a block row. A block that draws its own controls has none.
+private struct RowMenu: ViewModifier {
+    let block: ID
+    let actions: [Action]
+    let marks: [Mark]
+    let off: Bool
+
+    func body(content: Content) -> some View {
+        if off {
+            content
+        } else {
+            content.contextMenu { ActionButtons(actions: actions, subject: block, marks: marks) }
+        }
+    }
 }
 
 /// A tap on a block with a primary `open` action runs it, and a resting

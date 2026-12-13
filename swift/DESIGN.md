@@ -58,6 +58,9 @@ HalyardApp(server: url, renderers: renderers)
 - The generic view draws a block from its manifest: the label, `text`, the
   other props by name, then field lists with their field actions. A
   registered view replaces it.
+- A view registered with `block(_:ownControls: true)` draws the block's
+  actions and marks itself. The client and the page's lens then draw none
+  around it: no menu, context menu or tap on the row.
 - A block whose type is not in the catalog, or whose props fail to decode,
   shows as unsupported with its label and actions.
 - A page without a registered lens is drawn as a list: loose blocks, then a
