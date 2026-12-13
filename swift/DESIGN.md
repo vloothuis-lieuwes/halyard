@@ -233,12 +233,32 @@ is untrusted.
 | A submit never answers and its change stays shown. | After 30 s the change is dropped, the call fails and the page is fetched again, since the server may have stored it. Tested. |
 | Two ids that look alike are treated as one. | Ids compare byte for byte (`ID`), as in Go and TypeScript. Object keys are an exception (section 6). |
 | A hidden or forged action is submitted. | The server checks every submit. Classes stay hints. |
-| A `ServerImage` sends the token elsewhere, or a small file decodes to a huge image. | It fetches only a path that passes core 10.1 under the server base, through the download path (8 MiB cap, cross-origin redirects refused). It reads the pixel size before decoding, refuses more than 50 million pixels, and decodes a thumbnail of at most `maxPixelSize` (default 256) off the main actor. Images are kept per screen, at most 512. Tested. |
+| A `ServerImage` sends the token elsewhere, or a small file decodes to a huge image. | It fetches only a path that passes core 10.1 under the server base, through the download path (8 MiB cap, cross-origin redirects refused). It reads the pixel size before decoding, refuses more than 50 million pixels, and decodes a thumbnail of at most `maxPixelSize` (default 256) off the main actor. Images are kept per screen, at most 512 and about 64 MiB of pixels. Tested. |
 | A lens submit skips the action's `confirm` question, or its caller waits forever. | `submit` asks the question first and returns nil on cancel; a question that another takes the place of is cancelled. The submit runs in its own task, so cancelling the caller does not cut it off. Tested. |
 | A mark with a bad range crashes the app, or a quote leaks text. | `marks(_:)` drops a mark that is not an object, has a bad id, non-integer or out-of-range offsets, or a label outside 1 to 256 code points, and reads at most 256 entries. Offsets count Unicode scalars, never `String.count`, so no index splits a character's encoding. `BlockItem.quote` sends only values that pass `quoteProblem`, and only when the user activates it; `MarkedText` reports no selection, so the built-in twin sends no values. Tested by the spec vectors and `MarksTests`. |
 | A page stays visible after access is removed. | A `gone` frame or a 403, 404 or 410 sets `gone`. The UI then replaces the content with the problem. |
 | A prop with no custom view is assumed hidden. | The generic renderer shows every declared prop. The documentation says props are visible to the user. |
 | Manifest names or docs inject code through the generator. | Names pass the manifest grammar first. Swift keywords get backticks, and names that clash with types the generated code uses are refused. A vocabulary named like another standard type, such as `date`, gives a type that shadows it in the app's module (residual risk; rename with `-swift-name`). Strings are escaped literals, docs are single lines, and the manifest is a raw string with enough `#` signs that its text cannot end it. |
+
+### SVG images
+
+`ServerImage` also draws SVG, such as the figure of a question. iOS has no
+public way to decode SVG, so `SVGImage.swift` draws it with WebKit: one
+`<img>` with a `data:` URL on an empty page, of which it takes a picture.
+The SVG comes from the server, but may be written by one of its users.
+
+| Threat | Mitigation |
+|---|---|
+| Script in the SVG runs. | WebKit runs no script in an image. JavaScript is off for the page, and its policy is `default-src 'none'`. The client's own two scripts run in a separate content world. Tested. |
+| The SVG loads a file from elsewhere, which leaks the reader's address. | WebKit loads nothing from within an image. The policy allows only `data:` images, the base URL is nil, and every navigation after the first is refused. Tested with a local server that counts connections. |
+| The page reads the token, cookies or other pages. | The client fetches the bytes itself through the download path. The web view gets only those bytes, has a data store of its own that is not kept, and serves one image. |
+| A large file or a huge size fills the memory. | At most 1 MiB of source. The picture has at most `maxPixelSize` pixels on its longer side, and never more than 4096, whatever size the SVG claims. Tested. |
+| An SVG takes very long, such as nested `use` or filters. | 5 seconds per image, then `alt` shows and the web view is dropped. After 3 in a row a screen draws no more SVG. WebKit draws in a process of its own, so the app stays usable. That process may go on for a moment after the web view is gone (residual risk). Tested with a time limit of zero. |
+| A page with very many images starts as many web views. | At most 2 at the same time in the app; the others wait. One whose screen is gone is skipped. Tested. |
+| A Markdown image loads from another site. | Only a path that passes core 10.1 loads. Any other source stays a link or text. Tested. |
+
+On macOS the picture has a white background, as no public API makes a web
+view transparent there.
 
 Other inputs and outputs, with what they do not cover:
 

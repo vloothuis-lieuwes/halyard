@@ -4,8 +4,9 @@ import SwiftUI
 
 /// Markdown as SwiftUI text, following the vocabulary rules: raw HTML is
 /// shown as text and never rendered, relative links open as Halyard pages,
-/// `http(s)` links open only after the user confirms, other links are
-/// dropped, and images are never loaded (their alt text shows as a link).
+/// `http(s)` links open only after the user confirms and other links are
+/// dropped. An image from a server path loads from the server; any other
+/// image is never loaded, and its alt text shows as a link.
 ///
 /// Use it only for props a manifest declares as Markdown.
 public struct MarkdownView: View {
@@ -26,17 +27,17 @@ public struct MarkdownView: View {
     private func view(_ block: MarkdownBlock) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(inlineMarkdown(text)).font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
+            MarkdownInline(inlineMarkdown(text)).font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
         case .paragraph(let text):
-            Text(inlineMarkdown(text))
+            MarkdownInline(inlineMarkdown(text))
         case .item(let marker, let depth, let text):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(verbatim: marker).foregroundStyle(.secondary)
-                Text(inlineMarkdown(text))
+                MarkdownInline(inlineMarkdown(text))
             }
             .padding(.leading, CGFloat(depth) * 16)
         case .quote(let text):
-            Text(inlineMarkdown(text))
+            MarkdownInline(inlineMarkdown(text))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 10)
                 .overlay(alignment: .leading) { Rectangle().fill(.tertiary).frame(width: 3) }
@@ -49,6 +50,56 @@ public struct MarkdownView: View {
             Divider()
         }
     }
+}
+
+/// Inline Markdown with its images, each on a line of its own between the
+/// text before and after it. An image is a run of text, its alt, whose
+/// `imageURL` is a server path; with any other `imageURL` it stays text.
+public struct MarkdownInline: View {
+    let text: AttributedString
+
+    public init(_ text: AttributedString) { self.text = text }
+
+    public var body: some View {
+        let parts = inlineParts(text)
+        if parts.count == 1, case .text(let t) = parts[0] {
+            Text(t)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    switch part {
+                    case .text(let t): Text(t)
+                    case .image(let path, let alt): ServerPicture(path, alt: alt)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A part of inline Markdown: text, or an image from a server path.
+enum InlinePart: Equatable {
+    case text(AttributedString)
+    case image(path: String, alt: String)
+}
+
+/// Splits text at its images. Space around an image goes, as do text parts
+/// of space only. Text without images is one part, as it is.
+func inlineParts(_ text: AttributedString) -> [InlinePart] {
+    guard text.runs.contains(where: { $0.imageURL != nil }) else { return [.text(text)] }
+    var out: [InlinePart] = []
+    for (url, range) in text.runs[\.imageURL] {
+        if let url, case .page(let path)? = linkTarget(url) {
+            // An empty alt stands as an object replacement character.
+            out.append(.image(path: path, alt: String(text[range].characters).replacingOccurrences(of: "\u{FFFC}", with: "")))
+            continue
+        }
+        var part = text[range]
+        while let c = part.characters.first, c.isWhitespace { part = part[part.characters.index(after: part.startIndex)...] }
+        while let c = part.characters.last, c.isWhitespace { part = part[..<part.characters.index(before: part.endIndex)] }
+        if !part.characters.isEmpty { out.append(.text(AttributedString(part))) }
+    }
+    return out
 }
 
 /// One block of Markdown, as `markdownBlocks` splits it.
@@ -226,7 +277,8 @@ private func listItem(_ line: String) -> MarkdownBlock? {
 }
 
 /// Inline Markdown as attributed text. Links that lead nowhere lose their
-/// link, and images become a link with their alt text, never loaded.
+/// link. An image from a server path keeps its `imageURL`; any other one
+/// becomes a link with its alt text, never loaded.
 func inlineMarkdown(_ text: String) -> AttributedString {
     let options = AttributedString.MarkdownParsingOptions(
         allowsExtendedAttributes: false, interpretedSyntax: .inlineOnlyPreservingWhitespace,
@@ -234,8 +286,9 @@ func inlineMarkdown(_ text: String) -> AttributedString {
     guard var out = try? AttributedString(markdown: text, options: options) else { return AttributedString(text) }
     for run in out.runs {
         if let image = run.imageURL {
+            if case .page? = linkTarget(image) { continue }
             out[run.range].imageURL = nil
-            // A remote image becomes a link the user confirms; a relative one is a file, not a page.
+            // A remote image becomes a link the user confirms.
             if case .external? = linkTarget(image) { out[run.range].link = image }
             out[run.range].underlineStyle = .single
         }

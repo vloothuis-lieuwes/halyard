@@ -142,7 +142,11 @@ public final class PageContext {
     private(set) var selection: Set<ID> = []
     var bulkConfirm: BulkConfirm?
     /// Images of server paths by size and path, loading or loaded.
-    @ObservationIgnored private var images: [String: Task<CGImage?, Never>] = [:]
+    @ObservationIgnored private var images: [String: Task<LoadedImage?, Never>] = [:]
+    /// The bytes of the pixels in images.
+    @ObservationIgnored private var imageBytes = 0
+    /// How many SVG images in a row ran out of time.
+    @ObservationIgnored private var slowSVG = 0
     /// The action asking its `confirm` question (spec 6.1.5). A question
     /// that another takes the place of is cancelled.
     var actionConfirm: ActionConfirm? {
@@ -797,18 +801,43 @@ public final class PageContext {
     }
 
     /// The decoded image at a server path, fetched once per screen and
-    /// size (see ServerImage). nil when it does not load.
-    func image(_ path: String, maxPixelSize: Int) async -> CGImage? {
-        let key = "\(maxPixelSize) \(path)"
+    /// size (see ServerImage). nil when it does not load. scale is the
+    /// display's, for an SVG, which has no pixels of its own.
+    func image(_ path: String, maxPixelSize: Int, scale: CGFloat = 1) async -> LoadedImage? {
+        let key = "\(maxPixelSize) \(scale) \(path)"
         if let t = images[key] { return await t.value }
-        // A screen with very many images keeps only the recent ones.
-        if images.count >= 512 { images.removeAll() }
-        let t = Task { [weak self] () -> CGImage? in
-            guard let self, let (data, _) = try? await self.download(path) else { return nil }
-            return await Task.detached { decodeThumbnail(data, maxPixelSize: maxPixelSize) }.value
+        // A screen with very many or very large images keeps only the recent ones.
+        if images.count >= 512 || imageBytes >= maxImageCache {
+            images.removeAll()
+            imageBytes = 0
+        }
+        let t = Task { [weak self] () -> LoadedImage? in
+            guard let data = try? await self?.download(path).data else { return nil }
+            let out = isSVG(data)
+                ? await self?.svg(data, maxPixelSize: maxPixelSize, scale: scale)
+                : await Task.detached { decodeThumbnail(data, maxPixelSize: maxPixelSize) }.value
+                    .map { LoadedImage(pixels: $0, size: CGSize(width: $0.width, height: $0.height)) }
+            if let out { self?.imageBytes += out.pixels.bytesPerRow * out.pixels.height }
+            return out
         }
         images[key] = t
         return await t.value
+    }
+
+    /// Draws SVG, unless the screen is gone or its images keep running out of time.
+    private func svg(_ data: Data, maxPixelSize: Int, scale: CGFloat) async -> LoadedImage? {
+        let wanted = { [weak self] in (self?.slowSVG ?? SVGLimits.slow) < SVGLimits.slow }
+        guard wanted() else { return nil }
+        switch await SVGDrawing.draw(data, maxPixelSize: maxPixelSize, scale: scale, wanted: wanted) {
+        case .image(let image):
+            slowSVG = 0
+            return image
+        case .slow:
+            slowSVG += 1
+            return nil
+        case .failed:
+            return nil
+        }
     }
 
     /// The blocks of the page a relation input lists (spec 6.5.2).
