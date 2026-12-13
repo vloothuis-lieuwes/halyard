@@ -395,6 +395,9 @@ export class HalyardAppElement extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     quotes.disconnect();
+    this.bars?.disconnect();
+    this.bars = null;
+    this.barred = new WeakSet();
     this.narrowQuery?.removeEventListener?.("change", this.onNarrow);
     this.narrowQuery = null;
     this.stopQuotes?.();
@@ -419,6 +422,7 @@ export class HalyardAppElement extends LitElement {
   protected override update(changed: PropertyValues<this>): void {
     super.update(changed);
     this.animateOverlayExit();
+    this.measureHeaders();
   }
 
   /**
@@ -2268,17 +2272,54 @@ export class HalyardAppElement extends LitElement {
             @click=${() => this.openMenuView()}>${tabIcon(ICONS.menu)}</button>`
         : nothing;
     const sheets = narrow ? this.sheetRegions() : [];
-    return html`<header class="hy-header" ?inert=${this.presenting === s.entry.key}>
-      ${menuButton}${leave}
-      <div class="hy-heading"><h1 class="hy-title">${page ? s.ctx.renderers.decorate(t(page.title), "page", "", page.decor, (p) => s.ctx.asset(p)) : ""}</h1>${factsView(s.ctx, held)}</div>
-      ${streamBadge(s.ctx)}
+    const inert = this.presenting === s.entry.key;
+    const heading = html`<div class="hy-heading"><h1 class="hy-title">${page ? s.ctx.renderers.decorate(t(page.title), "page", "", page.decor, (p) => s.ctx.asset(p)) : ""}</h1>${factsView(s.ctx, held)}</div>`;
+    const badge = streamBadge(s.ctx);
+    const acts = !s.ctx.session.gone && headerActions(s.ctx).length > 0;
+    const after = html`${badge}
       ${sheets.map(
         ({ r, label }) => html`<button type="button" class="hy-sheet-open" data-hy-for=${r.id} aria-haspopup="dialog"
           @click=${(e: Event) => this.openSheet(r.id, e.currentTarget as HTMLElement)}>${label}</button>`,
       )}
-      ${s.ctx.session.gone ? nothing : this.pageActions(s.ctx)}
+      ${acts ? this.pageActions(s.ctx) : nothing}`;
+    if (this.narrow) {
+      // The controls stay on view in a bar of their own; the title has the full width under it and scrolls away.
+      const bar = menuButton !== nothing || leave !== nothing || badge !== nothing || sheets.length > 0 || acts;
+      return html`<header class="hy-header hy-header-narrow" ?inert=${inert}>
+        ${bar ? html`<div class="hy-bar">${menuButton}${leave}<span class="hy-bar-space"></span>${after}</div>` : nothing}
+        ${heading}
+      </header>
+      ${connectionNotice(s.ctx)}`;
+    }
+    return html`<header class="hy-header" ?inert=${inert}>
+      ${menuButton}${leave}
+      ${heading}
+      ${after}
     </header>
     ${connectionNotice(s.ctx)}`;
+  }
+
+  /** Watches the height of each screen's sticky header, for what sticks below it. */
+  private bars: ResizeObserver | null = null;
+  private barred = new WeakSet<Element>();
+
+  /** Sets `--hy-header-height` on each screen to the height of its header, or of its bar in a narrow window. */
+  private measureHeaders(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    this.bars ??= new ResizeObserver((es) => {
+      for (const e of es) {
+        const el = e.target as HTMLElement;
+        el.closest<HTMLElement>(".hy-screen")?.style.setProperty("--hy-header-height", `${el.offsetHeight}px`);
+      }
+    });
+    for (const screen of this.querySelectorAll<HTMLElement>(".hy-screen")) {
+      const el = screen.querySelector<HTMLElement>(":scope > .hy-header:not(.hy-header-narrow), :scope > .hy-header > .hy-bar");
+      if (!el) screen.style.removeProperty("--hy-header-height");
+      else if (!this.barred.has(el)) {
+        this.barred.add(el);
+        this.bars.observe(el);
+      }
+    }
   }
 
   private screen(s: ScreenState, task: boolean): TemplateResult | ReturnType<typeof keyed> {

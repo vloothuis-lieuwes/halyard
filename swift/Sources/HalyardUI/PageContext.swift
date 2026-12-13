@@ -424,6 +424,18 @@ public final class PageContext {
         hooks.dirty(on)
     }
 
+    /// An autosave input that became readonly loses its draft and its problem (spec 6.5.4).
+    func dropReadonlyDrafts() {
+        guard let r = offering else { return }
+        for id in auto.inputs.keys where typed[id] != nil || auto[id].status == .error {
+            guard let form = r.formOf(id), let b = r.formInputs(form).first(where: { $0.id == id }),
+                FormInput(b)?.readonly == true else { continue }
+            typed[id] = nil
+            auto.readonly(id)
+        }
+        updateDirty()
+    }
+
     /// The form's actions of form id, wherever they are drawn (spec 6.5).
     func formActions(_ id: ID) -> [Action] { offering?.formActions(id) ?? [] }
 

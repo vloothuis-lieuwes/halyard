@@ -9,6 +9,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   an empty save state takes no room. Closing the window asks while a
   change waits for its answer. An input that becomes `readonly` loses
   its draft and its problem.
+- Core 6.5: a client may leave out an input's label that equals the label
+  of its form. Lit and Swift do; Swift: `InputControl.labelHidden`.
+- Lit: the screen's header stays on view while the page scrolls, also in
+  a task dialog. In a narrow window the controls are in a bar (`hy-bar`)
+  that stays, and the title has the full width under it. `--hy-sticky-top`
+  on a page is the height to leave free for what sticks in it.
 - Lit and Swift: a row leaves the action that a click on the row runs out
   of its menu, and has no menu when that is its only action.
 - Core 6.5: the control of an app input type also draws a `readonly`

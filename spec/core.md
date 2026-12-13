@@ -913,7 +913,10 @@ order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
 trimming, as on a task page that holds one form, or the label of the
 `halyard.section@1` that is its parent. A client that gives the
-form an accessible name keeps the label as that name.
+form an accessible name keeps the label as that name. A client MAY also
+leave out the label of an input when it equals the label of its form, as
+in a form that asks one question. The label stays the input's accessible
+name.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.
 

@@ -186,6 +186,9 @@ struct InputBlock: View {
         }
     }
 
+    /// The form's label above says the same (spec 6.5).
+    private var labelHidden: Bool { repeatsFormLabel(context, block: block, required: input.required) }
+
     @ViewBuilder
     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: name + (input.required ? " *" : ""))
@@ -195,7 +198,7 @@ struct InputBlock: View {
         case "longtext" where input.props.format == "markdown":
             VStack(alignment: .leading) {
                 HStack {
-                    label
+                    if !labelHidden { label }
                     Spacer()
                     Toggle(s(.preview), isOn: Binding(get: { context.preview.contains(block.id) },
                         set: { if $0 { context.preview.insert(block.id) } else { context.preview.remove(block.id) } }))
@@ -262,7 +265,7 @@ struct InputBlock: View {
                     set: { if $0 { context.uploading.insert(block.id) } else { context.uploading.remove(block.id) } }))
         case "longtext":
             VStack(alignment: .leading) {
-                label
+                if !labelHidden { label }
                 TextField(text: text, prompt: prompt, axis: .vertical) { label }
                     .lineLimit(3...10)
                     .frame(minHeight: 72, alignment: .topLeading)
@@ -280,7 +283,7 @@ struct InputBlock: View {
             #endif
         case "multichoice":
             VStack(alignment: .leading) {
-                label
+                if !labelHidden { label }
                 ForEach(Array(input.props.choices.enumerated()), id: \.offset) { _, c in
                     Toggle(isOn: Binding(
                         get: { value.arrayValue?.contains(.string(c.value)) ?? false },
@@ -330,6 +333,15 @@ struct InputBlock: View {
     }
 }
 
+/// Whether the label of an input block equals the label of its form, which
+/// is drawn above it (spec 6.5). A required input keeps its label, for its mark.
+@MainActor func repeatsFormLabel(_ context: PageContext, block: Block, required: Bool) -> Bool {
+    guard !required, let form = context.resolver?.formOf(block.id) else { return false }
+    let label = (block.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let above = context.session.page?.markup?.first { $0.id == form }?.label ?? ""
+    return !label.isEmpty && label == above.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
 /// The control a registered view gets for input block of context (spec
 /// 6.5). apply makes a view the control's text field.
 @MainActor
@@ -341,7 +353,8 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
     let markdown = input.type == "longtext" && input.props.format == "markdown"
     let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
     return InputControl(
-        label: input.label.isEmpty ? context.strings(.field) : input.label, required: input.required, readonly: readonly,
+        label: input.label.isEmpty ? context.strings(.field) : input.label,
+        labelHidden: repeatsFormLabel(context, block: block, required: input.required && !readonly), required: input.required, readonly: readonly,
         props: input.props,
         value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
             // A read-only input takes no edit; loading or reformatting the shown text is not one either.
@@ -374,6 +387,9 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
 public struct InputControl {
     /// The input block's label.
     public let label: String
+    /// Leave out the visible label: the form's label above says the same
+    /// (spec 6.5). Keep `label` as the accessible name.
+    public let labelHidden: Bool
     public let required: Bool
     /// True for a read-only input of an app type (spec 6.5): show the value
     /// and let the user change nothing. Setting `value`, `keep`, `enter` and
