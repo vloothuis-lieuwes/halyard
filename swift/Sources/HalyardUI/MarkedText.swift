@@ -102,9 +102,10 @@ public struct MarkedText: View {
         title = runLabel(all[k].covering)
         let picked = all[k].covering.map { marks[$0] }
         let pairs = picked.flatMap { m in context.markActions(m.id).map { (m, $0) } }
-        if pairs.count == 1 {
+        // A mark does not say what a vocabulary kind on it does, so the user picks that from the list (spec 6.1.4).
+        if pairs.count == 1, pairs[0].1.kind.flatMap({ TypeName($0) }) == nil {
             context.perform(pairs[0].1, subject: pairs[0].0.id)
-        } else if pairs.count > 1 {
+        } else if !pairs.isEmpty {
             choice = picked
         }
     }

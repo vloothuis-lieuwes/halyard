@@ -142,6 +142,7 @@ var nl = map[string]string{
 	"Nowhere to move it.":                "Kan nergens heen.",
 	"Cancel":                             "Annuleren",
 	"Refused.":                           "Geweigerd.",
+	"done.":                              "klaar.",
 	"This action is not available here.": "Deze actie is hier niet beschikbaar.",
 	"This form is not available here.":   "Dit formulier is hier niet beschikbaar.",
 	"The server answered %d %s.":         "De server antwoordde %d %s.",

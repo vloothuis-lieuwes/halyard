@@ -71,6 +71,7 @@ type Renderers struct {
 	lenses    map[string]lensReg
 	regions   map[string]regionReg
 	inputs    map[string]InputControl
+	actions   map[string]actionReg
 	// choiceColors holds the colour hooks of decorations that colour the
 	// chosen value of a choice (spec 20.5), by decoration name.
 	choiceColors map[string]func(props map[string]any, value string) (TagColor, bool)
@@ -94,6 +95,7 @@ func NewRenderers() *Renderers {
 		lenses:   map[string]lensReg{},
 		regions:  map[string]regionReg{},
 		inputs:   map[string]InputControl{},
+		actions:  map[string]actionReg{},
 		log:      slog.New(slog.DiscardHandler),
 
 		choiceColors: map[string]func(map[string]any, string) (TagColor, bool){},
@@ -351,13 +353,15 @@ func (r *Renderers) Remove(name string) {
 	delete(r.regions, n)
 	delete(r.choiceColors, n)
 	delete(r.decorations, n)
+	delete(r.actions, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Caps returns the registered types, decorations, lenses and region types, plus
+// Caps returns the registered types, decorations, lenses, region types and
+// action kinds, plus
 // [halyard.EditCap] (the session applies edit frames), and the core
 // features the app supports: bulk actions, uploads and navigation.
 func (r *Renderers) Caps() manifest.Caps {
@@ -381,6 +385,9 @@ func (r *Renderers) Caps() manifest.Caps {
 		names = append(names, n)
 	}
 	for n := range r.decorations {
+		names = append(names, n)
+	}
+	for n := range r.actions {
 		names = append(names, n)
 	}
 	c, err := manifest.NewCaps(names...)

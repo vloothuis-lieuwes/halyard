@@ -815,6 +815,7 @@ halyard-app .hy-indent {
   padding: 0.6rem 0.8rem;
   border-radius: var(--hy-radius);
   max-width: 24rem;
+  overflow-wrap: anywhere;
 }
 
 .hy-toast .hy-notices {

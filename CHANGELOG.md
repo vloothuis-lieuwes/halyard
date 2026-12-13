@@ -31,6 +31,17 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   its form lost its autosave action with the same change.
 - Lit and Swift: a row leaves the action that a click on the row runs out
   of its menu, and has no menu when that is its only action.
+- Core 6.1.3: the clients can run vocabulary action kinds. An app registers
+  the code of a kind, and the kind is then in the caps. A client does not
+  offer an action when it has nothing to do for its props. The clients
+  enforce 6.1.4: no `key`, only as the user acts, and not within 500 ms
+  after the action appeared or changed. A vocabulary kind on a mark is
+  always picked from the list. Lit: `Renderers.action` and `ActionItem`,
+  with `notice` and `href`. Swift: `Renderers.action` and `ActionItem`; a
+  notice shows as a short note over the page. Go TUI: `tui.Action` and
+  `ActionItem`; a notice shows in the status line. The resolvers take what
+  the client has nothing to do for: `offers` (TypeScript), `Kinds.Offers`
+  (Go) and `idle` (Swift).
 - Core 6.5: the control of an app input type also draws a `readonly`
   input of that type, since its value form need not read well as text.
   Lit and Swift: `InputControl.readonly`; while it is set, the control's
