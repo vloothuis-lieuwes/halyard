@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"maps"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	uv "github.com/charmbracelet/ultraviolet"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/client"
 	"github.com/vloothuis-lieuwes/halyard/go/client/session"
@@ -308,6 +310,7 @@ type model struct {
 	hasProfile bool
 	// imagesReady is set while an imagesMsg is on its way.
 	imagesReady atomic.Bool
+	kitty       kittyModel
 	// tempDirs are the directories of external edits still open; Run
 	// removes them when the app ends.
 	tempDirs []string
@@ -328,10 +331,14 @@ func (m *model) Init() tea.Cmd {
 		return shellMsg{s, err}
 	}
 	tick := tea.Tick(loadDelay, func(time.Time) tea.Msg { return loadTickMsg{} })
+	cmds := []tea.Cmd{shell, tick}
 	if m.reviewDir != "" {
-		return tea.Batch(shell, tick, tea.RequestBackgroundColor)
+		cmds = append(cmds, tea.RequestBackgroundColor)
 	}
-	return tea.Batch(shell, tick)
+	if m.r.images != nil {
+		cmds = append(cmds, m.askTerminal(os.Getenv))
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m *model) top() *pageView {
@@ -661,15 +668,48 @@ func (m *model) setError(s string) { m.status, m.isError = s, true }
 func (m *model) setInfo(s string)  { m.status, m.isError = s, false }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	out, cmd := m.update(msg)
+	if next := m.afterUpdate(); next != nil {
+		cmd = tea.Batch(cmd, next)
+	}
+	return out, cmd
+}
+
+func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	defer m.followAnchor()
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.syncImages()
+		if m.r.images.resized() {
+			m.redrawImages()
+		}
 		return m, nil
 	case imagesMsg:
 		m.imagesReady.Store(false)
 		m.redrawImages()
+		return m, nil
+	case tea.TerminalVersionMsg:
+		return m, m.terminalNamed(msg.Name)
+	case tea.ModeReportMsg:
+		return m, m.screenMode(msg)
+	case altPollMsg:
+		return m, m.pollAgain()
+	case uv.CellSizeEvent:
+		m.cellSized(msg)
+		return m, nil
+	case uv.KittyGraphicsEvent:
+		m.kittyAnswer(msg)
+		return m, nil
+	case placedMsg:
+		if m.r.images.enqueue(msg.d) {
+			m.redrawImages()
+		}
+		return m, nil
+	case tea.RawMsg:
+		if c, ok := msg.Msg.(*kittyCommand); ok {
+			m.written(c)
+		}
 		return m, nil
 	case shellMsg:
 		if msg.err != nil {
@@ -776,7 +816,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.form = msg.form
 		return m, m.form.focusCmd()
 	case editedMsg:
-		return m, m.edited(msg)
+		return m, tea.Batch(m.backInTerminal(), m.edited(msg))
 	case reviewSavedMsg:
 		m.reviewSaved(msg)
 		return m, nil
@@ -792,6 +832,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		adaptStyles(m.dark != nil && !*m.dark, m.noColor)
 		m.redrawAll()
 		m.syncImages()
+		if m.r.images.setDepth(msg.Profile == colorprofile.TrueColor) {
+			m.redrawImages()
+		}
 		return m, nil
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
@@ -993,12 +1036,12 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			m.redrawImages()
 		}
 		pv.sess.Retry()
-		return func() tea.Msg {
+		return tea.Batch(m.askTerminal(os.Getenv), func() tea.Msg {
 			if err := pv.sess.Load(m.ctx); err != nil {
 				return submittedMsg{pv: pv, err: err}
 			}
 			return reloadedMsg{}
-		}
+		})
 	case "enter":
 		if act, ok := pv.lens.(LensActivator); ok {
 			var done bool
@@ -1639,6 +1682,7 @@ func errText(err error) string {
 // View draws the app.
 func (m *model) View() tea.View {
 	v := tea.NewView(m.render())
+	m.r.images.seen()
 	v.AltScreen = true
 	v.Cursor = m.cursor
 	if m.shell != nil {

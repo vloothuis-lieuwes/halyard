@@ -20,7 +20,8 @@ func overlay(bg, box string, width, height, top, left int) string {
 	}
 	lines = lines[:height]
 	for i, l := range lines {
-		plain := ansi.Truncate(Line(ansi.Strip(l)), width, "")
+		// Without its colour a placeholder would name another image.
+		plain := ansi.Truncate(Line(hidePlaceholders(ansi.Strip(l))), width, "")
 		if w := lipgloss.Width(plain); w < width {
 			plain += strings.Repeat(" ", width-w)
 		}

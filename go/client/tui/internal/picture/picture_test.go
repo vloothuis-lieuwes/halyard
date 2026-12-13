@@ -29,7 +29,7 @@ func render(t *testing.T, src string) (raw, plain []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cols, rows := p.Fit(80, 25)
+	cols, rows := p.Fit(80, 25, 2)
 	raw, err = p.Draw(cols, rows, Quadrants)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestFitKeepsAspectAndLimits(t *testing.T) {
 	}
 	for _, c := range cases {
 		p := &Picture{w: c.w, h: c.h}
-		if cols, rows := p.Fit(c.maxCols, c.maxRows); cols != c.cols || rows != c.rows {
+		if cols, rows := p.Fit(c.maxCols, c.maxRows, 2); cols != c.cols || rows != c.rows {
 			t.Errorf("%v x %v: got %d x %d, want %d x %d", c.w, c.h, cols, rows, c.cols, c.rows)
 		}
 	}

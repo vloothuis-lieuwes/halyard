@@ -7,15 +7,15 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/client/tui/internal/picture"
 )
 
-// blocksEnv picks the block characters of images: quadrants, sextants or
-// octants.
-const blocksEnv = "HALYARD_BLOCKS"
+// imagesEnv picks how images are drawn: auto (the default), kitty, octants,
+// sextants, quadrants or none. Another value counts as auto.
+const imagesEnv = "HALYARD_IMAGES"
 
 // imageBlocks is the finest kind of block characters that the terminal is
 // known to draw itself, so no font needs them. A terminal it does not know
 // gets quadrants.
 func imageBlocks(getenv func(string) string) picture.Blocks {
-	switch getenv(blocksEnv) {
+	switch getenv(imagesEnv) {
 	case "quadrants":
 		return picture.Quadrants
 	case "sextants":

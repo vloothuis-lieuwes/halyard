@@ -6,10 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
+	"reflect"
+	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,8 +47,12 @@ type Config struct {
 	// NoImages leaves images as their alt text and fetches none, for
 	// example for a screen reader.
 	NoImages bool
-	// Options are passed to Bubble Tea, for example for tests.
+	// Options are passed to Bubble Tea, for example for tests. With
+	// tea.WithOutput to another writer than stdout, images are drawn with
+	// block characters only (DESIGN.md 4.1.3).
 	Options []tea.ProgramOption
+	// out is the terminal, for tests. Nil is stdout.
+	out io.Writer
 }
 
 // Run runs the app until the user quits or ctx ends.
@@ -71,15 +79,21 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	c.SetLang(lang)
 	setLocale(lang, "")
-	ctx, cancel := context.WithCancel(ctx)
+	// Bubble Tea does not handle a hangup, which ends the app as a quit does.
+	ctx, cancel := signal.NotifyContext(ctx, syscall.SIGHUP)
 	defer cancel()
 	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start, lang: lang,
 		reviewDir: os.Getenv(reviewEnv), flat: cfg.Flat}
-	if !cfg.NoImages {
+	if !cfg.NoImages && os.Getenv(imagesEnv) != "none" {
 		m.useImages()
 	}
-	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
+	if cfg.out == nil {
+		cfg.out = os.Stdout
+	}
+	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx), tea.WithOutput(cfg.out)}, cfg.Options...)...)
 	m.send = p.Send
+	m.kitty.never = !writesTo(p, cfg.out)
+	defer m.r.images.freeAll(cfg.out)
 	// Unsent submits are dropped on exit; one in flight still gets its answer.
 	defer func() {
 		if m.q != nil {
@@ -95,6 +109,18 @@ func Run(ctx context.Context, cfg Config) error {
 		return nil
 	}
 	return err
+}
+
+// writesTo reports whether p writes to w, and not to the writer of an option
+// in Config.Options. Bubble Tea does not tell, so this looks at its field; if
+// that changes, the answer is no.
+func writesTo(p *tea.Program, w io.Writer) bool {
+	f := reflect.ValueOf(p).Elem().FieldByName("output")
+	if !f.IsValid() || f.Kind() != reflect.Interface {
+		return false
+	}
+	have, want := f.Elem(), reflect.ValueOf(w)
+	return have.Kind() == reflect.Pointer && want.Kind() == reflect.Pointer && have.Type() == want.Type() && have.Pointer() == want.Pointer()
 }
 
 // checkServer parses the server URL. Plain http is allowed only for a
