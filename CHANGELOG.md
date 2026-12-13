@@ -14,6 +14,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Core 10.1, Lit: after a dismiss, the browser's back no longer shows the
   same screen twice.
 - Swift: on iOS, a one-line input with a placeholder shows its label above it.
+- Swift: `ServerImage` draws SVG too, and an image in Markdown from a server
+  path loads from the server. `ServerPicture` draws an image at its own size
+  with its alt text, and `MarkdownInline` draws inline Markdown with images.
+- Swift: `Renderers.block` takes `ownControls: true` for a view that draws
+  the block's actions and marks itself. The row then has no menu, context
+  menu or primary tap, and a lens gets none for that block.
 - Lit: a single page action that is not `main` is a button, not a menu with
   one item.
 - Lit: the arrow that opens a row shows only with keyboard focus. A click on

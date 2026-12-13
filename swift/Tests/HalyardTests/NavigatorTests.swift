@@ -374,13 +374,13 @@ private func row(_ block: ID, on path: String = "/tasks", region: String? = "pee
     ])
 }
 
-@Test func markdownNeverRendersHTMLOrLoadsImages() {
+@Test func markdownNeverRendersHTMLOrLoadsImagesFromElsewhere() {
     let html = inlineMarkdown("<script>x</script> <b>bold</b>")
     #expect(String(html.characters).contains("<script>"))
-    let a = inlineMarkdown("[ok](/a) [bad](javascript:x) [web](https://e.com) ![pic](https://e.com/p.png) ![local](/f.png)")
+    let a = inlineMarkdown("[ok](/a) [bad](javascript:x) [web](https://e.com) ![pic](https://e.com/p.png) ![data](data:image/png;base64,AA) ![local](/f.png)")
     let links = a.runs.compactMap(\.link).map(\.absoluteString)
     #expect(links == ["/a", "https://e.com", "https://e.com/p.png"])
-    #expect(a.runs.allSatisfy { $0.imageURL == nil })
+    #expect(a.runs.compactMap(\.imageURL).map(\.absoluteString) == ["/f.png"])
 }
 
 @Test func markdownDropsCommentsOutsideCode() {
