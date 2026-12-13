@@ -142,9 +142,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   manifest with a `fallback` list failed the manifests check.
 - TUI: `Item.Images` draws images of the server as text, with the labels
   of an SVG as real characters. In terminals that draw them, the points are
-  octants (2 by 4 per cell) or sextants (2 by 3); `HALYARD_BLOCKS` overrides
-  the choice. `Config.NoImages` turns it off. `pgdown` and `ctrl+d` no longer
-  skip a high row that was cut at the bottom.
+  octants (2 by 4 per cell) or sextants (2 by 3). Ghostty and kitty show the
+  real image, outside tmux, screen and Zellij. `HALYARD_IMAGES` (`auto`,
+  `kitty`, `octants`, `sextants`, `quadrants`, `none`) overrides the choice; it
+  replaces `HALYARD_BLOCKS`. In a real image the labels are not text.
+  `Config.NoImages` turns images off. `pgdown` and `ctrl+d` no longer skip a
+  high row that was cut at the bottom.
 - TUI: in the box of a form, a choice with long labels is a list, one choice
   per line. `enter` chooses and goes to the next input; it used to submit.
 - TUI: an `open` action of intent `task` on a region page or the menu

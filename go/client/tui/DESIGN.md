@@ -307,8 +307,8 @@ server as lines of text. It returns at once: until the image is ready, or when
 it cannot be drawn, the view shows its alt text. The app draws the page again
 when an image is ready.
 
-An image is drawn with block characters: a grid of points and two colours per
-cell. The texts of an SVG are put on it as real characters, so labels stay
+By default an image is drawn with block characters: a grid of points and two
+colours per cell. The texts of an SVG are put on it as real characters, so labels stay
 readable. Sixel would be sharper, but tmux drops a sixel image when a cell in
 it changes or the screen scrolls, and Bubble Tea's renderer then does not send
 it again, or leaves it behind after the page has closed. tmux blocks the
@@ -318,8 +318,75 @@ A cell has 2 by 4 points (octants, Unicode 16) in Ghostty 1.2 and later, 2 by 3
 (sextants, Unicode 13) in iTerm2 3.6 and later, WezTerm and kitty, and 2 by 2
 (quadrants) elsewhere. These terminals draw the characters themselves, so no
 font needs them. tmux and screen do not tell which terminal is around them and
-get quadrants. `HALYARD_BLOCKS` set to `quadrants`, `sextants` or `octants`
-overrides the choice.
+get quadrants.
+
+Ghostty and kitty show the real image, with the graphics protocol of kitty. The
+app sends the image once, as a PNG file with a virtual placement. The cells that
+show it are ordinary text: the character U+10EEEE with two combining marks for
+the row and the column in the image, and the image id as a 24-bit foreground
+colour. So the image scrolls, is cut and goes away as other text does. Behind a
+menu these cells are blank. While review capture is on, the app uses block
+characters, so a saved screen can be read elsewhere.
+
+The app uses this protocol only when all of these hold:
+
+- None of `TMUX`, `STY` and `ZELLIJ` is set. tmux, screen and Zellij keep block
+  characters.
+- The terminal answers with the name Ghostty or kitty. For kitty this rests on
+  reading its source; only Ghostty was tried.
+- The colour profile is 24-bit. It is checked again when the profile changes.
+- The alternate screen is on, and the terminal accepts a test image on it.
+- The app writes to stdout. With `tea.WithOutput` to another writer in
+  `Config.Options` the app could not free its images, so it sends none.
+
+`HALYARD_IMAGES` overrides the choice:
+
+| Value | Images |
+| --- | --- |
+| `auto` or empty | as above |
+| `kitty` | the protocol of kitty, whatever the name of the terminal; the other conditions stay |
+| `octants`, `sextants`, `quadrants` | these block characters |
+| `none` | none: the alt text shows and nothing is fetched |
+
+Accessibility: with block characters the labels of an SVG are real text, which a
+screen reader can read and the user can select. In a real image they are pixels,
+and a screen reader finds only placeholder characters. Use
+`HALYARD_IMAGES=none` for the alt text, or `octants`, `sextants` or `quadrants`
+for labels as text.
+
+How the app sends images:
+
+- The model sends one command at a time from a queue. It sends none from the
+  start of `$EDITOR` until the terminal says that the alternate screen is on
+  again: the main screen has its own images.
+- Bubble Tea does not track raw requests. A request for the terminal's name
+  follows each of them, so Bubble Tea reads the answers before it gives the
+  terminal back.
+- The size of a cell is asked at the start and on `r`. Until it is known, a cell
+  counts as 10 by 20 pixels.
+- After a change of the window's size the app waits 100 ms. It checks that a view
+  still asks for a drawing before it makes it and before it sends it. The last
+  screen that was drawn tells what is asked for.
+- An image is at most 1 MB of base64; a larger one gets fewer pixels. All tries
+  to fit one SVG share one limit of 3 seconds; after that it is drawn with block
+  characters. All images take at most 128 MB in the terminal. Past that the app
+  first frees the old sizes that no view asks for. If that is not enough, it
+  frees all images and draws the page again, once. Images that still do not fit use block characters
+  until the user goes to another page.
+- At the end, also after a hangup (SIGHUP), the app frees its images by id on
+  both screens. After SIGKILL they stay until the terminal drops them.
+
+Threats, when the server or an image in it is hostile:
+
+| Threat | Measure |
+| --- | --- |
+| Text of the server holds U+10EEEE and shows another image | `Clean`, `isClean` and the filter on rendered Markdown replace it, also when it comes from a character reference. |
+| Data of the server gets into a command | A command holds only numbers and the base64 of a PNG that the app made itself. The server's file is never passed on. |
+| An image uses up memory of the terminal or the app | Limits on bytes, pixels, drawing time, cached images (32, bitmaps at most 1024 pixels a side) and memory in the terminal. |
+| A page makes the app send images for ever | One redraw when the memory is full, then block characters until navigation. |
+| An answer of the terminal is read as keys | Images are sent with `q=2`, which asks for no answer. Only the test image gets one. |
+| A false answer of the terminal | It is used only when the app asked, the id of the test image is random, and a cell size out of range is ignored. |
+| Images stay behind on the user's screen | The app frees every id it sent, on both screens. |
 
 An image keeps its aspect and is at most as wide as the view and at most half
 as high as the screen; the images of one text share that height. A terminal

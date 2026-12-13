@@ -332,6 +332,7 @@ func (m *model) externalEdit(f *form, fd *field) tea.Cmd {
 	before := fd.area.Value()
 	start := time.Now()
 	c := exec.Command(args[0], append(args[1:], path)...)
+	m.leaveTerminal()
 	return runEditor(c, func(err error) tea.Msg {
 		return editedMsg{f: f, fd: fd, dir: dir, before: before, start: start, err: err}
 	})

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi/kitty"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/page"
 )
@@ -11,7 +12,8 @@ import (
 // Clean makes server text safe to print in a terminal. Control characters
 // (C0, DEL, C1), which include ESC and so every escape sequence, become
 // U+FFFD, except that a tab becomes a space and a newline stays. U+0085 is
-// a C1 control. The line and paragraph separators U+2028 and U+2029 become
+// a C1 control. U+10EEEE, which shows an image in some terminals, also
+// becomes U+FFFD. The line and paragraph separators U+2028 and U+2029 become
 // spaces. Bidi overrides, embeddings and isolates are removed, so text
 // cannot appear reordered.
 func Clean(s string) string {
@@ -41,8 +43,10 @@ func Line(s string) string {
 	return strings.ReplaceAll(Clean(s), "\n", " ")
 }
 
+// isControl reports whether r acts on the terminal: a control character, or
+// the placeholder that shows an image (kitty.go).
 func isControl(r rune) bool {
-	return r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f
+	return r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f || r == kitty.Placeholder
 }
 
 func isClean(s string) bool {

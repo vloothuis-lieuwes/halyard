@@ -220,7 +220,7 @@ type label struct {
 type svgDraw struct {
 	doc    *svgDoc
 	img    *image.RGBA
-	scan   *rasterx.ScannerGV
+	scan   rasterx.Scanner
 	dash   *rasterx.Dasher
 	labels []label
 	n      int
@@ -439,7 +439,6 @@ func (d *svgDraw) shape(n *svgNode, st svgState) {
 		return
 	}
 	if st.clip != d.img.Bounds() {
-		// A clip makes drawing slow, so it is set only where there is one.
 		d.scan.SetClip(st.clip)
 		defer d.scan.SetClip(image.Rectangle{})
 	}

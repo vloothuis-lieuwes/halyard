@@ -30,8 +30,10 @@ func TestImageBlocks(t *testing.T) {
 		{term: "xterm-ghostty", set: "sextants", want: s},
 		{term: "xterm-ghostty", set: "quadrants", want: q},
 		{term: "xterm-ghostty", set: "\x1b[2J", want: o},
+		{term: "xterm-ghostty", set: "auto", want: o},
+		{term: "xterm-256color", set: "kitty", want: q},
 	} {
-		env := map[string]string{"TERM": c.term, "TERM_PROGRAM": c.program, "TERM_PROGRAM_VERSION": c.version, "TMUX": c.tmux, blocksEnv: c.set}
+		env := map[string]string{"TERM": c.term, "TERM_PROGRAM": c.program, "TERM_PROGRAM_VERSION": c.version, "TMUX": c.tmux, imagesEnv: c.set}
 		if got := imageBlocks(func(k string) string { return env[k] }); got != c.want {
 			t.Errorf("%v: got %v, want %v", c, got, c.want)
 		}
