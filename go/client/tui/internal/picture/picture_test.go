@@ -29,7 +29,8 @@ func render(t *testing.T, src string) (raw, plain []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err = p.Draw(p.Fit(80, 25))
+	cols, rows := p.Fit(80, 25)
+	raw, err = p.Draw(cols, rows, Quadrants)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestHostileDrawingsEnd(t *testing.T) {
 				t.Fatal(err)
 			}
 			start := time.Now()
-			if _, err := p.Draw(80, 20); err != nil {
+			if _, err := p.Draw(80, 20, Octants); err != nil {
 				t.Error(err)
 			}
 			if d := time.Since(start); d > 4*drawTime {
@@ -220,7 +221,7 @@ func TestDrawingSize(t *testing.T) {
 	if side := max(p.img.Rect.Dx(), p.img.Rect.Dy()); side > keepSide {
 		t.Errorf("keeps %d points", side)
 	}
-	lines, err := p.Draw(150, 50)
+	lines, err := p.Draw(150, 50, Octants)
 	if err != nil || size(lines) > maxDrawing || len(lines) < 10 {
 		t.Fatalf("%d bytes, %d rows, %v", size(lines), len(lines), err)
 	}
@@ -232,20 +233,42 @@ func TestDrawingSize(t *testing.T) {
 }
 
 // The points of a cell keep their place and colour.
-func TestQuadrants(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
-	for y := range 4 {
-		for x := range 4 {
-			c := color.RGBA{R: 255, A: 255}
-			if x >= 2 && y < 2 {
-				c = color.RGBA{B: 255, A: 255}
-			}
-			img.SetRGBA(x, y, c)
+// The characters by mask, made from the names in Unicode 16, such as
+// BLOCK OCTANT-1357.
+func TestBlockCharacters(t *testing.T) {
+	for kind, want := range map[Blocks]string{
+		Quadrants: " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█",
+		Sextants:  " 🬀🬁🬂🬃🬄🬅🬆🬇🬈🬉🬊🬋🬌🬍🬎🬏🬐🬑🬒🬓▌🬔🬕🬖🬗🬘🬙🬚🬛🬜🬝🬞🬟🬠🬡🬢🬣🬤🬥🬦🬧▐🬨🬩🬪🬫🬬🬭🬮🬯🬰🬱🬲🬳🬴🬵🬶🬷🬸🬹🬺🬻█",
+		Octants:   " 𜺨𜺫🮂𜴀▘𜴁𜴂𜴃𜴄▝𜴅𜴆𜴇𜴈▀𜴉𜴊𜴋𜴌🯦𜴍𜴎𜴏𜴐𜴑𜴒𜴓𜴔𜴕𜴖𜴗𜴘𜴙𜴚𜴛𜴜𜴝𜴞𜴟🯧𜴠𜴡𜴢𜴣𜴤𜴥𜴦𜴧𜴨𜴩𜴪𜴫𜴬𜴭𜴮𜴯𜴰𜴱𜴲𜴳𜴴𜴵🮅𜺣𜴶𜴷𜴸𜴹𜴺𜴻𜴼𜴽𜴾𜴿𜵀𜵁𜵂𜵃𜵄▖𜵅𜵆𜵇𜵈▌𜵉𜵊𜵋𜵌▞𜵍𜵎𜵏𜵐▛𜵑𜵒𜵓𜵔𜵕𜵖𜵗𜵘𜵙𜵚𜵛𜵜𜵝𜵞𜵟𜵠𜵡𜵢𜵣𜵤𜵥𜵦𜵧𜵨𜵩𜵪𜵫𜵬𜵭𜵮𜵯𜵰𜺠𜵱𜵲𜵳𜵴𜵵𜵶𜵷𜵸𜵹𜵺𜵻𜵼𜵽𜵾𜵿𜶀𜶁𜶂𜶃𜶄𜶅𜶆𜶇𜶈𜶉𜶊𜶋𜶌𜶍𜶎𜶏▗𜶐𜶑𜶒𜶓▚𜶔𜶕𜶖𜶗▐𜶘𜶙𜶚𜶛▜𜶜𜶝𜶞𜶟𜶠𜶡𜶢𜶣𜶤𜶥𜶦𜶧𜶨𜶩𜶪𜶫▂𜶬𜶭𜶮𜶯𜶰𜶱𜶲𜶳𜶴𜶵𜶶𜶷𜶸𜶹𜶺𜶻𜶼𜶽𜶾𜶿𜷀𜷁𜷂𜷃𜷄𜷅𜷆𜷇𜷈𜷉𜷊𜷋𜷌𜷍𜷎𜷏𜷐𜷑𜷒𜷓𜷔𜷕𜷖𜷗𜷘𜷙𜷚▄𜷛𜷜𜷝𜷞▙𜷟𜷠𜷡𜷢▟𜷣▆𜷤𜷥█",
+	} {
+		if got := strings.Join(blockKinds[kind].chars, ""); got != want {
+			t.Errorf("kind %d: got %q, want %q", kind, got, want)
 		}
 	}
-	got := newGrid(img, 1, 1).lines(1)[0]
-	want := fmt.Sprintf("\x1b[48;2;255;0;0m\x1b[38;2;0;0;255m%s\x1b[m", "▝")
-	if got != want {
-		t.Errorf("got %q, want %q", got, want)
+}
+
+// A bitmap with a blue point at the top right and one at the bottom left.
+func TestBlocks(t *testing.T) {
+	for kind, char := range map[Blocks]string{Quadrants: "▞", Sextants: "🬑", Octants: "𜴷"} {
+		h := blockKinds[kind].rows
+		img := image.NewRGBA(image.Rect(0, 0, 2, h))
+		for y := range h {
+			for x := range 2 {
+				c := color.RGBA{R: 255, A: 255}
+				if x == 1 && y == 0 || x == 0 && y == h-1 {
+					c = color.RGBA{B: 255, A: 255}
+				}
+				img.SetRGBA(x, y, c)
+			}
+		}
+		p, err := Decode(pngOf(t, img))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := p.grid(1, 1, blockKinds[kind]).lines(1)[0]
+		want := fmt.Sprintf("\x1b[48;2;255;0;0m\x1b[38;2;0;0;255m%s\x1b[m", char)
+		if got != want {
+			t.Errorf("kind %d: got %q, want %q", kind, got, want)
+		}
 	}
 }

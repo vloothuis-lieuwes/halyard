@@ -12,10 +12,6 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-// quadrants are the block characters by the points they fill: 8 is the top
-// left, 4 the top right, 2 the bottom left and 1 the bottom right.
-var quadrants = [16]string{" ", "▗", "▖", "▄", "▝", "▐", "▞", "▟", "▘", "▚", "▌", "▙", "▀", "▜", "▛", "█"}
-
 // rgb is a colour with channels 0 to 255.
 type rgb [3]float64
 
@@ -35,36 +31,36 @@ type grid struct {
 	cols, rows int
 }
 
-// newGrid divides img over cols by rows cells. Each cell has four points
-// and two colours: the points are split in the two groups that differ
-// least from their mean.
-func newGrid(img *image.RGBA, cols, rows int) grid {
+// newGrid divides img over cols by rows cells. Each cell has the points of
+// its kind and two colours: the points are split in the two groups that
+// differ least from their mean.
+func newGrid(img *image.RGBA, cols, rows int, kind blockKind) grid {
 	g := grid{img: img, cols: cols, rows: rows, cells: make([][]cell, rows)}
-	pw, ph := img.Bounds().Dx()/(cols*2), img.Bounds().Dy()/(rows*2)
+	pw, ph := img.Bounds().Dx()/(cols*2), img.Bounds().Dy()/(rows*kind.rows)
+	pts := make([]rgb, 2*kind.rows)
 	for y := range g.cells {
 		g.cells[y] = make([]cell, cols)
 		for x := range g.cells[y] {
-			var pts [4]rgb
 			for i := range pts {
-				px, py := (x*2+i%2)*pw, (y*2+i/2)*ph
+				px, py := (x*2+i%2)*pw, (y*kind.rows+i/2)*ph
 				pts[i] = point(img, image.Rect(px, py, px+pw, py+ph))
 			}
-			g.cells[y][x] = split(pts)
+			g.cells[y][x] = split(pts, kind.chars)
 		}
 	}
 	return g
 }
 
-// split picks the block character and colours for four points. Masks of 8
-// and up are the others with the colours swapped.
-func split(pts [4]rgb) cell {
+// split picks the block character and colours for the points of a cell.
+// Odd masks are the even ones with the colours swapped.
+func split(pts []rgb, chars []string) cell {
 	best := math.Inf(1)
 	var out cell
-	for mask := range 8 {
+	for mask := 0; mask < len(chars); mask += 2 {
 		var sum [2]rgb
 		var n [2]float64
 		for i, p := range pts {
-			k := mask >> (3 - i) & 1
+			k := mask >> i & 1
 			n[k]++
 			for c := range p {
 				sum[k][c] += p[c]
@@ -77,11 +73,11 @@ func split(pts [4]rgb) cell {
 		}
 		e := 0.0
 		for i, p := range pts {
-			e += diff(p, sum[mask>>(3-i)&1])
+			e += diff(p, sum[mask>>i&1])
 		}
 		// The margin keeps a flat cell a blank.
 		if e < best-1 {
-			best, out = e, cell{text: quadrants[mask], fg: sum[1], bg: sum[0]}
+			best, out = e, cell{text: chars[mask], fg: sum[1], bg: sum[0]}
 		}
 	}
 	return out
