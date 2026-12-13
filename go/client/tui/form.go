@@ -261,6 +261,7 @@ func newField(in input, width int) *field {
 		fd.shown = fd.area.Value()
 	case "choice":
 		fd.choice = choiceIndex(in.Choices, initial)
+		fd.cur = max(0, fd.choice)
 	case "multichoice", "boolean":
 	case "relation":
 		fd.text = textinput.New()
@@ -337,7 +338,7 @@ func (fd *field) swatch() string {
 
 // ownRows reports whether up and down move over the rows of fd before they
 // leave it, and enter takes the row under the cursor.
-func (fd *field) ownRows() bool { return fd.in.Type == "multichoice" || fd.choiceList() }
+func (fd *field) ownRows() bool { return fd.in.Type == "multichoice" || fd.boxList() }
 
 // dirty reports whether the user changed any input. In an autosave form,
 // only a draft that was not kept or not sent counts (spec 6.5.4).
@@ -457,8 +458,8 @@ func (f *form) autoUpdate(m *model, msg tea.Msg) (bool, tea.Cmd) {
 			return false, m.keep(pv, f.fid, fd)
 		case "enter", "space":
 			switch {
-			case fd.choiceList():
-				return false, m.takeChoice(pv, f.fid, fd)
+			case fd.boxList():
+				return false, f.take(m, fd)
 			case k.String() == "space":
 			case fd.in.Type == "relation" && len(fd.rel) > 0, fd.in.Type == "longtext", fd.in.Type == "multichoice":
 			default:
@@ -534,7 +535,7 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 			return false, nil
 		}
 		typ := fd.in.Type
-		if fd.choiceList() {
+		if fd.boxList() {
 			typ = "multichoice"
 		}
 		switch typ {
@@ -553,7 +554,7 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 			return false, nil
 		case "multichoice":
 			n := len(fd.in.Choices)
-			if fd.choiceList() {
+			if fd.boxList() {
 				n = len(fd.rows())
 			}
 			switch k.String() {
@@ -573,8 +574,8 @@ func (f *form) edit(m *model, msg tea.Msg) (done bool, cmd tea.Cmd) {
 				}
 			case "space", "enter":
 				switch {
-				case fd.choiceList():
-					return false, m.takeChoice(f.page, f.fid, fd)
+				case fd.boxList():
+					return false, f.take(m, fd)
 				case n > 0:
 					fd.multi[fd.cur] = !fd.multi[fd.cur]
 				}
@@ -799,7 +800,7 @@ func (f *form) view(width, height int) string {
 	}
 	var sb strings.Builder
 	sb.WriteString(Styles.Title.Render(Line(f.title)) + "\n")
-	boxWidth := min(width, max(50, width*2/3))
+	boxWidth := min(width, max(minBox, width*2/3))
 	focusLine := 0
 	for i, fd := range f.fields {
 		if i == f.focus {
@@ -824,7 +825,14 @@ func (f *form) view(width, height int) string {
 			sb.WriteString(label + "\n")
 		}
 		typ := fd.in.Type
-		if fd.choiceList() {
+		if fd.longChoice() && i != f.focus {
+			typ = ""
+			chosen := Styles.Dim.Render("—")
+			if fd.choice >= 0 {
+				chosen = Line(clip(fd.in.Choices[fd.choice].Label, maxText))
+			}
+			sb.WriteString(indent(lipgloss.Wrap(chosen, boxWidth-6, " "), "  ") + "\n")
+		} else if fd.boxList() {
 			typ = ""
 			// The box has a border and a padding.
 			lines, first, _ := fd.drawChoices(boxWidth-4, height, i == f.focus && !fd.in.Readonly)
@@ -951,7 +959,7 @@ func (f *form) hint() string {
 		fd := f.fields[f.focus]
 		switch {
 		case fd.in.Readonly:
-		case fd.choiceList():
+		case fd.boxList():
 			if fd.ordered() {
 				parts = append(parts, T("enter place, take back"))
 			} else {
@@ -979,7 +987,7 @@ func (f *form) hint() string {
 				parts = append(parts, T("ctrl+s submit"))
 			}
 		}
-		if fd.in.Type != "longtext" && (!fd.choiceList() || fd.in.Readonly) && !(fd.in.Type == "file" && fd.text.Value() == "") {
+		if fd.in.Type != "longtext" && (!fd.boxList() || fd.in.Readonly) && !(fd.in.Type == "file" && fd.text.Value() == "") {
 			if auto {
 				parts = append(parts, T("enter save"))
 			} else {
