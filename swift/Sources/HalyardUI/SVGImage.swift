@@ -1,15 +1,63 @@
 import Foundation
 import SwiftUI
 import WebKit
+import os
 
 /// An image to draw: its pixels and its size in points. An image of pixels
 /// has a point per pixel, as a browser gives it a CSS pixel.
 struct LoadedImage: @unchecked Sendable {  // A CGImage never changes.
     let pixels: CGImage
     let size: CGSize
+    private let counted: LiveImages.Counted
+
+    init(pixels: CGImage, size: CGSize) {
+        self.pixels = pixels
+        self.size = size
+        counted = LiveImages.Counted(pixels.bytesPerRow * pixels.height)
+    }
 
     /// The image at its own size, without a name for accessibility.
     var image: Image { Image(decorative: pixels, scale: CGFloat(pixels.width) / max(size.width, 1)) }
+}
+
+/// Counts the bytes of decoded images that a cache or a view still holds,
+/// in the whole app.
+enum LiveImages {
+    /// Above this, no new image is loaded, and its alt shows.
+    static let most = 256 << 20
+    /// How many images load at the same time, in the whole app.
+    static let parallel = 4
+    private static let total = OSAllocatedUnfairLock(initialState: 0)
+    static var bytes: Int { total.withLock { $0 } }
+
+    /// The bytes of one image, counted until its last copy is gone.
+    final class Counted: Sendable {
+        let bytes: Int
+        init(_ bytes: Int) {
+            self.bytes = bytes
+            total.withLock { $0 += bytes }
+        }
+        deinit { total.withLock { [bytes] in $0 -= bytes } }
+    }
+}
+
+/// Lets at most `most` tasks go on at the same time; the others wait their turn.
+@MainActor
+final class Turns {
+    private let most: Int
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init(_ most: Int) { self.most = most }
+
+    func take() async {
+        if running < most { running += 1 } else { await withCheckedContinuation { waiting.append($0) } }
+    }
+
+    /// Gives the place to the next one that waits, or frees it.
+    func give() {
+        if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
+    }
 }
 
 /// The bytes of decoded images a screen keeps before it starts anew.
@@ -70,8 +118,7 @@ final class SVGDrawing: NSObject, WKNavigationDelegate {
         case image(LoadedImage), failed, slow
     }
 
-    private static var running = 0
-    private static var waiting: [CheckedContinuation<Void, Never>] = []
+    private static let turns = Turns(SVGLimits.parallel)
 
     /// Draws data with at most maxPixelSize pixels on its longer side, or
     /// tells why not. wanted is asked when its turn comes.
@@ -79,15 +126,8 @@ final class SVGDrawing: NSObject, WKNavigationDelegate {
         wanted: () -> Bool = { true }) async -> Answer
     {
         guard data.count <= SVGLimits.bytes, isSVG(data) else { return .failed }
-        if running >= SVGLimits.parallel {
-            // The one that ends hands over its place, so running stays.
-            await withCheckedContinuation { waiting.append($0) }
-        } else {
-            running += 1
-        }
-        defer {
-            if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
-        }
+        await turns.take()
+        defer { turns.give() }
         guard wanted() else { return .failed }
         return await SVGDrawing(pixels: maxPixelSize, scale: scale).run(svgPage(data), time)
     }

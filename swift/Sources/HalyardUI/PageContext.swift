@@ -145,6 +145,8 @@ public final class PageContext {
     @ObservationIgnored private var images: [String: Task<LoadedImage?, Never>] = [:]
     /// The bytes of the pixels in images.
     @ObservationIgnored private var imageBytes = 0
+    /// The places for images that load, shared by all screens.
+    private static let loading = Turns(LiveImages.parallel)
     /// How many SVG images in a row ran out of time.
     @ObservationIgnored private var slowSVG = 0
     /// The action asking its `confirm` question (spec 6.1.5). A question
@@ -802,8 +804,10 @@ public final class PageContext {
 
     /// The decoded image at a server path, fetched once per screen and
     /// size (see ServerImage). nil when it does not load. scale is the
-    /// display's, for an SVG, which has no pixels of its own.
-    func image(_ path: String, maxPixelSize: Int, scale: CGFloat = 1) async -> LoadedImage? {
+    /// display's, for an SVG, which has no pixels of its own. At most
+    /// LiveImages.parallel load at once, and none once the images in memory
+    /// take `most` bytes.
+    func image(_ path: String, maxPixelSize: Int, scale: CGFloat = 1, most: Int = LiveImages.most) async -> LoadedImage? {
         let key = "\(maxPixelSize) \(scale) \(path)"
         if let t = images[key] { return await t.value }
         // A screen with very many or very large images keeps only the recent ones.
@@ -812,6 +816,13 @@ public final class PageContext {
             imageBytes = 0
         }
         let t = Task { [weak self] () -> LoadedImage? in
+            await Self.loading.take()
+            defer { Self.loading.give() }
+            guard LiveImages.bytes < most else {
+                // Not kept as a failure: there may be room later.
+                self?.images[key] = nil
+                return nil
+            }
             guard let data = try? await self?.download(path).data else { return nil }
             let out = isSVG(data)
                 ? await self?.svg(data, maxPixelSize: maxPixelSize, scale: scale)

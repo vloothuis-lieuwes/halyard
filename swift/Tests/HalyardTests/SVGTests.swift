@@ -131,3 +131,31 @@ private final class Trap: Sendable {
         #expect(parts("![pic](\(s))") == ["pic"], "\(s)")
     }
 }
+
+/// The bytes of an image count until its last copy is gone.
+@Test func imagesInMemoryAreCounted() throws {
+    let c = try #require(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 256,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let image = LoadedImage(pixels: try #require(c.makeImage()), size: CGSize(width: 64, height: 64))
+    #expect(LiveImages.bytes >= 64 * 256)
+    withExtendedLifetime(image) {}
+}
+
+/// No more tasks go on at once than there are places.
+@MainActor @Test func turnsLimitWhatRunsAtOnce() async {
+    let turns = Turns(2)
+    var (now, peak, done) = (0, 0, 0)
+    let tasks = (0..<9).map { _ in
+        Task { @MainActor in
+            await turns.take()
+            now += 1
+            peak = max(peak, now)
+            await Task.yield()
+            now -= 1
+            done += 1
+            turns.give()
+        }
+    }
+    for t in tasks { await t.value }
+    #expect(peak == 2 && done == 9 && now == 0)
+}
