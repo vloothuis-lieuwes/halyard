@@ -117,10 +117,10 @@ func (p *Picture) Fit(maxCols, maxRows int) (cols, rows int) {
 // of a row never cut one.
 const maxDrawing = 40 << 10
 
-// Draw draws the picture in cols by rows cells, one string per row. A
-// drawing that would pass maxDrawing gets coarser colours, and then fewer
+// Draw draws the picture in cols by rows cells of blocks, one string per
+// row. A drawing that would pass maxDrawing gets coarser colours, and then fewer
 // cells.
-func (p *Picture) Draw(cols, rows int) (lines []string, err error) {
+func (p *Picture) Draw(cols, rows int, blocks Blocks) (lines []string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			lines, err = nil, fmt.Errorf("picture: drawing panicked: %v", r)
@@ -130,7 +130,7 @@ func (p *Picture) Draw(cols, rows int) (lines []string, err error) {
 		return nil, errLarge
 	}
 	for {
-		g := p.grid(cols, rows)
+		g := p.grid(cols, rows, blockKinds[blocks])
 		for step := 4; step <= 32; step *= 2 {
 			if lines = g.lines(step); size(lines) <= maxDrawing {
 				return lines, nil
@@ -148,18 +148,19 @@ func size(lines []string) int {
 	return n
 }
 
-// Pixels per cell that an SVG is drawn at before its points are averaged.
-const cellW, cellH = 8, 16
+// cellW is the pixels per column that an SVG is drawn at before its points
+// are averaged.
+const cellW = 8
 
 // grid draws the picture into cells.
-func (p *Picture) grid(cols, rows int) grid {
+func (p *Picture) grid(cols, rows int, kind blockKind) grid {
 	if p.svg == nil {
-		img := white(cols*2, rows*2)
+		img := white(cols*2, rows*kind.rows)
 		xdraw.BiLinear.Scale(img, img.Bounds(), p.img, p.img.Bounds(), draw.Src, nil)
-		return newGrid(img, cols, rows)
+		return newGrid(img, cols, rows, kind)
 	}
-	img, labels := p.svg.draw(cols*cellW, rows*cellH, false)
-	g := newGrid(img, cols, rows)
+	img, labels := p.svg.draw(cols*cellW, rows*kind.cellH, false)
+	g := newGrid(img, cols, rows, kind)
 	for _, l := range labels {
 		g.label(l)
 	}

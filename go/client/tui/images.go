@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -43,6 +44,7 @@ type Images struct {
 	fetch func(path string) ([]byte, error)
 	// changed is called, from any goroutine, when a drawing is ready.
 	changed func()
+	blocks  picture.Blocks
 
 	mu    sync.Mutex
 	on    bool
@@ -213,7 +215,7 @@ func (im *Images) load(path string, it *imageItem) {
 func (im *Images) draw(it *imageItem, d *drawing) {
 	im.draws <- struct{}{}
 	defer func() { <-im.draws }()
-	lines, err := it.pic.Draw(d.cols, d.rows)
+	lines, err := it.pic.Draw(d.cols, d.rows, im.blocks)
 	if err != nil {
 		return // the alt text stays
 	}
@@ -263,6 +265,7 @@ func (m *model) useImages() {
 				m.send(imagesMsg{})
 			}
 		})
+	m.r.images.blocks = imageBlocks(os.Getenv)
 }
 
 // syncImages tells the images about the screen, and draws again what they

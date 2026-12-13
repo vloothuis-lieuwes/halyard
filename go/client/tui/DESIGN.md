@@ -303,12 +303,19 @@ server as lines of text. It returns at once: until the image is ready, or when
 it cannot be drawn, the view shows its alt text. The app draws the page again
 when an image is ready.
 
-An image is drawn with quadrant block characters: four points and two colours
-per cell. The texts of an SVG are put on it as real characters, so labels stay
+An image is drawn with block characters: a grid of points and two colours per
+cell. The texts of an SVG are put on it as real characters, so labels stay
 readable. Sixel would be sharper, but tmux drops a sixel image when a cell in
 it changes or the screen scrolls, and Bubble Tea's renderer then does not send
 it again, or leaves it behind after the page has closed. tmux blocks the
 protocols of kitty and iTerm2 unless `allow-passthrough` is on.
+
+A cell has 2 by 4 points (octants, Unicode 16) in Ghostty 1.2 and later, 2 by 3
+(sextants, Unicode 13) in iTerm2 3.6 and later, WezTerm and kitty, and 2 by 2
+(quadrants) elsewhere. These terminals draw the characters themselves, so no
+font needs them. tmux and screen do not tell which terminal is around them and
+get quadrants. `HALYARD_BLOCKS` set to `quadrants`, `sextants` or `octants`
+overrides the choice.
 
 An image keeps its aspect and is at most as wide as the view and at most half
 as high as the screen; the images of one text share that height. A terminal

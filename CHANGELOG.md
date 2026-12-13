@@ -141,8 +141,10 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   `maximum` and `minProperties`. It reported them as unsupported, so a
   manifest with a `fallback` list failed the manifests check.
 - TUI: `Item.Images` draws images of the server as text, with the labels
-  of an SVG as real characters. `Config.NoImages` turns it off. `pgdown`
-  and `ctrl+d` no longer skip a high row that was cut at the bottom.
+  of an SVG as real characters. In terminals that draw them, the points are
+  octants (2 by 4 per cell) or sextants (2 by 3); `HALYARD_BLOCKS` overrides
+  the choice. `Config.NoImages` turns it off. `pgdown` and `ctrl+d` no longer
+  skip a high row that was cut at the bottom.
 - TUI: an `open` action of intent `task` on a region page or the menu
   opens a task over the screen. It used to follow the region's rule.
 - The shell's `nav` list is gone. The shell carries `menu`, the path of
