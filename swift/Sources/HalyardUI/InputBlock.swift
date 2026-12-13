@@ -186,6 +186,24 @@ struct InputBlock: View {
         }
     }
 
+    /// A one-line field with its label above it when a placeholder takes the
+    /// label's place: iOS draws no label for a text field, only its prompt.
+    @ViewBuilder
+    private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
+        #if os(iOS)
+        if !input.props.placeholder.isEmpty && !labelHidden {
+            VStack(alignment: .leading) {
+                label.accessibilityHidden(true)
+                field()
+            }
+        } else {
+            field()
+        }
+        #else
+        field()
+        #endif
+    }
+
     /// The form's label above says the same (spec 6.5).
     private var labelHidden: Bool { repeatsFormLabel(context, block: block, required: input.required) }
 
@@ -319,16 +337,20 @@ struct InputBlock: View {
             }
         case "number":
             // Number values are strings as the user entered them (spec 6.5.1).
-            TextField(text: text, prompt: prompt) { label }
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
-                .onSubmit { if let form { context.enter(block.id, form: form) } }
-                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            lineField(label) {
+                TextField(text: text, prompt: prompt) { label }
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+                    .onSubmit { if let form { context.enter(block.id, form: form) } }
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            }
         default:
-            TextField(text: text, prompt: prompt) { label }
-                .onSubmit { if let form { context.enter(block.id, form: form) } }
-                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            lineField(label) {
+                TextField(text: text, prompt: prompt) { label }
+                    .onSubmit { if let form { context.enter(block.id, form: form) } }
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            }
         }
     }
 }
