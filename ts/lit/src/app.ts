@@ -49,7 +49,7 @@ import { drawn, FOCUSABLE, focusTarget, itemElement, markItems } from "./items.j
 import { onQuoteChange, quotes } from "./quote.js";
 import { Navigator, type Entry, type Routing } from "./navigator.js";
 import { Renderers, type MenuHead, type RegionOptions, type RegionPlacement, type View, type Vocabulary } from "./renderers.js";
-import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
+import { actionButtons, actionMenu, connectionNotice, factsView, headerActions, isDrop, notices, pageBody, streamBadge, t, weightClass } from "./views.js";
 
 interface ScreenState {
   entry: Entry;
@@ -2252,13 +2252,16 @@ export class HalyardAppElement extends LitElement {
   /**
    * Main page actions as buttons, the rest in a menu (spec 6.1.5). The
    * menu is a labelled button; with no main button beside it, it is drawn
-   * as the main button.
+   * as the main button. A single other action is a plain button, as a menu
+   * with one item only adds a click; a dangerous one stays in the menu.
    */
   private pageActions(ctx: PageContext): TemplateResult {
     const all = headerActions(ctx);
     // A narrow window keeps 1 main action as a button; the others go into the menu.
     const main = all.filter((a) => a.weight === "main").slice(0, this.narrow ? 1 : undefined);
-    return html`${actionButtons(ctx, main)}${actionMenu(ctx, all.filter((a) => !main.includes(a)), undefined, msg("actions"), [], { text: !this.narrow || main.length === 0, main: main.length === 0 })}`;
+    const rest = all.filter((a) => !main.includes(a));
+    if (rest.length === 1 && rest[0]!.weight !== "danger" && !isDrop(rest[0]!) && (!this.narrow || main.length === 0)) return html`${actionButtons(ctx, [...main, ...rest])}`;
+    return html`${actionButtons(ctx, main)}${actionMenu(ctx, rest, undefined, msg("actions"), [], { text: !this.narrow || main.length === 0, main: main.length === 0 })}`;
   }
 
   /** The screen's header. held: the screen stays on view while another loads, so its facts run nothing. */

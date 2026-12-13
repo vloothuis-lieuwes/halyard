@@ -129,7 +129,7 @@ export function pathLink(ctx: PageContext, path: string, content: View, mode: Op
     : html`<button type="button" class="hy-link ${cls}" @click=${open}>${content}</button>`;
 }
 
-function isDrop(a: Action): boolean {
+export function isDrop(a: Action): boolean {
   return a.scope.level === "gesture" && a.scope.gesture === "drop";
 }
 
