@@ -145,6 +145,8 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   octants (2 by 4 per cell) or sextants (2 by 3); `HALYARD_BLOCKS` overrides
   the choice. `Config.NoImages` turns it off. `pgdown` and `ctrl+d` no longer
   skip a high row that was cut at the bottom.
+- TUI: in the box of a form, a choice with long labels is a list, one choice
+  per line. `enter` chooses and goes to the next input; it used to submit.
 - TUI: an `open` action of intent `task` on a region page or the menu
   opens a task over the screen. It used to follow the region's rule.
 - The shell's `nav` list is gone. The shell carries `menu`, the path of

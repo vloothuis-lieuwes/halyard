@@ -28,6 +28,38 @@ func (fd *field) choiceList() bool {
 	return fd.app != nil && fd.app.Choices && fd.in.Type == "choice"
 }
 
+// minBox is the least width of the box of a form.
+const minBox = 50
+
+// longChoice reports whether fd is a core choice whose labels do not fit
+// on one line of the narrowest box.
+func (fd *field) longChoice() bool {
+	if fd.in.Type != "choice" || fd.choiceList() || len(fd.in.Tags) > 0 {
+		return false
+	}
+	w := 0
+	for _, c := range fd.in.Choices {
+		w += lipgloss.Width(Line(clip(c.Label, maxText))) + 2
+	}
+	return w > minBox-4
+}
+
+// boxList reports whether the box of a form draws fd as a list of its
+// choices, one per line.
+func (fd *field) boxList() bool { return fd.choiceList() || fd.longChoice() }
+
+// take takes the choice under the cursor of fd in the box. After a long
+// core choice the next input gets the focus, so a set of them is answered
+// with the arrows and enter only.
+func (f *form) take(m *model, fd *field) tea.Cmd {
+	cmd := m.takeChoice(f.page, f.fid, fd)
+	if fd.longChoice() && fd.err == "" && f.focus < len(f.fields)-1 {
+		f.focus++
+		cmd = tea.Batch(cmd, f.focusCmd())
+	}
+	return cmd
+}
+
 // asChoiceList makes the text field fd a list of its choices. A value that
 // is not a choice reads as none.
 func (fd *field) asChoiceList() {

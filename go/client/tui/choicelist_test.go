@@ -283,3 +283,34 @@ func TestWithHeading(t *testing.T) {
 		}
 	}
 }
+
+// A core choice with long labels is a list in the box. Enter chooses and
+// goes to the next input; only the focused one shows all its choices.
+func TestLongChoiceBox(t *testing.T) {
+	long := []choice{{"a", "carries the sperm cells to the urethra"}, {"b", "stores the sperm cells"}}
+	f := newForm("Match", []input{
+		{Name: "p", Label: "Duct", Type: "choice", Choices: long},
+		{Name: "q", Label: "Epididymis", Type: "choice", Choices: long},
+		{Name: "s", Label: "Size", Type: "choice", Choices: []choice{{"1", "One"}, {"2", "Two"}}}}, 80, nil)
+	m := &model{}
+	k := func(code rune) { f.update(m, tea.KeyPressMsg{Code: code}) }
+	view := ansi.Strip(f.view(80, 40))
+	if strings.Count(view, "( ) carries") != 1 || !strings.Contains(view, "One  Two") || !strings.Contains(f.hint(), "enter choose") {
+		t.Fatalf("hint %q, box:\n%s", f.hint(), view)
+	}
+	k(tea.KeyDown)
+	if v, _ := f.fields[0].value(false); v != nil && v != "" {
+		t.Fatalf("moving chose %v", v)
+	}
+	k(tea.KeyEnter)
+	if v, _ := f.fields[0].value(false); v != "b" || f.focus != 1 {
+		t.Fatalf("value %v, focus %d", v, f.focus)
+	}
+	k(tea.KeyEnter)
+	if v, _ := f.fields[1].value(false); v != "a" || f.focus != 2 {
+		t.Fatalf("value %v, focus %d", v, f.focus)
+	}
+	if view := ansi.Strip(f.view(80, 40)); strings.Contains(view, "( )") || !strings.Contains(view, "stores the sperm") {
+		t.Fatalf("box:\n%s", view)
+	}
+}

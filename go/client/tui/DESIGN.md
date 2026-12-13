@@ -161,6 +161,10 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   list draws the same lines and is no cursor stop.
   `InputControl.Marks` gives choices a glyph and a style from the input's
   decorations, such as a verdict.
+- A core choice whose labels do not fit on one line of the box is a list there
+  too, while it has the focus. `enter` and `space` choose and go to the next
+  input, so a set of them needs the arrows and `enter` only. The others show
+  their chosen label.
 - `InputControl.Ordered` makes such a list put its choices in an order. The
   value is the placed choices joined by `,`; an unknown or repeated value of
   the page is left out. The placed choices come first, each with its number,
