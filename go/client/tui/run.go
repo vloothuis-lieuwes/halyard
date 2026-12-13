@@ -40,6 +40,9 @@ type Config struct {
 	// Flat separates the columns with a rule. By default each column is
 	// drawn in a box with its title in the top edge.
 	Flat bool
+	// NoImages leaves images as their alt text and fetches none, for
+	// example for a screen reader.
+	NoImages bool
 	// Options are passed to Bubble Tea, for example for tests.
 	Options []tea.ProgramOption
 }
@@ -72,6 +75,9 @@ func Run(ctx context.Context, cfg Config) error {
 	defer cancel()
 	m := &model{ctx: ctx, c: c, r: cfg.Renderers, xfer: &transfer{base: base, hc: hc, token: cfg.Token}, start: cfg.Start, lang: lang,
 		reviewDir: os.Getenv(reviewEnv), flat: cfg.Flat}
+	if !cfg.NoImages {
+		m.useImages()
+	}
 	p := tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...)
 	m.send = p.Send
 	// Unsent submits are dropped on exit; one in flight still gets its answer.
@@ -126,18 +132,18 @@ func isLoopback(host string) bool {
 func HTTPClient() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{
-		Transport: t,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("tui: too many redirects")
-			}
-			if !sameOrigin(req.URL, via[0].URL) {
-				return errors.New("tui: redirect to another origin refused")
-			}
-			return nil
-		},
+	return &http.Client{Transport: t, CheckRedirect: sameOriginRedirect}
+}
+
+// sameOriginRedirect refuses a redirect to another origin.
+func sameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("tui: too many redirects")
 	}
+	if !sameOrigin(req.URL, via[0].URL) {
+		return errors.New("tui: redirect to another origin refused")
+	}
+	return nil
 }
 
 func sameOrigin(a, b *url.URL) bool {

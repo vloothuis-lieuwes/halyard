@@ -289,6 +289,28 @@ selection sends no values. `esc` drops the selection, then closes the
 view; tab, `ctrl+b` and `f6` close it and move focus. The terminal cursor sits
 on the view's cursor. A change of the passage closes the view.
 
+### 4.1.3 Images
+
+`Item.Images.Draw(path, width, share)` gives a block view an image of the
+server as lines of text. It returns at once: until the image is ready, or when
+it cannot be drawn, the view shows its alt text. The app draws the page again
+when an image is ready.
+
+An image is drawn with quadrant block characters: four points and two colours
+per cell. The texts of an SVG are put on it as real characters, so labels stay
+readable. Sixel would be sharper, but tmux drops a sixel image when a cell in
+it changes or the screen scrolls, and Bubble Tea's renderer then does not send
+it again, or leaves it behind after the page has closed. tmux blocks the
+protocols of kitty and iTerm2 unless `allow-passthrough` is on.
+
+An image keeps its aspect and is at most as wide as the view and at most half
+as high as the screen; the images of one text share that height. A terminal
+without colour and `Config.NoImages` draw none and fetch none. `r` fetches
+images again. The package `internal/picture` reads PNG, JPEG, GIF (the first
+frame) and SVG. Of SVG it does not draw style sheets, `<use>`, `<image>`,
+patterns, filters, masks and clip paths other than one rectangle, and it draws
+turned text level.
+
 ### 4.2 Key hints, menus and addresses
 
 - Action `key` hints are written for the web (`KeyboardEvent.key`). The
@@ -484,6 +506,10 @@ where the token goes. The network is untrusted.
 | Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; a test covers a form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Only the preview of a `longtext` input with `format: markdown` is read as Markdown (spec 6.5.2). |
 | A Markdown preview writes escape sequences, hyperlinks or images to the terminal, or runs raw HTML. | The text is cleaned (row above) before glamour sees it. glamour shows raw HTML as text with its tags removed and images as their alt text and address; no image protocol is enabled. Its output is filtered to keep only SGR colour and style sequences, so OSC 8 hyperlinks and every other sequence are removed. Character references such as `&#x9b;` decode after cleaning, so the output gets the same character rules. A test renders Markdown holding character references to C1, ESC, U+2028, U+0085 and a bidi override, OSC 52, CSI, C1 CSI, BEL, a bidi override, a script tag, a link and an image, and checks that only SGR reaches the output. |
+| A page makes the client fetch an image from another host, with or without the token. | `Item.Images` draws only a path that `transfer.at` accepts: under the server's base, on its origin. The fetch is a `GET` and refuses a redirect to another origin, also when `Config.HTTP` follows redirects. Tests cover foreign addresses, other schemes and redirects. |
+| An image file writes escape sequences to the terminal. | No byte of the file is written. Colours are written from decoded pixels, by number. The texts of an SVG keep only printable characters and single blanks. No image protocol is used. A test draws an SVG with C1, OSC and bidi characters. |
+| An SVG reads files or the network, expands entities, or runs script. | The parser reads a fixed list of elements and attributes; `href`, `<image>`, `<use>`, `<style>`, `<script>` and `<foreignObject>` are not read. A document with an entity other than the five of XML is refused. |
+| An image costs much memory or time, or blocks the keyboard. | A file is at most 4 MiB (SVG: 1 MiB) and a fetch 10 s. The header of a bitmap may promise at most 16 million pixels. An SVG has at most 5000 elements and 64 levels, shapes with too much work are left out, and drawing stops after 3 s. A drawing is at most 40 KiB. Fetching, decoding and drawing run in goroutines, at most 4 fetches and one drawing at a time. The cache holds 32 images with 3 sizes each. A failure is kept for 30 s. A panic counts as a failure. Residual: one shape cannot be stopped halfway. |
 | Large or deeply nested Markdown stalls the app. | Render time grows with nesting depth. The preview renders at most 16 KiB and 200 lines, cuts each line's nesting prefix to 16 bytes, shows at most 10 lines, and is cached until the text or width changes. A test renders 1 MiB of nested brackets, emphasis, quotes, lists and indentation and checks time, lines and size. Residual: the cut nesting can change how deeply nested text looks. |
 | A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. A path that `halyard.ValidPath` rejects (not starting with one `/`, or holding a control character) is not opened (tested). A `to` never opens a URL; only `LensEnv.OpenURL` does, under the address row below. Besides that opener, the app runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
 | A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |

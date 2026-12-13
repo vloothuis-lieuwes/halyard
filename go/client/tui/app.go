@@ -299,6 +299,10 @@ type model struct {
 	paneHints      []hint
 	// noColor is set when the terminal draws no colour (NO_COLOR).
 	noColor bool
+	// hasProfile is set once the terminal's colours are known.
+	hasProfile bool
+	// imagesReady is set while an imagesMsg is on its way.
+	imagesReady atomic.Bool
 	// tempDirs are the directories of external edits still open; Run
 	// removes them when the app ends.
 	tempDirs []string
@@ -653,6 +657,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.syncImages()
+		return m, nil
+	case imagesMsg:
+		m.imagesReady.Store(false)
+		m.redrawImages()
 		return m, nil
 	case shellMsg:
 		if msg.err != nil {
@@ -771,8 +780,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.ColorProfileMsg:
 		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
+		m.hasProfile = true
 		adaptStyles(m.dark != nil && !*m.dark, m.noColor)
 		m.redrawAll()
+		m.syncImages()
 		return m, nil
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
@@ -967,6 +978,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		m.setInfo(T("Reloading…"))
+		if m.r.images.forget() {
+			m.redrawImages()
+		}
 		pv.sess.Retry()
 		return func() tea.Msg {
 			if err := pv.sess.Load(m.ctx); err != nil {
