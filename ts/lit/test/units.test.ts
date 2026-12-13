@@ -195,6 +195,29 @@ describe("Navigator", () => {
     n.stop();
   });
 
+  it("skips the second entry a dismiss leaves with the same stack when going back, not when going forward", () => {
+    history.replaceState(null, "", "/");
+    const n = new Navigator("hash");
+    n.start("/home");
+    const home = history.state;
+    n.apply({ to: "/start" });
+    const start = history.state;
+    n.apply({ to: "/test" });
+    n.apply({ dismiss: true, until: "/start" });
+    const twin = history.state;
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    const pop = (state: unknown): boolean => window.dispatchEvent(new PopStateEvent("popstate", { state }));
+    pop(start);
+    expect(back).toHaveBeenCalledTimes(1);
+    pop(home);
+    expect(n.stack.map((e) => e.path)).toEqual(["/home"]);
+    pop(start);
+    pop(twin);
+    expect(n.stack.map((e) => e.path)).toEqual(["/home", "/start"]);
+    expect(back).toHaveBeenCalledTimes(1);
+    n.stop();
+  });
+
   it("marks screens that come back from history as restored", () => {
     const n = new Navigator("hash");
     n.start("/home");

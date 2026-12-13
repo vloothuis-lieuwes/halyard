@@ -13,11 +13,12 @@ export interface Entry extends Screen {
  */
 export type Routing = "path" | "hash" | "memory";
 
-/** What each history entry holds: the stack, and the keys of the stack it was pushed from. */
+/** What each history entry holds: the stack, the keys of the stack it was pushed from, and its place in the history. */
 interface HistoryState {
   halyard: 1;
   stack: Entry[];
   from?: string[];
+  at?: number;
 }
 
 let counter = 0;
@@ -61,12 +62,13 @@ function entry(key: string, s: Screen): Entry {
 
 function readState(s: unknown): HistoryState | null {
   if (typeof s !== "object" || s === null || (s as HistoryState).halyard !== 1) return null;
-  const { stack, from } = s as HistoryState;
+  const { stack, from, at } = s as HistoryState;
   if (!Array.isArray(stack) || stack.length === 0 || !stack.every(isEntry)) return null;
   // Two entries with one key would share a screen.
   if (new Set(stack.map((e: Entry) => e.key)).size !== stack.length) return null;
   const out: HistoryState = { halyard: 1, stack: stack.map((e) => entry(e.key, e)) };
   if (Array.isArray(from) && from.every((k) => typeof k === "string")) out.from = from;
+  if (Number.isSafeInteger(at)) out.at = at;
   return out;
 }
 
@@ -97,6 +99,8 @@ export class Navigator {
   private readonly dismissed = new Set<string>();
   /** Set while a history.back() is on its way, so a second click does not leave the app. */
   private pendingBack = false;
+  /** The place of the current entry in the history, to tell back from forward. */
+  private at = 0;
   private readonly listeners = new Set<() => void>();
   private readonly onPop = (e: PopStateEvent): void => this.restore(e.state);
 
@@ -110,6 +114,7 @@ export class Navigator {
       const st = readState(history.state);
       if (st) {
         this.stack = st.stack;
+        this.at = st.at ?? 0;
       } else {
         this.stack = [{ key: newKey(), path: this.fromLocation() ?? home }];
         this.write("replace");
@@ -212,8 +217,15 @@ export class Navigator {
     this.pendingBack = false;
     const st = readState(state);
     if (st) {
+      const back = st.at !== undefined && st.at < this.at;
+      if (st.at !== undefined) this.at = st.at;
       // A dismissed screen does not come back through back or forward.
       const kept = st.stack.filter((e) => !this.dismissed.has(e.key));
+      // A dismiss left two entries with one stack: going back skips the second (spec 10.1).
+      if (back && st.from && sameKeys(keys(kept), keys(this.stack))) {
+        history.back();
+        return;
+      }
       this.stack = kept.length ? kept : [{ key: newKey(), path: this.home }];
       if (kept.length !== st.stack.length) this.write("replace");
     } else {
@@ -255,10 +267,12 @@ export class Navigator {
     const url = this.href(this.current!.path) ?? undefined;
     if (how === "push") {
       if (before?.length) state.from = keys(before);
+      state.at = ++this.at;
       history.pushState(state, "", url);
     } else {
       const from = readState(history.state)?.from;
       if (from) state.from = from;
+      state.at = this.at;
       history.replaceState(state, "", url);
     }
   }

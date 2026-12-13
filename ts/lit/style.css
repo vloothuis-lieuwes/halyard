@@ -858,6 +858,18 @@ halyard-app a.hy-open {
   text-decoration: none;
 }
 
+/* A click on the row opens it. Its own link shows only with keyboard focus, and stays there for assistive technology. */
+.hy-row > .hy-open:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .hy-row:focus-visible,
 .hy-row.hy-selected {
   outline: 2px solid var(--hy-accent);

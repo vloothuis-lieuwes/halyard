@@ -11,6 +11,10 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   its draft and its problem.
 - Core 6.5: a client may leave out an input's label that equals the label
   of its form. Lit and Swift do; Swift: `InputControl.labelHidden`.
+- Core 10.1, Lit: after a dismiss, the browser's back no longer shows the
+  same screen twice.
+- Lit: the arrow that opens a row shows only with keyboard focus. A click on
+  the row opens it.
 - Lit: the screen's header stays on view while the page scrolls, also in
   a task dialog. In a narrow window the controls are in a bar (`hy-bar`)
   that stays, and the title has the full width under it. `--hy-sticky-top`

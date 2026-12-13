@@ -1975,7 +1975,9 @@ entries, and reads an unknown intent as `drill`.
 - A client MUST always offer a way to leave a screen: back, cancel or
   close.
 - A web client replaces browser history on a dismiss, so forward does not
-  re-enter a dismissed task.
+  re-enter a dismissed task. The browser then has two entries with the same
+  stack. Going back SHOULD skip the second, so the user does not see the
+  same screen twice.
 
 **Updates in place.** Some navigation refines the current screen instead
 of leaving it: a query form whose path differs from the current page only
