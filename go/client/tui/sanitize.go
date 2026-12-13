@@ -117,7 +117,8 @@ func cleanPage(p *halyard.Page) *halyard.Page {
 		a := &out.Actions[i]
 		a.Label = Line(a.Label)
 		a.Help = Clean(a.Help)
-		if !isKeyName(a.Key) {
+		// A key never runs a vocabulary kind (spec 6.1.4).
+		if !isKeyName(a.Key) || halyard.IsVocabularyKind(a.Kind) {
 			a.Key = ""
 		}
 		a.Key = keyName(a.Key)

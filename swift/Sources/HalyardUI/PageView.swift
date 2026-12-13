@@ -184,6 +184,7 @@ public struct PageView: View {
             Text(verbatim: s(.selectionChanged))
         }
         .modifier(ActionConfirmDialog(context: context))
+        .modifier(NoteOverlay(context: context))
         .alert(Text(verbatim: s(.error)), isPresented: Binding(get: { context.error != nil }, set: { if !$0 { context.error = nil } })) {
         } message: {
             Text(verbatim: context.error ?? "")
@@ -312,7 +313,8 @@ struct PageToolbar: ToolbarContent {
     }
 
     private func shortcut(_ a: Action) -> KeyboardShortcut? {
-        guard let k = a.key, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
+        // A key never runs a vocabulary kind (spec 6.1.4).
+        guard let k = a.key, a.kind.flatMap({ TypeName($0) }) == nil, k.count == 1, let c = k.first, c.isLetter || c.isNumber else { return nil }
         return KeyboardShortcut(KeyEquivalent(c), modifiers: .command)
     }
 }

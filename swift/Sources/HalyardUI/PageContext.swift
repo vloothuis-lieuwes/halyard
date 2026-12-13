@@ -124,6 +124,12 @@ public final class PageContext {
     var preview: Set<ID> = []
     var targets: TargetRequest?
     var error: String?
+    /// What the client itself has to tell, such as what was copied.
+    var note: Note?
+    /// Since when each action of a vocabulary kind is as it is (spec 6.1.4).
+    @ObservationIgnored private var settled = Settled()
+    /// The clock of `settled`. Tests replace it.
+    @ObservationIgnored var now: () -> Date = Date.init
     var highlighted: ID?
     /// The block that gets focus back after an overlay page it opened closed
     /// (spec 10.2.3). The list scrolls to it and VoiceOver moves to it.
@@ -219,7 +225,8 @@ public final class PageContext {
         if let cache, cache.position == page.position, cache.held == held, cache.pending == session.pending.count {
             return cache.resolver
         }
-        let r = try? Resolver(page)
+        let r = try? Resolver(page, catalog: renderers.catalog, caps: Array(renderers.actions.keys), idle: renderers.idle(page))
+        settled.note(page, now: now())
         if r == nil { log.error("invalid page") }
         cache = (page.position, held, session.pending.count, r, MatchKeys(page))
         return r
@@ -575,8 +582,12 @@ public final class PageContext {
             follow(action, resolver, subject: subject, target: target ?? "")
             return
         }
-        // This client runs no vocabulary kinds, so the resolver offers no
-        // other kind.
+        if let kind = action.kind, let local = renderers.actions[kind] {
+            // Runs on this client only, and not just after it appeared or changed (spec 6.1.4).
+            guard resolver.runs(action), settled.ready(action.id, now: now()) else { return }
+            local.run(action.props ?? [:], subject, field ?? action.scope.field, strings) { [weak self] in self?.note = Note(text: $0) }
+            return
+        }
         guard action.kind == "submit" else { return }
         if !confirmed, let q = action.confirm, !q.isEmpty {
             // Asked once, before the target is chosen (spec 6.1.5).

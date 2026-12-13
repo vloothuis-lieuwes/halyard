@@ -590,7 +590,9 @@ that a submit is in progress.
 
 The manifest of a vocabulary kind declares its props. The client decodes
 them as for any type (section 19). When they fail to decode, the client
-does not offer the action and reports it.
+does not offer the action and reports it. It does not offer the action
+either when the manifest says that this client has nothing to do for these
+props, such as a copy with nothing to copy.
 
 When the user activates an action of a vocabulary kind, the client gives
 the kind's code:

@@ -29,6 +29,8 @@ public struct Renderers {
     var pageDecorations: [String: (AnyView, Props) -> AnyView] = [:]
     var links: [String: (Halyard.Link, PageContext) -> AnyView?] = [:]
     var kinds: [String: OptimisticKind] = [:]
+    /// The vocabulary action kinds the client runs (Kinds.swift), by name.
+    var actions: [String: LocalKind] = [:]
     var regionTypes: [String: RegionStyle] = [:]
     var inputs: [String: (InputControl) -> AnyView] = [:]
     var placements: [String: (Markup, [TreeNode], PageContext) -> AnyLayout?] = [:]
@@ -265,8 +267,7 @@ public struct Renderers {
             case .block, .markup, .link: true
             case .lens: lenses[ref.name] != nil
             case .decoration: decorations[ref.name] != nil || pageDecorations[ref.name] != nil
-            // This client runs no vocabulary action kinds (spec 6.1.3).
-            case .action: false
+            case .action: actions[ref.name] != nil
             case .region: regionTypes[ref.name] != nil
             }
         }.map(\.name).filter { catalog.caps.contains($0) }
@@ -280,6 +281,7 @@ public struct Renderers {
         switch kind {
         case .lens: lenses[type] != nil
         case .decoration: decorations[type] != nil || pageDecorations[type] != nil
+        case .action: actions[type] != nil
         default: catalog.kind(type) == kind
         }
     }

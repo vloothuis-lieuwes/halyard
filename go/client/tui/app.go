@@ -106,6 +106,9 @@ type pageView struct {
 	// registered lens and its shape fits; lensName is its name.
 	lens     LensView
 	lensName string
+	// kindsSeen says, per action of a vocabulary kind, since when it is as
+	// it is (kinds.go).
+	kindsSeen map[string]settledAt
 	// blockByID and markupByID index the cleaned page, per change.
 	blockByID  map[string]*halyard.Block
 	markupByID map[string]*halyard.Markup
@@ -483,7 +486,9 @@ func (m *model) refresh(pv *pageView) {
 		m.setError(T("The server sent a page that is not valid."))
 		return
 	}
-	pv.page, pv.res, pv.raw = p, res, raw
+	kinds := m.r.kinds()
+	pv.page, pv.res, pv.raw = p, res.WithKinds(kinds), raw.WithKinds(kinds)
+	pv.noteKinds(time.Now())
 	if pv.region == menuID {
 		pv.menu = menuPage{entries: raw.MenuEntries(), main: raw.MainEntries(), keys: raw.MenuKeys()}
 		// Entries whose path breaks the rules or that have no label are reported (spec 3, 10.6).
@@ -1326,6 +1331,9 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 	if m.quoteTwin(pv, a, subject) {
 		return nil
 	}
+	if halyard.IsVocabularyKind(a.Kind) {
+		return m.runKind(pv, a, subject)
+	}
 	if a.Scope.Level == halyard.LevelField {
 		return m.performField(pv, a, subject, a.Scope.Field)
 	}
@@ -1378,6 +1386,9 @@ type openFormMsg struct{ form *form }
 // (spec 6.5): a field that needs a value has an action that opens a page
 // with a form.
 func (m *model) performField(pv *pageView, a *halyard.Action, subject, field string) tea.Cmd {
+	if halyard.IsVocabularyKind(a.Kind) {
+		return m.runKind(pv, a, subject)
+	}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
