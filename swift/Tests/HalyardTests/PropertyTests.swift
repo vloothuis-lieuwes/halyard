@@ -58,13 +58,15 @@ private let runs = 5000
     }
 }
 
-@Test func propertyInlineMarkdownHasOnlySafeLinksAndNoImages() {
+@Test func propertyInlineMarkdownHasOnlySafeLinksAndServerImages() {
     var r = SplitMix(state: 3)
     for _ in 0..<runs {
         let md = hostile(&r, 30)
         let out = inlineMarkdown(md)
         for run in out.runs {
-            #expect(run.imageURL == nil, "image in \(md.debugDescription)")
+            if let image = run.imageURL {
+                guard case .page? = linkTarget(image) else { Issue.record("image in \(md.debugDescription)"); continue }
+            }
             if let link = run.link {
                 #expect(linkTarget(link) != nil, "link \(link) in \(md.debugDescription)")
             }

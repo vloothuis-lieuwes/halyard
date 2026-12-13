@@ -149,6 +149,27 @@ private func context(_ client: RecordingClient, renderers: Renderers = Renderers
     #expect(await c.image("/files/a.png", maxPixelSize: 32) == nil)
 }
 
+private struct PictureClient: SessionClient, FileClient {
+    let page: Page
+    let data: Data
+    func page(_ path: String) async throws -> Page { page }
+    func submit(_ s: Submit) async throws -> Outcome { Outcome(outcome: "stored") }
+    func stream(path: String, position: String, onOpen: @escaping @Sendable () async -> Void,
+        onFrame: @escaping @Sendable (Frame) async throws -> Void) async throws -> StreamEnd { .static }
+    func upload(_ data: Data, filename: String, mimeType: String) async throws -> String { "" }
+    func download(_ path: String) async throws -> (data: Data, name: String?) { (data, nil) }
+}
+
+/// With no room in memory an image does not load, and later it can.
+@MainActor @Test func anImageNeedsRoomInMemory() async throws {
+    let client = PictureClient(page: tasks(), data: try pngData(width: 30, height: 10))
+    let session = PageSession(client: client, path: "/t")
+    try await session.load()
+    let c = PageContext(session: session, renderers: Renderers(), client: client, hooks: ScreenHooks(navigate: { _, _ in }))
+    #expect(await c.image("/files/a.png", maxPixelSize: 32, most: 0) == nil)
+    #expect(await c.image("/files/a.png", maxPixelSize: 32) != nil)
+}
+
 private func pngData(width: Int, height: Int) throws -> Data {
     let ctx = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

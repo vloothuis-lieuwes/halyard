@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/charmbracelet/colorprofile"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -66,7 +67,8 @@ type submittedMsg struct {
 
 // pageView is one open page.
 type pageView struct {
-	// rs are the app's renderers.
+	// rs are the app's renderers, with the states of this page's block
+	// controls.
 	rs *Renderers
 	// notified is set while a change notice is on its way to Update, so
 	// changes coalesce into one notice.
@@ -379,7 +381,7 @@ func (pv *pageView) close() {
 // newPageView starts a page view and its stream.
 func (m *model) newPageView(path, region string) *pageView {
 	ctx, cancel := context.WithCancel(m.ctx)
-	pv := &pageView{cancel: cancel, region: region, rs: m.r, opened: time.Now()}
+	pv := &pageView{cancel: cancel, region: region, rs: m.r.forPage(), opened: time.Now()}
 	// Draw again once the page is slow, to show that it loads.
 	time.AfterFunc(loadDelay, func() {
 		if ctx.Err() == nil {
@@ -524,6 +526,7 @@ func (m *model) refresh(pv *pageView) {
 		pv.markupByID[p.Markup[i].ID] = &p.Markup[i]
 	}
 	pv.pruneMarks(res)
+	maps.DeleteFunc(pv.rs.states, func(id string, _ controlState) bool { return pv.blockByID[id] == nil })
 	pv.drawn = map[drawKey][]string{}
 	pv.problemIDs = map[string]bool{}
 	pv.childBlocks = map[string][]string{}
@@ -897,6 +900,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	if pv == nil {
 		return nil
 	}
+	if m.controlKey(pv, s) {
+		return nil
+	}
 	if pv.lens != nil && !slices.Contains(appKeys, s) && m.lensTakes(pv, s) {
 		var ok bool
 		var cmd tea.Cmd
@@ -1072,14 +1078,11 @@ func (pv *pageView) repeatsTitle(mk, parent *halyard.Markup) bool {
 
 // actionsOf returns the actions of the selected row. A form action scoped
 // to its own form is drawn after the form, not here (spec 6.5). Actions the lens controls
-// (LensControls) are left out.
+// (LensControls) and those a block control holds back (BlockControl.Offers)
+// are left out.
 func (pv *pageView) actionsOf(r row) []*halyard.Action {
 	if r.block != nil {
-		acts := pv.res.BlockActions(r.block.ID)
-		if lc, ok := pv.lens.(LensControls); ok {
-			acts = slices.DeleteFunc(slices.Clone(acts), func(a *halyard.Action) bool { return lc.Controls(a, r.block.ID) })
-		}
-		return acts
+		return pv.controlOffers(r.block, pv.blockActions(r.block.ID))
 	}
 	if r.markup != nil {
 		var out []*halyard.Action
@@ -1091,6 +1094,16 @@ func (pv *pageView) actionsOf(r row) []*halyard.Action {
 		return out
 	}
 	return nil
+}
+
+// blockActions returns the actions of block id without those the lens
+// controls (LensControls).
+func (pv *pageView) blockActions(id string) []*halyard.Action {
+	acts := pv.res.BlockActions(id)
+	if lc, ok := pv.lens.(LensControls); ok {
+		acts = slices.DeleteFunc(slices.Clone(acts), func(a *halyard.Action) bool { return lc.Controls(a, id) })
+	}
+	return acts
 }
 
 // activate runs the first navigation action of the selection, else its
@@ -1362,6 +1375,11 @@ func fieldLabel(b *halyard.Block, key string) string {
 // perform runs action a on subject: it opens a path, asks for a drop
 // target or form values, or submits.
 func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd {
+	if b := pv.blockByID[subject]; b != nil && len(pv.controlOffers(b, []*halyard.Action{a})) == 0 {
+		// A menu may have opened before the control held the action back.
+		m.setError(T("This action is not available here."))
+		return nil
+	}
 	if m.quoteTwin(pv, a, subject) {
 		return nil
 	}
@@ -1786,7 +1804,7 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 	ind := strings.Repeat("  ", r.depth)
 	w := max(10, width-len(ind)-2)
 	// A row whose enter opens a page ends its first line with a dim ›.
-	opens := pv.stop(i) && (r.block != nil || r.markup != nil) && pv.openAction(r) != nil
+	opens := pv.stop(i) && (r.block != nil || r.markup != nil) && pv.openAction(r) != nil && !pv.controlOf(r.block).takes["enter"]
 	if opens {
 		w = max(10, w-2)
 	}
@@ -1807,7 +1825,7 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 			s += "\n" + Styles.Problem.Render("  ⚠ see below")
 		}
 	case r.block != nil:
-		s = m.r.blockTitled(r.block, w, i == pv.sel, pv.titled(i))
+		s = pv.rs.blockTitled(r.block, w, i == pv.sel, pv.titled(i))
 		if c := pv.onBlock[r.block.ID]; c != nil {
 			s = withMark(s, m.r.linkItem(LinkItem{Link: c.link, From: pv.names[c.link.From], To: pv.names[c.link.To], Width: w, OnBlock: true}))
 		}

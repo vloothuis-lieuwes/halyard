@@ -33,13 +33,14 @@ type slowSaveMsg struct{ pv *pageView }
 type typedState struct {
 	text, area     string
 	choice         int
+	order          []int
 	multi          map[int]bool
 	on             bool
 	relID, relText string
 }
 
 func (fd *field) typedState() typedState {
-	return typedState{text: fd.text.Value(), area: fd.area.Value(), choice: fd.choice,
+	return typedState{text: fd.text.Value(), area: fd.area.Value(), choice: fd.choice, order: fd.order,
 		multi: clone(fd.multi), on: fd.on, relID: fd.relID, relText: fd.relLabel}
 }
 
@@ -48,7 +49,7 @@ func (fd *field) setTyped(s typedState) {
 	case "longtext":
 		fd.area.SetValue(s.area)
 	case "choice":
-		fd.choice = s.choice
+		fd.choice, fd.order = s.choice, s.order
 	case "multichoice":
 		fd.multi = clone(s.multi)
 	case "boolean":
@@ -80,7 +81,7 @@ func (fd *field) typedKey() string {
 	case "longtext":
 		return fd.area.Value()
 	case "choice":
-		return fmt.Sprint(fd.choice)
+		return fmt.Sprint(fd.choice, fd.order)
 	case "multichoice":
 		var on []int
 		for k, v := range fd.multi {
@@ -103,7 +104,7 @@ func (fd *field) typedKey() string {
 func (fd *field) rebase(in input, width int, r *Renderers) {
 	nf := newField(in, width).setApp(r)
 	nf.err, nf.save, nf.pending, nf.waiting, nf.sentVal, nf.sent = fd.err, fd.save, fd.pending, fd.waiting, fd.sentVal, fd.sent
-	nf.cur = min(fd.cur, max(0, len(in.Choices)-1))
+	nf.cur = min(fd.cur, max(0, len(nf.rows())-1))
 	if fd.text.Focused() {
 		nf.text.Focus()
 	}

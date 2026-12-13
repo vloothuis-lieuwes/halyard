@@ -18,6 +18,9 @@ let log = Logger(subsystem: "halyard", category: "render")
 public struct Renderers {
     public let catalog: Catalog
     var blocks: [String: (Block, PageContext) -> AnyView?] = [:]
+    /// The block types whose view draws the block's controls itself, by name:
+    /// whether it does so for a block, which needs props that decode.
+    var ownControls: [String: (Block) -> Bool] = [:]
     var markup: [String: (Markup, PageContext) -> AnyView?] = [:]
     var lenses: [String: (Page, TreeNode, PageContext) -> AnyView?] = [:]
     /// The page actions each lens draws itself, by lens name.
@@ -50,14 +53,29 @@ public struct Renderers {
 
     /// Draws blocks of type P with view. Blocks whose props fail to decode
     /// show as unsupported.
+    ///
+    /// With ownControls, the view draws the controls of the block itself,
+    /// such as a card whose actions show only on its back. The client then
+    /// draws none around the block: no menu, no context menu, no tap that
+    /// opens the primary action, and no chevron. A lens gets none from
+    /// `LensItem.blockActions`, `primaryAction` and
+    /// `marks(of:)`, and neither does another block from
+    /// `BlockItem.actions(of:)`. The view gets them all from
+    /// `BlockItem.actions` and `marks`, and must offer each one at some
+    /// point. Drag and drop, bulk selection and field actions stay as they
+    /// are. A block whose props fail to decode keeps the client's controls.
     public mutating func block<P: BlockProps, V: View>(
-        _ type: P.Type, @ViewBuilder _ view: @escaping (BlockItem<P>) -> V
+        _ type: P.Type, ownControls: Bool = false, @ViewBuilder _ view: @escaping (BlockItem<P>) -> V
     ) {
+        self.ownControls[P.typeName] = ownControls ? { P.decode($0.props) != nil } : nil
         blocks[P.typeName] = { block, context in
             guard let props = P.decode(block.props) else { return nil }
             return AnyView(view(BlockItem(block: block, props: props, context: context)))
         }
     }
+
+    /// Whether the view of block draws the block's controls itself.
+    func ownsControls(_ block: Block) -> Bool { ownControls[block.type]?(block) ?? false }
 
     /// Draws the header of markup of kind P. The page layout draws its children.
     public mutating func markup<P: MarkupProps, V: View>(
@@ -395,8 +413,9 @@ public struct BlockItem<P> {
     /// Opens path as the new bottom of the stack, as a switch does.
     public func reset(_ path: String) { context.reset(path) }
 
-    /// The actions of another block on the page, such as the block a flow node names.
-    public func actions(of id: ID) -> [Action] { context.blockActions(id) }
+    /// The actions of another block on the page, such as the block a flow
+    /// node names. Empty for a block that draws its own controls.
+    public func actions(of id: ID) -> [Action] { id == block.id ? actions : context.rowActions(id) }
     /// Runs an action of another block on the page.
     public func perform(_ action: Action, subject: ID) { context.perform(action, subject: subject) }
     /// Whether the page has a block with this id.
@@ -502,9 +521,12 @@ public struct LensItem<P> {
     /// The block's content without the row chrome (menu, chevron, tap).
     public func content(for block: Block) -> some View { BlockContent(block: block).environment(context) }
 
-    public func blockActions(_ id: ID) -> [Action] { context.blockActions(id) }
-    /// The marks the client keeps for block id, in order (spec 3.1).
-    public func marks(of id: ID) -> [Mark] { context.marks(id) }
+    /// The actions a lens may offer around block id: none when the block's
+    /// view draws its own controls (see `Renderers.block`).
+    public func blockActions(_ id: ID) -> [Action] { context.rowActions(id) }
+    /// The marks the client keeps for block id, in order (spec 3.1); none
+    /// when the block's view draws its own controls.
+    public func marks(of id: ID) -> [Mark] { context.rowMarks(id) }
     /// The actions on mark id (spec 6.2). Run one with `perform(_:subject:)`.
     public func markActions(_ id: ID) -> [Action] { context.markActions(id) }
     public func markupActions(_ id: ID) -> [Action] { context.markupActions(id) }
@@ -516,7 +538,7 @@ public struct LensItem<P> {
 
     /// The first navigation action of a block: the one a tap or Enter runs.
     public func primaryAction(_ id: ID) -> Action? {
-        context.blockActions(id).first { $0.submit != true && !($0.to ?? "").isEmpty }
+        context.rowActions(id).first { $0.submit != true && !($0.to ?? "").isEmpty }
     }
 
     /// Runs an action with values a gesture already chose (spec 6.4).

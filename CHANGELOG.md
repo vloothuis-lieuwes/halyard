@@ -14,6 +14,12 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - Core 10.1, Lit: after a dismiss, the browser's back no longer shows the
   same screen twice.
 - Swift: on iOS, a one-line input with a placeholder shows its label above it.
+- Swift: `ServerImage` draws SVG too, and an image in Markdown from a server
+  path loads from the server. `ServerPicture` draws an image at its own size
+  with its alt text, and `MarkdownInline` draws inline Markdown with images.
+- Swift: `Renderers.block` takes `ownControls: true` for a view that draws
+  the block's actions and marks itself. The row then has no menu, context
+  menu or primary tap, and a lens gets none for that block.
 - Lit: a single page action that is not `main` is a button, not a menu with
   one item.
 - Lit: the arrow that opens a row shows only with keyboard focus. A click on
@@ -29,6 +35,11 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   a block that draws its label as a heading apart with a blank line. An
   input that becomes `readonly` loses its draft and its problem, also when
   its form lost its autosave action with the same change.
+- TUI: `WithControl` and `BlockControl` make a block a control with a state
+  of its own, such as a card that flips: a cursor stop, its keys, a reset
+  for new content, and the block's actions it offers now. `Item.State`
+  holds the state. `InputControl.Ordered` puts the choices of a list in an
+  order.
 - Lit and Swift: a row leaves the action that a click on the row runs out
   of its menu, and has no menu when that is its only action.
 - Core 6.1.3: the clients can run vocabulary action kinds. An app registers

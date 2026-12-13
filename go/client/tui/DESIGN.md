@@ -104,7 +104,7 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   The toolbar shows a main action without a key as `p·x Label`.
   Confirmation menus have no accelerators. The protocol is unchanged.
 - Cursor stops. The cursor of a list stops only on rows the user can act
-  on: form buttons, editable inputs, blocks with an action (a gesture
+  on: form buttons, editable inputs, block controls (4.1.4), blocks with an action (a gesture
   included), a field action, a mark with actions or a bulk action that
   selects them, link controls, and headers with actions of their own.
   Display-only rows, such as entries of a change history, read-only
@@ -161,6 +161,13 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   list draws the same lines and is no cursor stop.
   `InputControl.Marks` gives choices a glyph and a style from the input's
   decorations, such as a verdict.
+- `InputControl.Ordered` makes such a list put its choices in an order. The
+  value is the placed choices joined by `,`; an unknown or repeated value of
+  the page is left out. The placed choices come first, each with its number,
+  then the others after a `·`. `enter` and `space` place the choice under the
+  cursor at the end, or take a placed one back, and the cursor goes to the
+  next one of the same kind. Each change is a pick. A read-only list draws
+  the order only.
 - Inputs: text, long text, choice and multichoice as a list, boolean as a
   toggle, date and number as text. Hints are checked before submit. A
   `pattern` uses Go's RE2 engine, which runs in linear time; a pattern it
@@ -310,6 +317,32 @@ images again. The package `internal/picture` reads PNG, JPEG, GIF (the first
 frame) and SVG. Of SVG it does not draw style sheets, `<use>`, `<image>`,
 patterns, filters, masks and clip paths other than one rectangle, and it draws
 turned text level.
+
+### 4.1.4 Block controls
+
+`WithControl` on `Block` makes the blocks of a type controls with a state of
+their own on this client, such as a card that shows its front or its back. The
+state is never sent. `BlockControl` has five hooks:
+
+- `Start` gives the first state. The view and the other hooks find the state in
+  `Item.State`.
+- `Reset` names the content the state belongs to. The app compares the name
+  each time it draws the block or handles a key. Other content, or another
+  block id, starts again, so a new card never shows the side of the old one.
+- `Keys` lists the keys the block takes now, with their labels for the key bar
+  and the help. Of the app's own keys a control can take only `enter` and
+  `space`. Its keys come before an action's `key` and a lens's keys. Space then
+  does not select the block for a bulk action.
+- `Key` gives the state after a key. The app draws the block again; a lens gets
+  its page again, as after an update.
+- `Offers` says which of the block's actions the state offers. The others are
+  in no menu, key bar or help, their keys do nothing, and a menu that was open
+  when the state changed cannot run them.
+
+The cursor stops on a control. The state is kept per page view and block id, for
+the list and for lenses that draw blocks with `LensEnv.Renderers`. In the key
+bar the actions a control offers come before its own keys. A hook that panics
+takes no keys and offers no actions.
 
 ### 4.2 Key hints, menus and addresses
 

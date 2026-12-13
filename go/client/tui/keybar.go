@@ -15,7 +15,7 @@ import (
 	"github.com/vloothuis-lieuwes/halyard/go/client/shell"
 )
 
-// KeyHint is a key a lens handles now, for the key bar. Keys are Bubble
+// KeyHint is a key a lens or a block control handles now, for the key bar. Keys are Bubble
 // Tea key names, such as "h" or "left"; the bar draws them joined by "/".
 // Label is the text the bar shows, in the user's language (see [Lang]);
 // "" takes the keys without showing them. A label may hold server text:
@@ -136,18 +136,19 @@ type binding struct {
 
 // bindings returns the actions the keys of pv run, in the order the key
 // handler tries them: the selection's, then the page's. A key the lens
-// takes, a reserved key and a key of a vocabulary kind (spec 6.1.4) bind
+// or a block control takes, a reserved key and a key of a vocabulary kind (spec 6.1.4) bind
 // nothing; the first action with a key wins.
 func (m *model) bindings(pv *pageView) []binding {
 	if pv.res == nil || pv.page == nil {
 		return nil
 	}
 	_, taken, _ := m.lensKeys(pv)
+	control := pv.selectedControl().takes
 	used := map[string]bool{}
 	var out []binding
 	add := func(a *halyard.Action, subject string, page bool) {
 		k := a.Key
-		if k == "" || used[k] || taken[k] || slices.Contains(reserved, k) || halyard.IsVocabularyKind(a.Kind) || !sendable(k) {
+		if k == "" || used[k] || taken[k] || control[k] || slices.Contains(reserved, k) || halyard.IsVocabularyKind(a.Kind) || !sendable(k) {
 			return
 		}
 		used[k] = true
@@ -440,13 +441,13 @@ func (m *model) keyHints() []hint {
 	if pv == nil || pv.res == nil || pv.page == nil {
 		return tail
 	}
+	control := pv.selectedControl()
 	if len(pv.marked) > 0 {
-		return append([]hint{
-			{label: fmt.Sprintf(T("%d selected"), len(pv.marked))},
-			{key: T("space"), label: T("mark")},
-			{key: "a", label: T("bulk actions")},
-			{key: "esc", label: T("clear")},
-		}, tail...)
+		hs := []hint{{label: fmt.Sprintf(T("%d selected"), len(pv.marked))}}
+		if !control.takes["space"] {
+			hs = append(hs, hint{key: T("space"), label: T("mark")})
+		}
+		return append(append(hs, hint{key: "a", label: T("bulk actions")}, hint{key: "esc", label: T("clear")}), tail...)
 	}
 	var hs []hint
 	if pv.snap.Gone != nil || pv.snap.Stream == session.Static || pv.snap.Stream == session.Reconnecting {
@@ -458,23 +459,16 @@ func (m *model) keyHints() []hint {
 		enter = lensEnter
 	}
 	var enterAct *halyard.Action
-	if lensEnter == "" {
+	if control.takes["enter"] {
+		enter = ""
+	} else if lensEnter == "" {
 		enterAct = pv.enterRuns()
 	}
 	enterAt := len(hs)
 	if enter != "" {
 		hs = append(hs, hint{key: "enter", label: barLabel(enter)})
 	}
-	for i, h := range lensHints {
-		if i == maxLensHints {
-			break
-		}
-		keys := make([]string, len(h.Keys))
-		for j, k := range h.Keys {
-			keys[j] = keyGlyph(k)
-		}
-		hs = append(hs, hint{key: strings.Join(keys, "/"), label: h.Label})
-	}
+	hs = append(hs, viewHints(lensHints, control.takes)...)
 	binds := m.bindings(pv)
 	noteDanger(pv, binds, time.Now())
 	var main, other, danger []binding
@@ -499,22 +493,29 @@ func (m *model) keyHints() []hint {
 			other = append(other, b)
 		}
 	}
-	hs = append(hs, actionHints(main)...)
+	acts := actionHints(main)
 	if h, ok := m.quoteHint(pv); ok {
-		hs = append(hs, h)
+		acts = append(acts, h)
 	}
-	hs = append(hs, actionHints(other)...)
-	hs = append(hs, actionHints(danger)...)
+	acts = append(acts, actionHints(other)...)
+	acts = append(acts, actionHints(danger)...)
 	if pv.canEdit() {
-		hs = append(hs, hint{key: "e", label: T("edit")})
+		acts = append(acts, hint{key: "e", label: T("edit")})
 	}
 	if r, ok := pv.selected(); ok && len(pv.actionsOf(r)) > nSel {
-		hs = append(hs, hint{key: "a", label: T("actions")})
+		acts = append(acts, hint{key: "a", label: T("actions")})
+	}
+	if len(control.hints) > 0 {
+		// A control can say itself how it works, so in a narrow bar the
+		// actions it offers come first.
+		hs = append(append(acts, viewHints(control.hints, nil)...), hs...)
+	} else {
+		hs = append(hs, acts...)
 	}
 	if len(pv.res.PageActions()) > nPage {
 		hs = append(hs, hint{key: "p", label: T("page")})
 	}
-	if pv.hasBulk() {
+	if pv.hasBulk() && !control.takes["space"] {
 		hs = append(hs, hint{key: T("space"), label: T("select")})
 	}
 	if pv.queryAction() != nil {
@@ -551,6 +552,24 @@ func (m *model) keyHints() []hint {
 		hs = append(hs, hint{key: "f6", label: T("form")})
 	}
 	return append(hs, tail...)
+}
+
+// viewHints draws the keys of a lens or a block control, without those in
+// taken, at most maxLensHints.
+func viewHints(list []KeyHint, taken map[string]bool) []hint {
+	var out []hint
+	for _, h := range list {
+		var keys []string
+		for _, k := range h.Keys {
+			if !taken[k] {
+				keys = append(keys, keyGlyph(k))
+			}
+		}
+		if len(keys) > 0 && len(out) < maxLensHints {
+			out = append(out, hint{key: strings.Join(keys, "/"), label: h.Label})
+		}
+	}
+	return out
 }
 
 // enterRuns is the action enter runs on the selection of a list page,

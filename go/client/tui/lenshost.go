@@ -47,7 +47,7 @@ func (pv *pageView) offers(a *halyard.Action, subject string) bool {
 	case subject == "" || pv.page != nil && subject == pv.page.Subject:
 		acts = pv.res.PageActions()
 	default:
-		acts = slices.Concat(pv.res.BlockActions(subject), pv.res.MarkupActions(subject), pv.res.MarkActions(subject))
+		acts = slices.Concat(pv.controlOffers(pv.blockByID[subject], pv.res.BlockActions(subject)), pv.res.MarkupActions(subject), pv.res.MarkActions(subject))
 	}
 	for _, x := range acts {
 		if x.ID == a.ID {

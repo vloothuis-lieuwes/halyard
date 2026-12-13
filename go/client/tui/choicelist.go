@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -29,9 +32,97 @@ func (fd *field) choiceList() bool {
 // is not a choice reads as none.
 func (fd *field) asChoiceList() {
 	fd.in.Type = "choice"
+	if fd.ordered() {
+		fd.order = parseOrder(fd.in.Value, fd.in.Choices)
+		fd.initOrder = fd.order
+		fd.cur = min(len(fd.order), max(0, len(fd.rows())-1))
+		return
+	}
 	fd.choice = choiceIndex(fd.in.Choices, strings.TrimSpace(fd.in.Value))
 	fd.initChoice = fd.choice
 	fd.cur = max(0, fd.choice)
+}
+
+// ordered reports whether the choice list fd puts its choices in an order
+// ([InputControl.Ordered]).
+func (fd *field) ordered() bool { return fd.choiceList() && fd.app.Ordered }
+
+// parseOrder reads an order: choice values joined by ",", spaces around
+// each ignored. A value that is not a choice, or that comes again, is left
+// out.
+func parseOrder(value string, choices []choice) []int {
+	at := map[string]int{}
+	for i, c := range choices {
+		if _, ok := at[c.Value]; !ok && c.Value != "" {
+			at[c.Value] = i
+		}
+	}
+	var out []int
+	for v := range strings.SplitSeq(value, ",") {
+		v = strings.TrimSpace(v)
+		if i, ok := at[v]; ok {
+			out = append(out, i)
+			delete(at, v)
+		}
+	}
+	return out
+}
+
+// orderValue is the value of an ordered list.
+func (fd *field) orderValue() string {
+	vs := make([]string, len(fd.order))
+	for i, c := range fd.order {
+		vs[i] = fd.in.Choices[c].Value
+	}
+	return strings.Join(vs, ",")
+}
+
+// rows are the indexes of the choices a choice list draws, from the top: in
+// an ordered list the placed ones, then the others unless it is read-only.
+func (fd *field) rows() []int {
+	var out []int
+	placed := map[string]bool{}
+	if fd.ordered() {
+		out = slices.Clone(fd.order)
+		placed[""] = true // the empty value is no place in an order
+		for _, i := range out {
+			placed[fd.in.Choices[i].Value] = true
+		}
+		if fd.in.Readonly {
+			return out
+		}
+	}
+	for i, c := range fd.in.Choices {
+		if !placed[c.Value] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// place puts the choice under the cursor of an ordered list at the end, or
+// takes a placed one back. The cursor goes to the next choice of the same
+// kind where there is one, so the user can place one after another.
+func (fd *field) place() {
+	if fd.cur < len(fd.order) {
+		fd.order = slices.Delete(slices.Clone(fd.order), fd.cur, fd.cur+1)
+		fd.cur = min(fd.cur, max(0, len(fd.order)-1))
+		return
+	}
+	rows := fd.rows()
+	fd.order = append(slices.Clone(fd.order), rows[fd.cur])
+	fd.cur = min(fd.cur+1, len(fd.rows())-1)
+}
+
+// takeLabel says what enter does on the choice under the cursor.
+func (fd *field) takeLabel() string {
+	switch {
+	case !fd.ordered():
+		return T("choose")
+	case fd.cur < len(fd.order):
+		return T("take back")
+	}
+	return T("place")
 }
 
 // choiceMarks returns the marks that the control of app input type typ
@@ -57,9 +148,17 @@ func (r *Renderers) choiceMarks(b *halyard.Block, typ string) (out map[string]Ch
 // are its lines. At most most choices on each side of the cursor are
 // drawn.
 func (fd *field) drawChoices(width, most int, focused bool) (lines []string, first, count int) {
-	const lead = 6 // "› ( ) "
-	for i := max(0, fd.cur-most); i < len(fd.in.Choices) && i <= fd.cur+most; i++ {
-		c := fd.in.Choices[i]
+	list, order := fd.rows(), fd.ordered()
+	wide := len("( ) ")
+	if order {
+		wide = len(strconv.Itoa(len(list))) + len(". ")
+		if len(list) == 0 {
+			return []string{"  " + Styles.Dim.Render(T("Nothing placed yet."))}, 0, 0
+		}
+	}
+	lead := 2 + wide // after "› "
+	for i := max(0, fd.cur-most); i < len(list) && i <= fd.cur+most; i++ {
+		c := fd.in.Choices[list[i]]
 		at := focused && i == fd.cur
 		text, glyph, st := Line(clip(c.Label, maxText)), "", lipgloss.NewStyle()
 		mark, marked := fd.in.Marks[c.Value]
@@ -73,7 +172,12 @@ func (fd *field) drawChoices(width, most int, focused bool) (lines []string, fir
 			st = Styles.Selected
 		}
 		box := "( ) "
-		if i == fd.choice {
+		switch {
+		case order && i < len(fd.order):
+			box, st = fmt.Sprintf("%*d. ", wide-2, i+1), st.Bold(true)
+		case order:
+			box = fmt.Sprintf("%*s  ", wide-2, "·")
+		case i == fd.choice:
 			box, st = "(•) ", st.Bold(true)
 		}
 		cursor := "  "
@@ -83,7 +187,7 @@ func (fd *field) drawChoices(width, most int, focused bool) (lines []string, fir
 		rows := strings.Split(lipgloss.Wrap(text, max(10, width-lead), " "), "\n")
 		for j, l := range rows {
 			if j > 0 {
-				cursor, box = "  ", "    "
+				cursor, box = "  ", strings.Repeat(" ", wide)
 			}
 			end := ""
 			if rest, ok := strings.CutSuffix(l, glyph); ok && glyph != "" && j == len(rows)-1 {
@@ -140,7 +244,7 @@ func (pv *pageView) selectedList() *field {
 // above starts at its first choice, one entered from below at its last.
 func (m *model) moveStep(pv *pageView, d int) {
 	if fd := pv.selectedList(); fd != nil {
-		if at := fd.cur + d; at >= 0 && at < len(fd.in.Choices) {
+		if at := fd.cur + d; at >= 0 && at < len(fd.rows()) {
 			fd.cur = at
 			pv.redraw(pv.sel)
 			return
@@ -151,7 +255,7 @@ func (m *model) moveStep(pv *pageView, d int) {
 	if fd := pv.selectedList(); fd != nil && pv.sel != before {
 		fd.cur = 0
 		if d < 0 {
-			fd.cur = len(fd.in.Choices) - 1
+			fd.cur = len(fd.rows()) - 1
 		}
 		pv.redraw(pv.sel)
 	}
@@ -169,13 +273,19 @@ func (pv *pageView) redraw(i int) {
 // takeChoice takes the choice under the cursor of choice list fd of form fid.
 // That is a pick, so an autosave form keeps the input at once (spec
 // 6.5.4). Taking the chosen one again sends it again only when its last
-// change failed.
+// change failed. In an ordered list it places the choice or takes it back.
 func (m *model) takeChoice(pv *pageView, fid string, fd *field) tea.Cmd {
-	if fd.in.Readonly || fd.cur >= len(fd.in.Choices) {
+	if fd.in.Readonly || fd.cur >= len(fd.rows()) {
 		return nil
 	}
-	again := fd.choice == fd.cur
-	fd.choice, fd.err = fd.cur, ""
+	fd.err = ""
+	again := false
+	if fd.ordered() {
+		fd.place()
+	} else {
+		again = fd.choice == fd.cur
+		fd.choice = fd.cur
+	}
 	if pv == nil {
 		return nil
 	}

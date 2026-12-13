@@ -8,10 +8,10 @@ import (
 )
 
 // The cursor of a list stops only on rows the user can act on: form
-// buttons, editable inputs, blocks with an action, a field action, a mark
-// with actions, a link control or a bulk action that selects them, link
-// rows that are controls ([LinkEnter]), and headers with actions of their
-// own. Other rows are read by scrolling.
+// buttons, editable inputs, block controls ([BlockControl]), blocks with
+// an action, a field action, a mark with actions, a link control or a bulk
+// action that selects them, link rows that are controls ([LinkEnter]), and
+// headers with actions of their own. Other rows are read by scrolling.
 
 // isStop reports whether row r is a cursor stop.
 func (pv *pageView) isStop(r row) bool {
@@ -31,7 +31,7 @@ func (pv *pageView) isStop(r row) bool {
 		if pv.onBlock[b.ID] != nil {
 			return true
 		}
-		if len(pv.actionsOf(r)) > 0 || pv.hasFieldActions(b) {
+		if len(pv.controlOf(b).hints) > 0 || len(pv.actionsOf(r)) > 0 || pv.hasFieldActions(b) {
 			return true
 		}
 		for _, mk := range halyard.Marks(b) {
@@ -76,7 +76,9 @@ func (pv *pageView) headerActions(mk *halyard.Markup) []*halyard.Action {
 	if fd := pv.fields[kids[0]]; fd != nil {
 		kidActs = pv.formActions(pv.inputForm[kids[0]])
 	} else if b := pv.blockByID[kids[0]]; b != nil {
-		kidActs = pv.actionsOf(row{block: b})
+		// Also those its control holds back now: the header must not show
+		// them instead.
+		kidActs = pv.blockActions(b.ID)
 	}
 	return slices.DeleteFunc(slices.Clone(acts), func(a *halyard.Action) bool {
 		return slices.ContainsFunc(kidActs, func(k *halyard.Action) bool {
@@ -138,7 +140,7 @@ func (pv *pageView) enterLabel() string {
 	case ok && r.action != nil:
 		return Line(clip(r.action.Label, 40))
 	case ok && pv.selectedList() != nil:
-		return T("choose")
+		return pv.selectedList().takeLabel()
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return T("edit")
 	case ok && r.ctl != nil:
