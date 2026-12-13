@@ -187,6 +187,8 @@ describe("<halyard-app>", () => {
     expect((rel as HTMLInputElement).value).toBe("");
     expect(rel.getAttribute("placeholder")).toBe("Selected item");
     expect(main.querySelector(".hy-open")!.getAttribute("aria-label")).toBe("Go: Item");
+    // Its row runs the only action, so it has no menu that repeats it.
+    expect(main.querySelector('[data-hy-id="zz-entry"] .hy-menu')).toBeNull();
     expect(main.querySelector('label[for] .hy-visually-hidden')!.textContent).toBe("Field");
   });
 

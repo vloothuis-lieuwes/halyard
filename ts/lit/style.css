@@ -213,11 +213,59 @@ halyard-app .hy-menu-page .hy-row[aria-current="page"] {
   padding: 1rem 1.25rem 3rem;
 }
 
+/* The header stays on view, so its actions are at hand anywhere on a long page. */
 .hy-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  margin: -1rem -1.25rem 0.5rem;
+  padding: 1rem 1.25rem 0.5rem;
+  background: var(--hy-bg);
+}
+
+/* In a narrow window only the bar with the controls stays; the title under it scrolls away. */
+.hy-header.hy-header-narrow {
+  display: contents;
+}
+
+.hy-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.75rem -0.75rem 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--hy-bg);
+}
+
+.hy-bar-space {
+  flex: 1;
+}
+
+.hy-screen > .hy-page {
+  --hy-sticky-top: var(--hy-header-height, 0px);
+}
+
+/* What gets focus or is scrolled to does not land under the header. */
+.hy-page :is(a, button, input, select, textarea, summary, [tabindex], [data-hy-id]) {
+  scroll-margin-top: calc(var(--hy-sticky-top, 0px) + 0.5rem);
+}
+
+/* In a short window, such as at 400% zoom, the header would cover the page. */
+@media (max-height: 30rem) {
+  .hy-header,
+  .hy-bar {
+    position: static;
+  }
+
+  .hy-screen > .hy-page {
+    --hy-sticky-top: 0px;
+  }
 }
 
 .hy-title {
@@ -713,7 +761,6 @@ halyard-app .hy-indent {
   display: block;
   color: var(--hy-muted);
   font-size: 0.85rem;
-  min-height: 1lh;
 }
 
 .hy-save-state.hy-state-error {
@@ -768,6 +815,7 @@ halyard-app .hy-indent {
   padding: 0.6rem 0.8rem;
   border-radius: var(--hy-radius);
   max-width: 24rem;
+  overflow-wrap: anywhere;
 }
 
 .hy-toast .hy-notices {
@@ -809,6 +857,18 @@ halyard-app a.hy-menu-item:hover {
 
 halyard-app a.hy-open {
   text-decoration: none;
+}
+
+/* A click on the row opens it. Its own link shows only with keyboard focus, and stays there for assistive technology. */
+.hy-row > .hy-open:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .hy-row:focus-visible,
@@ -1201,12 +1261,8 @@ halyard-app .hy-deck-exit {
   margin: 0 0.5rem;
 }
 
-.hy-narrow .hy-header {
-  flex-wrap: wrap;
-}
-
-.hy-narrow .hy-heading {
-  flex: 1 1 12rem;
+.hy-narrow .hy-header-narrow > .hy-heading {
+  margin: 0.25rem 0 1rem;
 }
 
 .hy-tabbar {

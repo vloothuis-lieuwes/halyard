@@ -435,6 +435,40 @@ export class LensItem<P> {
   }
 }
 
+/** What the client offers the code of a vocabulary action kind (spec 6.1.3). */
+export interface ActionClient {
+  /** The URL of a page path in this app's routing, as {@link Host.href}, or null when it has none. */
+  href(path: string): string | null;
+}
+
+/** An activated action of a vocabulary kind, as its code sees it (spec 6.1.3). */
+export class ActionItem<P> {
+  constructor(
+    readonly props: P,
+    /** The block, markup or mark id, the page's subject for a page action, or "". */
+    readonly subject: string,
+    /** The field key of a field action. */
+    readonly field: string | undefined,
+    private readonly client: ActionClient & { notice(text: string): void },
+  ) {}
+
+  /** The URL of a page path in this app's routing, or null when it has none. */
+  href(path: string): string | null {
+    return this.client.href(path);
+  }
+
+  /** Tells the user what happened, such as what was copied. The text is also announced. */
+  notice(text: string): void {
+    this.client.notice(text);
+  }
+}
+
+/** @internal A registered vocabulary action kind. */
+interface LocalKind {
+  run(props: Props, subject: string, field: string | undefined, client: ActionClient & { notice(text: string): void }): void;
+  offers(props: Props, client: ActionClient): boolean;
+}
+
 type Draw<T> = (x: T, host: Host) => View | null;
 
 /** A layout for pages no lens draws. See {@link Renderers.layout}. */
@@ -554,6 +588,7 @@ export class Renderers {
     decoration: new Map<string, (content: View, props: Props, at: DecorTarget) => View>(),
     region: new Map<string, RegionOptions>(),
     place: new Map<string, (m: Markup, children: readonly TreeNode[]) => Placement | null>(),
+    action: new Map<string, LocalKind>(),
   };
   /** @internal */ readonly kinds: Record<string, OptimisticKind> = {};
   /** @internal The page actions each lens draws itself. */
@@ -830,6 +865,30 @@ export class Renderers {
     return this;
   }
 
+  /**
+   * Runs actions of vocabulary kind name with run, on this client only
+   * (spec 6.1.3). The client calls run during the user's own click or tap,
+   * never for a `key` or anything the server sends (6.1.4), so run can use
+   * what a browser allows only then. Where run writes the clipboard or opens
+   * something outside the app, it says so with {@link ActionItem.notice} or
+   * asks first. offers says whether the client has something to do for the
+   * props; without it, every action whose props decode is offered.
+   */
+  action<P>(name: string, decode: Decode<P>, run: (it: ActionItem<P>) => void, opts: { offers?: (props: P, client: ActionClient) => boolean } = {}): this {
+    this.views.action.set(this.need("action", name), {
+      run: (props, subject, field, client) => {
+        const r = decode(props);
+        if (r.ok) run(new ActionItem(r.value, subject, field, client));
+      },
+      offers: (props, client) => {
+        const r = decode(props);
+        return r.ok && (opts.offers?.(r.value, client) ?? true);
+      },
+    });
+    this.version++;
+    return this;
+  }
+
   /** Adds an optimistic kind beyond `move` and `set` (spec 6.7). */
   optimistic(name: string, kind: OptimisticKind): this {
     this.kinds[name] = kind;
@@ -868,11 +927,10 @@ export class Renderers {
     else this.sources.delete(`${k} ${name}`);
   }
 
-  /** Reports whether the client draws type name of kind k. */
+  /** Reports whether the client draws type name of kind k, or runs it when it is an action kind. */
   draws(k: Kind, name: string): boolean {
     const n = name;
-    // This client runs no vocabulary action kinds (spec 6.1.3).
-    return k !== "action" && this.views[k].has(n) && this.cat.kind(n) === k;
+    return this.views[k].has(n) && this.cat.kind(n) === k;
   }
 
   /**

@@ -590,7 +590,9 @@ that a submit is in progress.
 
 The manifest of a vocabulary kind declares its props. The client decodes
 them as for any type (section 19). When they fail to decode, the client
-does not offer the action and reports it.
+does not offer the action and reports it. It does not offer the action
+either when the manifest says that this client has nothing to do for these
+props, such as a copy with nothing to copy.
 
 When the user activates an action of a vocabulary kind, the client gives
 the kind's code:
@@ -913,7 +915,10 @@ order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
 trimming, as on a task page that holds one form, or the label of the
 `halyard.section@1` that is its parent. A client that gives the
-form an accessible name keeps the label as that name.
+form an accessible name keeps the label as that name. A client MAY also
+leave out the label of an input when it equals the label of its form, as
+in a form that asks one question. The label stays the input's accessible
+name.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.
 
@@ -1229,7 +1234,9 @@ buttons that send the whole form.
 
 Enter while text is being composed, as with an input method, keeps
 nothing. Typing alone never sends. Leaving an input is a keep, even when
-focus moves for another reason. Escape in an input with a draft drops
+focus moves for another reason. For an app type that is not typed, such
+as one changed by arrow keys, the client does not read a window that
+loses focus as leaving: the input has focus again when the user returns. Escape in an input with a draft drops
 the draft and does nothing else, unless it closes a list of the input; the next Escape does what it does
 elsewhere. Escape never cancels a change already kept. Only the user
 starts a send: a frame, patch or outcome that changes an input's value
@@ -1269,8 +1276,10 @@ from the outcome of an earlier change of the same input, and rules 4 and
 - A dropped change (7.3, rules 4, 5 and 9) keeps its draft and shows as not
   saved.
 
-**Drawing.** The client shows, per input or per form, whether a change
-is being saved, is saved, or failed. Where the device has hover, it MAY
+**Drawing.** The client shows, per input or per form, a change that
+failed. It shows that a change is being saved only when that takes long,
+such as 2 seconds, and shows nothing for a change that was stored: the
+user may expect saving to work. Where the device has hover, it MAY
 draw an input bare, as plain text, until the pointer is over it or it has
 focus. A bare input keeps its accessible name and its place in the
 keyboard order (6.5). Before it closes a page whose input has a draft that
@@ -1968,7 +1977,9 @@ entries, and reads an unknown intent as `drill`.
 - A client MUST always offer a way to leave a screen: back, cancel or
   close.
 - A web client replaces browser history on a dismiss, so forward does not
-  re-enter a dismissed task.
+  re-enter a dismissed task. The browser then has two entries with the same
+  stack. Going back SHOULD skip the second, so the user does not see the
+  same screen twice.
 
 **Updates in place.** Some navigation refines the current screen instead
 of leaving it: a query form whose path differs from the current page only

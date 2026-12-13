@@ -3,6 +3,7 @@ import type { Outcome, Page, Shell, Submit } from "@sourcehaven/halyard";
 import "../src/app.js";
 import type { HalyardAppElement } from "../src/app.js";
 import { colorInput, Renderers } from "../src/index.js";
+import { SLOW_SAVE_MS } from "../src/context.js";
 
 const shell: Shell = { halyard: "2.1", title: "Test", home: "/t/1" };
 
@@ -124,7 +125,59 @@ describe("autosave forms (spec 6.5.4)", () => {
     expect(server.submits).toHaveLength(1);
     expect(server.submits[0]).toMatchObject({ action: "save", subject: "f", values: { title: "Fix logout" }, preconditions: { title: "t1" } });
     expect(Object.keys(server.submits[0]!.values!)).toEqual(["title"]);
-    expect(app.querySelector('[data-hy-input="in:title"]')?.closest(".hy-input")?.querySelector(".hy-save-state")?.textContent).toBe("Saved");
+    expect(app.querySelector('[data-hy-input="in:title"]')?.closest(".hy-input")?.querySelector(".hy-save-state")?.textContent).toBe("");
+  });
+
+  it("says that it is saving only when a change waits long", async () => {
+    let open = (): void => undefined;
+    server.gate = new Promise((r) => (open = r));
+    const mark = (): string | null | undefined => app.querySelector('[data-hy-input="in:title"]')?.closest(".hy-input")?.querySelector(".hy-save-state")?.textContent;
+    type(input("title"), "Fix logout");
+    leave(input("title"));
+    await settle(app);
+    expect(server.submits).toHaveLength(1);
+    expect(mark()).toBe("");
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    await new Promise((r) => setTimeout(r, SLOW_SAVE_MS));
+    await settle(app);
+    expect(mark()).toBe("Saving…");
+    open();
+    await settle(app);
+    expect(mark()).toBe("");
+  });
+
+  it("drops the draft and the problem of an input that became readonly", async () => {
+    server.answer = () => ({ outcome: "refused", refused: [{ code: "invalid", detail: "No." }] });
+    type(input("title"), "x");
+    leave(input("title"));
+    await settle(app);
+    expect(app.querySelector(".hy-error")?.textContent).toBe("No.");
+    const p = detail();
+    p.position = "p9";
+    p.blocks.find((b) => b.id === "in:title")!.props!["readonly"] = true;
+    server.page = p;
+    server.answer = () => ({ outcome: "stored", frame: { position: "p9", page: p } });
+    pick(app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!, "done");
+    await settle(app);
+    expect(app.querySelector(".hy-error")).toBeNull();
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it("hides an input's label that equals its form's label, and keeps it as the name (spec 6.5)", async () => {
+    const p = detail();
+    p.position = "p8";
+    p.markup![0]!.label = "Note";
+    server.answer = () => ({ outcome: "stored", frame: { position: "p8", page: p } });
+    const label = (): HTMLLabelElement => app.querySelector<HTMLLabelElement>(`label[for="${input("note").id}"]`)!;
+    expect(label().classList.contains("hy-visually-hidden")).toBe(false);
+    pick(app.querySelector<HTMLSelectElement>('[data-hy-input="in:status"]')!, "done");
+    await settle(app);
+    expect(label().classList.contains("hy-visually-hidden")).toBe(true);
+    expect(label().textContent).toBe("Note");
   });
 
   it("sends nothing when the user leaves an input without a change", async () => {

@@ -25,8 +25,11 @@ type Item[P any] struct {
 	Selected bool
 	// Titled is set when the block's name is already on screen just above
 	// it: the header of a section that holds only this block and has the
-	// same name. A view may then leave its own title out.
+	// same name. A block drawn with [WithHeading] may also be the first of
+	// several in it. A view may then leave its own title out.
 	Titled bool
+	// Images draws images of the server, or is nil.
+	Images *Images
 }
 
 // MarkupItem is what a markup renderer gets. It draws the header only; the
@@ -61,19 +64,23 @@ type Renderers struct {
 	cat       *manifest.Catalog
 	blocks    map[string]blockView
 	passages  map[string]func(*halyard.Block) ([]PassageLine, bool)
+	headings  map[string]bool // block types drawn [WithHeading]
 	markup    map[string]func(MarkupItem) string
 	links     map[string]func(LinkItem) string
 	enters    map[string]LinkEnterFunc
 	lenses    map[string]lensReg
 	regions   map[string]regionReg
 	inputs    map[string]InputControl
+	actions   map[string]actionReg
 	// choiceColors holds the colour hooks of decorations that colour the
 	// chosen value of a choice (spec 20.5), by decoration name.
 	choiceColors map[string]func(props map[string]any, value string) (TagColor, bool)
 	// decorations holds decorations that block views read from
 	// [halyard.Block.Decor] themselves, by name.
 	decorations map[string]bool
-	log         *slog.Logger
+	// images draws images for block views; nil draws none.
+	images *Images
+	log    *slog.Logger
 }
 
 // NewRenderers returns renderers for the baseline.
@@ -81,12 +88,14 @@ func NewRenderers() *Renderers {
 	r := &Renderers{
 		blocks:   map[string]blockView{},
 		passages: map[string]func(*halyard.Block) ([]PassageLine, bool){},
+		headings: map[string]bool{},
 		markup:   map[string]func(MarkupItem) string{},
 		links:    map[string]func(LinkItem) string{},
 		enters:   map[string]LinkEnterFunc{},
 		lenses:   map[string]lensReg{},
 		regions:  map[string]regionReg{},
 		inputs:   map[string]InputControl{},
+		actions:  map[string]actionReg{},
 		log:      slog.New(slog.DiscardHandler),
 
 		choiceColors: map[string]func(map[string]any, string) (TagColor, bool){},
@@ -129,12 +138,13 @@ func Block[P any](r *Renderers, typ string, decode func(map[string]any) (P, []ma
 	if o.passage != nil {
 		r.passages[name] = passageOpt(decode, o.passage)
 	}
+	r.headings[name] = o.heading
 	r.blocks[name] = func(b *halyard.Block, width int, selected, titled bool) (string, bool) {
 		p, _, ok := decode(b.Props)
 		if !ok {
 			return "", false
 		}
-		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled}), true
+		return view(Item[P]{Block: b, Props: p, Width: width, Selected: selected, Titled: titled, Images: r.images}), true
 	}
 }
 
@@ -173,8 +183,8 @@ func (r *Renderers) linkEnter(l *halyard.Link) (fn func(LensEnv) tea.Cmd) {
 }
 
 // InputControl is how the app draws an input of an app input type (spec
-// 6.5). The input stays a text field, and its hints are checked as for
-// text.
+// 6.5). Without Choices the input stays a text field, and its hints are
+// checked as for text.
 type InputControl struct {
 	// Placeholder is shown in the empty field, such as "#rrggbb".
 	Placeholder string
@@ -182,6 +192,18 @@ type InputControl struct {
 	// as "#rrggbb", or false for none. The library builds the escape
 	// sequence from the parsed colour, so no text reaches the terminal.
 	Swatch func(value string) (color string, ok bool)
+	// Choices draws the input as a list of its choices, each in a row of
+	// its own, of which the user takes one. The value is that of the taken
+	// choice, so a page value that is no choice reads as empty. Moving over
+	// the list changes nothing; taking a choice is a pick, which an
+	// autosave form sends at once (spec 6.5.4). An input without choices
+	// stays a text field.
+	Choices bool
+	// Marks, when set with Choices, gives marks to draw with choices, by
+	// value, from the decorations of the input block the client draws
+	// (spec 6.5), such as a verdict. Claim such a decoration with
+	// [Decoration].
+	Marks func(decor []page.Decorated) map[string]ChoiceMark
 }
 
 // Input draws inputs of app input type typ, such as "acme.color", with c.
@@ -323,6 +345,7 @@ func (r *Renderers) Remove(name string) {
 	n := name
 	delete(r.blocks, n)
 	delete(r.passages, n)
+	delete(r.headings, n)
 	delete(r.markup, n)
 	delete(r.links, n)
 	delete(r.enters, n)
@@ -330,13 +353,15 @@ func (r *Renderers) Remove(name string) {
 	delete(r.regions, n)
 	delete(r.choiceColors, n)
 	delete(r.decorations, n)
+	delete(r.actions, n)
 }
 
 // SetLogger sets where unsupported types are reported. The default
 // discards. Reports hold type names only, never pages or values.
 func (r *Renderers) SetLogger(l *slog.Logger) { r.log = l }
 
-// Caps returns the registered types, decorations, lenses and region types, plus
+// Caps returns the registered types, decorations, lenses, region types and
+// action kinds, plus
 // [halyard.EditCap] (the session applies edit frames), and the core
 // features the app supports: bulk actions, uploads and navigation.
 func (r *Renderers) Caps() manifest.Caps {
@@ -360,6 +385,9 @@ func (r *Renderers) Caps() manifest.Caps {
 		names = append(names, n)
 	}
 	for n := range r.decorations {
+		names = append(names, n)
+	}
+	for n := range r.actions {
 		names = append(names, n)
 	}
 	c, err := manifest.NewCaps(names...)

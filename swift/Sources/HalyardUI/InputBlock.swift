@@ -42,15 +42,9 @@ struct InputBlock: View {
                     Text(verbatim: name)
                 }
             } else if autosave {
-                HStack(alignment: .firstTextBaseline) {
-                    field(form, autosave: true)
-                    // A fixed slot, so the field keeps its width while the
-                    // mark comes and goes.
-                    ZStack {
-                        Color.clear.frame(width: 22, height: 1)
-                        AutosaveMark(state: context.auto[block.id])
-                    }
-                }
+                field(form, autosave: true)
+                // Under the field, so the field keeps its width.
+                AutosaveMark(state: context.auto[block.id])
             } else {
                 field(form, autosave: false)
             }
@@ -192,6 +186,27 @@ struct InputBlock: View {
         }
     }
 
+    /// A one-line field with its label above it when a placeholder takes the
+    /// label's place: iOS draws no label for a text field, only its prompt.
+    @ViewBuilder
+    private func lineField(_ label: Text, @ViewBuilder field: () -> some View) -> some View {
+        #if os(iOS)
+        if !input.props.placeholder.isEmpty && !labelHidden {
+            VStack(alignment: .leading) {
+                label.accessibilityHidden(true)
+                field()
+            }
+        } else {
+            field()
+        }
+        #else
+        field()
+        #endif
+    }
+
+    /// The form's label above says the same (spec 6.5).
+    private var labelHidden: Bool { repeatsFormLabel(context, block: block, required: input.required) }
+
     @ViewBuilder
     private func builtIn(_ form: ID?, autosave: Bool) -> some View {
         let label = Text(verbatim: name + (input.required ? " *" : ""))
@@ -201,7 +216,7 @@ struct InputBlock: View {
         case "longtext" where input.props.format == "markdown":
             VStack(alignment: .leading) {
                 HStack {
-                    label
+                    if !labelHidden { label }
                     Spacer()
                     Toggle(s(.preview), isOn: Binding(get: { context.preview.contains(block.id) },
                         set: { if $0 { context.preview.insert(block.id) } else { context.preview.remove(block.id) } }))
@@ -268,7 +283,7 @@ struct InputBlock: View {
                     set: { if $0 { context.uploading.insert(block.id) } else { context.uploading.remove(block.id) } }))
         case "longtext":
             VStack(alignment: .leading) {
-                label
+                if !labelHidden { label }
                 TextField(text: text, prompt: prompt, axis: .vertical) { label }
                     .lineLimit(3...10)
                     .frame(minHeight: 72, alignment: .topLeading)
@@ -286,7 +301,7 @@ struct InputBlock: View {
             #endif
         case "multichoice":
             VStack(alignment: .leading) {
-                label
+                if !labelHidden { label }
                 ForEach(Array(input.props.choices.enumerated()), id: \.offset) { _, c in
                     Toggle(isOn: Binding(
                         get: { value.arrayValue?.contains(.string(c.value)) ?? false },
@@ -322,18 +337,31 @@ struct InputBlock: View {
             }
         case "number":
             // Number values are strings as the user entered them (spec 6.5.1).
-            TextField(text: text, prompt: prompt) { label }
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
-                .onSubmit { if let form { context.enter(block.id, form: form) } }
-                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            lineField(label) {
+                TextField(text: text, prompt: prompt) { label }
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+                    .onSubmit { if let form { context.enter(block.id, form: form) } }
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            }
         default:
-            TextField(text: text, prompt: prompt) { label }
-                .onSubmit { if let form { context.enter(block.id, form: form) } }
-                .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            lineField(label) {
+                TextField(text: text, prompt: prompt) { label }
+                    .onSubmit { if let form { context.enter(block.id, form: form) } }
+                    .modifier(Typing(id: block.id, autosave: autosave, focused: $focused))
+            }
         }
     }
+}
+
+/// Whether the label of an input block equals the label of its form, which
+/// is drawn above it (spec 6.5). A required input keeps its label, for its mark.
+@MainActor func repeatsFormLabel(_ context: PageContext, block: Block, required: Bool) -> Bool {
+    guard !required, let form = context.resolver?.formOf(block.id) else { return false }
+    let label = (block.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let above = context.session.page?.markup?.first { $0.id == form }?.label ?? ""
+    return !label.isEmpty && label == above.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 /// The control a registered view gets for input block of context (spec
@@ -347,7 +375,8 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
     let markdown = input.type == "longtext" && input.props.format == "markdown"
     let entries = markdown ? suggestEntries(input.props.suggest.map { SuggestEntry(trigger: $0.trigger, source: $0.source) }) : []
     return InputControl(
-        label: input.label.isEmpty ? context.strings(.field) : input.label, required: input.required, readonly: readonly,
+        label: input.label.isEmpty ? context.strings(.field) : input.label,
+        labelHidden: repeatsFormLabel(context, block: block, required: input.required && !readonly), required: input.required, readonly: readonly,
         props: input.props,
         value: Binding(get: { ((readonly ? nil : context.typed[id]) ?? input.initial).stringValue ?? "" }, set: { v in
             // A read-only input takes no edit; loading or reformatting the shown text is not one either.
@@ -380,6 +409,9 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
 public struct InputControl {
     /// The input block's label.
     public let label: String
+    /// Leave out the visible label: the form's label above says the same
+    /// (spec 6.5). Keep `label` as the accessible name.
+    public let labelHidden: Bool
     public let required: Bool
     /// True for a read-only input of an app type (spec 6.5): show the value
     /// and let the user change nothing. Setting `value`, `keep`, `enter` and
@@ -514,23 +546,25 @@ private struct Bare: ViewModifier {
 }
 #endif
 
-/// The state of an input's last autosave change: saving, saved or failed (spec 6.5.4).
+/// The state of an input's last autosave change, when it takes long or
+/// failed without a problem to show (spec 6.5.4).
 struct AutosaveMark: View {
     @Environment(\.halyardStrings) private var s
     let state: AutosaveInput
 
     var body: some View {
-        switch state.status {
-        case .saving?:
-            ProgressView().controlSize(.small).accessibilityLabel(Text(verbatim: s(.saving)))
-        case .saved?:
-            Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                .accessibilityLabel(Text(verbatim: s(.saved)))
-        case .error?:
-            Image(systemName: "exclamationmark.circle").foregroundStyle(.red)
-                .accessibilityLabel(Text(verbatim: s(.notSaved)))
-        case nil:
-            EmptyView()
+        if state.status == .error {
+            if state.problem == nil {
+                Label { Text(verbatim: s(.notSaved)) } icon: { Image(systemName: "exclamationmark.circle") }
+                    .font(.caption).foregroundStyle(.red)
+            }
+        } else if state.slow {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text(verbatim: s(.saving))
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
     }
 }

@@ -129,7 +129,7 @@ export function pathLink(ctx: PageContext, path: string, content: View, mode: Op
     : html`<button type="button" class="hy-link ${cls}" @click=${open}>${content}</button>`;
 }
 
-function isDrop(a: Action): boolean {
+export function isDrop(a: Action): boolean {
   return a.scope.level === "gesture" && a.scope.gesture === "drop";
 }
 
@@ -366,7 +366,7 @@ export function blockRow(ctx: PageContext, b: Block, cell?: { class: string; sty
           @change=${(e: Event) => ctx.choose(b.id, (e.target as HTMLInputElement).checked)} />`
       : nothing}
     <div class="hy-content">${drawBlock(ctx, b)}</div>
-    ${actionMenu(ctx, actions, b.id, undefined, ctx.marks(b.id))}
+    ${/* The row itself opens the primary action, so the menu leaves it out. */ actionMenu(ctx, actions.filter((a) => a !== primary), b.id, undefined, ctx.marks(b.id))}
     ${primary
       ? url
         ? html`<a class="hy-icon-button hy-open" href=${url} aria-label=${`${primary.label}: ${name}`}

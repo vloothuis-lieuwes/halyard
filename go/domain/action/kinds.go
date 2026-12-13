@@ -13,17 +13,20 @@ import (
 type Kinds struct {
 	Catalog *manifest.Catalog
 	Caps    manifest.Caps
+	// Offers reports whether the client has something to do for an action
+	// whose props decode (spec 6.1.3). Nil: it always has.
+	Offers func(a *halyard.Action) bool
 }
 
 // Props decodes the props of an action of a vocabulary kind. ok is false
-// when the client does not run the kind or the props fail to decode; such
-// an action is not offered.
+// when the client does not run the kind, the props fail to decode or the
+// client has nothing to do for them; such an action is not offered.
 func (k Kinds) Props(a *halyard.Action) (props map[string]any, ok bool) {
 	if k.Catalog == nil || !halyard.IsVocabularyKind(a.Kind) || !k.Caps.Has(a.Kind) {
 		return nil, false
 	}
 	r, found := k.Catalog.Decode(manifest.KindAction, a.Kind, map[string]any(a.Props))
-	if !found || !r.OK {
+	if !found || !r.OK || k.Offers != nil && !k.Offers(a) {
 		return nil, false
 	}
 	return r.Value, true

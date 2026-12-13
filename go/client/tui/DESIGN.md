@@ -148,6 +148,19 @@ tui.Run(ctx, tui.Config{Server: url, Token: os.Getenv("HALYARD_TOKEN"), Renderer
   block is drawn by its lens only when the lens claims every form with an
   input (`LensForms`); otherwise it is drawn as a list, so no input is
   hidden.
+- An input whose label equals its form's label (trimmed, exact text) does
+  not draw it, in the page and in the box: the form's heading shows it
+  (spec 6.5).
+- An app input type whose control sets `InputControl.Choices` is drawn as a
+  list: every choice on its own line with `( )` or `(•)`, in the page and in
+  the box. On the page the list is one cursor stop. `↑` and `↓` move over
+  its choices, then on to the next stop, and never change the value.
+  `enter` and `space` choose, which is a pick: an autosave form sends it at
+  once (spec 6.5.4). Choosing the chosen one again sends again only when its
+  last change failed. `esc` drops a choice that was not sent. A read-only
+  list draws the same lines and is no cursor stop.
+  `InputControl.Marks` gives choices a glyph and a style from the input's
+  decorations, such as a verdict.
 - Inputs: text, long text, choice and multichoice as a list, boolean as a
   toggle, date and number as text. Hints are checked before submit. A
   `pattern` uses Go's RE2 engine, which runs in linear time; a pattern it
@@ -275,6 +288,28 @@ passage lines joined with `\n` and wraps with nothing, and `prefix` and
 selection sends no values. `esc` drops the selection, then closes the
 view; tab, `ctrl+b` and `f6` close it and move focus. The terminal cursor sits
 on the view's cursor. A change of the passage closes the view.
+
+### 4.1.3 Images
+
+`Item.Images.Draw(path, width, share)` gives a block view an image of the
+server as lines of text. It returns at once: until the image is ready, or when
+it cannot be drawn, the view shows its alt text. The app draws the page again
+when an image is ready.
+
+An image is drawn with quadrant block characters: four points and two colours
+per cell. The texts of an SVG are put on it as real characters, so labels stay
+readable. Sixel would be sharper, but tmux drops a sixel image when a cell in
+it changes or the screen scrolls, and Bubble Tea's renderer then does not send
+it again, or leaves it behind after the page has closed. tmux blocks the
+protocols of kitty and iTerm2 unless `allow-passthrough` is on.
+
+An image keeps its aspect and is at most as wide as the view and at most half
+as high as the screen; the images of one text share that height. A terminal
+without colour and `Config.NoImages` draw none and fetch none. `r` fetches
+images again. The package `internal/picture` reads PNG, JPEG, GIF (the first
+frame) and SVG. Of SVG it does not draw style sheets, `<use>`, `<image>`,
+patterns, filters, masks and clip paths other than one rectangle, and it draws
+turned text level.
 
 ### 4.2 Key hints, menus and addresses
 
@@ -471,6 +506,10 @@ where the token goes. The network is untrusted.
 | Cleaning text changes where the app goes or what it submits. | Paths, submits and form starting values come from the page as the server sent it; only the drawn copy is cleaned. A text input the user leaves as shown sends the value as sent; a test covers a form with text and long text. Residual: a user who clears an input and types the shown text again also sends the value as sent. |
 | Server text becomes formatting. | Lip Gloss draws text as is. Only the preview of a `longtext` input with `format: markdown` is read as Markdown (spec 6.5.2). |
 | A Markdown preview writes escape sequences, hyperlinks or images to the terminal, or runs raw HTML. | The text is cleaned (row above) before glamour sees it. glamour shows raw HTML as text with its tags removed and images as their alt text and address; no image protocol is enabled. Its output is filtered to keep only SGR colour and style sequences, so OSC 8 hyperlinks and every other sequence are removed. Character references such as `&#x9b;` decode after cleaning, so the output gets the same character rules. A test renders Markdown holding character references to C1, ESC, U+2028, U+0085 and a bidi override, OSC 52, CSI, C1 CSI, BEL, a bidi override, a script tag, a link and an image, and checks that only SGR reaches the output. |
+| A page makes the client fetch an image from another host, with or without the token. | `Item.Images` draws only a path that `transfer.at` accepts: under the server's base, on its origin. The fetch is a `GET` and refuses a redirect to another origin, also when `Config.HTTP` follows redirects. Tests cover foreign addresses, other schemes and redirects. |
+| An image file writes escape sequences to the terminal. | No byte of the file is written. Colours are written from decoded pixels, by number. The texts of an SVG keep only printable characters and single blanks. No image protocol is used. A test draws an SVG with C1, OSC and bidi characters. |
+| An SVG reads files or the network, expands entities, or runs script. | The parser reads a fixed list of elements and attributes; `href`, `<image>`, `<use>`, `<style>`, `<script>` and `<foreignObject>` are not read. A document with an entity other than the five of XML is refused. |
+| An image costs much memory or time, or blocks the keyboard. | A file is at most 4 MiB (SVG: 1 MiB) and a fetch 10 s. The header of a bitmap may promise at most 16 million pixels. An SVG has at most 5000 elements and 64 levels, shapes with too much work are left out, and drawing stops after 3 s. A drawing is at most 40 KiB. Fetching, decoding and drawing run in goroutines, at most 4 fetches and one drawing at a time. The cache holds 32 images with 3 sizes each. A failure is kept for 30 s. A panic counts as a failure. Residual: one shape cannot be stopped halfway. |
 | Large or deeply nested Markdown stalls the app. | Render time grows with nesting depth. The preview renders at most 16 KiB and 200 lines, cuts each line's nesting prefix to 16 bytes, shows at most 10 lines, and is cached until the text or width changes. A test renders 1 MiB of nested brackets, emphasis, quotes, lists and indentation and checks time, lines and size. Residual: the cut nesting can change how deeply nested text looks. |
 | A `to` value opens another site or program. | It is only ever a Halyard page path, sent as the `path` query value. A path that `halyard.ValidPath` rejects (not starting with one `/`, or holding a control character) is not opened (tested). A `to` never opens a URL; only `LensEnv.OpenURL` does, under the address row below. Besides that opener, the app runs no command, except that the Bubbles text inputs call the system clipboard helper when the user presses a paste key. |
 | A query value changes the request. | `url.Values` encodes every value. Placeholders and query form values are percent-encoded by the core (spec 6.5.1, 6.6). |
@@ -490,6 +529,8 @@ where the token goes. The network is untrusted.
 | The terminal stays in raw or alt-screen mode after the editor. | Bubble Tea releases the terminal before the editor and restores it after, whatever the exit status. A failed editor changes nothing (tested). Residual: `ctrl+c` in an editor that leaves the terminal in cooked mode also reaches the app, which then quits; its deferred cleanup removes the directory. |
 | A late external edit overwrites a newer value or a new page. | The save carries the page's preconditions; `stale` keeps the editor open. When the box closed meanwhile, nothing is sent and the file is kept (tested). |
 | Quote values exceed the bounds or take text from another block. | Values come from one block's displayed text; the quote is trimmed and 1 to 1000 code points, prefix and suffix at most 32, checked with `action.QuoteProblem` before sending (tested). |
+| A choice list or its marks write escape sequences, or stall the app. | Choice labels and the glyph of a mark go through `Line` before they are drawn; a mark's style comes from the app, never from the page (tested). `Marks` is asked once per input and page change, and a hook that panics marks nothing (tested). Only the choices near the cursor are drawn, at most a screen each way. |
+| A choice is sent that the user did not mean. | Only `enter` and `space` choose; moving never changes the value (tested). Residual: when an answer changes the choices, a second `enter` pressed at once takes the choice now under the cursor, as in the other clients. |
 | Navigation (`nav@1`) moves the user somewhere unexpected. | Only paths `halyard.ValidPath` accepts; applied only while the submit's screen is current; a dismiss never leaves the app: an empty stack opens the shell's home (tested). |
 | Find sends typed text away. | Only when the shell has a valid `search`, to the same server as every request, only the trimmed text as `q`, only after a 200 ms pause; never logged by the app. Residual: the text is in a GET URL, which a proxy may log; core 10.5 asks the server not to log it. A review capture taken while the box is open writes the screen and path, with the text, to the chosen review folder. |
 | A search result spoofs a client row or leads elsewhere. | Labels and details go through `Line`, then are cut to 128 bytes; only `open` actions whose filled `to` passes `ValidPath` give results (`Resolver.SearchResults`), at most 20; an answer for an older query number is dropped (tested). |
@@ -577,3 +618,4 @@ Reviewed with Jeroen on 2026-12-03.
 | Navigation intents (core 10.1)? | Claimed since 2026-12-07 (`nav@1`), so a save on a page opened for input can return to the page it began on. The terminal draws every intent alike. |
 | UX review of the rela demo, 2026-12-07 | Approved by Jeroen: the cursor stops only on rows that act, with the enter action in the status line and `›` on rows that open; header actions inline; the body edits in a full-screen editor opened by enter, with `ctrl+s`, `esc` and `$EDITOR`; `v` selects text for a quote; a region switcher keeps the focus and lists filter as the user types. A design review before the code asked for identity-based screens with intents, the stack on submits, no auto-run of vocabulary kinds, quote selection only where the displayed text is known, and safeguards for a late or failed external edit; all were taken. It also proposed `sh -c` for `$EDITOR`; the task asked for no shell, so the word parser stays. |
 | Submit queue (core 7.3)? | Decided 2026-12-04, after Jeroen asked for it: the queue follows the TypeScript one, with the same defaults (30 s, 100). `session.New` takes the queue, a breaking change to an untagged package. |
+| Choice lists (2026-12-13)? | A control hook on app input types, not a new core input type: the vocabulary owns the type and its value. The hook is two fields of `InputControl`, so an app draws no lines itself and the keys, keeping and cleaning stay the library's. The list is one cursor stop with a cursor inside, not a row per choice, so a page change keeps the selection by block id. |

@@ -142,6 +142,7 @@ var nl = map[string]string{
 	"Nowhere to move it.":                "Kan nergens heen.",
 	"Cancel":                             "Annuleren",
 	"Refused.":                           "Geweigerd.",
+	"done.":                              "klaar.",
 	"This action is not available here.": "Deze actie is hier niet beschikbaar.",
 	"This form is not available here.":   "Dit formulier is hier niet beschikbaar.",
 	"The server answered %d %s.":         "De server antwoordde %d %s.",
@@ -202,7 +203,6 @@ var nl = map[string]string{
 	"Discard and quit":                                                       "Weggooien en stoppen",
 	"Discard and go back":                                                    "Weggooien en teruggaan",
 	"saving…":                                                                "opslaan…",
-	"saved":                                                                  "opgeslagen",
 	"not saved":                                                              "niet opgeslagen",
 	"Not saved.":                                                             "Niet opgeslagen.",
 
@@ -311,6 +311,7 @@ var nl = map[string]string{
 	"enter new line":          "enter nieuwe regel",
 	"enter or ctrl+s submit":  "enter of ctrl+s versturen",
 	"enter save":              "enter opslaan",
+	"enter choose":            "enter kiezen",
 	"esc cancel":              "esc annuleren",
 	"esc undo or close":       "esc ongedaan maken of sluiten",
 	"quote":                   "citeren",

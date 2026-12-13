@@ -1678,6 +1678,7 @@ describe("<halyard-app> shell", () => {
       actions: [
         { id: "edit", kind: "submit", label: "Edit", weight: "main", key: "e", scope: { level: "page" } },
         { id: "hist", kind: "submit", label: "History", scope: { level: "page" } },
+        { id: "copy", kind: "submit", label: "Copy", scope: { level: "page" } },
       ],
     });
     history.replaceState(null, "", "/p");
@@ -1686,7 +1687,15 @@ describe("<halyard-app> shell", () => {
     expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Edite"]);
     expect(buttons[0]!.querySelector("kbd")!.textContent).toBe("e");
     const menu = [...app.querySelectorAll(".hy-header .hy-menu-item")].map((b) => b.textContent?.trim());
-    expect(menu).toEqual(["History"]);
+    expect(menu).toEqual(["History", "Copy"]);
+  });
+
+  it("shows a single other page action as a button, not a menu of one item", async () => {
+    server.pages["/p"] = page("/p", { actions: [{ id: "hist", kind: "submit", label: "History", scope: { level: "page" } }] });
+    history.replaceState(null, "", "/p");
+    await mount();
+    expect([...app.querySelectorAll(".hy-header-actions button")].map((b) => b.textContent?.trim())).toEqual(["History"]);
+    expect(app.querySelector(".hy-header .hy-menu")).toBeNull();
   });
 
   it("asks a form action's confirm question before it sends the form", async () => {

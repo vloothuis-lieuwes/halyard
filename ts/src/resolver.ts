@@ -33,6 +33,12 @@ export interface ResolverOptions {
    * names, or a predicate on a canonical type name. Default: none.
    */
   caps?: readonly string[] | ((name: string) => boolean);
+  /**
+   * Whether the client has something to do for action a, whose vocabulary
+   * kind it runs and whose props decode (spec 6.1.3). Asked once per action.
+   * Default: it always has.
+   */
+  offers?: (a: Action) => boolean;
 }
 
 /** Answers which actions apply where on one page. Build it once per page. */
@@ -43,7 +49,8 @@ export class Resolver {
   private readonly markup = new Map<string, Markup>();
   private readonly catalog: Catalog;
   private readonly hasCap: (name: string) => boolean;
-  private readonly decoded = new WeakMap<Action, boolean>();
+  private readonly offers: ((a: Action) => boolean) | undefined;
+  private readonly local = new WeakMap<Action, string | null>();
   private readonly nodes = new Map<string, TreeNode>();
   private readonly forms = new Map<string, FormInput[] | null>();
   /** The kept marks by id, with their blocks (spec 3.1). */
@@ -60,6 +67,7 @@ export class Resolver {
     const err = validate(page);
     if (err) throw err;
     this.catalog = opts.catalog ?? baselineCatalog();
+    this.offers = opts.offers;
     const caps = opts.caps;
     if (typeof caps === "function") this.hasCap = caps;
     else {
@@ -112,7 +120,7 @@ export class Resolver {
   /**
    * Reports whether the client runs action a (spec 6.1.1): kind `open` with
    * a `to`, kind `submit` or `dismiss`, or a vocabulary kind in the caps and
-   * the catalog whose props decode. A gesture action runs only with kind
+   * the catalog whose props decode and give it something to do. A gesture action runs only with kind
    * `open` or `submit`, and a quote gesture only with `submit` (spec 6.4).
    */
   runs(a: Action): boolean {
@@ -131,12 +139,13 @@ export class Resolver {
     const name = k;
     if (!this.hasCap(name)) return "vocabulary kind not in the caps";
     if (this.catalog.kind(name) !== "action") return "vocabulary kind not in the catalog";
-    let ok = this.decoded.get(a);
-    if (ok === undefined) {
-      ok = this.catalog.decode("action", name, a.props)?.ok ?? false;
-      this.decoded.set(a, ok);
+    let why = this.local.get(a);
+    if (why === undefined) {
+      if (!this.catalog.decode("action", name, a.props)?.ok) why = "props do not decode";
+      else why = this.offers && !this.offers(a) ? "nothing to do for these props" : null;
+      this.local.set(a, why);
     }
-    return ok ? null : "props do not decode";
+    return why;
   }
 
   private usable(a: Action, subject: string, target: string): boolean {

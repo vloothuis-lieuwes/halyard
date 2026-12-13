@@ -124,6 +124,12 @@ public final class PageContext {
     var preview: Set<ID> = []
     var targets: TargetRequest?
     var error: String?
+    /// What the client itself has to tell, such as what was copied.
+    var note: Note?
+    /// Since when each action of a vocabulary kind is as it is (spec 6.1.4).
+    @ObservationIgnored private var settled = Settled()
+    /// The clock of `settled`. Tests replace it.
+    @ObservationIgnored var now: () -> Date = Date.init
     var highlighted: ID?
     /// The block that gets focus back after an overlay page it opened closed
     /// (spec 10.2.3). The list scrolls to it and VoiceOver moves to it.
@@ -151,8 +157,8 @@ public final class PageContext {
     /// Submits sent through perform whose outcome is not handled yet. A page
     /// gone meanwhile is dismissed only once it is 0 (spec 10.1).
     private(set) var delivering = 0
-    /// How long a `saved` mark stays.
-    @ObservationIgnored var savedFor: Duration = .milliseconds(1500)
+    /// How long a change waits before its input says it is being saved (spec 6.5.4).
+    @ObservationIgnored var slowAfter: Duration = .seconds(2)
     /// The position of the page whose fact problems are in the log, so each
     /// page logs them once.
     @ObservationIgnored var factsLogged: String?
@@ -219,7 +225,8 @@ public final class PageContext {
         if let cache, cache.position == page.position, cache.held == held, cache.pending == session.pending.count {
             return cache.resolver
         }
-        let r = try? Resolver(page)
+        let r = try? Resolver(page, catalog: renderers.catalog, caps: Array(renderers.actions.keys), idle: renderers.idle(page))
+        settled.note(page, now: now())
         if r == nil { log.error("invalid page") }
         cache = (page.position, held, session.pending.count, r, MatchKeys(page))
         return r
@@ -424,6 +431,18 @@ public final class PageContext {
         hooks.dirty(on)
     }
 
+    /// An autosave input that became readonly loses its draft and its problem (spec 6.5.4).
+    func dropReadonlyDrafts() {
+        guard let r = offering else { return }
+        for id in auto.inputs.keys where typed[id] != nil || auto[id].status == .error {
+            guard let form = r.formOf(id), let b = r.formInputs(form).first(where: { $0.id == id }),
+                FormInput(b)?.readonly == true else { continue }
+            typed[id] = nil
+            auto.readonly(id)
+        }
+        updateDirty()
+    }
+
     /// The form's actions of form id, wherever they are drawn (spec 6.5).
     func formActions(_ id: ID) -> [Action] { offering?.formActions(id) ?? [] }
 
@@ -466,7 +485,13 @@ public final class PageContext {
             let value = values[input.name] ?? .null
             var perf = Performance(subject: form, values: values, read: auto[id].read)
             if region == nil { perf.stack = hooks.stack() }
-            auto.sending(id, value)
+            if let waiting = auto.sending(id, value) {
+                let wait = slowAfter
+                Task {
+                    try? await Task.sleep(for: wait)
+                    auto.slow(id, waiting: waiting)
+                }
+            }
             changing += 1
             Task { await sendChange(action, id, input.name, perf, value) }
         }
@@ -492,13 +517,6 @@ public final class PageContext {
         if out?.outcome == "stored" { NotificationCenter.default.post(name: .halyardStored, object: nil) }
         if let to = effect.openTask, session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
         if effect.reload { Task { try? await session.load() } }
-        if let g = effect.savedGeneration {
-            let wait = savedFor
-            Task {
-                try? await Task.sleep(for: wait)
-                auto.clearSaved(id, generation: g)
-            }
-        }
         updateDirty()
     }
 
@@ -575,8 +593,12 @@ public final class PageContext {
             follow(action, resolver, subject: subject, target: target ?? "")
             return
         }
-        // This client runs no vocabulary kinds, so the resolver offers no
-        // other kind.
+        if let kind = action.kind, let local = renderers.actions[kind] {
+            // Runs on this client only, and not just after it appeared or changed (spec 6.1.4).
+            guard resolver.runs(action), settled.ready(action.id, now: now()) else { return }
+            local.run(action.props ?? [:], subject, field ?? action.scope.field, strings) { [weak self] in self?.note = Note(text: $0) }
+            return
+        }
         guard action.kind == "submit" else { return }
         if !confirmed, let q = action.confirm, !q.isEmpty {
             // Asked once, before the target is chosen (spec 6.1.5).

@@ -3,6 +3,8 @@ package tui
 import (
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -39,18 +41,23 @@ func (m *model) syncFields(pv *pageView) {
 			continue
 		}
 		fd := old[b.ID]
-		if fd != nil && pv.isAutosave(pv.inputForm[b.ID]) {
+		// An input that becomes readonly loses its draft (spec 6.5.4), also
+		// when its form lost its autosave action with the same change.
+		locked := fd != nil && in.Readonly && !fd.in.Readonly
+		if locked || fd != nil && pv.isAutosave(pv.inputForm[b.ID]) {
 			// An input of an autosave form follows the page in place, so an
-			// open box keeps its fields, unless it holds a draft. An input
-			// that becomes readonly loses its draft (spec 6.5.4).
-			if in.Readonly && !fd.in.Readonly || !fd.dirty() && !sameInput(fd.in, in) {
+			// open box keeps its fields, unless it holds a draft.
+			if locked || !fd.dirty() && !fd.same(in) {
 				fd.edited, fd.unsent, fd.read = false, false, nil
-				fd.rebase(in, m.width)
+				fd.rebase(in, m.width, m.r)
+			}
+			if locked {
+				fd.err, fd.save = "", saveNone
 			}
 			pv.fields[b.ID] = fd
 			continue
 		}
-		if fd != nil && (keepAll || fd.dirty() || sameInput(fd.in, in)) {
+		if fd != nil && (keepAll || fd.dirty() || fd.same(in)) {
 			pv.fields[b.ID] = fd
 			continue
 		}
@@ -71,13 +78,29 @@ func (pv *pageView) blockInput(b *halyard.Block) (input, bool) {
 		label = T("Field")
 	}
 	in := inputOf(label, props)
+	in.Headed = pv.formSays(pv.inputForm[b.ID], b.Label)
 	if in.Type == "choice" && pv.rs != nil {
 		in.Tags = pv.rs.choiceTags(b, in.Choices)
+	}
+	if pv.rs != nil {
+		in.Marks = pv.rs.choiceMarks(b, in.Type)
 	}
 	if pv.inputForm[b.ID] == "" && in.Type != "file" {
 		in.Readonly = true
 	}
 	return in, true
+}
+
+// formSays reports whether the label of form fid equals label (trimmed,
+// exact text). An input with that label does not draw it: the form's
+// heading already shows it (spec 6.5).
+func (pv *pageView) formSays(fid, label string) bool {
+	label = strings.TrimSpace(label)
+	if fid == "" || label == "" {
+		return false
+	}
+	i := slices.IndexFunc(pv.snap.Page.Markup, func(mk halyard.Markup) bool { return mk.ID == fid })
+	return i >= 0 && strings.TrimSpace(pv.snap.Page.Markup[i].Label) == label
 }
 
 // pageInput returns the input of fd as the page now has it.
@@ -275,13 +298,23 @@ func (m *model) needsInput(msg submittedMsg, rg *region) (cmd tea.Cmd, ok bool) 
 	return nil, true
 }
 
+// labelText is what fd draws of its label, with a * when the input is
+// required. Of a label that its form's heading already shows, only the *
+// is left, and nothing when the input is read-only.
+func (fd *field) labelText() string {
+	label := Line(fd.in.Label)
+	if fd.in.Headed {
+		label = ""
+	}
+	if fd.in.Required && !(fd.in.Headed && fd.in.Readonly) {
+		label = strings.TrimPrefix(label+" *", " ")
+	}
+	return label
+}
+
 // drawField draws input fd in the page: its label, its value and its help.
 func drawField(fd *field, selected bool) string {
 	in := fd.in
-	label := Line(in.Label)
-	if in.Required {
-		label += " *"
-	}
 	var value string
 	switch in.Type {
 	case "boolean":
@@ -314,7 +347,15 @@ func drawField(fd *field, selected bool) string {
 	} else if value == "" {
 		value = Styles.Dim.Render("—")
 	}
-	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)
+	s := fd.labelText()
+	if s != "" {
+		s = Styles.Label.Render(s)
+		if !in.Headed {
+			s += ":"
+		}
+		s += " "
+	}
+	s += value + fd.saveText()
 	if in.Readonly {
 		s += Styles.Dim.Render(" (read-only)")
 	}
@@ -339,8 +380,14 @@ func drawButton(a *halyard.Action) string {
 	return label
 }
 
-// sameInput reports whether a holds what b holds, once its type is read.
-func sameInput(a, b input) bool {
-	b.Type = knownType(b)
-	return reflect.DeepEqual(a, b)
+// same reports whether fd shows input in, once its type is read.
+func (fd *field) same(in input) bool {
+	if appInputType(in) != fd.appType {
+		return false
+	}
+	in.Type = knownType(in)
+	if fd.choiceList() {
+		in.Type = fd.in.Type
+	}
+	return reflect.DeepEqual(fd.in, in)
 }

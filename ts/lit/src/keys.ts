@@ -1,4 +1,4 @@
-import type { Action, Performance } from "@sourcehaven/halyard";
+import { isTypeName, type Action, type Performance } from "@sourcehaven/halyard";
 import type { PageContext } from "./context.js";
 import { keyStops } from "./items.js";
 
@@ -22,7 +22,8 @@ export function keyActions(ctx: PageContext): [Action, Performance][] {
     out.push(...r.markupActions(m).map((a): [Action, Performance] => [a, { subject: m }]));
   }
   out.push(...r.pageActions().map((a): [Action, Performance] => [a, page.subject ? { subject: page.subject } : {}]));
-  return out;
+  // A key never runs a vocabulary kind (spec 6.1.4).
+  return out.filter(([a]) => !isTypeName(a.kind));
 }
 
 function fieldNames(ctx: PageContext, id: string): string[] {

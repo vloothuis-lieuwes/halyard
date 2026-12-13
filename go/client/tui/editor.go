@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
 	"github.com/vloothuis-lieuwes/halyard/go/domain/action"
 )
@@ -193,11 +194,13 @@ func (f *form) editorView(width, height int) string {
 		}
 		title += l
 	}
-	sb.WriteString(Styles.Title.Render(title))
+	title = Styles.Title.Render(title)
 	if fd.markdown() {
-		sb.WriteString(Styles.Dim.Render(" · Markdown"))
+		title += Styles.Dim.Render(" · Markdown")
 	}
-	sb.WriteString("\n")
+	// A title may be a whole question: it wraps.
+	title = lipgloss.Wrap(title, max(10, width), " ")
+	sb.WriteString(title + "\n")
 	var below []string
 	if fd.sugQ != nil {
 		if len(fd.sug) == 0 {
@@ -218,7 +221,7 @@ func (f *form) editorView(width, height int) string {
 		below = append(below, Styles.Problem.Render("✗ "+f.problem))
 	}
 	fd.area.SetWidth(max(20, width-2))
-	fd.area.SetHeight(max(3, height-2-len(below)))
+	fd.area.SetHeight(max(3, height-1-lipgloss.Height(title)-len(below)))
 	sb.WriteString(fd.area.View())
 	for _, l := range below {
 		sb.WriteString("\n" + l)

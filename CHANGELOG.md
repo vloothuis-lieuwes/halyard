@@ -3,6 +3,45 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 6.5.4: a stored autosave change shows nothing. A client shows
+  "saving" only after about 2 seconds, and shows a failure as before.
+  Lit: `SAVED_MS` becomes `SLOW_SAVE_MS`, the state `saved` is gone, and
+  an empty save state takes no room. Closing the window asks while a
+  change waits for its answer. An input that becomes `readonly` loses
+  its draft and its problem.
+- Core 6.5: a client may leave out an input's label that equals the label
+  of its form. Lit and Swift do; Swift: `InputControl.labelHidden`.
+- Core 10.1, Lit: after a dismiss, the browser's back no longer shows the
+  same screen twice.
+- Swift: on iOS, a one-line input with a placeholder shows its label above it.
+- Lit: a single page action that is not `main` is a button, not a menu with
+  one item.
+- Lit: the arrow that opens a row shows only with keyboard focus. A click on
+  the row opens it.
+- Lit: the screen's header stays on view while the page scrolls, also in
+  a task dialog. In a narrow window the controls are in a bar (`hy-bar`)
+  that stays, and the title has the full width under it. `--hy-sticky-top`
+  on a page is the height to leave free for what sticks in it.
+- TUI: `InputControl.Choices` draws an app input type as a list of its
+  choices, each in a row of its own, on the page and in the form box;
+  `InputControl.Marks` marks choices from the input's decorations. An input
+  whose label equals its form's label does not draw it. `WithHeading` sets
+  a block that draws its label as a heading apart with a blank line. An
+  input that becomes `readonly` loses its draft and its problem, also when
+  its form lost its autosave action with the same change.
+- Lit and Swift: a row leaves the action that a click on the row runs out
+  of its menu, and has no menu when that is its only action.
+- Core 6.1.3: the clients can run vocabulary action kinds. An app registers
+  the code of a kind, and the kind is then in the caps. A client does not
+  offer an action when it has nothing to do for its props. The clients
+  enforce 6.1.4: no `key`, only as the user acts, and not within 500 ms
+  after the action appeared or changed. A vocabulary kind on a mark is
+  always picked from the list. Lit: `Renderers.action` and `ActionItem`,
+  with `notice` and `href`. Swift: `Renderers.action` and `ActionItem`; a
+  notice shows as a short note over the page. Go TUI: `tui.Action` and
+  `ActionItem`; a notice shows in the status line. The resolvers take what
+  the client has nothing to do for: `offers` (TypeScript), `Kinds.Offers`
+  (Go) and `idle` (Swift).
 - Core 6.5: the control of an app input type also draws a `readonly`
   input of that type, since its value form need not read well as text.
   Lit and Swift: `InputControl.readonly`; while it is set, the control's
@@ -90,6 +129,9 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
 - `halyard conform` checks `maxItems`, `maxLength`, `minimum`,
   `maximum` and `minProperties`. It reported them as unsupported, so a
   manifest with a `fallback` list failed the manifests check.
+- TUI: `Item.Images` draws images of the server as text, with the labels
+  of an SVG as real characters. `Config.NoImages` turns it off. `pgdown`
+  and `ctrl+d` no longer skip a high row that was cut at the bottom.
 - TUI: an `open` action of intent `task` on a region page or the menu
   opens a task over the screen. It used to follow the region's rule.
 - The shell's `nav` list is gone. The shell carries `menu`, the path of

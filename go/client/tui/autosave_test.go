@@ -90,7 +90,7 @@ func TestAutosaveLeavingSendsOneValue(t *testing.T) {
 	fd := h.m.top().fields["t"]
 	h.key("X")
 	h.key("tab")
-	h.feedUntil(func() bool { return fd.save == saveSaved })
+	h.feedUntil(func() bool { return len(s.all()) == 1 && fd.pending == 0 })
 	h.settle()
 	got := s.all()
 	if len(got) != 1 {
@@ -103,8 +103,31 @@ func TestAutosaveLeavingSendsOneValue(t *testing.T) {
 	if h.m.form == nil {
 		t.Fatal("the box closed")
 	}
-	if !strings.Contains(h.m.render(), "saved") {
-		t.Fatalf("no saved state:\n%s", h.m.render())
+	if screen := h.m.render(); strings.Contains(screen, "saved") || strings.Contains(screen, "saving") {
+		t.Fatalf("a stored change shows a save state:\n%s", screen)
+	}
+}
+
+// A change that waits long shows that it is being saved, until the answer.
+func TestAutosaveSlowShowsSaving(t *testing.T) {
+	defer func(d time.Duration) { slowSave = d }(slowSave)
+	slowSave = 50 * time.Millisecond
+	gate := make(chan struct{})
+	h, _ := newAutosave(t, func(*halyard.Submit) *halyard.Outcome {
+		<-gate
+		return &halyard.Outcome{Outcome: halyard.Stored, Frame: &halyard.Frame{Position: "1", Reload: true}}
+	})
+	fd := h.m.top().fields["t"]
+	h.key("X")
+	h.key("tab")
+	if strings.Contains(h.m.render(), "saving") {
+		t.Fatal("saving shows at once")
+	}
+	h.until("saving")
+	close(gate)
+	h.feedUntil(func() bool { return fd.pending == 0 })
+	if strings.Contains(h.m.render(), "saving") {
+		t.Fatal("saving stays after the answer")
 	}
 }
 
@@ -128,7 +151,7 @@ func TestAutosaveEnterThenLeaveSendsOnce(t *testing.T) {
 	h.key("X")
 	h.key("enter")
 	h.key("tab")
-	h.feedUntil(func() bool { return fd.save == saveSaved })
+	h.feedUntil(func() bool { return len(s.all()) == 1 && fd.pending == 0 })
 	h.m.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	h.key("tab")
 	h.settle()
@@ -143,7 +166,7 @@ func TestAutosaveToggleSendsAtOnce(t *testing.T) {
 	h.key("tab")
 	h.key("tab")
 	h.key("space")
-	h.feedUntil(func() bool { return fd.save == saveSaved })
+	h.feedUntil(func() bool { return len(s.all()) == 1 && fd.pending == 0 })
 	got := s.all()
 	if len(got) != 1 || !maps.Equal(got[0].Values, map[string]any{"d": true}) || !maps.Equal(got[0].Preconditions, map[string]string{"d": "9"}) {
 		t.Fatalf("submits %+v, want d alone", got)

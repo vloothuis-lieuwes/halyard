@@ -15,11 +15,13 @@ struct BlockRow: View {
         let actions = context.blockActions(block.id)
         let marks = context.marks(block.id)
         let primary = primaryOpen(actions)
+        // The row itself opens the primary action, so the menu leaves it out.
+        let more = actions.filter { $0.id != primary?.id }
         HStack(alignment: .top) {
             BlockContent(block: block)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(PrimaryTap(block: block.id, primary: primary))
-            if !actions.isEmpty || !marks.isEmpty { ActionMenu(actions: actions, subject: block.id, marks: marks) }
+            if !more.isEmpty || !marks.isEmpty { ActionMenu(actions: more, subject: block.id, marks: marks) }
             if primary != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }

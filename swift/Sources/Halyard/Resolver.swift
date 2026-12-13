@@ -27,14 +27,17 @@ public struct Resolver: Sendable {
     private var markOf: [ID: (block: Block, mark: Mark)] = [:]
     private let catalog: Catalog
     private let caps: Set<String>
+    private let idle: Set<ID>
 
     /// Resolves the page's tree. Throws `InvalidPage` on an invalid page.
     /// The client runs the vocabulary action kinds in caps that catalog
-    /// declares (spec 6.1.1); by default none.
-    public init(_ page: Page, catalog: Catalog = .baseline, caps: [String] = []) throws {
+    /// declares (spec 6.1.1); by default none. idle names the actions of such
+    /// a kind for whose props the client has nothing to do (spec 6.1.3).
+    public init(_ page: Page, catalog: Catalog = .baseline, caps: [String] = [], idle: Set<ID> = []) throws {
         self.page = page
         self.catalog = catalog
         self.caps = Set(caps)
+        self.idle = idle
         root = try tree(page)
         var seen: Set<ID> = []
         for a in page.actions ?? [] where !seen.insert(a.id).inserted { throw InvalidPage(.duplicateID, a.id) }
@@ -88,7 +91,8 @@ public struct Resolver: Sendable {
 
     /// Reports whether the client runs a's kind at its level (spec 6.1.1, 6.4):
     /// `open` needs `to`, `submit` and `dismiss` always run, a vocabulary kind
-    /// runs when the caps hold it and its props decode, anything else never.
+    /// runs when the caps hold it, its props decode and it is not idle,
+    /// anything else never.
     /// A gesture action runs only with kind `open` or `submit`, and a quote
     /// gesture only with `submit`.
     public func runs(_ a: Action) -> Bool {
@@ -99,7 +103,7 @@ public struct Resolver: Sendable {
         case "submit"?: return true
         case "dismiss"?: return !gesture
         case let k? where TypeName(k) != nil && !gesture:
-            guard caps.contains(k) else { return false }
+            guard caps.contains(k), !idle.contains(a.id) else { return false }
             return catalog.decode(.action, k, a.props.map { .object($0) })?.ok ?? false
         default: return false
         }

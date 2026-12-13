@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	halyard "github.com/vloothuis-lieuwes/halyard/go"
@@ -18,9 +19,15 @@ type saveState int
 const (
 	saveNone saveState = iota
 	saveSaving
-	saveSaved
 	saveFailed
 )
+
+// slowSave is how long a change waits before its input says that it is
+// being saved (spec 6.5.4).
+var slowSave = 2 * time.Second
+
+// slowSaveMsg makes pv draw again once a change has waited slowSave.
+type slowSaveMsg struct{ pv *pageView }
 
 // typedState is what the user entered in an input, to put it back.
 type typedState struct {
@@ -93,12 +100,9 @@ func (fd *field) typedKey() string {
 
 // rebase makes fd show input in as the page now has it, and drops what the
 // user entered. Its save state, problem and pending changes stay.
-func (fd *field) rebase(in input, width int) {
-	nf := newField(in, width)
-	if nf.appType == fd.appType {
-		nf.use(fd.app)
-	}
-	nf.err, nf.save, nf.pending, nf.sentVal, nf.sent = fd.err, fd.save, fd.pending, fd.sentVal, fd.sent
+func (fd *field) rebase(in input, width int, r *Renderers) {
+	nf := newField(in, width).setApp(r)
+	nf.err, nf.save, nf.pending, nf.waiting, nf.sentVal, nf.sent = fd.err, fd.save, fd.pending, fd.waiting, fd.sentVal, fd.sent
 	nf.cur = min(fd.cur, max(0, len(in.Choices)-1))
 	if fd.text.Focused() {
 		nf.text.Focus()
@@ -191,9 +195,6 @@ func (pv *pageView) edited(fd *field) {
 		fd.read = pv.sess.Read()
 	}
 	fd.edited = true
-	if fd.save == saveSaved {
-		fd.save = saveNone
-	}
 	pv.drawn = map[drawKey][]string{}
 }
 
@@ -216,22 +217,32 @@ func (m *model) keep(pv *pageView, fid string, fd *field) tea.Cmd {
 		fd.err, fd.unsent = "", false
 		if fd.pending == 0 {
 			fd.read = nil
+			if fd.save == saveFailed {
+				// The page has the value of a change that failed, or whose
+				// answer was lost.
+				m.showPage(pv, fd)
+			}
 		}
 		return nil
 	case err != nil:
 		return nil
 	}
 	fd.err, fd.unsent = "", false
+	slow := tea.Cmd(nil)
+	if fd.pending == 0 {
+		fd.waiting = time.Now()
+		slow = tea.Tick(slowSave, func(time.Time) tea.Msg { return slowSaveMsg{pv} })
+	}
 	fd.pending++
 	fd.sentVal, fd.sent = values[fd.in.Name], fd.typedState()
 	fd.save = saveSaving
 	raw := rawAction(pv, a)
 	perf := session.Performance{Subject: fid, Values: values, Read: fd.read, Stack: m.stackOf(pv)}
 	sent := fd.sentVal
-	return func() tea.Msg {
+	return tea.Batch(func() tea.Msg {
 		out, err := pv.sess.Submit(m.ctx, raw, perf)
 		return submittedMsg{pv: pv, action: raw, out: out, err: err, form: fid, field: fd, sent: sent}
-	}
+	}, slow)
 }
 
 // dropDraft puts back fd's effective value: its last pending change, else
@@ -244,8 +255,14 @@ func (m *model) dropDraft(pv *pageView, fd *field) {
 		return
 	}
 	fd.read = nil
+	m.showPage(pv, fd)
+}
+
+// showPage makes fd show the page's value, with no change that failed.
+func (m *model) showPage(pv *pageView, fd *field) {
+	fd.save = saveNone
 	if in, ok := pv.pageInput(fd); ok {
-		fd.rebase(in, m.width)
+		fd.rebase(in, m.width, m.r)
 	}
 }
 
@@ -270,7 +287,9 @@ func (m *model) autosaved(msg submittedMsg, rg *region) tea.Cmd {
 		fd.save = saveNone
 		return nil
 	case msg.out.Outcome == halyard.Stored:
-		fd.save = saveSaved
+		if fd.pending == 0 {
+			fd.save = saveNone
+		}
 		v, problem := fd.value(true)
 		if v == nil {
 			v = emptyQueryValue(fd.in.Type)
@@ -278,7 +297,7 @@ func (m *model) autosaved(msg submittedMsg, rg *region) tea.Cmd {
 		if fd.pending == 0 && !fd.edited && problem == "" && sameValue(fd.in.Type, v, msg.sent) {
 			fd.err, fd.unsent, fd.read = "", false, nil
 			if in, ok := pv.pageInput(fd); ok {
-				fd.rebase(in, m.width)
+				fd.rebase(in, m.width, m.r)
 			}
 		}
 		// No stream shows the write on a static region page (spec 10.2.5).
@@ -313,7 +332,7 @@ func (m *model) autosaved(msg submittedMsg, rg *region) tea.Cmd {
 	// so the input shows it with the problem.
 	fd.edited, fd.unsent, fd.read = false, false, nil
 	if in, ok := pv.pageInput(fd); ok {
-		fd.rebase(in, m.width)
+		fd.rebase(in, m.width, m.r)
 	}
 	return func() tea.Msg {
 		_ = pv.sess.Load(m.ctx)
@@ -346,13 +365,14 @@ func sameValue(typ string, a, b any) bool {
 	return ok1 && ok2 && slices.Equal(pa, pb)
 }
 
-// saveText draws an input's save state.
-func saveText(s saveState) string {
-	switch s {
+// saveText draws an input's save state: a change that failed, or one that
+// takes long (spec 6.5.4).
+func (fd *field) saveText() string {
+	switch fd.save {
 	case saveSaving:
-		return Styles.Dim.Render(" " + T("saving…"))
-	case saveSaved:
-		return Styles.Dim.Render(" " + T("saved"))
+		if fd.pending > 0 && time.Since(fd.waiting) >= slowSave {
+			return Styles.Dim.Render(" " + T("saving…"))
+		}
 	case saveFailed:
 		return Styles.Problem.Render(" " + T("not saved"))
 	}

@@ -1,6 +1,7 @@
 import { msg } from "./i18n.js";
 import {
   actionForm,
+  isTypeName,
   applicableSubjects,
   bulkActions,
   isBulkDrop,
@@ -34,6 +35,7 @@ import {
 import type { FileTransport } from "./files.js";
 import { checkInputs, SAVING_MS } from "./form.js";
 import type { MarkItem, MenuHead, PerformOptions, Renderers } from "./renderers.js";
+import { Settled, userActs } from "./kinds.js";
 import { quotes } from "./quote.js";
 
 /**
@@ -137,13 +139,15 @@ export interface AutoState {
   edited: boolean;
   /** The values of its changes that wait for their outcome, oldest first. */
   pending: unknown[];
-  /** What the last change did, while it is worth showing. */
-  status?: "saving" | "saved" | "error";
+  /** What the last change did, while it waits or failed. */
+  status?: "saving" | "error";
+  /** Changes have waited {@link SLOW_SAVE_MS}: only then the input says so. */
+  slow?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** Milliseconds a "Saved" mark stays. */
-export const SAVED_MS = 1500;
+/** Milliseconds a change waits before its input says it is being saved (spec 6.5.4). */
+export const SLOW_SAVE_MS = 2000;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -214,7 +218,30 @@ export class PageContext {
     session.subscribe?.((s) => {
       if (overlaid && !s.overlaid) this.forgetDrafts();
       overlaid = s.overlaid;
+      this.dropReadonlyDrafts();
     });
+  }
+
+  /** An autosave input that became readonly loses its draft and its problem (spec 6.5.4). */
+  private dropReadonlyDrafts(): void {
+    for (const [id, st] of this.auto) {
+      if (!this.typed.has(id) && st.status !== "error") continue;
+      const r = this.resolver;
+      const form = r?.formOf(id);
+      if (!r || !form || !r.formInputs(form)?.find((i) => i.block.id === id)?.props.readonly) continue;
+      this.typed.delete(id);
+      st.edited = false;
+      st.read = undefined;
+      if (st.status === "error") st.status = undefined;
+      const { [id]: _drop, ...rest } = this.formState(form).errors;
+      this.formState(form).errors = rest;
+      this.autoDirty(form);
+    }
+  }
+
+  /** Whether a change of an autosave action waits for its outcome. */
+  get keeping(): boolean {
+    return [...this.auto.values()].some((st) => st.pending.length > 0);
   }
 
   update(): void {
@@ -235,13 +262,44 @@ export class PageContext {
     if (this.cached?.page !== page) {
       let r: Resolver | null = null;
       try {
-        r = new Resolver(page);
+        r = new Resolver(page, {
+          catalog: this.renderers.catalog,
+          caps: (n) => this.renderers.draws("action", n),
+          offers: (a) => this.offersKind(a),
+        });
       } catch {
         console.warn("halyard: invalid page");
       }
+      this.settled.note(page);
       this.cached = { page, resolver: r };
     }
     return this.cached.resolver;
+  }
+
+  /** Since when each action of a vocabulary kind is as it is (spec 6.1.4). */
+  private readonly settled = new Settled();
+
+  /** Whether the code of a's vocabulary kind has something to do for its props. One that throws has not. */
+  private offersKind(a: Action): boolean {
+    try {
+      return this.renderers.views.action.get(a.kind)?.offers(a.props ?? {}, { href: (p) => this.href(p) }) ?? false;
+    } catch (e) {
+      console.warn(`halyard: action kind ${a.kind} failed: ${e instanceof Error ? e.name : typeof e}`);
+      return false;
+    }
+  }
+
+  /** Runs an action of a vocabulary kind: only as the user acts, and not just after it appeared or changed (spec 6.1.4). */
+  private runKind(a: Action, subject: string): void {
+    if (!this.resolver?.runs(a) || !this.settled.ready(a.id) || !userActs()) return;
+    try {
+      this.renderers.views.action.get(a.kind)?.run(a.props ?? {}, subject, a.scope.field, {
+        href: (p) => this.href(p),
+        notice: (text) => this.host.notice(text),
+      });
+    } catch (e) {
+      console.warn(`halyard: action kind ${a.kind} failed: ${e instanceof Error ? e.name : typeof e}`);
+    }
   }
 
   pageActions(): Action[] {
@@ -271,12 +329,13 @@ export class PageContext {
     return (this.resolver?.marksOf(id) ?? []).map((mark) => ({ mark, actions: this.markActions(mark.id) }));
   }
 
-  /** Activates drawn marks: runs the only action of the only mark, else lets the user pick (spec 3.1). */
+  /** Activates drawn marks: runs the only core action of the only mark, else lets the user pick (spec 3.1). */
   openMarks(ids: readonly string[]): void {
     const items: MarkItem[] = [];
     for (const b of this.session.page?.blocks ?? []) for (const m of this.marks(b.id)) if (ids.includes(m.mark.id)) items.push(m);
     if (items.length === 0) return;
-    if (items.length === 1 && items[0]!.actions.length === 1) {
+    // A mark does not say what a vocabulary kind on it does, so the user picks that from the list (spec 6.1.4).
+    if (items.length === 1 && items[0]!.actions.length === 1 && !isTypeName(items[0]!.actions[0]!.kind)) {
       this.perform(items[0]!.actions[0]!, items[0]!.mark.id);
       return;
     }
@@ -450,7 +509,10 @@ export class PageContext {
       this.go(action, to, subj, target);
       return;
     }
-    // This client runs no vocabulary kinds, so the resolver offers no other kind.
+    if (isTypeName(action.kind)) {
+      this.runKind(action, subj);
+      return;
+    }
     if (action.kind !== "submit") return;
     // The question comes first, before a target (spec 6.1.5).
     if (!this.confirmed && this.askConfirm(action, () => this.withConfirmed(() => this.perform(action, subject, opts)))) return;
@@ -636,7 +698,11 @@ export class PageContext {
     const fs = this.formState(form);
     st.pending.push(value);
     st.status = "saving";
-    if (st.timer) clearTimeout(st.timer);
+    // From the oldest waiting change on, so a later one does not restart the wait.
+    st.timer ??= setTimeout(() => {
+      st.slow = true;
+      this.update();
+    }, SLOW_SAVE_MS);
     const { [id]: _drop, ...rest } = fs.errors;
     fs.errors = rest;
     this.autoDirty(form);
@@ -653,6 +719,12 @@ export class PageContext {
       this.sending--;
       const i = st.pending.findIndex((v) => same(v, value));
       if (i >= 0) st.pending.splice(i, 1);
+      if (!st.pending.length) {
+        if (st.timer) clearTimeout(st.timer);
+        st.timer = undefined;
+        st.slow = false;
+        if (st.status === "saving") st.status = undefined;
+      }
     }
     const current = this.host.isCurrent(this.key);
     if (out?.outcome === "stored") {
@@ -662,13 +734,6 @@ export class PageContext {
       if (!st.edited && same(this.typed.get(id), value)) {
         this.typed.delete(id);
         st.read = undefined;
-      }
-      if (st.status === "saving" && !st.pending.length) {
-        st.status = "saved";
-        st.timer = setTimeout(() => {
-          if (st.status === "saved") st.status = undefined;
-          this.update();
-        }, SAVED_MS);
       }
     } else if (out) {
       const ask = needsInput(out);

@@ -106,6 +106,9 @@ type pageView struct {
 	// registered lens and its shape fits; lensName is its name.
 	lens     LensView
 	lensName string
+	// kindsSeen says, per action of a vocabulary kind, since when it is as
+	// it is (kinds.go).
+	kindsSeen map[string]settledAt
 	// blockByID and markupByID index the cleaned page, per change.
 	blockByID  map[string]*halyard.Block
 	markupByID map[string]*halyard.Markup
@@ -201,6 +204,9 @@ type row struct {
 	action *halyard.Action
 	form   string
 	depth  int
+	// gap draws a blank line before the row, as before a header, for a
+	// block that draws its label as a heading ([WithHeading]).
+	gap bool
 }
 
 // linkControl is a link that enter runs ([LinkEnter]). label names it in
@@ -296,6 +302,10 @@ type model struct {
 	paneHints      []hint
 	// noColor is set when the terminal draws no colour (NO_COLOR).
 	noColor bool
+	// hasProfile is set once the terminal's colours are known.
+	hasProfile bool
+	// imagesReady is set while an imagesMsg is on its way.
+	imagesReady atomic.Bool
 	// tempDirs are the directories of external edits still open; Run
 	// removes them when the app ends.
 	tempDirs []string
@@ -483,7 +493,9 @@ func (m *model) refresh(pv *pageView) {
 		m.setError(T("The server sent a page that is not valid."))
 		return
 	}
-	pv.page, pv.res, pv.raw = p, res, raw
+	kinds := m.r.kinds()
+	pv.page, pv.res, pv.raw = p, res.WithKinds(kinds), raw.WithKinds(kinds)
+	pv.noteKinds(time.Now())
 	if pv.region == menuID {
 		pv.menu = menuPage{entries: raw.MenuEntries(), main: raw.MainEntries(), keys: raw.MenuKeys()}
 		// Entries whose path breaks the rules or that have no label are reported (spec 3, 10.6).
@@ -524,7 +536,8 @@ func (m *model) refresh(pv *pageView) {
 	walk = func(n *page.Node, depth int) {
 		for _, c := range n.Children {
 			if c.Block != nil {
-				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
+				gap := m.r.headings[c.Block.Type] && c.Block.Label != "" && pv.afterText()
+				pv.rows = append(pv.rows, row{block: c.Block, depth: depth, gap: gap})
 				inMarkup[c.Block.ID] = n.Markup != nil
 				continue
 			}
@@ -649,6 +662,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.syncImages()
+		return m, nil
+	case imagesMsg:
+		m.imagesReady.Store(false)
+		m.redrawImages()
 		return m, nil
 	case shellMsg:
 		if msg.err != nil {
@@ -699,6 +717,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.autoEdit(msg.pv)
 			}
 		}
+		return m, nil
+	case slowSaveMsg:
+		msg.pv.drawn = map[drawKey][]string{}
 		return m, nil
 	case loadTickMsg:
 		return m, nil
@@ -764,8 +785,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.ColorProfileMsg:
 		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
+		m.hasProfile = true
 		adaptStyles(m.dark != nil && !*m.dark, m.noColor)
 		m.redrawAll()
+		m.syncImages()
 		return m, nil
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
@@ -885,6 +908,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	switch s {
 	case "esc", "backspace":
 		switch {
+		case s == "esc" && m.dropChoice(pv):
 		case len(pv.marked) > 0:
 			clear(pv.marked)
 			pv.drawn = map[drawKey][]string{}
@@ -916,6 +940,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "]", "alt+right":
 		return m.goForward()
 	case "space":
+		if fd := pv.selectedList(); fd != nil {
+			return m.takeChoice(pv, pv.inputForm[pv.selectedID()], fd)
+		}
 		m.toggleMark(pv)
 	case "v":
 		m.startSelect(pv)
@@ -923,11 +950,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.filter(pv)
 	case "up", "k":
 		if list {
-			m.move(pv, -1)
+			m.moveStep(pv, -1)
 		}
 	case "down", "j":
 		if list {
-			m.move(pv, 1)
+			m.moveStep(pv, 1)
 		}
 	case "g", "home":
 		if list {
@@ -956,6 +983,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		m.setInfo(T("Reloading…"))
+		if m.r.images.forget() {
+			m.redrawImages()
+		}
 		pv.sess.Retry()
 		return func() tea.Msg {
 			if err := pv.sess.Load(m.ctx); err != nil {
@@ -1019,6 +1049,13 @@ func (pv *pageView) selected() (row, bool) {
 	return pv.rows[pv.sel], true
 }
 
+// afterText reports whether the next row added to rows comes after one that
+// is not a header, so a heading there needs a blank line before it.
+func (pv *pageView) afterText() bool {
+	n := len(pv.rows)
+	return n > 0 && pv.rows[n-1].markup == nil
+}
+
 // repeatsTitle reports whether form markup mk only repeats the page title
 // or the label of parent, its enclosing section (trimmed, exact text), and
 // has no actions of its own besides form actions, as on a task page that
@@ -1065,6 +1102,8 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 	switch {
 	case ok && r.action != nil:
 		return m.formAction(pv, r.action, r.form)
+	case ok && pv.selectedList() != nil:
+		return m.takeChoice(pv, pv.inputForm[r.block.ID], pv.selectedList())
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return m.editInput(pv, r.block.ID)
 	case ok && r.ctl != nil:
@@ -1326,6 +1365,9 @@ func (m *model) perform(pv *pageView, a *halyard.Action, subject string) tea.Cmd
 	if m.quoteTwin(pv, a, subject) {
 		return nil
 	}
+	if halyard.IsVocabularyKind(a.Kind) {
+		return m.runKind(pv, a, subject)
+	}
 	if a.Scope.Level == halyard.LevelField {
 		return m.performField(pv, a, subject, a.Scope.Field)
 	}
@@ -1378,6 +1420,9 @@ type openFormMsg struct{ form *form }
 // (spec 6.5): a field that needs a value has an action that opens a page
 // with a form.
 func (m *model) performField(pv *pageView, a *halyard.Action, subject, field string) tea.Cmd {
+	if halyard.IsVocabularyKind(a.Kind) {
+		return m.runKind(pv, a, subject)
+	}
 	if a.Kind != halyard.KindSubmit {
 		return m.navigate(pv, a, subject, "")
 	}
@@ -1507,7 +1552,11 @@ func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 	if msg.bulk {
 		msg.pv.unmarkDone(msg.subjects, msg.out.Warnings)
 	}
-	m.setInfo(Line(msg.action.Label) + ": done.")
+	if n := msg.out.Nav(); n.To != "" || n.Dismiss {
+		m.setInfo("") // the screen that opens shows the result
+	} else {
+		m.setInfo(Line(msg.action.Label) + ": " + T("done."))
+	}
 	// No stream shows the write on a static region page (spec 10.2.5).
 	for _, r := range m.regions {
 		m.reloadStatic(r.pv)
@@ -1522,7 +1571,7 @@ func (m *model) afterSubmit(msg submittedMsg, rg *region) tea.Cmd {
 	// 10.1).
 	if n := msg.out.Nav(); (n.To != "" || n.Dismiss) && msg.pv == m.top() {
 		m.follow(n)
-		m.setInfo(Line(msg.action.Label) + ": done.")
+		m.setInfo(Line(msg.action.Label) + ": " + T("done."))
 	}
 	return nil
 }
@@ -1700,7 +1749,8 @@ func dimMarker(lines []string) []string {
 }
 
 // titled reports whether block row i is the only child of the section
-// header just above it and has the same name, so its title is on screen.
+// header just above it and has the same name, so its title is on screen. A
+// block that draws its label as a heading ([WithHeading]) may have siblings.
 func (pv *pageView) titled(i int) bool {
 	if i == 0 || pv.rows[i].block == nil {
 		return false
@@ -1708,6 +1758,9 @@ func (pv *pageView) titled(i int) bool {
 	h, b := pv.rows[i-1], pv.rows[i]
 	if h.markup == nil || h.markup.Layout() || b.depth != h.depth+1 || h.markup.Name() != b.block.Label {
 		return false
+	}
+	if pv.rs != nil && pv.rs.headings[b.block.Type] {
+		return true
 	}
 	return i+1 >= len(pv.rows) || pv.rows[i+1].depth <= h.depth
 }
@@ -1738,10 +1791,16 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		w = max(10, w-2)
 	}
 	var s string
-	gap := false
+	gap := r.gap
+	var parts []string
 	switch {
 	case r.action != nil:
 		s = drawButton(r.action)
+	case r.block != nil && pv.fields[r.block.ID] != nil && pv.fields[r.block.ID].choiceList():
+		parts = drawChoiceField(pv.fields[r.block.ID], w, height, i == pv.sel)
+		if pv.problemIDs[r.block.ID] {
+			parts = append(parts, Styles.Problem.Render("  ⚠ see below"))
+		}
 	case r.block != nil && pv.fields[r.block.ID] != nil:
 		s = drawField(pv.fields[r.block.ID], i == pv.sel)
 		if pv.problemIDs[r.block.ID] {
@@ -1776,8 +1835,10 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		s = m.r.link(r.link, from, to, w)
 	}
 	// A renderer may return any amount of text: draw what fits.
-	s = clip(s, maxRowBytes)
-	parts := wrapRow(s, w, height)
+	if parts == nil {
+		s = clip(s, maxRowBytes)
+		parts = wrapRow(s, w, height)
+	}
 	if opens && len(parts) > 0 {
 		parts[0] += Styles.Dim.Render(" ›")
 	}

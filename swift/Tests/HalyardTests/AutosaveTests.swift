@@ -85,9 +85,6 @@ private func resolver(_ p: Page = autosavePage()) throws -> Resolver { try Resol
     let stored = Outcome(outcome: "stored")
     var e = a.finish("in:title", name: "title", value: .string("A"), outcome: stored, failure: "", draft: .string("A"))
     #expect(e.clearDraft)
-    #expect(a["in:title"].status == .saved)
-    let g = try #require(e.savedGeneration)
-    a.clearSaved("in:title", generation: g)
     #expect(a["in:title"].status == nil)
 
     a.edit("in:title", read: nil)
@@ -95,6 +92,44 @@ private func resolver(_ p: Page = autosavePage()) throws -> Resolver { try Resol
     a.edit("in:title", read: nil)
     e = a.finish("in:title", name: "title", value: .string("B"), outcome: stored, failure: "", draft: .string("BC"))
     #expect(!e.clearDraft)
+}
+
+@Test func onlyAChangeThatWaitsLongIsSlow() throws {
+    var a = Autosave()
+    let started = a.sending("in:title", .string("A"))
+    let first = try #require(started)
+    #expect(!a["in:title"].slow)
+    // A later change does not start the wait again.
+    let second = a.sending("in:title", .string("B"))
+    #expect(second == nil)
+    a.slow("in:title", waiting: first)
+    #expect(a["in:title"].slow)
+    let stored = Outcome(outcome: "stored")
+    _ = a.finish("in:title", name: "title", value: .string("A"), outcome: stored, failure: "", draft: nil)
+    #expect(a["in:title"].slow)
+    _ = a.finish("in:title", name: "title", value: .string("B"), outcome: stored, failure: "", draft: nil)
+    #expect(!a["in:title"].slow && a["in:title"].status == nil)
+    // The timer of an answered change leaves a newer one alone.
+    _ = a.sending("in:title", .string("C"))
+    a.slow("in:title", waiting: first)
+    #expect(!a["in:title"].slow)
+}
+
+@MainActor @Test func anInputThatBecomesReadonlyLosesItsDraftAndProblem() async throws {
+    var locked = autosavePage("p2")
+    let i = try #require(locked.blocks.firstIndex { $0.id == "in:title" })
+    locked.blocks[i].props?["readonly"] = .bool(true)
+    let client = Answers(autosavePage(), [Outcome(outcome: "refused", refused: [Problem(code: "invalid", detail: "No.")])])
+    let (c, _, dirty) = try await taskContext(client)
+    c.setTyped("in:title", .string("x"))
+    c.keep("in:title")
+    try await until { c.auto["in:title"].status == .error }
+    #expect(dirty())
+    await client.serve(locked)
+    try await c.session.load()
+    c.dropReadonlyDrafts()
+    #expect(c.typed["in:title"] == nil && c.auto["in:title"].status == nil)
+    #expect(!dirty())
 }
 
 @Test func storedIgnoresNavigationAndNeedsInputOpensATask() {
@@ -165,6 +200,8 @@ private actor Answers: SessionClient {
         self.outcomes = outcomes
     }
 
+    func serve(_ p: Page) { page = p }
+
     func page(_ path: String) async throws -> Page {
         fetches += 1
         return page
@@ -206,7 +243,7 @@ private actor Answers: SessionClient {
     c.setTyped("in:title", .string("Fix it"))
     #expect(dirty())
     c.keep("in:title")
-    try await until { c.auto["in:title"].status == .saved }
+    try await until { await client.submits.count == 1 && c.typed["in:title"] == nil }
     let sent = await client.submits
     #expect(sent.count == 1)
     #expect(sent.first?.values == ["title": .string("Fix it")])
