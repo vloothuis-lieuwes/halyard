@@ -151,8 +151,8 @@ public final class PageContext {
     /// Submits sent through perform whose outcome is not handled yet. A page
     /// gone meanwhile is dismissed only once it is 0 (spec 10.1).
     private(set) var delivering = 0
-    /// How long a `saved` mark stays.
-    @ObservationIgnored var savedFor: Duration = .milliseconds(1500)
+    /// How long a change waits before its input says it is being saved (spec 6.5.4).
+    @ObservationIgnored var slowAfter: Duration = .seconds(2)
     /// The position of the page whose fact problems are in the log, so each
     /// page logs them once.
     @ObservationIgnored var factsLogged: String?
@@ -466,7 +466,13 @@ public final class PageContext {
             let value = values[input.name] ?? .null
             var perf = Performance(subject: form, values: values, read: auto[id].read)
             if region == nil { perf.stack = hooks.stack() }
-            auto.sending(id, value)
+            if let waiting = auto.sending(id, value) {
+                let wait = slowAfter
+                Task {
+                    try? await Task.sleep(for: wait)
+                    auto.slow(id, waiting: waiting)
+                }
+            }
             changing += 1
             Task { await sendChange(action, id, input.name, perf, value) }
         }
@@ -492,13 +498,6 @@ public final class PageContext {
         if out?.outcome == "stored" { NotificationCenter.default.post(name: .halyardStored, object: nil) }
         if let to = effect.openTask, session.gone == nil { hooks.navigate(Nav(to: to, intent: "task"), false) }
         if effect.reload { Task { try? await session.load() } }
-        if let g = effect.savedGeneration {
-            let wait = savedFor
-            Task {
-                try? await Task.sleep(for: wait)
-                auto.clearSaved(id, generation: g)
-            }
-        }
         updateDirty()
     }
 

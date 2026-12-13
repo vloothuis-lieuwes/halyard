@@ -3,6 +3,14 @@
 ## v0.2.0 (unreleased)
 
 Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
+- Core 6.5.4: a stored autosave change shows nothing. A client shows
+  "saving" only after about 2 seconds, and shows a failure as before.
+  Lit: `SAVED_MS` becomes `SLOW_SAVE_MS`, the state `saved` is gone, and
+  an empty save state takes no room. Closing the window asks while a
+  change waits for its answer. An input that becomes `readonly` loses
+  its draft and its problem.
+- Lit and Swift: a row leaves the action that a click on the row runs out
+  of its menu, and has no menu when that is its only action.
 - Core 6.5: the control of an app input type also draws a `readonly`
   input of that type, since its value form need not read well as text.
   Lit and Swift: `InputControl.readonly`; while it is set, the control's

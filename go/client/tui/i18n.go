@@ -202,7 +202,6 @@ var nl = map[string]string{
 	"Discard and quit":                                                       "Weggooien en stoppen",
 	"Discard and go back":                                                    "Weggooien en teruggaan",
 	"saving…":                                                                "opslaan…",
-	"saved":                                                                  "opgeslagen",
 	"not saved":                                                              "niet opgeslagen",
 	"Not saved.":                                                             "Niet opgeslagen.",
 

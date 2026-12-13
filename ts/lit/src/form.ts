@@ -353,9 +353,10 @@ export function inputBlock(ctx: PageContext, b: Block): TemplateResult {
       ? html`<label id=${`${id}-label`} for=${id}>${text}</label>`
       : html`<span class="hy-input-label" id=${custom ? `${id}-label` : id}>${text}</span>`;
   const c = control(ctx, b, p, id, value, readonly, form);
-  const auto = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id).status : null;
-  const state =
-    auto === "saving" ? msg("saving") : auto === "saved" ? msg("saved") : auto === "error" && !err ? msg("notSaved") : "";
+  const st = form !== null && !readonly && ctx.resolver?.autosaveAction(form) ? ctx.autoState(b.id) : null;
+  // A stored change shows nothing, and a waiting one only when it is slow (spec 6.5.4).
+  const auto = st && (st.status === "error" ? "error" : st.slow ? "saving" : "");
+  const state = auto === "saving" ? msg("saving") : auto === "error" && !err ? msg("notSaved") : "";
   // An empty input has no value to read, so a style that draws inputs as text can still show the field.
   const empty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
   return html`<div class="hy-input ${p.input === "boolean" ? "hy-inline" : ""} ${err ? "hy-invalid" : ""} ${auto !== null ? "hy-autosave" : ""} ${empty ? "hy-empty" : ""}">
@@ -451,7 +452,9 @@ export function formElement(ctx: PageContext, m: Markup, body: unknown): Templat
     @focusout=${(e: FocusEvent) => {
       // Moving inside one input, such as between the items of a multichoice, is not leaving it.
       const to = partOf(e.relatedTarget as Element | null);
-      if (auto && to !== inputOf(e)) keep(e);
+      // A window that loses focus is not left by the user when the control is not typed in (spec 6.5.4).
+      const away = !document.hasFocus() && !!(e.target as Element).closest(".hy-custom-input:not([data-hy-typing])");
+      if (auto && !away && to !== inputOf(e)) keep(e);
     }}
     @input=${(e: Event) => {
       if (!query) return;

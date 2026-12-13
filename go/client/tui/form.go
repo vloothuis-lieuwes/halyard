@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	hinput "github.com/vloothuis-lieuwes/halyard/go/client/input"
@@ -131,9 +132,11 @@ type field struct {
 	// or a dropped change; read is the read point taken when the draft
 	// started. pending counts changes sent and not answered; sentVal is the
 	// value of the last one, as sent, and sent what the user had entered.
+	// waiting is when the oldest of them was sent.
 	edited, unsent bool
 	read           *session.ReadPoint
 	pending        int
+	waiting        time.Time
 	sentVal        any
 	sent           typedState
 	save           saveState
@@ -769,7 +772,7 @@ func (f *form) view(width, height int) string {
 		} else {
 			label = "  " + label
 		}
-		sb.WriteString("\n" + label + saveText(fd.save) + "\n")
+		sb.WriteString("\n" + label + fd.saveText() + "\n")
 		switch fd.in.Type {
 		case "longtext":
 			fd.area.SetWidth(max(20, width-8))

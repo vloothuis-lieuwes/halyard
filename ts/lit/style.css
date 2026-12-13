@@ -713,7 +713,6 @@ halyard-app .hy-indent {
   display: block;
   color: var(--hy-muted);
   font-size: 0.85rem;
-  min-height: 1lh;
 }
 
 .hy-save-state.hy-state-error {

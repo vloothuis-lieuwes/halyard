@@ -343,7 +343,8 @@ export class HalyardAppElement extends LitElement {
   });
   private readonly onVisibility = (): void => this.visibility();
   private readonly onBeforeUnload = (e: BeforeUnloadEvent): void => {
-    if (this.dirtyForms.size === 0) return;
+    const keeping = [...this.screens.values(), ...this.regionViews.values()].some((v) => v.ctx.keeping);
+    if (this.dirtyForms.size === 0 && !keeping) return;
     e.preventDefault();
     e.returnValue = "";
   };

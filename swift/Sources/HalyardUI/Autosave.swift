@@ -1,8 +1,8 @@
 import Halyard
 
-/// What the last change of an autosave input did, while it is worth showing (spec 6.5.4).
+/// What the last change of an autosave input did, while it waits or failed (spec 6.5.4).
 enum AutosaveStatus: Equatable, Sendable {
-    case saving, saved, error
+    case saving, error
 }
 
 /// The autosave state of one input block (spec 6.5.4).
@@ -16,8 +16,10 @@ struct AutosaveInput: Sendable {
     var status: AutosaveStatus?
     /// The problem shown at the input, with status `error`.
     var problem: String?
-    /// Counts each new status, so a delayed clear of `saved` leaves a newer status alone.
-    var generation = 0
+    /// Changes have waited long: only then the input says that it is saving.
+    var slow = false
+    /// Counts each time changes start to wait, so a late timer leaves newer ones alone.
+    var waiting = 0
 }
 
 /// What a keep asks the page to do (spec 6.5.4).
@@ -38,8 +40,6 @@ struct AutosaveEffect: Equatable {
     var reload = false
     /// Open this path as a task: the server asks for input (spec 7.2).
     var openTask: String?
-    /// Show `saved` and clear it after a moment, if the generation is still this one.
-    var savedGeneration: Int?
 }
 
 /// The keep logic of autosave forms (spec 6.5.4), apart from the views: when
@@ -96,7 +96,6 @@ struct Autosave: Sendable {
         case .failure(.required):
             st.status = .error
             st.problem = strings(.fillThisIn)
-            st.generation += 1
             st.edited = true
             return .nothing
         case .failure(.notOffered):
@@ -108,13 +107,34 @@ struct Autosave: Sendable {
         }
     }
 
-    /// A change of input id with value is sent.
-    mutating func sending(_ id: ID, _ value: JSONValue) {
+    /// A change of input id with value is sent. When no other waits, it
+    /// returns what to pass to slow once the change has waited long.
+    @discardableResult
+    mutating func sending(_ id: ID, _ value: JSONValue) -> Int? {
         var st = self[id]
+        let first = st.pending.isEmpty
+        if first { st.waiting += 1 }
         st.pending.append(value)
         st.status = .saving
         st.problem = nil
-        st.generation += 1
+        inputs[id] = st
+        return first ? st.waiting : nil
+    }
+
+    /// The changes of input id that started to wait at waiting took long.
+    mutating func slow(_ id: ID, waiting: Int) {
+        guard var st = inputs[id], !st.pending.isEmpty, st.waiting == waiting else { return }
+        st.slow = true
+        inputs[id] = st
+    }
+
+    /// Input id became readonly: it loses its problem, as it does its draft.
+    mutating func readonly(_ id: ID) {
+        guard var st = inputs[id] else { return }
+        st.edited = false
+        st.read = nil
+        if st.status == .error { st.status = nil }
+        st.problem = nil
         inputs[id] = st
     }
 
@@ -127,12 +147,15 @@ struct Autosave: Sendable {
         var st = self[id]
         defer { inputs[id] = st }
         if let i = st.pending.firstIndex(of: value) { st.pending.remove(at: i) }
+        if st.pending.isEmpty {
+            st.slow = false
+            if st.status == .saving { st.status = nil }
+        }
         var effect = AutosaveEffect()
         guard let outcome else {
             // Dropped, timed out or unknown: never sent again without a new edit (spec 7.3, rule 5).
             st.status = .error
             st.problem = failure
-            st.generation += 1
             return effect
         }
         if outcome.outcome == "stored" {
@@ -140,15 +163,9 @@ struct Autosave: Sendable {
                 effect.clearDraft = true
                 st.read = nil
             }
-            if st.status == .saving && st.pending.isEmpty {
-                st.status = .saved
-                st.generation += 1
-                effect.savedGeneration = st.generation
-            }
             return effect
         }
         if let to = needsInput(outcome) {
-            if st.status == .saving && st.pending.isEmpty { st.status = nil }
             effect.openTask = to
             return effect
         }
@@ -156,7 +173,6 @@ struct Autosave: Sendable {
         let mine = problems.first { inputName(of: $0.path) == name } ?? problems.first
         st.status = .error
         st.problem = mine.map { $0.detail ?? $0.code } ?? failure
-        st.generation += 1
         if problems.contains(where: { $0.code == "stale" }) {
             // Someone else changed it: show their value (spec 6.5.4).
             effect.clearDraft = true
@@ -165,13 +181,6 @@ struct Autosave: Sendable {
             st.read = nil
         }
         return effect
-    }
-
-    /// Clears `saved` of input id when no newer status came since generation.
-    mutating func clearSaved(_ id: ID, generation: Int) {
-        guard var st = inputs[id], st.status == .saved, st.generation == generation else { return }
-        st.status = nil
-        inputs[id] = st
     }
 
     /// Whether input id with a draft is unsaved: not kept, or its change failed.

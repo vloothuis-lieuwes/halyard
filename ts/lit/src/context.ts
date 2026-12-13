@@ -137,13 +137,15 @@ export interface AutoState {
   edited: boolean;
   /** The values of its changes that wait for their outcome, oldest first. */
   pending: unknown[];
-  /** What the last change did, while it is worth showing. */
-  status?: "saving" | "saved" | "error";
+  /** What the last change did, while it waits or failed. */
+  status?: "saving" | "error";
+  /** Changes have waited {@link SLOW_SAVE_MS}: only then the input says so. */
+  slow?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** Milliseconds a "Saved" mark stays. */
-export const SAVED_MS = 1500;
+/** Milliseconds a change waits before its input says it is being saved (spec 6.5.4). */
+export const SLOW_SAVE_MS = 2000;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -214,7 +216,30 @@ export class PageContext {
     session.subscribe?.((s) => {
       if (overlaid && !s.overlaid) this.forgetDrafts();
       overlaid = s.overlaid;
+      this.dropReadonlyDrafts();
     });
+  }
+
+  /** An autosave input that became readonly loses its draft and its problem (spec 6.5.4). */
+  private dropReadonlyDrafts(): void {
+    for (const [id, st] of this.auto) {
+      if (!this.typed.has(id) && st.status !== "error") continue;
+      const r = this.resolver;
+      const form = r?.formOf(id);
+      if (!r || !form || !r.formInputs(form)?.find((i) => i.block.id === id)?.props.readonly) continue;
+      this.typed.delete(id);
+      st.edited = false;
+      st.read = undefined;
+      if (st.status === "error") st.status = undefined;
+      const { [id]: _drop, ...rest } = this.formState(form).errors;
+      this.formState(form).errors = rest;
+      this.autoDirty(form);
+    }
+  }
+
+  /** Whether a change of an autosave action waits for its outcome. */
+  get keeping(): boolean {
+    return [...this.auto.values()].some((st) => st.pending.length > 0);
   }
 
   update(): void {
@@ -636,7 +661,11 @@ export class PageContext {
     const fs = this.formState(form);
     st.pending.push(value);
     st.status = "saving";
-    if (st.timer) clearTimeout(st.timer);
+    // From the oldest waiting change on, so a later one does not restart the wait.
+    st.timer ??= setTimeout(() => {
+      st.slow = true;
+      this.update();
+    }, SLOW_SAVE_MS);
     const { [id]: _drop, ...rest } = fs.errors;
     fs.errors = rest;
     this.autoDirty(form);
@@ -653,6 +682,12 @@ export class PageContext {
       this.sending--;
       const i = st.pending.findIndex((v) => same(v, value));
       if (i >= 0) st.pending.splice(i, 1);
+      if (!st.pending.length) {
+        if (st.timer) clearTimeout(st.timer);
+        st.timer = undefined;
+        st.slow = false;
+        if (st.status === "saving") st.status = undefined;
+      }
     }
     const current = this.host.isCurrent(this.key);
     if (out?.outcome === "stored") {
@@ -662,13 +697,6 @@ export class PageContext {
       if (!st.edited && same(this.typed.get(id), value)) {
         this.typed.delete(id);
         st.read = undefined;
-      }
-      if (st.status === "saving" && !st.pending.length) {
-        st.status = "saved";
-        st.timer = setTimeout(() => {
-          if (st.status === "saved") st.status = undefined;
-          this.update();
-        }, SAVED_MS);
       }
     } else if (out) {
       const ask = needsInput(out);

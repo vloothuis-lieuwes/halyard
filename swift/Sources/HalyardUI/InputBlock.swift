@@ -42,15 +42,9 @@ struct InputBlock: View {
                     Text(verbatim: name)
                 }
             } else if autosave {
-                HStack(alignment: .firstTextBaseline) {
-                    field(form, autosave: true)
-                    // A fixed slot, so the field keeps its width while the
-                    // mark comes and goes.
-                    ZStack {
-                        Color.clear.frame(width: 22, height: 1)
-                        AutosaveMark(state: context.auto[block.id])
-                    }
-                }
+                field(form, autosave: true)
+                // Under the field, so the field keeps its width.
+                AutosaveMark(state: context.auto[block.id])
             } else {
                 field(form, autosave: false)
             }
@@ -514,23 +508,25 @@ private struct Bare: ViewModifier {
 }
 #endif
 
-/// The state of an input's last autosave change: saving, saved or failed (spec 6.5.4).
+/// The state of an input's last autosave change, when it takes long or
+/// failed without a problem to show (spec 6.5.4).
 struct AutosaveMark: View {
     @Environment(\.halyardStrings) private var s
     let state: AutosaveInput
 
     var body: some View {
-        switch state.status {
-        case .saving?:
-            ProgressView().controlSize(.small).accessibilityLabel(Text(verbatim: s(.saving)))
-        case .saved?:
-            Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                .accessibilityLabel(Text(verbatim: s(.saved)))
-        case .error?:
-            Image(systemName: "exclamationmark.circle").foregroundStyle(.red)
-                .accessibilityLabel(Text(verbatim: s(.notSaved)))
-        case nil:
-            EmptyView()
+        if state.status == .error {
+            if state.problem == nil {
+                Label { Text(verbatim: s(.notSaved)) } icon: { Image(systemName: "exclamationmark.circle") }
+                    .font(.caption).foregroundStyle(.red)
+            }
+        } else if state.slow {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text(verbatim: s(.saving))
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
     }
 }

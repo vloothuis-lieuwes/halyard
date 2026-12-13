@@ -1229,7 +1229,9 @@ buttons that send the whole form.
 
 Enter while text is being composed, as with an input method, keeps
 nothing. Typing alone never sends. Leaving an input is a keep, even when
-focus moves for another reason. Escape in an input with a draft drops
+focus moves for another reason. For an app type that is not typed, such
+as one changed by arrow keys, the client does not read a window that
+loses focus as leaving: the input has focus again when the user returns. Escape in an input with a draft drops
 the draft and does nothing else, unless it closes a list of the input; the next Escape does what it does
 elsewhere. Escape never cancels a change already kept. Only the user
 starts a send: a frame, patch or outcome that changes an input's value
@@ -1269,8 +1271,10 @@ from the outcome of an earlier change of the same input, and rules 4 and
 - A dropped change (7.3, rules 4, 5 and 9) keeps its draft and shows as not
   saved.
 
-**Drawing.** The client shows, per input or per form, whether a change
-is being saved, is saved, or failed. Where the device has hover, it MAY
+**Drawing.** The client shows, per input or per form, a change that
+failed. It shows that a change is being saved only when that takes long,
+such as 2 seconds, and shows nothing for a change that was stored: the
+user may expect saving to work. Where the device has hover, it MAY
 draw an input bare, as plain text, until the pointer is over it or it has
 focus. A bare input keeps its accessible name and its place in the
 keyboard order (6.5). Before it closes a page whose input has a draft that

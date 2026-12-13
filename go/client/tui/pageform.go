@@ -314,7 +314,7 @@ func drawField(fd *field, selected bool) string {
 	} else if value == "" {
 		value = Styles.Dim.Render("—")
 	}
-	s := Styles.Label.Render(label) + ": " + value + saveText(fd.save)
+	s := Styles.Label.Render(label) + ": " + value + fd.saveText()
 	if in.Readonly {
 		s += Styles.Dim.Render(" (read-only)")
 	}

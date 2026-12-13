@@ -700,6 +700,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
+	case slowSaveMsg:
+		msg.pv.drawn = map[drawKey][]string{}
+		return m, nil
 	case loadTickMsg:
 		return m, nil
 	case reloadedMsg:
