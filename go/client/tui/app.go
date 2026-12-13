@@ -201,6 +201,9 @@ type row struct {
 	action *halyard.Action
 	form   string
 	depth  int
+	// gap draws a blank line before the row, as before a header, for a
+	// block that draws its label as a heading ([WithHeading]).
+	gap bool
 }
 
 // linkControl is a link that enter runs ([LinkEnter]). label names it in
@@ -524,7 +527,8 @@ func (m *model) refresh(pv *pageView) {
 	walk = func(n *page.Node, depth int) {
 		for _, c := range n.Children {
 			if c.Block != nil {
-				pv.rows = append(pv.rows, row{block: c.Block, depth: depth})
+				gap := m.r.headings[c.Block.Type] && c.Block.Label != "" && pv.afterText()
+				pv.rows = append(pv.rows, row{block: c.Block, depth: depth, gap: gap})
 				inMarkup[c.Block.ID] = n.Markup != nil
 				continue
 			}
@@ -888,6 +892,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	switch s {
 	case "esc", "backspace":
 		switch {
+		case s == "esc" && m.dropChoice(pv):
 		case len(pv.marked) > 0:
 			clear(pv.marked)
 			pv.drawn = map[drawKey][]string{}
@@ -919,6 +924,9 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	case "]", "alt+right":
 		return m.goForward()
 	case "space":
+		if fd := pv.selectedList(); fd != nil {
+			return m.takeChoice(pv, pv.inputForm[pv.selectedID()], fd)
+		}
 		m.toggleMark(pv)
 	case "v":
 		m.startSelect(pv)
@@ -926,11 +934,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.filter(pv)
 	case "up", "k":
 		if list {
-			m.move(pv, -1)
+			m.moveStep(pv, -1)
 		}
 	case "down", "j":
 		if list {
-			m.move(pv, 1)
+			m.moveStep(pv, 1)
 		}
 	case "g", "home":
 		if list {
@@ -1022,6 +1030,13 @@ func (pv *pageView) selected() (row, bool) {
 	return pv.rows[pv.sel], true
 }
 
+// afterText reports whether the next row added to rows comes after one that
+// is not a header, so a heading there needs a blank line before it.
+func (pv *pageView) afterText() bool {
+	n := len(pv.rows)
+	return n > 0 && pv.rows[n-1].markup == nil
+}
+
 // repeatsTitle reports whether form markup mk only repeats the page title
 // or the label of parent, its enclosing section (trimmed, exact text), and
 // has no actions of its own besides form actions, as on a task page that
@@ -1068,6 +1083,8 @@ func (m *model) activate(pv *pageView) tea.Cmd {
 	switch {
 	case ok && r.action != nil:
 		return m.formAction(pv, r.action, r.form)
+	case ok && pv.selectedList() != nil:
+		return m.takeChoice(pv, pv.inputForm[r.block.ID], pv.selectedList())
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return m.editInput(pv, r.block.ID)
 	case ok && r.ctl != nil:
@@ -1703,7 +1720,8 @@ func dimMarker(lines []string) []string {
 }
 
 // titled reports whether block row i is the only child of the section
-// header just above it and has the same name, so its title is on screen.
+// header just above it and has the same name, so its title is on screen. A
+// block that draws its label as a heading ([WithHeading]) may have siblings.
 func (pv *pageView) titled(i int) bool {
 	if i == 0 || pv.rows[i].block == nil {
 		return false
@@ -1711,6 +1729,9 @@ func (pv *pageView) titled(i int) bool {
 	h, b := pv.rows[i-1], pv.rows[i]
 	if h.markup == nil || h.markup.Layout() || b.depth != h.depth+1 || h.markup.Name() != b.block.Label {
 		return false
+	}
+	if pv.rs != nil && pv.rs.headings[b.block.Type] {
+		return true
 	}
 	return i+1 >= len(pv.rows) || pv.rows[i+1].depth <= h.depth
 }
@@ -1741,10 +1762,16 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		w = max(10, w-2)
 	}
 	var s string
-	gap := false
+	gap := r.gap
+	var parts []string
 	switch {
 	case r.action != nil:
 		s = drawButton(r.action)
+	case r.block != nil && pv.fields[r.block.ID] != nil && pv.fields[r.block.ID].choiceList():
+		parts = drawChoiceField(pv.fields[r.block.ID], w, height, i == pv.sel)
+		if pv.problemIDs[r.block.ID] {
+			parts = append(parts, Styles.Problem.Render("  ⚠ see below"))
+		}
 	case r.block != nil && pv.fields[r.block.ID] != nil:
 		s = drawField(pv.fields[r.block.ID], i == pv.sel)
 		if pv.problemIDs[r.block.ID] {
@@ -1779,8 +1806,10 @@ func (m *model) drawRow(pv *pageView, i, width, height int) []string {
 		s = m.r.link(r.link, from, to, w)
 	}
 	// A renderer may return any amount of text: draw what fits.
-	s = clip(s, maxRowBytes)
-	parts := wrapRow(s, w, height)
+	if parts == nil {
+		s = clip(s, maxRowBytes)
+		parts = wrapRow(s, w, height)
+	}
 	if opens && len(parts) > 0 {
 		parts[0] += Styles.Dim.Render(" ›")
 	}

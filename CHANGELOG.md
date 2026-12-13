@@ -21,6 +21,13 @@ Breaking for libraries v0.1.x (Go, TypeScript, Elixir).
   a task dialog. In a narrow window the controls are in a bar (`hy-bar`)
   that stays, and the title has the full width under it. `--hy-sticky-top`
   on a page is the height to leave free for what sticks in it.
+- TUI: `InputControl.Choices` draws an app input type as a list of its
+  choices, each in a row of its own, on the page and in the form box;
+  `InputControl.Marks` marks choices from the input's decorations. An input
+  whose label equals its form's label does not draw it. `WithHeading` sets
+  a block that draws its label as a heading apart with a blank line. An
+  input that becomes `readonly` loses its draft and its problem, also when
+  its form lost its autosave action with the same change.
 - Lit and Swift: a row leaves the action that a click on the row runs out
   of its menu, and has no menu when that is its only action.
 - Core 6.5: the control of an app input type also draws a `readonly`

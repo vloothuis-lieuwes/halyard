@@ -137,6 +137,8 @@ func (pv *pageView) enterLabel() string {
 	switch {
 	case ok && r.action != nil:
 		return Line(clip(r.action.Label, 40))
+	case ok && pv.selectedList() != nil:
+		return T("choose")
 	case ok && r.block != nil && pv.fields[r.block.ID] != nil:
 		return T("edit")
 	case ok && r.ctl != nil:

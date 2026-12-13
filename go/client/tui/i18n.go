@@ -310,6 +310,7 @@ var nl = map[string]string{
 	"enter new line":          "enter nieuwe regel",
 	"enter or ctrl+s submit":  "enter of ctrl+s versturen",
 	"enter save":              "enter opslaan",
+	"enter choose":            "enter kiezen",
 	"esc cancel":              "esc annuleren",
 	"esc undo or close":       "esc ongedaan maken of sluiten",
 	"quote":                   "citeren",

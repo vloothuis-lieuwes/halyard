@@ -163,6 +163,11 @@ func TestTitledOnlyForTheSoleChildWithTheSameName(t *testing.T) {
 	if pv.titled(1) {
 		t.Fatal("a child with a sibling is titled")
 	}
+	pv.rs = &Renderers{headings: map[string]bool{"t@1": true}}
+	same.Type = "t@1"
+	if !pv.titled(1) {
+		t.Fatal("a heading block right under a header with its name is not titled")
+	}
 	pv.rows = []row{{markup: sec}, {block: other, depth: 1}}
 	if pv.titled(1) {
 		t.Fatal("a child with another name is titled")
