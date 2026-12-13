@@ -100,11 +100,8 @@ func (fd *field) typedKey() string {
 
 // rebase makes fd show input in as the page now has it, and drops what the
 // user entered. Its save state, problem and pending changes stay.
-func (fd *field) rebase(in input, width int) {
-	nf := newField(in, width)
-	if nf.appType == fd.appType {
-		nf.use(fd.app)
-	}
+func (fd *field) rebase(in input, width int, r *Renderers) {
+	nf := newField(in, width).setApp(r)
 	nf.err, nf.save, nf.pending, nf.waiting, nf.sentVal, nf.sent = fd.err, fd.save, fd.pending, fd.waiting, fd.sentVal, fd.sent
 	nf.cur = min(fd.cur, max(0, len(in.Choices)-1))
 	if fd.text.Focused() {
@@ -220,6 +217,11 @@ func (m *model) keep(pv *pageView, fid string, fd *field) tea.Cmd {
 		fd.err, fd.unsent = "", false
 		if fd.pending == 0 {
 			fd.read = nil
+			if fd.save == saveFailed {
+				// The page has the value of a change that failed, or whose
+				// answer was lost.
+				m.showPage(pv, fd)
+			}
 		}
 		return nil
 	case err != nil:
@@ -253,8 +255,14 @@ func (m *model) dropDraft(pv *pageView, fd *field) {
 		return
 	}
 	fd.read = nil
+	m.showPage(pv, fd)
+}
+
+// showPage makes fd show the page's value, with no change that failed.
+func (m *model) showPage(pv *pageView, fd *field) {
+	fd.save = saveNone
 	if in, ok := pv.pageInput(fd); ok {
-		fd.rebase(in, m.width)
+		fd.rebase(in, m.width, m.r)
 	}
 }
 
@@ -289,7 +297,7 @@ func (m *model) autosaved(msg submittedMsg, rg *region) tea.Cmd {
 		if fd.pending == 0 && !fd.edited && problem == "" && sameValue(fd.in.Type, v, msg.sent) {
 			fd.err, fd.unsent, fd.read = "", false, nil
 			if in, ok := pv.pageInput(fd); ok {
-				fd.rebase(in, m.width)
+				fd.rebase(in, m.width, m.r)
 			}
 		}
 		// No stream shows the write on a static region page (spec 10.2.5).
@@ -324,7 +332,7 @@ func (m *model) autosaved(msg submittedMsg, rg *region) tea.Cmd {
 	// so the input shows it with the problem.
 	fd.edited, fd.unsent, fd.read = false, false, nil
 	if in, ok := pv.pageInput(fd); ok {
-		fd.rebase(in, m.width)
+		fd.rebase(in, m.width, m.r)
 	}
 	return func() tea.Msg {
 		_ = pv.sess.Load(m.ctx)

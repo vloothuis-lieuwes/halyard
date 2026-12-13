@@ -48,6 +48,15 @@ type BlockOption[P any] func(*blockOpts[P])
 
 type blockOpts[P any] struct {
 	passage func(Item[P]) []PassageLine
+	heading bool
+}
+
+// WithHeading says that the view draws the block's label as a heading over
+// its body. A list page then draws a blank line before a block with a
+// label, as before the header of markup, so each heading is set apart from
+// the text above it.
+func WithHeading[P any]() BlockOption[P] {
+	return func(o *blockOpts[P]) { o.heading = true }
 }
 
 // WithPassage gives the displayed text of the block type for a quote
