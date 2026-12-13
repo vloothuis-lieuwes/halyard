@@ -167,6 +167,12 @@ public struct Renderers {
         choiceColors[P.typeName] = { props, value in color(P(props), value) }
     }
 
+    /// The decorations of input `block` that this client draws (spec 20.3),
+    /// for its control (spec 6.5).
+    func controlDecor(_ block: Block) -> [Decorated] {
+        decorFor(catalog, renders: { draws(.decoration, $0) }, .block, block.type, block.decor)
+    }
+
     /// The colour of the chosen value of choice input block: from the first
     /// decoration in its `decor` that colours a chosen value (spec 20.5), or
     /// nil. A value that is not one of the choices has none.

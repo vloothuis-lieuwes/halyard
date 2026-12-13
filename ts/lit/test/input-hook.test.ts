@@ -428,7 +428,8 @@ describe("a registered app type control", () => {
       title: "Task",
       position: "1",
       blocks: [
-        { id: "in:col", type: "halyard.input@1", label: "Colour", props: { name: "col", input: "acme.color", value: "red" } },
+        { id: "in:col", type: "halyard.input@1", label: "Colour", props: { name: "col", input: "acme.color", value: "red" },
+          decor: [{ name: "acme.mark@1", props: { mark: "x" } }] },
         { id: "in:fix", type: "halyard.input@1", label: "Fixed", props: { name: "fix", input: "acme.color", value: "blue", readonly: true } },
         { id: "in:note", type: "halyard.input@1", label: "Note", props: { name: "note", value: "" } },
       ],
@@ -465,6 +466,11 @@ describe("a registered app type control", () => {
     (app.querySelector(".hy-form .hy-buttons button") as HTMLButtonElement).click();
     await settle(app);
     expect(server.submits.at(-1)?.values).toEqual({ col: "pink", fix: "blue", note: "" });
+  });
+
+  it("gets only the decorations the client draws (spec 6.5, 20.3)", () => {
+    expect(seen.get("in:col")!.decor).toEqual([]);
+    expect(seen.get("in:fix")!.decor).toEqual([]);
   });
 
   it("marks an input without a value as empty", () => {

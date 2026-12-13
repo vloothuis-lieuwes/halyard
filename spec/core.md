@@ -827,7 +827,12 @@ read well as text. An app control never replaces the control of a core
 type with a value form of its own, such as `choice`, `relation` or
 `file`, and an `input` value that is neither a core type nor an app type
 reads as `text`. A decoration that colours the chosen value of a `choice`
-(20.5) does not replace the control.
+(20.5) does not replace the control. The control gets the input block's
+decorations that the client draws (20.3), so a vocabulary MAY define one
+that its own control draws, such as a mark per choice. Such a decoration
+says so in its documentation, applies to the app type only, and has no
+box (20.4), so the control alone draws it. A client without the control
+ignores it.
 
 **Replacing a core control.** A client library MAY let an app replace the
 control of `text`, of `longtext`, of `longtext` with one `format`, of

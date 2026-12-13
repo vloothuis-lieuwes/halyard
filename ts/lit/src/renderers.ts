@@ -2,6 +2,7 @@ import {
   baseline,
   Catalog,
   decorFor,
+  type Decorated,
   type SuggestChoice,
   type SuggestEntry,
   type SuggestQuery,
@@ -106,6 +107,12 @@ export interface InputControl {
   enter(): void;
   /** The suggestions of a Markdown input (spec 6.5.2), or null when it has none. */
   suggest: InputSuggest | null;
+  /**
+   * The input block's decorations that this client draws (spec 20.3), in
+   * order, with props decoded, so a control can draw one its vocabulary
+   * defines for its type (spec 6.5).
+   */
+  decor: readonly Decorated[];
 }
 
 /**
@@ -766,6 +773,11 @@ export class Renderers {
       return r.ok ? color(r.value, value) : null;
     });
     return this;
+  }
+
+  /** The decorations of input block b that this client draws (spec 20.3), for its control (spec 6.5). */
+  controlDecor(b: Block): Decorated[] {
+    return decorFor(this.cat, (n) => this.draws("decoration", n), "block", b.type, b.decor);
   }
 
   /**

@@ -362,6 +362,7 @@ func makeInputControl(_ context: PageContext, block: Block, input: FormInput, fo
         preview: markdown ? Binding(get: { context.preview.contains(id) },
             set: { if $0 { context.preview.insert(id) } else { context.preview.remove(id) } }) : nil,
         openLink: { context.openExternal($0) },
+        decor: context.renderers.controlDecor(block),
         apply: apply)
 }
 
@@ -421,6 +422,10 @@ public struct InputControl {
     /// control that shows Markdown must open links only through it, and must
     /// not load remote images or show raw HTML.
     public let openLink: (String) -> Void
+    /// The input block's decorations that this client draws (spec 20.3), in
+    /// order, with props decoded, so a control can draw one its vocabulary
+    /// defines for its type (spec 6.5).
+    public let decor: [Decorated]
     let apply: (AnyView) -> AnyView
 
     /// Makes view the control's text field: Enter runs or keeps the form,

@@ -319,6 +319,7 @@ function customControl(ctx: PageContext, b: Block, p: baseline.InputV1, id: stri
       if (!readonly) wrapper?.dispatchEvent(new CustomEvent("hy-enter", { bubbles: true }));
     },
     suggest,
+    decor: ctx.renderers.controlDecor(b),
   };
   // A one-line <input> inside sets the draft with its input events; other elements fire input without a value.
   const onInput = (e: Event): void => {
