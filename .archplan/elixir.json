@@ -1,0 +1,8 @@
+{
+  "components": [
+    {"prefix": "Halyard.TypeName", "id": "Halyard.Kernel"},
+    {"prefix": "Halyard.Wire", "id": "Halyard.Kernel"},
+    {"prefix": "Halyard.DecodeError", "id": "Halyard.Kernel"},
+    {"prefix": "Halyard.Vocabulary", "id": "Halyard.Manifest"}
+  ]
+}
