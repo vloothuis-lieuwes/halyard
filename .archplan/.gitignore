@@ -6,6 +6,7 @@ activity.json
 hotspots.json
 vocab-cache.json
 suggest-state.json
+suggestions.json
 *.tmp
 .*.lock
 parts/

@@ -1,0 +1,33 @@
+{
+  "version": 8,
+  "handovers": [
+    {
+      "id": "ho-310b3d01",
+      "created": "2026-12-12T13:53:36Z",
+      "mode": "batches",
+      "note": "",
+      "refactors": [
+        "th-ae3eb281",
+        "th-5d409d5b"
+      ],
+      "status": "done",
+      "batches": [
+        {
+          "title": "Move Halyard.InvalidPage to its own file",
+          "refactors": [
+            "th-ae3eb281"
+          ],
+          "notes": "One file move, no behaviour change. Checks: mix compile --warnings-as-errors, mix test. Small, low risk; do first."
+        },
+        {
+          "title": "Leaf component for Halyard helpers (Caps and Baseline cuts)",
+          "refactors": [
+            "th-5d409d5b"
+          ],
+          "notes": "Moves TypeName, Vocabulary and Wire so Caps and Baseline stop depending on Halyard. Leaves Fallback -> Halyard: fallback.ex uses core types (Edit, Patch, Shell, Page). Medium risk: Caps -> Halyard runs in 57 traced tests, so the full suite and the conform job must pass. Separate PR so it can be reviewed alone."
+        }
+      ],
+      "decided": "2026-12-12T13:56:22Z"
+    }
+  ]
+}
