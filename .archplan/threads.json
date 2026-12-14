@@ -1,5 +1,5 @@
 {
-  "version": 29,
+  "version": 30,
   "threads": [
     {
       "id": "th-3cde3dec",
@@ -215,6 +215,21 @@
           "text": "No new proposals for now. The tangle is gone after the Page and Catalog split; two cycles of two components remain.\n\n- `Halyard.Baseline` and `Halyard.Manifest`: `baseline.ex:6` builds the baseline with the `Halyard.Vocabulary` macro, and `manifest.ex:304` looks up `halyard` structs in the baseline. Both sides need the other, so I would leave it.\n- `Halyard` and `Halyard.Menu`: `plug.ex:545` runs the menu check, and `menu.ex` uses `Resolver` and `Nav`. Grouping those two on their own may break the cycle. I have not checked what else they depend on.\n\nThe split also adds one finding: `boundaries.misplaced_file-e56da666e3f7` says `types.ex` has more links to `Halyard` than to `Halyard.Page`. `Halyard` is the main user of those types, so I would not move it back.",
           "at": "2026-12-14T06:37:56Z",
           "kind": "feedback"
+        }
+      ]
+    },
+    {
+      "id": "th-6f2ff084",
+      "anchor": "suggest",
+      "label": "Suggest refactors",
+      "status": "open",
+      "created": "2026-12-14T07:36:03Z",
+      "updated": "2026-12-14T07:36:03Z",
+      "messages": [
+        {
+          "author": "archplan",
+          "text": "The model changed and has 1 new finding.\n\nPlease propose up to 3 refactors. Call get_refactor_brief, read the code around the top opportunities, and send each as propose_refactor: small, one concern each, with ops on the target, the finding ids it fixes, effort and risk. Pass this thread's id as thread. Do not repeat ideas under rejected_before. Then reply here with a short list.",
+          "at": "2026-12-14T07:36:03Z"
         }
       ]
     }
