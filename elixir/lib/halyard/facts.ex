@@ -184,8 +184,8 @@ defmodule Halyard.Facts do
                 do: {%{f | action: ""}, [problem(base <> "/action", "value") | probs]},
                 else: {f, probs}
 
-            {label, cut_l} = Halyard.Notice.clean_text(f.label, @max_text)
-            {value, cut_v} = Halyard.Notice.clean_text(f.value, @max_text)
+            {label, cut_l} = Halyard.Text.clean(f.label, @max_text)
+            {value, cut_v} = Halyard.Text.clean(f.value, @max_text)
             probs = if cut_l, do: [problem(base <> "/label", "cut") | probs], else: probs
             probs = if cut_v, do: [problem(base <> "/value", "cut") | probs], else: probs
             {[%{f | label: label, value: value} | out], probs, text}
@@ -208,7 +208,7 @@ defmodule Halyard.Facts do
 
   # Whether the value, cleaned for display, is empty or whitespace only.
   defp blank?(value) do
-    {clean, _} = Halyard.Notice.clean_text(value, @max_text)
+    {clean, _} = Halyard.Text.clean(value, @max_text)
     clean |> String.to_charlist() |> Enum.all?(&(&1 in @white_space))
   end
 end
