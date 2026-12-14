@@ -67,7 +67,7 @@ check (`halyard diff`). The Go tool covers both.
 | `Halyard.TypeName` | `parse/1` (`vocab.name@major`), `valid?/1`, `short?/1`, `name_part/1`, `same?/2` (byte equality). | `manifest/typename.go` |
 | `Halyard.Caps` | `parse_value/1`, `parse/1`, `new/1`, `has?/2`, `names/1`, `to_string/1`, `format/1`, `hash/1`, `snap/2`, `profiles/1`. |
 | `Halyard.Caps.Store` | `start_link/1`, `lookup/2`, `post/2`: pinned profiles and a bounded LRU in ETS; modes `:open` (default), `:mixed`, `:closed`. The `:halyard` application starts `Halyard.Caps.Store.Default` in `:open`, which `Halyard.Plug` uses unless `:caps_store` says otherwise (`nil`: closed). | `manifest/caps.go` |
-| `Halyard.Manifest` | The manifest structs, `parse/1`, `parse!/1`, `validate/1`, `decode/4`, `names/1`. `Halyard.Manifest.Result` and `Halyard.Manifest.Problem`. | `manifest/manifest.go`, `decode.go`, `validate.go` |
+| `Halyard.Manifest` | The manifest structs, `parse/1`, `parse!/1`, `validate/1`, `decode/4`, `names/1`, `defines?/2`. `Halyard.Manifest.Result` and `Halyard.Manifest.Problem`. | `manifest/manifest.go`, `decode.go`, `validate.go` |
 | `Halyard.Manifest.Values` | Helpers for the code that `Halyard.Vocabulary` defines. | `manifest/values.go` |
 | `Halyard.Vocabulary` | Defines typed structs for a manifest at compile time. See `DESIGN-vocabulary.md`. | `halyard gen` |
 | `Halyard.Manifest.Fallback`, `Halyard.Manifest.Expr` | A fallback entry and its expressions: `eval/2`, `resolve/2`, `template/2`, `text/1`, `eval_step/2`. | `manifest/fallback.go`, `fallback_validate.go` |

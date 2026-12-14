@@ -248,6 +248,18 @@ defmodule Halyard.Manifest do
     end
   end
 
+  @doc "Reports whether the manifest has a type of any kind with the full name `name`."
+  @spec defines?(t(), String.t()) :: boolean()
+  def defines?(m, name) do
+    case key(m, name) do
+      {:ok, key} ->
+        Enum.any?(@kinds, &match?(%{^key => %Halyard.Manifest.Type{}}, types_of(m, &1)))
+
+      :error ->
+        false
+    end
+  end
+
   @doc "Returns the manifest key of the full type name `name`, when the manifest's vocabulary owns it."
   @spec key(t(), String.t()) :: {:ok, String.t()} | :error
   def key(%__MODULE__{vocabulary: v}, name) when is_binary(name) do

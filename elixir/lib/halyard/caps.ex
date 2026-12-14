@@ -109,7 +109,7 @@ defmodule Halyard.Caps do
   @spec has?(t(), String.t()) :: boolean()
   def has?(%__MODULE__{names: names}, name) do
     MapSet.member?(names, name) or
-      match?({:ok, _, _}, Halyard.Catalog.lookup(Halyard.Catalog.baseline(), name))
+      Halyard.Manifest.defines?(Halyard.Baseline.manifest(), name)
   end
 
   @doc "Returns the names given, sorted, without the implied baseline."
