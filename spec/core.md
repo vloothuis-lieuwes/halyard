@@ -914,11 +914,11 @@ and focus it, also when a lens collapsed it. Every input of a form MUST be reach
 order: no decoration, lens or prop may hide an input whose value is sent.
 A client MAY leave out a form's label when it equals the page title after
 trimming, as on a task page that holds one form, or the label of the
-`halyard.section@1` that is its parent. A client that gives the
-form an accessible name keeps the label as that name. A client MAY also
-leave out the label of an input when it equals the label of its form, as
-in a form that asks one question. The label stays the input's accessible
-name.
+`halyard.section@1` that is its parent, or when a decoration says so
+(20.6). A client that gives the form an accessible name keeps the label as
+that name. A client MAY also leave out the label of an input when it
+equals the label of its form, as in a form that asks one question. The
+label stays the input's accessible name.
 
 The `confirm` question (6.1.5) is not a form and stays on the action.
 
@@ -3461,3 +3461,24 @@ Such a decoration has no box: 20.4 does not apply to it. Colour is never
 the only signal, and a client drops it where the user's settings ask for
 it, such as forced colours or `NO_COLOR`. The colour scheme is the
 vocabulary's, and the client maps it to its own colours.
+
+### 20.6 Labels that are clear from context
+
+A decoration on markup MAY say that the markup's label is clear from its
+content and its surroundings. Its vocabulary says so in the decoration's
+documentation, and says which kinds it applies to. A client that draws it
+leaves out the visible label. This does not hide content (4.6): the
+`label` member does not change, and
+
+- the label stays available to assistive technology, with the role and
+  the name it has when it is drawn;
+- the actions, problems and other parts of the heading are drawn as
+  before;
+- the client draws the label where it is also a control, such as one that
+  opens and closes the part, and where a control or an input has left out
+  its own label because it equals this one (6.5);
+- a client that does not draw the decoration, or that has no separate text
+  for assistive technology, such as a terminal, draws the label.
+
+A server MUST NOT send it on markup whose label states something the page
+shows nowhere else.
